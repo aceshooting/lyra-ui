@@ -154,6 +154,8 @@ export function getEasingNames(): LyraAnimationEasingName[] {
 }
 
 export function resolveNamedEasing(value: string): string {
+  // Untyped callers can pass anything; a non-string is never a catalog name.
+  if (typeof value !== 'string') return value;
   return Object.prototype.hasOwnProperty.call(LYRA_EASINGS, value)
     ? LYRA_EASINGS[value as LyraAnimationEasingName]
     : value;

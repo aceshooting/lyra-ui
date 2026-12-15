@@ -62,3 +62,17 @@ it('still blurs a decorative glyph when the previous focus target refuses focus'
   }));
   expect(blurs).to.equal(1);
 });
+
+it('attributes a late native error to the image element that failed, not to its replacement', async () => {
+  const el = await fixture<Avatar>(html`<lr-avatar initials="AL" image="data:image/gif;base64,R0lGODlhAQABAAAAACw="></lr-avatar>`);
+  const failures: string[] = [];
+  el.addEventListener('lr-error', (event) => failures.push((event as CustomEvent<{ image: string }>).detail.image));
+  const previous = el.shadowRoot!.querySelector('img')!;
+  el.image = 'data:image/gif;base64,R0lGODlhAQABAIABAAAAAP///yw=';
+  await el.updateComplete;
+  // The error queued for the previous URL arrives after the replacement rendered.
+  previous.dispatchEvent(new Event('error'));
+  await el.updateComplete;
+  expect(failures).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector('img')?.getAttribute('src')).to.equal('data:image/gif;base64,R0lGODlhAQABAIABAAAAAP///yw=');
+});

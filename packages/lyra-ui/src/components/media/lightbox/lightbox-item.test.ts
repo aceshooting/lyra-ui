@@ -5,6 +5,7 @@ import type { LyraLightbox } from '../../lr-lightbox.js';
 import type { LyraLightboxItem } from '../../lr-lightbox-item.js';
 import { chooseSrcsetCandidate } from '../../../internal/srcset.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const svg = (color: string): string =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${color}"/></svg>`)}`;
@@ -1026,5 +1027,56 @@ describe('lr-lightbox-item content and trigger contracts', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+});
+
+describe('lr-lightbox slotted items presentation', () => {
+  it('lifts only the viewer surface into the top layer and keeps the gallery inline and inert', async () => {
+    const el = await gallery();
+    const third = el.items[2]!;
+    await third.updateComplete;
+    const trigger = third.shadowRoot!.querySelector<HTMLAnchorElement>('[part="trigger"]')!;
+    const before = third.getBoundingClientRect();
+    await el.show();
+    const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="surface"]')!;
+    await waitUntil(() => surface.matches(':popover-open'), 'the viewer surface joins the top layer');
+    expect(el.matches(':popover-open'), 'the host stays out of the top layer').to.equal(false);
+    expect(getComputedStyle(el).display).to.equal('contents');
+    const after = third.getBoundingClientRect();
+    expect([after.left, after.top]).to.deep.equal([before.left, before.top]);
+    trigger.focus();
+    expect(third.shadowRoot!.activeElement === trigger, 'a gallery thumbnail is inert behind the viewer').to.equal(false);
+    await el.close();
+    await waitUntil(() => !el.hasAttribute('data-closing'), 'exit motion done');
+    expect(surface.matches(':popover-open')).to.equal(false);
+    trigger.focus();
+    expect(third.shadowRoot!.activeElement === trigger, 'the gallery is interactive again').to.equal(true);
+  });
+
+  it('restores the copied custom slide when the open host is moved', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    wrapper.innerHTML = `<lr-lightbox label="Moved">
+      <lr-lightbox-item src="${svg('red')}"><img src="${svg('red')}" alt="Red" /></lr-lightbox-item>
+      <lr-lightbox-item thumbnail="${svg('blue')}" alt="Embed"><template><p class="moved-copy">Custom</p></template></lr-lightbox-item>
+    </lr-lightbox>`;
+    const el = wrapper.querySelector<LyraLightbox>('lr-lightbox')!;
+    await el.updateComplete;
+    await Promise.all(el.items.map((item) => item.updateComplete));
+    el.index = 1;
+    await el.show();
+    expect(el.querySelectorAll(':scope > [data-lightbox-slide] .moved-copy')).to.have.length(1);
+    const target = document.createElement('section');
+    wrapper.append(target);
+    target.append(el);
+    await el.updateComplete;
+    await waitUntil(() => el.querySelectorAll(':scope > [data-lightbox-slide] .moved-copy').length === 1, 'the custom slide is copied again');
+    expect(el.open).to.equal(true);
+    await el.close();
+  });
+
+  it('renders no template whitespace under an inherited white-space: pre-wrap', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"><lr-lightbox-item src=${svg('red')} thumbnail=${svg('red')} alt="Red" type="video"></lr-lightbox-item><lr-lightbox-item><img src=${svg('green')} alt="Green" /></lr-lightbox-item></div>`);
+    await Promise.all([...wrapper.querySelectorAll<LyraLightboxItem>('lr-lightbox-item')].map((item) => item.updateComplete));
+    expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });

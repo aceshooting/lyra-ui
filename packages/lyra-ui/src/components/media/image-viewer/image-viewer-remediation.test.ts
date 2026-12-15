@@ -6,6 +6,7 @@ import '../../lr-image-viewer.js';
 import { LyraImageViewer } from '../../lr-image-viewer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const imageSrc = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
@@ -563,5 +564,72 @@ describe('state synchronization', () => {
     (el as unknown as { onHighlightKeyDown(e: KeyboardEvent, id: string): void }).onHighlightKeyDown(event, 'missing-id');
     expect(event.defaultPrevented).to.equal(false);
     expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+});
+
+describe('lr-image-viewer source, strings, layout and zoom hardening', () => {
+  it('retires a pending anchor retry when the source is replaced', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src="data:image/png;base64,AAAA"></lr-image-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'broken source settles to error');
+    (el as unknown as { anchorRetryIntervalMs: number }).anchorRetryIntervalMs = 10;
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => results.push((event as CustomEvent<{ found: boolean }>).detail.found));
+    const pending = el.scrollToAnchor({ kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    el.src = imageSrc;
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')?.complete === true);
+    expect(await pending).to.equal(false);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(results).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelector('[data-reveal-target]') === null).to.equal(true);
+  });
+
+  it('keeps a navigation requested after the replacement source was assigned', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src="data:image/png;base64,AAAA"></lr-image-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="error"]') !== null, 'broken source settles to error');
+    (el as unknown as { anchorRetryIntervalMs: number }).anchorRetryIntervalMs = 10;
+    el.src = imageSrc;
+    expect(await el.scrollToAnchor({ kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } })).to.equal(true);
+  });
+
+  it('forwards .strings overrides to the composed pan-zoom controls', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${imageSrc} .strings=${{ zoomIn: 'Agrandir' }}></lr-image-viewer>`);
+    await el.updateComplete;
+    const frame = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="frame"]')!;
+    await frame.updateComplete;
+    expect(frame.shadowRoot!.querySelector('[part="zoom-in"]')?.getAttribute('aria-label')).to.equal('Agrandir');
+  });
+
+  it('renders no template whitespace in the image chrome under an inherited pre-wrap', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"><lr-image-viewer
+      src=${imageSrc} annotatable style="inline-size: 320px"
+      .highlights=${[{ id: 'a', label: 'A', anchor: { kind: 'region', rect: { x: 10, y: 10, width: 25, height: 25 } } },
+        { id: 'b', anchor: { kind: 'region', rect: { x: 50, y: 50, width: 20, height: 20 } } }]}
+    ></lr-image-viewer></div>`);
+    const el = wrapper.querySelector<LyraImageViewer>('lr-image-viewer')!;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="highlight"]').length === 2, 'highlights render');
+    el.shadowRoot!.querySelector<HTMLElement>('[part="image-wrapper"]')!.focus();
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="annotation-box"]') !== null).to.equal(true);
+    const frame = el.shadowRoot!.querySelector('[part="frame"]')!;
+    expect(renderedTemplateWhitespace(el.shadowRoot!, { allow: (text) => frame.shadowRoot!.contains(text) })).to.deep.equal([]);
+  });
+
+  it('clamps zoom into the active bounds on writes and when the bounds shrink', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${imageSrc} zoom="999"></lr-image-viewer>`);
+    await el.updateComplete;
+    expect(el.zoom).to.equal(4);
+    expect(el.getAttribute('zoom')).to.equal('4');
+    el.zoom = Number.NaN;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(1);
+    expect(el.getAttribute('zoom')).to.equal('1');
+    el.zoom = 3;
+    await el.updateComplete;
+    el.maxZoom = 2;
+    await el.updateComplete;
+    expect(el.zoom).to.equal(2);
+    expect(el.getAttribute('zoom')).to.equal('2');
   });
 });

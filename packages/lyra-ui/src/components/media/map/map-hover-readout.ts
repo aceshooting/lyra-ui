@@ -29,6 +29,12 @@ export const mapHoverReadoutStyles = css`
     box-shadow: var(--lr-shadow-s);
     font-size: var(--lr-font-size-sm);
   }
+  @media (forced-colors: active) {
+    /* The raised surface and its shadow are flattened, so a system edge keeps the tooltip bounded. */
+    [part='hover-readout'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
 `;
 
 function visible(container: HTMLElement): boolean {
@@ -49,6 +55,7 @@ type Formatter<Detail> = (detail: Detail) => string | null | undefined;
 export class MapHoverReadout<Detail extends ReadoutPoint> {
   private reading?: Readout;
   private observerCleanup?: () => void;
+  private observedContainer?: HTMLElement;
   private revision = 0;
 
   private readonly frame: OwnedFrame;
@@ -63,7 +70,7 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
     this.revision++;
     this.frame.cancel();
     this.observerCleanup?.();
-    this.observerCleanup = undefined;
+    this.observerCleanup = undefined; this.observedContainer = undefined;
     if (!this.reading) return;
     this.reading = undefined;
     this.requestUpdate();
@@ -71,7 +78,7 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
 
   queue(container: HTMLElement, formatter: Formatter<Detail>, detail: Detail,
     current: () => boolean): void {
-    this.observerCleanup ??= this.observe(container);
+    this.watch(container);
     this.frame.schedule(() => {
       if (current()) this.sample(container, formatter, detail, current);
       else this.clear();
@@ -82,7 +89,8 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
     current: () => boolean, keyboard = false): void {
     const revision = ++this.revision;
     const [x, y] = detail.point;
-    if (!visible(container) || x < 0 || y < 0 || x > container.clientWidth || y > container.clientHeight) {
+    // Negated so a NaN coordinate counts as outside the canvas.
+    if (!visible(container) || !(x >= 0 && y >= 0 && x <= container.clientWidth && y <= container.clientHeight)) {
       this.clear();
       return;
     }
@@ -94,8 +102,16 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
       return;
     }
     this.reading = { point: detail.point, text: text.slice(0, 2048), keyboard };
-    this.observerCleanup ??= this.observe(container);
+    this.watch(container);
     this.requestUpdate();
+  }
+
+  /** Observes `container`, replacing the observers of a previous container. */
+  private watch(container: HTMLElement): void {
+    if (this.observerCleanup && this.observedContainer === container) return;
+    this.observerCleanup?.();
+    this.observedContainer = container;
+    this.observerCleanup = this.observe(container);
   }
 
   private observe(container: HTMLElement): () => void {

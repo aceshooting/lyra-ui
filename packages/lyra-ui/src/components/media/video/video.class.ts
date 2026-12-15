@@ -1034,8 +1034,10 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   private canRenderPictureInPicture(): boolean {
     const ownerWindow = this.ownerDocument.defaultView;
     const documentRef = this.ownerDocument as Document & { pictureInPictureEnabled?: boolean };
+    // An active session keeps its exit control even after the page or user agent withdraws entry.
+    if (this.controls === 'full' && this.pictureInPicture) return true;
     return this.controls === 'full' &&
-      typeof ownerWindow?.HTMLVideoElement.prototype.requestPictureInPicture === 'function' &&
+      typeof ownerWindow?.HTMLVideoElement?.prototype?.requestPictureInPicture === 'function' &&
       documentRef.pictureInPictureEnabled !== false;
   }
 
@@ -1061,11 +1063,16 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const documentRef = this.ownerDocument as Document & {
       exitPictureInPicture?: () => Promise<void>;
     };
-    if (!video || !canRequestPictureInPicture(video)) return;
-    const promise = this.isPictureInPicture
-      ? documentRef.exitPictureInPicture?.()
-      : video.requestPictureInPicture().then(() => undefined);
-    void promise?.catch(() => undefined);
+    if (!video) return;
+    // Leaving an active session never depends on entry still being permitted: a page that sets
+    // `disablePictureInPicture`, or a user agent that withdraws the feature, must not trap the
+    // user in the floating window.
+    if (this.isPictureInPicture) {
+      void documentRef.exitPictureInPicture?.()?.catch(() => undefined);
+      return;
+    }
+    if (!canRequestPictureInPicture(video)) return;
+    void video.requestPictureInPicture().then(() => undefined).catch(() => undefined);
   };
 
   private pauseForVisibility(): void {
@@ -1184,7 +1191,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       if (!isCurrent()) return;
       const { parseThumbnailVtt } = await import('./video-thumbnails.js');
       if (!isCurrent()) return;
-      this.thumbnailCues = parseThumbnailVtt(text, fetchTarget.url, fetchTarget.view.URL);
+      this.thumbnailCues = parseThumbnailVtt(text, fetchTarget.url, fetchTarget.view.URL, fetchTarget.view.location);
     } catch {
       if (!isCurrent()) return;
       this.thumbnailCues = [];
@@ -1217,9 +1224,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   };
 
   private renderIcon(name: string, path: string): TemplateResult {
-    return html`<lr-icon library=${this.iconLibrary} name=${name} aria-hidden="true">
-      <path d=${path}></path>
-    </lr-icon>`;
+    return html`<lr-icon library=${this.iconLibrary} name=${name} aria-hidden="true"><path d=${path}></path></lr-icon>`;
   }
 
   /** Keeps consumer glyph markup out of the real button's flat-tree descendants. An author may
@@ -1230,37 +1235,16 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   private renderPlaySlots(): TemplateResult {
-    return html`
-      <slot name="play-icon" ?hidden=${this.playing}>
-        ${this.renderIcon('video-play', 'M8 5v14l11-7Z')}
-      </slot>
-      <slot name="pause-icon" ?hidden=${!this.playing}>
-        ${this.renderIcon('video-pause', 'M8 5h3v14H8zM15 5h3v14h-3z')}
-      </slot>
-    `;
+    return html`<slot name="play-icon" ?hidden=${this.playing}>${this.renderIcon('video-play', 'M8 5v14l11-7Z')}</slot><slot name="pause-icon" ?hidden=${!this.playing}>${this.renderIcon('video-pause', 'M8 5h3v14H8zM15 5h3v14h-3z')}</slot>`;
   }
 
   private renderVolumeSlots(): TemplateResult {
     const silent = this.mediaController.muted || this.mediaController.volume === 0;
-    return html`
-      <slot name="volume-icon" ?hidden=${silent}>
-        ${this.renderIcon('video-volume', 'M4 10v4h4l5 4V6L8 10Zm12-1a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12')}
-      </slot>
-      <slot name="mute-icon" ?hidden=${!silent}>
-        ${this.renderIcon('video-mute', 'M4 10v4h4l5 4V6L8 10Zm12 0 5 5m0-5-5 5')}
-      </slot>
-    `;
+    return html`<slot name="volume-icon" ?hidden=${silent}>${this.renderIcon('video-volume', 'M4 10v4h4l5 4V6L8 10Zm12-1a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12')}</slot><slot name="mute-icon" ?hidden=${!silent}>${this.renderIcon('video-mute', 'M4 10v4h4l5 4V6L8 10Zm12 0 5 5m0-5-5 5')}</slot>`;
   }
 
   private renderFullscreenSlots(): TemplateResult {
-    return html`
-      <slot name="fullscreen-icon" ?hidden=${this.fullscreen}>
-        ${this.renderIcon('video-fullscreen', 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}
-      </slot>
-      <slot name="exit-fullscreen-icon" ?hidden=${!this.fullscreen}>
-        ${this.renderIcon('video-exit-fullscreen', 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5')}
-      </slot>
-    `;
+    return html`<slot name="fullscreen-icon" ?hidden=${this.fullscreen}>${this.renderIcon('video-fullscreen', 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')}</slot><slot name="exit-fullscreen-icon" ?hidden=${!this.fullscreen}>${this.renderIcon('video-exit-fullscreen', 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5')}</slot>`;
   }
 
   private renderThumbnail(): TemplateResult | typeof nothing {
@@ -1276,17 +1260,11 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
     const imageStyle = crop
       ? { transform: `scale(var(--_lr-video-thumbnail-scale, 1)) translate(${-cue.x!}px, ${-cue.y!}px)` }
       : {};
-    return html`
-      <div
+    return html`<div
         part="thumbnail"
         ?data-sprite=${crop}
         aria-hidden="true"
-      >
-        <div style=${styleMap(frameStyle)}>
-          <img src=${cue.src} alt="" style=${styleMap(imageStyle)} @load=${this.positionThumbnail}>
-        </div>
-      </div>
-    `;
+      ><div style=${styleMap(frameStyle)}><img src=${cue.src} alt="" style=${styleMap(imageStyle)} @load=${this.positionThumbnail}></div></div>`;
   }
 
   private renderControls(posterActive: boolean): TemplateResult | typeof nothing {
@@ -1302,28 +1280,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
       current: formatMediaTime(this.currentTime, this.effectiveLocale),
       duration: formatMediaTime(this.duration, this.effectiveLocale),
     });
-    return html`
-      <div part="controls-overlay">
-        <div part="controls">
-          <slot name="controls-start"></slot>
-          <span class="icon-button-stack" ?hidden=${posterActive}>
-            <button
+    return html`<div part="controls-overlay"><div part="controls"><slot name="controls-start"></slot><span class="icon-button-stack" ?hidden=${posterActive}><button
               type="button"
               data-control="play"
               aria-label=${this.localize(this.playing ? 'pause' : 'play')}
               @click=${this.togglePlay}
               @focus=${this.onControlFocus}
               @blur=${this.onControlBlur}
-            ></button>
-            ${this.renderDecorativeIconLayer(this.renderPlaySlots())}
-          </span>
-          <slot name="controls-after-play"></slot>
-          <div
+            ></button>${this.renderDecorativeIconLayer(this.renderPlaySlots())}</span><slot name="controls-after-play"></slot><div
             part="timeline"
             @pointermove=${this.onTimelinePointerMove}
             @pointerleave=${this.onTimelinePointerLeave}
-          >
-            <input
+          ><input
               part="progress"
               type="range"
               min="0"
@@ -1334,24 +1302,12 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
               aria-valuetext=${positionText}
               ?disabled=${max <= 0}
               @input=${this.onTimelineInput}
-            >
-            <span part="timeline-track">
-              <span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span>
-            </span>
-            <span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>
-            ${this.renderThumbnail()}
-          </div>
-          ${this.renderTimeReadout()}
-          <span class="icon-button-stack">
-            <button
+            ><span part="timeline-track"><span part="timeline-indicator" style=${styleMap({ 'inline-size': `${progress}%` })}></span></span><span part="timeline-thumb" style=${styleMap({ 'inset-inline-start': `${progress}%` })}></span>${this.renderThumbnail()}</div>${this.renderTimeReadout()}<span class="icon-button-stack"><button
               type="button"
               data-control="mute"
               aria-label=${this.localize(this.mediaController.muted ? 'videoUnmute' : 'videoMute')}
               @click=${this.toggleMute}
-            ></button>
-            ${this.renderDecorativeIconLayer(this.renderVolumeSlots())}
-          </span>
-          <input
+            ></button>${this.renderDecorativeIconLayer(this.renderVolumeSlots())}</span><input
             data-control="volume"
             type="range"
             min="0"
@@ -1361,43 +1317,23 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
             aria-label=${this.localize('videoVolume')}
             aria-valuetext=${formatProgressPercent(this.effectiveLocale, finiteRange(this.volume, 1, 0, 1) * 100)}
             @input=${this.onVolumeInput}
-          >
-          ${this.captionTracks.length
-            ? html`<span class="select-control">
-                <select
+          >${this.captionTracks.length
+            ? html`<span class="select-control"><select
                   data-control="captions"
                   aria-label=${this.localize('videoCaptions')}
                   @change=${this.onCaptionChange}
-                >
-                  <option value="-1">${this.localize('videoCaptionsOff')}</option>
-                  ${this.captionTracks.map(({ track, label, language }, index) => html`
-                    <option
+                ><option value="-1">${this.localize('videoCaptionsOff')}</option>${this.captionTracks.map(({ track, label, language }, index) => html`<option
                       value=${String(index)}
                       lang=${language || nothing}
                       ?selected=${track.mode !== 'disabled'}
-                    >${label ?? this.captionLanguageName(language) ?? this.localize('videoCaptions')}</option>
-                  `)}
-                </select>
-                <lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true">
-                  <path d="m7 10 5 5 5-5"></path>
-                </lr-icon>
-              </span>`
-            : nothing}
-          ${this.controls === 'full'
-            ? html`<span class="select-control select-control-rate">
-                <select
+                    >${label ?? this.captionLanguageName(language) ?? this.localize('videoCaptions')}</option>`)}</select><lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></lr-icon></span>`
+            : nothing}${this.controls === 'full'
+            ? html`<span class="select-control select-control-rate"><select
                   data-control="rate"
                   aria-label=${this.localize('avPlayerPlaybackRate')}
                   @change=${this.onRateChange}
-                >
-                  ${this.renderRateOptions()}
-                </select>
-                <lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true">
-                  <path d="m7 10 5 5 5-5"></path>
-                </lr-icon>
-              </span>`
-            : nothing}
-          ${canPip
+                >${this.renderRateOptions()}</select><lr-icon class="select-control-icon" library=${this.iconLibrary} name="chevron-down" aria-hidden="true"><path d="m7 10 5 5 5-5"></path></lr-icon></span>`
+            : nothing}${canPip
             ? html`<button
                 type="button"
                 data-control="picture-in-picture"
@@ -1406,23 +1342,16 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
                 )}
                 @click=${this.togglePictureInPicture}
               >${this.renderIcon('video-picture-in-picture', 'M3 5h18v14H3Zm10 6h6v5h-6z')}</button>`
-            : nothing}
-          ${canFullscreen
-            ? html`<span class="icon-button-stack">
-                <button
+            : nothing}${canFullscreen
+            ? html`<span class="icon-button-stack"><button
                   type="button"
                   data-control="fullscreen"
                   aria-label=${this.localize(
                     this.fullscreen ? 'videoExitFullscreen' : 'videoEnterFullscreen',
                   )}
                   @click=${this.onFullscreenButton}
-                ></button>
-                ${this.renderDecorativeIconLayer(this.renderFullscreenSlots())}
-              </span>`
-            : nothing}
-        </div>
-      </div>
-    `;
+                ></button>${this.renderDecorativeIconLayer(this.renderFullscreenSlots())}</span>`
+            : nothing}</div></div>`;
   }
 
   constructor() {
@@ -1443,11 +1372,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
         ? normalizeLabel(this.title) ?? this.localize('videoPlayerLabel')
         : this.localize('videoPlayerLabel');
     const posterActive = Boolean(safePoster && this.posterVisible && !this.loadFailed);
-    return html`
-      ${this.panorama.renderNotice()}
-      <div class="sizing-stage" style=${styleMap({ '--_lr-video-source-ratio': this.intrinsicRatio?.toString() })}>
-      <div part="base video-wrapper player">
-        <div class="media-allocation"><video
+    return html`${this.panorama.renderNotice()}<div class="sizing-stage" style=${styleMap({ '--_lr-video-source-ratio': this.intrinsicRatio?.toString() })}><div part="base video-wrapper player"><div class="media-allocation"><video
           ${ref(this.mediaRef)}
           part="video body"
           ?data-panorama=${this.panorama.ready}
@@ -1466,37 +1391,18 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
           preload=${safePreload(this.preload)}
           poster=${safePoster ?? nothing}
           aria-label=${label}
-        ></video></div>
-        ${this.panorama.renderViewport(label, this.panoramaEnabled)}
-        ${posterActive
-          ? html`<div part="poster-overlay">
-              <img src=${safePoster} alt="">
-              <span class="icon-button-stack">
-                <button
+        ></video></div>${this.panorama.renderViewport(label, this.panoramaEnabled)}${posterActive
+          ? html`<div part="poster-overlay"><img src=${safePoster} alt=""><span class="icon-button-stack"><button
                   part="poster-play-button"
                   type="button"
                   aria-label=${this.localize('play')}
                   @click=${this.onPosterPlay}
                   @focus=${this.onControlFocus}
                   @blur=${this.onControlBlur}
-                ></button>
-                ${this.renderDecorativeIconLayer(html`
-                  <slot name="poster-icon">${this.renderIcon('video-poster-play', 'M8 5v14l11-7Z')}</slot>
-                `)}
-              </span>
-            </div>`
-          : nothing}
-        ${this.sourceFailed ? html`<div part="error" ?data-with-poster=${posterActive}>${this.localize('avPlayerFailedToLoad')}</div>` : nothing}
-        ${this.title ? html`<div part="video-title-overlay" dir="auto">${this.title}</div>` : nothing}
-        ${this.captionText
+                ></button>${this.renderDecorativeIconLayer(html`<slot name="poster-icon">${this.renderIcon('video-poster-play', 'M8 5v14l11-7Z')}</slot>`)}</span></div>`
+          : nothing}${this.sourceFailed ? html`<div part="error" ?data-with-poster=${posterActive}>${this.localize('avPlayerFailedToLoad')}</div>` : nothing}${this.title ? html`<div part="video-title-overlay" dir="auto">${this.title}</div>` : nothing}${this.captionText
           ? html`<div part="caption-overlay"><div part="caption" dir="auto">${this.captionText}</div></div>`
-          : nothing}
-        ${this.renderControls(posterActive)}
-        <span hidden><slot @slotchange=${this.onSourceSlotChange}></slot></span>
-      </div>
-      </div>
-      ${this.panorama.renderHotspots(this.projection === 'equirectangular')}
-    `;
+          : nothing}${this.renderControls(posterActive)}<span hidden><slot @slotchange=${this.onSourceSlotChange}></slot></span></div></div>${this.panorama.renderHotspots(this.projection === 'equirectangular')}`;
   }
 }
 

@@ -1,8 +1,10 @@
 import { expect, fixtureCleanup, nextFrame, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { AnchorMapEngine, mountMap, restoreMapEnvironment, stubMapEnvironment } from '../../../../test/map-anchors.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraMap, LyraMapHoverReadoutDetail } from '../../lr-map.js';
+import { nothing } from 'lit';
 import { MapHoverReadout } from './map-hover-readout.js';
 
 function sample(engine: AnchorMapEngine, x: number, y: number, lng = 20, lat = 45): void {
@@ -189,6 +191,41 @@ describe('map hover readout observation', () => {
     } finally {
       host.remove();
     }
+  });
+
+  it('treats a non-finite point as outside and follows a replaced container', async () => {
+    const host = document.createElement('div');
+    const first = document.createElement('div'), second = document.createElement('div');
+    first.style.cssText = second.style.cssText = 'width:40px;height:40px';
+    document.body.append(host, first, second);
+    try {
+      let updates = 0;
+      const readout = new MapHoverReadout<{ readonly point: readonly [number, number] }>(host, () => { updates++; });
+      for (const point of [[Number.NaN, 5], [5, Number.NaN]] as const) {
+        readout.sample(first, () => 'value', { point }, () => true);
+        expect(readout.render(first, 'ltr'), `point ${String(point)}`).to.equal(nothing);
+      }
+      readout.sample(first, () => 'value', { point: [1, 1] }, () => true);
+      readout.sample(second, () => 'value', { point: [2, 2] }, () => true);
+      expect(readout.render(second, 'ltr') === nothing).to.equal(false);
+      const before = updates;
+      second.hidden = true;
+      await waitUntil(() => updates > before, 'hiding the current container clears the readout');
+      expect(readout.render(second, 'ltr')).to.equal(nothing);
+      readout.clear();
+    } finally { host.remove(); first.remove(); second.remove(); }
+  });
+
+  it('bounds the readout with a system edge under forced colors', async function () {
+    await setForcedColors('active');
+    stubMapEnvironment();
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const { map, engine } = await mountMap(el => { el.hoverReadoutFormatter = () => 'Edge'; });
+      sample(engine, 20, 20);
+      await waitUntil(() => readout(map) !== null);
+      expect(getComputedStyle(readout(map)!).borderTopStyle).to.equal('solid');
+    } finally { fixtureCleanup(); restoreMapEnvironment(); await setForcedColors('none'); }
   });
 
   it('keeps sampling when the owner window refuses to construct observers', async () => {

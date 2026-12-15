@@ -82,6 +82,9 @@ describe('<lr-style-panel> design dialog', () => {
     expect(exportButton!.getBoundingClientRect().right).to.be.at.most(importButton!.getBoundingClientRect().left + 1);
     expect(panel.shadowRoot!.querySelectorAll('slot[name="design-actions"]').length).to.equal(1);
     expect(panel.shadowRoot!.querySelectorAll('.accent-popover slot[name="design-actions"]').length).to.equal(0);
+    // Axe blends the surface's opacity into every contrast ratio, and skips it at 0, so audit once it has faded in.
+    const surface = dialog.shadowRoot!.querySelector('[part~="popup"]')!;
+    await waitUntil(() => getComputedStyle(surface).opacity === '1', 'the design dialog has faded in');
     await expect(panel).to.be.accessible();
   });
 

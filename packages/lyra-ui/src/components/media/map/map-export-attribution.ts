@@ -2,7 +2,6 @@ import { getInheritedPropertyDescriptor } from '../../../internal/data-descripto
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
 import { LyraMapImageExportError } from './map-image-export.js';
-import { orderMapAttributions } from './map-attribution-order.js';
 
 export interface MapExportAttributionPeer {
   getStyle(): unknown;
@@ -11,7 +10,8 @@ export interface MapExportAttributionPeer {
 export interface MapExportAttributionContext {
   readonly document: Document;
   readonly customAttribution?: unknown;
-  /** `'declared'` lists custom credits first, then source credits, as the attribution control does. */
+  /** `'declared'` lists custom credits first, then source credits, as the attribution control does.
+   *  Every credit is sanitized before credits are compared by their text, in either order. */
   readonly attributionOrder?: 'declared';
   readonly signal?: AbortSignal;
   current(): boolean;
@@ -70,7 +70,9 @@ export async function collectMapExportAttribution(peer: MapExportAttributionPeer
       if (typeof length !== 'number' || length > MAX_SOURCES) return fail();
       for (let i = 0; i < length; i++) { const value = read(custom, String(i)); if (value === undefined) return fail(); credit(value); }
     } else credit(custom);
-    if (context.attributionOrder === 'declared') { credits = [...orderMapAttributions(credits, sourceCredits, context.document).visible]; check(); }
+    // Raw markup is never parsed here: ordering only concatenates, and duplicates are dropped by
+    // their sanitized text below.
+    if (context.attributionOrder === 'declared') credits = [...credits, ...sourceCredits.filter(value => !credits.includes(value))];
     const output: string[] = [];
     let sanitizer: HtmlSanitizer | null | undefined;
     for (const value of credits) {

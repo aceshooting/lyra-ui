@@ -23,7 +23,8 @@ export async function prepareMapLocalImage(input: string, context: MapImagePrepa
       context.owner.ownerDocument !== document || !context.isCurrent()) failed();
   };
   context.signal.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(abort, MAP_IMAGE_LIMITS.decodeTimeoutMs);
+  // The owner window's timer: the module realm can be a detached frame that never fires it.
+  const timer = view.setTimeout(abort, MAP_IMAGE_LIMITS.decodeTimeoutMs);
   let response: Response | undefined, objectUrl: string | undefined;
   let retained = false;
   const image = new view.Image();
@@ -72,7 +73,7 @@ export async function prepareMapLocalImage(input: string, context: MapImagePrepa
     retained = true;
     return result;
   } finally {
-    clearTimeout(timer); context.signal.removeEventListener('abort', abort);
+    view.clearTimeout(timer); context.signal.removeEventListener('abort', abort);
     controller.abort(); image.onload = null; image.onerror = null; image.removeAttribute('src');
     if (response?.body && !response.body.locked) void response.body.cancel().catch(() => {});
     if (objectUrl && !retained) view.URL.revokeObjectURL(objectUrl);

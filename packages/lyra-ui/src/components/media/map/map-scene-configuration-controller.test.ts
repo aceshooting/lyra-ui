@@ -9,7 +9,8 @@ function harness() {
   const preparations: unknown[] = [];
   const errors = new Set<() => void>();
   const peer = {
-    getStyle: () => ({ sources: { dem: { type: 'raster-dem' } }, projection, terrain }),
+    getStyle: (): { sources: Record<string, unknown>; projection?: unknown; terrain?: unknown } =>
+      ({ sources: { dem: { type: 'raster-dem' } }, projection, terrain }),
     getProjection: () => projection,
     getTerrain: () => terrain,
     setProjection(value: unknown) { writes.push('projection'); projection = value; },
@@ -262,5 +263,35 @@ describe('map scene configuration controller', () => {
     h.peer.on = on;
     h.controller.sync(h.peer, 2, () => true, 'mercator', null); await h.controller.work;
     expect(h.writes).to.deep.equal(['projection', 'terrain']); expect(h.errors.size).to.equal(0);
+  });
+});
+
+describe('map scene configuration pending ownership', () => {
+  it('clears pending when a superseding sync exits because the map is no longer current', async () => {
+    const h = harness(); let resolve!: () => void; let changes = 0;
+    const controller = new MapSceneConfigurationController({ changed: () => { changes++; }, failed: () => undefined });
+    h.peer.prepareFeatures = () => new Promise<void>(yes => { resolve = yes; });
+    controller.sync(h.peer, 1, () => true, 'mercator', undefined);
+    expect(controller.pending).to.equal(true);
+    const previous = controller.work;
+    const before = changes;
+    controller.sync(h.peer, 1, () => false, 'globe', undefined);
+    expect(controller.pending).to.equal(false);
+    expect(changes).to.equal(before + 1);
+    resolve(); await previous;
+    expect(controller.pending).to.equal(false);
+    expect(h.writes).to.deep.equal([]);
+  });
+
+  it('clears pending when the superseding sync loses currency during its reads', async () => {
+    const h = harness(); let resolve!: () => void; let current = true;
+    h.peer.prepareFeatures = () => new Promise<void>(yes => { resolve = yes; });
+    h.controller.sync(h.peer, 1, () => current, 'mercator', undefined);
+    const previous = h.controller.work;
+    h.peer.getStyle = () => { current = false; return { sources: {} }; };
+    h.controller.sync(h.peer, 1, () => current, 'globe', undefined);
+    expect(h.controller.pending).to.equal(false);
+    resolve(); await previous;
+    expect(h.controller.pending).to.equal(false);
   });
 });

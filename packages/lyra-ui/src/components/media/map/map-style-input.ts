@@ -9,7 +9,8 @@ function range(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const match = /^u\+(?:([0-9a-f]{1,6})(?:-([0-9a-f]{1,6}))?|([0-9a-f]{0,5}\?{1,6}))$/i.exec(value);
   if (!match) return false;
-  if (match[3] !== undefined) return match[3].length <= 6;
+  // A wildcard range starts at its digits with every `?` as 0; that start must be a code point.
+  if (match[3] !== undefined) return match[3].length <= 6 && Number.parseInt(match[3].replaceAll('?', '0'), 16) <= 0x10ffff;
   const start = Number.parseInt(match[1]!, 16), end = Number.parseInt(match[2] ?? match[1]!, 16);
   return start <= end && end <= 0x10ffff;
 }
@@ -86,7 +87,8 @@ export function snapshotMapStyle(value: unknown, view?: Window | null): unknown 
   const style = snapshotPublicCollection(value, view, {
     recordKey: (key, _entry, depth) => depth === 0 && (key === 'glyphs' || key === 'font-faces') ? 'omit' : 'copy',
   });
-  if (!isPlainDataRecord(style)) return style;
+  // With no admitted provider to restore, the first snapshot is already the whole result.
+  if (!isPlainDataRecord(style) || Reflect.ownKeys(providers).length === 0) return style;
   // The final snapshot retains the existing whole-style node/entry limits as well.
   return snapshotPublicCollection({ ...style, ...providers }, view);
 }

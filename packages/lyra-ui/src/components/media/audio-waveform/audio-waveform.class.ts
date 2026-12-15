@@ -307,6 +307,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   private paintedPeaks?: readonly number[];
   private paintedSize = '';
   private hostDisconnecting = false;
+  /** A `reload()` asked for while detached, replayed on the next connection. */
+  private reloadOnConnect = false;
   private trimKeyboardChanged = false;
   private dragOrigin?: { start: number; end: number | null };
   /** Pixels between the grab point and the handle's own time, so a grab never moves the handle. */
@@ -389,7 +391,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   /** Starts playback, from the selection start when trimming and the playhead is outside the
-   *  selection. Resolves with the native promise; immediately when there is nothing to play. */
+   *  selection. Resolves with the native promise; immediately when there is nothing to play or the
+   *  host is detached. */
   play(): Promise<void> {
     if (!this.mediaController.element || !this.canPlay) return Promise.resolve();
     if (this.selectionEnforced) {
@@ -426,12 +429,16 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.emitTimeChange(true);
   }
 
-  /** Retries a failed clip or waveform: reloads the media and repeats a decode. */
+  /** Retries a failed clip or waveform: reloads the media from its start, stopped, and repeats a
+   *  decode. A detached host defers the reload until it is connected again. */
   reload(): void {
+    if (!this.isConnected) {
+      this.reloadOnConnect = true;
+      return;
+    }
+    this.reloadOnConnect = false;
     this.resetDecode();
-    this.mediaError = false;
-    this.metadataLoaded = false;
-    this.mediaDuration = 0;
+    this.resetMediaState();
     if (this.sourceUnsafe && this.localBlob) this.refreshMediaSource();
     this.mediaController.load();
     this.requestUpdate();
@@ -465,7 +472,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   private get canPlay(): boolean {
-    return !this.disabled && this.hasSource && !this.mediaFailed && this.mediaUrl !== null;
+    return this.isConnected && !this.disabled && this.hasSource && !this.mediaFailed && this.mediaUrl !== null;
   }
 
   private get canSeek(): boolean {
@@ -536,10 +543,12 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     // A same-task move keeps the clip loaded and playing; only the frame loop restarts.
     if (this.detached.cancel()) {
       this.scheduleFrame();
+      if (this.reloadOnConnect) this.reload();
       return;
     }
     this.mediaController.reconnect();
     this.refreshMediaSource();
+    if (this.reloadOnConnect) this.reload();
     this.requestUpdate();
   }
 
@@ -834,7 +843,10 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   // ---- trim ------------------------------------------------------------------------------------
 
-  /** Writes one handle, snapped to the step and kept a step away from the other. */
+  /** Writes one handle, snapped to the step and kept a step away from the other. A range already
+   *  narrower than one step never pushes a handle backwards: it can only widen. The other handle's
+   *  raw value is rewritten to the effective one it shows, so an inverted or out-of-range pair
+   *  cannot make it jump when this handle moves. */
   private setTrim(handle: TrimHandle, seconds: number): boolean {
     const duration = this.duration;
     if (!(duration > 0)) return false;
@@ -842,14 +854,21 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const gap = Math.min(step, duration);
     const { start, end } = this.trimRange;
     let next = clampSteppedValue(seconds, 0, duration, step);
-    next = handle === 'start' ? Math.min(next, Math.max(0, end - gap)) : Math.max(next, Math.min(duration, start + gap));
+    next = handle === 'start'
+      ? Math.min(next, Math.max(0, end - gap, start))
+      : Math.max(next, Math.min(duration, start + gap, end));
     next = Math.round(next * 1e6) / 1e6;
+    // Snapping and the minimum gap never move a handle against (or without) the requested direction.
+    const current = handle === 'start' ? start : end;
+    if (next !== current && (seconds - current) * (next - current) <= 0) return false;
     if (handle === 'start') {
       if (next === start) return false;
       this.trimStart = next;
+      if (this.trimEnd != null && this.trimEnd !== end) this.trimEnd = end;
     } else {
       if (next === end) return false;
       this.trimEnd = next;
+      if (this.trimStart !== start) this.trimStart = start;
     }
     return true;
   }
@@ -868,8 +887,8 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const gap = Math.min(this.trimStepSeconds, duration);
     const { start, end } = this.trimRange;
     let target: number;
-    if (action === 'min') target = handle === 'start' ? 0 : start + gap;
-    else if (action === 'max') target = handle === 'start' ? end - gap : duration;
+    if (action === 'min') target = handle === 'start' ? 0 : Math.min(start + gap, end);
+    else if (action === 'max') target = handle === 'start' ? Math.max(end - gap, start) : duration;
     else target = (handle === 'start' ? start : end) + action * this.trimStepSeconds;
     if (this.setTrim(handle, target)) {
       this.trimKeyboardChanged = true;
@@ -1092,8 +1111,9 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     const duration = this.duration;
     const gap = Math.min(this.trimStepSeconds, duration);
     const value = handle === 'start' ? range.start : range.end;
-    const min = handle === 'start' ? 0 : Math.min(duration, range.start + gap);
-    const max = handle === 'start' ? Math.max(0, range.end - gap) : duration;
+    // A range narrower than one step keeps each handle's value inside its own bounds.
+    const min = handle === 'start' ? 0 : Math.min(duration, range.start + gap, value);
+    const max = handle === 'start' ? Math.max(0, range.end - gap, value) : duration;
     const interactive = !this.disabled;
     const label = this.localize(handle === 'start' ? 'audioWaveformTrimStart' : 'audioWaveformTrimEnd');
     const ratio = value / duration;

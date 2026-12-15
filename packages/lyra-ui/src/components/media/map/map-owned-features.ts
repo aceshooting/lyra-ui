@@ -267,7 +267,11 @@ export class MapOwnedFeatures {
               imageUpdate!.beforeNativeMutation(); check();
             },
             // Release the native lease before callback-queued work runs, not after this await.
-            afterMutation: safeToRestore => { imageUpdate!.settleNative(safeToRestore); },
+            afterMutation: (safeToRestore, committed) => {
+              imageUpdate!.settleNative(safeToRestore, committed);
+              // Record the committed catalog at the native boundary, before any await can cancel.
+              if (committed && this.peer === map) { this.cache = desired; this.hasResources = hasResources; }
+            },
             beforeSourceChange: context.beforeSourceChange,
             prepare: async (requirements, signal) => {
               if (typeof map.prepareFeatures === 'function') await map.prepareFeatures(requirements, { signal });

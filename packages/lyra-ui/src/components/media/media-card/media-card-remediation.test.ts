@@ -233,3 +233,76 @@ it('auto-detects an empty kind from mime-type and normalizes an unknown frame', 
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="media"]')?.localName).to.equal('img');
 });
+
+const GIF = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+it('keeps kind and frame readback and attributes on their closed sets', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src=${GIF} mime-type="image/gif" kind="image" frame="plain"></lr-media-card>`);
+  el.setAttribute('kind', 'bogus');
+  el.setAttribute('frame', 'bogus');
+  await el.updateComplete;
+  expect([el.kind, el.getAttribute('kind'), el.frame, el.getAttribute('frame')]).to.deep.equal([undefined, null, 'card', 'card']);
+  el.kind = 'pdf' as never;
+  el.frame = 'glass' as never;
+  await el.updateComplete;
+  expect([el.kind, el.getAttribute('kind'), el.frame, el.getAttribute('frame')]).to.deep.equal([undefined, null, 'card', 'card']);
+  el.kind = 'video';
+  el.frame = 'plain';
+  await el.updateComplete;
+  expect([el.kind, el.getAttribute('kind'), el.frame, el.getAttribute('frame')]).to.deep.equal(['video', 'video', 'plain', 'plain']);
+});
+
+it('consumes a removed filename as empty in readback and event details', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src=${GIF} mime-type="image/gif" filename="a.gif"></lr-media-card>`);
+  el.removeAttribute('filename');
+  await el.updateComplete;
+  expect(el.filename).to.equal('');
+  const details: unknown[] = [];
+  el.addEventListener('lr-media-open', (event) => details.push((event as CustomEvent<{ filename: unknown }>).detail.filename));
+  el.click();
+  expect(details).to.deep.equal(['']);
+});
+
+it('treats a non-string mime type as absent instead of throwing from render', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" filename="report.bin"></lr-media-card>`);
+  el.mimeType = 42 as never;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.localName).to.equal('a');
+  el.mimeType = { trim: () => { throw new Error('hostile'); } } as never;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.localName).to.equal('a');
+});
+
+it('keeps the visible failure text in a failed image action name', async () => {
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src=${GIF} mime-type="image/gif" filename="cat.gif"></lr-media-card>`);
+  el.shadowRoot!.querySelector('img')!.dispatchEvent(new Event('error'));
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector('button[part="base"]')!;
+  const visible = el.shadowRoot!.querySelector('[part="media-error"]')!.textContent!.trim();
+  expect(visible.length > 0).to.equal(true);
+  expect(base.getAttribute('aria-label')!.startsWith(visible)).to.equal(true);
+  expect(base.getAttribute('aria-label')!.includes('cat.gif')).to.equal(true);
+});
+
+it('paints a system-colour pressed cue on the whole-card action under forced colors', async function () {
+  this.timeout(30000);
+  const el = await fixture<LyraMediaCard>(html`<lr-media-card src="/file" filename="report.bin"></lr-media-card>`);
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const base = el.shadowRoot!.querySelector('a[part="base"]') as HTMLElement;
+    const resting = getComputedStyle(base).borderTopColor;
+    await hoverUntilMatched(base, 'the pointer reaches the file chip');
+    await waitUntil(() => getComputedStyle(base).borderTopColor !== resting, 'the hovered chip repaints its edge', { timeout: 4000 });
+    const hovered = getComputedStyle(base).borderTopColor;
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => base.matches(':active'), 'the chip is pressed', { timeout: 8000 });
+    await waitUntil(() => {
+      const pressed = getComputedStyle(base).borderTopColor;
+      return pressed !== resting && pressed !== hovered;
+    }, 'the pressed chip paints its own system-colour edge', { timeout: 4000 });
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});

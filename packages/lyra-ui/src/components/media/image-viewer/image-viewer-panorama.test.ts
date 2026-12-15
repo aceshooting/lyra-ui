@@ -691,4 +691,20 @@ describe('lr-image-viewer panorama', () => {
     }
   });
 
+  it('discards a flat-image annotation draft when the panorama takes over', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${PNG} annotatable></lr-image-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')?.complete === true);
+    await el.updateComplete;
+    const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part="image-wrapper"]')!;
+    await focusByKeyboard(wrapper);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="annotation-box"]').length).to.equal(1);
+    el.engine = 'webgl'; el.projection = 'equirectangular';
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="panorama"]')?.hasAttribute('data-ready') === true, 'renderer ready');
+    el.projection = 'flat';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="annotation-box"]').length).to.equal(0);
+  });
+
 });

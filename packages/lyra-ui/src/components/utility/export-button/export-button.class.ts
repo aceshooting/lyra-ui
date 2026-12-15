@@ -151,13 +151,16 @@ function projectExportColumn(value: unknown): Readonly<LyraCsvColumn> | undefine
   if (
     key === MISSING_OWN_DATA_DESCRIPTOR ||
     key === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    label === MISSING_OWN_DATA_DESCRIPTOR ||
-    label === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    typeof key.value !== 'string' ||
-    typeof label.value !== 'string'
+    typeof key.value !== 'string'
   )
     return undefined;
-  return Object.freeze({ key: key.value, label: label.value });
+  // The key is the allow-list entry; a missing or unusable label only falls back to the key as
+  // the header, never drops the column (dropping every column would widen the export).
+  const header =
+    label !== MISSING_OWN_DATA_DESCRIPTOR && label !== UNSAFE_OWN_DATA_DESCRIPTOR && typeof label.value === 'string'
+      ? label.value
+      : key.value;
+  return Object.freeze({ key: key.value, label: header });
 }
 
 function formatArrayLength(value: unknown): { source: object; length: number } | undefined {
@@ -344,6 +347,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   private _columns: readonly Readonly<LyraCsvColumn>[] = Object.freeze([]);
   private columnsSource?: unknown;
+  private columnsFailClosed = false;
 
   /** Column allow-list (and CSV header labels) for both export formats. Left
    *  at its default empty array, both formats fall back to the union of the
@@ -358,6 +362,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     const snapshot = snapshotExportArray(next, projectExportColumn);
     this._columns = snapshot;
     this.columnsSource = next;
+    // A non-empty allow-list whose entries are all unusable exports no columns rather than
+    // falling back to every row key.
+    this.columnsFailClosed = snapshot.length === 0 && isRuntimeArray(next) && (readOwnArrayLength(next) ?? 0) > 0;
   }
 
   /** Lazy row source, consulted only when a built-in CSV/JSON download is actually about to be
@@ -974,7 +981,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  reading `this.rows`, so a lazy `getRows` source derives its own header row instead of one
    *  built from a stale eager property. */
   private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[]): readonly LyraCsvColumn[] {
-    if (columns.length > 0) return columns;
+    if (columns.length > 0 || this.columnsFailClosed) return columns;
     const keys = new Set<string>();
     for (let index = 0; index < rows.length; index += 1) {
       if (!Object.hasOwn(rows, index)) continue;

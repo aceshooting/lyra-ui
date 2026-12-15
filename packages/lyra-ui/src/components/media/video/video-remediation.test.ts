@@ -3,6 +3,8 @@ import '../../lr-video.js';
 import type { LyraVideo } from '../../lr-video.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { parseThumbnailVtt } from './video-thumbnails.js';
 
 const POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -263,4 +265,78 @@ it('withdraws a scrub preview while the duration is unknown and restores it when
     await el.updateComplete;
     expect(preview()?.src).to.equal(POSTER);
   } finally { URL.revokeObjectURL(url); }
+});
+
+function restoreOwn(target: object, name: PropertyKey, descriptor?: PropertyDescriptor): void {
+  if (descriptor) Object.defineProperty(target, name, descriptor);
+  else delete (target as Record<PropertyKey, unknown>)[name];
+}
+
+it('keeps an active picture-in-picture session exitable after the platform withdraws entry', async () => {
+  const saved = (['pictureInPictureEnabled', 'exitPictureInPicture'] as const)
+    .map((key) => [key, Object.getOwnPropertyDescriptor(document, key)] as const);
+  const enterDescriptor = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, 'requestPictureInPicture');
+  let exits = 0;
+  try {
+    Object.defineProperty(HTMLVideoElement.prototype, 'requestPictureInPicture', { configurable: true, value: () => Promise.resolve() });
+    Object.defineProperty(document, 'pictureInPictureEnabled', { configurable: true, value: true });
+    Object.defineProperty(document, 'exitPictureInPicture', { configurable: true, value: () => { exits++; return Promise.resolve(); } });
+    const el = await fixture<LyraVideo>(html`<lr-video controls="full"></lr-video>`);
+    const video = el.shadowRoot!.querySelector('video')!;
+    Object.defineProperty(el.shadowRoot!, 'pictureInPictureElement', { configurable: true, get: () => video });
+    video.dispatchEvent(new Event('enterpictureinpicture', { bubbles: true }));
+    await el.updateComplete;
+    // The page or the user agent withdraws picture in picture while the session is active.
+    video.disablePictureInPicture = true;
+    Object.defineProperty(document, 'pictureInPictureEnabled', { configurable: true, value: false });
+    el.requestUpdate();
+    await el.updateComplete;
+    const action = control<HTMLButtonElement>(el, 'picture-in-picture');
+    expect(action, 'the exit control stays while the session is active').to.not.equal(null);
+    expect(action.getAttribute('aria-label')).to.equal('Exit picture in picture');
+    action.click();
+    expect(exits).to.equal(1);
+  } finally {
+    for (const [key, descriptor] of saved) restoreOwn(document, key, descriptor);
+    restoreOwn(HTMLVideoElement.prototype, 'requestPictureInPicture', enterDescriptor);
+  }
+});
+
+it('renders no template whitespace under a preserving white-space with captions, title and thumbnails', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-video controls="full" title="Clip" poster=${POSTER}></lr-video></div>`);
+  const el = wrapper.querySelector('lr-video')!;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
+});
+
+describe('thumbnail WebVTT timestamps', () => {
+  const parse = (timing: string) => parseThumbnailVtt(`WEBVTT\n\n${timing}\nthumb.jpg\n`, 'https://example.test/t.vtt', URL);
+
+  it('accepts WebVTT timestamps with and without hours', () => {
+    expect(parse('00:01.500 --> 00:02.000').map((cue) => [cue.start, cue.end])).to.deep.equal([[1.5, 2]]);
+    expect(parse('01:00:00.000 --> 01:00:10.000').map((cue) => [cue.start, cue.end])).to.deep.equal([[3600, 3610]]);
+    expect(parse('100:00:00.000 --> 100:00:01.000').map((cue) => cue.start)).to.deep.equal([360000]);
+  });
+
+  it('rejects overflowing and malformed timestamps', () => {
+    for (const timing of [
+      '00:00.000 --> 1e308:00.000',
+      '00:00.000 --> 01:-30.000',
+      '00:00.000 --> :10.000',
+      '00:00.000 --> 1.5:00.000',
+      '00:00.000 --> 00:90.000',
+      '00:00.000 --> 00:00:60.000',
+      '00:00.000 --> Infinity:00.000',
+      '00:00.000 --> 0x10:00.000',
+      `00:00.000 --> ${'9'.repeat(400)}:00:00.000`,
+    ]) expect(parse(timing), timing).to.deep.equal([]);
+  });
+
+  it('judges a same-origin custom-scheme thumbnail against the owner location it is given', () => {
+    const location = { protocol: 'app:', host: 'bundle', origin: 'app://bundle' };
+    const cues = parseThumbnailVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nthumb.jpg\n', 'app://bundle/thumbs.vtt', URL, location);
+    expect(cues.map((cue) => cue.src)).to.deep.equal(['app://bundle/thumb.jpg']);
+    const foreign = parseThumbnailVtt('WEBVTT\n\n00:00.000 --> 00:01.000\nthumb.jpg\n', 'app://other/thumbs.vtt', URL, location);
+    expect(foreign).to.deep.equal([]);
+  });
 });

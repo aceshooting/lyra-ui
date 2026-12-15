@@ -151,3 +151,31 @@ describe('map scene line geometry', () => {
     expect(buildSceneLineData(objects, new Map([['route', 'red']]))).to.equal(undefined);
   });
 });
+
+describe('map scene line numeric bounds', () => {
+  it('keeps the arc rise finite for the largest representable height', () => {
+    expect(Number.isFinite(sceneArcAltitude(0, 0, Number.MAX_VALUE, 0.5))).to.equal(true);
+    expect(sceneArcAltitude(0, 0, 100_000_000, 0.5)).to.equal(100_000_000);
+  });
+
+  it('unwraps a many-turn winding path in time proportional to its vertices', () => {
+    // Both paths sample the same number of great-circle vertices; only the winding one carries its
+    // running longitude thousands of turns from the canonical range.
+    const positions = (step: (index: number) => number) =>
+      Array.from({ length: 4096 }, (_, index) => ({ lngLat: [step(index), 0] as [number, number] }));
+    const winding = lines({ ...scenePath('winding'), positions: positions(index => ((index * 179 + 180) % 360) - 180) });
+    const shuttle = lines({ ...scenePath('shuttle'), positions: positions(index => (index % 2) * 179) });
+    const time = (objects: SceneLineObject[]): { ms: number; last: number } => {
+      let ms = Infinity, last = Number.NaN;
+      for (let run = 0; run < 3; run++) {
+        const started = performance.now();
+        const traced = traceSceneLines(objects)!;
+        ms = Math.min(ms, performance.now() - started); last = traced[0]!.coordinates.at(-1)![0];
+      }
+      return { ms, last };
+    };
+    const baseline = time(shuttle), wound = time(winding);
+    expect(wound.last).to.be.closeTo(4095 * 179, 1e-6);
+    expect(wound.ms).to.be.lessThan(baseline.ms * 2 + 15);
+  });
+});

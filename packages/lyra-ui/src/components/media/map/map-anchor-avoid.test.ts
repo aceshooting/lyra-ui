@@ -287,6 +287,30 @@ describe('MapAnchorAvoidance', () => {
     } finally { avoidance.disconnect(); outside.remove(); }
   });
 
+  it('publishes layout pixels under an ancestor scale', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="position:relative;width:200px;height:100px;transform:scale(2);transform-origin:0 0"></div>`);
+    const element = document.createElement('div'), header = document.createElement('div');
+    element.style.cssText = 'position:absolute;inset:0';
+    header.style.cssText = 'position:absolute;left:0;top:0;width:200px;height:30px';
+    wrapper.append(element, header);
+    const avoidance = new MapAnchorAvoidance({ element, direction: () => 'ltr', changed: () => undefined });
+    try {
+      avoidance.observe([header]);
+      expect(avoidance.area).to.deep.equal({ blockStart: 30, blockEnd: 0, inlineStart: 0, inlineEnd: 0 });
+    } finally { avoidance.disconnect(); }
+  });
+
+  it('returns an authored safe area unchanged unless placement would admit it', () => {
+    const avoid = { blockStart: 10 };
+    class Area { blockStart = 4; }
+    for (const authored of [{ inlineStart: undefined }, { blockStart: 4, extra: 1 }, new Area(), [4],
+      Object.defineProperty({ blockStart: 4 }, Symbol('edge'), { value: 1 })]) {
+      expect(mergeSafeAreas(authored as never, avoid) === authored, JSON.stringify(authored)).to.equal(true);
+    }
+    expect(mergeSafeAreas({ blockStart: 4, inlineEnd: 20 }, avoid)).to.deep.equal({ blockStart: 10, inlineEnd: 20, blockEnd: 0, inlineStart: 0 });
+    expect(mergeSafeAreas(Object.assign(Object.create(null) as object, { blockEnd: 2 }), avoid)).to.deep.equal({ blockStart: 10, inlineEnd: 0, blockEnd: 2, inlineStart: 0 });
+  });
+
   it('caps obstacle lists at 32 entries and tolerates missing or throwing observers', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div style="position:relative;width:240px;height:120px"></div>`);
     const mapBox = document.createElement('div');

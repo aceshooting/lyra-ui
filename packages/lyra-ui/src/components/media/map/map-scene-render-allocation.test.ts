@@ -1,6 +1,6 @@
 import { expect, fixtureCleanup, waitUntil } from '@open-wc/testing';
 import { mapSceneSessionAttachment } from '../../../internal/fixtures/map-scene-session.js';
-import { sceneMarker } from '../../../../test/map-scene-admission-fixtures.js';
+import { sceneMarker, scenePath } from '../../../../test/map-scene-admission-fixtures.js';
 import { renderEnvironment, renderTurns } from '../../../../test/map-scene-render-component-fixtures.js';
 
 describe('lr-map scene native allocation', () => {
@@ -43,12 +43,17 @@ describe('lr-map scene native allocation', () => {
     } finally { release(); }
   });
 
-  it('refuses clamped-ratio backing mismatch and restores only an authoritative allocation with a new revision', async () => {
+  it('publishes a uniformly clamped backing ratio, refuses a non-uniform mismatch, and restores with a new revision', async () => {
     const { peer } = await env.mount(element => { element.scene = { objects: [sceneMarker()] }; });
     const bridge = await env.bridge(peer), before = bridge.host.captureRenderInput().allocation!;
+    // The engine lowers the ratio uniformly when the requested canvas exceeds its maximum size.
     peer.ratio = 2; peer.appliedRatio = 1; peer.resize(); await renderTurns();
+    expect(bridge.host.captureRenderInput().allocation?.pixelRatio).to.equal(1);
+    peer.appliedRatio = 1.5; peer.syncBacking(); peer.renderCanvas.height = 480; peer.fire('resize'); await renderTurns();
     expect(bridge.host.captureRenderInput().allocation).to.equal(undefined);
     expect(bridge.visibility.at(-1)).to.equal(false);
+    peer.appliedRatio = 3; peer.resize(); await renderTurns();
+    expect(bridge.host.captureRenderInput().allocation, 'a backing larger than requested is never accepted').to.equal(undefined);
     peer.appliedRatio = undefined; peer.resize(); await renderTurns();
     const restored = bridge.host.captureRenderInput().allocation;
     expect(restored?.pixelRatio).to.equal(2); expect(restored!.revision).to.be.greaterThan(before.revision);
@@ -306,5 +311,20 @@ describe('lr-map scene allocation reentry boundaries', () => {
     peer.fire('resize'); await renderTurns();
     expect(bridge.host.captureRenderInput().allocation?.width).to.equal(640);
     expect(bridge.visible).to.equal(true);
+  });
+});
+
+describe('lr-map scene allocation after line-only scenes', () => {
+  let env: Awaited<ReturnType<typeof renderEnvironment>>;
+  beforeEach(async () => { env = await renderEnvironment(); });
+  afterEach(async () => { await env.close(); fixtureCleanup(); });
+
+  it('measures the allocation when markers arrive after a line-only scene without a resize', async () => {
+    const { element, peer } = await env.mount(element => { element.scene = { objects: [scenePath()] }; });
+    await renderTurns();
+    element.scene = { objects: [scenePath(), sceneMarker()] };
+    const bridge = await env.bridge(peer);
+    await renderTurns();
+    expect(bridge.host.captureRenderInput().allocation?.width).to.equal(640);
   });
 });

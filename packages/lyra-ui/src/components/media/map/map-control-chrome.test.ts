@@ -2,7 +2,7 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { ControlMapEngine } from '../../../../test/map-control-engine.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { syncMapControlRows } from './map-control-chrome.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 void LyraMap;
@@ -439,6 +439,37 @@ describe('lr-map public native control chrome', () => {
     await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgb(7, 8, 9)', 'the open fill token paints the open toggle');
     attribution.open = false;
     await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgba(0, 0, 0, 0)', 'the closed toggle ignores the open fill');
+  });
+
+  it('keeps the pressed text colour token on a hovered pressed control', async () => {
+    const { element, root } = await mount();
+    element.style.setProperty('--lr-map-control-pressed-color', 'rgb(7, 8, 9)');
+    const zoomOut = query(root, '[part~="zoom-out"]');
+    zoomOut.style.transition = 'none';
+    zoomOut.setAttribute('aria-pressed', 'true');
+    expect(getComputedStyle(zoomOut).color).to.equal('rgb(7, 8, 9)');
+    try {
+      await hoverUntilMatched(zoomOut, 'zoom-out never hovered');
+      expect(getComputedStyle(zoomOut).color).to.equal('rgb(7, 8, 9)');
+    } finally { await resetMouse(); }
+  });
+
+  it('draws a whole inset pressed edge on popup close buttons under forced colors', async function () {
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const { root } = await mount();
+      const close = document.createElement('button');
+      close.className = 'maplibregl-popup-close-button'; close.setAttribute('aria-label', 'Close');
+      close.style.cssText = 'position:fixed;left:0;top:0;z-index:10;pointer-events:auto;transition:none';
+      root.append(close);
+      await hoverUntilMatched(close, 'pointer over the popup close button');
+      await waitUntil(() => getComputedStyle(close).outlineStyle === 'dashed', 'a system hover edge');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(close).outlineStyle === 'double', 'a pressed edge');
+      const style = getComputedStyle(close);
+      expect(parseFloat(style.outlineOffset)).to.equal(-parseFloat(style.outlineWidth));
+    } finally { await resetMouse(); await setForcedColors('none'); }
   });
 
   it('routes native control hover and pressed paint through public tokens', async () => {

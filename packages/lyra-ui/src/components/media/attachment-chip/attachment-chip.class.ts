@@ -23,7 +23,8 @@ import {
 } from '../../../internal/variants.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { isFileValue } from '../../../internal/drop-session-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_attachmentPreviewFile, LYRA_DEFAULT_attachmentPreviewName, LYRA_DEFAULT_attachmentRetryWithContext, LYRA_DEFAULT_attachmentUploadFailed, LYRA_DEFAULT_attachmentUploadingIndeterminate, LYRA_DEFAULT_attachmentUploadingProgress, LYRA_DEFAULT_attachmentUploadingWithContext } from '../../../internal/default-strings/media.generated.js';
@@ -46,6 +47,50 @@ export interface LyraAttachmentPreviewRequestDetail
   name: string;
   mimeType: string;
   src: string;
+}
+
+/** Normalizes both the reflected `status` attribute and direct JavaScript writes. */
+const ATTACHMENT_STATUS = literalSetConverter<LyraAttachmentUploadStatus>(
+  ['pending', 'uploading', 'error', 'success'],
+  'pending',
+);
+
+/** Metadata read once from an assigned `file`, so later renders never touch the caller's object. */
+interface FileFacts {
+  readonly source: unknown;
+  readonly name: string;
+  readonly size: number | undefined;
+  readonly type: string;
+  readonly lastModified: string;
+  /** The value itself, only when the owner realm's file APIs accept it as a genuine `File`. */
+  readonly blob: File | undefined;
+}
+
+/** Reads one field without letting a throwing getter or revoked proxy escape. */
+function readField(source: object, key: 'name' | 'size' | 'type' | 'lastModified'): unknown {
+  try {
+    return (source as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function readFileFacts(source: unknown, realm: unknown): FileFacts {
+  if (source === null || (typeof source !== 'object' && typeof source !== 'function')) {
+    return { source, name: '', size: undefined, type: '', lastModified: '', blob: undefined };
+  }
+  const name = readField(source, 'name');
+  const size = readField(source, 'size');
+  const type = readField(source, 'type');
+  const lastModified = readField(source, 'lastModified');
+  return {
+    source,
+    name: typeof name === 'string' ? name : '',
+    size: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? finiteRange(size, 0, 0) : undefined,
+    type: typeof type === 'string' ? type : '',
+    lastModified: typeof lastModified === 'number' && Number.isFinite(lastModified) ? String(lastModified) : '',
+    blob: isFileValue(source, realm as Parameters<typeof isFileValue>[1]) ? source : undefined,
+  };
 }
 
 /** Whether a `size` selects the compact density (`s` and the steps below it). */
@@ -240,9 +285,23 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   @property({ type: Boolean, reflect: true, attribute: 'without-preview' })
   withoutPreview = false;
 
+  private _status: LyraAttachmentUploadStatus = 'pending';
+
   /** Lifecycle state — drives the accent tint and which of `progress`/`spinner`/`retry-button` renders.
-   * Failures already present on reconnect render silently; new connected failures announce once. */
-  @property({ reflect: true }) status: LyraAttachmentUploadStatus = 'pending';
+   * Failures already present on reconnect render silently; new connected failures announce once.
+   * An unsupported value or a removed attribute reads back as `pending` immediately, and a foreign
+   * reflected attribute is repaired in place. */
+  @property({ reflect: true, converter: ATTACHMENT_STATUS })
+  get status(): LyraAttachmentUploadStatus {
+    return this._status;
+  }
+  set status(next: LyraAttachmentUploadStatus) {
+    const normalized = ATTACHMENT_STATUS.normalizeReflected(this, 'status', next);
+    const old = this._status;
+    if (old === normalized) return;
+    this._status = normalized;
+    this.requestUpdate('status', old);
+  }
 
   /** Upload completion, 0-100. Only meaningful while `status="uploading"`;
    *  a value of 0 (the default), `NaN`, or negative falls back to the indeterminate spinner
@@ -318,6 +377,25 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   private objectUrl?: string;
   private objectUrlFile?: File;
   private objectUrlOwner?: typeof URL;
+  private fileFactsCache?: FileFacts;
+
+  constructor() {
+    super();
+    // Reflect the initial `pending` state, as the former field declaration did.
+    this.requestUpdate('status', undefined);
+  }
+
+  /** Metadata for the current `file`, read once per assigned object. A `File` is immutable, and a
+   *  non-file, getter-throwing or revoked value degrades to empty metadata rather than throwing. */
+  private get fileFacts(): FileFacts | undefined {
+    const file: unknown = this.file;
+    if (file === undefined || file === null) return undefined;
+    const cached = this.fileFactsCache;
+    if (cached && cached.source === file) return cached;
+    const facts = readFileFacts(file, this.ownerDocument?.defaultView ?? undefined);
+    this.fileFactsCache = facts;
+    return facts;
+  }
 
   /** Owns the shared assertive light-DOM region used for upload failures. */
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
@@ -325,20 +403,18 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   private readonly fallbackId = nextId('attachment-chip');
 
   private get effectiveName(): string {
-    return this.file ? this.file.name : this.name;
+    const facts = this.fileFacts;
+    return facts ? facts.name : this.name;
   }
 
   private get effectiveSize(): number | undefined {
-    if (this.file) {
-      return Number.isFinite(this.file.size) && this.file.size >= 0
-        ? finiteRange(this.file.size, 0, 0)
-        : undefined;
-    }
-    return this.bytes;
+    const facts = this.fileFacts;
+    return facts ? facts.size : this.bytes;
   }
 
   private get effectiveMimeType(): string {
-    return this.file ? this.file.type : this.mimeType;
+    const facts = this.fileFacts;
+    return facts ? facts.type : this.mimeType;
   }
 
   private get effectivePreviewSrc(): string {
@@ -347,9 +423,10 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     return this.file ? this.objectUrl ?? '' : '';
   }
 
-  /** Validates a host-supplied URL through the owner document's realm. */
+  /** Validates a host-supplied URL through the owner document's realm and location. */
   private safeHostSrc(value: unknown): string | null {
-    return safeMediaSrc(value, this.ownerDocument?.defaultView?.URL ?? URL);
+    const view = this.ownerDocument?.defaultView;
+    return view ? safeMediaSrc(value, view.URL, view.location) : safeMediaSrc(value);
   }
 
   /** The host-supplied thumbnail, when it is present and safe. */
@@ -364,15 +441,17 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   /** Whether `file` still needs its own blob URL: for the image thumbnail when no host thumbnail
    *  replaces it, or for the preview action when no `preview-src` replaces it. */
-  private fileNeedsObjectUrl(file: File): boolean {
-    const forThumbnail = isImageMimeType(file.type) && !this.hostThumbnailSrc;
+  private fileNeedsObjectUrl(facts: FileFacts): boolean {
+    if (!facts.blob) return false;
+    const forThumbnail = isImageMimeType(facts.type) && !this.hostThumbnailSrc;
     const forPreview = !this.withoutPreview && !this.hostPreviewSrc;
     return forThumbnail || forPreview;
   }
 
   private get resolvedId(): string {
     if (this.attachmentId.trim().length > 0) return this.attachmentId;
-    if (this.file) return `${this.file.name}:${this.file.size}:${this.file.lastModified}`;
+    const facts = this.fileFacts;
+    if (facts) return `${facts.name}:${facts.size ?? ''}:${facts.lastModified}`;
     return this.fallbackId;
   }
 
@@ -400,19 +479,34 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   /** Returns (creating or reusing as needed) the object URL for `file`'s
    * image thumbnail. Called from the update lifecycle, never from `render()`,
    * so rendering stays a pure projection of already-prepared state. */
-  private ensureObjectUrl(file: File): string {
+  private ensureObjectUrl(file: File): void {
     const urlApi = this.ownerDocument.defaultView?.URL ?? globalThis.URL;
-    if (this.objectUrlFile === file && this.objectUrl && this.objectUrlOwner === urlApi) return this.objectUrl;
+    if (this.objectUrlFile === file && this.objectUrl && this.objectUrlOwner === urlApi) return;
     this.revokeObjectUrl();
-    // Created and later revoked through the owner document's realm, which owns the preview.
-    this.objectUrl = urlApi.createObjectURL(file);
+    // Created and later revoked through the owner document's realm, which owns the preview. A
+    // realm without object URLs, or one that rejects the file, leaves the generic file glyph.
+    let url: unknown;
+    try {
+      url = typeof urlApi?.createObjectURL === 'function' ? urlApi.createObjectURL(file) : undefined;
+    } catch {
+      url = undefined;
+    }
+    if (typeof url !== 'string' || !url) return;
+    this.objectUrl = url;
     this.objectUrlOwner = urlApi;
     this.objectUrlFile = file;
-    return this.objectUrl;
   }
 
   private revokeObjectUrl(): void {
-    if (this.objectUrl) (this.objectUrlOwner ?? globalThis.URL).revokeObjectURL(this.objectUrl);
+    const url = this.objectUrl;
+    const urlApi = this.objectUrlOwner ?? globalThis.URL;
+    if (url && typeof urlApi?.revokeObjectURL === 'function') {
+      try {
+        urlApi.revokeObjectURL(url);
+      } catch {
+        /* A damaged realm cannot revoke; the reference is still dropped below. */
+      }
+    }
     this.objectUrl = undefined;
     this.objectUrlOwner = undefined;
     this.objectUrlFile = undefined;
@@ -441,8 +535,6 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('status') && this.status !== this.effectiveStatus)
-      this.status = this.effectiveStatus;
     // Only a *transition* into `error` announces: a chip that mounts already failed is history a
     // user can read at their own pace. Reconnection captures detached changes as that same
     // historical baseline; a new connected failure still announces. Announced
@@ -456,8 +548,9 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     // allocation out of the render phase and also handles a file changing to
     // a non-image or to undefined, where no thumbnail render would otherwise
     // revisit the old cache entry.
-    if (this.isConnected && this.file && this.fileNeedsObjectUrl(this.file))
-      this.ensureObjectUrl(this.file);
+    const facts = this.fileFacts;
+    if (this.isConnected && facts?.blob && this.fileNeedsObjectUrl(facts))
+      this.ensureObjectUrl(facts.blob);
     else if (this.objectUrlFile) this.revokeObjectUrl();
   }
 
@@ -562,80 +655,60 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     const metaHidden =
       this.compactDensity && this.thumbnailOnly && isImageMimeType(this.effectiveMimeType);
 
-    return html`
-      <div part="base">
-        <span part="thumbnail" aria-hidden="true"
-          >${this.renderThumbnail()}</span
-        >
-        <span part="meta" ?hidden=${metaHidden}>
-          <span part="name" title=${name || untitledLabel}>${displayName}</span>
-          <span part="size" ?hidden=${!sizeText}>${sizeText || nothing}</span>
-          <span part="status-text" ?hidden=${!text}>${text || nothing}</span>
-        </span>
-        ${metaHidden && text
-          ? // The thumbnail-only density hides the status text with the rest of the meta row; the
-            // spinner is decorative, so the status stays in the accessibility tree here instead.
-            html`<span class="sr-only">${text}</span>`
-          : nothing}
-        ${uploading
-          ? this.hasNumericProgress
-            ? html`
-                <div
-                  part="progress"
-                  role="progressbar"
-                  aria-valuenow=${Math.round(this.clampedProgress)}
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-label=${normalizeLabel(this.uploadingLabel)
-                    ? uploadingText
-                    : this.localize('attachmentUploadingWithContext', undefined, {
-                        label: displayName,
-                      })}
-                >
-                  <div
-                    part="progress-fill"
-                    style=${styleMap({ 'inline-size': `${this.clampedProgress}%` })}
-                  ></div>
-                </div>
-              `
-            : html`<span part="spinner" aria-hidden="true"></span>`
-          : nothing}
-        ${status === 'error'
-          ? html`<button
-              part="retry-button"
-              type="button"
-              aria-label=${this.actionLabel(this.retryLabel, 'attachmentRetryWithContext', displayName)}
-              @click=${this.onRetryClick}
-            >
-              ${retryIcon()}
-            </button>`
-          : nothing}
-        ${!this.withoutPreview && this.effectivePreviewSrc
-          ? html`<button
-              part="preview-button"
-              type="button"
-              aria-label=${name
-                ? this.localize('attachmentPreviewName', undefined, {
-                    name: displayName,
-                  })
-                : this.localize('attachmentPreviewFile')}
-              @click=${this.onPreviewClick}
-            >
-              ${expandIcon()}
-            </button>`
-          : nothing}
-        ${!this.withoutRemoveButton
-          ? html`<button
-              part="remove-button"
-              type="button"
-              aria-label=${this.actionLabel(this.removeLabel, 'removeWithContext', displayName)}
-              @click=${this.onRemoveClick}
-            >
-              ${closeIcon()}
-            </button>`
-          : nothing}
-      </div>
-    `;
+    return html`<div part="base"
+      ><span part="thumbnail" aria-hidden="true">${this.renderThumbnail()}</span
+      ><span part="meta" ?hidden=${metaHidden}
+        ><span part="name" title=${name || untitledLabel}>${displayName}</span
+        ><span part="size" ?hidden=${!sizeText}>${sizeText || nothing}</span
+        ><span part="status-text" ?hidden=${!text}>${text || nothing}</span></span
+      >${metaHidden && text
+        ? // The thumbnail-only density hides the status text with the rest of the meta row; the
+          // spinner is decorative, so the status stays in the accessibility tree here instead.
+          html`<span class="sr-only">${text}</span>`
+        : nothing}${uploading
+        ? this.hasNumericProgress
+          ? html`<div
+              part="progress"
+              role="progressbar"
+              aria-valuenow=${Math.round(this.clampedProgress)}
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-label=${normalizeLabel(this.uploadingLabel)
+                ? uploadingText
+                : this.localize('attachmentUploadingWithContext', undefined, {
+                    label: displayName,
+                  })}
+            ><div
+              part="progress-fill"
+              style=${styleMap({ 'inline-size': `${this.clampedProgress}%` })}
+            ></div></div>`
+          : html`<span part="spinner" aria-hidden="true"></span>`
+        : nothing}${status === 'error'
+        ? html`<button
+            part="retry-button"
+            type="button"
+            aria-label=${this.actionLabel(this.retryLabel, 'attachmentRetryWithContext', displayName)}
+            @click=${this.onRetryClick}
+          >${retryIcon()}</button>`
+        : nothing}${!this.withoutPreview && this.effectivePreviewSrc
+        ? html`<button
+            part="preview-button"
+            type="button"
+            aria-label=${name
+              ? this.localize('attachmentPreviewName', undefined, {
+                  name: displayName,
+                })
+              : this.localize('attachmentPreviewFile')}
+            @click=${this.onPreviewClick}
+          >${expandIcon()}</button>`
+        : nothing}${!this.withoutRemoveButton
+        ? html`<button
+            part="remove-button"
+            type="button"
+            aria-label=${this.actionLabel(this.removeLabel, 'removeWithContext', displayName)}
+            @click=${this.onRemoveClick}
+          >${closeIcon()}</button>`
+        : nothing}</div>`;
   }
 }
 

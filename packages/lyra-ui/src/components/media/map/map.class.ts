@@ -229,6 +229,75 @@ export interface LyraMapOverlayGroupOptions {
 }
 /** Marks a group change as an `overlays` change, so it takes the same update path. */
 const OVERLAY_GROUP_CHANGE = Object.freeze({});
+/** Most rows one merged field may carry; every admission limit is lower, so a longer merge fails
+ *  there anyway and the copy itself stays bounded. */
+const MAX_MERGED_OWNED_ROWS = 1024;
+/** What a malformed base or group merges into: a value every owned-resource admission rejects,
+ *  so the whole input fails closed exactly as the same mistake does without any group. */
+const MALFORMED_OWNED_INPUT = Object.freeze({ malformed: true });
+const FUNCTION_SOURCE = Function.prototype.toString;
+const ARRAY_CONSTRUCTOR_SOURCE = FUNCTION_SOURCE.call(Array);
+const OVERLAY_KEYS: ReadonlySet<string> = new Set(['sources', 'layers']);
+const OVERLAY_GROUP_KEYS: ReadonlySet<string> = new Set(['sources', 'layers', 'images', 'styleOverrides']);
+type OwnedOverlayInput = { readonly overlays: LyraMapOverlays; readonly images: readonly LyraMapImage[]; readonly styleOverrides: readonly LyraMapStyleOverride[] };
+
+/** Own data rows of one merge field appended to `into`; `false` for an accessor, a hole, a
+ *  non-array value or a merge past the bound. An absent field contributes nothing. */
+function appendOwnedRows(into: unknown[], descriptor: ReturnType<typeof getOwnDataDescriptor>): boolean {
+  if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) return true;
+  if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return false;
+  const value = descriptor.value;
+  if (value === undefined) return true;
+  if (!isRuntimeArray(value)) return false;
+  // Admission accepts only plain arrays from any realm; a copy must not launder a subclass.
+  const prototype = Object.getPrototypeOf(value) as object | null;
+  const constructor = prototype ? readOwnDataValue(prototype, 'constructor') : undefined;
+  if (typeof constructor !== 'function' || FUNCTION_SOURCE.call(constructor) !== ARRAY_CONSTRUCTOR_SOURCE) return false;
+  const length = readOwnArrayLength(value);
+  if (length === undefined || into.length + length > MAX_MERGED_OWNED_ROWS) return false;
+  for (let index = 0; index < length; index += 1) {
+    const row = getOwnDataDescriptor(value, String(index));
+    if (row === MISSING_OWN_DATA_DESCRIPTOR || row === UNSAFE_OWN_DATA_DESCRIPTOR) return false;
+    into.push(row.value);
+  }
+  return true;
+}
+
+/** Only the named own enumerable keys, read without invoking a trap that could throw past here. */
+function hasOnlyKeys(record: object, allowed: ReadonlySet<string>): boolean {
+  return Object.keys(record).every(key => allowed.has(key));
+}
+
+/** `overlays`, `images` and `styleOverrides` with every group appended, read descriptor-safely. */
+function mergeOwnedOverlayGroups(overlays: unknown, images: unknown, styleOverrides: unknown,
+  groups: readonly LyraMapOverlayGroup[]): OwnedOverlayInput {
+  try {
+    if (!isPlainDataRecord(overlays) || !hasOnlyKeys(overlays, OVERLAY_KEYS)) throw new TypeError('overlays');
+    const sources: unknown[] = [], layers: unknown[] = [], imageRows: unknown[] = [], overrideRows: unknown[] = [];
+    const field = (value: unknown) => value === undefined ? MISSING_OWN_DATA_DESCRIPTOR
+      : { value, writable: false, enumerable: true, configurable: false };
+    if (!appendOwnedRows(sources, getOwnDataDescriptor(overlays, 'sources')) ||
+      !appendOwnedRows(layers, getOwnDataDescriptor(overlays, 'layers')) ||
+      !appendOwnedRows(imageRows, field(images)) || !appendOwnedRows(overrideRows, field(styleOverrides)) ||
+      images === undefined || styleOverrides === undefined) throw new TypeError('base');
+    for (const group of groups) {
+      if (!isPlainDataRecord(group) || !hasOnlyKeys(group, OVERLAY_GROUP_KEYS) ||
+        !appendOwnedRows(sources, getOwnDataDescriptor(group, 'sources')) ||
+        !appendOwnedRows(layers, getOwnDataDescriptor(group, 'layers')) ||
+        !appendOwnedRows(imageRows, getOwnDataDescriptor(group, 'images')) ||
+        !appendOwnedRows(overrideRows, getOwnDataDescriptor(group, 'styleOverrides'))) throw new TypeError('group');
+    }
+    return Object.freeze({
+      overlays: Object.freeze({ sources: Object.freeze(sources), layers: Object.freeze(layers) }) as unknown as LyraMapOverlays,
+      images: Object.freeze(imageRows) as readonly LyraMapImage[],
+      styleOverrides: Object.freeze(overrideRows) as readonly LyraMapStyleOverride[],
+    });
+  } catch {
+    const malformed = MALFORMED_OWNED_INPUT as unknown;
+    return Object.freeze({ overlays: malformed as LyraMapOverlays, images: malformed as readonly LyraMapImage[],
+      styleOverrides: malformed as readonly LyraMapStyleOverride[] });
+  }
+}
 export type { LyraMapImage } from './map-image-admission.js';
 export type { LyraMapStyleOverride, LyraMapStyleValue } from './map-style-override-admission.js';
 import {
@@ -254,6 +323,7 @@ import {
   pointColorExpression,
   pointRadiusExpression,
   stepExpression,
+  stringMatchExpression,
   zoomPaintValue,
 } from './map-data-layers.js';
 export { buildGeoJsonPropertyDiff } from './map-geojson-diff.js';
@@ -485,19 +555,19 @@ const EMPTY_MAP_LEGEND_PROJECTION: LyraMapLegendProjection = Object.freeze({
   truncated: false,
 });
 
+/** A list's length when its reported and own lengths agree on one safe integer; otherwise 0. */
+function admittedListLength(input: readonly unknown[]): number {
+  const own = readOwnArrayLength(input);
+  if (own === undefined) return 0;
+  try { return input.length === own ? own : 0; } catch { return 0; }
+}
+
 function normalizeMapLegend(value: unknown): NormalizedMapLegend {
-  let input: readonly unknown[];
-  try {
-    input = Array.isArray(value) ? value : [];
-  } catch {
-    input = [];
-  }
-  let inputCount = 0;
-  try {
-    inputCount = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, input.length));
-  } catch {
-    inputCount = 0;
-  }
+  // Rows and fields are read as own data, so a row getter, proxy trap or inherited field never
+  // runs. A length that throws, is not a safe integer, or disagrees with the own length (a proxy
+  // reporting NaN, say) fails the whole list closed rather than leaking into the counts.
+  const input: readonly unknown[] = isRuntimeArray(value) ? value : [];
+  const inputCount = admittedListLength(input);
 
   const entries: LyraMapLegendEntry[] = [];
   let labelCharacters = 0;
@@ -505,18 +575,16 @@ function normalizeMapLegend(value: unknown): NormalizedMapLegend {
   const scanCount = Math.min(inputCount, MAP_LEGEND_SCAN_LIMIT);
   for (let index = 0; index < scanCount && entries.length < MAP_LEGEND_ITEM_LIMIT; index++) {
     try {
-      const candidate = input[index] as {
-        color?: unknown;
-        label?: unknown;
-        pattern?: unknown;
-        value?: unknown;
-        group?: unknown;
-        icon?: unknown;
-      } | null;
-      if (!candidate || typeof candidate !== 'object') continue;
-      const rawColor = candidate.color;
-      const rawLabel = candidate.label;
-      const pattern = candidate.pattern;
+      const candidate = readOwnDataValue(input, String(index));
+      if (!isSafeNonArrayObject(candidate)) continue;
+      const field = (key: string): unknown => {
+        const descriptor = getOwnDataDescriptor(candidate, key);
+        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('legend');
+        return descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+      };
+      const rawColor = field('color');
+      const rawLabel = field('label');
+      const pattern = field('pattern');
       const rawPattern = pattern === undefined ? 'solid' : pattern;
       if (
         typeof rawColor !== 'string' ||
@@ -532,17 +600,17 @@ function normalizeMapLegend(value: unknown): NormalizedMapLegend {
       if (!label.trim()) continue;
       if (rawLabel.length > labelLimit) truncatedLabelCount++;
       labelCharacters += label.length;
-      const rawValue = candidate.value;
+      const rawValue = field('value');
       const trimmedValue = typeof rawValue === 'string' ? rawValue.trim() : '';
       const value = trimmedValue ? trimmedValue.slice(0, MAP_LEGEND_VALUE_LIMIT) : undefined;
-      const rawGroup = candidate.group;
+      const rawGroup = field('group');
       const trimmedGroup = typeof rawGroup === 'string' ? rawGroup.trim() : '';
       // Ellipsized, not sliced: unlike `value`, a group name is rendered prose rather than a key
       // matched against `point.field`, so a visible truncation marker is the honest bound.
       const group = trimmedGroup
         ? boundedLegendText(trimmedGroup, MAP_LEGEND_LABEL_LIMIT)
         : undefined;
-      const rawIcon = candidate.icon;
+      const rawIcon = field('icon');
       const icon = isSafeNonArrayObject(rawIcon) ? projectIconPaint(rawIcon) : undefined;
       entries.push(Object.freeze({
         color: rawColor.slice(0, MAP_LEGEND_COLOR_LIMIT),
@@ -593,18 +661,12 @@ const EMPTY_HIDDEN_CATEGORIES = Object.freeze([]) as readonly string[];
  * first-wins rule `point.colors` applies to the very same category strings.
  */
 function normalizeMapHiddenCategories(value: unknown): readonly string[] {
-  let input: readonly unknown[];
-  let length = 0;
-  try {
-    input = Array.isArray(value) ? value : [];
-    length = Math.max(0, Math.min(MAP_LEGEND_SCAN_LIMIT, input.length));
-  } catch {
-    return EMPTY_HIDDEN_CATEGORIES;
-  }
+  const input: readonly unknown[] = isRuntimeArray(value) ? value : [];
+  const length = Math.min(MAP_LEGEND_SCAN_LIMIT, admittedListLength(input));
   const keys: string[] = [];
   for (let index = 0; index < length && keys.length < MAP_LEGEND_ITEM_LIMIT; index++) {
     try {
-      const candidate = input[index];
+      const candidate = readOwnDataValue(input, String(index));
       if (typeof candidate !== 'string') continue;
       const key = candidate.trim().slice(0, MAP_LEGEND_VALUE_LIMIT);
       if (!key || keys.includes(key)) continue;
@@ -792,12 +854,15 @@ const CHOROPLETH_LEGEND_SAMPLES_PER_INTERVAL = 8;
  * a logarithmic choropleth. */
 function choroplethLogInterpolationFactor(input: number, lower: number, upper: number): number {
   const difference = upper - lower;
-  if (difference === 0) return 0;
+  if (!(difference > 0)) return 0;
   const progress = input - lower;
-  return (
-    (Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, progress) - 1) /
-    (Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, difference) - 1)
-  );
+  const denominator = Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, difference) - 1;
+  const factor = (Math.pow(CHOROPLETH_LOG_INTERPOLATION_BASE, progress) - 1) / denominator;
+  // A gap too small for the exponential to differ from 1 underflows the denominator to zero; the
+  // curve is indistinguishable from a straight line there, so the linear ratio is the exact limit.
+  return denominator !== 0 && Number.isFinite(factor)
+    ? finiteRange(factor, 0, 0, 1)
+    : finiteRatio(input, lower, upper);
 }
 
 function compactGradientPercent(value: number): string {
@@ -911,8 +976,8 @@ export interface LyraMapClusterOptions {
    */
   readonly countFont?: readonly string[] | undefined;
   /** Count label foreground. Unset, each count takes the layer tone's on-color when it reaches
-   *  4.5:1 contrast with its own circle fill, otherwise white or black. CSS token references
-   *  resolve against this map. */
+   *  4.5:1 contrast with its own circle fill (a translucent on-color is scored as it looks over
+   *  that fill), otherwise white or black. CSS token references resolve against this map. */
   readonly countColor?: string | undefined;
   /** Optional count label halo color. Without it, the label has no halo. */
   readonly countHaloColor?: string | undefined;
@@ -1414,9 +1479,12 @@ function setPopupContent(popup: MapLibrePopupCapability, marker: CanonicalMapMar
   const options = popup.options;
   const focus = options?.focusAfterOpen;
   if (options) options.focusAfterOpen = false;
-  if (marker.unsafeHtml) popup.setHTML(marker.unsafeHtml as string);
-  else popup.setText(marker.label!);
-  if (options) options.focusAfterOpen = focus;
+  try {
+    if (marker.unsafeHtml) popup.setHTML(marker.unsafeHtml as string);
+    else popup.setText(marker.label!);
+  } finally {
+    if (options) options.focusAfterOpen = focus;
+  }
   return popup;
 }
 
@@ -1654,8 +1722,47 @@ function sameCenterValue(a: unknown, b: unknown): boolean {
   return Object.is(a, b);
 }
 
+/** A CSS `<alpha-value>` token (a number or a percentage) clamped into `[0, 1]`, as the engine's
+ *  opacity paint properties require; anything unparseable keeps `fallback`. */
+function opacityToken(raw: string | undefined, fallback: number): number {
+  const text = raw?.trim() ?? '';
+  const value = Number.parseFloat(text);
+  return finiteRange(text.endsWith('%') ? value / 100 : value, fallback, 0, 1);
+}
+
+/** An array's own length without invoking a getter or trap; 0 for anything else. */
+function ownListLength(value: unknown): number {
+  return isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+}
+
 function isFiniteCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** The two own elements of a caller pair, read without iterators, getters or traps; `undefined`
+ *  for anything but a two-element array. */
+function ownPair(value: unknown): readonly [unknown, unknown] | undefined {
+  try {
+    if (!isRuntimeArray(value) || readOwnArrayLength(value) !== 2) return undefined;
+    const first = getOwnDataDescriptor(value, '0'), second = getOwnDataDescriptor(value, '1');
+    if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      second === MISSING_OWN_DATA_DESCRIPTOR || second === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+    return [first.value, second.value];
+  } catch { return undefined; }
+}
+
+/** `[[west, south], [east, north]]` read descriptor-safely, or `undefined`. */
+function ownBox(value: unknown): readonly [unknown, unknown, unknown, unknown] | undefined {
+  const pair = ownPair(value);
+  const southWest = pair && ownPair(pair[0]), northEast = pair && ownPair(pair[1]);
+  return southWest && northEast ? [southWest[0], southWest[1], northEast[0], northEast[1]] : undefined;
+}
+
+/** A coordinate number: a number, or a numeric string as an attribute's JSON may carry; never a
+ *  coerced `null`, boolean, symbol or object. */
+function coordinateNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  return typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
 }
 
 /**
@@ -1669,12 +1776,9 @@ function isFiniteCoordinate(value: unknown): value is number {
  * every supported peer major fits the short way round.
  */
 function normalizeFitBounds(bounds: unknown): LyraMapBounds | undefined {
-  if (!Array.isArray(bounds) || bounds.length !== 2) return undefined;
-  const [southWest, northEast] = bounds as unknown[];
-  if (!Array.isArray(southWest) || !Array.isArray(northEast)) return undefined;
-  if (southWest.length !== 2 || northEast.length !== 2) return undefined;
-  const [west, south] = southWest as unknown[];
-  const [east, north] = northEast as unknown[];
+  const box = ownBox(bounds);
+  if (!box) return undefined;
+  const [west, south, east, north] = box;
   if (
     !isFiniteCoordinate(west) ||
     !isFiniteCoordinate(south) ||
@@ -1697,13 +1801,12 @@ function normalizeFitPadding(padding: unknown): Readonly<Required<LyraMapPadding
     const all = side(padding);
     return Object.freeze({ top: all, right: all, bottom: all, left: all });
   }
-  const record: LyraMapPadding =
-    typeof padding === 'object' && padding !== null ? (padding as LyraMapPadding) : {};
+  // Own data sides only: a getter or proxy trap is never invoked and simply reads as 0.
   return Object.freeze({
-    top: side(record.top),
-    right: side(record.right),
-    bottom: side(record.bottom),
-    left: side(record.left),
+    top: side(mapOwnValue(padding, 'top')),
+    right: side(mapOwnValue(padding, 'right')),
+    bottom: side(mapOwnValue(padding, 'bottom')),
+    left: side(mapOwnValue(padding, 'left')),
   });
 }
 
@@ -1976,8 +2079,10 @@ function buildDerivedChoroplethLegend(
       });
     }
   } else if (stops.length >= 2) {
-    gradient = stops;
-    ticks = normalizeMapLegendGradientTicks(stops.slice(1, -1).map(([value]) => value));
+    // The derived bar reaches an inline `background-image`, so its colors pass the same CSS color
+    // admission an authored `legendGradient` does; fewer than two survivors draw no bar.
+    gradient = normalizeMapLegendGradient(stops);
+    ticks = normalizeMapLegendGradientTicks(gradient.slice(1, -1).map(([value]) => value));
   }
   if (choropleth.noData) {
     rows.push(legendRow(
@@ -2046,23 +2151,38 @@ const GEOMETRY_TYPES = new Set(['Point', 'MultiPoint', 'LineString', 'MultiLineS
 /** A frozen copy of a peer geometry, or `null` when it is not usable GeoJSON or too large. */
 function detachedGeometry(geometry: unknown): Feature['geometry'] | null {
   let budget = MAX_FEATURE_COORDINATES;
+  // Containers are charged separately, so empty rings or members cannot allocate without bound
+  // while a geometry of exactly the documented coordinate count still detaches.
+  let containers = MAX_FEATURE_COORDINATES;
+  /** Dense own elements: a hole, accessor or trap rejects the geometry instead of leaking `undefined`. */
+  const elements = (value: unknown, map: (entry: unknown) => unknown, limit?: number): readonly unknown[] => {
+    if (!isRuntimeArray(value) || --containers < 0) throw new TypeError('geometry');
+    const length = readOwnArrayLength(value);
+    if (length === undefined || (limit !== undefined && length > limit)) throw new TypeError('geometry');
+    const copy: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = getOwnDataDescriptor(value, String(index));
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) throw new TypeError('geometry');
+      copy.push(map(descriptor.value));
+    }
+    return Object.freeze(copy);
+  };
   const positions = (value: unknown, depth: number): unknown => {
-    if (!Array.isArray(value)) throw new TypeError('geometry');
     if (depth === 0) {
-      if (value.length < 2 || value.length > 4 || (budget -= value.length) < 0) throw new TypeError('geometry');
-      return Object.freeze(value.map(entry => {
+      const length = isRuntimeArray(value) ? readOwnArrayLength(value) : undefined;
+      if (length === undefined || length < 2 || length > 4 || (budget -= length) < 0) throw new TypeError('geometry');
+      return elements(value, entry => {
         if (typeof entry !== 'number' || !Number.isFinite(entry)) throw new TypeError('geometry');
         return entry;
-      }));
+      });
     }
-    return Object.freeze(value.map(entry => positions(entry, depth - 1)));
+    return elements(value, entry => positions(entry, depth - 1));
   };
   const one = (value: unknown, nested: boolean): Feature['geometry'] => {
     const type = mapOwnValue(value, 'type') ?? (value as { type?: unknown } | null)?.type;
     if (type === 'GeometryCollection' && !nested) {
       const members = (value as { geometries?: unknown }).geometries;
-      if (!Array.isArray(members)) throw new TypeError('geometry');
-      return Object.freeze({ type, geometries: Object.freeze(members.map(member => one(member, true))) }) as Feature['geometry'];
+      return Object.freeze({ type, geometries: elements(members, member => one(member, true)) }) as Feature['geometry'];
     }
     if (typeof type !== 'string' || !GEOMETRY_TYPES.has(type)) throw new TypeError('geometry');
     const depth = type === 'Point' ? 0 : type === 'MultiPoint' || type === 'LineString' ? 1
@@ -2593,8 +2713,8 @@ export interface LyraMapEventMap {
  * @cssprop [--lr-map-height=var(--lr-size-24rem)] - Default host block size, shared with the
  *   pre-upgrade reservation stylesheet. An explicit outer `block-size` still wins.
  * @cssprop [--lr-map-choropleth-fill-opacity=0.75] - Fill opacity for choropleth and polygon
- *   `dataLayers` fills. Read from the resolved cascade whenever those layers are applied or painted
- *   after a theme change.
+ *   `dataLayers` fills, a number or percentage clamped into `[0, 1]`. Read from the resolved
+ *   cascade whenever those layers are applied or painted after a theme change.
  * @cssprop [--lr-map-hidden-category-opacity=0.15] - Opacity a hidden category's points, point
  *   strokes and point icons are muted to in the rendered MapLibre paint. Categorical lines multiply
  *   their configured opacity by this value. Read from the resolved
@@ -2809,7 +2929,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private sceneRepairFocus = false;
   @state() private scenePanelOpen = false;
   @state() private scenePage = 0;
-  @state() private sceneStatusRevision = 0;
 
   /** Geographic objects with an accessible text alternative. Connected assignments synchronously
    * admit an owned snapshot; invalid input preserves accepted objects. Undefined clears ownership.
@@ -2894,7 +3013,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.geographicScenePublished = status;
       // Renderer progress changes the status text without a property assignment; this runs
       // after the update that observed it, never inside one.
-      this.sceneStatusRevision += 1;
+      this.requestUpdate('sceneStatusRevision', null);
       this.emit('lr-map-scene-state', status);
       if (!this.isConnected || this.geographicSceneOwner !== currentOwner || currentOwner.captureView() !== latest) return;
       // Progress and success are visible state, not interruptions.
@@ -3099,6 +3218,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   ]);
 
   static override styles = [LyraElement.styles, styles, srOnly, mapPlaybackControlStyles, mapHoverReadoutStyles];
+  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('hoverReadoutRevision').
   @state() private hoverReadoutRevision = 0;
   // @renderController MapHoverReadout
   private readonly hoverReadout = new MapHoverReadout<LyraMapHoverReadoutDetail>(this, () => { this.hoverReadoutRevision++; });
@@ -3334,6 +3454,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private cameraUpdatePending = false;
   /** Camera work waiting for that update, so it applies after the assigned camera, not before. */
   private deferredCameraWork: Array<() => void> = [];
+  /** Retires deferred camera work on a genuine disconnect. */
+  private deferredCameraEpoch = 0;
+  /** Counts authored (not reflected) `center`/`zoom` changes, so newer intent supersedes deferred work. */
+  private authoredCameraRevision = 0;
   /** The animation frame a `lr-map-move` report is waiting for. */
   private readonly moveFrame = new OwnedFrame(this);
 
@@ -3388,7 +3512,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * included) is tolerated: a rejected box is retried once from zoom 1 and the zoom and centre
    * that were showing are restored, so the limit applies to a map that currently shows the whole
    * world. If the box still cannot be applied the constraint is dropped, so the worst case is an
-   * unconstrained map plus a dev-mode warning rather than a blank one.
+   * unconstrained map plus a dev-mode warning rather than a blank one. A malformed box (not exactly
+   * two corners of two coordinates read as own data, or a coordinate that is not a number or
+   * numeric string) is ignored rather than coerced.
    */
   @property({ attribute: false }) maxBounds: LyraMapBounds | null = null;
 
@@ -3644,7 +3770,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: false }) controlsAvoid?: readonly Element[];
   private controlsAvoidance?: MapAnchorAvoidance;
   private syncControlsAvoidance(): void {
-    if (!this.controlsAvoid?.length && !this.controlsAvoidance) return;
+    if (!ownListLength(this.controlsAvoid) && !this.controlsAvoidance) return;
     this.controlsAvoidance ??= new MapAnchorAvoidance({ element: this, direction: () => this.effectiveDirection, changed: () => { this.applyControlsAvoid(); } });
     this.controlsAvoidance.observe(this.isConnected ? this.controlsAvoid : undefined);
     this.applyControlsAvoid();
@@ -3660,7 +3786,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     return value;
   }
   private syncAnchorAvoidance(): void {
-    if (!this.anchorAvoid?.length && !this.anchorAvoidSides?.length && !this.anchorAvoidance) return;
+    if (!ownListLength(this.anchorAvoid) && !ownListLength(this.anchorAvoidSides) && !this.anchorAvoidance) return;
     this.anchorAvoidance ??= new MapAnchorAvoidance({ element: this, direction: () => this.effectiveDirection, changed: () => { this.scheduleAnchorSync(); }, gap: () => Math.max(0, finiteNumber(this.anchorAvoidGap, 0)) });
     if (this.isConnected) this.anchorAvoidance.observe(this.anchorAvoid, this.anchorAvoidSides);
     else this.anchorAvoidance.observe(undefined);
@@ -4308,7 +4434,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private trackRate = 1;
   private trackTime = 0;
   /** Re-renders the transport for a clock tick without the full invalidation of a bare update. */
-  @state() private trackUiRevision = 0;
   private trackHead?: [number, number];
   private trackIndex = 0;
   private trackPaint = projectTrackPlaybackPaint(undefined);
@@ -4387,7 +4512,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     let zoom = this.playbackFollowZoom;
     if (!isFiniteCoordinate(zoom) && isFiniteCoordinate(this.playbackFollowMinZoom)) {
       const camera = this._map ? readPeerCamera(this._map) : undefined;
-      if ((camera?.zoom ?? this.zoom) < this.playbackFollowMinZoom) zoom = this.playbackFollowMinZoom;
+      if ((camera?.zoom ?? this.safeZoom) < this.playbackFollowMinZoom) zoom = this.playbackFollowMinZoom;
     }
     const options = { center: this.trackHead, zoom };
     const duration = finiteRange(this.playbackFollowDuration, 0, 0, 1_000);
@@ -4423,10 +4548,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       }
       if (!this.isConnected || this.trackPoints !== points) return;
       this.trackTime = detail.time;
-      if (this.playbackControls) this.trackUiRevision++;
+      if (this.playbackControls) this.requestUpdate('trackUiRevision', null);
       this.emit('lr-map-playback-progress', detail);
       if (ended && this.isConnected && this.trackPoints === points) this.emit('lr-map-playback-ended', detail);
-    });
+    }, this.ownerDocument.defaultView);
     this.trackPlayer.start();
   }
   private readonly overlayGroups = new Map<string | symbol, { readonly order: number; readonly sequence: number; readonly group: LyraMapOverlayGroup }>();
@@ -4441,12 +4566,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * `order` (default 0) and then in the order their keys were first set, so later groups paint
    * above. IDs must stay unique across the property and every group, as within `overlays`. Every
    * change in one task is applied in a single update; `whenIdle()` resolves after the latest merged
-   * state, never rejecting for a superseded write. Returns `false` for an empty key or a non-object
-   * group. The group is used as given: replace it, never mutate it.
+   * state, never rejecting for a superseded write. Returns `false` for an empty key or a group that
+   * is not a plain object. The group is used as given: replace it, never mutate it. Its fields are
+   * read as own data properties; a group with an accessor, an unknown key or a field that is not
+   * an array fails closed exactly like the same mistake in `overlays`, rather than being skipped.
    */
   setOverlayGroup(key: string, group: LyraMapOverlayGroup, options: LyraMapOverlayGroupOptions = {}): boolean {
-    if (typeof key !== 'string' || !key || group === null || typeof group !== 'object') return false;
-    const order = Number.isFinite(options.order) ? options.order! : 0;
+    if (typeof key !== 'string' || !key || !isPlainDataRecord(group)) return false;
+    const requestedOrder = mapOwnValue(options, 'order');
+    const order = typeof requestedOrder === 'number' && Number.isFinite(requestedOrder) ? requestedOrder : 0;
     const previous = this.overlayGroups.get(key);
     if (previous?.group === group && previous.order === order) return true;
     this.overlayGroups.set(key, { order, sequence: previous?.sequence ?? this.overlayGroupSequence++, group });
@@ -4486,12 +4614,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const cached = this.ownedInputCache;
     if (cached && cached.key.every((value, index) => value === key[index])) return cached.value;
     const groups = [...this.overlayGroups.values()].sort((a, b) => a.order - b.order || a.sequence - b.sequence).map(entry => entry.group);
-    const list = <T,>(base: readonly T[] | undefined, pick: (group: LyraMapOverlayGroup) => readonly T[] | undefined): readonly T[] =>
-      Object.freeze([...(Array.isArray(base) ? base : []), ...groups.flatMap(group => { const value = pick(group); return Array.isArray(value) ? value : []; })]);
-    const value = Object.freeze({
-      overlays: Object.freeze({ sources: list(overlays.sources, group => group.sources), layers: list(overlays.layers, group => group.layers) }),
-      images: list(images, group => group.images), styleOverrides: list(styleOverrides, group => group.styleOverrides),
-    });
+    const value = mergeOwnedOverlayGroups(overlays, images, styleOverrides, groups);
     this.ownedInputCache = { key, value };
     return value;
   }
@@ -4587,7 +4710,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   private get canonicalDataLayers(): readonly CanonicalMapDataLayer[] {
     const source = this.dataLayers;
-    const base = this.ownerDocument.baseURI, origin = this.ownerDocument.defaultView?.origin ?? 'null';
+    // Server rendering has no owner document; relative URLs then resolve against no base, and the
+    // hydrated client re-projects once its document supplies one.
+    const document = this.ownerDocument as Document | null | undefined;
+    const base = document?.baseURI ?? '', origin = document?.defaultView?.origin ?? 'null';
     if (Object.is(source, this._canonicalDataLayersSource) && base === this._canonicalDataLayersBase && origin === this._canonicalDataLayersOrigin) return this._canonicalDataLayers;
     const runtime = loadMapDataLayerRuntime.loaded;
     // Until the projection runtime arrives the map shows no rows; its arrival re-runs this update.
@@ -4639,7 +4765,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private constructionScheduler?: MapConstructionScheduler;
   private constructionMode: LyraMapInitialization = 'visible';
   private constructionDelay?: number;
-  @state() private constructionRevision = 0;
 
   @query('[part="container"]') private containerEl?: HTMLElement;
   @query('[part="anchor"]') private anchorEl?: HTMLElement;
@@ -4762,7 +4887,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Offer coordinate actions on secondary click or the canvas context-menu key. The copy item's
    * `mapCopyCoordinates` string receives `{lat}` and `{lng}` (locale-formatted, six decimals,
    * longitude wrapped into `[-180, 180]`), so an override such as `'Copy {lat}, {lng}'` shows the
-   * point. */
+   * point. The menu uses the map's `strings`; its own show, hide and select events stay inside
+   * the map, and a menu that cannot open is dismissed. */
   @property({ type: Boolean, attribute: 'coordinate-menu' }) coordinateMenu = false;
   /** Optional external map URL with {lat} and {lng} placeholders, filled with six dot-separated
    * decimals and the longitude wrapped into `[-180, 180]`. */
@@ -4850,7 +4976,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ type: Boolean, attribute: 'drawing-sticky', reflect: true }) drawingSticky = false;
   @state() private drawingIssue?: MapDrawingError;
   /** Bumped whenever a rendered value owned by the drawing controller changes. */
-  @state() private drawingRevision = 0;
   /** Coalesced polite progress for the drawing controls: the vertex count and the measured total
    *  are separate messages, so each keeps its own throttle window while a vertex is dragged. */
   private readonly drawingProgressAnnouncers = [0, 1].map(() => new Announcer({
@@ -5052,13 +5177,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /** Normalized `maxBounds`, or `null` when unset or unusable. Rejects rather than clamps a
    *  malformed box: a silently corrected constraint is harder to debug than none at all. */
   private get safeMaxBounds(): LyraMapBounds | null {
-    const bounds = this.maxBounds;
-    if (!Array.isArray(bounds) || bounds.length !== 2) return null;
-    const [southWest, northEast] = bounds as [unknown, unknown];
-    if (!Array.isArray(southWest) || !Array.isArray(northEast)) return null;
-    const [west, south] = southWest as [unknown, unknown];
-    const [east, north] = northEast as [unknown, unknown];
-    const values = [west, south, east, north].map(Number);
+    const box = ownBox(this.maxBounds);
+    if (!box) return null;
+    const values = box.map(coordinateNumber);
     if (!values.every((value) => Number.isFinite(value))) return null;
     const [w, s, e, n] = values as [number, number, number, number];
     if (w >= e || s >= n) return null;
@@ -5122,8 +5243,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     } catch {
       // Nothing further to try: the revert is best-effort by construction.
     }
-    if (typeof zoomBefore === 'number' && Number.isFinite(zoomBefore)) map.setZoom(zoomBefore);
-    if (centerBefore) map.setCenter([centerBefore.lng, centerBefore.lat]);
+    // A damaged transform can throw from the restore too, or have reported a non-finite camera;
+    // the revert is best-effort and must never escape the update that applied the constraint.
+    const restoreCenter = mapCoordinates(centerBefore);
+    try { if (typeof zoomBefore === 'number' && Number.isFinite(zoomBefore)) map.setZoom(zoomBefore); } catch { /* best-effort */ }
+    try { if (restoreCenter) map.setCenter([restoreCenter[0], restoreCenter[1]]); } catch { /* best-effort */ }
     if (DEV_DIAGNOSTICS) devWarnOnce(
       'lyra-map-max-bounds-rejected',
       '<lr-map>: maxBounds left maplibre-gl without a usable camera, so it was dropped and the '
@@ -5225,10 +5349,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** Longitude/latitude normalized before reaching MapLibre's constructor or live setter. */
   private get safeCenter(): [number, number] {
-    const center = Array.isArray(this.center) ? this.center : [];
+    const center = ownPair(this.center);
     return [
-      finiteRange(Number(center[0]), 0, -180, 180),
-      finiteRange(Number(center[1]), 0, -90, 90),
+      finiteRange(coordinateNumber(center?.[0]), 0, -180, 180),
+      finiteRange(coordinateNumber(center?.[1]), 0, -90, 90),
     ];
   }
 
@@ -5263,8 +5387,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * from a user who has just panned. A one-shot command that writes its result back into
    * `center`/`zoom` keeps one camera input.
    *
-   * Returns `false`, without moving or queueing anything, when `bounds` is unusable or the loaded
-   * peer cannot fit a box, and `true` once the fit is running or queued.
+   * Returns `false`, without moving or queueing anything, when `bounds` is unusable, the loaded
+   * peer cannot fit a box, or the element has been removed while its engine awaits teardown, and
+   * `true` once the fit is running or queued. `bounds` and `options` are read as own data
+   * properties. A fit deferred behind a same-tick `center`/`zoom` write is dropped when a
+   * different `center` or `zoom` is assigned after the call, or when the element is removed.
    */
   fitBounds(bounds: LyraMapBounds, options: LyraMapFitBoundsOptions = {}): boolean {
     const box = normalizeFitBounds(bounds);
@@ -5278,15 +5405,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       );
       return false;
     }
-    const settings: LyraMapFitBoundsOptions =
-      typeof options === 'object' && options !== null ? options : {};
-    const maxZoom = settings.maxZoom;
+    // Options are read as own data properties, so a getter or proxy trap never runs here.
+    const maxZoom = mapOwnValue(options, 'maxZoom');
     const fit: MapFitRequest = Object.freeze({
       bounds: box,
-      padding: normalizeFitPadding(settings.padding),
+      padding: normalizeFitPadding(mapOwnValue(options, 'padding')),
       maxZoom: isFiniteCoordinate(maxZoom) ? finiteRange(maxZoom, 24, 0, 24) : undefined,
-      animate: settings.animate !== false,
+      animate: mapOwnValue(options, 'animate') !== false,
     });
+    if (this._map && !this.isConnected) return false;
     if (!this.interruptCameraSession('external', true)) return false;
     this.clusterZoomToken += 1;
     if (this.deferUntilCameraSettled(() => this.executeFit(fit))) return true;
@@ -5295,6 +5422,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   private executeFit(fit: MapFitRequest): boolean {
     const map = this._map;
+    // A removed element's engine is about to be torn down; it takes no new camera work.
+    if (map && !this.isConnected) return false;
     if (!map) {
       this.pendingCommand = undefined;
       this.pendingFit = Object.freeze({ fit, center: snapshotCenter(this.center), zoom: this.zoom });
@@ -5314,13 +5443,20 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    */
   private deferUntilCameraSettled(run: () => void): boolean {
     if (!this.cameraUpdatePending) return false;
-    this.deferredCameraWork.push(run);
+    // A disconnect retires the queue, and a `center`/`zoom` assigned after the call is the newer
+    // intent, exactly as for a command queued before construction.
+    const epoch = this.deferredCameraEpoch, revision = this.authoredCameraRevision;
+    this.deferredCameraWork.push(() => {
+      if (epoch === this.deferredCameraEpoch && revision === this.authoredCameraRevision) run();
+    });
     if (this.deferredCameraWork.length === 1) {
-      void this.updateComplete.then(() => {
-        const work = this.deferredCameraWork;
-        this.deferredCameraWork = [];
-        for (const task of work) task();
-      });
+      const batch = this.deferredCameraWork;
+      // A rejected update still drains, so the queue (and `cameraSessionReady()`) never wedges.
+      const drain = (): void => {
+        if (this.deferredCameraWork === batch) this.deferredCameraWork = [];
+        for (const task of batch) task();
+      };
+      void this.updateComplete.then(drain, drain);
     }
     return true;
   }
@@ -5338,8 +5474,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * applies after that write.
    *
    * Every option is optional; an unusable one is ignored (see `LyraMapCameraOptions`). Returns
-   * `false`, without moving or queueing anything, when no option is usable or the loaded engine
-   * has no such command, and `true` once the move is running or queued.
+   * `false`, without moving or queueing anything, when no option is usable, the loaded engine
+   * has no such command, or the element has been removed while its engine awaits teardown, and
+   * `true` once the move is running or queued.
    */
   flyTo(options: LyraMapCameraOptions): boolean {
     return this.runCameraCommand('flyTo', options);
@@ -5559,6 +5696,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       );
       return false;
     }
+    if (this._map && !this.isConnected) return false;
     if (!this.interruptCameraSession('external', true)) return false;
     this.clusterZoomToken += 1;
     if (this.deferUntilCameraSettled(() => this.executeCameraCommand(kind, target))) return true;
@@ -5567,6 +5705,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   private executeCameraCommand(kind: MapCommandKind, target: MapCameraTarget): boolean {
     const map = this._map;
+    if (map && !this.isConnected) return false;
     // A command is newer than a fit or command still queued from before construction.
     this.pendingFit = undefined;
     this.pendingCommand = undefined;
@@ -6108,9 +6247,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const source = resolvedId === undefined ? undefined : map.getSource(resolvedId);
     if (!source || typeof source.getClusterExpansionZoom !== 'function') return;
     const token = ++this.clusterZoomToken;
+    const connection = this._connectGeneration, style = this._styleGeneration;
     let eased = false;
     const ease = (zoom: unknown): void => {
       if (eased || token !== this.clusterZoomToken || this._map !== map || !isFiniteCoordinate(zoom)) return;
+      // The lookup resolves later: the map must still be connected, on the same style, and
+      // interactive, since this zoom stands in for the user's click.
+      if (!this.isConnected || this._connectGeneration !== connection || this._styleGeneration !== style ||
+        !this._styleLoaded || this.mapInteractionBlocked()) return;
       // The source and its admitted configuration must still be the ones that were clicked.
       // A pending lookup must not move the camera after its overlay was replaced or disabled.
       if (this.canonicalDataLayers.find((entry) => entry.sourceId === publicSourceId) !== layer ||
@@ -6156,7 +6300,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       try {
         map.setPadding?.({ ...next });
       } catch {
-        // A peer that rejects padding keeps its previous one; fits then simply ignore it.
+        // A peer that rejects padding keeps its previous one; record that, so visible bounds,
+        // fits and the next retry all compare against what the engine actually has.
+        if (this._map === map && this.appliedPadding === next) this.appliedPadding = current;
       }
     });
   }
@@ -6422,6 +6568,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.connectGeographicScene();
     this.readiness.reset();
     this.controlsReadiness.reset();
+    this.initializationFailedControls = false;
     this.hashRuntimeFailed = false;
     this.dataLayerRuntimeFailed = false;
     this.syncHash();
@@ -6435,13 +6582,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // The activation button is about to disappear; hand its focus to the map region it started.
       if (activator && this._map) { try { this._map.getCanvas()?.focus?.({ preventScroll: true }); } catch { /* Focus stays put. */ } }
       this.scheduleAfterUpdate(() => {
-        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.constructionRevision += 1;
+        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate('constructionRevision', null);
       }, `map-construction-${generation}`);
     }, () => {
       // Deferral only changes the busy state; the next render reports it. A reconfiguration from
       // updated() reports it after that update rather than scheduling one inside it.
       const refresh = (): void => {
-        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.constructionRevision += 1;
+        if (this.isConnected && this._connectGeneration === generation && this.constructionScheduler === scheduler) this.requestUpdate('constructionRevision', null);
       };
       if (this.mapUpdateActive) this.scheduleAfterUpdate(refresh, `map-construction-deferral-${generation}`);
       else refresh();
@@ -6527,6 +6674,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   /** A genuine disconnect's teardown; a same-task DOM move cancels it. */
   private releaseConnection(): void {
+    this.deferredCameraEpoch += 1;
+    this.deferredCameraWork = [];
     this.trackPlayer?.dispose();
     this.trackPlayer = undefined;
     this.anchorAvoidance?.disconnect();
@@ -6548,10 +6697,22 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.disposeMap();
     this.constructionScheduler?.disconnect();
     this.constructionScheduler = undefined;
+    // A reconnect loads the engine for the then-current `engine` again; a module retained from
+    // this connection must not construct a map before that load settles.
+    this._maplibreModule = undefined;
+    this.initializationFailedControls = false;
+  }
+
+  /** Markers belong to the engine instance they were added to; a replacement engine re-adds them. */
+  private releaseMarkers(): void {
     for (const marker of this._markerInstances.values()) {
-      const markerElement = marker.getElement?.();
-      if (markerElement) this.markerActivationDetails.delete(markerElement);
-      marker.remove();
+      try {
+        const markerElement = marker.getElement?.();
+        if (markerElement) this.markerActivationDetails.delete(markerElement);
+        marker.remove();
+      } catch {
+        // Best-effort: a marker of a peer that failed partway may not remove cleanly.
+      }
     }
     this._markerInstances.clear();
     this._markerLabels.clear();
@@ -6570,10 +6731,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
   }
 
+  /** Whether the controls barrier was failed by initialization rather than by a control itself. */
+  private initializationFailedControls = false;
+
   private failInitialization(reason: MapFailureReason, partialMap?: MapLibreMapCapability): void {
     const connection = this._connectGeneration, generation = this._styleGeneration, style = this.activeMapStyle;
     this.readiness.fail();
     this.controlsReadiness.fail();
+    this.initializationFailedControls = true;
     try {
       if (partialMap) this.peerEvents.clear(partialMap);
       partialMap?.remove();
@@ -6645,6 +6810,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // Teardown is best-effort for a peer instance that failed partway through initialization.
     }
     this._map = undefined;
+    this.releaseMarkers();
+    this.drawingIssue = undefined;
     this.drawingController?.disposeResources();
     this.ownedFeatures?.dispose();
     this.externalFeatures?.dispose();
@@ -6883,8 +7050,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         this.scheduleAfterUpdate(() => {
           if (!this.isConnected || this._map !== candidate || this._connectGeneration !== connection ||
             this.hashOption !== option || this.center !== authoredCenter || this.zoom !== authoredZoom) return;
+          // Past the collection boundary, like any reflected camera: the hash position is the
+          // engine's state, not a host assignment, so re-committing the authored array stays a no-op.
+          const previousCenter = this._center;
           this.reflectingCamera = true;
-          try { this.center = shown.center; this.zoom = shown.zoom; }
+          try { this._center = Object.freeze(shown.center); this.requestUpdate('center', previousCenter); this.zoom = shown.zoom; }
           finally { this.reflectingCamera = false; }
         }, `map-initial-hash-${connection}`);
       }
@@ -7093,13 +7263,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (this.failure) this.controlsReadiness.fail();
     }
     if (valueChanged && this.readiness && this.isConnected && this.isUpdatePending) {
-      if (args[0] === 'activeMapStyle' && !Object.is(args[1], this.activeMapStyle)) { this.sceneConfiguration?.cancel(); this.readiness.reset(); }
+      if (args[0] === 'activeMapStyle' && !Object.is(args[1], this.activeMapStyle)) {
+        this.sceneConfiguration?.cancel(); this.readiness.reset();
+        // A style that recovers a failed initialization opens a new controls barrier too; a
+        // controls failure of a live map is not the style's to clear.
+        if (!this._map && this.initializationFailedControls) { this.initializationFailedControls = false; this.controlsReadiness.reset(); }
+      }
       else if (args[0] === undefined || ['projection', 'terrain', 'center', 'zoom', 'minZoom', 'maxZoom', 'cameraPadding', 'maxBounds', 'dataLayers',
         'choropleth', 'markers', 'hiddenCategories', 'overlays', 'images', 'styleOverrides', 'interactiveBasemapLayers'].includes(String(args[0]))) this.readiness.invalidate();
     }
     if ((args[0] === 'center' || args[0] === 'zoom') && this.isUpdatePending && !this.reflectingCamera) {
       this.clusterZoomToken += 1;
       this.cameraUpdatePending = true;
+      if (valueChanged) this.authoredCameraRevision += 1;
     }
     // A no-op property write schedules nothing and must not mark the semantics stale.
     if (this.isUpdatePending && (args[0] === undefined || contextUpdate || ['label', 'lang', 'locale', 'strings', 'markers',
@@ -7145,7 +7321,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       : [undefined, undefined];
     const [count, signature] = this.drawingProgressState;
     this.drawingProgressState = next;
-    if (!shown) return;
+    if (!shown) {
+      // A trailing debounced count or total must not speak after the session it described ended.
+      if (count !== undefined) for (const announcer of this.drawingProgressAnnouncers) announcer.cancel();
+      return;
+    }
     if (count !== undefined && count !== next[0]) {
       this.drawingProgressAnnouncers[0]!.announce(this.localize('mapDrawingVertices', undefined, {
         count: this.formatLocaleNumber(vertices.length),
@@ -7268,9 +7448,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.markerElementById(this.selectedMarkerId)?.setAttribute('aria-current', 'location');
     }
     if (changed.has('anchorAvoid') || changed.has('anchorAvoidSides')) this.syncAnchorAvoidance();
-    else if ((changed.has('dir') || changed.has('anchorAvoidGap')) && this.anchorAvoidance) this.anchorAvoidance.refresh();
+    // Host `dir` and inherited direction changes arrive as a library context update.
+    else if ((changed.has(LYRA_CONTEXT_UPDATE) || changed.has('anchorAvoidGap')) && this.anchorAvoidance) this.anchorAvoidance.refresh();
     if (changed.has('controlsAvoid')) this.syncControlsAvoidance();
-    else if (changed.has('dir') && this.controlsAvoidance) this.controlsAvoidance.refresh();
+    else if (changed.has(LYRA_CONTEXT_UPDATE) && this.controlsAvoidance) this.controlsAvoidance.refresh();
     if (this.semanticsStale) {
       this.semanticsStale = false;
       this.syncMapSemantics(this.markerSemanticsStale);
@@ -7301,7 +7482,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     super.willUpdate(changed);
     // Placement reads direction after the DOM commit. Consume it during this update too so the
     // inherited-context observer commits the new baseline before overlay style writes recheck it.
-    if (this.anchorLngLat != null || this.openChildAnchors.size > 0) void this.effectiveDirection;
+    // Avoidance maps logical inline insets through the same direction, so it subscribes too.
+    if (this.anchorLngLat != null || this.openChildAnchors.size > 0 || this.anchorAvoidance || this.controlsAvoidance) void this.effectiveDirection;
     this.refreshingGeoJson = this.geoJsonRefreshRequested;
     this.geoJsonRefreshRequested = false;
     this.captureActionBarFocus();
@@ -7334,6 +7516,10 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       if (!this._webglReady) this._webglReady = supportsWebGL2(this);
       this.failure = this._webglReady ? undefined : 'webgl-unavailable';
       if (!this._webglReady) {
+        // Settle both barriers, as every other initialization failure does, so no caller waits forever.
+        this.readiness.fail();
+        this.controlsReadiness.fail();
+        this.initializationFailedControls = true;
         this.loading = false;
         this.announcements.announceAssertive(this.failureMessage('webgl-unavailable'));
       }
@@ -7379,8 +7565,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const key = JSON.stringify(values);
     if (this.paintThemeKey === key) return false;
     this.paintThemeKey = key;
-    this.fillOpacity = finiteNumber(Number.parseFloat(tokenValues.get('--lr-map-choropleth-fill-opacity')!), DEFAULT_FILL_OPACITY);
-    this.hiddenOpacity = finiteRange(Number.parseFloat(tokenValues.get('--lr-map-hidden-category-opacity')!), DEFAULT_HIDDEN_CATEGORY_OPACITY, 0, 1);
+    this.fillOpacity = opacityToken(tokenValues.get('--lr-map-choropleth-fill-opacity'), DEFAULT_FILL_OPACITY);
+    this.hiddenOpacity = opacityToken(tokenValues.get('--lr-map-hidden-category-opacity'), DEFAULT_HIDDEN_CATEGORY_OPACITY);
     const drawingPaint: Record<string, LyraMapStyleValue> = {};
     for (const [property, token] of Object.entries(DRAWING_TOKENS)) {
       const raw = tokenValues.get(token);
@@ -8009,7 +8195,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       },
       suppressClick: () => { this.suppressDrawingClick = true; },
       syncCursor: () => { this.syncMapCursor(); },
-      changed: () => { this.drawingRevision += 1; },
+      changed: () => { this.requestUpdate('drawingRevision', null); },
       invalidate: () => { this.readiness.invalidate(); },
       check: () => { this.readiness.check(); },
       fail: () => { this.readiness.fail(); },
@@ -8099,17 +8285,30 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
 
   private async openCoordinateMenu(target: LyraMapInteractionDetail): Promise<void> {
-    await this.updateComplete;
-    await loadLazyChildren('map', this.renderRoot);
-    const menu = this.renderRoot.querySelector<HTMLElement & {
-      updateComplete: Promise<boolean>;
-      showAt(point: { x: number; y: number; contextElement: HTMLElement }, options: { returnFocusTo: HTMLElement }): void;
-    }>('[data-coordinate-menu]');
-    await menu?.updateComplete;
-    if (this.coordinateTarget !== target || !this.coordinateMenu || !this.mapInteractionAllowed() || !menu?.showAt) return;
-    const canvas = this._map!.getCanvas();
-    menu.showAt({ x: target.clientX, y: target.clientY, contextElement: canvas }, { returnFocusTo: canvas });
+    let shown = false;
+    try {
+      await this.updateComplete;
+      await loadLazyChildren('map', this.renderRoot);
+      const menu = this.renderRoot.querySelector<HTMLElement & {
+        updateComplete: Promise<boolean>;
+        showAt(point: { x: number; y: number; contextElement: HTMLElement }, options: { returnFocusTo: HTMLElement }): void;
+      }>('[data-coordinate-menu]');
+      await menu?.updateComplete;
+      if (this.coordinateTarget !== target || !this.coordinateMenu || !this.mapInteractionAllowed() || typeof menu?.showAt !== 'function') return;
+      const canvas = this._map?.getCanvas();
+      if (!canvas) return;
+      menu.showAt({ x: target.clientX, y: target.clientY, contextElement: canvas }, { returnFocusTo: canvas });
+      shown = true;
+    } catch {
+      // A menu that could not load or open is dismissed below like one that was superseded.
+    } finally {
+      // Never strand an unopened menu target: its `lr-after-hide` would never arrive.
+      if (!shown && this.coordinateTarget === target) this.dismissCoordinateMenu();
+    }
   }
+
+  /** The private coordinate menu's lifecycle events are internal to the map. */
+  private readonly stopCoordinateMenuEvent = (event: Event): void => { event.stopPropagation(); };
 
   private async copyMapCoordinates(target: LyraMapInteractionDetail): Promise<void> {
     if (this.coordinateWriting) return;
@@ -8143,9 +8342,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const url = typeof this.mapsUrlTemplate === 'string' && safeDocumentNavigationUrl(this.mapsUrlTemplate
       .replaceAll('{lat}', lat.toFixed(6)).replaceAll('{lng}', lng.toFixed(6)));
     const format = getNumberFormat(this.effectiveLocale, { minimumFractionDigits: 6, maximumFractionDigits: 6 });
-    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup"
-      @lr-after-hide=${() => { if (this.coordinateTarget === target) this.dismissCoordinateMenu(); }}
+    const stop = this.stopCoordinateMenuEvent;
+    return html`<lr-context-menu data-coordinate-menu exportparts="popup:coordinate-menu-popup" .strings=${this.strings}
+      @lr-show=${stop} @lr-after-show=${stop} @lr-hide=${stop}
+      @lr-after-hide=${(event: Event) => { event.stopPropagation(); if (this.coordinateTarget === target) this.dismissCoordinateMenu(); }}
       @lr-select=${(event: CustomEvent<{ item: HTMLElement }>) => {
+        event.stopPropagation();
         if (event.detail.item.hasAttribute('data-copy-coordinates')) {
           event.preventDefault();
           void this.copyMapCoordinates(target);
@@ -9133,7 +9335,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     check();
     if (!layer.label) {
       this.appliedGeoLabels.delete(sourceId);
-      if (existing) { map.removeLayer(id); check(); }
+      if (existing) { this.removeMapLayer(id); check(); }
       return;
     }
     const descriptor = layerRuntime().buildMapLabelLayer(id, sourceId, layer.label, value => resolvedLayerColor(this, value, layer.tone));
@@ -9144,7 +9346,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (existing && previousKey && typeof map.setLayoutProperty === 'function' &&
       typeof map.setFilter === 'function' && typeof map.setLayerZoomRange === 'function') {
       const previous = JSON.parse(previousKey) as Record<string, unknown>;
+      // The native range actually shown, so a rollback restores it rather than the new `maxZoom`.
+      const shownMin = mapOwnValue(existing, 'minzoom'), shownMax = mapOwnValue(existing, 'maxzoom');
+      const previousMin = isFiniteCoordinate(shownMin) ? shownMin : typeof previous['minzoom'] === 'number' ? previous['minzoom'] : 0;
+      const previousMax = isFiniteCoordinate(shownMax) ? shownMax : layer.maxZoom;
       const journal: (() => void)[] = [];
+      // Paint written outside the batch makes its cached values stale for this layer.
+      this.mapPaintBatch.invalidate(id);
       const write = (apply: () => void, restore: () => void): void => {
         if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
         // A callback may replace the proposal after changing native state; do not retain a success key.
@@ -9168,16 +9376,18 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         }
         if (previous['minzoom'] !== native['minzoom']) {
           write(() => { map.setLayerZoomRange!(id, Math.max(layer.minZoom, layer.label!.minZoom), layer.maxZoom); },
-            () => { map.setLayerZoomRange!(id, typeof previous['minzoom'] === 'number' ? previous['minzoom'] : 0, layer.maxZoom); });
+            () => { map.setLayerZoomRange!(id, previousMin, previousMax); });
         }
         if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
       } catch (error) {
         for (const restore of journal.reverse()) { if (!current()) break; try { restore(); } catch { break; } }
         throw error;
+      } finally {
+        this.mapPaintBatch.invalidate(id);
       }
     } else {
-      if (existing) { map.removeLayer(id); check(); }
-      map.addLayer(native); check();
+      if (existing) { this.removeMapLayer(id); check(); }
+      map.addLayer(native); this.mapPaintBatch.invalidate(id); check();
     }
     this.appliedGeoLabels.set(sourceId, key);
   }
@@ -9247,7 +9457,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   private lineOpacity(line: CanonicalMapDataLayer['line']): number | unknown[] {
     if (!line) return 1;
-    const categorical = line.colors.length || line.dash?.[0] === 'match' || line.categoryOpacities.length;
+    const categorical = line.colors.length || line.dash?.[0] === 'match' || line.dash?.[0] === 'case' || line.categoryOpacities.length;
     return lineOpacityExpression(line.field ?? line.opacityField, line.opacityField, line.opacity, line.categoryOpacities,
       categorical ? this.hiddenCategories : EMPTY_HIDDEN_CATEGORIES, this.hiddenOpacity);
   }
@@ -9386,7 +9596,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         ? ['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'point_count']]]
         : ['==', ['geometry-type'], 'Point'],
       layout: {
-        'icon-image': ['match', ['get', point.iconField], ...icons.flatMap(({ id, icon }) => [icon.value, id]), ''],
+        'icon-image': stringMatchExpression(['get', point.iconField], icons.map(({ id, icon }) => [icon.value, id] as const), ''),
         'icon-size': point.iconSize / (POINT_ICON_RASTER_SIZE / 2),
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
       },
@@ -9453,17 +9663,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (explicit) return explicit;
     const tone = layer.tone;
     const onTone = resolvedLayerColor(this, `var(${ON_TONE_TOKEN[tone ?? 'accent']})`, tone);
-    const channels = (color: string): readonly [number, number, number] | undefined => {
-      const rgba = readCanvasRgba(this.ownerDocument, color);
-      return rgba ? [rgba[0], rgba[1], rgba[2]] : undefined;
-    };
     const candidates = [onTone, '#ffffff', '#000000'].flatMap((color) => {
-      const rgb = channels(color);
-      return rgb ? [[color, rgb] as const] : [];
+      const rgba = readCanvasRgba(this.ownerDocument, color);
+      return rgba ? [[color, rgba] as const] : [];
     });
     const readable = (fill: string): string => {
-      const rgb = channels(fill);
-      const picked = rgb ? pickReadableForeground(rgb, candidates) : undefined;
+      const rgba = readCanvasRgba(this.ownerDocument, fill);
+      const picked = rgba ? pickReadableForeground([rgba[0], rgba[1], rgba[2]], candidates) : undefined;
       return picked === undefined || picked === onTone ? onTone : resolvedMapPaintColor(this, picked, false) ?? onTone;
     };
     return clusterColorExpression(
@@ -9911,11 +10117,13 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.configuredMarkerElements.add(markerElement);
     markerElement.addEventListener('click', (event) => {
       this.markerToggleDecisions.delete(markerElement);
+      // A click canceled before activation leaves the peer's own toggle untouched.
       if (event.defaultPrevented) return;
       // The peer toggles the popup from this same click once it reaches the map container; the
-      // gated toggle consumes the decision there.
+      // gated toggle consumes the decision there. A disabled or inert map delivers no activation
+      // and must not toggle the popup either.
       const decision = this.emitMarkerActivation(markerElement, 'pointer');
-      if (decision) this.markerToggleDecisions.set(markerElement, decision);
+      this.markerToggleDecisions.set(markerElement, decision ?? { open: false, focusBefore: null });
     });
     markerElement.addEventListener('keydown', (event) => {
       if (
@@ -9956,7 +10164,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     marker.togglePopup = () => {
       const decision = this.markerToggleDecisions.get(element);
       this.markerToggleDecisions.delete(element);
-      if (decision && !decision.open) return marker;
+      if ((decision && !decision.open) || !this.isConnected || this.mapInteractionBlocked()) return marker;
       const popup = marker.getPopup();
       // A trusted click can run the listener's queued render and focus work before the
       // map container receives the bubbling click and opens the popup.
@@ -10697,20 +10905,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     const initializationControls = placeholder
       ? [...normalizeMapControlOptions(this.controls).controls.values()].sort((a, b) => a.order - b.order)
       : !this.failure && !this.loading && this._map ? this.controlOutlines : [];
-    const outlines = html`<div class="initialization-controls" part="initialization-controls controls" aria-hidden="true" inert>
-            ${(['top', 'bottom'] as const).map(row => html`<div class="initialization-row initialization-row-${row}" part=${row === 'top' ? 'controls-top' : 'controls-bottom'}>
-              ${(['left', 'right'] as const).map(side => html`<div class="initialization-corner initialization-corner-${side}" part=${{
-                'top-left': 'initialization-corner controls-top-left', 'top-right': 'initialization-corner controls-top-right',
-                'bottom-left': 'initialization-corner controls-bottom-left', 'bottom-right': 'initialization-corner controls-bottom-right',
-              }[`${row}-${side}`]}>
-                ${initializationControls.filter(control => control.position === `${row}-${side}`).map(control => html`<span part=${{
-                  navigation: 'initialization-control initialization-navigation', scale: 'initialization-control initialization-scale',
-                  geolocate: 'initialization-control initialization-geolocate', attribution: 'initialization-control initialization-attribution',
-                  globe: 'initialization-control initialization-globe', terrain: 'initialization-control initialization-terrain',
-                }[control.kind]} data-control=${control.kind}></span>`)}
-              </div>`)}
-            </div>`)}
-          </div>`;
+    // Flush template: no formatting text sits between rendered nodes, so an inherited
+    // `white-space: pre*` cannot turn indentation into blank lines or shift the chrome.
+    const outlines = html`<div class="initialization-controls" part="initialization-controls controls" aria-hidden="true" inert>${
+      (['top', 'bottom'] as const).map(row => html`<div class="initialization-row initialization-row-${row}" part=${row === 'top' ? 'controls-top' : 'controls-bottom'}>${
+        (['left', 'right'] as const).map(side => html`<div class="initialization-corner initialization-corner-${side}" part=${{
+          'top-left': 'initialization-corner controls-top-left', 'top-right': 'initialization-corner controls-top-right',
+          'bottom-left': 'initialization-corner controls-bottom-left', 'bottom-right': 'initialization-corner controls-bottom-right',
+        }[`${row}-${side}`]}>${
+          initializationControls.filter(control => control.position === `${row}-${side}`).map(control => html`<span part=${{
+            navigation: 'initialization-control initialization-navigation', scale: 'initialization-control initialization-scale',
+            geolocate: 'initialization-control initialization-geolocate', attribution: 'initialization-control initialization-attribution',
+            globe: 'initialization-control initialization-globe', terrain: 'initialization-control initialization-terrain',
+          }[control.kind]} data-control=${control.kind}></span>`)}</div>`)}</div>`)}</div>`;
     // Lit's own whitespace/comment marker nodes around the `${...}` binding mean
     // `[part="legend"]` is never truly `:empty` in CSS even with zero entries, so
     // the panel is omitted only when both the bounded legend and its projection result are empty
@@ -10721,64 +10928,50 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     // than left pointing at an id that is not in the tree. A dangling idref is an ARIA violation
     // in its own right (axe reports it critical), and the legend is exactly the element a screen
     // reader would follow from.
-    return html`
-      <div
-        part="base"
-        aria-busy=${String(this.constructionBusy)}
-      >
-        ${this.failure
+    return html`<div part="base" aria-busy=${String(this.constructionBusy)}>${
+        this.failure
           ? html`<div part="error">${this.failureMessage()}</div>`
           : this.loading
-            ? html`
-                <span class="sr-only">${this.localize('loading')}</span>
-          <lr-skeleton shape="rect" .announce=${false}></lr-skeleton>
-              `
-            : html`<div part="container" id="map-container" tabindex="-1" lang=${this.effectiveLocale}></div>`}
-        ${placeholder ? html`<div part="initialization-placeholder">
-          ${this.awaitingActivation
+            ? html`<span class="sr-only">${this.localize('loading')}</span><lr-skeleton shape="rect" .announce=${false}></lr-skeleton>`
+            : html`<div part="container" id="map-container" tabindex="-1" lang=${this.effectiveLocale}></div>`}${
+        placeholder ? html`<div part="initialization-placeholder">${
+          this.awaitingActivation
             ? html`<button type="button" part="initialization-activate" aria-label=${this.localize('mapActivate')}><span class="activate-label" part="initialization-activate-label">${this.localize('mapActivate')}</span></button>`
-            : html`<span class="sr-only">${this.localize('loading')}</span>`}
-          <lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false}></lr-skeleton>
-          ${outlines}
-        </div>` : initializationControls.length ? outlines : nothing}
-        ${this.renderGeographicScene()}
-        ${this.hashIssue || this.controlIssue || this.sceneControlIssue || this.exportIssue || this.dataLayerIssue || this.styleIssue || this.featureStateIssue || this.drawingIssue ? html`<div class="configuration-errors">
-          ${this.hashIssue || this.controlIssue || this.sceneControlIssue ? html`<div part="configuration-error">${this.configurationMessage(this.hashIssue ?? this.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}
-          ${this.exportIssue ? html`<div part="configuration-error">${this.localize('mapExportUnavailable')}</div>` : nothing}
-          ${this.dataLayerIssue || this.styleIssue ? html`<div part="configuration-error">${this.localize('mapInitializationFailed')}</div>` : nothing}
-          ${this.featureStateIssue ? html`<div part="configuration-error">${this.localize('mapFeatureStateUnavailable')}</div>` : nothing}
-          ${this.drawingIssue ? html`<div part="configuration-error">${this.drawingErrorMessage()}</div>` : nothing}
-        </div>` : nothing}
-        ${this.pickMode && !this.failure && !this.loading ? html`<div part="pick-controls">
-          <button type="button" part="pick-center" ?disabled=${this.interactionBlocked} @click=${this.pickMapCenter}>${this.localize('mapPickAtCenter')}</button>
-          <button type="button" part="pick-cancel" ?disabled=${this.interactionBlocked} @click=${this.cancelMapPick}>${this.localize('mapCancelPick')}</button>
-        </div>` : nothing}
-        ${(this.drawMode === 'line' || this.drawMode === 'polygon' || drawing?.editing) && !this.pickMode && !this.failure && !this.loading ? html`<div part="drawing-controls" role="group" aria-label=${this.localize('mapDrawingControls')}>
-          <button type="button" part="drawing-add" ?disabled=${this.interactionBlocked || !drawing?.active || drawing.editing} @click=${this.drawMapCenter}>${this.localize('mapDrawAtCenter')}</button>
-          <button type="button" part="drawing-undo" ?disabled=${this.interactionBlocked || !drawing?.snapshot?.vertices.length || drawing.editing} @click=${() => this.undoDrawing()}>${this.localize('mapUndoDrawing')}</button>
-          <button type="button" part="drawing-complete" ?disabled=${this.interactionBlocked || !drawing?.active} @click=${() => this.completeDrawing()}>${this.localize('mapCompleteDrawing')}</button>
-          <button type="button" part="drawing-cancel" ?disabled=${this.interactionBlocked} @click=${() => this.cancelDrawing()}>${this.localize('mapCancelDrawing')}</button>
-          <span part="drawing-status">${this.localize('mapDrawingVertices', undefined, { count: this.formatLocaleNumber(drawing?.snapshot?.vertices.length ?? 0) })}</span>
-          ${drawingSummary ? html`<span part="drawing-summary">${drawingSummary}</span>` : nothing}
-        </div>` : nothing}
-        ${this.drawingMeasurements && drawing?.labels.length ? html`<div part="drawing-measurements" aria-hidden="true">${drawing.labels.map(label => html`<span
+            : html`<span class="sr-only">${this.localize('loading')}</span>`}<lr-skeleton class="initialization-skeleton" part="initialization-skeleton" shape="rect" .announce=${false}></lr-skeleton>${
+          outlines}</div>` : initializationControls.length ? outlines : nothing}${
+        this.renderGeographicScene()}${
+        this.hashIssue || this.controlIssue || this.sceneControlIssue || this.exportIssue || this.dataLayerIssue || this.styleIssue || this.featureStateIssue || this.drawingIssue ? html`<div class="configuration-errors">${
+          this.hashIssue || this.controlIssue || this.sceneControlIssue ? html`<div part="configuration-error">${this.configurationMessage(this.hashIssue ?? this.controlIssue ?? 'mapControlUnavailable')}</div>` : nothing}${
+          this.exportIssue ? html`<div part="configuration-error">${this.localize('mapExportUnavailable')}</div>` : nothing}${
+          this.dataLayerIssue || this.styleIssue ? html`<div part="configuration-error">${this.localize('mapInitializationFailed')}</div>` : nothing}${
+          this.featureStateIssue ? html`<div part="configuration-error">${this.localize('mapFeatureStateUnavailable')}</div>` : nothing}${
+          this.drawingIssue ? html`<div part="configuration-error">${this.drawingErrorMessage()}</div>` : nothing}</div>` : nothing}${
+        this.pickMode && !this.failure && !this.loading ? html`<div part="pick-controls"><button type="button" part="pick-center" ?disabled=${this.interactionBlocked} @click=${this.pickMapCenter}>${this.localize('mapPickAtCenter')}</button><button
+          type="button" part="pick-cancel" ?disabled=${this.interactionBlocked} @click=${this.cancelMapPick}>${this.localize('mapCancelPick')}</button></div>` : nothing}${
+        (this.drawMode === 'line' || this.drawMode === 'polygon' || drawing?.editing) && !this.pickMode && !this.failure && !this.loading ? html`<div part="drawing-controls" role="group" aria-label=${this.localize('mapDrawingControls')}><button
+          type="button" part="drawing-add" ?disabled=${this.interactionBlocked || !drawing?.active || drawing.editing} @click=${this.drawMapCenter}>${this.localize('mapDrawAtCenter')}</button><button
+          type="button" part="drawing-undo" ?disabled=${this.interactionBlocked || !drawing?.snapshot?.vertices.length || drawing.editing} @click=${() => this.undoDrawing()}>${this.localize('mapUndoDrawing')}</button><button
+          type="button" part="drawing-complete" ?disabled=${this.interactionBlocked || !drawing?.active} @click=${() => this.completeDrawing()}>${this.localize('mapCompleteDrawing')}</button><button
+          type="button" part="drawing-cancel" ?disabled=${this.interactionBlocked} @click=${() => this.cancelDrawing()}>${this.localize('mapCancelDrawing')}</button><span
+          part="drawing-status">${this.localize('mapDrawingVertices', undefined, { count: this.formatLocaleNumber(drawing?.snapshot?.vertices.length ?? 0) })}</span>${
+          drawingSummary ? html`<span part="drawing-summary">${drawingSummary}</span>` : nothing}</div>` : nothing}${
+        this.drawingMeasurements && drawing?.labels.length ? html`<div part="drawing-measurements" aria-hidden="true">${drawing.labels.map(label => html`<span
           part="drawing-measurement" data-kind=${label.kind} style=${styleMap({ left: `${label.x}px`, top: `${label.y}px` })}
-          >${this.drawingLabelText(label.kind, label.value)}</span>`)}</div>` : nothing}
-        ${drawing?.handles.length ? html`<span id="drawing-edit-instructions" class="sr-only">${this.localize('mapDrawingEditInstructions')}</span>
-          <div part="drawing-handles">${drawing.handles.map(handle => html`<button type="button" part="drawing-vertex"
+          >${this.drawingLabelText(label.kind, label.value)}</span>`)}</div>` : nothing}${
+        drawing?.handles.length ? html`<span id="drawing-edit-instructions" class="sr-only">${this.localize('mapDrawingEditInstructions')}</span><div
+          part="drawing-handles">${drawing.handles.map(handle => html`<button type="button" part="drawing-vertex"
             style=${styleMap({ left: `${handle.x}px`, top: `${handle.y}px` })} tabindex=${handle.index === drawing.selected ? '0' : '-1'}
             aria-label=${this.localize('mapDrawingVertex', undefined, { index: this.formatLocaleNumber(handle.index + 1) })} aria-describedby="drawing-edit-instructions"
             ?disabled=${this.interactionBlocked} @focus=${() => { drawing.select(handle.index); }}
             @pointerdown=${(event: PointerEvent) => { this.suppressDrawingClick = false; drawing.begin(event, handle.index); }}
             @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
-            @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}
-        ${this.coordinateMenu && this.coordinateTarget ? keyed(this.coordinateTarget, this.renderCoordinateMenu(this.coordinateTarget)) : nothing}
-        ${this.hoverFormatter ? this.hoverReadout.render(this.containerEl, () => this.effectiveDirection) : nothing}
-        <div class="anchor-boundary" aria-hidden="true"></div>
-        <div part="anchor" hidden @focusin=${this.onAnchorFocus}><div part="anchor-body"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></div>${this.anchorClosable
-          ? this.renderAnchorClose() : nothing}</div>
-        ${this.anchorSlotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${this.onAnchorsSlotChange}></slot>` : nothing}
-        ${this.legend.length ||
+            @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}${
+        this.coordinateMenu && this.coordinateTarget ? keyed(this.coordinateTarget, this.renderCoordinateMenu(this.coordinateTarget)) : nothing}${
+        this.hoverFormatter ? this.hoverReadout.render(this.containerEl, () => this.effectiveDirection) : nothing}<div
+        class="anchor-boundary" aria-hidden="true"></div><div part="anchor" hidden @focusin=${this.onAnchorFocus}><div part="anchor-body"><slot
+          name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></div>${this.anchorClosable ? this.renderAnchorClose() : nothing}</div>${
+        this.anchorSlotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${this.onAnchorsSlotChange}></slot>` : nothing}${
+        this.legend.length ||
         this.legendProjection.truncated ||
         this.legendGradient.length ||
         this.hasDerivedLegend() ||
@@ -10793,31 +10986,19 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
               data-truncated=${String(this.legendProjection.truncated)}
               data-placement=${this.legendPlacement}
               data-clearance=${this.legendClearance}
-            >
-              <slot name="legend-start"></slot>
-              <div class="glass-scroll-layer" aria-hidden="true"></div>
-              ${this.renderLegendDisclosure()}
-              ${this.renderLegendGradient()}
-              <div
+            ><slot name="legend-start"></slot><div class="glass-scroll-layer" aria-hidden="true"></div>${
+              this.renderLegendDisclosure()}${
+              this.renderLegendGradient()}<div
                 class="legend-list"
                 role=${this.legend.length > 0 && !this._legendGrouped ? 'list' : nothing}
                 id=${this.legendCollapsible ? 'map-legend-list' : nothing}
                 ?hidden=${this.legendCollapsed}
-              >
-                ${this.renderLegendRows()}
-              </div>
-              ${this.renderDerivedLegendRows()}
-              ${this.legendProjection.truncated
-                ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${this.legendCollapsed}>
-                    ${this.legendLimitText()}
-                  </div>`
-                : nothing}
-              <slot name="legend" ?hidden=${this.legendCollapsed}></slot>
-            </div>`
-          : nothing}
-      </div>
-      ${this.playbackControls ? this.renderPlaybackControls() : nothing}
-    `;
+              >${this.renderLegendRows()}</div>${
+              this.renderDerivedLegendRows()}${
+              this.legendProjection.truncated
+                ? html`<div id="map-legend-limit" part="legend-limit" ?hidden=${this.legendCollapsed}>${this.legendLimitText()}</div>`
+                : nothing}<slot name="legend" ?hidden=${this.legendCollapsed}></slot></div>`
+          : nothing}</div>${this.playbackControls ? this.renderPlaybackControls() : nothing}`;
   }
 }
 

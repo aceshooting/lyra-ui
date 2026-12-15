@@ -28,6 +28,24 @@ interface MatchRequest {
   readonly settle: (moved: boolean) => void;
 }
 
+const UNAVAILABLE_SOURCE_CUES = new WeakSet<object>();
+
+/**
+ * A window row whose `getCue()` reply was `null`. It keeps its original index and renders as an
+ * unavailable row instead of failing every other row of its page. Its key starts with a space,
+ * which an admitted provider cue ID (trimmed, nonempty) can never do, so it never collides.
+ */
+function unavailableSourceCue(index: number): LyraAvCue {
+  const cue = Object.freeze({ cueId: ` unavailable:${index}`, start: 0, text: '' });
+  UNAVAILABLE_SOURCE_CUES.add(cue);
+  return cue;
+}
+
+/** Whether a window row stands for a cue its provider could not supply. */
+export function isUnavailableSourceCue(cue: LyraAvCue): boolean {
+  return UNAVAILABLE_SOURCE_CUES.has(cue);
+}
+
 /** Domain bridge: the shared window owns all row caches, keys, eviction and range permits. */
 export class AvCueSourceController {
   readonly window: SourceWindowController<LyraAvCue>;
@@ -40,6 +58,9 @@ export class AvCueSourceController {
   private interval?: LyraAvActiveCue;
   active?: { readonly index: number; readonly cue: LyraAvCue };
   unavailable = false;
+  /** Whether `unavailable` stands only for a failed page read, which a later healthy page clears.
+   *  A failed bind or active-cue reply is not cleared by row reads. */
+  private pageFailure = false;
   private desiredSearch?: SearchRequest;
   private runningSearch?: SearchRequest;
   private desiredMatch?: MatchRequest;
@@ -76,6 +97,7 @@ export class AvCueSourceController {
       pageSize: 32, maxRows: 128, maxPages: 4, maxConcurrent: 2,
       keyOf: cue => cue.cueId,
       normalize: (raw, index) => {
+        if (typeof raw === 'object' && raw !== null && UNAVAILABLE_SOURCE_CUES.has(raw)) return raw as LyraAvCue;
         const cue = captureSourceCue(raw);
         this.checkRecord(index, cue, false);
         return cue;
@@ -92,6 +114,7 @@ export class AvCueSourceController {
     this.version++;
     this.binding = undefined;
     this.unavailable = false;
+    this.pageFailure = false;
     this.requests.refresh();
     this.window.bind(undefined);
   }
@@ -116,6 +139,10 @@ export class AvCueSourceController {
               if (!current(request.signal)) throw new Error('Cue read canceled');
               const raw = await source.getCue(request.offset + offset, request);
               if (!current(request.signal)) throw new Error('Cue read canceled');
+              if (raw === null) {
+                values.push(unavailableSourceCue(request.offset + offset));
+                continue;
+              }
               const cue = captureSourceCue(raw);
               if (!current(request.signal)) throw new Error('Cue read canceled');
               this.checkRecord(request.offset + offset, cue);
@@ -123,9 +150,17 @@ export class AvCueSourceController {
               ids.add(cue.cueId);
               values.push(cue);
             }
+            // A healthy page proves the source readable again; a failed earlier page no longer
+            // stands for the whole transcript.
+            if (this.pageFailure && current(request.signal)) {
+              this.pageFailure = false;
+              this.unavailable = false;
+              this.options.changed();
+            }
             return values;
           } catch (error) {
             if (current(request.signal)) {
+              this.pageFailure = !this.unavailable || this.pageFailure;
               this.unavailable = true;
               this.options.changed();
             }
@@ -145,9 +180,11 @@ export class AvCueSourceController {
       };
       this.window.bind({ owner: binding, revision: source.revision, epoch: version, locale: this.options.locale(), view });
       if (version !== this.version || !authoritative()) return;
+      this.pageFailure = false;
       this.unavailable = false;
     } catch {
       if (version !== this.version || !authoritative()) return;
+      this.pageFailure = false;
       this.unavailable = true;
       this.binding = undefined;
     }
@@ -165,7 +202,8 @@ export class AvCueSourceController {
       (this.selected.index !== index && this.selected.cue.cueId === cue.cueId))) throw new TypeError('Contradictory selected cue');
     if (!cached) return;
     const key = this.window.source.keyAt!(index);
-    if (typeof key === 'string') {
+    // A row the provider could not supply contradicts nothing; it is simply not known.
+    if (typeof key === 'string' && !key.startsWith(' ')) {
       if (key !== cue.cueId) throw new TypeError('Contradictory cue identity');
       const slot = this.window.source.itemAt(index);
       if (slot.state === 'ready' && !sameSourceCue(slot.value, cue)) throw new TypeError('Contradictory cue reply');
@@ -218,6 +256,7 @@ export class AvCueSourceController {
       if (!current()) return;
       this.interval = answer;
       this.active = answer.index !== null && answer.cue !== null ? { index: answer.index, cue: answer.cue } : undefined;
+      this.pageFailure = false;
       this.unavailable = false;
       this.options.activeChanged(answer.cue?.cueId ?? null, answer.index ?? -1);
       if (current()) this.options.changed();
@@ -225,6 +264,7 @@ export class AvCueSourceController {
       if (!current()) return;
       this.interval = undefined;
       this.active = undefined;
+      this.pageFailure = false;
       this.unavailable = true;
       this.options.activeChanged(null, -1);
       if (current()) this.options.changed();
@@ -400,6 +440,10 @@ export class AvCueSourceController {
       }
       if (!current()) return;
       this.checkRecord(found.index, found.cue);
+      if (!current()) return;
+      // The match names a cue its row could not supply, so there is nothing to reveal.
+      const row = this.window.source.itemAt(found.index);
+      if (row.state === 'ready' && isUnavailableSourceCue(row.value)) throw new Error('Source cue unavailable');
       if (!current()) return;
       if (!await this.options.reveal(found.index, current)) {
         if (current()) throw new Error('Source cue unavailable');

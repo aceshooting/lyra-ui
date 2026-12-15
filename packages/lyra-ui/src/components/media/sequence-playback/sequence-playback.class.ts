@@ -1,7 +1,9 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { live } from 'lit/directives/live.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -11,7 +13,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount, finiteDuration, finiteRange, isSliderKey, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
-import { booleanProperty } from '../../../internal/native-boolean-property.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { MAX_NATIVE_PLAYBACK_RATE, MIN_NATIVE_PLAYBACK_RATE } from '../../../internal/media-controller.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -47,11 +49,15 @@ const MAX_RATES = 32;
 const DEFAULT_RATES: readonly number[] = Object.freeze([0.5, 1, 1.5, 2]);
 
 /** Snapshots a caller rate list: finite rates inside the native media range, deduplicated and
- *  bounded. A non-array falls back to the default choices. */
+ *  bounded. Only own data entries are read, so accessors, holes and throwing proxy traps are
+ *  skipped; a non-array, or one whose length cannot be read, falls back to the default choices. */
 function normalizeRates(value: unknown): readonly number[] {
   if (!isRuntimeArray(value)) return DEFAULT_RATES;
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return DEFAULT_RATES;
   const result: number[] = [];
-  for (const candidate of (value as unknown[]).slice(0, MAX_RATES)) {
+  for (let index = 0; index < Math.min(length, MAX_RATES); index++) {
+    const candidate = readOwnDataValue(value, index);
     if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= MIN_NATIVE_PLAYBACK_RATE &&
       candidate <= MAX_NATIVE_PLAYBACK_RATE && !result.includes(candidate)) result.push(candidate);
   }
@@ -249,7 +255,8 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   private _rates: readonly number[] = DEFAULT_RATES;
 
   /** Rates offered by the `rate` choice; snapshotted, deduplicated, limited to `[0.0625, 16]` and to
-   *  32 entries. An off-list current rate is inserted in order. */
+   *  32 entries. Only own data entries are read; holes, accessors and refused entries are skipped.
+   *  An off-list current rate is inserted in order. */
   @property({ attribute: false, noAccessor: true })
   get rates(): readonly number[] {
     return this._rates;
@@ -424,7 +431,9 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
   }
 
   private get canPlay(): boolean {
-    return this.timeDurationMs > 0 || finiteCount(this.itemCount) > 1;
+    // A hidden element never starts playback: hiding pauses it, so starting while hidden would
+    // run a timer nobody can see or stop from the rendered controls.
+    return !this.hidden && (this.timeDurationMs > 0 || finiteCount(this.itemCount) > 1);
   }
 
   /** The item that owns `timeMs`: each item covers an equal share of the duration. */
@@ -523,7 +532,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     }
   }
 
-  /** Start playback; no-op while playing, or in index mode with fewer than two items (time mode,
+  /** Start playback; no-op while playing, while `hidden`, or in index mode with fewer than two items (time mode,
    *  a positive `durationMs`, plays with any item count). Standalone non-looping playback at its
    *  final item, or at the end of its time range, resets to zero before `lr-play`, followed by one
    *  reset step (and, in time mode, a seek) unless a listener supersedes the start. A bound source
@@ -778,9 +787,13 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
     const current = this.playbackRate;
     return html`<span class="rate-wrapper">
       <select part="rate" aria-label=${this.localize('avPlayerPlaybackRate')}
-        @change=${(event: Event) => this.changeRate(Number((event.target as HTMLSelectElement).value))}
+        @change=${(event: Event) => {
+          this.changeRate(Number((event.target as HTMLSelectElement).value));
+          // A rejected or reverted choice re-renders so the live bindings restore the held rate.
+          this.requestUpdate();
+        }}
         @focus=${this.onControlFocus} @blur=${this.onControlBlur}>
-        ${withCurrentRate(this.rates, current).map(rate => html`<option value=${String(rate)} .selected=${booleanProperty(rate === current)}
+        ${withCurrentRate(this.rates, current).map(rate => html`<option value=${String(rate)} .selected=${liveBooleanProperty(rate === current)}
           >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option>`)}
       </select>
       <span class="rate-chevron" aria-hidden="true">${chevronIcon()}</span>
@@ -888,13 +901,15 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
           min=${timeMode ? '0' : '1'}
           max=${timeMode ? String(duration) : Math.max(1, position.count)}
           step=${timeMode ? 'any' : nothing}
-          .value=${timeMode ? String(finiteRange(this.currentTimeMs, 0, 0, duration)) : String(position.index + 1)}
+          .value=${live(timeMode ? String(finiteRange(this.currentTimeMs, 0, 0, duration)) : String(position.index + 1))}
           aria-label=${this.localize('playbackPosition')}
           aria-valuetext=${timeMode ? timeText : position.text}
           ?disabled=${disabled}
           @input=${(e: Event) => {
             const value = Number((e.target as HTMLInputElement).value);
             if (timeMode) this.seek(value); else this.goTo(value - 1);
+            // A clamped, rejected or reverted move re-renders so live() restores the held position.
+            this.requestUpdate();
           }}
           @keydown=${this.onSliderKeyDown}
           @focus=${this.onControlFocus}

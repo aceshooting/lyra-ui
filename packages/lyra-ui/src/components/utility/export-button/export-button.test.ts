@@ -2611,7 +2611,11 @@ it('snapshots dense frozen rows and columns through own data descriptors without
     (el as unknown as { columns: unknown }).columns = sparseColumns;
   }).to.not.throw();
   expect(columnGetterCalls).to.equal(0);
-  expect(el.columns).to.deep.equal([{ key: 'id', label: 'ID' }]);
+  // A label-less column keeps its key as the header instead of being dropped.
+  expect(el.columns).to.deep.equal([
+    { key: 'missing-label', label: 'missing-label' },
+    { key: 'id', label: 'ID' },
+  ]);
   expect(Object.isFrozen(el.columns)).to.equal(true);
   expect(Object.isFrozen(el.columns[0])).to.equal(true);
 });
@@ -2648,11 +2652,20 @@ it('skips sparse holes and non-object entries returned by getRows during CSV and
   expect(JSON.parse(await capturedBlob!.text())).to.deep.equal([{ id: 'a', name: 'Alpha' }]);
 });
 
+// The menu fades in over --lr-transition-fast; closing mid-fade reverses a running transition,
+// whose interrupted end/cancel event is the component's to ignore, not this test's subject. Each
+// close below therefore starts from a fully settled open menu.
+async function waitForSettledOpenMenu(el: LyraExportButton): Promise<HTMLElement> {
+  const menu = await waitForOpenMenu(el);
+  await waitUntil(() => menu.getAnimations().length === 0, 'menu open fade did not settle', { timeout: 3000 });
+  return menu;
+}
+
 it('cancels the pending menu hide transition wait on reopen, disconnect, and adoption', async () => {
   const el = await fixture<LyraExportButton>(
-    html`<lr-export-button open .formats=${['csv', 'json']} style="--lr-transition-fast: 750ms"></lr-export-button>`,
+    html`<lr-export-button data-lr-theme-scope open .formats=${['csv', 'json']} style="--lr-transition-fast: 750ms"></lr-export-button>`,
   );
-  const menu = await waitForOpenMenu(el);
+  const menu = await waitForSettledOpenMenu(el);
   let activeTransitionEnd = 0;
   let totalTransitionEnd = 0;
   const activeTimers = new Set<number>();
@@ -2661,14 +2674,14 @@ it('cancels the pending menu hide transition wait on reopen, disconnect, and ado
   const originalSetTimeout = window.setTimeout.bind(window);
   const originalClearTimeout = window.clearTimeout.bind(window);
 
-  menu.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) => {
+  menu.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
     if (type === 'transitionend') {
       activeTransitionEnd += 1;
       totalTransitionEnd += 1;
     }
     return originalAdd(type, listener, options);
   }) as typeof menu.addEventListener;
-  menu.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
+  menu.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
     if (type === 'transitionend') activeTransitionEnd -= 1;
     return originalRemove(type, listener, options);
   }) as typeof menu.removeEventListener;
@@ -2694,7 +2707,7 @@ it('cancels the pending menu hide transition wait on reopen, disconnect, and ado
     expect(activeTransitionEnd).to.equal(0);
     expect(activeTimers.size).to.equal(0);
 
-    await waitForOpenMenu(el);
+    await waitForSettledOpenMenu(el);
     el.open = false;
     await waitUntil(() => totalTransitionEnd === 2 && activeTransitionEnd === 1, 'second close registered hide settle');
     expect(activeTimers.size).to.equal(1);
@@ -2705,7 +2718,7 @@ it('cancels the pending menu hide transition wait on reopen, disconnect, and ado
 
     host.append(el);
     el.open = true;
-    await waitForOpenMenu(el);
+    await waitForSettledOpenMenu(el);
     el.open = false;
     await waitUntil(() => totalTransitionEnd === 3 && activeTransitionEnd === 1, 'third close registered hide settle');
     expect(activeTimers.size).to.equal(1);
@@ -2724,12 +2737,12 @@ it('cancels the pending menu hide transition wait on reopen, disconnect, and ado
 it('paints high-contrast hover and active indicators on triggers and menu items under forced colors', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
     <div>
-      <lr-export-button
+      <lr-export-button data-lr-theme-scope
         id="default"
         .formats=${['csv', 'json']}
         style="--lr-transition-interactive: none; --lr-transition-fast: 0s"
       ></lr-export-button>
-      <lr-export-button
+      <lr-export-button data-lr-theme-scope
         id="plain"
         appearance="plain"
         .formats=${['csv', 'json']}
@@ -2798,7 +2811,7 @@ it('paints high-contrast hover and active indicators on triggers and menu items 
 it('renders no template whitespace under inherited white-space: pre', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`
     <div style="white-space: pre">
-      <lr-export-button
+      <lr-export-button data-lr-theme-scope
         open
         .formats=${['csv', { formatId: 'json', label: 'JSON', description: 'Records' }]}
         style="--lr-transition-fast: 0s"
@@ -2809,4 +2822,43 @@ it('renders no template whitespace under inherited white-space: pre', async () =
   const menu = await waitForOpenMenu(el);
   menu.style.whiteSpace = 'pre';
   expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+});
+
+async function exportJson(el: LyraExportButton): Promise<unknown> {
+  const originalCreateObjectURL = URL.createObjectURL.bind(URL);
+  let capturedBlob: Blob | undefined;
+  URL.createObjectURL = (blob: Blob) => {
+    capturedBlob = blob;
+    return originalCreateObjectURL(blob);
+  };
+  const completeEvent = oneEvent(el, 'lr-export-complete');
+  try {
+    (el.shadowRoot!.querySelector('button') as HTMLButtonElement).click();
+    await completeEvent;
+  } finally {
+    URL.createObjectURL = originalCreateObjectURL;
+  }
+  return JSON.parse(await capturedBlob!.text());
+}
+
+it('keeps a label-less column as an allow-list entry headed by its key', async () => {
+  const el = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
+  el.rows = [{ name: 'Alpha', secret: 'hidden' }];
+  el.columns = [{ key: 'name' } as unknown as { key: string; label: string }];
+  el.formats = ['json'];
+  await el.updateComplete;
+
+  expect(el.columns.map((column) => [column.key, column.label])).to.deep.equal([['name', 'name']]);
+  expect(await exportJson(el)).to.deep.equal([{ name: 'Alpha' }]);
+});
+
+it('exports no fields when every configured column is unusable instead of every row key', async () => {
+  const el = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
+  el.rows = [{ name: 'Alpha', secret: 'hidden' }];
+  el.columns = [{ key: 42 }, null] as unknown as { key: string; label: string }[];
+  el.formats = ['json'];
+  await el.updateComplete;
+
+  expect(el.columns).to.deep.equal([]);
+  expect(await exportJson(el)).to.deep.equal([{}]);
 });

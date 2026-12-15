@@ -1,6 +1,7 @@
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
-import { editorImageGeometry, getEditorContext, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
+import { editorImageGeometry, getEditorContext, releaseEditorCanvas, renderEditorImage, type EditorCropRect, type EditorSettings } from './image-editor-pixels.js';
 import { clamp } from '../../../internal/numbers.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import type { EditorMarkup } from './image-editor-markup.js';
 import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
@@ -247,7 +248,10 @@ export class EditorCropInteraction {
     const drag = this.drag;
     this.drag = undefined;
     if (drag && this.canvas) releasePointer(this.canvas, drag.id);
-    if (drag?.surface) this.options?.onDragEnd?.();
+    if (drag?.surface) {
+      releaseEditorCanvas(drag.surface);
+      this.options?.onDragEnd?.();
+    }
   }
   private change(rect: EditorCropRect, handle: Handle, dx: number, dy: number): void {
     const options = this.options!;
@@ -258,7 +262,7 @@ export class EditorCropInteraction {
     options.onChange(next);
   }
   private readonly key = (event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || isHandledOrComposingKey(event)) return;
     const dx = event.key === 'ArrowLeft' ? -.01 : event.key === 'ArrowRight' ? .01 : 0;
     const dy = event.key === 'ArrowUp' ? -.01 : event.key === 'ArrowDown' ? .01 : 0;
     if (!dx && !dy) return;

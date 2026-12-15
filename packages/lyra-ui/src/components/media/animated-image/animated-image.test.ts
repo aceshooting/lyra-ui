@@ -957,7 +957,8 @@ describe('lr-animated-image remediation', () => {
       expect(canvas.getAttribute('aria-hidden')).to.equal('true');
     } finally { context.drawImage = draw; }
     await loaded(el, OTHER_DATA_URI);
-    expect(image.getAttribute('aria-hidden')).to.equal('true');
+    // Each source renders a fresh image element, so a late event from the old one cannot settle it.
+    expect(el.shadowRoot!.querySelector('[part="image"]')!.getAttribute('aria-hidden')).to.equal('true');
     expect(canvas.getAttribute('aria-hidden')).to.equal(null);
   });
 
@@ -1020,6 +1021,87 @@ describe('control state tokens', () => {
       await sendMouse({ type: 'up' });
     } finally {
       await resetMouse();
+    }
+  });
+});
+
+describe('source lifecycle hardening', () => {
+  const controls = (el: LyraAnimatedImage) => el.shadowRoot!.querySelector('[part="control-box"]');
+
+  it('settles again when src changes to the same URL with padding or toggles back in one task', async () => {
+    const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Preview"></lr-animated-image>`);
+    await loaded(el);
+    el.src = `  ${DATA_URI}  `;
+    await el.updateComplete;
+    await waitUntil(() => controls(el) !== null && el.hasAttribute('data-loaded'), 'a padded same-URL source settles', { timeout: 4000 });
+    el.src = '';
+    el.src = DATA_URI;
+    await el.updateComplete;
+    await waitUntil(() => controls(el) !== null && el.hasAttribute('data-loaded'), 'a toggled same-URL source settles', { timeout: 4000 });
+  });
+
+  it('ignores a late native error from the previous source image', async () => {
+    const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Preview"></lr-animated-image>`);
+    await loaded(el);
+    const previous = el.shadowRoot!.querySelector('img')!;
+    let errors = 0;
+    el.addEventListener('lr-error', () => { errors++; });
+    await loaded(el, `${DATA_URI}#next`);
+    previous.dispatchEvent(new Event('error'));
+    await el.updateComplete;
+    expect(errors).to.equal(0);
+    expect(controls(el) !== null).to.equal(true);
+  });
+
+  it('starts with an empty frozen-frame backing store and releases it on clear and on error', async () => {
+    const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Preview"></lr-animated-image>`);
+    const canvas = () => el.shadowRoot!.querySelector('canvas')!;
+    expect([canvas().width, canvas().height]).to.deep.equal([0, 0]);
+    await loaded(el);
+    expect(canvas().width > 0).to.equal(true);
+    el.src = '';
+    await el.updateComplete;
+    expect([canvas().width, canvas().height]).to.deep.equal([0, 0]);
+    await loaded(el);
+    const failed = oneEvent(el, 'lr-error');
+    el.src = BROKEN_DATA_URI;
+    await failed;
+    await el.updateComplete;
+    expect([canvas().width, canvas().height]).to.deep.equal([0, 0]);
+  });
+
+  it('treats a non-string src as absent instead of throwing', async () => {
+    const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Preview"></lr-animated-image>`);
+    let errors = 0;
+    el.addEventListener('lr-error', () => { errors++; });
+    el.src = 42 as never;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('img')!.hasAttribute('src')).to.equal(false);
+    expect(errors).to.equal(0);
+  });
+
+  it('settles an image that finished loading before its load listener could observe it', async () => {
+    const el = document.createElement('lr-animated-image') as LyraAnimatedImage;
+    el.alt = 'Preview';
+    el.src = DATA_URI;
+    let dropped = 0;
+    let loads = 0;
+    el.addEventListener('lr-load', () => { loads++; });
+    document.body.append(el);
+    try {
+      // Models a server-rendered image whose load fired before hydration attached listeners. The
+      // shadow root exists from connection, before the first render creates the image.
+      el.shadowRoot!.addEventListener('load', (event) => {
+        if (dropped === 0) { dropped++; event.stopImmediatePropagation(); }
+      }, { capture: true });
+      await el.updateComplete;
+      const img = el.shadowRoot!.querySelector('img')!;
+      await waitUntil(() => img.complete && img.naturalWidth > 0 && dropped === 1, 'the image decodes unobserved');
+      el.requestUpdate();
+      await waitUntil(() => controls(el) !== null, 'the completed image settles', { timeout: 4000 });
+      expect(loads).to.equal(1);
+    } finally {
+      el.remove();
     }
   });
 });

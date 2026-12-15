@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { eligibleTransferIds, normalizeTransfers, sampleTransfers, totalTransferMetrics, transferMetrics,
   type LyraTransfer, type LyraTransferStatus, type TransferBulkAction } from './transfer-manager-metrics.js';
 
@@ -48,10 +49,15 @@ describe('transfer metrics', () => {
   });
 
   it('includes offscreen and late entries in bulk requests and aggregate counts', () => {
-    const rows = normalizeTransfers(Array.from({ length: 10005 }, (_, i) =>
-      ({ ...active(1, 2), id: String(i), status: i === 10004 ? 'paused' : 'done' })));
-    expect(eligibleTransferIds(rows, 'resume')).to.deep.equal(['10004']);
-    expect(totalTransferMetrics(rows, new Map()).bytesDone).to.equal(10005);
+    // Positions past the dense scan limit stay admitted while the present entries fit within
+    // PUBLIC_COLLECTION_ENTRY_LIMIT; leading holes keep exactly that many present.
+    const length = PUBLIC_COLLECTION_ENTRY_LIMIT + 5;
+    const input: LyraTransfer[] = Array.from({ length }, (_, i) =>
+      ({ ...active(1, 2), id: String(i), status: i === length - 1 ? 'paused' : 'done' }));
+    for (let i = 0; i < 5; i += 1) delete input[i];
+    const rows = normalizeTransfers(input);
+    expect(eligibleTransferIds(rows, 'resume')).to.deep.equal([String(length - 1)]);
+    expect(totalTransferMetrics(rows, new Map()).bytesDone).to.equal(PUBLIC_COLLECTION_ENTRY_LIMIT);
   });
 
   it('walks present transfer indices in order even across very large sparse gaps', () => {

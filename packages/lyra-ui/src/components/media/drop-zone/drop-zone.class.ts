@@ -8,7 +8,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { fileIcon } from '../../../internal/icons.js';
-import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
 import {
   DropSessionController,
@@ -25,6 +26,8 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dropzoneRejectedType, LYRA_DEFAULT_dropzoneReleaseToAdd, LYRA_DEFAULT_fileInputAccepted, LYRA_DEFAULT_fileInputFolderRejected, LYRA_DEFAULT_fileInputRejected, LYRA_DEFAULT_fileInputRejectedCount, LYRA_DEFAULT_fileInputRejectedLimit, LYRA_DEFAULT_fileInputRejectedMaxFiles, LYRA_DEFAULT_fileInputRejectedMaxTotalSize, LYRA_DEFAULT_fileInputRejectedRead, LYRA_DEFAULT_fileInputRejectedSize, LYRA_DEFAULT_fileInputRejectedType, LYRA_DEFAULT_fileInputRejectionsMore } from '../../../internal/default-strings/media.generated.js';
 import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_open } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+const DROP_ZONE_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 
 export interface LyraDropZoneRejectedFile {
   readonly file: File;
@@ -242,8 +245,20 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   @property({ converter: blankNumberConverter(0), attribute: 'held-total-size' }) heldTotalSize = 0;
   /** Density tier for the overlay's padding, icon and instructional text -- identical contract and
    *  scale to `lr-file-input`'s own `size`, so a small-tier drop-zone can match a neighboring
-   *  small-tier `lr-file-input` in the same dense layout. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  small-tier `lr-file-input` in the same dense layout. An unsupported value or a removed
+   *  attribute reads back as `m`, and a foreign reflected token is repaired. */
+  @property({ reflect: true, converter: DROP_ZONE_SIZE })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = DROP_ZONE_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
   /** Id of an existing element, in this zone's own root, to attach to instead of the default slot:
    *  the zone handles drags over that element and lays its overlay over it, so a server-rendered
    *  region becomes a drop target without being wrapped. An id that matches nothing binds nothing;
@@ -284,6 +299,8 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
 
   constructor() {
     super();
+    // Reflect the initial tier, as the former field declaration did.
+    this.requestUpdate('size', undefined);
     this.internals = attachInternalsSafely(this);
     this.dropSession = new DropSessionController(this, {
       isDisabled: () => this.disabled,
@@ -545,31 +562,24 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   }
 
   override render(): TemplateResult {
-    return html`
-      <div
+    return html`<div
         part="base"
         @dragenter=${this.onDragEnter}
         @dragover=${this.onDragOver}
         @dragleave=${this.onDragLeave}
         @drop=${this.onDrop}
-      >
-        <slot></slot>
-        <div part="overlay" data-drag-state=${this.dragState} ?hidden=${!this.dragging} aria-hidden="true">
-          <span part="overlay-icon">${fileIcon()}</span>
-          <span part="overlay-text"><slot name="overlay">${dragInstruction(this.dragState, this.intakeMessage)}</slot></span>
-        </div>
-      </div>
-      <div part="status" class="sr-only" aria-hidden="true">${this.statusText()}</div>
-      ${this.rejectedFiles.length && !this.withoutRejectionList
-        ? html`
-            <div part="rejection">
-              <ul>
-                ${rejectionMessages(this.rejectedFiles, this.effectiveLocale, this.intakeMessage).map((message) => html`<li>${message}</li>`)}
-              </ul>
-            </div>
-          `
-        : nothing}
-    `;
+      ><slot></slot><div part="overlay" data-drag-state=${this.dragState} ?hidden=${!this.dragging} aria-hidden="true"
+          ><span part="overlay-icon">${fileIcon()}</span
+          ><span part="overlay-text"><slot name="overlay">${dragInstruction(this.dragState, this.intakeMessage)}</slot></span
+        ></div
+      ></div
+      ><div part="status" class="sr-only" aria-hidden="true">${this.statusText()}</div
+      >${this.rejectedFiles.length && !this.withoutRejectionList
+        ? html`<div part="rejection"
+            ><ul
+              >${rejectionMessages(this.rejectedFiles, this.effectiveLocale, this.intakeMessage).map((message) => html`<li>${message}</li>`)}</ul
+            ></div>`
+        : nothing}`;
   }
 }
 

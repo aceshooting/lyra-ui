@@ -49,8 +49,12 @@ class SceneControl {
     for (const name of ['getCanvas', 'getStyle', 'getProjection', 'getTerrain', 'on', 'off', this.kind === 'globe' ? 'setProjection' : 'setTerrain'] as const) {
       if (typeof peer?.[name] !== 'function') throw new TypeError('Scene control capability is unavailable');
     }
+    // A second attach retires the first one's root and subscriptions instead of leaking them.
+    if (this.peer || this.root) this.onRemove();
+    // Resolve the owner document before adopting the peer, so a failing canvas leaves no attachment.
+    const document = peer.getCanvas()?.ownerDocument;
+    if (!document) throw new TypeError('Scene control canvas has no owner document');
     this.peer = peer;
-    const document = peer.getCanvas().ownerDocument;
     const root = document.createElement('div'); root.className = `maplibregl-ctrl maplibregl-ctrl-group map-scene-${this.kind}-control`; root.part.add(`${this.kind}-control`);
     const button = document.createElement('button'); button.type = 'button'; button.part.add(`${this.kind}-button`);
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -119,11 +123,15 @@ class SceneControl {
     this.focusHeld = deepActiveElementIn(this.button.ownerDocument) === this.button;
     this.button.disabled = true; this.button.setAttribute('aria-busy', 'true');
     const event: MapSceneControlActivation = Object.freeze({ kind: this.kind, pressed: this.pressed, ...(this.terrain ? { terrain: this.terrain } : {}) });
-    for (const listener of [...this.listeners]) {
-      if (!this.current()) break;
-      listener(event);
+    // A throwing listener still lets the button leave its busy, disabled action state.
+    try {
+      for (const listener of [...this.listeners]) {
+        if (!this.current()) break;
+        listener(event);
+      }
+    } finally {
+      this.schedule();
     }
-    this.schedule();
   };
 }
 export class MapGlobeControl extends SceneControl { constructor(options?: Record<string, unknown>) { super('globe', options); } }

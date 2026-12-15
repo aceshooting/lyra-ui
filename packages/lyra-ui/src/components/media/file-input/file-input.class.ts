@@ -29,7 +29,8 @@ import { observeValidatorAttributes, runFormValidators } from '../../../internal
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { DropSessionController, fileRelativePath, isFileLike, isFileValue, readFileList, type DropSessionState } from '../../../internal/drop-session-controller.js';
-import { falseDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { falseDefaultBooleanConverter, blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
@@ -79,6 +80,31 @@ export {
   DEFAULT_MAX_TOTAL_SIZE_BYTES,
 } from '../../../internal/file-intake.js';
 const MAX_DROPPED_FOLDER_ENTRIES = 10_000;
+const FILE_INPUT_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const FILE_INPUT_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
+
+/** Most entries a programmatic `files` write is read for; later entries are ignored. */
+const MAX_ASSIGNED_FILES = 10_000;
+
+/**
+ * Copies the genuine files out of a caller-supplied `files` value, reading at most
+ * {@link MAX_ASSIGNED_FILES} entries. A non-array yields no files; one whose length or entries
+ * throw (a revoked or hostile proxy) yields `undefined` rather than an exception.
+ */
+function snapshotAssignedFiles(next: unknown, realm: Window | null): File[] | undefined {
+  if (!isRuntimeArray(next)) return [];
+  try {
+    const length = Math.min(Number(next.length) || 0, MAX_ASSIGNED_FILES);
+    const files: File[] = [];
+    for (let index = 0; index < length; index++) {
+      const file: unknown = next[index];
+      if (isFileValue(file, realm)) files.push(file);
+    }
+    return files;
+  } catch {
+    return undefined;
+  }
+}
 const MAX_THUMBNAIL_ROWS = 50;
 /** Selected-file rows rendered at once; `[part="file-more"]` counts the held files past it. */
 const MAX_RENDERED_FILE_ROWS = 200;
@@ -436,10 +462,22 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
-   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * association is unchanged. Reflected so `[label-placement]` selectors match. An unsupported
+   * value or a removed attribute reads back as `top`, and a foreign reflected token is repaired.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: FILE_INPUT_LABEL_PLACEMENT })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = FILE_INPUT_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   /** Plain-text validation error. A custom-validity message is shown when this is empty. */
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hint for label content. */
@@ -448,8 +486,21 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
   /** SSR slot-presence hint for rich error content. */
   @property({ type: Boolean, attribute: 'with-error' }) withError = false;
-  /** Control size tier on the shared size ladder (default `m`); reflects to the `size` attribute. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  /** Control size tier on the shared size ladder (default `m`); reflects to the `size` attribute.
+   *  An unsupported value or a removed attribute reads back as `m`, and a foreign reflected token
+   *  is repaired; a supported spelling (`s` or `small`) is kept as written. */
+  @property({ reflect: true, converter: FILE_INPUT_SIZE })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = FILE_INPUT_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
   /** Additional JavaScript validators run after the intrinsic `required` constraint — the same
    * contract `lr-date-input` and `lr-combobox` implement. Accepts a function, an object with
    * `validate(value, input)`, or the mapped object-validator shape with `checkValidity(input)` and
@@ -490,6 +541,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   /** Bumped whenever an out-of-band revalidation (a validator's `observedAttributes` firing)
    *  changes published validity, so the rendered `[part="error"]` text refreshes without any
    *  reactive property of this host having changed. */
+  // oxlint-disable-next-line no-unused-private-class-members -- each bump schedules a render; tests read the count to prove revalidation ran.
   @state() private validityRevision = 0;
   // Server renderers do not necessarily expose Element.children. The shared controller treats
   // missing DOM surfaces as empty and seeds real light-DOM slot presence after browser hydration.
@@ -525,6 +577,9 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   constructor() {
     super();
+    // Reflect the initial tiers, as the former field declarations did.
+    this.requestUpdate('labelPlacement', undefined);
+    this.requestUpdate('size', undefined);
     this.validityController = new FormControlController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
       interacted: this.markInteracted,
@@ -563,15 +618,20 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   }
 
   /** Selected files. Programmatic writes are silent but immediately synchronize rendering/forms.
+   * Only genuine `File` entries among the first 10,000 are kept; a value that is not an array, or
+   * whose entries cannot be read, selects no files.
    * @default [] */
   get files(): File[] {
     return [...this._files];
   }
   set files(next: readonly File[]) {
     if (next === this.inputs.files) return;
-    this.inputs.files = next;
+    const snapshot = snapshotAssignedFiles(next, this.ownerDocument.defaultView);
+    // An unreadable value selects nothing and is not remembered, so a later retry is read again.
+    if (snapshot) this.inputs.files = next;
+    else this.inputs.files = undefined;
+    const valid = snapshot ?? [];
     const old = this._files;
-    const valid = isRuntimeArray(next) ? next.filter((file): file is File => isFileValue(file, this.ownerDocument.defaultView)) : [];
     // Truncation to a single file when `!effectiveMultiple` is NOT applied here: `multiple`/
     // `directory` may still be about to change within the same synchronous property-assignment
     // batch (e.g. a Lit template binding `.files` before `.multiple`), and `effectiveMultiple`
@@ -984,14 +1044,15 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
       if (this.resultStatus) this.announcements.announcePolite(this.resultStatus);
       if (rejected.length > 0) this.announcements.announceAssertive(rejectionMessages(rejected, this.effectiveLocale, this.intakeMessage).join(' '));
     }
-    if (files.length || rejected.length) {
-      this.touched = true;
-      this.updateValidity();
-    }
+    if (files.length || rejected.length) this.touched = true;
+    // Validity is computed once, against the files this selection leaves behind: the `files`
+    // setter validates a retained selection itself, and every other outcome validates here.
+    const retains = files.length > 0 && !this.nonRetaining;
+    if (!retains && (files.length || rejected.length)) this.updateValidity();
     if (files.length) {
       // `nonRetaining`: the selection is announced (below) but never written to `files` -- the
       // host owns rendering and persistence, and reads `valuePresent` for required validity.
-      if (!this.nonRetaining) {
+      if (retains) {
         this.files = this.effectiveMultiple ? [...this._files, ...files] : files;
       }
       const value = Object.freeze(this.nonRetaining ? [...files] : [...this._files]);
@@ -1154,24 +1215,20 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
 
   private renderFile(file: File, index: number): TemplateResult {
     const thumbnail = index < MAX_THUMBNAIL_ROWS ? this.thumbnailUrls.get(file)?.url : undefined;
-    return html`<div part="file">
-      <span part="file-thumbnail" aria-hidden="true">
-        ${thumbnail
+    return html`<div part="file"
+      ><span part="file-thumbnail" aria-hidden="true">${thumbnail
           ? html`<img part="file-image" src=${thumbnail} alt="" loading="lazy" decoding="async" />`
-          : html`<span part="file-icon">${fileIcon()}</span>`}
-      </span>
-      <span part="file-details">
-        <span part="file-name" dir="auto" title=${file.name}>${file.name}</span>
-        <span part="file-size">${this.fileSize(file)}</span>
-      </span>
-      <button
+          : html`<span part="file-icon">${fileIcon()}</span>`}</span
+      ><span part="file-details"
+        ><span part="file-name" dir="auto" title=${file.name}>${file.name}</span
+        ><span part="file-size">${this.fileSize(file)}</span></span
+      ><button
         part="remove-button remove-button__button"
         type="button"
         ?disabled=${this.effectiveDisabled}
         aria-label=${this.localize('removeWithContext', undefined, { label: file.name })}
         @click=${() => this.removeFile(index, file)}
-      >${closeIcon()}</button>
-    </div>`;
+      >${closeIcon()}</button></div>`;
   }
 
   override render(): TemplateResult {
@@ -1186,17 +1243,14 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
       presence: { has: name => (name === 'error' && this.withError) || this.slotPresence.has(name) },
     });
     const invalid = hasError || (this.touched && !this.internals.validity.valid);
-    return html`
-      <div part="form-control">
-        <label
+    return html`<div part="form-control"
+        ><label
           id="file-input-label"
           part="form-control-label"
           ?hidden=${!hasLabel}
           @click=${this.onVisibleLabelClick}
-        >
-          <span>${this.label}<slot name="label"></slot></span>
-        </label>
-        <div
+        ><span>${this.label}<slot name="label"></slot></span></label
+        ><div
           part="dropzone"
           class="dropzone"
           @dragenter=${this.onDragEnter}
@@ -1205,8 +1259,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
           @drop=${this.onDrop}
           @paste=${this.onPaste}
           @click=${this.onDropzoneClick}
-        >
-          <button
+        ><button
             part="file-input"
             type="button"
             role="button"
@@ -1222,38 +1275,30 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
             @keydown=${this.onKeyDown}
             @focus=${this.onFocus}
             @blur=${this.onBlur}
-          ></button>
-          <div class="dropzone-content">
-            <span part="dropzone-icon" aria-hidden="true">${fileIcon()}</span>
-            <span part="dropzone-text"><slot name="dropzone"><slot>${instruction}</slot></slot></span>
-          </div>
-        </div>
-        ${this._files.length
+          ></button
+          ><div class="dropzone-content"
+            ><span part="dropzone-icon" aria-hidden="true">${fileIcon()}</span
+            ><span part="dropzone-text"><slot name="dropzone"><slot>${instruction}</slot></slot></span></div
+          ></div
+        >${this._files.length
           ? html`<div part="file-list" data-form-control-row>${this._files.slice(0, MAX_RENDERED_FILE_ROWS).map((file, index) => this.renderFile(file, index))}${this._files.length > MAX_RENDERED_FILE_ROWS
               ? html`<div part="file-more">${this.localize('fileInputRejectionsMore', undefined, {
                   count: this.formatLocaleNumber(this._files.length - MAX_RENDERED_FILE_ROWS),
                   pluralCount: this._files.length - MAX_RENDERED_FILE_ROWS,
                 })}</div>`
               : nothing}</div>`
-          : nothing}
-        <div id="file-input-error" part="error" ?hidden=${!hasError}>
-          <slot name="error">${renderedError}</slot>
-        </div>
-        <div id="file-input-hint" part="hint" ?hidden=${!hasHint}>
-          ${this.hint}<slot name="hint"></slot>
-        </div>
-      </div>
-      <div part="status" class="sr-only" aria-hidden="true">${this.statusText()}</div>
-      ${this.rejectedFiles.length
-        ? html`
-            <div part="rejection">
-              <ul>
-                ${rejectionMessages(this.rejectedFiles, this.effectiveLocale, this.intakeMessage).map((message) => html`<li>${message}</li>`)}
-              </ul>
-            </div>
-          `
-        : nothing}
-      <input
+          : nothing}<div id="file-input-error" part="error" ?hidden=${!hasError}
+          ><slot name="error">${renderedError}</slot></div
+        ><div id="file-input-hint" part="hint" ?hidden=${!hasHint}
+          >${this.hint}<slot name="hint"></slot></div
+      ></div
+      ><div part="status" class="sr-only" aria-hidden="true">${this.statusText()}</div
+      >${this.rejectedFiles.length
+        ? html`<div part="rejection"
+            ><ul
+              >${rejectionMessages(this.rejectedFiles, this.effectiveLocale, this.intakeMessage).map((message) => html`<li>${message}</li>`)}</ul
+            ></div>`
+        : nothing}<input
         part="input"
         class="sr-only"
         type="file"
@@ -1268,8 +1313,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
         ?webkitdirectory=${this.directory}
         ?disabled=${this.effectiveDisabled}
         @change=${this.onInputChange}
-      />
-    `;
+      />`;
   }
 }
 

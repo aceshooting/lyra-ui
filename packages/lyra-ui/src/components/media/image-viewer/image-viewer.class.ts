@@ -373,7 +373,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this._fit = IMAGE_FIT.normalizeReflected(this, 'fit', value);
     this.requestUpdate('fit', old);
   }
-  /** Multiplier over the fit-derived base scale, delegated to the embedded pan-zoom surface. */
+  /** Multiplier over the fit-derived base scale, delegated to the embedded pan-zoom surface.
+   *  Out-of-range and non-finite values are clamped into `minZoom`-`maxZoom` on update, so the
+   *  property and its reflected attribute read back the scale actually shown. */
   // numeric-guard-exempt: the frame and highlight border limits both normalize it with normalizeImageZoom
   @property({ converter: blankNumberConverter(1), reflect: true }) zoom = 1;
 
@@ -438,10 +440,24 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   }
 
   private declarativeAnchorUpdate = false;
+  /** The `src` the latest navigation request was made against; `null` when none was made. */
+  private anchorRequestSource: string | null = null;
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing the image retires navigation that was requested against the previous one, so a
+    // retry cannot land its region on the new picture. A request made after the replacement was
+    // assigned (including a declarative anchor applied by the inherited hook below) survives.
+    if (changed.has('src') && changed.get('src') && this.anchorRequestSource !== null && this.anchorRequestSource !== this.src) {
+      this.anchorRequestSource = null;
+      this.revealGeneration++;
+      this.cancelPendingAnchor();
+    }
     this.declarativeAnchorUpdate = true;
     try { super.willUpdate(changed); } finally { this.declarativeAnchorUpdate = false; }
+    // The embedded frame bounds its own scale silently, so keep this property and its reflected
+    // attribute on the same active value instead of an out-of-range or non-finite write.
+    const zoom = normalizeImageZoom(this.zoom, this.minZoom, this.maxZoom);
+    if (zoom !== this.zoom) this.zoom = zoom;
     if (changed.has('src')) {
       this.cancelPointerDraft();
       this.revealTarget = null;
@@ -451,7 +467,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       this.loadState = safeSrc ? { kind: 'loading' } : this.src ? { kind: 'error' } : { kind: 'idle' };
       if (this.hasUpdated && this.src && !safeSrc) this.announceLoadError();
     }
-    if (changed.has('annotatable') && (!this.annotatable || !this.hasOperableContent)) {
+    // A draft only lives while its flat image is drawable; a panorama taking over hides it.
+    if ((this.draft || this.pointerDraftId !== null) && (!this.annotatable || !this.hasOperableContent || this.panorama.ready)) {
       this.cancelPointerDraft();
     }
   }
@@ -513,6 +530,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
   /** Explicit region navigation reveals the flat image before resolving its rectangle.
    * Declarative anchor assignments do not change the chosen projection. */
   override scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    this.anchorRequestSource = this.src;
     if (!this.declarativeAnchorUpdate && this.targetsRegion(target)) this.projection = 'flat';
     return super.scrollToAnchor(target);
   }
@@ -945,12 +963,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       aria-label=${this.localize('imageViewerHighlightsLabel')}
       ?data-truncated=${regionHighlights.length > visible.length}
       data-total=${String(regionHighlights.length)}
-    >
-      ${visible.map(
-        ({ highlight: h, rect }, index) => html`
-        <!-- hit-area-exempt: the box is the data-driven percentage rectangle and must paint
-             exactly; the shared target floor is a transparent centred ::after (see styles). -->
-        <button
+    >${visible.map(
+        ({ highlight: h, rect }, index) => html`<!-- hit-area-exempt: the box is the data-driven percentage rectangle and must paint
+             exactly; the shared target floor is a transparent centred ::after (see styles). --><button
           part="highlight"
           type="button"
           data-highlight-id=${h.id}
@@ -977,10 +992,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
           @click=${() => this.onHighlightActivate(h.id)}
           @focus=${(event: FocusEvent) => this.onHighlightFocus(event, h.id)}
           @keydown=${(event: KeyboardEvent) => this.onHighlightKeyDown(event, h.id)}
-        >${h.label?.trim() ? html`<span part="highlight-label">${h.label}</span>` : nothing}</button>
-      `,
-      )}
-    </div>`;
+        >${h.label?.trim() ? html`<span part="highlight-label">${h.label}</span>` : nothing}</button>`,
+      )}</div>`;
   }
 
   private renderDraft(): TemplateResult | typeof nothing {
@@ -1031,17 +1044,16 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       .minZoom=${this.minZoom}
       .maxZoom=${this.maxZoom}
       .zoomStep=${this.zoomStep}
+      .strings=${this.strings}
       @lr-zoom-change=${this.onFrameZoomChange}
       @focus=${(event: Event) => event.stopPropagation()}
       @blur=${(event: Event) => event.stopPropagation()}
-    >
-      <div
+    ><div
         part="rotation-frame"
         data-rotation=${String(this.rotation)}
         ?data-measured=${layout !== null}
         style=${styleMap(rotationFrameStyle ? rotationFrameStyle : {})}
-      >
-        <div
+      ><div
           part="image-wrapper"
           tabindex=${effectiveAnnotatable ? '0' : '-1'}
           role=${effectiveAnnotatable ? 'group' : nothing}
@@ -1058,16 +1070,9 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
           @pointerup=${this.onWrapperPointerUp}
           @pointercancel=${(event: PointerEvent) => this.cancelPointerDraft(event.pointerId)}
           @lostpointercapture=${(event: PointerEvent) => this.cancelPointerDraft(event.pointerId, false)}
-        >
-          ${safeSrc
+        >${safeSrc
             ? keyed(safeSrc, html`<img part="image" data-fit=${this.fit} src=${safeSrc} alt=${this.alt ?? this.name} @load=${this.onImgLoad} @error=${this.onImgError} />`)
-            : nothing}
-          ${this.renderHighlights()}
-          ${this.renderDraft()}
-          ${this.renderRevealTarget()}
-        </div>
-      </div>
-    </lr-pan-zoom>`;
+            : nothing}${this.renderHighlights()}${this.renderDraft()}${this.renderRevealTarget()}</div></div></lr-pan-zoom>`;
   }
 
   constructor() {

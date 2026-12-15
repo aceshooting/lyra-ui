@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { accessibleName } from '../../../../test/accessible-name.js';
 import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { normalizeTransfers } from './transfer-manager-metrics.js';
 import type { LyraTransferManager } from '../../lr-transfer-manager.js';
@@ -41,6 +42,7 @@ describe('lr-transfer-manager', () => {
     expect(byPart(root, 'base').getAttribute('aria-label')).to.equal('Transfers');
     expect(byPart(root, 'disclosure').getAttribute('aria-expanded')).to.equal('true');
     await expect(el).to.be.accessible();
+    expect(accessibleName(byPart(root, 'disclosure'))).to.equal('6 transfers 37%');
   });
 
   it('collapses and expands from the keyboard while keeping overall progress visible', async () => {

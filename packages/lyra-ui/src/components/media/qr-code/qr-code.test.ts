@@ -2028,3 +2028,84 @@ it('does not re-encode on reconnect when the embedded image is blank or unsafe',
     expect(el.shadowRoot!.querySelector('canvas:not([hidden])') !== null, image).to.equal(true);
   }
 });
+
+describe('lr-qr-code input normalization', () => {
+  it('draws with fallback colors after nullish or non-string fill, background, and imageBackground writes', async () => {
+    const el = (await fixture(html`<lr-qr-code size="20" style="color: rgb(0, 128, 0)"></lr-qr-code>`)) as LyraQrCode;
+    installFakeLoader(el, fakeApi(() => ({ modules: fakeModules(true) })));
+    el.value = 'hello';
+    el.image = RED_IMAGE_DATA;
+    await waitForInitialPaint(el);
+    for (const hostile of [null, undefined, 42, {}] as unknown[]) {
+      el.fill = hostile as string;
+      el.background = hostile as string;
+      el.imageBackground = hostile as string;
+      await el.updateComplete;
+    }
+    const pixel = el.canvas.getContext('2d')!.getImageData(1, 1, 1, 1).data;
+    expect([pixel[0], pixel[1], pixel[2]]).to.deep.equal([0, 128, 0]);
+  });
+
+  it('reads value and label back as strings after attribute removal and non-string writes', async () => {
+    const el = (await fixture(html`<lr-qr-code value="abc" label="Code"></lr-qr-code>`)) as LyraQrCode;
+    installFakeLoader(el, fakeApi(() => ({ modules: fakeModules(true) })));
+    el.removeAttribute('value');
+    el.removeAttribute('label');
+    expect(el.value).to.equal('');
+    expect(el.label).to.equal('');
+    el.value = 12345 as unknown as string;
+    expect(el.value).to.equal('12345');
+    el.value = ['segment'] as unknown as string;
+    el.label = { text: 'x' } as unknown as string;
+    expect(el.value).to.equal('');
+    expect(el.label).to.equal('');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="empty"]')).to.not.equal(null);
+  });
+
+  it('fails a value longer than any QR symbol can hold without invoking the peer encoder', async () => {
+    const el = (await fixture(html`<lr-qr-code></lr-qr-code>`)) as LyraQrCode;
+    const lengths: number[] = [];
+    installFakeLoader(el, fakeApi((value) => {
+      lengths.push(value.length);
+      return { modules: fakeModules(true) };
+    }));
+    el.value = '1'.repeat(7_089);
+    await waitForPart(el, 'canvas');
+    expect(lengths).to.deep.equal([7_089]);
+    el.value = '1'.repeat(7_090);
+    await waitForPart(el, 'error');
+    expect(lengths).to.deep.equal([7_089]);
+    expect(el.getAttribute('aria-busy')).to.equal('false');
+  });
+
+  it('validates the embedded-image URL with the owner document realm', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameWindow = iframe.contentWindow! as unknown as typeof globalThis;
+      const frameDocument = iframe.contentDocument!;
+      const OwnerURL = frameWindow.URL;
+      let ownerUrlConstructions = 0;
+      Object.defineProperty(frameWindow, 'URL', {
+        configurable: true,
+        value: new Proxy(OwnerURL, {
+          construct(target, args) {
+            ownerUrlConstructions += 1;
+            return Reflect.construct(target, args) as object;
+          },
+        }),
+      });
+      const el = document.createElement('lr-qr-code') as LyraQrCode;
+      installFakeLoader(el, fakeApi(() => ({ modules: fakeModules(true) })));
+      el.value = 'hello';
+      el.image = 'https://example.test/logo.png';
+      frameDocument.body.append(el);
+      await el.updateComplete;
+      await waitUntil(() => ownerUrlConstructions > 0);
+      el.remove();
+    } finally {
+      iframe.remove();
+    }
+  });
+});

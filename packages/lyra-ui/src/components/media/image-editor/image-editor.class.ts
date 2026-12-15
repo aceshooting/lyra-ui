@@ -16,7 +16,7 @@ import { blankNumberConverter, literalSetConverter } from '../../../internal/con
 import { finiteRange } from '../../../internal/numbers.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
-import { defaultEditorSettings, editorImageGeometry, renderEditorImage, normalizeEditorPreviewEdge, renderEditorComparison,
+import { defaultEditorSettings, editorImageGeometry, renderEditorImage, normalizeEditorPreviewEdge, renderEditorComparison, releaseEditorCanvas,
   type EditorDividerPaint, type EditorSettings } from './image-editor-pixels.js';
 import { snapshotEditorState, sameEditorState, type LyraImageEditorEditState } from './image-editor-state.js';
 export type { LyraImageEditorAdjustments, LyraImageEditorEditState } from './image-editor-state.js';
@@ -244,14 +244,19 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private _density: LyraImageEditorDensity = 'default';
   /** Hide Monochrome and Vivid in the preset selector. Original and application presets stay available. */
   @property({ type: Boolean, attribute: 'without-builtin-presets' }) withoutBuiltinPresets = false;
-  /** Ordered built-in looks to show, in addition to Original. without-builtin-presets hides all these looks. */
+  /** Ordered built-in looks to show, in addition to Original. without-builtin-presets hides all these looks.
+   *  Only the array's own entries are read (at most 32); an unreadable array restores both built-ins. */
   @property({ attribute: false })
   get builtinPresets(): readonly LyraImageEditorBuiltinPreset[] { return this._builtinPresets; }
   set builtinPresets(value: readonly LyraImageEditorBuiltinPreset[]) {
     const accepted: LyraImageEditorBuiltinPreset[] = [];
-    const choices = isRuntimeArray(value) ? value : defaultLooks;
-    for (let index = 0; index < Math.min(choices.length, 32); index++) {
-      const look = choices[index];
+    // Caller data: read own data slots only, so a hostile proxy or a prototype index cannot
+    // throw out of the setter or contribute a look the array never held.
+    const length = isRuntimeArray(value) ? readOwnArrayLength(value) : undefined;
+    const choices: readonly unknown[] = length === undefined ? defaultLooks : value;
+    const count = Math.min(length ?? defaultLooks.length, 32);
+    for (let index = 0; index < count; index++) {
+      const look = length === undefined ? defaultLooks[index] : readOwnDataValue(choices, index);
       if ((look === 'monochrome' || look === 'vivid') && !accepted.includes(look)) accepted.push(look);
     }
     this._builtinPresets = Object.freeze(accepted);
@@ -382,7 +387,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   @state() private image?: HTMLImageElement;
   @state() private failed = false;
   @state() private exportFailed = false;
-  private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive'] });
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
   private readonly themeWatcher = new ThemeWatcher(this, () => {
     this.invalidatePreviewPaint();
     if (this.isConnected && this.image) this.queuePreview();
@@ -390,6 +395,11 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private readonly previewFrame = new OwnerAnimationFrameWaiter(this);
   private pendingPreview?: Promise<boolean>;
   private mounted = false;
+
+  private releaseComparisonScratch(): void {
+    releaseEditorCanvas(this.comparisonScratch);
+    this.comparisonScratch = undefined;
+  }
 
   private invalidatePreviewPaint(): void {
     this.previewPaint = undefined;
@@ -412,7 +422,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.announcements.adopted();
     this.previewFrame.cancel();
     this.pendingPreview = undefined;
-    this.comparisonScratch = undefined;
+    this.releaseComparisonScratch();
     this.invalidatePreviewPaint();
     if (this.isConnected) {
       this.themeWatcher.hostConnected();
@@ -421,6 +431,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.releaseComparisonScratch();
     this.exportRequest = undefined;
     this.releasePreviewInteraction();
     this.markupDraft = undefined;
@@ -489,7 +500,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     this.mounted = true;
     if (!this.isConnected) return;
     if (!this.image) {
-      this.comparisonScratch = undefined;
+      this.releaseComparisonScratch();
       this.releasePreviewInteraction();
       if (this.previewCanvas && (changed.has('src') || changed.has('image') || changed.has('previewCanvas'))) {
         this.previewCanvas.width = 0;
@@ -558,7 +569,10 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         this.cropInteraction.draw();
       } else if (split) {
         // An adopted editor draws through a scratch canvas from its current document.
-        if (this.comparisonScratch?.ownerDocument !== this.ownerDocument) this.comparisonScratch = this.ownerDocument.createElement('canvas');
+        if (this.comparisonScratch?.ownerDocument !== this.ownerDocument) {
+          this.releaseComparisonScratch();
+          this.comparisonScratch = this.ownerDocument.createElement('canvas');
+        }
         const divider = this.comparisonDragging && this.dividerPaint ? this.dividerPaint : (this.dividerPaint = {
           dark: resolveCanvasColor(canvas, 'var(--lr-color-overlay-strong)', 'black'),
           light: resolveCanvasColor(canvas, 'var(--lr-color-on-strong-overlay)', 'white'),
@@ -567,7 +581,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
         this.comparisonDrag ??= { canvas, rtl, dispose: attachEditorComparisonDrag(canvas, position => { this.comparisonPosition = position; },
           rtl, active => { this.comparisonDragging = active; }) };
       } else {
-        this.comparisonScratch = undefined;
+        this.releaseComparisonScratch();
         const matrix = renderEditorImage(canvas, image, this.showOriginal ? defaultEditorSettings() : this.settings, edge,
           undefined, this.showOriginal ? undefined : markup);
         if (drawing) this.connectMarkup(canvas, image, matrix);
@@ -654,7 +668,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     }
   }
 
-  /** Encode the current edit at full cropped resolution, including when the original is displayed. Markup is flattened into the pixels and redactions are burned in. Pass a separate image URL to apply the captured edit to a higher-resolution original. */
+  /** Encode the current edit at full cropped resolution, including when the original is displayed. Markup is flattened into the pixels and redactions are burned in. Pass a separate image URL to apply the captured edit to a higher-resolution original. The working canvas is released once encoding settles. */
   async exportBlob(type: string = 'image/png', quality?: number, source?: string): Promise<Blob> {
     const image = this.image;
     if (!image || image.getAttribute('src') !== safeMediaSrc(this.src)) throw new DOMException('Image unavailable', 'InvalidStateError');
@@ -672,13 +686,30 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       await original.decode();
     }
     const canvas = this.ownerDocument.createElement('canvas');
-    renderEditorImage(canvas, original, edit, undefined, undefined, paint && {
-      annotations, paint, scaleX: original.naturalWidth / image.naturalWidth, scaleY: original.naturalHeight / image.naturalHeight,
+    try {
+      renderEditorImage(canvas, original, edit, undefined, undefined, paint && {
+        annotations, paint, scaleX: original.naturalWidth / image.naturalWidth, scaleY: original.naturalHeight / image.naturalHeight,
+      });
+    } catch (error) {
+      releaseEditorCanvas(canvas);
+      throw error;
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        canvas.toBlob(
+          blob => {
+            // The encoded copy is all the caller keeps; free the full-resolution surface now.
+            releaseEditorCanvas(canvas);
+            if (blob) resolve(blob);
+            else reject(new DOMException('Image encoding failed', 'EncodingError'));
+          },
+          type, quality === undefined ? undefined : finiteRange(quality, 1, 0, 1),
+        );
+      } catch (error) {
+        releaseEditorCanvas(canvas);
+        reject(error);
+      }
     });
-    return new Promise((resolve, reject) => canvas.toBlob(
-      blob => blob ? resolve(blob) : reject(new DOMException('Image encoding failed', 'EncodingError')),
-      type, quality === undefined ? undefined : finiteRange(quality, 1, 0, 1),
-    ));
   }
 
   private async exportFromControl(): Promise<void> {

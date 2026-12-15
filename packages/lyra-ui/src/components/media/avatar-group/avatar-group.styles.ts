@@ -169,6 +169,12 @@ export const styles = css`
     [part='overflow-badge']:hover [part='overflow-badge-visual'] {
       border-color: Highlight;
     }
+    /* The pressed fill is a forced-away author colour, so pressing fills with the system highlight. */
+    [part='overflow-badge']:active [part='overflow-badge-visual'] {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
     [part='overflow-badge']:focus-visible {
       outline-color: Highlight;
     }

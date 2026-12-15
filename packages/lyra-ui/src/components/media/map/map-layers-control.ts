@@ -3,6 +3,7 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
 import type { LyraMapControlPosition } from './map-control-options.js';
@@ -149,7 +150,7 @@ function readChoices<T extends { id: string }>(
   value: unknown, limit: number, project: (entry: Record<string, unknown>, id: string, label: string) => T | undefined,
   seen = new Set<string>(),
 ): readonly T[] {
-  if (!Array.isArray(value)) return [];
+  if (!isRuntimeArray(value)) return [];
   const length = Math.min(readOwnArrayLength(value) ?? 0, limit);
   const items: T[] = [];
   for (let index = 0; index < length; index++) {
@@ -181,7 +182,7 @@ function readPicker(picker: Record<string, unknown>, fallbackLabel: string): Pic
   const known = new Set(choices.map(choice => choice.id));
   const raw = readOwnDataValue(picker, 'values');
   const selected = new Set<string>();
-  if (multiple && Array.isArray(raw)) {
+  if (multiple && isRuntimeArray(raw)) {
     const length = Math.min(readOwnArrayLength(raw) ?? 0, 64);
     for (let index = 0; index < length; index++) {
       const value = text(readOwnDataValue(raw, index));

@@ -293,9 +293,6 @@ export const styles = css`
   lr-pan-zoom[part~="frame"][hidden] {
     display: none;
   }
-  :host([without-zoom]) lr-pan-zoom[part~="frame"]::part(controls) {
-    display: none;
-  }
   [part="video"] {
     display: block;
     inline-size: 100%;

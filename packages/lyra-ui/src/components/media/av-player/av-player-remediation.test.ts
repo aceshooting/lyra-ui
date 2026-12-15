@@ -7,6 +7,7 @@ import {
   sendMouse,
   settlePointer,
 } from '../../../../test/wtr-mouse.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 /**
  * Resolve once `target`'s box has stopped moving.
@@ -278,4 +279,124 @@ it('reveals search matches only through a usable transcript list on a connected 
   el.remove();
   expect(await pending).to.equal(true);
   expect(scrolls, 'a detached player does not scroll its transcript').to.equal(0);
+});
+
+type Player = HTMLElementTagNameMap['lr-av-player'];
+const SRC_A = 'https://example.test/a.mp3';
+const SRC_B = 'https://example.test/b.mp3';
+const native = (el: Player): HTMLMediaElement => el.shadowRoot!.querySelector('audio, video') as HTMLMediaElement;
+async function loadMetadata(el: Player, duration = 100): Promise<HTMLMediaElement> {
+  const media = native(el);
+  Object.defineProperty(media, 'duration', { value: duration, configurable: true });
+  media.dispatchEvent(new Event('loadedmetadata'));
+  await el.updateComplete;
+  return media;
+}
+
+describe('legacy cue snapshot boundary', () => {
+  it('does not re-read a mutated cue array on an unrelated keyless update or a reconnect', async () => {
+    const cues = [{ cueId: 'a', start: 0, end: 5, text: 'Original' }];
+    const el = await fixture<Player>(html`<lr-av-player kind="audio" .cues=${cues}></lr-av-player>`);
+    cues[0]!.text = 'Mutated';
+    cues.push({ cueId: 'b', start: 5, end: 9, text: 'Added' });
+    el.requestUpdate();
+    await el.updateComplete;
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    expect(el.cues.map((cue) => cue.text)).to.deep.equal(['Original']);
+  });
+
+  it('publishes cues assigned while a cue source was bound once the source is cleared', async () => {
+    const el = await fixture<Player>(html`<lr-av-player kind="audio"></lr-av-player>`);
+    el.cueSource = { revision: 1, count: 0, getCue: () => null, findCue: () => null,
+      activeAt: () => ({ index: null, cue: null, validFrom: 0, validUntil: Infinity }),
+      search: () => ({ count: 0, getMatch: () => { throw new Error('none'); } }) } as unknown as Player['cueSource'];
+    await el.updateComplete;
+    const cues = [{ cueId: 'deferred', start: 0, end: 2, text: 'Deferred' }];
+    el.cues = cues;
+    cues[0]!.text = 'Mutated while deferred';
+    el.cueSource = null;
+    await el.updateComplete;
+    expect(el.cues.map((cue) => cue.text)).to.deep.equal(['Deferred']);
+  });
+});
+
+describe('timeline highlight markers', () => {
+  it('projects time-range anchors safely and keeps rendering when an anchor turns hostile', async () => {
+    const anchor = { kind: 'time-range', start: 10, end: 20 } as { kind: 'time-range'; start: number; end?: number };
+    const el = await fixture<Player>(html`<lr-av-player src=${SRC_A} .highlights=${[
+      { id: 'hostile', anchor },
+      { id: 'nan', anchor: { kind: 'time-range', start: Number.NaN } },
+      { id: 'ok', anchor: { kind: 'time-range', start: 30 } },
+    ]}></lr-av-player>`);
+    await loadMetadata(el);
+    Object.defineProperty(anchor, 'start', { configurable: true, get: () => { throw new Error('hostile getter'); } });
+    Object.defineProperty(anchor, 'kind', { configurable: true, get: () => { throw new Error('hostile getter'); } });
+    el.activeHighlightId = 'hostile';
+    await el.updateComplete;
+    const markers = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="timeline-marker"]')];
+    expect(markers.length).to.equal(2);
+    markers[0]!.click();
+    expect(native(el).currentTime).to.equal(10);
+  });
+
+  it('renders at most the shared highlight candidate ceiling of markers', async () => {
+    const highlights = Array.from({ length: 2_500 }, (_, index) => ({ id: `h${index}`, anchor: { kind: 'time-range' as const, start: index / 100 } }));
+    const el = await fixture<Player>(html`<lr-av-player src=${SRC_A} .highlights=${highlights}></lr-av-player>`);
+    await loadMetadata(el);
+    expect(el.shadowRoot!.querySelectorAll('[part="timeline-marker"]').length).to.equal(1_000);
+  });
+
+  it('refuses a non-finite or negative time-range anchor start', async () => {
+    const el = await fixture<Player>(html`<lr-av-player src=${SRC_A}></lr-av-player>`);
+    const media = await loadMetadata(el);
+    media.currentTime = 7;
+    const timing = el as unknown as { anchorRetryIntervalMs: number; anchorTimeoutMs: number };
+    timing.anchorRetryIntervalMs = 0;
+    timing.anchorTimeoutMs = 0;
+    expect(await el.scrollToAnchor({ kind: 'time-range', start: Number.NaN })).to.equal(false);
+    expect(await el.scrollToAnchor({ kind: 'time-range', start: -4 })).to.equal(false);
+    expect(media.currentTime).to.equal(7);
+  });
+});
+
+it('repairs invalid playback-rate, volume and controls-surface attributes', async () => {
+  const el = await fixture<Player>(html`<lr-av-player kind="audio" playback-rate="2" volume="0.5" controls-surface="clear"></lr-av-player>`);
+  el.setAttribute('playback-rate', 'bogus');
+  el.setAttribute('volume', '-3');
+  el.setAttribute('controls-surface', 'bogus');
+  await el.updateComplete;
+  expect([el.playbackRate, el.getAttribute('playback-rate'), el.volume, el.getAttribute('volume'), el.controlsSurface, el.getAttribute('controls-surface')])
+    .to.deep.equal([1, '1', 0, '0', 'regular', 'regular']);
+  el.setAttribute('volume', '0');
+  el.setAttribute('volume', '7');
+  el.setAttribute('playback-rate', '1');
+  el.setAttribute('playback-rate', 'NaN');
+  await el.updateComplete;
+  expect([el.getAttribute('volume'), el.getAttribute('playback-rate')]).to.deep.equal(['1', '1']);
+});
+
+it('cancels a pending time-range anchor retry when the source changes', async () => {
+  const el = await fixture<Player>(html`<lr-av-player src=${SRC_A}></lr-av-player>`);
+  const pending = el.scrollToAnchor({ kind: 'time-range', start: 25 });
+  el.src = SRC_B;
+  await el.updateComplete;
+  const media = await loadMetadata(el);
+  expect(await pending).to.equal(false);
+  expect(media.currentTime).to.not.equal(25);
+});
+
+it('renders no template whitespace under a preserving white-space with markers and a transcript', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-av-player src=${SRC_A}
+    .cues=${[{ cueId: 'a', start: 0, end: 5, text: 'Hello', speaker: 'Host' }]}
+    .highlights=${[{ id: 'h', anchor: { kind: 'time-range', start: 10, end: 20 } }]}></lr-av-player></div>`);
+  const el = wrapper.querySelector('lr-av-player')!;
+  await loadMetadata(el);
+  await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list') !== null);
+  // The transcript list's own rows and spacers belong to lr-virtual-list's template.
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  expect(renderedTemplateWhitespace(el, { allow: (text) => list.shadowRoot!.contains(text) || text.parentNode === list }))
+    .to.deep.equal([]);
 });

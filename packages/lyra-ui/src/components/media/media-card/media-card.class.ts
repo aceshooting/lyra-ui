@@ -41,7 +41,8 @@ export interface LyraMediaCardEventMap {
   focus: FocusEvent;
 }
 
-function detectKind(mimeType: string): LyraMediaCardKind {
+function detectKind(mimeType: unknown): LyraMediaCardKind {
+  if (typeof mimeType !== 'string') return 'file';
   const mt = mimeType.trim().toLowerCase();
   if (mt.startsWith('image/')) return 'image';
   if (mt.startsWith('video/')) return 'video';
@@ -196,15 +197,23 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   @property() src = '';
 
   /** Explicit format dispatch. Leave unset to auto-detect from `mime-type`; an empty or
-   *  unrecognized `kind` attribute also auto-detects. */
-  @property({ converter: kindConverter, reflect: true }) kind?: LyraMediaCardKind;
+   *  unrecognized `kind` value also auto-detects, reads back as `undefined` and removes a stale
+   *  `kind` attribute. */
+  @property({ converter: kindConverter, reflect: true })
+  get kind(): LyraMediaCardKind | undefined { return this._kind; }
+  set kind(value: LyraMediaCardKind | undefined) {
+    const old = this._kind;
+    this._kind = kindConverter.normalizeReflected(this, 'kind', value);
+    this.requestUpdate('kind', old);
+  }
+  private _kind?: LyraMediaCardKind;
 
   /** Drives auto-detection when `kind` is unset. Attribute removal is consumed as an absent hint. */
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
 
   /** Shown in the file-chip fallback, used as the download link's suggested
    *  filename, and folded into the accessible name of the whole card. */
-  @property() filename = '';
+  @property({ useDefault: true }) filename = '';
 
   /** Alt text for the image case (and reused as a video label fallback). Unset falls back to
    *  `filename`, then a generic per-kind description; explicitly `""` marks the image decorative,
@@ -265,13 +274,28 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   /** Visual chrome, on the library-wide `frame` vocabulary. `'card'` (the default) keeps the
    *  bordered, filled box. `'plain'` removes the border, background, padding and corner radius, so
    *  a card inside a dense chat transcript (or any container already drawing its own separation
-   *  between attachments) doesn't double the frame. */
-  @property({ converter: frameConverter, reflect: true }) frame: LyraFrame = 'card';
+   *  between attachments) doesn't double the frame. Unsupported values read as `'card'` and a
+   *  stale `frame` attribute is repaired to match. */
+  @property({ converter: frameConverter, reflect: true })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(value: LyraFrame) {
+    const old = this._frame;
+    this._frame = frameConverter.normalizeReflected(this, 'frame', value);
+    this.requestUpdate('frame', old);
+  }
+  private _frame: LyraFrame = 'card';
+
+  constructor() {
+    super();
+    // The default lives in private storage; record it as changed so the first update still
+    // reflects `frame="card"` as the former plain reactive field did.
+    this.requestUpdate('frame', undefined);
+  }
 
   /** Effective kind used for rendering — `kind` if explicitly set,
    *  otherwise detected from `mime-type`. */
   private get resolvedKind(): LyraMediaCardKind {
-    return kindConverter.normalize(this.kind) ?? detectKind(this.mimeType ?? '');
+    return this.kind ?? detectKind(this.mimeType);
   }
 
   private get displayFilename(): string {
@@ -319,13 +343,23 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
       : null;
   }
 
+  /** Media URLs are judged against this card's own document, which can differ from the realm
+   *  that loaded the module once the card is adopted into another document. */
+  private safeSrc(): string | null {
+    return safeMediaCardSrc(this.src, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location);
+  }
+
+  private safeLinkHref(): string | null {
+    return safeMediaCardLinkHref(this.src, this.ownerDocument?.defaultView?.URL ?? URL);
+  }
+
   private eventDetail(): LyraMediaCardOpenDetail {
     // Matches whichever safe-URL sink actually rendered (see the class doc):
     // falls back to a trimmed raw src so a whitespace-padded, otherwise-unsafe
     // src still reports the same value the DOM would show if it were safe.
-    const src = safeMediaCardSrc(this.src) ?? safeMediaCardLinkHref(this.src) ??
+    const src = this.safeSrc() ?? this.safeLinkHref() ??
       (typeof this.src === 'string' ? this.src.trim() : '');
-    return { src, filename: this.filename };
+    return { src, filename: typeof this.filename === 'string' ? this.filename : '' };
   }
 
   private onActivate = (): void => {
@@ -410,7 +444,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
 
   private onMediaError(event: Event, src: string): void {
     if (!this.isConnected || event.currentTarget !== this.renderRoot.querySelector('[part="media"]') ||
-        safeMediaCardSrc(this.src) !== src || this.failedSrc === src) return;
+        this.safeSrc() !== src || this.failedSrc === src) return;
     this.failedSrc = src;
     this.announcements.announceAssertive(this.failureText());
     this.emit('lr-render-error', { error: new Error('The media failed to load.') });
@@ -426,7 +460,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
         part="base"
         type="button"
         style=${styleMap(this.baseStyle ? this.baseStyle : {})}
-        aria-label=${this.actionLabel}
+        aria-label=${this.failedSrc === src ? labelWithVisibleText(this.failureText(), this.actionLabel) : this.actionLabel}
         aria-pressed=${this.forwardedPressed}
         aria-current=${this.forwardedCurrent}
         ?disabled=${this.disabled}
@@ -461,7 +495,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   }
 
   private renderFileFallback(): TemplateResult {
-    const href = safeMediaCardLinkHref(this.src);
+    const href = this.safeLinkHref();
     const name = this.displayFilename;
     const content = html`
       <span part="file-icon" aria-hidden="true" inert>${fileIcon()}</span>
@@ -482,7 +516,7 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
           part="base"
           href=${this.disabled ? nothing : href}
           style=${styleMap(this.baseStyle ? this.baseStyle : {})}
-          download=${this.disabled ? nothing : this.filename || ''}
+          download=${this.disabled ? nothing : (typeof this.filename === 'string' ? this.filename : '')}
           role=${this.disabled ? 'link' : nothing}
           aria-label=${label.includes(name) ? label : labelWithVisibleText(name, label)}
           aria-current=${this.forwardedCurrent}
@@ -506,12 +540,12 @@ export class LyraMediaCard extends LyraElement<LyraMediaCardEventMap> {
   override render(): TemplateResult {
     const kind = this.resolvedKind;
     if (kind === 'image') {
-      const src = safeMediaCardSrc(this.src);
+      const src = this.safeSrc();
       if (src) return this.renderImage(src);
       return this.renderFileFallback();
     }
     if (kind === 'video') {
-      const src = safeMediaCardSrc(this.src);
+      const src = this.safeSrc();
       if (src) return this.renderVideo(src);
       return this.renderFileFallback();
     }

@@ -98,3 +98,18 @@ it('still clamps an authoritative smaller source and emits its accepted shrink i
   expect(el.index).to.equal(1);
   expect(changes).to.deep.equal([1]);
 });
+
+it('binds the thumbnail strip to the view the current image was bound to', async () => {
+  const view = (prefix: string) => ({ count: 10, itemAt: (index: number) => record(index, prefix) });
+  const first = view('First');
+  const later = view('Later');
+  let reads = 0;
+  const source: LyraLightboxSource = { get revision() { return reads + 1; }, get images() { return reads++ === 0 ? first : later; } };
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox with-thumbnails .imageSource=${source}></lr-lightbox>`);
+  await el.show();
+  await ready(el, 0, 'First');
+  const labels = (): string[] => [...el.shadowRoot!.querySelectorAll('[part~="thumbnail"]')].map(button => button.getAttribute('aria-label') ?? '');
+  await waitUntil(() => labels().includes('First 1'), 'strip descriptors load');
+  expect(labels().some(label => label.startsWith('Later'))).to.equal(false);
+  await el.close();
+});

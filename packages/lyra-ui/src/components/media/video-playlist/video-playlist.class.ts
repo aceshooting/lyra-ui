@@ -17,6 +17,8 @@ import { finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { tag } from '../../../internal/prefix.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type { LyraVideo, LyraVideoControls } from '../../lr-video.js';
 import { styles } from './video-playlist.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -57,6 +59,51 @@ export interface LyraVideoPlaylistItem {
   readonly duration?: number;
   /** Mirrors the corresponding child video's native `inert` state. */
   readonly unavailable?: boolean;
+}
+
+/** The most seed rows one `items` assignment retains, matching the shared collection entry bound. */
+const MAX_SEED_ITEMS = 10_000;
+const EMPTY_SEED: readonly LyraVideoPlaylistItem[] = Object.freeze([]);
+
+/** An own data value, never through an accessor or proxy trap; `undefined` when absent or unsafe. */
+function seedField(source: object, key: string): unknown {
+  const descriptor = getOwnDataDescriptor(source, key);
+  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+}
+
+/**
+ * Copies the seed into a bounded, frozen snapshot of own data fields. Entries that are not plain
+ * records are dropped; a field read through an accessor or a revoked proxy reads as absent, and a
+ * collection that cannot be read at all fails closed to no rows.
+ */
+function snapshotSeedItems(value: unknown): readonly LyraVideoPlaylistItem[] {
+  try {
+    if (!Array.isArray(value)) return EMPTY_SEED;
+    const length = seedField(value, 'length');
+    if (typeof length !== 'number' || !Number.isSafeInteger(length) || length <= 0) return EMPTY_SEED;
+    const items: LyraVideoPlaylistItem[] = [];
+    for (let index = 0; index < length && items.length < MAX_SEED_ITEMS; index++) {
+      try {
+        const entry = seedField(value, String(index));
+        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const title = seedField(entry, 'title');
+        const poster = seedField(entry, 'poster');
+        const duration = seedField(entry, 'duration');
+        const unavailable = seedField(entry, 'unavailable');
+        items.push(Object.freeze({
+          title: typeof title === 'string' ? title : '',
+          ...(typeof poster === 'string' ? { poster } : {}),
+          ...(typeof duration === 'number' ? { duration } : {}),
+          ...(typeof unavailable === 'boolean' ? { unavailable } : {}),
+        }));
+      } catch {
+        // A revoked or hostile entry is skipped; its siblings still render.
+      }
+    }
+    return Object.freeze(items);
+  } catch {
+    return EMPTY_SEED;
+  }
 }
 
 export interface LyraVideoPlaylistChangeDetail {
@@ -194,12 +241,19 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
   /** Automatic completion behavior: stop, repeat one, or wrap the full playlist. Lyra extension. */
   @property() repeat: LyraVideoPlaylistRepeat = 'none';
 
+  private readonly itemsStore = new SnapshotProperty<readonly LyraVideoPlaylistItem[]>(EMPTY_SEED, snapshotSeedItems);
   /**
    * Initial row metadata for deterministic server rendering, indexed to the direct video children.
    * Assign the same value before the first server and browser render. Once live children can be
-   * observed, their title/poster/duration/inert state replaces this seed.
+   * observed, their title/poster/duration/inert state replaces this seed. Each assignment is copied
+   * into a frozen snapshot of at most 10,000 entries holding only own data fields; later changes to
+   * the assigned array or its entries do not reach the rows, so assign a new array to update them.
    */
-  @property({ attribute: false }) items: readonly LyraVideoPlaylistItem[] = [];
+  @property({ attribute: false })
+  get items(): readonly LyraVideoPlaylistItem[] { return this.itemsStore.read(); }
+  set items(value: readonly LyraVideoPlaylistItem[]) {
+    this.itemsStore.assign(this, 'items', value);
+  }
 
   @state() private playlistVideos: LyraVideo[] = [];
   @state() private liveChildrenReady = false;
@@ -554,7 +608,11 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     const generation = this.activationGeneration;
     // seek() synchronously dispatches timeupdate, which can change the active item.
     video.seek(0);
-    if (generation !== this.activationGeneration || video.parentElement !== this || !this.isEnabled(video)) return;
+    // A seek listener may also remove the whole playlist; its deferred teardown has not run yet.
+    if (
+      generation !== this.activationGeneration || !this.isConnected || video !== this.activeVideo ||
+      video.parentElement !== this || !this.isEnabled(video)
+    ) return;
     void video.play().catch(() => undefined);
   }
 
@@ -823,9 +881,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
       0,
     );
     const durationId = `playlist-duration-${index}`;
-    return html`
-      <li>
-        <button
+    // Bound flush: list items and the row button inherit any preserving white-space.
+    return html`<li><button
           type="button"
           part="playlist-item"
           data-index=${index}
@@ -838,30 +895,21 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           @keydown=${this.onItemKeyDown}
           @focus=${this.onItemFocus}
           @blur=${this.onItemBlur}
-        >
-          <span part="playlist-thumbnail" aria-hidden="true" inert>${poster
+        ><span part="playlist-thumbnail" aria-hidden="true" inert>${poster
             ? html`<img src=${poster} alt="">`
             : html`<lr-icon library=${this.iconLibrary} name="video" aria-hidden="true"><path
-                d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></lr-icon>`}</span>
-          <span data-item-copy>
-            <span part="playlist-title" dir="auto">${title}</span>
-            <span part="playlist-duration" id=${durationId}>${
+                d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></lr-icon>`}</span><span data-item-copy><span
+            part="playlist-title" dir="auto">${title}</span><span part="playlist-duration" id=${durationId}>${
               duration > 0 ? formatMediaTime(duration, this.effectiveLocale) : nothing
-            }</span>
-          </span>
-        </button>
-      </li>
-    `;
+            }</span></span></button
+      ></li>`;
   }
 
   override render(): TemplateResult {
     // The list keeps its own name inside a host-named region; an explicitly empty host label
     // clears it.
     const label = hostAriaLabel(this) === '' ? '' : this.localize('videoPlaylistLabel');
-    const seededItems = !this.liveChildrenReady && Array.isArray(this.items)
-      ? this.items.filter((item): item is LyraVideoPlaylistItem =>
-          item !== null && typeof item === 'object')
-      : [];
+    const seededItems = this.liveChildrenReady ? EMPTY_SEED : this.items;
     const seededCurrent = seededItems.findIndex((item) => item.unavailable !== true);
     const rows = this.liveChildrenReady
       ? this.playlistVideos.map((video, index) => this.renderItem(
@@ -881,16 +929,8 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
           index === seededCurrent,
           true,
         ));
-    return html`
-      <div part="video-playlist">
-        <div data-video-stage>
-          <slot @slotchange=${this.onSlotChange}></slot>
-        </div>
-        <ol part="playlist" aria-label=${label}>
-          ${rows}
-        </ol>
-      </div>
-    `;
+    return html`<div part="video-playlist"><div data-video-stage><slot @slotchange=${this.onSlotChange}></slot></div><ol
+      part="playlist" aria-label=${label}>${rows}</ol></div>`;
   }
 }
 

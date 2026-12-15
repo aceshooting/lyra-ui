@@ -283,8 +283,8 @@ export class LyraLightboxItem extends LyraElement {
       || (thumbnail && normalizeLabel(this.alt) && content === 0);
     const name = normalizeLabel(hostAriaLabel(this))
       ?? (nativeName ? undefined : normalizeLabel(this.alt) ?? this.localize('open'));
-    return html`
-      <a
+    // Flush bindings: a consumer's `white-space: pre*` must not render template formatting.
+    return html`<a
         part="trigger"
         href=${ifDefined(href)}
         role=${ifDefined(href ? undefined : 'button')}
@@ -292,9 +292,7 @@ export class LyraLightboxItem extends LyraElement {
         aria-haspopup="dialog"
         aria-label=${ifDefined(name)}
         @keydown=${this.onKeyDown}
-      >
-        <slot @slotchange=${this.onSlotChange}></slot>
-        ${thumbnail
+      ><slot @slotchange=${this.onSlotChange}></slot>${thumbnail
           ? html`<img
               part="thumbnail-image"
               src=${thumbnail}
@@ -303,13 +301,11 @@ export class LyraLightboxItem extends LyraElement {
               height=${ifDefined(height)}
               loading="lazy"
             />`
-          : nothing}
-        <slot name="caption" @slotchange=${this.onCaptionChange}></slot>
-        <span part="play-button" ?hidden=${this.type !== 'video'} aria-hidden="true">
-          <slot name="play-icon"><span part="play-glyph">${playIcon()}</span></slot>
-        </span>
-      </a>
-    `;
+          : nothing}<slot name="caption" @slotchange=${this.onCaptionChange}></slot><span
+          part="play-button"
+          ?hidden=${this.type !== 'video'}
+          aria-hidden="true"
+        ><slot name="play-icon"><span part="play-glyph">${playIcon()}</span></slot></span></a>`;
   }
 }
 

@@ -55,7 +55,9 @@ export const styles = css`
   :host([open]) [part='listbox'] {
     visibility: visible;
     opacity: 1;
-    transform: translateY(0);
+    /* Not translateY(0): an identity transform would still make the open listbox a containing
+       block for fixed-position content inside it. */
+    transform: none;
     transition-delay: 0s, 0s, 0s;
   }
   @media (prefers-reduced-motion: reduce) {

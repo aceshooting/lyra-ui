@@ -2989,7 +2989,9 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
       await tour.updateComplete;
       const next = tour.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')!;
       await waitUntil(() => tour.shadowRoot!.activeElement !== null, 'focus enters the step');
-      await focusByKeyboard(next);
+      // The panel plus target form one bounded Tab scope that pulls a Tab from outside content
+      // back in, so the modality sentinels go in the tour's slotted panel content instead of body.
+      await focusByKeyboard(next, tour);
       expect(focusedDescriptor()).to.include('[part=next-button]');
 
       for (const init of [

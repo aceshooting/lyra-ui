@@ -141,9 +141,10 @@ it('keeps legacy transcript/search behavior when cueSource is unset and restores
 it('rejects null positions, duplicate IDs and contradictory active replies with localized states', async () => {
   const { element } = await mount(provider({ count: 64, getCue: () => null,
     activeAt: () => ({ index: null, cue: null, validFrom: -Infinity, validUntil: Infinity }) }));
-  await waitUntil(() => element.shadowRoot!.textContent!.includes('Transcript data is unavailable.'));
+  // A null position is one unavailable row, never a failure of the whole transcript.
   expect((listOf(element).source as { count: number }).count).to.equal(64);
   await waitUntil(() => listOf(element).shadowRoot!.textContent!.includes('Transcript data is unavailable.'));
+  expect(control(element).unavailable).to.equal(false);
   expect(listOf(element).shadowRoot!.querySelectorAll('button[part~="cue"]').length).to.equal(0);
   element.strings = { avPlayerTranscriptUnavailable: 'Transcript indisponible' };
   await element.updateComplete;
@@ -622,7 +623,9 @@ it('paints an unavailable placeholder row as inert, without the cue hover fill',
   const { element } = await mount(provider({ count: 64, getCue: () => null,
     activeAt: () => ({ index: null, cue: null, validFrom: -Infinity, validUntil: Infinity }) }));
   const placeholder = () => listOf(element).shadowRoot!.querySelector<HTMLElement>('[part~="cue-unavailable"]');
-  await waitUntil(() => placeholder() !== null, 'no unavailable placeholder row rendered');
+  // Wait for the settled row: the loading row it replaces is a different element.
+  await waitUntil(() => placeholder()?.textContent?.includes('Transcript data is unavailable.') === true,
+    'no unavailable placeholder row rendered');
   const row = placeholder()!;
   expect(row.getAttribute('aria-disabled')).to.equal('true');
   expect(getComputedStyle(row).cursor).to.equal('default');
@@ -636,3 +639,36 @@ it('paints an unavailable placeholder row as inert, without the cue hover fill',
   }
 });
 
+
+it('never lets an older active-cue reveal scroll after a newer one in the same source epoch', async () => {
+  let release: (() => void) | undefined;
+  const gated = new Set<number>();
+  const source = provider({ getCue: index => {
+    if (gated.has(index)) {
+      return new Promise<LyraAvCue>(resolve => {
+        const previous = release;
+        release = () => { previous?.(); resolve(cueAt(index)); };
+      });
+    }
+    return cueAt(index);
+  } });
+  const { element } = await mount(source);
+  await active(element, 0);
+  const list = listOf(element);
+  const scrolled: number[] = [];
+  const original = list.scrollToIndex;
+  list.scrollToIndex = function (index, options) { scrolled.push(index); return original.call(this, index, options); };
+  // The older target's page stays inside the newer target's demanded window, so it is not dropped.
+  for (let index = 96; index < 128; index++) gated.add(index);
+  element.seek(127.1);
+  await active(element, 127);
+  await waitUntil(() => release !== undefined, 'the older page read is in flight');
+  element.seek(128.1);
+  await active(element, 128);
+  await waitUntil(() => scrolled.includes(128), 'the newer cue is revealed');
+  gated.clear();
+  release!();
+  for (let frame = 0; frame < 6; frame++) await nextFrame();
+  await element.updateComplete;
+  expect(scrolled.at(-1)).to.equal(128);
+});

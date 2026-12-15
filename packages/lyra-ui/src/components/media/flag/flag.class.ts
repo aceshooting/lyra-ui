@@ -44,23 +44,29 @@ function describeRejection(reason: unknown): string {
   }
 }
 
-const pendingFlagUrls = new Map<string, Promise<string | undefined>>();
-let pendingFlagGeneration = -1;
+/**
+ * In-flight resolutions, deduplicated per resolver: a request started by a superseded resolver
+ * can never be handed to a flag resolving through its replacement, whatever order the two
+ * resolutions settle in. Each map holds at most 256 entries and releases them as they settle.
+ */
+const pendingFlagUrls = new WeakMap<LyraFlagUrlResolver, Map<string, Promise<string | undefined>>>();
 
-function sharedFlagUrl(resolve: LyraFlagUrlResolver, code: string, fidelity: LyraFlagFidelity, generation: number): Promise<string | undefined> {
-  if (pendingFlagGeneration !== generation) {
-    pendingFlagUrls.clear();
-    pendingFlagGeneration = generation;
+function sharedFlagUrl(resolve: LyraFlagUrlResolver, code: string, fidelity: LyraFlagFidelity): Promise<string | undefined> {
+  let pending = pendingFlagUrls.get(resolve);
+  if (!pending) {
+    pending = new Map();
+    pendingFlagUrls.set(resolve, pending);
   }
   const key = `${code}:${fidelity}`;
-  const cached = pendingFlagUrls.get(key);
+  const cached = pending.get(key);
   if (cached) return cached;
   let request: Promise<string | undefined>;
   try { request = Promise.resolve(resolve(code, fidelity === 'standard' ? undefined : { variant: fidelity })); }
   catch (error) { return Promise.reject(error); }
-  if (pendingFlagUrls.size >= 256) pendingFlagUrls.delete(pendingFlagUrls.keys().next().value!);
-  pendingFlagUrls.set(key, request);
-  const release = () => { if (pendingFlagUrls.get(key) === request) pendingFlagUrls.delete(key); };
+  if (pending.size >= 256) pending.delete(pending.keys().next().value!);
+  pending.set(key, request);
+  const owner = pending;
+  const release = () => { if (owner.get(key) === request) owner.delete(key); };
   void request.then(release, release);
   return request;
 }
@@ -322,15 +328,18 @@ export class LyraFlag extends LyraElement {
   }
 
   private get code(): string | undefined {
-    if (this.country) {
+    // Property writes are untyped at runtime; a non-string code names no flag.
+    const country = typeof this.country === 'string' ? this.country : undefined;
+    const language = typeof this.language === 'string' ? this.language : undefined;
+    if (country) {
       // Length alone disambiguates the two ISO 3166-1 code spaces, so accepting alpha-3 needs no
       // new API and cannot be ambiguous: a 2-letter value is alpha-2, a 3-letter value is alpha-3.
       // Statistical sources (World Bank, UN, IMF) key on alpha-3, so this removes the ~249-row
       // conversion table every such consumer otherwise maintains.
-      if (ALPHA2_RE.test(this.country)) return this.country.toLowerCase();
-      return alpha3ToAlpha2(this.country);
+      if (ALPHA2_RE.test(country)) return country.toLowerCase();
+      return alpha3ToAlpha2(country);
     }
-    if (this.language) return languageToCountry(this.language);
+    if (language) return languageToCountry(language);
     return undefined;
   }
 
@@ -342,7 +351,7 @@ export class LyraFlag extends LyraElement {
    */
   private get unresolved(): boolean {
     if (typeof this.src === 'string' && this.src.trim()) return false;
-    if (!this.country && !this.language) return false;
+    if (!(typeof this.country === 'string' && this.country) && !(typeof this.language === 'string' && this.language)) return false;
     return this.code === undefined;
   }
 
@@ -357,6 +366,9 @@ export class LyraFlag extends LyraElement {
       this.resolverGeneration = getFlagResolverGeneration();
     }
     if (!moved) this.requestUpdate();
+    // A same-task move skips the restart, but the controller released the sink on disconnect;
+    // remount it so a failure of the still-pending load has a region to land in.
+    else if ((typeof this.src === 'string' && this.src.trim()) || this.code) this.announcements.current('assertive');
   }
 
   /** A same-task DOM move keeps the resolved flag; a genuine disconnect restarts resolution on return. */
@@ -497,16 +509,23 @@ export class LyraFlag extends LyraElement {
     const fidelity = this.fidelity;
     const identity = `peer:${code}:${fidelity}:${this.resolverGeneration}`;
     this.setSourceState({ status: 'loading', identity });
+    // The registry generation this resolution belongs to, captured with the resolver promise. A
+    // registration that lands before it settles supersedes it: the subscription restarts the
+    // flag, so this continuation neither warns about a missing resolver nor resolves through the
+    // replaced one.
+    const generation = getFlagResolverGeneration();
+    const superseded = () => token !== this.resolveToken || request !== this.activeSourceRequest
+      || !this.isConnected || generation !== getFlagResolverGeneration();
     void loadFlagUrlResolver()
       .then(async (resolve) => {
-        if (token !== this.resolveToken || request !== this.activeSourceRequest || !this.isConnected) return;
+        if (superseded()) return;
         if (typeof resolve !== 'function') {
           warnMissingFlagResolver(code);
           this.failSource(identity);
           return;
         }
-        const candidate = await sharedFlagUrl(resolve, code, fidelity, this.resolverGeneration);
-        if (token !== this.resolveToken || request !== this.activeSourceRequest || !this.isConnected) return;
+        const candidate = await sharedFlagUrl(resolve, code, fidelity);
+        if (superseded()) return;
         if (candidate === undefined) {
           this.setSourceState({ status: 'idle', identity });
           return;
@@ -519,7 +538,7 @@ export class LyraFlag extends LyraElement {
         this.setSourceState({ status: 'loading', identity, url });
       })
       .catch((err: unknown) => {
-        if (token !== this.resolveToken || request !== this.activeSourceRequest || !this.isConnected) return;
+        if (superseded()) return;
         this.failSource(identity);
         devWarnOnce('lyra-flag-resolve-failed', `<lr-flag> failed to resolve a flag URL for "${code}": ${describeRejection(err)}`);
       });

@@ -354,6 +354,23 @@ export function loadModularMap(): Promise<ModularMapModule | null> {
   return modularLoader.get();
 }
 
+/**
+ * The named control constructor of a control subpath module. The namespace's own export is
+ * preferred; its `default` is consulted only when the namespace lacks a usable one, so an interop
+ * wrapper carrying both shapes keeps working. @internal
+ */
+export function mapControlExport(source: unknown, name: string): MapLibreControlConstructor | null {
+  const control = (candidate: unknown): unknown => {
+    if (!isObjectLike(candidate)) return undefined;
+    try { return (candidate as Record<string, unknown>)[name]; } catch { return undefined; }
+  };
+  try {
+    const holder = resolveOptionalPeerCapability(source, (candidate): candidate is object => isConstructor(control(candidate)));
+    const constructor = holder ? control(holder) : undefined;
+    return isConstructor(constructor) ? constructor as MapLibreControlConstructor : null;
+  } catch { return null; }
+}
+
 /** The standard peer controls `<lr-map controls>` can add, by kind. */
 export type MapControlKind = 'navigation' | 'scale' | 'geolocate' | 'globe' | 'terrain' | 'attribution';
 
@@ -382,9 +399,7 @@ export async function loadMapControl(
       : kind === 'scale' ? await import('@aceshooting/lyra-map/controls/scale')
       : kind === 'geolocate' ? await import('@aceshooting/lyra-map/controls/geolocate')
       : await import('@aceshooting/lyra-map/controls/attribution');
-    const candidate = unwrapOptionalPeerDefault(source);
-    const control = isObjectLike(candidate) ? (candidate as Record<string, unknown>)[name] : undefined;
-    return isConstructor(control) ? control as MapLibreControlConstructor : null;
+    return mapControlExport(source, name);
   } catch (error) {
     if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map:control:${kind}`, `<lr-map> could not load the ${kind} control from \`@aceshooting/lyra-map\`.`, error);
     return null;

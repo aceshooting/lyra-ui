@@ -676,6 +676,29 @@ for (const interruptedBy of ['newer-update', 'reset', 'disconnect']) {
 
 
 describe('map provider resource rollback boundaries', () => {
+  it('releases a displaced provider image when cancellation lands after the native commit', async () => {
+    const h = await harness(); let resolver!: ((id: string) => void | Promise<void>) | null;
+    Object.assign(h.peer, { setMissingStyleImageResolver(value: typeof resolver) { resolver = value; } });
+    const peer = h.peer as unknown as MapLibreMapCapability;
+    h.features.configureImageProvider(peer, (id: string) => descriptor(id), h.owner);
+    try {
+      await resolver!('pin'); const supplied = h.peer.images.get('pin');
+      const disposalsBefore = h.prepare.disposals;
+      const addLayer = h.peer.addLayer.bind(h.peer);
+      // The cancellation runs after the resource transaction returns, before the owner resumes.
+      h.peer.addLayer = (value, before) => { addLayer(value, before); queueMicrotask(() => { h.features.cancel(); }); };
+      let failure: unknown;
+      try { await h.run({ overlays, images: [descriptor('pin')], styleOverrides: [] }); } catch (error) { failure = error; }
+      expect((failure as Error | undefined)?.name).to.equal('AbortError');
+      const declared = h.peer.images.get('pin');
+      expect(declared !== undefined && declared !== supplied, 'the declarative image is installed').to.equal(true);
+      expect(h.prepare.disposals - disposalsBefore, 'the displaced provider pixels are released').to.equal(1);
+      h.peer.addLayer = addLayer;
+      await h.run({ overlays, images: [descriptor('pin')], styleOverrides: [] });
+      expect(h.peer.images.get('pin') === declared, 'the committed catalog is reused').to.equal(true);
+    } finally { h.features.dispose(); }
+  });
+
   it('stops a detached-image loop after a native callback cancels it', async () => {
     const h = await harness(); let resolver!: ((id: string) => void | Promise<void>) | null;
     Object.assign(h.peer, { setMissingStyleImageResolver(value: typeof resolver) { resolver = value; } });

@@ -18,7 +18,7 @@ import {
   resolveNamedEasing,
   type LyraMirrorAnimationName,
 } from './animation-catalog.js';
-import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 
 export {
@@ -57,6 +57,8 @@ export type LyraAnimationPreset =
  * the raw numeric properties. `'custom'` (the default) leaves `duration`/`easing`
  * fully consumer-controlled. */
 export type LyraAnimationTimingPreset = 'custom' | 'fast' | 'base' | 'ambient';
+
+const TIMING_PRESET = literalSetConverter<LyraAnimationTimingPreset>(['custom', 'fast', 'base', 'ambient'], 'custom');
 
 export interface LyraAnimationEventMap {
   'lr-start': CustomEvent<null>;
@@ -252,19 +254,24 @@ function isElementOwnedBy(
 ): value is Element {
   if (value === null || typeof value !== 'object') return false;
   const candidate = value as Partial<Element> & { nodeType?: number };
-  if (
-    candidate.nodeType !== 1 ||
-    candidate.ownerDocument !== ownerDocument ||
-    typeof candidate.localName !== 'string' ||
-    typeof candidate.getAttribute !== 'function'
-  )
+  try {
+    if (
+      candidate.nodeType !== 1 ||
+      candidate.ownerDocument !== ownerDocument ||
+      typeof candidate.localName !== 'string' ||
+      typeof candidate.getAttribute !== 'function'
+    )
+      return false;
+    const ElementCtor = ownerDocument.defaultView?.Element;
+    if (ElementCtor && value instanceof ElementCtor) return true;
+    return (
+      typeof candidate.matches === 'function' &&
+      typeof candidate.getRootNode === 'function'
+    );
+  } catch {
+    // A hostile or revoked proxy is not an element.
     return false;
-  const ElementCtor = ownerDocument.defaultView?.Element;
-  if (ElementCtor && value instanceof ElementCtor) return true;
-  return (
-    typeof candidate.matches === 'function' &&
-    typeof candidate.getRootNode === 'function'
-  );
+  }
 }
 
 /** Reads and decomposes a compound `--lr-transition-*` token (e.g. `"180ms ease-out"`)
@@ -366,9 +373,25 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   @property({ converter: blankNumberConverter(0), attribute: 'iteration-start' }) iterationStart = 0;
   /** Playback speed multiplier (default 1); a non-finite value reads as 1. */
   @property({ converter: blankNumberConverter(1), attribute: 'playback-rate' }) playbackRate = 1;
-  /** Takes `duration` and `easing` from the `--lr-transition-fast`, `-base` or `-ambient` token (`fast`, `base`, `ambient`); `custom` (default) uses the `duration` and `easing` properties. */
-  @property({ attribute: 'timing-preset', reflect: true })
-  timingPreset: LyraAnimationTimingPreset = 'custom';
+  private _timingPreset: LyraAnimationTimingPreset = 'custom';
+  /** Takes `duration` and `easing` from the `--lr-transition-fast`, `-base` or `-ambient` token (`fast`, `base`, `ambient`); `custom` (default) uses the `duration` and `easing` properties. Any other value, and removing the attribute, reads as `custom`. */
+  @property({ attribute: 'timing-preset', reflect: true, converter: TIMING_PRESET })
+  get timingPreset(): LyraAnimationTimingPreset {
+    return this._timingPreset;
+  }
+  set timingPreset(next: LyraAnimationTimingPreset) {
+    const normalized = TIMING_PRESET.normalizeReflected(this, 'timing-preset', next);
+    const old = this._timingPreset;
+    if (old === normalized) return;
+    this._timingPreset = normalized;
+    this.requestUpdate('timingPreset', old);
+  }
+
+  constructor() {
+    super();
+    // An accessor's initial value is no write: record it so the default still reflects.
+    this.requestUpdate('timingPreset', undefined);
+  }
   /** Plays normally even under `prefers-reduced-motion: reduce` instead of instantly finishing.
    *  Reserve it for genuine user-triggered feedback; see the class doc. */
   @property({ type: Boolean, attribute: 'ignore-reduced-motion', reflect: true })
@@ -446,13 +469,10 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     return FILL_MODES.has(this.fill) ? this.fill : 'auto';
   }
   private get safeTimingPreset(): LyraAnimationTimingPreset {
-    return this.timingPreset === 'fast' ||
-      this.timingPreset === 'base' ||
-      this.timingPreset === 'ambient'
-      ? this.timingPreset
-      : 'custom';
+    return this._timingPreset;
   }
-  private safeEasing(value: string): string {
+  private safeEasing(value: unknown): string {
+    if (typeof value !== 'string') return 'linear';
     const resolved = resolveNamedEasing(value);
     return this.ownerDocument.defaultView?.CSS?.supports(
       'animation-timing-function',
@@ -476,7 +496,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     this.scheduleAfterUpdate(() => {
       if (!this.animation) this.createAnimation();
       this.syncVisibilityObserver();
-    });
+    }, 'animation');
   }
 
   override disconnectedCallback(): void {
@@ -497,7 +517,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     this.scheduleAfterUpdate(() => {
       if (!this.animation) this.createAnimation();
       this.syncVisibilityObserver();
-    });
+    }, 'animation');
   }
 
   private bindMotionPreference(): void {
@@ -528,7 +548,7 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     if (changed.has('playbackRate') && this.animation)
       this.animation.playbackRate = this.safePlaybackRate;
     if (VISIBILITY_KEYS.some((key) => changed.has(key))) {
-      this.scheduleAfterUpdate(this.syncVisibilityObserver);
+      this.scheduleAfterUpdate(this.syncVisibilityObserver, 'visibility');
     }
   }
 
@@ -673,9 +693,11 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     const target = this.currentTarget();
     const registered = this.resolveAnimation();
     if (!target || !registered) return;
-    const disabled = registered.keyframes.length === 0;
+    let disabled = false;
     let keyframes: Keyframe[];
     try {
+      // Inside the guard: keyframes are caller data and may be a hostile or revoked proxy.
+      disabled = Array.isArray(registered.keyframes) && registered.keyframes.length === 0;
       const source = disabled ? [{}, {}] : registered.keyframes;
       if (!Array.isArray(source) || source.length > 512)
         throw new TypeError('Invalid keyframe sequence.');
@@ -733,7 +755,8 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       }
     }
     this.animationTarget = target;
-    this.instantFinish = reduced;
+    // A disabled (null) registration has zero timing too: it snaps to its end even at rate 0.
+    this.instantFinish = reduced || disabled;
     // A named preset is built for the current text direction (a slide edge, a registered
     // rtlKeyframes override); recording it lets the first later flip rebuild it.
     if (!this.keyframes && this.name && this.name !== 'none') this.lastTextDirection = this.effectiveDirection;
@@ -741,9 +764,12 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
     this.animation.addEventListener('cancel', this.onAnimationCancel);
     this.animation.addEventListener('finish', this.onAnimationFinish);
     if (this.play) {
+      const animation = this.animation;
       this.hasStarted = true;
       this.emit('lr-start', null);
-      if (reduced) finishInstantly(this.animation);
+      // An lr-start listener may cancel, pause, rebuild or detach; its decision stands.
+      if (!this.startStillWanted(animation)) return;
+      if (this.instantFinish) finishInstantly(animation);
     } else {
       this.animation.pause();
     }
@@ -758,13 +784,16 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
   private applyPlayState = (): void => {
     if (!this.animation) return;
     if (this.play) {
+      const animation = this.animation;
       if (!this.hasStarted) {
         this.hasStarted = true;
         this.emit('lr-start', null);
+        // An lr-start listener may cancel, pause, rebuild or detach; its decision stands.
+        if (!this.startStillWanted(animation)) return;
       }
       // Built for reduced motion: a later start snaps to the end exactly like a playing mount.
-      if (this.instantFinish) finishInstantly(this.animation);
-      else this.animation.play();
+      if (this.instantFinish) finishInstantly(animation);
+      else animation.play();
     } else if (this.animation.playState !== 'idle') {
       // An idle (canceled) animation is already "not playing", and pause() is not a no-op for it:
       // per the Web Animations API, pausing an idle animation with a non-negative playback rate
@@ -777,6 +806,12 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       this.animation.pause();
     }
   };
+
+  /** Whether playback should still begin after `lr-start` listeners ran. A canceled animation
+   *  stays canceled: playing it would undo the listener's `cancel()`. */
+  private startStillWanted(animation: Animation): boolean {
+    return this.isConnected && this.animation === animation && this.play && animation.playState !== 'idle';
+  }
 
   private onAnimationFinish = (): void => {
     this.play = false;

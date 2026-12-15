@@ -146,6 +146,8 @@ describe('lr-map anchor close appearance', () => {
       await waitUntil(() => getComputedStyle(close).outlineStyle === 'dashed', 'a system hover edge');
       await sendMouse({ type: 'down' });
       await waitUntil(() => getComputedStyle(close).outlineStyle === 'double', 'a pressed edge');
+      const pressed = getComputedStyle(close);
+      expect(parseFloat(pressed.outlineOffset), 'the pressed edge stays inside the button').to.equal(-parseFloat(pressed.outlineWidth));
     } finally { await resetMouse(); await setForcedColors('none'); }
   });
 

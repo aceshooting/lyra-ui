@@ -4,7 +4,8 @@ import type { LyraAudioWaveform } from './audio-waveform.class.js';
 import { wav } from '../../../../test/wav-fixture.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-audio-waveform.js';
 
 const PEAKS = Object.freeze(Array.from({ length: 64 }, (_, index) => (index % 8) / 8));
@@ -759,5 +760,109 @@ describe('audio waveform source and trim boundaries', () => {
       expect(part(el, 'waveform')).to.not.equal(null);
       expect(part(el, 'waveform-status')).to.equal(null);
     } finally { proto.decodeAudioData = original; }
+  });
+});
+
+describe('<lr-audio-waveform> trim and lifecycle edges', () => {
+  async function mountRange(start: string, end: string): Promise<LyraAudioWaveform> {
+    const el = await fixture<LyraAudioWaveform>(html`<lr-audio-waveform style="inline-size: 400px" trim trim-start=${start} trim-end=${end} .data=${wav()} .peaks=${PEAKS}></lr-audio-waveform>`);
+    await loaded(el);
+    return el;
+  }
+  const bounds = (handle: HTMLElement): [min: number, now: number, max: number] => {
+    const read = (name: string): number => Number(handle.getAttribute(name));
+    return [read('aria-valuemin'), read('aria-valuenow'), read('aria-valuemax')];
+  };
+
+  it('keeps the other handle in place when an inverted trim pair is edited', async () => {
+    const el = await mountRange('1.5', '0.5');
+    expect(el.trimRange).to.deep.equal({ start: 0.5, end: 1.5 });
+    await focusByKeyboard(part(el, 'trim-start')!);
+    await sendKeys({ press: 'ArrowRight' });
+    expect(el.trimRange.start).to.be.closeTo(0.6, 1e-9);
+    expect(el.trimRange.end, 'the end handle stays put').to.be.closeTo(1.5, 1e-9);
+    await focusByKeyboard(part(el, 'trim-end')!);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(el.trimRange.start).to.be.closeTo(0.6, 1e-9);
+    expect(el.trimRange.end).to.be.closeTo(1.4, 1e-9);
+  });
+
+  it('keeps a selection narrower than one step inside its slider bounds and never moves a handle backwards', async () => {
+    const el = await mountRange('1', '1.05');
+    const start = part(el, 'trim-start')!;
+    const end = part(el, 'trim-end')!;
+    for (const handle of [start, end]) {
+      const [min, now, max] = bounds(handle);
+      expect(min <= now && now <= max, `${handle.getAttribute('part')} ${min} <= ${now} <= ${max}`).to.equal(true);
+    }
+    await focusByKeyboard(start);
+    for (const key of ['ArrowRight', 'End']) {
+      await sendKeys({ press: key });
+      expect(el.trimStart, `${key} on the start handle`).to.equal(1);
+    }
+    await focusByKeyboard(end);
+    for (const key of ['ArrowLeft', 'Home']) {
+      await sendKeys({ press: key });
+      expect(el.trimEnd, `${key} on the end handle`).to.equal(1.05);
+    }
+    await sendKeys({ press: 'ArrowRight' });
+    expect(el.trimEnd!, 'widening still works').to.be.greaterThan(1.05);
+  });
+
+  it('refuses play(), toggle() and click() once detached', async () => {
+    const el = await mountLoaded();
+    const { plays } = stubPlayback(media(el));
+    el.remove();
+    await aTimeout(0);
+    await el.play();
+    el.toggle();
+    el.click();
+    await aTimeout(0);
+    expect(plays()).to.equal(0);
+  });
+
+  it('reload() stops a playing clip, its frame loop and its position, and waits for a detached host to return', async () => {
+    const el = await mountLoaded();
+    const audio = media(el);
+    stubPlayback(audio);
+    await el.play();
+    await el.updateComplete;
+    const state = el as unknown as { playing: boolean; currentTimeState: number; frame: { pending: boolean } };
+    expect(state.playing).to.equal(true);
+    state.currentTimeState = 1.5;
+    el.reload();
+    expect(state.playing).to.equal(false);
+    expect(state.frame.pending).to.equal(false);
+    expect(state.currentTimeState).to.equal(0);
+    await loaded(el);
+    let loads = 0;
+    const load = audio.load.bind(audio);
+    audio.load = () => { loads += 1; load(); };
+    const parent = el.parentNode!;
+    el.remove();
+    await aTimeout(0);
+    el.reload();
+    expect(loads, 'no fetch while detached').to.equal(0);
+    parent.appendChild(el);
+    expect(loads, 'the deferred reload runs on reconnect').to.equal(1);
+    await loaded(el);
+  });
+
+  it('keeps forced-colors trim handles on system colors while hovered', async function () {
+    try {
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced-colors never matched', { timeout: 1000 });
+      } catch {
+        this.skip();
+      }
+      const el = await mountRange('0.5', '1.5');
+      const handle = part(el, 'trim-start')!;
+      await hoverUntilMatched(handle, 'pointer never reached the trim handle');
+      await waitUntil(() => getComputedStyle(handle).backgroundColor === 'rgba(0, 0, 0, 0)', 'hover painted an unforced fill', { timeout: 1000 });
+      expect(getComputedStyle(handle).getPropertyValue('--_lr-audio-waveform-grip').trim()).to.equal('Highlight');
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
   });
 });

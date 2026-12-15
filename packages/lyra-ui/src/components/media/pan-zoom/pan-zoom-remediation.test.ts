@@ -1,7 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-pan-zoom.js';
 import type { LyraFrame, LyraPanZoom } from '../../lr-pan-zoom.js';
 
@@ -256,4 +256,82 @@ it('exports the LyraFrame type from the registration entry point', async () => {
   const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom frame="plain"></lr-pan-zoom>`);
   const frame: LyraFrame = el.frame;
   expect(frame).to.equal('plain');
+});
+
+const tallImage = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="1363" height="2048"%3E%3Crect width="100%25" height="100%25" fill="blue"/%3E%3C/svg%3E';
+
+it('emits no lr-zoom-change from a host detached before its update', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+  let events = 0;
+  el.addEventListener('lr-zoom-change', () => { events++; });
+  el.zoomIn();
+  el.remove();
+  await el.updateComplete;
+  expect(el.zoom).to.equal(1.25);
+  expect(events).to.equal(0);
+});
+
+it('pans a scaled frame by the pointer distance in layout pixels', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="transform: scale(2); transform-origin: 0 0;">
+    <lr-pan-zoom fit="contain" zoom="2" src=${tallImage} style="inline-size: 175px; block-size: 200px"></lr-pan-zoom>
+  </div>`);
+  const el = wrapper.querySelector('lr-pan-zoom')!;
+  await el.updateComplete;
+  const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  const image = el.shadowRoot!.querySelector('img')!;
+  await image.decode();
+  try {
+    await hoverUntilMatched(viewport, 'the viewport receives the drag');
+    const { left, top, width, height } = viewport.getBoundingClientRect();
+    const x = Math.round(left + width / 2);
+    const y = Math.round(top + height / 2);
+    await sendMouse({ type: 'move', position: [x, y] });
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(image).cursor === 'grabbing');
+    await sendMouse({ type: 'move', position: [x, y - 80] });
+    await waitUntil(() => viewport.scrollTop > 0);
+    await sendMouse({ type: 'up' });
+    expect(viewport.scrollTop).to.be.closeTo(40, 1.5);
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('zooms around the center when a requested point cannot be read', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom><div style="inline-size: 400px; block-size: 400px"></div></lr-pan-zoom>`);
+  const hostile = new Proxy({}, { get: () => { throw new Error('hostile point'); } }) as { x: number; y: number };
+  const revocable = Proxy.revocable({ x: 1, y: 1 }, {});
+  revocable.revoke();
+  expect(() => el.zoomTo(2, hostile)).to.not.throw();
+  await el.updateComplete;
+  expect(el.zoom).to.equal(2);
+  expect(() => el.zoomTo(3, revocable.proxy)).to.not.throw();
+  await el.updateComplete;
+  expect(el.zoom).to.equal(3);
+});
+
+it('normalizes and repairs reflected frame and fit values', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom frame="bogus" fit="bogus"></lr-pan-zoom>`);
+  expect(el.frame).to.equal('card');
+  expect(el.fit).to.equal('actual');
+  expect(el.getAttribute('frame')).to.equal('card');
+  expect(el.getAttribute('fit')).to.equal('actual');
+  el.frame = 'plain';
+  await el.updateComplete;
+  expect(el.getAttribute('frame')).to.equal('plain');
+  Reflect.set(el, 'frame', 'sideways');
+  await el.updateComplete;
+  expect(el.frame).to.equal('card');
+  expect(el.getAttribute('frame')).to.equal('card');
+  el.fit = 'width';
+  await el.updateComplete;
+  Reflect.set(el, 'fit', 'sideways');
+  await el.updateComplete;
+  expect(el.fit).to.equal('actual');
+  expect(el.getAttribute('fit')).to.equal('actual');
+  el.removeAttribute('frame');
+  el.removeAttribute('fit');
+  await el.updateComplete;
+  expect(el.frame).to.equal('card');
+  expect(el.fit).to.equal('actual');
 });

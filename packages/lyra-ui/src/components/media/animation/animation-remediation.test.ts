@@ -167,4 +167,139 @@ describe('lr-animation remediation', () => {
       restore();
     }
   });
+
+  it('reports lr-finish again when a finished reduced-motion animation is replayed', async () => {
+    await setReducedMotion('reduce');
+    try {
+      const { el, events } = await mountAnimation((element) => {
+        element.name = 'fade-in';
+        element.iterations = 1;
+        element.play = true;
+      });
+      await waitUntil(() => events.includes('finish'), 'first lr-finish never fired');
+      await el.updateComplete;
+      el.start();
+      await waitUntil(() => events.filter((event) => event === 'finish').length === 2, 'the replay never finished');
+      await el.updateComplete;
+      expect([el.play, events.join()]).to.deep.equal([false, 'start,finish,start,finish']);
+      el.remove();
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('snaps a disabled registration to its end at playback rate 0 without reduced motion', async () => {
+    await setReducedMotion('no-preference');
+    let cleanup = (): void => {};
+    const { el, events } = await mountAnimation((element) => {
+      element.name = 'fade-in';
+      element.playbackRate = 0;
+      element.play = true;
+      cleanup = setAnimation(element, 'animation.fade-in', { keyframes: [] });
+    });
+    try {
+      await waitUntil(() => events.includes('finish'), 'lr-finish never fired');
+      expect(el.play).to.equal(false);
+    } finally {
+      cleanup();
+      el.remove();
+    }
+  });
+
+  it('keeps a cancel made by an lr-start listener, started later or mounted playing under reduced motion', async () => {
+    await setReducedMotion('no-preference');
+    const later = await mountAnimation((element) => {
+      element.name = 'fade-in';
+      element.duration = 10000;
+      element.iterations = 1;
+      element.addEventListener('lr-start', () => element.cancel());
+    });
+    const target = later.el.firstElementChild!;
+    later.el.start();
+    await later.el.updateComplete;
+    await aTimeout(50);
+    await later.el.updateComplete;
+    expect([target.getAnimations().length, later.el.play]).to.deep.equal([0, false]);
+    later.el.remove();
+    await setReducedMotion('reduce');
+    try {
+      const mounted = await mountAnimation((element) => {
+        element.name = 'fade-in';
+        element.iterations = 1;
+        element.play = true;
+        element.addEventListener('lr-start', () => element.cancel());
+      });
+      await aTimeout(50);
+      expect(mounted.events).to.deep.equal(['start']);
+      mounted.el.remove();
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('creates its animation on reconnect after a visibility option changed while detached', async () => {
+    const { el } = await mountAnimation((element) => {
+      element.name = 'fade-in';
+      element.duration = 10000;
+      element.iterations = 1;
+      element.play = true;
+    });
+    const target = el.firstElementChild!;
+    const parent = el.parentNode!;
+    await waitUntil(() => target.getAnimations().length === 1, 'the first animation never started');
+    el.remove();
+    await aTimeout(0);
+    expect(target.getAnimations().length).to.equal(0);
+    el.rootMargin = '5px';
+    await el.updateComplete;
+    await aTimeout(0);
+    parent.appendChild(el);
+    await el.updateComplete;
+    await waitUntil(() => target.getAnimations().length === 1, 'the reconnect never rebuilt the animation');
+    el.remove();
+  });
+
+  it('survives hostile keyframes, root and easing values', async () => {
+    const revocable = Proxy.revocable([] as Keyframe[], {});
+    revocable.revoke();
+    const hostile = new Proxy({}, { get() { throw new Error('hostile'); }, getPrototypeOf() { throw new Error('hostile'); } });
+    const throwingString = { toString() { throw new Error('hostile'); } };
+    const cases: Array<[string, (element: LyraAnimation) => void]> = [
+      ['revoked keyframes', (element) => { element.keyframes = revocable.proxy; }],
+      ['symbol easing', (element) => { element.easing = Symbol('easing') as unknown as string; }],
+      ['throwing easing', (element) => { element.easing = throwingString as unknown as string; }],
+      ['hostile root', (element) => { element.root = hostile as unknown as Element; element.playOnVisible = true; }],
+    ];
+    for (const [label, configure] of cases) {
+      const { el } = await mountAnimation((element) => {
+        element.name = 'fade-in';
+        element.duration = 10000;
+        element.iterations = 1;
+        element.play = true;
+        configure(element);
+      });
+      await el.updateComplete;
+      await aTimeout(0);
+      expect(el.firstElementChild!.getAnimations().length, label).to.equal(1);
+      el.remove();
+    }
+  });
+
+  it('normalizes timing-preset writes and attributes to the declared set', async () => {
+    const el = await fixture<LyraAnimation>(html`<lr-animation name="fade-in"><p>Content</p></lr-animation>`);
+    expect(el.getAttribute('timing-preset')).to.equal('custom');
+    el.setAttribute('timing-preset', 'bogus');
+    await el.updateComplete;
+    expect([el.timingPreset, el.getAttribute('timing-preset')]).to.deep.equal(['custom', 'custom']);
+    el.timingPreset = 'fast';
+    await el.updateComplete;
+    expect([el.timingPreset, el.getAttribute('timing-preset')]).to.deep.equal(['fast', 'fast']);
+    el.timingPreset = 'sideways' as LyraAnimation['timingPreset'];
+    await el.updateComplete;
+    expect([el.timingPreset, el.getAttribute('timing-preset')]).to.deep.equal(['custom', 'custom']);
+    el.setAttribute('timing-preset', 'base');
+    el.removeAttribute('timing-preset');
+    await el.updateComplete;
+    expect(el.timingPreset).to.equal('custom');
+  });
 });

@@ -45,6 +45,9 @@ export class LightboxSourceController implements ReactiveController {
   private stripBound = false;
   private readonly requests: SourceRequestController<'image'>;
   private input?: LyraLightboxSource;
+  /** The revision and view validated by the last successful {@link update}; the strip window binds
+   *  to these, never to a fresh read of the source's (possibly changed or reentrant) fields. */
+  private bound?: { readonly revision: ReturnType<typeof sourceRevision>; readonly view: LyraLightboxSource['images'] };
   private locale = '';
   private dirty = true;
   private transaction = 0;
@@ -77,6 +80,7 @@ export class LightboxSourceController implements ReactiveController {
 
   refresh(): void {
     this.dirty = true;
+    this.bound = undefined;
     this.transaction++;
     this.requests.refresh();
     this.window.bind(undefined);
@@ -98,12 +102,19 @@ export class LightboxSourceController implements ReactiveController {
   /** Requests the strip descriptors for `[start, end)`; binds the strip window on first use so a
    *  lightbox without thumbnails never reads more than the current image's descriptors. */
   requestThumbnails(start: number, end: number): void {
-    if (this.dirty || !this.count || !this.input) return;
+    const bound = this.bound;
+    if (this.dirty || !this.count || !this.input || !bound) return;
     if (!this.stripBound) {
+      const transaction = this.transaction;
       try {
-        this.strip.bind({ owner: this.input, revision: sourceRevision(this.input.revision), epoch: this.requests.epoch,
-          locale: this.locale, view: this.input.images });
+        this.strip.bind({ owner: this.input, revision: bound.revision, epoch: this.requests.epoch,
+          locale: this.locale, view: bound.view });
       } catch {
+        return;
+      }
+      // A callback during binding may have replaced the source; its own update rebinds the strip.
+      if (transaction !== this.transaction || this.bound !== bound) {
+        this.strip.bind(undefined);
         return;
       }
       this.stripBound = true;
@@ -122,7 +133,7 @@ export class LightboxSourceController implements ReactiveController {
   update(input: LyraLightboxSource | undefined, locale: string): boolean {
     if (!this.dirty && input === this.input && locale === this.locale) return true;
     const transaction = ++this.transaction;
-    this.input = input; this.locale = locale; this.dirty = false;
+    this.input = input; this.locale = locale; this.dirty = false; this.bound = undefined;
     this.unbindStrip();
     this.requests.refresh();
     if (transaction !== this.transaction) return false;
@@ -141,6 +152,7 @@ export class LightboxSourceController implements ReactiveController {
         if (transaction !== this.transaction) return false;
         this.window.bind({ owner: input, revision, epoch: this.requests.epoch, locale, view });
         if (transaction !== this.transaction) return false;
+        this.bound = { revision, view };
         this.count = count;
       } else {
         this.requests.setSource(undefined, undefined);
@@ -194,5 +206,5 @@ export class LightboxSourceController implements ReactiveController {
   }
   adopted(): void { this.requests.adopted(); this.window.adopted(); this.strip.adopted(); this.refresh(); }
   hostConnected(): void { this.dirty = true; this.repaint(); }
-  hostDisconnected(): void { this.dirty = true; this.clearImage(); }
+  hostDisconnected(): void { this.dirty = true; this.bound = undefined; this.clearImage(); }
 }

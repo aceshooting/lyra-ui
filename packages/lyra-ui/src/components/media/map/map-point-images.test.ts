@@ -4,6 +4,8 @@ import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapGeoJsonDataLayer } from
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
 import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { MapPointImages } from './map-point-images.js';
+import type { MapLibreMapCapability } from './map-loader.js';
 
 class PhotoMap extends AnchorMapEngine {
   readonly layouts = new Map<string, unknown>();
@@ -269,4 +271,48 @@ describe('point thumbnails with native map engines', function () {
         hit.layer.id.endsWith('-point-image') && (hit as { id?: number }).id === 9), 'the ordinary photo is placed', { timeout: 10000 });
     });
   }
+});
+
+describe('MapPointImages retries', () => {
+  function fakeMap(url: string) {
+    const images = new Set<string>(); const filters: unknown[] = [];
+    const map = {
+      addLayer() {}, getLayer: () => ({}), addImage: (id: string) => { images.add(id); }, removeImage: (id: string) => { images.delete(id); },
+      hasImage: (id: string) => images.has(id), setLayoutProperty() {}, setFilter: (_id: string, filter: unknown) => { filters.push(filter); },
+      triggerRepaint() {}, queryRenderedFeatures: () => [{ properties: { photo: url } }],
+    };
+    return { map: map as unknown as MapLibreMapCapability, images, filters };
+  }
+  type Internals = { layers: Map<string, { thumbnails: Map<string, { id: string; state: string }> }>; active: number };
+  const options = { field: 'photo', size: 32, shape: 'circle' as const, border: undefined };
+
+  it('retries a thumbnail whose load ended with a transient disconnect', async () => {
+    const owner = document.createElement('div'); document.body.append(owner);
+    const url = 'https://thumbnails.invalid/a.png';
+    const { map } = fakeMap(url);
+    const images = new MapPointImages(owner, map, () => undefined);
+    const internals = images as unknown as Internals;
+    try {
+      images.configure('photos', false, options, undefined);
+      images.refresh();
+      const first = internals.layers.get('photos')!.thumbnails.get(url)!;
+      owner.remove();
+      await waitUntil(() => internals.active === 0, 'the interrupted load settles');
+      document.body.append(owner);
+      images.refresh();
+      const second = internals.layers.get('photos')!.thumbnails.get(url);
+      expect(second !== undefined && second !== first, 'a fresh attempt replaces the interrupted one').to.equal(true);
+    } finally { images.clear(); owner.remove(); }
+  });
+
+  it('refilters its layer when the source starts clustering', () => {
+    const owner = document.createElement('div'); document.body.append(owner);
+    const { map, filters } = fakeMap('a.png');
+    const images = new MapPointImages(owner, map, () => undefined);
+    try {
+      images.configure('photos', false, options, undefined);
+      expect(images.configure('photos', true, options, undefined)).to.equal(true);
+      expect(filters).to.deep.equal([['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'point_count']]]]);
+    } finally { images.clear(); owner.remove(); }
+  });
 });

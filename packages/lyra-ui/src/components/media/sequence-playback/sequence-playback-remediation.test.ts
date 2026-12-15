@@ -114,3 +114,81 @@ it('outlines hovered transport and play buttons under forced colors', async () =
     await resetMouse();
   }
 });
+
+it('puts the native slider back when a step listener reverts the index', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="5"></lr-sequence-playback>`);
+  el.addEventListener('lr-sequence-step', () => { el.currentIndex = 0; });
+  const slider = el.shadowRoot!.querySelector<HTMLInputElement>('[part="slider"]')!;
+  expect(slider.value).to.equal('1');
+  slider.value = '4';
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.currentIndex).to.equal(0);
+  expect(slider.value).to.equal('1');
+});
+
+it('puts the native rate choice back when a rate listener reverts the rate', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="5" with-rate></lr-sequence-playback>`);
+  el.addEventListener('lr-sequence-rate', () => { el.playbackRate = 1; });
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="rate"]')!;
+  expect(select.value).to.equal('1');
+  select.value = '2';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.playbackRate).to.equal(1);
+  expect(select.value).to.equal('1');
+});
+
+it('snapshots hostile rate lists without throwing', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback></lr-sequence-playback>`);
+  const throwingLength = new Proxy([2, 3], {
+    get(target, key, receiver) {
+      if (key === 'length' || key === 'slice') throw new Error('hostile');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'length') throw new Error('hostile');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  expect(() => { el.rates = throwingLength; }).to.not.throw();
+  expect(el.rates).to.deep.equal([0.5, 1, 1.5, 2]);
+  const throwingIndex = new Proxy([2, 3, 0.25], {
+    get(target, key, receiver) {
+      if (key === '1') throw new Error('hostile');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '1') throw new Error('hostile');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  expect(() => { el.rates = throwingIndex; }).to.not.throw();
+  expect(el.rates).to.deep.equal([2, 0.25]);
+  const getter = [2] as number[];
+  Object.defineProperty(getter, 1, { get: () => { throw new Error('hostile'); }, enumerable: true });
+  expect(() => { el.rates = getter; }).to.not.throw();
+  expect(el.rates).to.deep.equal([2]);
+  const sparse = [2, , 3] as number[];
+  const proto = Array.prototype as unknown as Record<string, unknown>;
+  proto['1'] = 4;
+  try {
+    el.rates = sparse;
+    expect(el.rates).to.deep.equal([2, 3]);
+  } finally { delete proto['1']; }
+});
+
+it('does not start playback while hidden', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="5" interval-ms="20" hidden></lr-sequence-playback>`);
+  let plays = 0;
+  el.addEventListener('lr-play', () => { plays++; });
+  el.play();
+  el.toggle();
+  expect(el.playing).to.equal(false);
+  expect(plays).to.equal(0);
+  el.hidden = false;
+  await el.updateComplete;
+  el.play();
+  expect(el.playing).to.equal(true);
+  el.pause();
+});

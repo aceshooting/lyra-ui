@@ -72,6 +72,23 @@ function combineLineOutcomes(flat: SceneDrawOutcome, elevated: SceneDrawOutcome)
   return { state: 'drawn', approximate: Boolean(flat.approximate || elevated.approximate) };
 }
 
+/**
+ * The device pixel ratio the native canvas actually allocates. The engine may uniformly lower the
+ * requested ratio so the canvas fits its maximum size; a backing store matching one such lower ratio
+ * on both axes is accepted at that effective ratio. Anything else authorizes no allocation.
+ */
+function backingPixelRatio(width: number, height: number, backingWidth: number, backingHeight: number,
+  requested: number): number | undefined {
+  if (backingWidth === Math.round(width * requested) && backingHeight === Math.round(height * requested)) return requested;
+  // Every ratio that rounds to each backing dimension, intersected and capped at the request.
+  const low = Math.max((backingWidth - 0.5) / width, (backingHeight - 0.5) / height);
+  const high = Math.min((backingWidth + 0.5) / width, (backingHeight + 0.5) / height, requested);
+  if (!(low < high) || high <= 0) return undefined;
+  const direct = backingWidth / width;
+  const ratio = direct >= low && direct < high ? direct : (low + high) / 2;
+  return ratio > 0 && Number.isFinite(ratio) ? ratio : undefined;
+}
+
 /** Interprets a renderer-owned marker state report without trusting its shape. */
 function bridgeReport(value: unknown): BridgeReport | undefined {
   try {
@@ -124,6 +141,14 @@ export function createMapSceneRenderController(options: {
   let loading = false, attemptedRevision: number | undefined;
   let preparing = false;
   let bridgeFailure: number | undefined, report: BridgeReport | undefined, markerContextLost = false;
+  /** A renderer error other than context loss, for the accepted revision it was reported against. */
+  let markerError: BridgeReport | undefined;
+  /** Whether the last synchronization had marker demand; a new demand re-measures the allocation. */
+  let markersDemanded = false, presentationUnavailable = false;
+  /** A failed elevated installation is falling back to ground tracks on the next microtask. */
+  let elevatedFallbackPending = false;
+  /** Style replacements so far, and the one an elevated failure happened under. */
+  let styleEpoch = 0, elevatedFailedEpoch = 0;
   let linesFor: SceneAcceptedSnapshot | undefined, lineColorsStale = true;
   let elevatedRuntime: ElevatedRuntime | undefined, elevatedLoading = false, elevatedWanted = false;
   let elevated: ElevatedInstallation | undefined, elevatedFailed: number | undefined, linesTerrain: boolean | undefined;
@@ -155,7 +180,7 @@ export function createMapSceneRenderController(options: {
     elevatedLoading = true;
     void Promise.all([loadMapSceneLayerRuntime(), import('./map-scene-elevated-lines.js')]).then(
       ([layers, lines]) => { elevatedRuntime = { layers, lines }; },
-      () => { elevatedFailed = revision; },
+      () => { elevatedFailed = revision; elevatedFailedEpoch = styleEpoch; },
     ).finally(() => { elevatedLoading = false; linesInvalidated(); });
   }
   function installElevated(runtime: ElevatedRuntime, revision: number, data: readonly ElevatedSceneLine[]): void {
@@ -165,9 +190,11 @@ export function createMapSceneRenderController(options: {
     elevated = installation;
     const fail = (): void => {
       if (elevated !== installation) return;
-      elevatedFailed = revision; retireElevated();
-      // Fall back to ground tracks outside the native callback that reported the failure.
-      queueMicrotask(linesInvalidated);
+      elevatedFailed = revision; elevatedFailedEpoch = styleEpoch; retireElevated();
+      // Fall back to ground tracks outside the native callback that reported the failure. Until
+      // then the elevated lines stay pending rather than briefly reading as undrawn.
+      elevatedFallbackPending = true;
+      queueMicrotask(() => { elevatedFallbackPending = false; linesInvalidated(); });
     };
     let unclaimed: unknown;
     try {
@@ -208,6 +235,8 @@ export function createMapSceneRenderController(options: {
     const colors = new Map<string, string>(), rgbas = new Map<string, Rgba>(), resolved = new Map<string, Rgba | undefined>();
     let request: SceneLineRequest | undefined, exact: ElevatedSceneLine[] = [];
     const terrain = terrainActive(map);
+    // Recomputed for every revision: a failure below leaves no elevated intent behind.
+    elevatedWanted = false;
     try {
       for (const row of objects) {
         const expression = row.color ?? `var(${options.accentToken})`;
@@ -242,13 +271,14 @@ export function createMapSceneRenderController(options: {
     } catch { request = { revision, failure: 'engine' }; exact = []; }
     if (!current() || owner.captureAccepted() !== accepted) return;
     linesFor = accepted; lineColorsStale = false; linesTerrain = terrain;
-    if (request && 'failure' in request) exact = [];
+    if (request && 'failure' in request) { exact = []; elevatedWanted = false; }
     if (exact.length && elevatedRuntime) installElevated(elevatedRuntime, revision, exact);
     else retireElevated();
     lines.update(request);
   }
   function elevatedOutcome(revision: number): SceneDrawOutcome {
     if (!elevatedWanted) return { state: 'none' };
+    if (elevatedFallbackPending) return { state: 'pending' };
     if (elevated) return elevated.revision === revision ? elevated.outcome : { state: 'pending' };
     // Unloaded runtime keeps the scene loading; an unavailable or failed renderer leaves ground tracks.
     return elevatedRuntime === undefined && elevatedFailed !== revision ? { state: 'pending' } : { state: 'none' };
@@ -256,8 +286,15 @@ export function createMapSceneRenderController(options: {
   function markerOutcome(revision: number): SceneDrawOutcome {
     if (!demand()) return { state: 'none' };
     if (bridgeFailure === revision) return { state: 'failed', code: 'engine' };
+    // Unresolvable marker colors make the presentation unavailable; no renderer can draw it.
+    const publication = owner.captureRenderPublication();
+    if (publication.phase === 'unavailable' && publication.accepted.acceptedSceneRevision === revision) {
+      return { state: 'failed', code: 'engine' };
+    }
     if (markerContextLost) return { state: 'failed', code: 'context-lost' };
-    return report?.revision === revision ? report.outcome : { state: 'pending' };
+    const reported: SceneDrawOutcome = report?.revision === revision ? report.outcome : { state: 'pending' };
+    // A drawn installation survives a later transient error; only pending markers settle on one.
+    return reported.state === 'pending' && markerError?.revision === revision ? markerError.outcome : reported;
   }
   function keep(release: () => void): void {
     if (!current()) { try { release(); } catch { /* Retire an observer acquired during reentry. */ } }
@@ -311,6 +348,7 @@ export function createMapSceneRenderController(options: {
   }
   function refreshAllocation(): void {
     if (!current() || !demand()) return;
+    markersDemanded = true;
     const attempt = {}; allocationRead = attempt;
     const active = () => current() && allocationRead === attempt;
     let allocation: SceneViewportInput | undefined;
@@ -343,9 +381,10 @@ export function createMapSceneRenderController(options: {
           nativeContainer === container && nativeContainer.ownerDocument === document && canvas.ownerDocument === document &&
           Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 &&
           Number.isFinite(pixelRatio) && pixelRatio > 0 && Number.isSafeInteger(backingWidth) && backingWidth > 0 &&
-          Number.isSafeInteger(backingHeight) && backingHeight > 0 && backingWidth === Math.round(width * pixelRatio) &&
-          backingHeight === Math.round(height * pixelRatio) && [top, right, bottom, left].every(value => Number.isFinite(value) && value >= 0)) {
-          allocation = { width, height, pixelRatio, padding: { top, right, bottom, left } };
+          Number.isSafeInteger(backingHeight) && backingHeight > 0 &&
+          [top, right, bottom, left].every(value => Number.isFinite(value) && value >= 0)) {
+          const effective = backingPixelRatio(width, height, backingWidth, backingHeight, pixelRatio);
+          if (effective !== undefined) allocation = { width, height, pixelRatio: effective, padding: { top, right, bottom, left } };
         }
       }
     } catch { /* Missing or failed public capabilities do not authorize an allocation. */ }
@@ -389,12 +428,22 @@ export function createMapSceneRenderController(options: {
             if (!next || !current() || bridge !== created ||
               next.revision !== owner.captureAccepted().acceptedSceneRevision) return;
             report = next;
-            if (next.outcome.state === 'drawn') markerContextLost = false;
+            // Any settled report other than a context loss ends the loss and earlier errors.
+            if (!(next.outcome.state === 'failed' && next.outcome.code === 'context-lost')) markerContextLost = false;
+            // A report postdates any error raised before it.
+            markerError = undefined;
             statusChanged();
           },
           onError: code => {
-            if (!current() || bridge !== created || code !== 'context-lost') return;
-            markerContextLost = true; statusChanged();
+            if (!current() || bridge !== created) return;
+            if (code === 'context-lost') markerContextLost = true;
+            // An installation that fails after reporting pending publishes no further state, so its
+            // limit or engine error settles the pending markers. Cleanup ('render') errors do not.
+            else if (code === 'limit' || code === 'engine') {
+              markerError = { revision: owner.captureAccepted().acceptedSceneRevision,
+                outcome: { state: 'failed', code } };
+            } else return;
+            statusChanged();
           },
         });
         candidate = created;
@@ -415,12 +464,20 @@ export function createMapSceneRenderController(options: {
   function retireBridge(): void {
     const previous = bridge;
     if (!previous || demand()) return;
-    bridge = undefined; visible = undefined; report = undefined; markerContextLost = false; attemptedRevision = undefined;
+    bridge = undefined; visible = undefined; report = undefined; markerContextLost = false; markerError = undefined;
+    attemptedRevision = undefined;
     try { previous.dispose(); } catch { /* Optional cleanup cannot retire line rendering. */ }
   }
   function sync(): void {
     if (!current()) return;
-    retireBridge(); prepare(); syncVisibility(); startBridge(); syncLines();
+    retireBridge();
+    // Markers arriving after a line-only scene need the allocation the line-only state never read.
+    if (!demand()) markersDemanded = false;
+    else if (!markersDemanded) { markersDemanded = true; refreshAllocation(); if (!current()) return; }
+    prepare();
+    const unavailable = owner.captureRenderPublication().phase === 'unavailable';
+    if (unavailable !== presentationUnavailable) { presentationUnavailable = unavailable; statusChanged(); if (!current()) return; }
+    syncVisibility(); startBridge(); syncLines();
   }
   function refreshPresentation(): void {
     if (!current()) return;
@@ -470,20 +527,33 @@ export function createMapSceneRenderController(options: {
   const terrainChanged = (): void => { if (current() && linesTerrain !== undefined && terrainActive(map) !== linesTerrain) linesInvalidated(); };
   try {
     keep(() => { map.off?.('terrain' as never, terrainChanged); });
-    if (current()) Reflect.apply(map.on, map, ['terrain', terrainChanged]);
+    if (current()) {
+      Reflect.apply(map.on, map, ['terrain', terrainChanged]);
+      // A subscription that reentered disposal was attached after its release already ran.
+      if (!current()) map.off?.('terrain' as never, terrainChanged);
+    }
   } catch { /* Terrain is also read on every line synchronization. */ }
   refreshAllocation(); sync();
   return { sync, refreshPresentation, refreshAllocation,
     invalidateStyle() {
       if (!current()) return;
+      styleEpoch++;
       try { bridge?.invalidateStyle(); } catch { /* The native owner remains authoritative. */ }
       try { elevated?.handle?.invalidateStyle(); } catch { /* The elevated renderer reinstalls on its own style load. */ }
+      // The replaced style removed the elevated layer; it is drawn again only once it reports ready.
+      const elevatedWasDrawn = elevated?.outcome.state === 'drawn';
+      if (elevated && elevatedWasDrawn) elevated.outcome = { state: 'pending' };
       lines.invalidateStyle();
+      if (elevatedWasDrawn) statusChanged();
     },
     styleReady() {
       if (!current()) return;
       try { elevated?.handle?.styleReady(); } catch { /* The elevated renderer reinstalls on its own style load. */ }
       lines.styleReady();
+      // A replacement style is a fresh chance for an elevated renderer that failed under an earlier one.
+      if (elevatedFailed !== undefined && elevatedFailedEpoch < styleEpoch && current()) {
+        elevatedFailed = undefined; linesInvalidated();
+      }
     },
     captureOutcomes() {
       const revision = owner.captureAccepted().acceptedSceneRevision, captured = lines.capture();

@@ -1,7 +1,8 @@
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
-import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValue,
+import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, readOwnDataValue,
   UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import type { LyraMapAnchorAvoidObstacle, LyraMapAnchorAvoidSide, LyraMapAnchorSafeArea } from './map-anchor-options.js';
@@ -91,17 +92,24 @@ function rendered(element: Element): boolean {
   return !view || view.getComputedStyle(element).visibility === 'visible';
 }
 
+const SAFE_AREA_EDGES = ['blockStart', 'inlineEnd', 'blockEnd', 'inlineStart'] as const;
+
 /** Merges an authored safe area with an avoidance area edge by edge, taking the larger inset. An
- * authored value that is not a plain set of finite nonnegative data edges is returned unchanged,
- * so placement still fails closed on it. */
+ * authored value that is not a plain record of only the four logical edges, each omitted or a
+ * finite nonnegative data value, is returned unchanged, so placement still fails closed on it
+ * exactly as it would without an avoidance area. */
 export function mergeSafeAreas(authored: LyraMapAnchorSafeArea | undefined, avoid: LyraMapAnchorSafeArea | undefined): LyraMapAnchorSafeArea | undefined {
   if (!avoid || authored === undefined) return authored ?? avoid;
-  if (authored === null || typeof authored !== 'object') return authored;
+  if (!isPlainDataRecord(authored)) return authored;
+  let keys: (string | symbol)[];
+  try { keys = Reflect.ownKeys(authored); } catch { return authored; }
+  if (keys.some(key => typeof key !== 'string' || !(SAFE_AREA_EDGES as readonly string[]).includes(key))) return authored;
   const merged: Record<string, number> = {};
-  for (const key of ['blockStart', 'inlineEnd', 'blockEnd', 'inlineStart'] as const) {
+  for (const key of SAFE_AREA_EDGES) {
     const descriptor = getOwnDataDescriptor(authored, key);
     if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return authored;
-    const value = (descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value as unknown) ?? 0;
+    // An omitted edge is zero; an explicitly undefined one is invalid, as placement treats it.
+    const value = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? 0 : descriptor.value as unknown;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return authored;
     merged[key] = Math.max(value, avoid[key] ?? 0);
   }
@@ -196,12 +204,17 @@ export class MapAnchorAvoidance {
   }
 
   private measure(): void {
-    const map = this.host.element.getBoundingClientRect();
+    // Rectangles are visual (viewport) pixels; the published insets are the map's layout pixels,
+    // so an ancestor transform: scale() or CSS zoom is divided out once here.
+    const scale = layoutScale(this.host.element);
+    const layout = (rect: DOMRectReadOnly): DOMRectReadOnly =>
+      new DOMRectReadOnly(rect.x / scale.x, rect.y / scale.y, rect.width / scale.x, rect.height / scale.y);
+    const map = layout(this.host.element.getBoundingClientRect());
     const rtl = this.host.direction() === 'rtl';
     const edges: Edges = { top: 0, right: 0, bottom: 0, left: 0 }, document = this.host.element.ownerDocument;
     for (const { element, side } of this.elements) {
       if (element.ownerDocument !== document || !rendered(element)) continue;
-      const overlap = obstacleEdges(map, element.getBoundingClientRect(), side, rtl);
+      const overlap = obstacleEdges(map, layout(element.getBoundingClientRect()), side, rtl);
       if (!overlap) continue;
       for (const key of ['top', 'right', 'bottom', 'left'] as const) edges[key] = Math.max(edges[key], overlap[key]);
     }

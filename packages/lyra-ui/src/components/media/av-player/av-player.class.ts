@@ -1,5 +1,5 @@
 import { readIntersecting } from '../../../internal/owned-observer.js';
-import { AvCueSourceController } from './av-player-cue-source-controller.js';
+import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { SourceWindowSlot } from '../../../internal/source-window-controller.js';
@@ -10,13 +10,16 @@ import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { tag } from '../../../internal/prefix.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import { DocumentAnchorTargetBase as DocumentAnchorTarget } from '../../../internal/anchor-target-base.js';
+import { DocumentAnchorTargetBase as DocumentAnchorTarget, prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
+import { snapshotLyraHighlightAnchorKind } from '../../../internal/highlight-collection.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type {
   LyraAnchor,
   LyraAnchorKind,
@@ -69,6 +72,58 @@ export type { LyraAvCue, LyraAvTrack } from './av-metadata.js';
 /** Surface treatment for the player-owned playback-rate controls. */
 export type LyraAvControlsSurface = 'regular' | 'clear';
 const CONTROLS_SURFACE = literalSetConverter<LyraAvControlsSurface>(['regular', 'clear'], 'regular');
+
+interface TimeRangeProjection {
+  readonly start: number;
+  readonly end?: number;
+}
+
+/** An own data field of a caller-owned anchor, never through an accessor or proxy trap. */
+function anchorField(anchor: object, key: string): unknown {
+  const descriptor = getOwnDataDescriptor(anchor, key);
+  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+}
+
+/**
+ * Reads a `time-range` anchor's seconds without invoking caller code: highlight anchors stay
+ * caller-owned objects, so a getter or revoked proxy must not reach render or seeking. A start
+ * that is not a finite, nonnegative number names no position; an unusable end reads as a point.
+ */
+function projectTimeRange(anchor: unknown, kind?: string): TimeRangeProjection | null {
+  try {
+    if (anchor === null || typeof anchor !== 'object') return null;
+    if ((kind ?? anchorField(anchor, 'kind')) !== 'time-range') return null;
+    const start = anchorField(anchor, 'start');
+    if (typeof start !== 'number' || !Number.isFinite(start) || start < 0) return null;
+    const end = anchorField(anchor, 'end');
+    return typeof end === 'number' && Number.isFinite(end) && end >= start ? { start, end } : { start };
+  } catch {
+    return null;
+  }
+}
+
+/** One projection per admitted highlight record; the snapshot is immutable, so this never goes stale. */
+const highlightTimeRanges = new WeakMap<LyraHighlight, TimeRangeProjection | null>();
+
+function highlightTimeRange(highlight: LyraHighlight): TimeRangeProjection | null {
+  let range = highlightTimeRanges.get(highlight);
+  if (range === undefined) {
+    range = projectTimeRange(highlight.anchor, snapshotLyraHighlightAnchorKind(highlight));
+    highlightTimeRanges.set(highlight, range);
+  }
+  return range;
+}
+
+/**
+ * Lit does not reflect while it applies an attribute, and a write that normalizes to the current
+ * value schedules nothing, so a clamped or invalid numeric attribute would otherwise stay in the
+ * DOM. Repairs a present attribute that disagrees with the normalized value; adding an absent one
+ * stays Lit's reflection.
+ */
+function repairReflectedNumber(host: Element, attribute: string, value: number): void {
+  const reflected = String(value);
+  if (host.hasAttribute(attribute) && host.getAttribute(attribute) !== reflected) host.setAttribute(attribute, reflected);
+}
 
 export type LyraAvKind = 'audio' | 'video';
 export type LyraAvPreload = 'none' | 'metadata' | 'auto';
@@ -455,6 +510,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   set playbackRate(next: number) {
     const old = this._playbackRate;
     this._playbackRate = finiteRange(next, 1, MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
+    repairReflectedNumber(this, 'playback-rate', this._playbackRate);
     this.requestUpdate('playbackRate', old);
   }
   /** Native volume on the canonical `0..1` scale. Native `volumechange` updates this property, and
@@ -465,26 +521,40 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   set volume(next: number) {
     const old = this._volume;
     this._volume = finiteRange(next, 1, 0, 1);
+    repairReflectedNumber(this, 'volume', this._volume);
     this.requestUpdate('volume', old);
   }
+  private _controlsSurface: LyraAvControlsSurface = 'regular';
   /** The clear treatment requires surfaces/glass.css and draws its own contrast-qualified scrim.
-   * Only the owned playback-rate toolbar is affected; native media controls stay browser-owned. */
+   * Only the owned playback-rate toolbar is affected; native media controls stay browser-owned.
+   * Unsupported values read as `'regular'` and a stale attribute is repaired to match. */
   @property({ attribute: 'controls-surface', reflect: true, converter: CONTROLS_SURFACE })
-  controlsSurface: LyraAvControlsSurface = 'regular';
+  get controlsSurface(): LyraAvControlsSurface { return this._controlsSurface; }
+  set controlsSurface(value: LyraAvControlsSurface) {
+    const old = this._controlsSurface;
+    this._controlsSurface = CONTROLS_SURFACE.normalizeReflected(this, 'controls-surface', value);
+    // An unsupported property write after the attribute was removed still reflects the value it
+    // normalized to, so the attribute never stays absent while the property reads a value.
+    this.requestUpdate('controlsSurface', value === this._controlsSurface ? old : value);
+  }
 
-  private readonly inputs: { rates?: unknown; cues?: unknown; peaks?: unknown; tracks?: unknown } = {};
+  // Recognizes a re-assigned caller array without keeping it alive: each setter retains only its
+  // own bounded snapshot, never the caller's (possibly oversized or later mutated) collection.
+  private readonly inputSources = new CollectionSourceTracker();
   private _rates: readonly number[] = DEFAULT_RATES;
   /** Selectable rates offered by `[part="rate-select"]`; snapshotted, deduplicated, bounded to 32. */
   @property({ attribute: false })
   get rates(): readonly number[] { return this._rates; }
   set rates(value: readonly number[]) {
-    if (value === this.inputs.rates) return;
-    this.inputs.rates = value;
+    if (this.inputSources.isRebind('rates', value, this._rates)) return;
     const previous = this._rates;
     this._rates = normalizeRates(value);
     this.requestUpdate('rates', previous);
   }
   private _cues: readonly LyraAvCue[] = EMPTY_CUES;
+  /** The latest `cues` snapshot, taken at assignment even while a cue source is bound, so clearing
+   *  `cueSource` publishes exactly what was assigned rather than re-reading the caller's array. */
+  private legacyCues: readonly LyraAvCue[] = EMPTY_CUES;
   private cueIndex: AvCueIndex | undefined;
   private indexedCues: readonly LyraAvCue[] | undefined;
   private indexedCueDuration = -1;
@@ -494,10 +564,10 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property({ attribute: false })
   get cues(): readonly LyraAvCue[] { return this._cues; }
   set cues(value: readonly LyraAvCue[]) {
-    if (value === this.inputs.cues) return;
-    this.inputs.cues = value;
+    if (this.inputSources.isRebind('cues', value, this.legacyCues)) return;
     const previous = this._cues;
-    if (this._cueSource === null) this._cues = snapshotLyraAvCues(value);
+    this.legacyCues = snapshotLyraAvCues(value);
+    if (this._cueSource === null) this._cues = this.legacyCues;
     this.requestUpdate('cues', previous);
   }
   private _cueSource: LyraAvCueSource | null = null;
@@ -526,13 +596,24 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.requestUpdate('cueSourceState', null);
     },
     searchChanged: detail => this.emit('lr-search-change', detail),
-    reveal: (index, current) => this.revealSourceCue(index, this.cueSourceController.epoch, current),
+    reveal: (index, current) => {
+      // A search reveal supersedes any active-cue reveal still waiting on its page.
+      this.sourceRevealGeneration++;
+      return this.revealSourceCue(index, this.cueSourceController.epoch, current);
+    },
     activeChanged: (cueId, index) => {
       const epoch = this.cueSourceController.epoch;
+      const generation = ++this.sourceRevealGeneration;
       this.setActiveCue(cueId, index);
-      if (index >= 0 && this.cueSourceController.isCurrent(epoch)) void this.revealSourceCue(index, epoch);
+      // Pages load concurrently within one epoch, so only the newest active-cue reveal may scroll.
+      if (index >= 0 && this.cueSourceController.isCurrent(epoch)) {
+        void this.revealSourceCue(index, epoch, () => generation === this.sourceRevealGeneration);
+      }
     },
   });
+  /** Bumped by every active-cue or search reveal and by a source revoke; an active-cue reveal
+   *  scrolls only while it is still the newest. */
+  private sourceRevealGeneration = 0;
   private captureCueSource(): void {
     if (!this.cueSourceDirty) return;
     this.cueSourceDirty = false;
@@ -550,7 +631,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.cueSourceController.updateTime(this.currentTime);
     } else {
       this.searchLocale = '';
-      this._cues = snapshotLyraAvCues(this.inputs.cues ?? EMPTY_CUES);
+      this._cues = this.legacyCues;
       this.rebuildCueKeys();
       if (this.metadataLoaded) this.reconcileActiveCue();
     }
@@ -565,8 +646,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property({ attribute: false })
   get peaks(): readonly number[] { return this._peaks; }
   set peaks(value: readonly number[]) {
-    if (value === this.inputs.peaks) return;
-    this.inputs.peaks = value;
+    if (this.inputSources.isRebind('peaks', value, this._peaks)) return;
     const previous = this._peaks;
     const previousInvalid = this.peaksInvalid;
     try { this.peaksInvalid = Array.isArray(value) && sourceCount(waveformField(value, 'length')) > MAX_AV_PEAKS; }
@@ -605,6 +685,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.cueSourceDirty = true;
       this.cueSourceGeneration = (this.cueSourceGeneration ?? 0) + 1;
       if (this.cueSourceController) {
+        this.sourceRevealGeneration = (this.sourceRevealGeneration ?? 0) + 1;
         this.cueSourceController.revoke();
         if (this._cueSource !== null || (args[0] === 'cueSource' && args[1] !== null)) this.setActiveCue(null, -1);
       }
@@ -649,8 +730,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property({ attribute: false })
   get tracks(): readonly LyraAvTrack[] { return this._tracks; }
   set tracks(value: readonly LyraAvTrack[]) {
-    if (value === this.inputs.tracks) return;
-    this.inputs.tracks = value;
+    if (this.inputSources.isRebind('tracks', value, this._tracks)) return;
     const previous = this._tracks;
     this._tracks = snapshotLyraAvTracks(value);
     this.requestUpdate('tracks', previous);
@@ -713,6 +793,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   constructor() {
     super();
+    // The default lives in private storage; mark it changed so the first update reflects it.
+    this.requestUpdate('controlsSurface', undefined);
     new ThemeWatcher(this, () => {
       if (this.hasWaveform) this.drawWaveform();
     });
@@ -779,12 +861,13 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // A time-range jump still waiting for metadata belongs to the media it was requested on and
+    // must not seek the replacement once that loads. Cancelled before the anchor mixin runs, so an
+    // `anchor` assigned in this same update still starts against the new media.
+    if (this.hasUpdated && (changed.has('src') || changed.has('kind') || changed.has('mimeType'))) this.cancelPendingAnchor();
     super.willUpdate(changed);
     this.captureWaveform();
     this.captureCueSource();
-    if (changed.has('controlsSurface')) {
-      this.controlsSurface = CONTROLS_SURFACE.normalizeReflected(this, 'controls-surface', this.controlsSurface);
-    }
     // A host aria-label names the aggregate player, so give it a real default semantic owner.
     // An explicit author `role` attribute still overrides ElementInternals semantics.
     this.semanticInternals.role = hostAriaLabel(this) !== null ? 'region' : null;
@@ -1179,8 +1262,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (anchor.kind !== 'time-range' || !this.metadataLoaded) return false;
-    this.seek(anchor.start);
+    const range = projectTimeRange(anchor);
+    if (!range || !this.metadataLoaded) return false;
+    this.seek(range.start);
     return true;
   }
 
@@ -1561,20 +1645,19 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   private renderMarkers(): TemplateResult | typeof nothing {
     if (!this.duration) return nothing;
-    const ranged = this.highlights.filter(
-      (h): h is LyraHighlight & { anchor: { kind: 'time-range'; start: number; end?: number } } => h.anchor.kind === 'time-range',
-    );
-    if (!ranged.length) return nothing;
-    return html`${ranged.map((h) => {
-      const startSeconds = finiteRange(h.anchor.start, 0, 0, this.duration);
+    // At most the shared candidate ceiling, active entry first, of the bounded highlight snapshot.
+    const markers: TemplateResult[] = [];
+    for (const h of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
+      const range = highlightTimeRange(h);
+      if (!range) continue;
+      const startSeconds = finiteRange(range.start, 0, 0, this.duration);
       const endSeconds =
-        h.anchor.end == null
+        range.end === undefined
           ? startSeconds
-          : finiteRange(h.anchor.end, startSeconds, startSeconds, this.duration);
+          : finiteRange(range.end, startSeconds, startSeconds, this.duration);
       const start = (startSeconds / this.duration) * 100;
       const end = (endSeconds / this.duration) * 100;
-      return html`<!-- hit-area-exempt: the range sets the painted width; the button pseudo-element supplies the timeline-clamped pointer target. -->
-      <button
+      markers.push(html`<!-- hit-area-exempt: the range sets the painted width; the button pseudo-element supplies the timeline-clamped pointer target. --><button
         part="timeline-marker"
         type="button"
         data-tone=${h.tone ?? 'accent'}
@@ -1583,10 +1666,11 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         aria-label=${labelWithVisibleText(normalizeLabel(h.label) ?? this.localize('viewerHighlightLabel'), this.markerRangeText(startSeconds, endSeconds))}
         @click=${(event: MouseEvent) => {
           event.stopPropagation();
-          this.onHighlightActivate(h.id, h.anchor.start);
+          this.onHighlightActivate(h.id, range.start);
         }}
-      ></button>`;
-    })}`;
+      ></button>`);
+    }
+    return markers.length ? html`${markers}` : nothing;
   }
 
   private renderPlayhead(): TemplateResult | typeof nothing {
@@ -1674,7 +1758,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private renderCue = (cue: unknown, index: number): TemplateResult => {
     const sourceMode = this._cueSource !== null;
     const slot = sourceMode ? cue as SourceWindowSlot<LyraAvCue> : undefined;
-    if (slot && slot.state !== 'ready') return html`<div part="cue cue-unavailable" aria-disabled="true">${slot.state === 'loading'
+    if (slot && (slot.state !== 'ready' || isUnavailableSourceCue(slot.value))) return html`<div part="cue cue-unavailable" aria-disabled="true">${slot.state === 'loading'
       ? this.localize('loading') : this.localize('avPlayerTranscriptUnavailable')}</div>`;
     const c = slot?.state === 'ready' ? slot.value : cue as LyraAvCue;
     const epoch = this.cueSourceController.epoch;
@@ -1693,11 +1777,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       ?data-match=${isMatch}
       ?data-active-match=${isActiveMatch}
       @click=${() => { if (sourceMode ? this.cueSourceController.isCurrent(epoch) : this._cueSource === null) this.seek(start); }}
-    >
-      <span part="cue-time">${formatMediaTime(start, this.effectiveLocale)}</span>
-      ${c.speaker ? html`<span part="cue-speaker" dir="auto">${c.speaker}</span>` : nothing}
-      <span part="cue-text" dir="auto">${c.text}</span>
-    </button>`;
+    ><span part="cue-time">${formatMediaTime(start, this.effectiveLocale)}</span>${c.speaker
+      ? html`<span part="cue-speaker" dir="auto">${c.speaker}</span>` : nothing}<span part="cue-text" dir="auto">${c.text}</span></button
+    >`;
   };
 
   private transcriptRenderItem = this.renderCue;
@@ -1727,22 +1809,21 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     const safePoster = this.poster ? safeMediaSrc(this.poster) : null;
     const kind = this.detectedKind();
     const baseOwnsAggregate = explicitHostLabel === null && Boolean(normalizeLabel(this.name) || (!safeSrc && authoredSrc));
+    // Every block boundary binds flush: an inherited preserving white-space would otherwise render
+    // template indentation as blank lines between the player's rows.
     if (!safeSrc && authoredSrc) {
       return html`<div
         part="base"
         role=${baseOwnsAggregate ? 'region' : nothing}
         aria-label=${baseOwnsAggregate ? aggregateLabel : nothing}
-      >
-        <div part="error">${this.localize('avPlayerFailedToLoad')}</div>
-        ${this.renderAnchorLiveRegion()}
-      </div>`;
+      ><div part="error">${this.localize('avPlayerFailedToLoad')}</div>${this.renderAnchorLiveRegion()}</div
+      >`;
     }
     return html`<div
       part="base"
       role=${baseOwnsAggregate ? 'region' : nothing}
       aria-label=${baseOwnsAggregate ? aggregateLabel : nothing}
-    >
-      ${kind === 'audio'
+    >${kind === 'audio'
         ? keyed(`${kind}:${safeSrc ?? ''}`, html`<audio
             part="media"
             ?controls=${!this.nativeControlsWithdrawn}
@@ -1769,27 +1850,20 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             @blur=${this.onMediaBlur}
             ${ref(this.mediaRef)}
             >${this.renderTracks()}</video
-          >`)}
-      ${this.sourceError || this.playbackError
+          >`)}${this.sourceError || this.playbackError
         ? html`<div part="error">${this.localize('avPlayerFailedToLoad')}</div>`
-        : nothing}
-      ${this.waveformUnavailable ? html`<div part="error">${this.localize('avPlayerWaveformUnavailable')}</div>` : nothing}
-      <div part="toolbar">
-        <span class="rate-select-wrapper">
-          <select
+        : nothing}${this.waveformUnavailable ? html`<div part="error">${this.localize('avPlayerWaveformUnavailable')}</div>` : nothing}<div
+        part="toolbar"
+      ><span class="rate-select-wrapper"><select
             part="rate-select"
             aria-label=${this.localize('avPlayerPlaybackRate')}
             @change=${(e: Event) => (this.playbackRate = Number((e.target as HTMLSelectElement).value))}
-          >
-            ${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} .selected=${booleanProperty(rate === this.playbackRate)}
+          >${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} .selected=${booleanProperty(rate === this.playbackRate)}
                 >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option
-              >`)}
-          </select>
-          <span class="rate-select-chevron" aria-hidden="true">${chevronIcon()}</span>
-        </span>
-      </div>
-      <div class="timeline-positioner">
-        <div
+              >`)}</select
+          ><span class="rate-select-chevron" aria-hidden="true">${chevronIcon()}</span></span
+        ></div
+      ><div class="timeline-positioner"><div
           part="timeline"
           role="slider"
           tabindex=${this.duration > 0 ? '0' : '-1'}
@@ -1801,18 +1875,13 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
           aria-label=${this.localize('avPlayerTimeline')}
           @click=${this.onTimelineClick}
           @keydown=${this.onTimelineKeyDown}
-        >
-          ${this.hasWaveform ? html`<canvas ${ref(this.canvasRef)}></canvas>` : nothing}
-        </div>
-        <div class="timeline-markers">${this.renderPlayhead()}${this.renderMarkers()}</div>
-      </div>
-      ${this._cueSource !== null && this.cueSourceController.unavailable
-        ? html`<div part="error">${this.localize('avPlayerTranscriptUnavailable')}</div>` : nothing}
-      ${this._cueSource !== null && this.cueSourceController.searchUnavailable
+        >${this.hasWaveform ? html`<canvas ${ref(this.canvasRef)}></canvas>` : nothing}</div
+        ><div class="timeline-markers">${this.renderPlayhead()}${this.renderMarkers()}</div></div
+      >${this._cueSource !== null && this.cueSourceController.unavailable
+        ? html`<div part="error">${this.localize('avPlayerTranscriptUnavailable')}</div>` : nothing}${this._cueSource !== null && this.cueSourceController.searchUnavailable
         ? html`<div part="error">${this.localize('sourceSearchUnavailable')}</div>`
         : this._cueSource !== null && this.cueSourceController.searchLoading
-          ? html`<div class="search-status">${this.localize('loading')}</div>` : nothing}
-      ${(this._cueSource !== null ? this.cueSourceController.count : this.cues.length)
+          ? html`<div class="search-status">${this.localize('loading')}</div>` : nothing}${(this._cueSource !== null ? this.cueSourceController.count : this.cues.length)
         ? html`<lr-virtual-list
             part="transcript"
             exportparts="cue:cue, cue-unavailable:cue-unavailable, cue-current:cue-current, cue-match:cue-match, cue-active-match:cue-active-match, cue-time:cue-time, cue-speaker:cue-speaker, cue-text:cue-text"
@@ -1828,9 +1897,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
               ? this.cueKey(this.cues[this.activeCueIndex], this.activeCueIndex)
               : ''}
           ></lr-virtual-list>`
-        : nothing}
-      ${this.renderAnchorLiveRegion()}
-    </div>`;
+        : nothing}${this.renderAnchorLiveRegion()}</div
+    >`;
   }
 }
 

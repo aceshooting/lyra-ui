@@ -32,6 +32,8 @@ interface OwnedImageUpdate {
   restore: boolean;
   cancelled: boolean;
   restoring: boolean;
+  /** The native transaction installed the declarative images; there is nothing left to restore. */
+  committed: boolean;
 }
 
 type MissingImageEvent = { readonly id?: unknown };
@@ -104,7 +106,7 @@ export class MapImageProvider {
     budget(usage: ImageUsage): boolean;
     detach(): void;
     beforeNativeMutation(): void;
-    settleNative(restore: boolean): void;
+    settleNative(restore: boolean, committed?: boolean): void;
     commit(): void;
     rollback(): boolean;
   } {
@@ -115,7 +117,7 @@ export class MapImageProvider {
     if (attempt !== this.updateAttempt || this.ownedUpdate?.native || this.ownedUpdate?.busy || this.ownedUpdate?.restoring) aborted();
     const map = this.map, context = this.context, epoch = this.epoch;
     const update: OwnedImageUpdate = { ids: new Set(ids), detached: new Set(), busy: false,
-      native: false, restore: true, cancelled: false, restoring: false };
+      native: false, restore: true, cancelled: false, restoring: false, committed: false };
     this.ownedUpdate = update;
     for (const id of update.ids) { this.tokens.delete(id); this.pending.delete(id); }
     const owned = (): boolean => this.ownedUpdate === update && this.map === map && this.context === context && this.epoch === epoch;
@@ -125,6 +127,7 @@ export class MapImageProvider {
     const rollback = (): boolean => {
       if (!owned()) return true;
       update.cancelled = true;
+      if (update.committed) { finish(); return true; }
       if (update.busy || update.native || update.restoring) return false;
       if (!current()) { finish(); return true; }
       if (!update.restore) { finish(); return false; }
@@ -161,10 +164,19 @@ export class MapImageProvider {
         }
       },
       beforeNativeMutation: () => { check(); update.native = true; },
-      settleNative: restore => {
+      settleNative: (restore, committed = false) => {
         if (!owned()) return;
         if (update.native) update.restore = restore;
         update.native = false;
+        if (!committed) return;
+        // The engine now holds the declarative images: the displaced provider copies are released
+        // here, synchronously, so a cancellation before the owner resumes cannot strand them.
+        update.committed = true; update.detached.clear();
+        for (const id of update.ids) {
+          const image = this.prepared.get(id);
+          this.prepared.delete(id); this.installed.delete(id);
+          try { image?.dispose(); } catch { /* A failing release cannot undo the native commit. */ }
+        }
       },
       commit: () => {
         check();

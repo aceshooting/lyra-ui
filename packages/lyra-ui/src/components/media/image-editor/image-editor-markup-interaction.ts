@@ -4,7 +4,7 @@ import { capturePointer, releasePointer, togglePointerGesture } from '../../../i
 import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { historyShortcut } from '../../../internal/history-shortcut.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
 import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
@@ -233,7 +233,8 @@ export class EditorMarkupInteraction {
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (this.pointer) return;
+      // A held key starts or finishes one shape per press, never a run of dots or toggles.
+      if (this.pointer || isRepeatedActivationKey(event)) return;
       const point = this.markerSource();
       if (!this.keyboardStart) {
         this.keyboardStart = point;

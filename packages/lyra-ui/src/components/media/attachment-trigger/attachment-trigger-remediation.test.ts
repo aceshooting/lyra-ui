@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-attachment-trigger.js';
 import type { LyraAttachmentFilesDetail, LyraAttachmentTrigger } from '../../lr-attachment-trigger.js';
 
@@ -138,4 +139,27 @@ it('normalizes unsupported appearance and size values across attributes and prop
   expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
   expect(el.getAttribute('appearance')).to.not.equal('weird');
   expect(el.getAttribute('size')).to.not.equal('tiny');
+});
+
+it('keeps the capability menu closed while disabled, even through the composed dropdown', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger disabled .capabilities=${['files', 'camera']}></lr-attachment-trigger>`);
+  const dropdown = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; disabled: boolean; show(): Promise<void> }>('[part="menu"]')!;
+  expect(dropdown.disabled).to.equal(true);
+  await dropdown.show();
+  expect(dropdown.open).to.equal(false);
+  el.disabled = false;
+  await el.updateComplete;
+  expect(dropdown.disabled).to.equal(false);
+});
+
+it('renders no template whitespace under white-space: pre in single and menu modes', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-attachment-trigger
+    ></lr-attachment-trigger><lr-attachment-trigger .capabilities=${['files', 'camera']}></lr-attachment-trigger></div>`);
+  const owned = new Set<Node>();
+  for (const el of wrapper.querySelectorAll('lr-attachment-trigger')) {
+    await el.updateComplete;
+    owned.add(el.shadowRoot!);
+  }
+  // Only this component's own template text; composed children own their shadow templates.
+  expect(renderedTemplateWhitespace(wrapper, { allow: (text) => !owned.has(text.getRootNode()) })).to.deep.equal([]);
 });

@@ -176,7 +176,20 @@ export interface MapDrawingMeasurement {
   readonly area?: number;
   readonly centroid?: LyraMapDrawingPoint;
 }
+const measuredDrawings = new WeakMap<readonly LyraMapDrawingPoint[], { readonly mode: MapDrawingMode; readonly result: MapDrawingMeasurement }>();
+
+/** Measures a drawing. A frozen vertex list (every drawing snapshot's) is measured once per mode:
+ *  camera frames and renders that relabel the same vertices reuse the O(V²) ring check. */
 export function measureDrawing(mode: MapDrawingMode, points: readonly LyraMapDrawingPoint[]): MapDrawingMeasurement {
+  const frozen = Object.isFrozen(points) && points.every(point => Object.isFrozen(point));
+  const cached = frozen ? measuredDrawings.get(points) : undefined;
+  if (cached?.mode === mode) return cached.result;
+  const result = measureDrawingNow(mode, points);
+  if (frozen) measuredDrawings.set(points, { mode, result });
+  return result;
+}
+
+function measureDrawingNow(mode: MapDrawingMode, points: readonly LyraMapDrawingPoint[]): MapDrawingMeasurement {
   const vectors = points.map(vector);
   const segments = vectors.slice(1).map((point, index) => angle(vectors[index]!, point) * RADIUS);
   const length = segments.reduce((total, value) => total + value, 0);

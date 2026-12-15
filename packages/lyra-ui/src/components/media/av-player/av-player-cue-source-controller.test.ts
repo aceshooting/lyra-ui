@@ -1,6 +1,6 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { AvCueSourceController } from './av-player-cue-source-controller.js';
+import { AvCueSourceController, isUnavailableSourceCue } from './av-player-cue-source-controller.js';
 import type { LyraAvCueSource } from './av-cue-source.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
 
@@ -122,7 +122,8 @@ it('reports an unavailable match when the provider cannot supply its advertised 
     expect(await test.control.search('Matching', 'en')).to.equal(0);
     expect(reads).to.equal(1);
     expect(reveals).to.deep.equal([]);
-    expect(test.control.unavailable).to.equal(true);
+    // One unavailable row is a row state, not a whole-transcript failure.
+    expect(test.control.unavailable).to.equal(false);
     expect(test.control.searchUnavailable).to.equal(true);
     expect(test.control.searchLoading).to.equal(false);
     expect(test.control.selected).to.equal(undefined);
@@ -264,4 +265,37 @@ it('keeps a replacement transcript search available when the previous provider r
     expect(test.control.searchUnavailable).to.equal(false);
     expect(queries).to.deep.equal(['Matching']);
   } finally { test.dispose(); }
+});
+
+describe('per-row cue availability', () => {
+  const cueAt = (index: number) => ({ cueId: `cue-${index}`, start: index, end: index + 1, text: `Cue ${index}` });
+
+  it('keeps the rest of a page when one getCue reply is null', async () => {
+    const test = setup(async () => true);
+    try {
+      test.control.bind(source({ count: 3, getCue: index => index === 1 ? null : cueAt(index) }), () => true);
+      expect(await test.control.window.ensure(0)).to.equal(true);
+      const slots = [0, 1, 2].map(index => test.control.window.source.itemAt(index));
+      expect(slots.map(slot => slot.state)).to.deep.equal(['ready', 'ready', 'ready']);
+      const values = slots.map(slot => slot.state === 'ready' ? slot.value : undefined);
+      expect(values.map(value => value !== undefined && isUnavailableSourceCue(value))).to.deep.equal([false, true, false]);
+      expect(values[2] && !isUnavailableSourceCue(values[2]) ? values[2].cueId : '').to.equal('cue-2');
+      expect(test.control.unavailable).to.equal(false);
+      expect(test.control.window.source.indexOfKey!('cue-2')).to.equal(2);
+    } finally { test.dispose(); }
+  });
+
+  it('clears a failed-page banner after a later healthy page read', async () => {
+    const test = setup(async () => true);
+    try {
+      test.control.bind(source({ count: 40, getCue: index => {
+        if (index < 32) throw new Error('page unavailable');
+        return cueAt(index);
+      } }), () => true);
+      expect(await test.control.window.ensure(0)).to.equal(false);
+      expect(test.control.unavailable).to.equal(true);
+      expect(await test.control.window.ensure(32)).to.equal(true);
+      expect(test.control.unavailable).to.equal(false);
+    } finally { test.dispose(); }
+  });
 });

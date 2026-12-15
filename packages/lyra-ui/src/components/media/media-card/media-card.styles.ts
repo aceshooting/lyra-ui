@@ -185,6 +185,16 @@ export const styles = css`
   /* Forced colors drop the translucent scrim, which is the button's only edge and its only hover
      and pressed paint, so the system palette supplies both. */
   @media (forced-colors: active) {
+    /* Hover keeps the brand edge, which forced colours map to a system colour, but the pressed edge
+       is a colour mix that forced colours flatten to the resting edge, so press restates it. */
+    :host(:not([frame="plain"])) button[part="base"]:not(:disabled):active,
+    :host(:not([frame="plain"])) a[part="base"]:not([aria-disabled="true"]):active {
+      border-color: Highlight;
+    }
+    :host([frame="plain"]) button[part="base"]:where(:not(:disabled):not(:focus-visible)):active,
+    :host([frame="plain"]) a[part="base"]:where(:not([aria-disabled="true"]):not(:focus-visible)):active {
+      outline-color: Highlight;
+    }
     [part="open-button"] {
       border: var(--lr-border-width-thin) solid ButtonText;
     }

@@ -106,10 +106,11 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   set position(value: number) {
     const old = this._position;
     this._position = finiteRange(value, 50, 0, 100);
-    // A write that normalizes to the current value schedules no update, so Lit would never reflect
-    // over an invalid or out-of-range attribute; repair it here instead.
+    // Lit skips reflection while it applies an attribute, and a write that normalizes to the current
+    // value schedules no update at all, so an invalid, blank or out-of-range attribute would stay in
+    // the DOM either way; repair any present attribute that disagrees with the normalized value.
     const reflected = String(this._position);
-    if (old === this._position && this.hasAttribute('position') && this.getAttribute('position') !== reflected) {
+    if (this.hasAttribute('position') && this.getAttribute('position') !== reflected) {
       this.setAttribute('position', reflected);
     }
     this.requestUpdate('position', old);

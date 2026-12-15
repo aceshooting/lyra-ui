@@ -31,6 +31,14 @@ describe('map export attribution collection', () => {
     const result = await collectMapExportAttribution(peer('<a href="https://example.com">Provider &amp; contributors</a>'), context({ customAttribution: '<b>Custom</b>', loadSanitizer: async () => { loads++; return { sanitize: value => value }; } }));
     expect(result).to.equal('Provider & contributors | Resolved TileJSON | Custom'); expect(loads).to.equal(1);
   });
+  it('sanitizes every credit before declared-order deduplication', async () => {
+    const seen: string[] = [];
+    const loadSanitizer = async () => ({ sanitize: (value: string) => { seen.push(value); return ''; } });
+    await failure(collectMapExportAttribution(peer('<b>Custom</b>'), context({ customAttribution: 'Custom', attributionOrder: 'declared', loadSanitizer })), 'attribution-failed');
+    expect(seen).to.deep.equal(['<b>Custom</b>']);
+    const result = await collectMapExportAttribution(peer('<b>Custom</b>'), context({ customAttribution: ['Custom'], attributionOrder: 'declared', loadSanitizer: async () => ({ sanitize: (value: string) => value }) }));
+    expect(result).to.equal('Custom | Resolved TileJSON');
+  });
   it('fails closed for missing, throwing and invalid sanitizers', async () => {
     for (const loadSanitizer of [async () => null, async () => { throw new Error('native diagnostic sentinel'); }, async () => ({ sanitize: () => { throw new Error('native diagnostic sentinel'); } }), async () => ({ sanitize: () => ({}) })]) {
       await failure(collectMapExportAttribution(peer('<b>Credit</b>'), context({ loadSanitizer })), 'attribution-failed');

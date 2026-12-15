@@ -288,3 +288,19 @@ describe('MapDrawing spherical area boundaries', () => {
     expect(measureDrawing('polygon', [[0, 0], [90, 0], [0, 90]]).area).to.be.closeTo(Math.PI * RADIUS * RADIUS / 2, 0.1);
   });
 });
+
+describe('measureDrawing reuse', () => {
+  it('measures a snapshot vertex list once per mode and never caches mutable input', () => {
+    const vertices = draw('polygon', [[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01]]).snapshot().vertices;
+    expect(Object.isFrozen(vertices)).to.equal(true);
+    const first = measureDrawing('polygon', vertices);
+    expect(measureDrawing('polygon', vertices) === first, 'a camera frame reuses the measurement').to.equal(true);
+    expect(measureDrawing('line', vertices) === first, 'another mode is measured afresh').to.equal(false);
+    expect(measureDrawing('line', vertices).area).to.equal(undefined);
+    const mutable: LyraMapDrawingPoint[] = [[0, 0], [0.01, 0]];
+    const before = measureDrawing('line', mutable);
+    mutable.push([0.02, 0]);
+    expect(measureDrawing('line', mutable).segments.length).to.equal(2);
+    expect(before.segments.length).to.equal(1);
+  });
+});

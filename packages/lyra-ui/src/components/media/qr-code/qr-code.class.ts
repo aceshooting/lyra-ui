@@ -51,6 +51,24 @@ const FALLBACK_FILL = '#000000';
 const FALLBACK_BACKGROUND = 'transparent';
 const INVALID_COLOR_WARNING_KEY = 'lyra-qr-code-invalid-color';
 const INVALID_COLOR_WARNING = '<lr-qr-code> received an invalid color and used its fallback color.';
+/**
+ * The largest input any QR symbol can hold: version 40 stores at most 7,089 numeric characters,
+ * and every other mode holds fewer. Longer input can never encode, so it fails before the peer's
+ * segmentation work runs.
+ */
+const MAX_QR_VALUE_LENGTH = 7_089;
+
+/** Normalizes caller text: strings pass through, finite numbers stringify, anything else is empty. */
+function textInput(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+/** A trimmed color string, or empty for a nullish or non-string property write. */
+function colorInput(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
 
 export type LyraQrCodeErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 
@@ -192,13 +210,39 @@ export class LyraQrCode extends LyraElement {
     return loadQrCodeCached().then((api) => api !== null);
   }
 
-  /** The data to encode. Empty renders `[part="empty"]` -- no encode is attempted. */
-  @property() value = '';
+  private _value = '';
+
+  /** The data to encode. Empty renders `[part="empty"]` -- no encode is attempted. A finite number
+   *  is stringified; `null`, a removed attribute, or any other non-string reads back as `''`.
+   *  Input longer than 7,089 characters (the most any QR symbol can hold) renders the
+   *  generation-failed error without being handed to the peer. */
+  @property()
+  get value(): string {
+    return this._value;
+  }
+
+  set value(value: string) {
+    const oldValue = this._value;
+    this._value = textInput(value);
+    this.requestUpdate('value', oldValue);
+  }
+
+  private _label = '';
 
   /** Accessible-name fallback when the host has no `aria-label`; otherwise falls back to `value`
    *  -- see the class doc
-   *  comment for the full precedence order. Caller-supplied data, not routed through `localize()`. */
-  @property() label = '';
+   *  comment for the full precedence order. Caller-supplied data, not routed through `localize()`.
+   *  `null`, a removed attribute, or any other non-string reads back as `''`. */
+  @property()
+  get label(): string {
+    return this._label;
+  }
+
+  set label(value: string) {
+    const oldValue = this._label;
+    this._label = typeof value === 'string' ? value : '';
+    this.requestUpdate('label', oldValue);
+  }
 
   /** Upstream-compatible foreground-module color. A non-empty value takes precedence over host
    * `color` and `--lr-qr-code-fill`. */
@@ -330,7 +374,7 @@ export class LyraQrCode extends LyraElement {
       this.hasUpdated &&
       this.value &&
       (this.loadState.kind === 'loading' ||
-        (safeMediaSrc(this.image) && this.loadState.kind === 'ready' && !this.loadState.image))
+        (this.imageSource() && this.loadState.kind === 'ready' && !this.loadState.image))
     ) this.generate();
   }
 
@@ -410,7 +454,7 @@ export class LyraQrCode extends LyraElement {
     // Encoding and canvas paint are intentionally client-only, but a non-empty declarative value
     // is already enough information to distinguish pending work from genuine empty data. Seed the
     // honest state before the server render and before the browser's first render alike.
-    if (!this.value || (changed.has('image') && this.embeddedImage?.src !== safeMediaSrc(this.image))) {
+    if (!this.value || (changed.has('image') && this.embeddedImage?.src !== this.imageSource())) {
       this.clearEmbeddedImage();
     }
     if (changed.has('value') || changed.has('errorCorrection') || changed.has('image')) {
@@ -444,12 +488,13 @@ export class LyraQrCode extends LyraElement {
         this.announcements.announceAssertive(this.localize('qrCodeMissingLibrary'));
         return;
       }
-      const imageSource = safeMediaSrc(this.image);
+      if (this.value.length > MAX_QR_VALUE_LENGTH) throw new RangeError('QR value exceeds symbol capacity.');
+      const imageSource = this.imageSource();
       const result = api.create(this.value, {
         errorCorrectionLevel: imageSource ? 'H' : this.errorCorrection,
       });
       const modules = normalizeQrModules(result);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || !this.isConnected) return;
       this.transitionTo({ kind: 'ready', modules });
       if (imageSource) {
         const image = await this.loadEmbeddedImage(imageSource);
@@ -461,6 +506,13 @@ export class LyraQrCode extends LyraElement {
       this.transitionTo({ kind: 'error', key: 'qrCodeGenerationFailed' });
       this.announcements.announceAssertive(this.localize('qrCodeGenerationFailed'));
     }
+  }
+
+  /** The embedded-image URL validated against this element's own document, so relative URLs and
+   *  the same-origin custom-scheme rule follow an adopted owner rather than the module realm. */
+  private imageSource(): string | null {
+    const view = this.ownerDocument?.defaultView;
+    return view ? safeMediaSrc(this.image, view.URL, view.location) : safeMediaSrc(this.image);
   }
 
   private clearEmbeddedImage(): void {
@@ -536,16 +588,16 @@ export class LyraQrCode extends LyraElement {
 
   /** The host's computed style, read only when an explicit `fill` or `background` is missing. */
   private hostPaintStyle(): CSSStyleDeclaration | undefined {
-    return this.fill.trim() && this.background.trim() ? undefined : this.ownerDocument.defaultView?.getComputedStyle(this);
+    return colorInput(this.fill) && colorInput(this.background) ? undefined : this.ownerDocument.defaultView?.getComputedStyle(this);
   }
 
   private fillColor(computed = this.hostPaintStyle()): string {
-    return this.resolveColor(this.fill.trim() || computed?.color?.trim() || FALLBACK_FILL, FALLBACK_FILL);
+    return this.resolveColor(colorInput(this.fill) || computed?.color?.trim() || FALLBACK_FILL, FALLBACK_FILL);
   }
 
   private backgroundColor(computed = this.hostPaintStyle()): string {
     return this.resolveColor(
-      this.background.trim() || computed?.backgroundColor?.trim() || FALLBACK_BACKGROUND,
+      colorInput(this.background) || computed?.backgroundColor?.trim() || FALLBACK_BACKGROUND,
       FALLBACK_BACKGROUND,
     );
   }
@@ -632,8 +684,9 @@ export class LyraQrCode extends LyraElement {
     );
     const contentSize = boxSize - padding * 2;
     const boxStart = (size - boxSize) / 2;
-    if (this.imageBackground?.trim()) {
-      ctx.fillStyle = resolveCanvasColor(this, this.imageBackground.trim(), background);
+    const imageBackground = colorInput(this.imageBackground);
+    if (imageBackground) {
+      ctx.fillStyle = resolveCanvasColor(this, imageBackground, background);
       ctx.fillRect(boxStart, boxStart, boxSize, boxSize);
     }
     if (contentSize <= 0) return;

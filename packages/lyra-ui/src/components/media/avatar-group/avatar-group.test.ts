@@ -2,7 +2,8 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { LitElement, html as litHtml } from 'lit';
 import '../../lr-avatar-group.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-avatar.js';
 import type { LyraAvatarGroup } from '../../lr-avatar-group.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -1172,4 +1173,87 @@ it('ignores a whitespace-only label and restores the empty default when it is re
   await el.updateComplete;
   expect(el.label).to.equal('');
   expect(base.hasAttribute('aria-label')).to.equal(false);
+});
+
+describe('synchronous presentation normalization', () => {
+  const groupWithAvatar = async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-avatar-group><lr-avatar initials="AB"></lr-avatar></lr-avatar-group></div>`);
+    const group = wrapper.querySelector('lr-avatar-group') as LyraAvatarGroup;
+    const avatar = group.querySelector('lr-avatar')!;
+    await group.updateComplete;
+    await avatar.updateComplete;
+    return { wrapper, group, avatar };
+  };
+
+  it('normalizes invalid writes before a synchronous reconcile can hand them to an avatar', async () => {
+    const { wrapper, group, avatar } = await groupWithAvatar();
+    const written: Array<string | null> = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) written.push(`${record.attributeName}=${avatar.getAttribute(record.attributeName!)}`);
+    });
+    observer.observe(avatar, { attributes: true, attributeFilter: ['size', 'shape', 'variant'], attributeOldValue: true });
+    group.size = 'bogus' as never;
+    group.shape = null as never;
+    group.variant = 'rainbow' as never;
+    // A same-task move reconciles the avatars synchronously from connectedCallback().
+    wrapper.append(group);
+    expect([avatar.getAttribute('size'), avatar.getAttribute('shape'), avatar.getAttribute('variant')])
+      .to.deep.equal(['m', 'circle', 'neutral']);
+    await group.updateComplete;
+    await avatar.updateComplete;
+    observer.disconnect();
+    // Re-asserting a valid default is harmless; an unsupported value must never reach a child.
+    expect(written.filter((entry) => !['size=m', 'shape=circle', 'variant=neutral'].includes(entry!))).to.deep.equal([]);
+    expect([group.size, group.shape, group.variant]).to.deep.equal(['m', 'circle', 'neutral']);
+  });
+
+  it('keeps group-owned defaults restorable after an invalid write and a same-task move', async () => {
+    const { wrapper, group, avatar } = await groupWithAvatar();
+    group.size = 'bogus' as never;
+    wrapper.append(group);
+    await group.updateComplete;
+    await avatar.updateComplete;
+    await group.updateComplete;
+    group.remove();
+    expect(avatar.hasAttribute('size')).to.equal(false);
+  });
+
+  it('repairs an invalid or removed presentation attribute on the host', async () => {
+    const { group } = await groupWithAvatar();
+    group.setAttribute('size', 'bogus');
+    group.setAttribute('variant', 'rainbow');
+    await group.updateComplete;
+    expect([group.size, group.getAttribute('size'), group.variant, group.getAttribute('variant')])
+      .to.deep.equal(['m', 'm', 'neutral', 'neutral']);
+    group.setAttribute('shape', 'square');
+    group.removeAttribute('shape');
+    await group.updateComplete;
+    expect(group.shape).to.equal('circle');
+  });
+});
+
+it('paints a distinct pressed cue on the overflow badge under forced colors', async function () {
+  this.timeout(30000);
+  const el = (await fixture(html`
+    <lr-avatar-group max="1"><lr-avatar initials="AB"></lr-avatar><lr-avatar initials="CD"></lr-avatar></lr-avatar-group>
+  `)) as LyraAvatarGroup;
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const badge = el.shadowRoot!.querySelector('[part="overflow-badge"]') as HTMLElement;
+    const visual = el.shadowRoot!.querySelector('[part="overflow-badge-visual"]') as HTMLElement;
+    await hoverUntilMatched(badge, 'the pointer reaches the overflow badge');
+    await waitUntil(() => getComputedStyle(visual).borderTopColor !== '', 'hover paint settles');
+    const hoverBackground = getComputedStyle(visual).backgroundColor;
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => badge.matches(':active'), 'the badge is pressed', { timeout: 8000 });
+    await waitUntil(
+      () => getComputedStyle(visual).backgroundColor !== hoverBackground,
+      'the pressed badge repaints with a system highlight',
+      { timeout: 4000 },
+    );
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

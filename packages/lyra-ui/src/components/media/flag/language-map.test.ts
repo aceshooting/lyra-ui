@@ -298,3 +298,10 @@ it('supports representative flags for Luxembourgish and Filipino', () => {
   expect(languageToCountry('fil')).to.equal('ph');
   expect(languageToCountry('lb-BE')).to.equal('be');
 });
+
+describe('alpha3ToAlpha2 hostile input', () => {
+  it('returns undefined for a non-string value that stringifies to a code', () => {
+    expect(alpha3ToAlpha2(['fra'] as never)).to.equal(undefined);
+    expect(alpha3ToAlpha2({ toString: () => 'deu' } as never)).to.equal(undefined);
+  });
+});

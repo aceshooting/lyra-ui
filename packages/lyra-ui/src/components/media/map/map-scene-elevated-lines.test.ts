@@ -219,3 +219,70 @@ for (const failure of ['vertex shader', 'fragment shader', 'shader compile', 'pr
     } finally { layer.dispose(); env.close(); }
   });
 }
+
+describe('elevated scene line chunking, caching and clipping', () => {
+  const mercatorY = (latitude: number): number => (1 - Math.asinh(Math.tan(latitude * Math.PI / 180)) / Math.PI) / 2;
+  function tiledEnvironment(zoom: number) {
+    const env = environment();
+    const origins: string[] = [];
+    const frameFor = (position: { readonly lngLat: readonly [number, number] }) => {
+      const size = 2 ** zoom, [lng, lat] = position.lngLat;
+      const tile = { z: zoom, x: Math.floor((lng + 180) / 360 * size), y: Math.floor(mercatorY(lat) * size), wrap: 0 };
+      return { key: `${tile.z}/${tile.x}/${tile.y}`, tile };
+    };
+    const context = { ...env.context, geographic: { ...env.context.geographic, frameFor } };
+    const frame = (revision: number): LyraMapCustomLayerFrame => {
+      const base = env.frame(revision);
+      return { ...base, geographic: { ...base.geographic, shader: (origin: { key: string }) => { origins.push(origin.key); return shader; } } };
+    };
+    return { env, context, frame, origins };
+  }
+
+  it('keeps every encoded vertex within three tiles of its draw origin for a line spanning many tiles', () => {
+    const { env, context, frame, origins } = tiledEnvironment(7);
+    // London to Rome spans more than four tiles of latitude at zoom 7.
+    const layer = createElevatedSceneLineLayer('paths', [{ id: 'long', coordinates: [[-0.13, 51.5, 1000], [12.5, 41.9, 1000]],
+      terrain: [0, 0], rgba: [1, 0, 0, 1], width: 2 }]).create(context);
+    try {
+      layer.render(frame(1));
+      const data = env.uploads[0]!;
+      const outOfRange: number[] = [];
+      for (let offset = 0; offset < data.length; offset += 13) {
+        for (const index of [0, 1, 3, 4]) if (Math.abs(data[offset + index]!) > 24576) outOfRange.push(offset + index);
+      }
+      expect(outOfRange).to.deep.equal([]);
+      expect(new Set(origins).size, 'several draw origins').to.be.greaterThan(1);
+      expect(env.draws).to.equal(origins.length);
+    } finally { layer.dispose(); env.close(); }
+  });
+
+  it('reuses uploaded vertices across view revisions while tiles and terrain heights are unchanged', () => {
+    const env = environment();
+    const layer = createElevatedSceneLineLayer('paths', [line('terrain')]).create(env.context);
+    try {
+      env.terrain('resolved', 40);
+      layer.render(env.frame(1));
+      expect(env.uploads.length).to.equal(1);
+      layer.render(env.frame(2)); layer.render(env.frame(3));
+      expect(env.uploads.length, 'unchanged heights upload nothing').to.equal(1);
+      env.terrain('resolved', 50); layer.render(env.frame(4));
+      expect(env.uploads.length).to.equal(2);
+    } finally { layer.dispose(); env.close(); }
+  });
+
+  it('draws the visible part of a segment whose other endpoint is behind the camera', () => {
+    const env = environment();
+    // A projective map whose w crosses zero two thirds along the segment, as for a segment
+    // crossing the camera plane: its visible part runs from x = -0.5 off the right edge.
+    const behind: LyraMapGeographicShader = { ...shader,
+      vertexPrelude: `vec4 lrProjectPosition(vec3 p) { float u = p.x / 4096.0; return vec4(u - 0.5, p.z / 100.0 - 0.5, 0.0, 1.0 - 1.5 * u); }
+        vec3 lrHorizonPosition(vec3 p) { return p; }` };
+    const layer = createElevatedSceneLineLayer('paths', [{ id: 'crossing', coordinates: [[-180, 0, 50], [0, 0, 50]],
+      terrain: [0, 0], rgba: [1, 0, 0, 1], width: 16 }]).create(env.context);
+    try {
+      const frame = env.frame(1);
+      layer.render({ ...frame, geographic: { ...frame.geographic, shader: () => behind } });
+      expectPainted(env.gl);
+    } finally { layer.dispose(); env.close(); }
+  });
+});

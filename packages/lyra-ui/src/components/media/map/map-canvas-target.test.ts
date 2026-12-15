@@ -1,6 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { ControlMapEngine } from '../../../../test/map-control-engine.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
+import { MapCanvasAllocationController } from './map-canvas-target.js';
 void LyraMap;
 
 type ExtentMap = LyraMap & { canvasTarget?: HTMLElement | 'viewport' };
@@ -262,4 +263,29 @@ describe('lr-map canvas target allocation', () => {
       expect(replacement.paddingCalls.at(-1)?.left).to.equal(120);
     });
   }
+});
+
+describe('MapCanvasAllocationController polling', () => {
+  it('schedules no frame for a target that can never supply an allocation', async () => {
+    const element = await fixture<HTMLDivElement>(html`<div style="width:100px;height:80px"><div></div></div>`);
+    const base = element.firstElementChild as HTMLElement;
+    const forged = { namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: document, isConnected: true,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }) };
+    const foreign = document.implementation.createHTMLDocument('').createElement('div');
+    const targets: unknown[] = [null, forged, foreign, element, 'elsewhere'];
+    let target: unknown;
+    const allocations: unknown[] = [];
+    const controller = new MapCanvasAllocationController({ element, base: () => base, target: () => target,
+      changed: allocation => { allocations.push(allocation); } });
+    const pending = () => (controller as unknown as { frame?: unknown }).frame !== undefined;
+    try {
+      for (const candidate of targets) {
+        target = candidate; controller.refresh();
+        expect(pending(), String(candidate === forged ? 'forged' : candidate === foreign ? 'foreign' : candidate)).to.equal(false);
+      }
+      expect(allocations.every(allocation => allocation === undefined)).to.equal(true);
+      target = 'viewport'; controller.refresh();
+      expect(pending(), 'the viewport keeps following layout').to.equal(true);
+    } finally { controller.dispose(); }
+  });
 });

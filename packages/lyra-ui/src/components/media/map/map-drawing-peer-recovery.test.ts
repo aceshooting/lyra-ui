@@ -52,9 +52,9 @@ async function vertex(element: LyraMap, peer: DrawingPeer, lng: number) {
   peer.fire('click', { point: { x: 100 + lng * 10, y: 100 }, lngLat: { lng, lat: 0 } });
   await settle(element, peer);
 }
-function completed(): LyraMapDrawingSnapshot {
-  const drawing = new MapDrawing('line');
-  for (const point of [[0, 0], [5, 0], [10, 0]]) drawing.add(point);
+function completed(mode: 'line' | 'polygon' = 'line'): LyraMapDrawingSnapshot {
+  const drawing = new MapDrawing(mode);
+  for (const point of mode === 'line' ? [[0, 0], [5, 0], [10, 0]] : [[0, 0], [5, 0], [5, 5]]) drawing.add(point);
   return drawing.complete().state;
 }
 function capture(element: LyraMap, type: string) {
@@ -168,8 +168,11 @@ describe('lr-map drawing native recovery', () => {
     for (const throws of [false, true]) {
       it(`retires drawing visuals cancelled during ${stage}${throws ? ' even if the native callback then throws' : ''}`, async () => {
         const { element, peer } = await mount(); element.drawingMeasurements = true;
-        expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);
-        await waitUntil(() => handles(element).length === 3 && labels(element).length === 3);
+        // Measurements reuse the projected handles, so only a polygon's area label projects a point
+        // of its own (the centroid) once measuring has begun.
+        const mode = stage === 'measurement projection' ? 'polygon' : 'line', labelCount = mode === 'polygon' ? 4 : 3;
+        expect(element.editDrawing(completed(mode))).to.equal(true); await settle(element, peer);
+        await waitUntil(() => handles(element).length === 3 && labels(element).length === labelCount);
         const base = element.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
         const canvasRect = peer.canvas.getBoundingClientRect, baseRect = base.getBoundingClientRect, project = peer.project;
         const cancels = capture(element, 'lr-map-draw-cancel'), changes = capture(element, 'lr-map-draw-change');
@@ -183,7 +186,7 @@ describe('lr-map drawing native recovery', () => {
           if (stage === 'canvas allocation') peer.canvas.getBoundingClientRect = () => { cancel(); return canvasRect.call(peer.canvas); };
           else if (stage === 'base allocation') base.getBoundingClientRect = () => { cancel(); return baseRect.call(base); };
           else peer.project = point => {
-            // The three edit handles are projected before any segment measurement.
+            // The three edit handles are projected before the centroid of the area measurement.
             if (++projections === 4) cancel();
             return project.call(peer, point);
           };
@@ -197,8 +200,8 @@ describe('lr-map drawing native recovery', () => {
         } finally {
           peer.canvas.getBoundingClientRect = canvasRect; base.getBoundingClientRect = baseRect; peer.project = project;
         }
-        expect(element.editDrawing(completed())).to.equal(true); await settle(element, peer);
-        await waitUntil(() => handles(element).length === 3 && labels(element).length === 3);
+        expect(element.editDrawing(completed(mode))).to.equal(true); await settle(element, peer);
+        await waitUntil(() => handles(element).length === 3 && labels(element).length === labelCount);
         expect(element.completeDrawing()).to.equal(true); await settle(element, peer);
         expect(cancels.length).to.equal(1); expect(peer.sources.size).to.equal(0);
       });

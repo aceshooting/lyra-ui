@@ -1,9 +1,17 @@
 import { expect } from '@open-wc/testing';
-import { elevatedLineVertices, type ElevatedSceneLine } from './map-scene-elevated-lines.js';
+import type { LyraMapGeographicOrigin } from '../../../internal/map-custom-layer-types.js';
+import { elevatedLineChunks, elevatedLineSamples, writeElevatedLineVertices, type ElevatedSceneLine } from './map-scene-elevated-lines.js';
 import { canonicalLongitude, encodeTileVertex, lineWorldShift, TILE_EXTENT } from './map-scene-line-encoding.js';
 
 const line = (coordinates: ElevatedSceneLine['coordinates'], terrain = coordinates.map(() => 0)): ElevatedSceneLine =>
   ({ id: 'l', coordinates, terrain, rgba: [0.1, 0.2, 0.3, 0.5], width: 4 });
+
+/** Encodes a whole line at z0 against the single world tile, with per-vertex terrain heights. */
+const elevatedLineVertices = (subject: ElevatedSceneLine, origin: { z: number; x: number; y: number }, heights: readonly number[]): Float32Array => {
+  const samples = elevatedLineSamples(subject, origin.z);
+  const chunks = elevatedLineChunks(samples, (): LyraMapGeographicOrigin => ({ tile: { ...origin, wrap: 0 }, key: 'origin' }));
+  return writeElevatedLineVertices(subject, samples, chunks, Float64Array.from(heights));
+};
 
 describe('map scene line encoding', () => {
   it('canonicalizes longitudes into [-180, 180)', () => {

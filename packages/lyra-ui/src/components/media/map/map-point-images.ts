@@ -3,6 +3,7 @@ import { mapOwnValue } from './map-readers.js';
 import { loadMapImageRuntime } from './map-resource-feature-loaders.js';
 import { MAP_IMAGE_MAX_DIMENSION } from './map-image-limits.js';
 import { finiteRange } from '../../../internal/numbers.js';
+import { stringMatchExpression } from './map-data-layers.js';
 
 /** Image admission accepts atlas pixel ratios up to 4. */
 const MAX_THUMBNAIL_PIXEL_RATIO = 4;
@@ -40,18 +41,21 @@ export class MapPointImages {
 
   configure(source: string, clustered: boolean, options: CanonicalPointImage, border: string | undefined): boolean {
     const old = this.layers.get(source);
-    if (old?.options.field === options.field && old.options.size === options.size &&
+    if (old?.clustered === clustered && old.options.field === options.field && old.options.size === options.size &&
       old.options.shape === options.shape && old.border === border) return true;
     if (!this.map.addImage || !this.map.removeImage || !this.map.hasImage || !this.map.setLayoutProperty) return false;
+    const points = ['==', ['geometry-type'], 'Point'];
+    const filter = clustered ? ['all', points, ['!', ['has', 'point_count']]] : points;
     if (old) {
       this.layers.delete(source);
       this.map.setLayoutProperty(`${source}-point-image`, 'icon-image', undefined);
+      // A source that starts or stops clustering keeps cluster bubbles free of thumbnails.
+      if (old.clustered !== clustered) this.map.setFilter?.(`${source}-point-image`, filter);
       for (const item of old.thumbnails.values()) this.release(item);
       old.thumbnails.clear();
     } else {
-      const points = ['==', ['geometry-type'], 'Point'];
       this.map.addLayer({ id: `${source}-point-image`, type: 'symbol', source,
-        filter: clustered ? ['all', points, ['!', ['has', 'point_count']]] : points,
+        filter,
         layout: { 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
     }
     this.layers.set(source, { source, clustered, options, border, thumbnails: new Map() });
@@ -130,8 +134,14 @@ export class MapPointImages {
   private async load(layer: PhotoLayer, item: Thumbnail): Promise<void> {
     const current = (): boolean => this.owner.isConnected && !item.controller.signal.aborted &&
       this.layers.get(layer.source) === layer && layer.thumbnails.get(item.url) === item;
+    // Work that ends without a verdict on the URL (a transient disconnect, a cancelled transfer, an
+    // image ID taken meanwhile) forgets the entry, so the next refresh retries it under a new ID.
+    const forget = (): void => {
+      if (this.layers.get(layer.source) === layer && layer.thumbnails.get(item.url) === item) layer.thumbnails.delete(item.url);
+      item.controller.abort();
+    };
     const runtime = await loadMapImageRuntime();
-    if (!current()) return;
+    if (!current()) { forget(); return; }
     const size = layer.options.size;
     // Rasterize for the display density so thumbnails stay sharp on high-density screens.
     const density = finiteRange(this.owner.ownerDocument.defaultView?.devicePixelRatio ?? 1, 1, 1, MAX_THUMBNAIL_PIXEL_RATIO);
@@ -140,10 +150,15 @@ export class MapPointImages {
     const result = await runtime.prepareMapImages([{ id: item.id, source: { kind: 'url', url: item.url },
       width: backing, height: backing, pixelRatio }], { owner: this.owner, signal: item.controller.signal,
       fetchController: item.controller, isCurrent: current, thumbnail: { shape: layer.options.shape, border: layer.border } });
-    if (!result.ok) { item.state = 'failed'; return; }
+    if (!result.ok) {
+      if (current()) item.state = 'failed';
+      else forget();
+      return;
+    }
     try {
       const pixels = result.images[0]?.image;
-      if (!pixels || !current() || this.map.hasImage?.(item.id)) return;
+      if (!pixels && current()) { item.state = 'failed'; return; }
+      if (!pixels || !current() || this.map.hasImage?.(item.id)) { forget(); return; }
       // A peer can throw or retire the layer synchronously after installing the pixels.
       item.state = 'ready';
       this.map.addImage!(item.id, pixels, { pixelRatio });
@@ -153,8 +168,8 @@ export class MapPointImages {
   }
 
   private paint(layer: PhotoLayer): void {
-    const pairs = [...layer.thumbnails.values()].filter(item => item.state === 'ready').flatMap(item => [item.url, item.id]);
+    const pairs = [...layer.thumbnails.values()].filter(item => item.state === 'ready').map(item => [item.url, item.id] as const);
     this.map.setLayoutProperty!(`${layer.source}-point-image`, 'icon-image',
-      pairs.length ? ['match', ['get', layer.options.field], ...pairs, ''] : undefined);
+      pairs.length ? stringMatchExpression(['get', layer.options.field], pairs, '') : undefined);
   }
 }

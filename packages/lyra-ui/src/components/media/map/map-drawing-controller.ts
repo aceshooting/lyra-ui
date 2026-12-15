@@ -426,8 +426,15 @@ export class MapDrawingController {
           const width = canvas.clientWidth, height = canvas.clientHeight, baseWidth = base.clientWidth, baseHeight = base.clientHeight;
           if ([viewport.left, viewport.top, viewport.width, viewport.height, rect.left, rect.top, rect.width, rect.height, width, height, baseWidth, baseHeight].every(Number.isFinite) &&
             Math.min(width, height, baseWidth, baseHeight, viewport.width, viewport.height, rect.width, rect.height) > 0) {
+            // Each vertex is projected once per frame; labels reuse these points.
+            type Projected = ReturnType<typeof host.element.project>;
+            const projectedVertices = new Map<LyraMapDrawingPoint, Projected>();
+            const project = (vertex: LyraMapDrawingPoint): Projected => {
+              if (!projectedVertices.has(vertex)) projectedVertices.set(vertex, host.element.project(vertex));
+              return projectedVertices.get(vertex);
+            };
             for (let index = 0; index < state.vertices.length; index++) {
-              const point = host.element.project(state.vertices[index]!); if (!current()) return;
+              const point = project(state.vertices[index]!); if (!current()) return;
               if (!point || point[0] < 0 || point[1] < 0 || point[0] > width || point[1] > height) continue;
               const x = (viewport.left - rect.left + point[0] * viewport.width / width) * baseWidth / rect.width;
               const y = (viewport.top - rect.top + point[1] * viewport.height / height) * baseHeight / rect.height;
@@ -438,7 +445,7 @@ export class MapDrawingController {
               const place = (kind: MapDrawingLabel['kind'], value: number, ...points: LyraMapDrawingPoint[]): void => {
                 let sx = 0, sy = 0;
                 for (const point of points) {
-                  const projected = host.element.project(point); if (!projected) return;
+                  const projected = project(point); if (!projected) return;
                   sx += projected[0] / points.length; sy += projected[1] / points.length;
                 }
                 if (!(sx >= 0 && sy >= 0 && sx <= width && sy <= height) || !Number.isFinite(value)) return;

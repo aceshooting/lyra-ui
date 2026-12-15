@@ -56,7 +56,7 @@ export interface LyraMapSceneArc extends LyraMapSceneObjectBase {
   readonly kind: 'arc';
   readonly start: LyraMapPosition;
   readonly end: LyraMapPosition;
-  /** Nonnegative midpoint rise in meters above the chord between endpoint altitudes. */
+  /** Nonnegative midpoint rise in meters above the chord between endpoint altitudes, at most 100,000,000. */
   readonly height: number;
   /** Requested positive arc width. Defaults to 2. */
   readonly width?: number;

@@ -236,6 +236,17 @@ describe('map hit eligibility', () => {
     }
   });
 
+  it('treats malformed zoom curves and a non-finite zoom as unknown opacity', () => {
+    for (const malformed of [['step', ['zoom'], 1, Number.NaN, 0], ['step', ['zoom'], 0, 5], ['step', ['zoom'], 1, 3, 0, 8],
+      ['step', ['zoom'], 1, 3, 0, 8, '0'], ['interpolate', ['linear'], ['zoom'], 6, 0, 8, 1, 9]]) {
+      expect(zoomPaintValue(malformed, 5), JSON.stringify(malformed)).to.equal(undefined);
+    }
+    expect(zoomPaintValue(['step', ['zoom'], 0, 5, 1], Number.NaN)).to.equal(undefined);
+    expect(zoomPaintValue(['interpolate', ['linear'], ['zoom'], 6, 0, 8, 1], Number.POSITIVE_INFINITY)).to.equal(undefined);
+    const reader = { getPaintProperty: () => ['step', ['zoom'], 0, 5] };
+    expect(mapLayerHittable(reader, 'dots', { id: 'dots', type: 'circle' }, 3), 'a malformed curve keeps the layer eligible').to.equal(true);
+  });
+
   it('skips layers outside their fractional zoom range, hidden, or transparent in every opacity', () => {
     const paint = new Map<string, unknown>(); const layout = new Map<string, unknown>();
     const reader = { getPaintProperty: (id: string, key: string) => paint.get(`${id}:${key}`), getLayoutProperty: (id: string, key: string) => layout.get(`${id}:${key}`) };

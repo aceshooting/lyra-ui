@@ -1,3 +1,4 @@
+import { finiteRange } from '../../../internal/numbers.js';
 import { isSvgElement } from '../../../internal/dom-guards.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
@@ -28,6 +29,8 @@ interface MapImageRasterInput {
   readonly height: number;
   readonly intrinsicWidth: number;
   readonly intrinsicHeight: number;
+  /** Backing pixels per CSS pixel of the target image; thumbnail rims scale with it. */
+  readonly pixelRatio?: number;
 }
 interface RasterizedMapImage { readonly image: ImageData; dispose(): void }
 export interface MapImagePreparationServices {
@@ -184,18 +187,19 @@ async function rasterizeMapImage(input: MapImageRasterInput, context: MapImagePr
       ? (objectUrl = view.URL.createObjectURL(new view.Blob([input.bytes!.slice().buffer], { type: input.mime })))
       : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(input.svg)}`;
     await new Promise<void>((resolve, reject) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      // The owner window's timers: the module realm can be a detached frame that never fires them.
+      let timer: number | undefined;
       const clear = () => {
         image.onload = null; image.onerror = null;
         context.signal.removeEventListener('abort', abort);
-        if (timer !== undefined) clearTimeout(timer);
+        if (timer !== undefined) view.clearTimeout(timer);
       };
       const finish = (error?: ImageFailure) => { clear(); if (error) reject(error); else resolve(); };
       const abort = () => { finish(new ImageFailure('aborted')); image.removeAttribute('src'); };
       image.onload = () => finish();
       image.onerror = () => finish(new ImageFailure('decode'));
       context.signal.addEventListener('abort', abort, { once: true });
-      timer = setTimeout(() => { finish(new ImageFailure('decode')); image.removeAttribute('src'); }, MAP_IMAGE_LIMITS.decodeTimeoutMs);
+      timer = view.setTimeout(() => { finish(new ImageFailure('decode')); image.removeAttribute('src'); }, MAP_IMAGE_LIMITS.decodeTimeoutMs);
       if (context.signal.aborted) abort(); else image.src = src;
     });
     guard(context);
@@ -217,7 +221,8 @@ async function rasterizeMapImage(input: MapImageRasterInput, context: MapImagePr
       drawing.clip();
       drawing.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       if (context.thumbnail.border) {
-        drawing.lineWidth = 2;
+        // A 1 CSS px rim inside the clip: half of the centred stroke is clipped away.
+        drawing.lineWidth = 2 * finiteRange(input.pixelRatio ?? 1, 1, 1, 4);
         drawing.strokeStyle = context.thumbnail.border;
         drawing.stroke();
       }
@@ -271,12 +276,12 @@ export async function prepareMapImages(value: unknown, context: MapImagePreparat
         try { markup = new TextDecoder('utf-8', { fatal: true }).decode(encoded); } catch { return fail('invalid-svg'); }
         const svg = sanitizeSvg(markup, sanitizer, context.owner, descriptor.width, descriptor.height, !!context.thumbnail);
         input = { mime: 'image/svg+xml', svg, width: descriptor.width, height: descriptor.height,
-          intrinsicWidth: descriptor.width, intrinsicHeight: descriptor.height };
+          intrinsicWidth: descriptor.width, intrinsicHeight: descriptor.height, pixelRatio: descriptor.pixelRatio };
       } else {
         const metadata = inspectMapImageMetadata(encoded, mime);
         if (!metadata.ok) return fail(metadata.issue === 'dimension-limit' || metadata.issue === 'encoded-limit' || metadata.issue === 'scan-limit' ? 'limit' : 'unsupported-format');
         input = { mime: metadata.mime, bytes: encoded, width: descriptor.width, height: descriptor.height,
-          intrinsicWidth: metadata.width, intrinsicHeight: metadata.height };
+          intrinsicWidth: metadata.width, intrinsicHeight: metadata.height, pixelRatio: descriptor.pixelRatio };
       }
       totalDecodedPixels += input.intrinsicWidth * input.intrinsicHeight;
       if (totalDecodedPixels > MAP_IMAGE_LIMITS.totalPixels) return fail('limit');

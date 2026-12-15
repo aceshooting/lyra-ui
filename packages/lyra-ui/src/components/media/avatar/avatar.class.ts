@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
@@ -151,7 +152,7 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
   }
 
   private safeImage(): string | null {
-    return safeMediaSrc(this.image, this.ownerDocument?.defaultView?.URL ?? URL);
+    return safeMediaSrc(this.image, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -194,9 +195,10 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
     });
   }
 
-  private onImageError = (event: Event): void => {
+  /** `failedSrc` is the URL this image element was rendered with, captured per element: a late
+   *  error queued for a previous URL must never be charged to its replacement. */
+  private onImageError(event: Event, failedSrc: string): void {
     const image = event.currentTarget as HTMLImageElement | null;
-    const failedSrc = image?.getAttribute('src');
     const currentSrc = this.safeImage();
     if (
       !this.isConnected ||
@@ -209,7 +211,7 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
     if (this.failedSrc === failedSrc) return;
     this.failedSrc = failedSrc;
     this.emit('lr-error', { image: failedSrc });
-  };
+  }
 
   // A forwarded empty `icon` slot is not content: the initials fallback keeps rendering.
   private onNamedIconSlotChange = (): void => {
@@ -262,13 +264,13 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
           ><slot name="icon" @slotchange=${this.onNamedIconSlotChange}></slot
         ></span>
         ${showImage
-          ? html`<img
+          ? keyed(safeImage, html`<img
               part="image"
               src=${safeImage!}
               alt=${accessibleName}
               loading=${this.loading}
-              @error=${this.onImageError}
-            />`
+              @error=${(event: Event) => this.onImageError(event, safeImage!)}
+            />`)
           : nothing}
         ${showInitials
           ? html`<span

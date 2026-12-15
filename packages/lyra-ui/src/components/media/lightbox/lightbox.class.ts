@@ -210,16 +210,19 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
  * `lr-after-hide` once the exit animation has finished. Under `prefers-reduced-motion` or a zero
  * `--show-duration`/`--hide-duration` the animations finish at once, so both events follow the
  * render directly. A transition interrupted by the opposite one emits no after-event of its own.
+ * The closing surface keeps its top-layer stacking and scroll lock until the exit animation has
+ * finished; removing the host during that animation ends it without `lr-after-hide`.
  * The returned promises resolve with the after-events. A veto leaves the property and reflected
  * attribute synchronized. Initial `open` markup is state rather than a transition and emits no
  * lifecycle events. Removing an open instance emits non-cancelable `lr-hide`, `lr-close` with
  * reason `unmount`, and `lr-after-hide`; removal cannot be vetoed.
  *
  * **Slotted items.** With `<lr-lightbox-item>` children (at any depth) and no `images`/`imageSource`,
- * the host stays inline on the page and shows the items; opening presents the viewer over the
- * page. Items with `type="video"` play in a native `<video>` that pauses when the slide changes
+ * the host stays inline on the page and shows the items; opening presents only the viewer surface
+ * over the page (in the top layer), and the gallery items stay in place and inert behind it. Items with `type="video"` play in a native `<video>` that pauses when the slide changes
  * or the viewer closes. `with-thumbnails` adds a thumbnail strip, `without-navigation` hides the
- * previous/next buttons (swipe and arrow keys still work), and `without-zoom` removes zooming.
+ * previous/next buttons (swipe and arrow keys still work), and `without-zoom` removes zooming
+ * and unmounts the embedded zoom controls.
  * An item whose direct child is a `<template>` shows a copy of that template's content as its
  * slide (see `<lr-lightbox-item>`); the copy is made while the slide is shown and placed in a
  * `<div slot="slide-content">` the lightbox appends to itself, so page styles reach it.
@@ -423,6 +426,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   private navigationIntent = 0;
   private pendingIndexChange?: number;
   private sourceBindingCurrent = true;
+  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('sourceState').
   @state() private sourceState = 0;
   private readonly sourceController = new LightboxSourceController(this, () => { this.sourceState++; });
 
@@ -559,6 +563,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
   @property({ attribute: 'details-placement' }) detailsPlacement: LyraLightboxDetailsPlacement = 'end';
 
   private readonly slotPresence = new SlotPresenceController(this);
+  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('itemsVersion').
   @state() private itemsVersion = 0;
   @state() private zoomLevel = 1;
   private itemRecords: readonly LightboxItemRecord[] = [];
@@ -831,7 +836,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       void this.hide().then(() => { if (this.open) this.modalSurface.show(); });
     },
   });
-  private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal);
+  // Slotted items keep the host inline (`display: contents`), so only the viewer surface joins the
+  // top layer there: promoting the host would blockify it and lift the gallery thumbnails too.
+  private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal, () =>
+    this.itemMode ? this.viewerSurface() : undefined);
+  /** Scroll-lock release held until the exit animation of a close has finished. */
+  private pendingScrollLockRelease?: () => void;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private sourceErrorAnnounced = false;
   private sourceHasRendered = false;
@@ -966,6 +976,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     // cancels the exit and bumps the generation, so the interrupted close reports nothing more.
     await this.playExit();
     if (generation !== this.transitionGeneration || this._open) return;
+    this.finishClosePresentation();
     this.removeAttribute('data-closing');
     this.syncCustomSlide();
     this.emit('lr-after-hide', null);
@@ -1175,11 +1186,47 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (changed.has('open')) {
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
+        this.flushPendingScrollLockRelease();
       } else {
         const hadOverlay = this.overlay !== undefined;
-        this.modalSurface.close(hadOverlay, () => this.deactivateOverlay(), () => !this.open);
+        // A connected close keeps its top-layer presentation and scroll lock until the exit
+        // animation settles. The native carrier plays no exit animation and closes at once.
+        const animates = this.isConnected && this.hasAttribute('data-closing') && !this.nativeModal.requested;
+        this.flushPendingScrollLockRelease();
+        this.modalSurface.close(
+          hadOverlay,
+          () => {
+            this.pendingScrollLockRelease = this.overlay?.deactivate(animates ? { deferScrollLockRelease: true } : undefined);
+            this.overlay = undefined;
+          },
+          () => !this.open,
+          { keepPresentation: animates },
+        );
       }
     }
+    if (changed.has('withoutZoom') && this.withoutZoom && root) {
+      // The frame controls unmount with zoom; keep focus inside the open viewer.
+      const controls = this.frameEl?.shadowRoot?.querySelector<HTMLElement>('[part="controls"]');
+      if (controls && composedContains(controls, deepActiveElementIn(this.ownerDocument))) {
+        focusFirstAvailable([root.querySelector<HTMLElement>('[part="close-button"]')]);
+      }
+    }
+  }
+
+  private viewerSurface(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="surface"]') ?? null;
+  }
+
+  private flushPendingScrollLockRelease(): void {
+    const release = this.pendingScrollLockRelease;
+    this.pendingScrollLockRelease = undefined;
+    release?.();
+  }
+
+  /** Ends the top-layer presentation and scroll lock a finished exit animation kept. */
+  private finishClosePresentation(): void {
+    this.modalSurface.hide();
+    this.flushPendingScrollLockRelease();
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1288,23 +1335,32 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       this.itemObserver.observe(this, { childList: true, subtree: true });
     }
     this.captureAnnouncementBaseline();
-    // Moving an open host can reconnect it without another Lit update.
+    // Moving an open host reconnects it without another Lit update. The move can change whether
+    // a native modal carrier is needed, and removal dropped the copied custom slide, so the
+    // reconnect re-prepares the carrier and renders once more before presenting again. The panel
+    // itself survives the move, so focus returns to it without waiting for that render.
     if (this.hasUpdated && this.open) {
+      this.modalSurface.prepare();
+      this.requestUpdate();
       if (this.overlay?.isActive()) {
         this.overlay.resume();
       } else {
         this.activateOverlay();
       }
+      const current = (): boolean =>
+        this.connectionGeneration === generation &&
+        this.ownerDocument === connectionDocument &&
+        this.isConnected &&
+        this.open;
       queueDocumentMicrotask(connectionDocument, () => {
-        if (
-          this.connectionGeneration === generation &&
-          this.ownerDocument === connectionDocument &&
-          this.isConnected &&
-          this.open
-        ) {
+        if (!current()) return;
+        this.overlay?.focusInitial();
+        const present = (): void => {
+          if (!current()) return;
           this.modalSurface.show();
           this.overlay?.focusInitial();
-        }
+        };
+        void this.updateComplete.then(present, present);
       });
     }
   }
@@ -1321,10 +1377,14 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.itemObserver = undefined;
     this.releaseDrag(false);
     this.removeCustomSlide();
+    // A close whose exit animation is still running ends here: the detached host reports no
+    // `lr-after-hide` for a transition it is no longer part of.
+    if (!this.open) this.transitionGeneration++;
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
     super.disconnectedCallback();
     this.modalSurface.disconnect();
+    this.flushPendingScrollLockRelease();
     this.overlay?.suspend();
     if (this.open) {
       // Give a synchronous reparent time to reconnect before delivering unmount events.
@@ -1358,15 +1418,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       onEscape: () => void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]')!),
       // Only the rendered backdrop's own click handler dismisses through the backdrop.
       onBackdrop: () => void this.closeFrom('backdrop', this.renderRoot.querySelector('[part="backdrop"]')!),
+      // Slotted gallery items stay outside the viewer: only its surface remains interactive.
+      modalRoot: () => (this.itemMode ? this.viewerSurface() : null),
       preferredInitialFocus: () => this.renderRoot.querySelector<HTMLElement>('[part="close-button"]'),
       lockScroll: true,
       suspendWhenUnrendered: true,
     });
-  }
-
-  private deactivateOverlay(): void {
-    this.overlay?.deactivate();
-    this.overlay = undefined;
   }
 
   private onBackdropClick = (): void => {
@@ -1580,6 +1637,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                 .minZoom=${this.withoutZoom ? 1 : this.minZoom}
                 .maxZoom=${this.withoutZoom ? 1 : this.maxZoom}
                 .zoomStep=${this.zoomStep}
+                .withoutControls=${this.withoutZoom}
+                .strings=${this.strings}
                 .accessibleLabel=${positionText || null}
                 @focus=${(event: Event) => event.stopPropagation()}
                 @blur=${(event: Event) => event.stopPropagation()}

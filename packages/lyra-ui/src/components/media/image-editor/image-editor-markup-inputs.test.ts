@@ -138,3 +138,34 @@ it('outlines a high-contrast redaction without exposing its interior pixels', as
   expect(pixel(20)).to.deep.equal([255, 255, 255, 255]);
   expect(pixel(40)).to.deep.equal([0, 0, 0, 255]);
 });
+
+it('ignores a held Enter so keyboard markup commits once per press', async () => {
+  const { canvas, key } = await surface();
+  const interaction = new EditorMarkupInteraction();
+  const commits: LyraImageEditorAnnotation[] = [];
+  interaction.connect(canvas, { tool: 'pen', description: 'Draw', matrix: new DOMMatrix(), sourceWidth: 200, sourceHeight: 100,
+    onCommit: shape => { commits.push(shape); }, onDraft() {}, onRepaint() {}, onHistory() {} });
+  key('Enter');
+  for (let index = 0; index < 4; index++) expect(key('Enter', { repeat: true })).to.equal(false);
+  expect(commits).to.have.lengthOf(0);
+  key('ArrowRight');
+  key('Enter');
+  expect(commits).to.have.lengthOf(1);
+  interaction.disconnect();
+});
+
+it('leaves crop arrows claimed by an earlier listener or an IME composition untouched', async () => {
+  const canvas = await fixture<HTMLCanvasElement>(html`<canvas width="200" height="100"></canvas>`);
+  const interaction = new EditorCropInteraction();
+  const changes: EditorCropRect[] = [];
+  interaction.connect(canvas, { rect: { x: .2, y: .2, width: .5, height: .5 }, minWidth: .01, minHeight: .01,
+    description: 'Crop', onChange: rect => { changes.push(rect); } });
+  const claim = (event: Event) => event.preventDefault();
+  canvas.addEventListener('keydown', claim, { capture: true, once: true });
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: 229, bubbles: true, cancelable: true }));
+  expect(changes).to.have.lengthOf(0);
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+  expect(changes).to.have.lengthOf(1);
+  interaction.disconnect();
+});

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-file-input.js';
 import { classifyFiles, matchesAccept } from '../../../internal/file-accept.js';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -404,4 +405,89 @@ it('paints the shared invalid border once the user has interacted with an invali
   await el.updateComplete;
   expect(el.matches(':state(user-invalid)')).to.equal(true);
   expect(getComputedStyle(control(el)).borderTopColor).to.equal('rgb(200, 0, 0)');
+});
+
+describe('hostile files writes, single validation, and closed-set attributes', () => {
+  const dropFiles = (el: HTMLElement, files: File[]): void => {
+    const transfer = new DataTransfer();
+    for (const file of files) transfer.items.add(file);
+    const event = new DragEvent('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: transfer });
+    el.shadowRoot!.querySelector('[part~="dropzone"]')!.dispatchEvent(event);
+  };
+
+  it('selects no files for a throwing proxy and still accepts a later retry of the same value', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input multiple></lr-file-input>`);
+    const file = new File(['a'], 'a.txt');
+    let hostile = true;
+    const proxy = new Proxy([file], {
+      get(target, key, receiver) {
+        if (hostile && key !== 'length' && typeof key === 'string') throw new Error('hostile');
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    expect(() => { el.files = proxy; }).to.not.throw();
+    expect(el.files).to.deep.equal([]);
+    hostile = false;
+    el.files = proxy;
+    expect(el.files.map((entry) => entry.name)).to.deep.equal(['a.txt']);
+  });
+
+  it('reads at most 10,000 entries from an oversized array-like proxy', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input multiple></lr-file-input>`);
+    let reads = 0;
+    const proxy = new Proxy([] as File[], {
+      get(target, key, receiver) {
+        if (key === 'length') return 1e9;
+        if (typeof key === 'string' && /^\d+$/.test(key)) { reads += 1; return undefined; }
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    el.files = proxy;
+    expect(reads).to.equal(10_000);
+    expect(el.files).to.deep.equal([]);
+  });
+
+  it('runs validators once per drop, against the files the drop leaves behind', async () => {
+    const seen: string[][] = [];
+    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input multiple></lr-file-input>`);
+    el.validators = [(value: readonly File[]) => { seen.push(value.map((file) => file.name)); return true; }];
+    await el.updateComplete;
+    seen.length = 0;
+    dropFiles(el, [new File(['a'], 'a.txt')]);
+    await el.updateComplete;
+    expect(seen).to.deep.equal([['a.txt']]);
+  });
+
+  it('normalizes size and label-placement synchronously and restores defaults on removal', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input size="small" label-placement="start"></lr-file-input>`);
+    expect(el.size).to.equal('small');
+    expect(el.labelPlacement).to.equal('start');
+    el.removeAttribute('size');
+    el.removeAttribute('label-placement');
+    expect(el.size).to.equal('m');
+    expect(el.labelPlacement).to.equal('top');
+    el.setAttribute('size', 'huge');
+    el.setAttribute('label-placement', 'bottom');
+    expect(el.size).to.equal('m');
+    expect(el.getAttribute('size')).to.equal('m');
+    expect(el.labelPlacement).to.equal('top');
+    expect(el.getAttribute('label-placement')).to.equal('top');
+    el.size = 'bogus' as typeof el.size;
+    expect(el.size).to.equal('m');
+    const fresh = await fixture<HTMLElementTagNameMap['lr-file-input']>(html`<lr-file-input></lr-file-input>`);
+    expect(fresh.getAttribute('size')).to.equal('m');
+    expect(fresh.getAttribute('label-placement')).to.equal('top');
+  });
+
+  it('renders no template whitespace under white-space: pre with files, hint, error, and rejections', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-file-input
+      multiple accept="image/*" label="Files" hint="Hint" error-text="Bad"></lr-file-input></div>`);
+    const el = wrapper.querySelector('lr-file-input')!;
+    el.files = [new File(['a'], 'a.png', { type: 'image/png' })];
+    dropFiles(el, [new File(['b'], 'b.txt', { type: 'text/plain' })]);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="rejection"]')).to.not.equal(null);
+    expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
+  });
 });

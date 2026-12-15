@@ -141,9 +141,10 @@ export const styles = css`
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
+    /* The whole edge is set, so a keyboard or touch press without hover still draws it inside. */
     [part~='close-button']:where(:active) {
-      outline-style: double;
-      outline-width: var(--lr-border-width-medium);
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
 `;

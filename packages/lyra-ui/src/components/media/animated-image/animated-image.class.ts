@@ -3,6 +3,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { playIcon, pauseIcon } from '../../../internal/icons.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
@@ -173,6 +174,12 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
    */
   private connectionEventBaselinePending = true;
 
+  /** Bumped by every `src` write, including one that resolves to the same URL; it keys the
+   *  rendered `<img>`, so each write gets a fresh element whose load and error events belong to it. */
+  private loadGeneration = 0;
+  /** The generation whose image already settled, so a load observed twice settles once. */
+  private settledGeneration = -1;
+
   @query('[part="image"]') private imageEl?: HTMLImageElement;
   @query('[part="canvas"]') private canvasEl?: HTMLCanvasElement;
   @query('[part="play-button"]') private playButtonEl?: HTMLButtonElement;
@@ -214,17 +221,19 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
     const mayEmitConnectionTransition = this.isConnected && !this.connectionEventBaselinePending;
     if (changed.has('src')) {
       if (this.hasLoaded && shadowFocusTarget(this) === this.playButtonEl) this.controlFocusPending = captureFocusContinuity(this);
+      this.loadGeneration++;
       this.hasLoaded = false;
       this.hasFrame = false;
       this.hasError = false;
-      const trimmed = this.src?.trim() ?? '';
+      this.releaseFrame();
+      const trimmed = this.authoredSrc;
       // An empty src never loads, so no control returns to take focus back.
       if (trimmed === '') this.controlFocusPending = undefined;
       // An empty src never asked for anything to load -- not an error. A
       // non-empty src that fails the safe-URL check never reaches the real
       // <img src> sink, so its failure has to be reported here instead of
       // waiting on a native `error` event that will never fire.
-      if (trimmed !== '' && safeMediaSrc(this.src) === null) {
+      if (trimmed !== '' && this.safeSrc() === null) {
         this.hasError = true;
         this.controlFocusPending = undefined;
         if (mayEmitConnectionTransition) this.emit('lr-error', null);
@@ -248,12 +257,56 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    // Settling writes reactive state, so it runs after this update rather than inside it.
+    if (!this.hasLoaded && !this.hasError && this.settledGeneration !== this.loadGeneration)
+      this.scheduleAfterUpdate(() => this.settleCompletedImage(), 'animated-image-settle');
     if (this.isConnected) this.connectionEventBaselinePending = false;
     const pending = this.controlFocusPending;
     if (pending && this.playButtonEl) {
       this.controlFocusPending = undefined;
       if (pending()) this.playButtonEl.focus();
     }
+  }
+
+  /** The authored source, trimmed; a non-string value is no source at all. */
+  private get authoredSrc(): string {
+    return typeof this.src === 'string' ? this.src.trim() : '';
+  }
+
+  /** Validated against this element's own document, which can differ from the module's realm. */
+  private safeSrc(): string | null {
+    const src = this.authoredSrc;
+    return src ? safeMediaSrc(src, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location) : null;
+  }
+
+  /** Drops the frozen frame's backing store (up to the 16-megapixel ceiling) once it is no longer shown. */
+  private releaseFrame(): void {
+    const canvas = this.canvasEl;
+    if (canvas && (canvas.width !== 0 || canvas.height !== 0)) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  /**
+   * An image can finish before a load listener could observe it (a server-rendered image that
+   * loaded before hydration); neither event fires again. Once rendered, an image that already
+   * completed settles from its own state. A broken image and one without natural dimensions both
+   * report a zero natural size, so only `decode()` tells those two apart.
+   */
+  private settleCompletedImage(): void {
+    const image = this.imageEl;
+    const generation = this.loadGeneration;
+    if (!image || this.hasLoaded || this.hasError || this.settledGeneration === generation) return;
+    if (!image.complete || !image.getAttribute('src')) return;
+    if (image.naturalWidth > 0 || image.naturalHeight > 0) {
+      this.settleLoad(image);
+      return;
+    }
+    void image.decode().then(
+      () => { if (generation === this.loadGeneration && image === this.imageEl) this.settleLoad(image); },
+      () => { if (generation === this.loadGeneration && image === this.imageEl) this.settleError(); },
+    );
   }
 
   private get effectiveAlt(): string {
@@ -271,12 +324,18 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   }
 
   private onImageLoad = (event: Event): void => {
-    if (event.currentTarget !== this.imageEl) return;
+    const image = event.currentTarget;
+    if (!(image instanceof Element) || image !== this.imageEl) return;
+    this.settleLoad(image as HTMLImageElement);
+  };
+
+  private settleLoad(img: HTMLImageElement): void {
+    if (this.settledGeneration === this.loadGeneration) return;
+    this.settledGeneration = this.loadGeneration;
     this.hasError = false;
     this.hasLoaded = true;
-    const img = this.imageEl;
     const canvas = this.canvasEl;
-    if (img && canvas) {
+    if (canvas) {
       const width = img.naturalWidth;
       const height = img.naturalHeight;
       const allocation = resolveBoundedCanvasAllocation({
@@ -305,16 +364,23 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
       }
     }
     if (this.isConnected) this.emit('lr-load', null);
-  };
+  }
 
   private onImageError = (event: Event): void => {
     if (event.currentTarget !== this.imageEl) return;
+    this.settleError();
+  };
+
+  private settleError(): void {
+    if (this.settledGeneration === this.loadGeneration) return;
+    this.settledGeneration = this.loadGeneration;
     this.hasLoaded = false;
     this.hasFrame = false;
     this.hasError = true;
     this.controlFocusPending = undefined;
+    this.releaseFrame();
     if (this.isConnected) this.emit('lr-error', null);
-  };
+  }
 
   private onToggleClick = (): void => {
     // Toggle the effective state: a `play` held frozen by reduced motion must start on the first press.
@@ -352,7 +418,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   };
 
   override render(): TemplateResult {
-    const src = safeMediaSrc(this.src);
+    const src = this.safeSrc();
     const alt = this.effectiveAlt;
     const canvasName = normalizeLabel(alt);
     // The single condition both the stylesheet's [data-loaded]:not([playing])
@@ -363,16 +429,18 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
 
     return html`
       <div part="base">
-        <img
+        ${keyed(this.loadGeneration, html`<img
           part="image"
           src=${src ?? nothing}
           alt=${alt}
           aria-hidden=${frozen ? 'true' : nothing}
           @load=${this.onImageLoad}
           @error=${this.onImageError}
-        />
+        />`)}
         <canvas
           part="canvas"
+          width="0"
+          height="0"
           role=${canvasName ? 'img' : 'presentation'}
           aria-label=${canvasName ?? nothing}
           tabindex="-1"

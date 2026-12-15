@@ -402,7 +402,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  lines are shown on a dark palette. */
   @state() private isDarkTheme = false;
   /** Created once highlighted markup first shows; plain lines never observe the theme. */
-  private themeWatcher?: ThemeWatcher;
+  private themeWatched = false;
   private highlightToken = 0;
   private loadHighlighterCore: (languages: Record<string, ShikiLanguageInput>) => Promise<ShikiHighlighterCore | null> =
     loadShikiHighlighterCore;
@@ -522,7 +522,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   /** Resolves the palette only while highlighted markup is shown; plain lines need no theme. */
   private refreshDarkTheme(): void {
     const highlighted = this.highlightedOldLines !== null || this.highlightedNewLines !== null;
-    if (highlighted) this.themeWatcher ??= new ThemeWatcher(this, () => this.refreshDarkTheme());
+    if (highlighted && !this.themeWatched) {
+      this.themeWatched = true;
+      new ThemeWatcher(this, () => this.refreshDarkTheme());
+    }
     this.isDarkTheme = highlighted && resolveIsDarkTheme(this);
   }
 

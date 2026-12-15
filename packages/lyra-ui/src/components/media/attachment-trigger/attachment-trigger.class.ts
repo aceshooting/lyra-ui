@@ -628,8 +628,7 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   }
 
   private renderHiddenInput(): TemplateResult {
-    return html`
-      <input
+    return html`<input
         part="hidden-input"
         type="file"
         tabindex="-1"
@@ -637,15 +636,13 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         ?multiple=${this.multiple}
         ?disabled=${this.disabled}
         @change=${this.onInputChange}
-      />
-    `;
+      />`;
   }
 
   private renderSingleTrigger(capability: LyraAttachmentCapability): TemplateResult {
     const meta = CAPABILITY_META[capability];
     const label = normalizeLabel(this.hostAccessibleLabel) ?? this.localize(ATTACHMENT_TRIGGER_KEYS[capability]);
-    return html`
-      <lr-icon-button
+    return html`<lr-icon-button
         part="trigger"
         exportparts="button:trigger-control"
         class="trigger-button"
@@ -655,24 +652,20 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
         @click=${this.onTriggerClick}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
-      >
-        ${meta.icon()}
-      </lr-icon-button>
-    `;
+      >${meta.icon()}</lr-icon-button>`;
   }
 
   private renderMenu(): TemplateResult {
     const addLabel = this.localize('attachmentAdd');
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel) ?? addLabel;
-    return html`
-      <lr-dropdown without-arrow
+    return html`<lr-dropdown without-arrow
         part="menu"
+        ?disabled=${this.disabled}
         @lr-show=${this.stopInternalEvent}
         @lr-after-show=${this.stopInternalEvent}
         @lr-hide=${this.stopInternalEvent}
         @lr-after-hide=${this.stopInternalEvent}
-      >
-        <lr-icon-button
+      ><lr-icon-button
           slot="trigger"
           part="menu-trigger"
           exportparts="button:menu-trigger-control"
@@ -682,34 +675,25 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
           ?disabled=${this.disabled}
           @focus=${this.onControlFocus}
           @blur=${this.onControlBlur}
-        >
-          ${paperclipIcon()}
-          <span part="expand-icon" aria-hidden="true">${chevronIcon()}</span>
-        </lr-icon-button>
-        <lr-menu label=${accessibleLabel} @lr-select=${this.onMenuSelect}>
-          ${this.effectiveCapabilities.map((capability) => {
+        >${paperclipIcon()}<span part="expand-icon" aria-hidden="true">${chevronIcon()}</span></lr-icon-button
+        ><lr-menu label=${accessibleLabel} @lr-select=${this.onMenuSelect}
+          >${this.effectiveCapabilities.map((capability) => {
             const meta = CAPABILITY_META[capability];
-            return html`
-              <lr-menu-item value=${capability} ?disabled=${this.disabled}>
-                <span slot="icon">${meta.icon()}</span>
-                ${this.localize(ATTACHMENT_MENU_KEYS[capability])}
-              </lr-menu-item>
-            `;
-          })}
-        </lr-menu>
-      </lr-dropdown>
-    `;
+            return html`<lr-menu-item value=${capability} ?disabled=${this.disabled}
+              ><span slot="icon">${meta.icon()}</span>${this.localize(ATTACHMENT_MENU_KEYS[capability])}</lr-menu-item
+            >`;
+          })}</lr-menu
+        ></lr-dropdown
+      >`;
   }
 
   override render(): TemplateResult {
     const capabilities = this.effectiveCapabilities;
     const single = capabilities.length === 1;
     const multi = capabilities.length > 1;
-    return html`
-      ${single ? this.renderSingleTrigger(capabilities[0]!) : nothing}
-      ${multi ? this.renderMenu() : nothing}
-      ${this.hasFileCapability ? this.renderHiddenInput() : nothing}
-    `;
+    return html`${single ? this.renderSingleTrigger(capabilities[0]!) : nothing}${multi
+      ? this.renderMenu()
+      : nothing}${this.hasFileCapability ? this.renderHiddenInput() : nothing}`;
   }
 }
 

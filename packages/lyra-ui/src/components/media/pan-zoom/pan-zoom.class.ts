@@ -12,12 +12,12 @@ import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeImageZoom } from '../../../internal/image-zoom.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { normalizeImageFit, type LyraImageFit } from '../../../internal/image-fit.js';
+import type { LyraImageFit } from '../../../internal/image-fit.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { minusIcon, plusIcon } from '../../../internal/icons.js';
 import { styles } from './pan-zoom.styles.js';
-import { captureViewAnchor, pointerInViewport, restoreViewAnchor, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
+import { captureViewAnchor, pointerInViewport, restoreViewAnchor, viewportPixelScale, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
 export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -33,6 +33,7 @@ export type { LyraImageFit } from '../../../internal/image-fit.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 
 const frameConverter = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
+const fitConverter = literalSetConverter<LyraImageFit>(['actual', 'contain', 'width'], 'actual');
 
 export interface LyraPanZoomEventMap {
   'lr-zoom-change': CustomEvent<{ zoom: number }>;
@@ -57,7 +58,7 @@ export interface LyraPanZoomEventMap {
  *
  * @customElement lr-pan-zoom
  * @slot - Content to inspect; when `src` is set, an image is rendered instead.
- * @event lr-zoom-change - A zoom action reached its rendered scale. `detail: { zoom }`.
+ * @event lr-zoom-change - A zoom action reached its rendered scale on a connected host. `detail: { zoom }`.
  * @event lr-render-error - The `src` image failed to load. `detail: { error }`.
  * @event {FocusEvent} focus - Relayed once from the scrollable viewport as a bubbling, composed
  *   native event.
@@ -118,6 +119,8 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     y: number;
     left: number;
     top: number;
+    sx: number;
+    sy: number;
   };
 
   private pendingView?: ViewAnchor | 'center' | 'origin';
@@ -149,7 +152,8 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     }
     const zoom = this.pendingZoomChange;
     this.pendingZoomChange = undefined;
-    if (zoom !== undefined && zoom === this.zoom) this.emit('lr-zoom-change', { zoom });
+    // A host detached before its update reached no rendered scale.
+    if (this.isConnected && zoom !== undefined && zoom === this.zoom) this.emit('lr-zoom-change', { zoom });
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -189,6 +193,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
       y: event.clientY,
       left: viewport.scrollLeft,
       top: viewport.scrollTop,
+      // Pointer travel is in client pixels; scrolling is in layout pixels, which a CSS transform on
+      // an ancestor scales.
+      ...viewportPixelScale(viewport),
     };
     image.setAttribute('data-panning', '');
   }
@@ -198,8 +205,8 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     if (!pan || pan.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - pan.x, event.clientY - pan.y) >= 3) this.dragged = true;
     pan.viewport.scrollTo({
-      left: pan.left + pan.x - event.clientX,
-      top: pan.top + pan.y - event.clientY,
+      left: pan.left + (pan.x - event.clientX) / pan.sx,
+      top: pan.top + (pan.y - event.clientY) / pan.sy,
       behavior: 'instant',
     });
   }
@@ -232,17 +239,28 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   @property({ type: Boolean, attribute: 'click-to-zoom', reflect: true }) clickToZoom = false;
   /** Omits the built-in zoom controls while preserving viewport keyboard zoom and scrolling. */
   @property({ type: Boolean, attribute: 'without-controls', reflect: true }) withoutControls = false;
-  /** Viewport treatment. Plain removes the background, border, and rounding. */
-  @property({ converter: frameConverter, reflect: true }) frame: LyraFrame = 'card';
+  private _frame: LyraFrame = 'card';
+  /** Viewport treatment. Plain removes the background, border, and rounding. An unsupported value
+   *  falls back to `card`, and a stale reflected attribute is repaired. */
+  @property({ converter: frameConverter, reflect: true })
+  get frame(): LyraFrame {
+    return this._frame;
+  }
+  set frame(value: LyraFrame) {
+    const old = this._frame;
+    this._frame = frameConverter.normalizeReflected(this, 'frame', value);
+    this.requestUpdate('frame', old);
+  }
   private _fit: LyraImageFit = 'actual';
-  /** Base image sizing policy. The default preserves the natural-size behavior of this frame. */
-  @property({ reflect: true })
+  /** Base image sizing policy. The default preserves the natural-size behavior of this frame. An
+   *  unsupported value falls back to `actual`, and a stale reflected attribute is repaired. */
+  @property({ converter: fitConverter, reflect: true })
   get fit(): LyraImageFit {
     return this._fit;
   }
   set fit(value: LyraImageFit) {
     const old = this._fit;
-    this._fit = normalizeImageFit(value, 'actual');
+    this._fit = fitConverter.normalizeReflected(this, 'fit', value);
     this.requestUpdate('fit', old);
   }
   /** URL of an image to inspect inside the frame; empty (default) shows only the slotted content. */
@@ -281,8 +299,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     this.zoom = next;
   }
 
-  /** Sets a bounded zoom multiplier around a point in viewport CSS pixels, defaulting to center.
-   * Set fit in the same update to apply both changes around the same point. */
+  /** Sets a bounded zoom multiplier around a point in viewport CSS pixels, defaulting to center
+   * (also used when the point cannot be read). Set fit in the same update to apply both changes
+   * around the same point. */
   zoomTo(zoom: number, point?: LyraPanZoomPoint): void {
     const viewport = this.viewportEl;
     this.pendingView = viewport ? captureViewAnchor(viewport, point) : undefined;

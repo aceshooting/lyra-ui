@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { loadMaplibre, loadMaplibreModule, loadModularMap, loadModularMapModule, type MaplibreModule } from './map-loader.js';
+import { loadMaplibre, loadMaplibreModule, loadModularMap, loadModularMapModule, mapControlExport, type MaplibreModule } from './map-loader.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 beforeEach(() => rearmDevWarnings('lyra-map:'));
 
@@ -184,4 +184,18 @@ it('fails closed when the selected modular companion cannot load', async () => {
     expect(attempts).to.equal(1);
     expect(warnings.flat().some(value => typeof value === 'string' && value.includes('@aceshooting/lyra-map'))).to.be.true;
   } finally { console.warn = warn; }
+});
+
+describe('mapControlExport', () => {
+  it('prefers the named export of an interop namespace that also carries a default', () => {
+    class NavigationControl {}
+    class Wrapped {}
+    expect(mapControlExport({ NavigationControl, default: {} }, 'NavigationControl')).to.equal(NavigationControl);
+    expect(mapControlExport({ NavigationControl, default: { NavigationControl: Wrapped } }, 'NavigationControl')).to.equal(NavigationControl);
+    expect(mapControlExport({ default: { NavigationControl: Wrapped } }, 'NavigationControl')).to.equal(Wrapped);
+    expect(mapControlExport({ default: {} }, 'NavigationControl')).to.equal(null);
+    const { proxy, revoke } = Proxy.revocable({}, {}); revoke();
+    expect(mapControlExport(proxy, 'NavigationControl')).to.equal(null);
+    expect(mapControlExport({ NavigationControl: () => undefined }, 'NavigationControl')).to.equal(null);
+  });
 });

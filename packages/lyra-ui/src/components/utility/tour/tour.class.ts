@@ -465,7 +465,12 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   set placement(next: Placement) {
     const normalized = TOUR_PLACEMENT_CONVERTER.normalizeReflected(this, 'placement', next);
     const old = this._placement;
-    if (old === normalized) return;
+    if (old === normalized) {
+      // An unsupported script write still reflects its fallback, as a plain reflected property
+      // did. Attribute-originated writes arrive already converted, so they never land here.
+      if (next !== normalized) this.setAttribute('placement', normalized);
+      return;
+    }
     this._placement = normalized;
     this.requestUpdate('placement', old);
   }

@@ -112,6 +112,21 @@ function isTextareaAnchor(el: Element): el is HTMLTextAreaElement {
   return Boolean(el.ownerDocument.defaultView) && isHtmlElement(el) && el.localName === 'textarea';
 }
 
+/** The caret rectangle a text surface anchor (an element with a `caretRect()` method, such as
+ *  `<lr-rich-text-editor>`) reports, when it is a finite measurement. */
+function surfaceCaretRect(el: HTMLElement): DOMRect | null {
+  const measure = (el as HTMLElement & { caretRect?: unknown }).caretRect;
+  if (typeof measure !== 'function') return null;
+  try {
+    const rect: unknown = measure.call(el);
+    if (!rect || typeof rect !== 'object') return null;
+    const { left, top, height } = rect as DOMRect;
+    return Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(height) ? rect as DOMRect : null;
+  } catch {
+    return null;
+  }
+}
+
 
 export interface LyraMentionPopoverEventMap {
   'lr-mention-select': CustomEvent<LyraMentionSelectDetail>;
@@ -159,7 +174,10 @@ export interface LyraMentionPopoverEventMap {
  * paints (`caretClientRect()`, the standard hidden-mirror-element technique
  * — see that function's own doc) and positions against that single point
  * with the shared anchored positioner, so the popup tracks the caret
- * rather than sitting under the whole textarea. Any other `anchor` element
+ * rather than sitting under the whole textarea. An `anchor` with a
+ * `caretRect()` method (a text surface such as `<lr-rich-text-editor>`, see
+ * `LyraMentionTextSurface`) is positioned the same way against the rectangle
+ * that method reports. Any other `anchor` element
  * (or a text control this component fails to measure, e.g. one with
  * `display: none`) falls back to `place(anchor, popup)` against the whole
  * element — the same whole-element anchoring `<lr-combobox>`/
@@ -313,7 +331,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   /** The element to position the popup relative to. When this is a plain
-   *  `<textarea>`/single-line text `<input>`, positioning is caret-precise
+   *  `<textarea>`/single-line text `<input>`, or an element with a
+   *  `caretRect()` method, positioning is caret-precise
    *  (see the class doc); any other element anchors the whole popup under
    *  that element's own box, the same as `<lr-combobox>`'s trigger. */
   @property({ attribute: false }) anchor?: HTMLElement;
@@ -606,11 +625,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // scroll/resize tracking until the host happens to change `query`/
     // `anchor` on the next keystroke. Mirrors lr-select's/lr-combobox's
     // identical fix.
+    // Only an open element closes silently here. A closed one must leave the flag alone: an
+    // adoptNode() move runs this after disconnect has already closed silently, and a commit()
+    // close may still be pending; updated() clears the flag on the next open either way.
     if (this.open) {
       this._silentClose = true;
       this.open = false;
-    } else {
-      this._silentClose = false;
     }
   }
 
@@ -630,11 +650,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.listboxHideToken++;
     this.cancelListboxHideSettle();
     this.listboxHidden = true;
+    // Only an open element closes silently here. A closed one must leave the flag alone: an
+    // adoptNode() move runs this after disconnect has already closed silently, and a commit()
+    // close may still be pending; updated() clears the flag on the next open either way.
     if (this.open) {
       this._silentClose = true;
       this.open = false;
-    } else {
-      this._silentClose = false;
     }
   }
 
@@ -1239,7 +1260,8 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   }
 
   /** Resolves what to actually hand `place()` -- a caret-precise virtual
-   *  point for a measurable text control, `anchor` itself otherwise. See the
+   *  point for a measurable text control or a text surface's `caretRect()`,
+   *  `anchor` itself otherwise. See the
    *  class doc's "Positioning" section. */
   private resolveAnchorElement(): HTMLElement | null {
     const anchor = this.anchor;
@@ -1247,26 +1269,24 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       this.virtualAnchor?.remove();
       return null;
     }
-    if (isTextControl(anchor)) {
-      const rect = caretClientRect(anchor);
-      if (rect) {
-        const owner = anchor.ownerDocument;
-        if (this.virtualAnchor && this.virtualAnchor.ownerDocument !== owner) {
-          this.virtualAnchor.remove();
-          this.virtualAnchor = null;
-        }
-        const virtual = this.virtualAnchor ?? (this.virtualAnchor = owner.createElement('div'));
-        virtual.style.position = 'fixed';
-        virtual.style.left = `${rect.left}px`;
-        virtual.style.top = `${rect.top}px`;
-        virtual.style.width = '0';
-        virtual.style.height = `${rect.height}px`;
-        virtual.style.pointerEvents = 'none';
-        const mount = owner.body ?? owner.documentElement;
-        if (mount) {
-          if (!virtual.isConnected) mount.appendChild(virtual);
-          return virtual;
-        }
+    const rect = isTextControl(anchor) ? caretClientRect(anchor) : surfaceCaretRect(anchor);
+    if (rect) {
+      const owner = anchor.ownerDocument;
+      if (this.virtualAnchor && this.virtualAnchor.ownerDocument !== owner) {
+        this.virtualAnchor.remove();
+        this.virtualAnchor = null;
+      }
+      const virtual = this.virtualAnchor ?? (this.virtualAnchor = owner.createElement('div'));
+      virtual.style.position = 'fixed';
+      virtual.style.left = `${rect.left}px`;
+      virtual.style.top = `${rect.top}px`;
+      virtual.style.width = '0';
+      virtual.style.height = `${rect.height}px`;
+      virtual.style.pointerEvents = 'none';
+      const mount = owner.body ?? owner.documentElement;
+      if (mount) {
+        if (!virtual.isConnected) mount.appendChild(virtual);
+        return virtual;
       }
     }
     // Whole-element anchoring never keeps a caret point from an earlier text-control anchor.

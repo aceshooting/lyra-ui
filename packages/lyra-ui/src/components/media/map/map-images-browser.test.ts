@@ -148,4 +148,39 @@ describe('map oriented JPEG browser decoding', () => {
       } finally { window.fetch = nativeFetch; }
     });
   }
+
+});
+
+describe('map image owner-realm rasterization', () => {
+  it('keeps a one CSS pixel thumbnail rim at a higher pixel ratio', async () => {
+    const context = { ...await ownerContext(), thumbnail: { shape: 'square' as const, border: 'rgb(0, 0, 255)' } };
+    const result = await prepareMapImages([{
+      id: 'thumb', width: 8, height: 8, pixelRatio: 2,
+      source: { kind: 'svg', markup: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="red"/></svg>' },
+    }], context);
+    expect(result.ok).to.equal(true);
+    if (!result.ok) return;
+    try {
+      const { data } = result.images[0]!.image!;
+      const pixel = (x: number, y: number) => Array.from(data.slice((y * 8 + x) * 4, (y * 8 + x) * 4 + 3));
+      expect(pixel(1, 4), 'two backing pixels of rim at 2x').to.deep.equal([0, 0, 255]);
+      expect(pixel(3, 4), 'the image inside the rim').to.deep.equal([255, 0, 0]);
+    } finally { result.dispose(); }
+  });
+
+  it('times decoding with the owner window', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Owner realm"></iframe>`);
+    const view = frame.contentWindow!, owner = frame.contentDocument!.createElement('div');
+    frame.contentDocument!.body.append(owner);
+    let timers = 0;
+    const setTimer = view.setTimeout.bind(view);
+    view.setTimeout = ((handler: TimerHandler, timeout?: number) => { timers += 1; return setTimer(handler, timeout); }) as typeof view.setTimeout;
+    const result = await prepareMapImages([{
+      id: 'svg', width: 4, height: 4, pixelRatio: 1,
+      source: { kind: 'svg', markup: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="red"/></svg>' },
+    }], { owner, signal: new AbortController().signal, isCurrent: () => true });
+    expect(result.ok).to.equal(true);
+    if (result.ok) result.dispose();
+    expect(timers > 0, 'the decode timeout is armed in the owner realm').to.equal(true);
+  });
 });

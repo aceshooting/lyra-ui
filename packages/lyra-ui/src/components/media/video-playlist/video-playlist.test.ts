@@ -97,7 +97,9 @@ describe('lr-video-playlist public contract', () => {
     `);
 
     const buttons = items(el);
-    expect(buttons.map((button) => button.textContent!.replace(/\s+/gu, ' ').trim())).to.deep.equal([
+    // Rows bind flush, so read each visible part rather than the joined text content.
+    expect(buttons.map((button) => [...button.querySelectorAll('[part="playlist-title"], [part="playlist-duration"]')]
+      .map((part) => part.textContent!.trim()).filter(Boolean).join(' '))).to.deep.equal([
       'Server-rendered introduction 2:05',
       'Server-rendered unavailable lesson',
     ]);
@@ -1912,5 +1914,62 @@ describe('lr-video-playlist row cursor, activation and row paint', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+});
+
+describe('seed snapshot and restart hardening', () => {
+  it('snapshots seed items so later caller mutation does not reach the rows', async () => {
+    const seed = [{ title: 'First' }, { title: 'Second' }];
+    const el = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist .items=${seed}></lr-video-playlist>`);
+    expect(items(el).length).to.equal(2);
+    (seed as Array<{ title: string }>).push({ title: 'Third' });
+    seed[0]!.title = 'Mutated';
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(items(el).map((button) => button.getAttribute('aria-label'))).to.deep.equal(['First', 'Second']);
+    expect(Object.isFrozen(el.items)).to.equal(true);
+  });
+
+  it('fails closed on revoked proxies and throwing accessors instead of throwing from render', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist></lr-video-playlist>`);
+    const revocable = Proxy.revocable([{ title: 'Hidden' }], {});
+    revocable.revoke();
+    el.items = revocable.proxy as never;
+    await el.updateComplete;
+    expect(items(el).length).to.equal(0);
+    const hostile = { get title(): string { throw new Error('hostile'); }, poster: 'https://example.test/p.jpg' };
+    const entryRevoked = Proxy.revocable({ title: 'Gone' }, {});
+    entryRevoked.revoke();
+    el.items = [hostile, entryRevoked.proxy, { title: 'Kept' }] as never;
+    await el.updateComplete;
+    expect(items(el).map((button) => button.getAttribute('aria-label'))).to.deep.equal(['Video 1', 'Kept']);
+  });
+
+  it('bounds the seed it retains', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist></lr-video-playlist>`);
+    el.items = Array.from({ length: 10_050 }, (_, index) => ({ title: `Item ${index}` }));
+    expect(el.items.length).to.equal(10_000);
+  });
+
+  it('does not replay a repeat-one video after a seek listener removes the playlist', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`
+      <lr-video-playlist repeat="one"><lr-video title="Only"></lr-video></lr-video-playlist>
+    `);
+    await settle(el);
+    const video = childVideos(el)[0]!;
+    const playback = stubPlayback(video);
+    Object.defineProperty(media(video), 'currentTime', { configurable: true, value: 9, writable: true });
+    video.addEventListener('timeupdate', () => { el.remove(); }, { once: true });
+    video.dispatchEvent(new Event('ended'));
+    expect(el.isConnected).to.equal(false);
+    expect(playback.playCalls).to.equal(0);
+  });
+
+  it('renders no template whitespace in seeded or live rows under white-space: pre', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-video-playlist
+      .items=${[{ title: 'One', duration: 65 }, { title: 'Two' }]}></lr-video-playlist></div>`);
+    const el = wrapper.querySelector('lr-video-playlist')!;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
   });
 });

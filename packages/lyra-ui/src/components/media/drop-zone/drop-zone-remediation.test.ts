@@ -1,4 +1,5 @@
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-drop-zone.js';
 import '../../lr-file-input.js';
@@ -227,4 +228,32 @@ it('snapshots the MIME allow list on assignment like lr-file-input', async () =>
     el.addEventListener('lr-files', (event) => resolve(event as CustomEvent<{ rejected: readonly { reason: string }[] }>), { once: true }));
   dragFiles(el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!, 'drop', [new File(['x'], 'notes.txt', { type: 'text/plain' })]);
   expect((await result).detail.rejected.map((entry) => entry.reason)).to.deep.equal(['type']);
+});
+
+it('normalizes size synchronously, restores m on removal, and repairs a foreign token', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone size="s"></lr-drop-zone>`);
+  expect(el.size).to.equal('s');
+  el.removeAttribute('size');
+  expect(el.size).to.equal('m');
+  el.setAttribute('size', 'huge');
+  expect(el.size).to.equal('m');
+  expect(el.getAttribute('size')).to.equal('m');
+  el.size = null as unknown as LyraDropZone['size'];
+  expect(el.size).to.equal('m');
+  const fresh = await fixture<LyraDropZone>(html`<lr-drop-zone></lr-drop-zone>`);
+  expect(fresh.getAttribute('size')).to.equal('m');
+});
+
+it('renders no template whitespace under white-space: pre, including the rejection list', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-drop-zone accept="image/*"
+    ><p>Drop</p></lr-drop-zone></div>`);
+  const el = wrapper.querySelector('lr-drop-zone')!;
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(['x'], 'x.txt', { type: 'text/plain' }));
+  const event = new DragEvent('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: transfer });
+  el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(event);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="rejection"]')).to.not.equal(null);
+  expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
 });

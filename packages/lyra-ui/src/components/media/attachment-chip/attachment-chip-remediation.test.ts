@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-attachment-chip.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -210,4 +211,92 @@ it('derives default action hover fill from the theme hover-mix knob', async () =
     await sendMouse({ type: 'move', position: [0, 0] });
     await resetMouse();
   }
+});
+
+describe('hostile file values and URL realms', () => {
+  it('renders a plain file-like image object without creating an object URL', async () => {
+    const calls: string[] = [];
+    const create = URL.createObjectURL;
+    URL.createObjectURL = (blob: Blob | MediaSource) => { calls.push('create'); return create.call(URL, blob); };
+    try {
+      const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip></lr-attachment-chip>`);
+      el.file = { name: 'shape.png', type: 'image/png', size: 4, lastModified: 1 } as unknown as File;
+      await el.updateComplete;
+      expect(calls).to.deep.equal([]);
+      expect(el.shadowRoot!.querySelector('[part="name"]')!.textContent).to.equal('shape.png');
+      expect(el.shadowRoot!.querySelector('[part="thumbnail"] img') === null).to.equal(true);
+    } finally {
+      URL.createObjectURL = create;
+    }
+  });
+
+  it('survives a revoked proxy file through render, events, and disconnect', async () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip></lr-attachment-chip>`);
+    el.file = proxy as unknown as File;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="name"]')!.textContent).to.equal('Untitled file');
+    const removed = oneEvent(el, 'lr-remove');
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-button"]')!.click();
+    expect(typeof (await removed).detail.attachmentId).to.equal('string');
+    el.remove();
+  });
+
+  it('keeps the file glyph and disconnects cleanly when the owner URL realm lacks object URLs', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow!;
+    const realm = view.URL as unknown as Record<string, unknown>;
+    const create = Object.getOwnPropertyDescriptor(realm, 'createObjectURL');
+    const revoke = Object.getOwnPropertyDescriptor(realm, 'revokeObjectURL');
+    let made = 0;
+    Object.defineProperty(realm, 'createObjectURL', { configurable: true, value: () => { made += 1; return `blob:${view.location.origin}/x`; } });
+    Object.defineProperty(realm, 'revokeObjectURL', { configurable: true, value: undefined });
+    try {
+      const el = document.createElement('lr-attachment-chip') as LyraAttachmentChip;
+      el.file = new File(['x'], 'photo.png', { type: 'image/png' });
+      view.document.body.append(el);
+      await el.updateComplete;
+      expect(made).to.equal(1);
+      Object.defineProperty(realm, 'createObjectURL', { configurable: true, value: () => { throw new Error('denied'); } });
+      el.file = new File(['y'], 'other.png', { type: 'image/png' });
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="thumbnail"] img') === null).to.equal(true);
+      expect(() => el.remove()).to.not.throw();
+    } finally {
+      if (create) Object.defineProperty(realm, 'createObjectURL', create);
+      if (revoke) Object.defineProperty(realm, 'revokeObjectURL', revoke);
+    }
+  });
+
+  it('normalizes status synchronously on property writes and attribute changes', async () => {
+    const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip></lr-attachment-chip>`);
+    el.status = 'bogus' as LyraAttachmentChip['status'];
+    expect(el.status).to.equal('pending');
+    el.setAttribute('status', 'uploading');
+    expect(el.status).to.equal('uploading');
+    el.setAttribute('status', 'nope');
+    expect(el.status).to.equal('pending');
+    expect(el.getAttribute('status')).to.equal('pending');
+    el.status = 'error';
+    el.removeAttribute('status');
+    expect(el.status).to.equal('pending');
+    el.status = null as unknown as LyraAttachmentChip['status'];
+    expect(el.status).to.equal('pending');
+  });
+
+  it('renders no template whitespace and keeps progress fill inside its track under white-space: pre', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre"><lr-attachment-chip
+      name="a.txt" status="error"></lr-attachment-chip></div>`);
+    const el = wrapper.querySelector('lr-attachment-chip')!;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
+    el.status = 'uploading';
+    el.progress = 50;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
+    const track = el.shadowRoot!.querySelector('[part="progress"]')!.getBoundingClientRect();
+    const fill = el.shadowRoot!.querySelector('[part="progress-fill"]')!.getBoundingClientRect();
+    expect(Math.round(fill.top - track.top)).to.equal(0);
+  });
 });

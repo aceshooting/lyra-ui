@@ -103,6 +103,13 @@ export function getEditorContext(canvas: HTMLCanvasElement): CanvasRenderingCont
   return canvas.getContext('2d', { willReadFrequently: true });
 }
 
+/** Frees a discarded working canvas's backing store now instead of at an unpredictable collection. */
+export function releaseEditorCanvas(canvas: HTMLCanvasElement | undefined): void {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 /** Draws the edited image, then any markup on top of the adjusted pixels. Returns the matrix
  * that maps source-image pixels to canvas pixels. */
 export function renderEditorImage(

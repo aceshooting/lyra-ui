@@ -16,6 +16,25 @@ export interface MapDataLayerHeatmapOptions {
   readonly intensity: number | readonly (readonly [number, number])[] | undefined;
 }
 
+/**
+ * `['match', input, label, output, …, fallback]` for string or integer labels. The engine checks
+ * label uniqueness against a plain object, so a label it already finds there (`constructor`,
+ * `toString`, `__proto__`, …) would reject the whole expression; such a list is lowered to an
+ * equivalent `['case', ['==', input, label], output, …, fallback]`, where the first equal label
+ * wins as in `match`. Labels must already be unique.
+ */
+export function stringMatchExpression(
+  input: unknown,
+  pairs: readonly (readonly [string | number, unknown])[],
+  fallback: unknown,
+): unknown[] {
+  const probe: Record<string, unknown> = {};
+  if (pairs.some(([label]) => String(label) in probe)) {
+    return ['case', ...pairs.flatMap(([label, output]) => [['==', input, label], output]), fallback];
+  }
+  return ['match', input, ...pairs.flatMap(([label, output]) => [label, output]), fallback];
+}
+
 /** `['step', input, base, threshold, output, …]`, retaining the admitted stop order. */
 export function stepExpression<T>(input: unknown, stops: readonly (readonly [number, T])[]): unknown[] {
   const expression: unknown[] = ['step', input, stops[0]![1]];
@@ -30,7 +49,7 @@ export function pointColorExpression(
   fallback: string,
 ): string | unknown[] {
   return field && colors.length
-    ? ['match', ['get', field], ...colors.flatMap(([value, color]) => [value, color]), fallback]
+    ? stringMatchExpression(['get', field], colors, fallback)
     : fallback;
 }
 
@@ -64,7 +83,7 @@ export function mutedCategoryOpacityExpression(
   opacity: number,
   visibleOpacity = 1,
 ): unknown[] {
-  return ['match', ['get', field], ...categories.flatMap((value) => [value, opacity]), visibleOpacity];
+  return stringMatchExpression(['get', field], categories.map(value => [value, opacity] as const), visibleOpacity);
 }
 
 /** Composes categorical line opacity with the interactive legend's hidden-category multiplier. */
@@ -77,7 +96,7 @@ export function lineOpacityExpression(
   multiplier: number,
 ): number | unknown[] {
   if (opacityField && opacityField !== field && categories.length) {
-    const base = ['match', ['get', opacityField], ...categories.flat(), opacity];
+    const base = stringMatchExpression(['get', opacityField], categories, opacity);
     return field && hidden.length
       ? ['*', base, mutedCategoryOpacityExpression(field, hidden, multiplier)]
       : base;
@@ -88,7 +107,7 @@ export function lineOpacityExpression(
   for (const category of hidden) {
     outputs.set(category, (outputs.get(category) ?? opacity) * multiplier);
   }
-  return ['match', ['get', field], ...Array.from(outputs).flat(), opacity];
+  return stringMatchExpression(['get', field], Array.from(outputs), opacity);
 }
 
 /** Converts a normalized scalar or ramp radius to MapLibre's data expression. */

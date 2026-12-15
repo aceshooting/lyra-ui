@@ -380,6 +380,31 @@ describe('map camera helpers', () => {
     extendExtentWithGeoJson(extent, 'not geojson');
     expect(extent.count).to.equal(1);
   });
+
+  it('ends on cyclic GeoJSON and skips unreadable nodes', () => {
+    const extent = emptyExtent();
+    const feature: Record<string, unknown> = { type: 'Feature', properties: {} };
+    feature['geometry'] = feature;
+    const ring: unknown[] = [[3, 4]]; ring.push(ring);
+    const collection: Record<string, unknown> = { type: 'FeatureCollection' };
+    const { proxy: revoked, revoke } = Proxy.revocable({}, {}); revoke();
+    const throwing = Object.defineProperty({ type: 'Feature' }, 'geometry', { get() { throw new Error('caller getter'); } });
+    collection['features'] = [feature, collection, revoked, throwing,
+      { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ring } }];
+    expect(() => { extendExtentWithGeoJson(extent, collection); }).not.to.throw();
+    expect(extentToBounds(extent)).to.deep.equal([[3, 4], [3, 4]]);
+  });
+
+  it('reads each camera option once and rejects options that cannot be read', () => {
+    let reads = 0;
+    const flipping = Object.defineProperty({}, 'zoom', { get() { reads += 1; return reads === 1 ? 5 : 'not a number'; } });
+    expect(normalizeCameraOptions(flipping)).to.deep.equal({ zoom: 5 });
+    expect(reads).to.equal(1);
+    const { proxy: revoked, revoke } = Proxy.revocable({ zoom: 3 }, {}); revoke();
+    expect(normalizeCameraOptions(revoked)).to.equal(undefined);
+    const { proxy: center, revoke: revokeCenter } = Proxy.revocable([1, 2], {}); revokeCenter();
+    expect(normalizeCameraOptions({ center, zoom: 2 })).to.deep.equal({ zoom: 2 });
+  });
 });
 
 describe('map camera', () => {

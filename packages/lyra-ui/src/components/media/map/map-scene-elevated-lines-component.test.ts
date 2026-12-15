@@ -296,3 +296,65 @@ describe('lr-map elevated scene paths and arcs', () => {
   }
 
 });
+
+describe('lr-map elevated scene line state recovery', () => {
+  let env: Awaited<ReturnType<typeof renderEnvironment>>;
+  beforeEach(async () => { env = await renderEnvironment(); });
+  afterEach(async () => { await env.close(); fixtureCleanup(); });
+
+  it('settles a failed line revision instead of waiting for an elevated runtime it no longer needs', async () => {
+    env.setLayerImporter(() => new Promise(() => {}));
+    let reported: StateDetail[] = [];
+    const { element } = await env.mount(element => { reported = states(element); element.scene = { objects: [sceneArc('raised')] }; });
+    await settled(reported, 'loading');
+    element.scene = { objects: [{ ...sceneArc('raised'), color: 'var(--scene-missing-color)' }] };
+    await settled(reported, 'unavailable', 'engine');
+  });
+
+  it('stays loading, never undrawn, while a synchronously failed elevated layer falls back', async () => {
+    env.setLayerImporter(async () => ({ createSceneLayer: () => { throw new Error('No custom layers'); } }));
+    let reported: StateDetail[] = [];
+    await env.mount(element => { reported = states(element); element.scene = { objects: [sceneArc('raised')] }; });
+    await settled(reported, 'partial', 'altitude');
+    expect(reported.slice(0, -1).map(state => state.state).filter(state => state !== 'loading')).to.deep.equal([]);
+  });
+
+  it('stays loading, never undrawn, while an installed elevated layer that reports failure falls back', async () => {
+    const runtime = fakeRuntime();
+    env.setLayerImporter(async () => runtime.module);
+    let reported: StateDetail[] = [];
+    await env.mount(element => { reported = states(element); element.scene = { objects: [sceneArc('raised')] }; }, recordSourceData);
+    await waitUntil(() => runtime.live().length === 1, 'elevated renderer installed');
+    const before = reported.length;
+    runtime.live()[0]!.host.onState?.('unavailable', 'render');
+    await settled(reported, 'partial', 'altitude');
+    expect(reported.slice(before, -1).map(state => state.state).filter(state => state !== 'loading')).to.deep.equal([]);
+    expect(reported.slice(0, -1).map(state => state.state).filter(state => state !== 'loading')).to.deep.equal([]);
+  });
+
+  it('reports elevated lines pending across a style replacement until the renderer is ready again', async () => {
+    const runtime = fakeRuntime(); env.setLayerImporter(async () => runtime.module);
+    let reported: StateDetail[] = [];
+    const { element } = await env.mount(element => { reported = states(element); element.scene = { objects: [sceneArc('raised')] }; });
+    await waitUntil(() => runtime.live().length === 1, 'elevated layer created', { timeout: 2000 });
+    const layer = runtime.live()[0]!;
+    layer.host.onState?.('ready'); await settled(reported, 'ready');
+    element.mapStyle = { version: 8, sources: {}, layers: [] };
+    await element.whenStyleReady(); await element.updateComplete; await renderTurns();
+    expect(reported.at(-1)?.state).to.equal('loading');
+    layer.host.onState?.('ready'); await settled(reported, 'ready');
+  });
+
+  it('retries a failed elevated renderer after the next style load', async () => {
+    const runtime = fakeRuntime(); env.setLayerImporter(async () => runtime.module);
+    let reported: StateDetail[] = [];
+    const { element } = await env.mount(element => { reported = states(element); element.scene = { objects: [sceneArc('raised')] }; });
+    await waitUntil(() => runtime.live().length === 1, 'elevated layer created', { timeout: 2000 });
+    runtime.live()[0]!.host.onState?.('unavailable', 'render');
+    await settled(reported, 'partial', 'altitude');
+    expect(runtime.live().length).to.equal(0);
+    element.mapStyle = { version: 8, sources: {}, layers: [] };
+    await element.whenStyleReady(); await element.updateComplete;
+    await waitUntil(() => runtime.live().length === 1, 'renderer retried on the new style', { timeout: 2000 });
+  });
+});

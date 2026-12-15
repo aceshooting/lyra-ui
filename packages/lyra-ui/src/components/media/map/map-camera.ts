@@ -1,4 +1,5 @@
 import { finiteRange } from '../../../internal/numbers.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 
 /** `[[west, south], [east, north]]`, the order maplibre-gl takes. */
 export type MapCameraBounds = readonly [readonly [number, number], readonly [number, number]];
@@ -34,10 +35,11 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Validates a camera command's options, or returns `undefined` when nothing in them is usable. */
+/** Validates a camera command's options, or returns `undefined` when nothing in them is usable.
+ *  Each field is read once, so a getter cannot pass validation with one value and supply another;
+ *  options that throw while being read (a revoked proxy, a throwing getter) are unusable. */
 export function normalizeCameraOptions(options: unknown, zoomLimits: readonly [number, number] = [0, 22]): MapCameraTarget | undefined {
   if (typeof options !== 'object' || options === null) return undefined;
-  const source = options as Record<string, unknown>;
   const target: {
     center?: [number, number];
     zoom?: number;
@@ -45,24 +47,36 @@ export function normalizeCameraOptions(options: unknown, zoomLimits: readonly [n
     pitch?: number;
     duration?: number;
   } = {};
-  const center = source['center'];
-  if (Array.isArray(center) && center.length === 2 && isFiniteNumber(center[0]) && isFiniteNumber(center[1])) {
-    target.center = [finiteRange(center[0], 0, -180, 180), finiteRange(center[1], 0, -90, 90)];
+  let duration: unknown;
+  try {
+    const source = options as Record<string, unknown>;
+    const center = source['center'];
+    if (isRuntimeArray(center) && center.length === 2) {
+      const longitude = center[0], latitude = center[1];
+      if (isFiniteNumber(longitude) && isFiniteNumber(latitude)) {
+        target.center = [finiteRange(longitude, 0, -180, 180), finiteRange(latitude, 0, -90, 90)];
+      }
+    }
+    const zoom = source['zoom'];
+    if (isFiniteNumber(zoom)) target.zoom = finiteRange(zoom, zoomLimits[0], zoomLimits[0], zoomLimits[1]);
+    const bearing = source['bearing'];
+    if (isFiniteNumber(bearing)) {
+      // Leave room for the engine to offset the bearing by a full turn without losing precision.
+      target.bearing = Math.abs(bearing) > Number.MAX_SAFE_INTEGER - 360 ? bearing % 360 : bearing;
+    }
+    const pitch = source['pitch'];
+    if (isFiniteNumber(pitch)) target.pitch = finiteRange(pitch, 0, 0, 85);
+    duration = source['duration'];
+  } catch {
+    return undefined;
   }
-  if (isFiniteNumber(source['zoom'])) target.zoom = finiteRange(source['zoom'], zoomLimits[0], zoomLimits[0], zoomLimits[1]);
-  const bearing = source['bearing'];
-  if (isFiniteNumber(bearing)) {
-    // Leave room for the engine to offset the bearing by a full turn without losing precision.
-    target.bearing = Math.abs(bearing) > Number.MAX_SAFE_INTEGER - 360 ? bearing % 360 : bearing;
-  }
-  if (isFiniteNumber(source['pitch'])) target.pitch = finiteRange(source['pitch'], 0, 0, 85);
   if (
     target.center === undefined &&
     target.zoom === undefined &&
     target.bearing === undefined &&
     target.pitch === undefined
   ) return undefined;
-  if (isFiniteNumber(source['duration']) && source['duration'] >= 0) target.duration = finiteRange(source['duration'], 0, 0, MAX_CAMERA_DURATION_MS);
+  if (isFiniteNumber(duration) && duration >= 0) target.duration = finiteRange(duration, 0, 0, MAX_CAMERA_DURATION_MS);
   return Object.freeze(target);
 }
 
@@ -95,40 +109,60 @@ export function extendExtent(extent: CoordinateExtent, longitude: unknown, latit
 /** Most positions one `fitToData()` call reads; geometry beyond it is ignored. */
 const MAX_FIT_POSITIONS = 5_000_000;
 
+/** Reads one property of caller data; a throwing getter or revoked proxy reads as `undefined`. */
+function readField(record: object, key: string): unknown {
+  try { return (record as Record<string, unknown>)[key]; } catch { return undefined; }
+}
+
+/** Length of a caller array, or `0` when it is not a readable array. */
+function readLength(value: unknown): number {
+  if (!isRuntimeArray(value)) return 0;
+  try {
+    const length = value.length;
+    return Number.isSafeInteger(length) && length > 0 ? length : 0;
+  } catch { return 0; }
+}
+
 /**
- * Extends `extent` with every position of an already-projected GeoJSON `Feature` or
- * `FeatureCollection`. Iterative, so deeply nested input cannot exhaust the call stack, and bounded
- * by `MAX_FIT_POSITIONS`. The box is a plain west/east span: data straddling the antimeridian frames
- * the long way round.
+ * Extends `extent` with every position of a GeoJSON `Feature` or `FeatureCollection`. Iterative,
+ * so deeply nested input cannot exhaust the call stack. Every visited object and array spends one
+ * unit of the `MAX_FIT_POSITIONS` budget and is visited at most once, so cyclic or self-referencing
+ * input ends; a throwing getter or revoked proxy is skipped. The box is a plain west/east span:
+ * data straddling the antimeridian frames the long way round.
  */
 export function extendExtentWithGeoJson(extent: CoordinateExtent, geojson: unknown): void {
+  const budget = { remaining: MAX_FIT_POSITIONS };
+  const seen = new WeakSet<object>();
   const stack: unknown[] = [geojson];
-  let budget = MAX_FIT_POSITIONS;
-  while (stack.length > 0 && budget > 0) {
+  const pushAll = (items: unknown): void => {
+    for (let i = readLength(items) - 1; i >= 0 && budget.remaining > 0; i -= 1) {
+      let item: unknown;
+      try { item = (items as readonly unknown[])[i]; } catch { continue; }
+      stack.push(item);
+    }
+  };
+  while (stack.length > 0 && budget.remaining > 0) {
     const node = stack.pop();
-    if (typeof node !== 'object' || node === null) continue;
-    const record = node as Record<string, unknown>;
-    switch (record['type']) {
-      case 'FeatureCollection': {
-        const features = record['features'];
-        if (Array.isArray(features)) for (let i = features.length - 1; i >= 0; i -= 1) stack.push(features[i]);
+    if (typeof node !== 'object' || node === null || seen.has(node)) continue;
+    seen.add(node);
+    budget.remaining -= 1;
+    switch (readField(node, 'type')) {
+      case 'FeatureCollection':
+        pushAll(readField(node, 'features'));
         break;
-      }
       case 'Feature':
-        stack.push(record['geometry']);
+        stack.push(readField(node, 'geometry'));
         break;
-      case 'GeometryCollection': {
-        const geometries = record['geometries'];
-        if (Array.isArray(geometries)) for (let i = geometries.length - 1; i >= 0; i -= 1) stack.push(geometries[i]);
+      case 'GeometryCollection':
+        pushAll(readField(node, 'geometries'));
         break;
-      }
       case 'Point':
       case 'MultiPoint':
       case 'LineString':
       case 'MultiLineString':
       case 'Polygon':
       case 'MultiPolygon':
-        budget -= extendExtentWithCoordinates(extent, record['coordinates'], budget);
+        extendExtentWithCoordinates(extent, readField(node, 'coordinates'), budget, seen);
         break;
       default:
         break;
@@ -136,21 +170,30 @@ export function extendExtentWithGeoJson(extent: CoordinateExtent, geojson: unkno
   }
 }
 
-/** Walks a GeoJSON `coordinates` tree of any depth; returns how many positions it read. */
-function extendExtentWithCoordinates(extent: CoordinateExtent, coordinates: unknown, budget: number): number {
-  let read = 0;
+/** Walks a GeoJSON `coordinates` tree of any depth, spending one budget unit per array visited. */
+function extendExtentWithCoordinates(
+  extent: CoordinateExtent,
+  coordinates: unknown,
+  budget: { remaining: number },
+  seen: WeakSet<object>,
+): void {
   const stack: unknown[] = [coordinates];
-  while (stack.length > 0 && read < budget) {
+  while (stack.length > 0 && budget.remaining > 0) {
     const node = stack.pop();
-    if (!Array.isArray(node) || node.length === 0) continue;
-    if (typeof node[0] === 'number') {
-      extendExtent(extent, node[0], node[1]);
-      read += 1;
-    } else {
-      for (let i = node.length - 1; i >= 0; i -= 1) stack.push(node[i]);
-    }
+    const length = readLength(node);
+    if (length === 0 || seen.has(node as object)) continue;
+    seen.add(node as object);
+    budget.remaining -= 1;
+    try {
+      const array = node as readonly unknown[];
+      const first = array[0];
+      if (typeof first === 'number') {
+        extendExtent(extent, first, array[1]);
+      } else {
+        for (let i = length - 1; i >= 0 && stack.length < budget.remaining; i -= 1) stack.push(array[i]);
+      }
+    } catch { /* An unreadable entry contributes no position. */ }
   }
-  return read;
 }
 
 /** The extent as a fit box, or `undefined` when no position was seen. */

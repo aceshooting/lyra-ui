@@ -1,4 +1,5 @@
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { OwnedIntersectionObserver, readIntersecting } from '../../../internal/owned-observer.js';
 
 interface Rect { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
@@ -103,12 +104,15 @@ export class MapCanvasAllocationController {
       const host = this.host.element, base = this.host.base(), target = this.host.target();
       let allocation: MapCanvasAllocation | undefined;
       const view = host.ownerDocument.defaultView;
+      // Only the viewport or a same-document HTML element can ever supply an allocation; anything
+      // else (null, a forged object, another document's node) is not polled every frame.
+      let pollable = false;
       if (host.isConnected && base && target !== undefined && view) {
         try {
           const candidate = target as HTMLElement | null;
-          const validTarget = target === 'viewport' || candidate !== null && typeof candidate === 'object' &&
-            candidate !== host && candidate.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
-            candidate.ownerDocument === host.ownerDocument && candidate.isConnected;
+          pollable = target === 'viewport' || isElementNode(candidate) && candidate !== host &&
+            candidate.namespaceURI === 'http://www.w3.org/1999/xhtml' && candidate.ownerDocument === host.ownerDocument;
+          const validTarget = target === 'viewport' || pollable && candidate!.isConnected;
           this.watch(validTarget ? target === 'viewport' ? host : candidate! : undefined);
           if (validTarget && compatibleAncestors(base, target)) {
             const rect = base.getBoundingClientRect();
@@ -139,7 +143,7 @@ export class MapCanvasAllocationController {
         this.host.changed(allocation);
       }
       if (this.stopped) return;
-      if (this.visible && host.isConnected && this.host.target() !== undefined && view && host.ownerDocument.defaultView === view) this.schedule(view);
+      if (pollable && this.visible && host.isConnected && this.host.target() !== undefined && view && host.ownerDocument.defaultView === view) this.schedule(view);
       else this.cancel();
     } finally { this.updating = false; }
   }

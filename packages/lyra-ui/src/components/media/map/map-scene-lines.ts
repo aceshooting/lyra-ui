@@ -55,7 +55,7 @@ function angle(a: Vector, b: Vector): number {
  * linearly and `height` adds a parabolic rise, `4t(1 - t)`, that peaks at the midpoint.
  */
 export function sceneArcAltitude(start: number, end: number, height: number, t: number): number {
-  return start + (end - start) * t + height * 4 * t * (1 - t);
+  return start + (end - start) * t + height * (4 * t * (1 - t));
 }
 
 /**
@@ -86,12 +86,14 @@ function steps(segment: Segment, step: number): number {
   return segment.greatCircle ? Math.max(segment.minimum, Math.ceil(segment.angle / step)) : 1;
 }
 
+/** Shifts `longitude` by whole turns to within 180 degrees of `previous`, in constant time even when
+ *  a winding path has carried `previous` many turns away from the canonical range. */
 function unwrap(longitude: number, previous: number | undefined): number {
   if (previous === undefined) return longitude;
-  let value = longitude;
-  while (value - previous > 180) value -= 360;
-  while (value - previous < -180) value += 360;
-  return value;
+  const difference = longitude - previous;
+  if (difference > 180) return longitude - 360 * Math.ceil((difference - 180) / 360);
+  if (difference < -180) return longitude + 360 * Math.ceil((-180 - difference) / 360);
+  return longitude;
 }
 
 function emit(target: SceneLineCoordinate[], longitude: number, latitude: number, altitude: number): void {

@@ -27,6 +27,19 @@ describe('map local image preparation', () => {
       expect(revoked).to.equal(true); expect((await fetch(input)).ok).to.equal(true);
     } finally { result.dispose(); URL.revokeObjectURL(input); }
   });
+  it('arms its decode timeout with the owner window', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Owner realm"></iframe>`);
+    const view = frame.contentWindow!, owner = frame.contentDocument!.createElement('div');
+    frame.contentDocument!.body.append(owner);
+    let timers = 0;
+    const setTimer = view.setTimeout.bind(view);
+    view.setTimeout = ((handler: TimerHandler, timeout?: number) => { timers += 1; return setTimer(handler, timeout); }) as typeof view.setTimeout;
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;
+    canvas.getContext('2d')!.fillRect(0, 0, 2, 2);
+    const result = await prepareMapLocalImage(canvas.toDataURL('image/png'), { owner, signal: new AbortController().signal, isCurrent: () => true });
+    result.dispose();
+    expect(timers > 0).to.equal(true);
+  });
   it('rejects MIME-mismatched and revoked input before forwarding it', async () => {
     const owner = await fixture<HTMLElement>(html`<div></div>`);
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 2;

@@ -233,9 +233,19 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     [part='trim-start'],
-    [part='trim-end'] {
+    [part='trim-end'],
+    [part='trim-start']:hover:where(:not([aria-disabled='true'])),
+    [part='trim-end']:hover:where(:not([aria-disabled='true'])),
+    [part='trim-start']:active:where(:not([aria-disabled='true'])),
+    [part='trim-end']:active:where(:not([aria-disabled='true'])) {
       forced-color-adjust: none;
       --_lr-audio-waveform-grip: Highlight;
+      background-color: transparent;
+    }
+    [part='trim-start']:hover:where(:not([aria-disabled='true'], :focus-visible)),
+    [part='trim-end']:hover:where(:not([aria-disabled='true'], :focus-visible)) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     [part='seek']:hover:where(:not([aria-disabled='true'])) {
       outline: var(--lr-border-width-thin) solid Highlight;

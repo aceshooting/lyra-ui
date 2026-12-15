@@ -24,7 +24,6 @@ export class MapSceneConfigurationController {
   private peer?: MapScenePeer;
   private generation?: number;
   private baseline?: Baseline;
-  private applied?: Baseline;
   private projectionOwned = false;
   private terrainOwned = false;
   private abort?: AbortController;
@@ -38,7 +37,7 @@ export class MapSceneConfigurationController {
     this.revision++;
     this.abort?.abort(); this.abort = undefined;
     this.pending = false;
-    this.peer = undefined; this.generation = undefined; this.baseline = undefined; this.applied = undefined;
+    this.peer = undefined; this.generation = undefined; this.baseline = undefined;
     this.projectionOwned = false; this.terrainOwned = false;
   }
 
@@ -51,32 +50,39 @@ export class MapSceneConfigurationController {
     const abort = new AbortController(); this.abort = abort;
     const revision = ++this.revision;
     const live = () => !abort.signal.aborted && this.revision === revision && this.peer === peer && current();
+    // A superseding sync that exits early still owns `pending`: the run it superseded can no longer
+    // clear it, so every non-live exit of the newest revision settles it here.
+    const abandon = (): void => {
+      if (this.revision !== revision || !this.pending) return;
+      this.pending = false;
+      this.options.changed();
+    };
     try {
-      if (!live()) return;
+      if (!live()) return abandon();
       const admittedTerrain = admitMapTerrain(terrain);
       for (const key of ['getStyle', 'getProjection', 'getTerrain'] as const) {
         if (typeof peer[key] !== 'function') throw new TypeError('Map scene reader unavailable');
       }
       const style = peer.getStyle!();
-      if (!live()) return;
+      if (!live()) return abandon();
       if (style === null || typeof style !== 'object' || Array.isArray(style)) throw new TypeError('Map style unavailable');
-      const originalProjection = peer.getProjection!(); if (!live()) return;
-      const originalTerrain = peer.getTerrain!(); if (!live()) return;
+      const originalProjection = peer.getProjection!(); if (!live()) return abandon();
+      const originalTerrain = peer.getTerrain!(); if (!live()) return abandon();
       const observed = snapshotMapSceneBaseline(originalProjection, originalTerrain);
-      if (!live()) return;
+      if (!live()) return abandon();
       if (!this.baseline) {
         // Reject accessor-bearing style descriptors even when a getter would conceal them.
         for (const key of ['projection', 'terrain']) {
           const descriptor = Object.getOwnPropertyDescriptor(style, key);
           if (descriptor && !('value' in descriptor)) throw new TypeError('Invalid map scene descriptor');
-          if (!live()) return;
+          if (!live()) return abandon();
         }
         const baseline = observed;
         const styleBaseline = snapshotMapSceneBaseline(Object.getOwnPropertyDescriptor(style, 'projection')?.value,
           Object.getOwnPropertyDescriptor(style, 'terrain')?.value);
         if (!mapSceneValueEqual(baseline, styleBaseline)) throw new TypeError('Inconsistent map scene readers');
-        if (!live()) return;
-        this.baseline = baseline; this.applied = baseline;
+        if (!live()) return abandon();
+        this.baseline = baseline;
       }
       const next = {
         projection: projection === undefined ? (this.projectionOwned ? this.baseline.projection : observed.projection) : Object.freeze({ type: projection }),
@@ -88,7 +94,7 @@ export class MapSceneConfigurationController {
       const writeTerrain = participatesTerrain && !mapSceneValueEqual(next.terrain, observed.terrain);
       if (participatesProjection && typeof peer.setProjection !== 'function' || participatesTerrain && typeof peer.setTerrain !== 'function') throw new TypeError('Map scene writer unavailable');
       const preparation = mapScenePreparation(participatesProjection ? next.projection : undefined, participatesTerrain ? next.terrain : undefined, style);
-      if (!live()) return;
+      if (!live()) return abandon();
       if (!writeProjection && !writeTerrain) {
         this.projectionOwned = projectionOwned; this.terrainOwned = terrainOwned;
         this.pending = false; this.work = Promise.resolve(); this.options.changed(); return;
@@ -97,13 +103,14 @@ export class MapSceneConfigurationController {
       this.pending = true;
       this.options.changed();
       this.work = this.apply(peer, preparation, next, writeProjection, writeTerrain, participatesProjection, participatesTerrain, abort.signal, live).then(() => {
-        if (!live()) return;
+        if (!live()) return abandon();
         this.projectionOwned = projectionOwned; this.terrainOwned = terrainOwned;
       }).catch(() => { if (live()) this.options.failed(); }).finally(() => {
         if (this.revision === revision) { this.pending = false; this.options.changed(); }
       });
     } catch {
       if (live()) { this.pending = false; this.options.failed(); }
+      else abandon();
       this.work = Promise.resolve();
     }
   }
@@ -122,29 +129,27 @@ export class MapSceneConfigurationController {
       if (!live()) return;
       const projectionNow = peer.getProjection!(); if (!live()) return;
       const terrainNow = peer.getTerrain!(); if (!live()) return;
-      const observed = snapshotMapSceneBaseline(projectionNow, terrainNow);
+      // Validates the live scene again after preparation; a damaged reader fails the application.
+      snapshotMapSceneBaseline(projectionNow, terrainNow);
       if (!live()) return;
       const style = peer.getStyle!();
       if (!live()) return;
       mapScenePreparation(participatesProjection ? next.projection : undefined, participatesTerrain ? next.terrain : undefined, style);
       if (!live()) return;
-      this.applied = observed;
       let nativeError = false;
       const error = () => { nativeError = true; };
       peer.on!('error', error);
       try {
         if (!live()) return;
         if (projection) {
-          // Record the effect before a native callback can request its release. Failure retires
-          // the map, while supersession can now restore this field from its captured baseline.
-          this.applied = { projection: next.projection, terrain: this.applied!.terrain };
+          // Record ownership before a native callback can request its release. Failure retires the
+          // map, while supersession can now restore this field from its captured baseline.
           this.projectionOwned = true;
           peer.setProjection!(next.projection);
         }
         if (nativeError) throw new Error('Map projection application failed');
         if (!live()) return;
         if (terrain) {
-          this.applied = { projection: this.applied!.projection, terrain: next.terrain };
           this.terrainOwned = true;
           peer.setTerrain!(next.terrain);
         }

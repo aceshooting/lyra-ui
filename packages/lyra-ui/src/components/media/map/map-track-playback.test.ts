@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LyraMap } from '../../lr-map.js';
+import { createTrackPlayback } from './map-track-playback.js';
 
 const track = [
   { time: 1000, longitude: 2, latitude: 40 },
@@ -212,4 +213,19 @@ it('stops a running route on a missing observation and accepts a subsequent rout
   expect(map.seekTrack(1100)).to.equal(false);
   map.playbackTrack = track;
   expect(map.seekTrack(1100)).to.equal(true);
+});
+
+it('runs its clock on the owner window it is given', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Owner realm"></iframe>`);
+  const view = frame.contentWindow!;
+  let frames = 0, reads = 0;
+  const request = view.requestAnimationFrame.bind(view), now = view.performance.now.bind(view.performance);
+  view.requestAnimationFrame = (callback => { frames += 1; return request(callback); }) as typeof view.requestAnimationFrame;
+  view.performance.now = () => { reads += 1; return now(); };
+  const playback = createTrackPlayback(track, 1, () => undefined, view);
+  try {
+    playback.start();
+    expect(playback.play()).to.equal(true);
+    await waitUntil(() => frames > 0 && reads > 0, 'the owner realm schedules frames and paints');
+  } finally { playback.dispose(); }
 });

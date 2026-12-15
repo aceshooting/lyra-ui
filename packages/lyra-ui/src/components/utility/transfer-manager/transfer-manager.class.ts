@@ -359,7 +359,9 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       aria-controls="panel" aria-description=${action}
       @click=${() => { this.collapsed = !this.collapsed; }}
     ><span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${countLabel}${
-      percent === undefined ? nothing : html`<span>${percent}</span>`
+      // The single space keeps the count and percentage separate words in the accessible name; the
+      // flex gap already separates them visually, so it never renders.
+      percent === undefined ? nothing : html` <span>${percent}</span>`
     }</button></div><div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>${
       this.collapsed || !count ? nothing : this.metrics(this.summary)
     }</div><div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${

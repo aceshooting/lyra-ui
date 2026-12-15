@@ -123,6 +123,9 @@ function array(value: unknown, minimum: number, maximum: number, capped = false)
   return result;
 }
 
+/** Arc rise ceiling in meters, matching the position altitude ceiling, so arc altitudes stay finite. */
+const MAX_ARC_HEIGHT = 100_000_000;
+
 function number(value: unknown, minimum = -Infinity, maximum = Infinity): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) invalid();
   return value === 0 ? 0 : value;
@@ -274,7 +277,7 @@ function object(data: Record<string, unknown>): UnstagedSceneObject {
     case 'arc': {
       const start = position(own(data, 'start')), end = position(own(data, 'end'));
       if (!segment(start, end)) invalid();
-      return Object.freeze({ ...base, kind, start, end, height: number(own(data, 'height'), 0),
+      return Object.freeze({ ...base, kind, start, end, height: number(own(data, 'height'), 0, MAX_ARC_HEIGHT),
         width: positive(own(data, 'width'), 2) });
     }
     case 'model': return Object.freeze({ ...base, kind, position: position(own(data, 'position')),

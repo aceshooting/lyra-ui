@@ -8,6 +8,8 @@ import {
   mutedCategoryOpacityExpression,
   pointColorExpression,
   pointRadiusExpression,
+  lineOpacityExpression,
+  stringMatchExpression,
 } from './map-data-layers.js';
 
 it('builds category and graduated paint expressions from already-resolved colors', () => {
@@ -98,4 +100,29 @@ it('resolves default heatmap stops only when the authored ramp cannot interpolat
     'interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0, 0, 0, 0)', 0.25, 'cool', 1, 'warm',
   ]);
   expect(fallbackReads).to.equal(1);
+});
+
+/** The engine's own branch-label check: labels are keys of a plain object, which must be unset. */
+function engineAcceptsMatch(expression: unknown): boolean {
+  if (!Array.isArray(expression) || expression[0] !== 'match') return true;
+  const cases: Record<string, unknown> = {};
+  for (let index = 2; index < expression.length - 1; index += 2) {
+    const label = String(expression[index]);
+    if (typeof cases[label] !== 'undefined') return false;
+    cases[label] = index;
+  }
+  return true;
+}
+
+it('lowers category expressions whose labels the engine finds on a plain object', () => {
+  for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf']) {
+    const color = pointColorExpression('kind', [['open', 'red'], [key, 'blue']], 'gray');
+    expect(engineAcceptsMatch(color), key).to.equal(true);
+    expect(color).to.deep.equal(['case', ['==', ['get', 'kind'], 'open'], 'red', ['==', ['get', 'kind'], key], 'blue', 'gray']);
+    expect(engineAcceptsMatch(mutedCategoryOpacityExpression('kind', [key], 0.2)), key).to.equal(true);
+    expect(engineAcceptsMatch(lineOpacityExpression('kind', 'kind', 1, [[key, 0.5]], [], 0.3)), key).to.equal(true);
+    const composed = lineOpacityExpression('kind', 'tier', 1, [[key, 0.5]], [key], 0.3) as unknown[];
+    expect(engineAcceptsMatch(composed[1]) && engineAcceptsMatch(composed[2]), key).to.equal(true);
+  }
+  expect(stringMatchExpression(['get', 'kind'], [['open', 1], ['closed', 2]], 0)).to.deep.equal(['match', ['get', 'kind'], 'open', 1, 'closed', 2, 0]);
 });

@@ -329,3 +329,33 @@ it('caches preview paint across slider redraws and invalidates on theme change a
     iframe.remove();
   }
 });
+
+it('pre-mounts the polite channel that annotation counts announce through', async () => {
+  const el = await ready(html`<lr-image-editor .src=${photo()} tools="rect"></lr-image-editor>`);
+  const sinks = (el as unknown as { announcements: { sinks: Map<string, unknown> } }).announcements.sinks;
+  expect([...sinks.keys()].sort()).to.deep.equal(['assertive', 'polite']);
+});
+
+it('releases the comparison scratch canvas on disconnect and zeroes discarded export canvases', async () => {
+  const el = await ready(html`<lr-image-editor .src=${photo(64, 48)} comparison="split"></lr-image-editor>`);
+  const state = el as unknown as { comparisonScratch?: HTMLCanvasElement };
+  await waitUntil(() => state.comparisonScratch !== undefined, 'split preview allocates its scratch canvas');
+  const scratch = state.comparisonScratch!;
+  expect(scratch.width).to.be.greaterThan(0);
+  const exported: HTMLCanvasElement[] = [];
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (this: HTMLCanvasElement, ...args: Parameters<HTMLCanvasElement['toBlob']>) {
+    exported.push(this);
+    return toBlob.apply(this, args);
+  };
+  try {
+    await el.exportBlob();
+  } finally {
+    HTMLCanvasElement.prototype.toBlob = toBlob;
+  }
+  expect(exported).to.have.lengthOf(1);
+  expect([exported[0]!.width, exported[0]!.height]).to.deep.equal([0, 0]);
+  el.remove();
+  expect(state.comparisonScratch === undefined).to.equal(true);
+  expect([scratch.width, scratch.height]).to.deep.equal([0, 0]);
+});

@@ -1927,7 +1927,7 @@ it('returns a frozen empty list without mutating candidates or emitting when ran
 
   el.remove();
   const result = el.randomize();
-  expect(result).to.deep.equal([]);
+  expect(result.length).to.equal(0);
   expect(Object.isFrozen(result)).to.equal(true);
   expect(changes).to.equal(0);
   expect([...el.children].some((child) => child.hasAttribute('hidden') || child.hasAttribute('aria-hidden'))).to.equal(false);
@@ -1939,7 +1939,7 @@ it('returns a frozen empty list without mutating candidates or emitting when ran
   let freshChanges = 0;
   fresh.addEventListener('lr-content-change', () => { freshChanges += 1; });
   const freshResult = fresh.randomize();
-  expect(freshResult).to.deep.equal([]);
+  expect(freshResult.length).to.equal(0);
   expect(Object.isFrozen(freshResult)).to.equal(true);
   expect(freshChanges).to.equal(0);
   expect(child.hasAttribute('hidden') || child.hasAttribute('aria-hidden')).to.equal(false);

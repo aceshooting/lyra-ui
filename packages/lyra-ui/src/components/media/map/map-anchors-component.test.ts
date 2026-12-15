@@ -580,6 +580,8 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
       await waitUntil(() => getComputedStyle(button).outlineStyle === 'dashed', 'a system hover edge on the close button');
       await sendMouse({ type: 'down' });
       await waitUntil(() => getComputedStyle(button).outlineStyle === 'double', 'a pressed edge on the close button');
+      const pressed = getComputedStyle(button);
+      expect(parseFloat(pressed.outlineOffset), 'the pressed edge stays inside the button').to.equal(-parseFloat(pressed.outlineWidth));
     } finally { await resetMouse(); await setForcedColors('none'); }
   });
 

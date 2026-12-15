@@ -227,3 +227,15 @@ describe('map scene descriptor admission', () => {
     next.dispose(); h.sources.dispose(); expect(h.releases).to.equal(2);
   });
 });
+
+describe('map scene arc height ceiling', () => {
+  it('admits arc heights up to 100,000,000 meters and rejects larger ones', () => {
+    const h = sceneSourceHarness();
+    const admitted = stageMapSceneAdmission({ objects: [{ ...sceneArc(), height: 100_000_000 }] }, { request: h.request(), sources: h.sources });
+    admitted.dispose();
+    for (const height of [100_000_001, Number.MAX_VALUE]) {
+      expect(() => stageMapSceneAdmission({ objects: [{ ...sceneArc(), height }] }, { request: h.request(), sources: h.sources })).to.throw();
+    }
+    h.sources.dispose();
+  });
+});

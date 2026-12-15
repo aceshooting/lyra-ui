@@ -2112,11 +2112,11 @@ it('uses a valid listbox exit transition shorthand and cancels pending exit sett
   let activeEndListeners = 0;
   const originalAdd = box.addEventListener.bind(box);
   const originalRemove = box.removeEventListener.bind(box);
-  box.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) => {
+  box.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
     if (type === 'transitionend') activeEndListeners += 1;
     originalAdd(type, listener, options);
   }) as typeof box.addEventListener;
-  box.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
+  box.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
     if (type === 'transitionend') activeEndListeners = Math.max(0, activeEndListeners - 1);
     originalRemove(type, listener, options);
   }) as typeof box.removeEventListener;
@@ -2230,6 +2230,55 @@ it('still emits lr-mention-close after a closed disconnect, closed adoption, or 
     el.remove();
     anchor.remove();
     frame.remove();
+  }
+});
+
+it('emits no lr-mention-close when an open popover is moved across documents with adoptNode', async () => {
+  const el = await openWithItems();
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const parent = el.parentElement!;
+  let closes = 0;
+  el.addEventListener('lr-mention-close', () => (closes += 1));
+  try {
+    // adoptNode() of a connected node disconnects it first (an open close), then adopts it
+    // with `open` already false; the adopt step must not undo the disconnect's silent close.
+    frame.contentDocument!.adoptNode(el);
+    document.adoptNode(el);
+    parent.append(el);
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(el.open).to.equal(false);
+    expect(closes).to.equal(0);
+  } finally {
+    el.anchor?.remove();
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('emits no lr-mention-close when a select listener moves the popover after it closes itself', async () => {
+  const el = await openWithItems();
+  const parent = el.parentElement!;
+  let closes = 0;
+  el.addEventListener('lr-mention-close', () => (closes += 1));
+  // The microtask runs after commit() has closed the popover but before its pending update.
+  el.addEventListener('lr-mention-select', () => queueMicrotask(() => {
+    el.remove();
+    parent.append(el);
+  }));
+  try {
+    const selected = oneEvent(el, 'lr-mention-select');
+    el.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    await selected;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(el.open).to.equal(false);
+    expect(el.isConnected).to.equal(true);
+    expect(closes).to.equal(0);
+  } finally {
+    el.anchor?.remove();
+    el.remove();
   }
 });
 

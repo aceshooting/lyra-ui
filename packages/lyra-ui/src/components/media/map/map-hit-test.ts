@@ -168,32 +168,42 @@ function queryCurrentMapHit(service: MapHitQueryService, point: { readonly x: nu
   } catch { return current() ? status('query-error') : status('stale'); }
 }
 
-/** Numeric value of a constant or a zoom-driven `interpolate`/`step` paint value; undefined otherwise. */
+/** Numeric value of a constant or a zoom-driven `interpolate`/`step` paint value; undefined
+ *  otherwise. A malformed curve (a non-finite or non-numeric stop or output, or a stop without its
+ *  output) is unknown, as is a non-finite zoom. */
 export function zoomPaintValue(value: unknown, zoom: number): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (!Number.isFinite(zoom)) return undefined;
   const count = length(value, 512);
-  if (count === undefined || count < 3) return undefined;
+  // Both forms are an operator, two leading arguments, then whole stop/output pairs.
+  if (count === undefined || count < 3 || count % 2 === 0) return undefined;
   const entry = (index: number): unknown => own(value, String(index));
   const input = entry(1), operator = entry(0);
   const zoomInput = (candidate: unknown): boolean => length(candidate, 1) === 1 && own(candidate, '0') === 'zoom';
+  const finite = (candidate: unknown): candidate is number => typeof candidate === 'number' && Number.isFinite(candidate);
+  const readStops = (): [number, number][] | undefined => {
+    const stops: [number, number][] = [];
+    for (let index = 3; index + 1 < count; index += 2) {
+      const stop = entry(index), output = entry(index + 1);
+      if (!finite(stop) || !finite(output)) return undefined;
+      stops.push([stop, output]);
+    }
+    return stops;
+  };
   if (operator === 'step') {
     if (!zoomInput(input)) return undefined;
-    let output = entry(2);
-    for (let index = 3; index + 1 < count; index += 2) {
-      const stop = entry(index); if (typeof stop !== 'number') return undefined;
+    const base = entry(2), stops = readStops();
+    if (!finite(base) || !stops) return undefined;
+    let output = base;
+    for (const [stop, next] of stops) {
       if (zoom < stop) break;
-      output = entry(index + 1);
+      output = next;
     }
-    return typeof output === 'number' && Number.isFinite(output) ? output : undefined;
+    return output;
   }
   if (operator !== 'interpolate' || !zoomInput(entry(2)) || count < 5) return undefined;
-  const stops: [number, number][] = [];
-  for (let index = 3; index + 1 < count; index += 2) {
-    const stop = entry(index), output = entry(index + 1);
-    if (typeof stop !== 'number' || typeof output !== 'number' || !Number.isFinite(stop) || !Number.isFinite(output)) return undefined;
-    stops.push([stop, output]);
-  }
-  if (!stops.length) return undefined;
+  const stops = readStops();
+  if (!stops?.length) return undefined;
   if (zoom <= stops[0]![0]) return stops[0]![1];
   for (let index = 1; index < stops.length; index++) {
     const [z1, v1] = stops[index]!, [z0, v0] = stops[index - 1]!;

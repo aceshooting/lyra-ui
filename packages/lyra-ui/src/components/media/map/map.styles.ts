@@ -934,16 +934,20 @@ export const styles = css`
     overflow-wrap: anywhere;
     ${interactiveTransition}
   }
-  [part='layers-trigger']:hover, .map-layers-picker:where(:not([data-disabled])) > summary:hover,
+  details:where(:not([inert])) > [part='layers-trigger']:hover, .map-layers-picker:where(:not([data-disabled])) > summary:hover,
   .map-layers-option:where(:not(:has(input:disabled))):hover {
     background: var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet));
   }
-  [part='layers-trigger']:active, .map-layers-picker:where(:not([data-disabled])) > summary:active,
+  details:where(:not([inert])) > [part='layers-trigger']:active, .map-layers-picker:where(:not([data-disabled])) > summary:active,
   .map-layers-option:where(:not(:has(input:disabled))):active {
     background: var(--lr-map-control-active-bg, ${activeFill('var(--lr-map-control-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part='layers-trigger']:focus-visible, .map-layers-picker > summary:focus-visible {
     ${focusRingInset}
+  }
+  /* A disabled control is an inert disclosure: its trigger shows the shared disabled affordance. */
+  details:where([inert]) > [part='layers-trigger'] {
+    ${disabledControl}
   }
   [part='layers-panel'] {
     display: grid;
@@ -1079,11 +1083,14 @@ export const styles = css`
     background: var(--_map-scene-control-fill);
     color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
   }
+  /* The pressed text colour outranks the resting hover colour, so a hovered pressed control keeps it. */
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']):hover:where(:not(:disabled)) {
     background: var(--lr-map-control-hover-bg, ${hoverFill('var(--_map-scene-control-fill)')});
+    color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
   }
   .maplibregl-ctrl-group button:where([aria-pressed='true'], [aria-pressed='mixed']):active:where(:not(:disabled)) {
     background: var(--lr-map-control-active-bg, ${activeFill('var(--_map-scene-control-fill)')});
+    color: var(--lr-map-control-pressed-color, var(--lr-color-brand));
   }
   .maplibregl-ctrl-icon {
     position: relative;
@@ -1273,13 +1280,16 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     /* Forced colors flatten the icon close button's hover and pressed fills, so give it a system edge. */
-    [part='anchor-close'][data-appearance='icon']:where(:hover) {
+    [part='anchor-close'][data-appearance='icon']:where(:hover),
+    .maplibregl-popup-close-button:where(:hover) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='anchor-close'][data-appearance='icon']:where(:active) {
-      outline-style: double;
-      outline-width: var(--lr-border-width-medium);
+    /* The whole edge is set, so a keyboard or touch press without hover still draws it inside. */
+    [part='anchor-close'][data-appearance='icon']:where(:active),
+    .maplibregl-popup-close-button:where(:active) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
   }
   ${glassScrollLayerStyles}
@@ -1327,7 +1337,7 @@ export const styles = css`
     /* Author fills are replaced here, so hover on a native control gets a system-colour edge. */
     .maplibregl-ctrl-group button:hover:not(:disabled),
     .maplibregl-ctrl-attrib-button:hover,
-    [part='layers-trigger']:hover,
+    details:where(:not([inert])) > [part='layers-trigger']:hover,
     .map-layers-picker:where(:not([data-disabled])) > summary:hover,
     .map-layers-option:where(:not(:has(input:disabled))):hover {
       outline: var(--lr-border-width-thin) solid Highlight;

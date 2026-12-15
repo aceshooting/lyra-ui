@@ -60,3 +60,44 @@ it('preserves the listbox opacity transition while removing the settled closed l
     await waitUntil(() => listbox.hasAttribute('hidden'), 'the settled-closed listbox leaves layout');
   }
 });
+
+it('slides between its closed and open positions and settles open without a transform', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <input aria-label="Message">
+      <lr-mention-popover data-lr-theme-scope style="--lr-transition-fast: 1000ms linear"></lr-mention-popover>
+    </div>
+  `);
+  const control = wrapper.querySelector<LyraMentionPopover>('lr-mention-popover')!;
+  control.anchor = wrapper.querySelector('input')!;
+  control.items = [{ suggestionId: 'a', label: 'Suggestion' }];
+  const listbox = listboxOf(control);
+  const slide = () => listbox.getAnimations()
+    .find((animation) => (animation as CSSTransition).transitionProperty === 'transform');
+  const offset = () => new DOMMatrixReadOnly(getComputedStyle(listbox).transform).m42;
+  const finishAll = () => { for (const animation of listbox.getAnimations()) animation.finish(); };
+
+  control.open = true;
+  await waitUntil(() => getComputedStyle(listbox).visibility === 'visible', 'the listbox opens');
+  finishAll();
+  control.open = false;
+  await control.updateComplete;
+  const closing = slide();
+  expect(closing === undefined, 'closing animates the transform').to.equal(false);
+  closing!.pause();
+  closing!.currentTime = 500;
+  const halfway = offset();
+  expect(halfway).to.be.within(-3, -1);
+
+  control.open = true;
+  await control.updateComplete;
+  const opening = slide();
+  expect(opening === undefined, 'opening animates the transform').to.equal(false);
+  opening!.pause();
+  const duration = Number(opening!.effect!.getComputedTiming().duration);
+  opening!.currentTime = duration / 2;
+  expect(offset()).to.be.within(halfway + 0.1, -0.1);
+  finishAll();
+  // An identity transform would keep the open listbox a containing block for fixed descendants.
+  expect(getComputedStyle(listbox).transform).to.equal('none');
+});

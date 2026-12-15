@@ -144,9 +144,10 @@ describe('lr-map scene renderer connection', () => {
       element.scene = { objects: [{ ...sceneMarker('A'), color: 'var(--scene-reentry-color)' }] };
     });
     const bridge = await env.bridge(peer), original = window.getComputedStyle; let armed = true, reentered = false;
+    // Intercept the canvas-color probe: one hidden span carrying the scene color as its background.
     window.getComputedStyle = (target, pseudo) => {
       if (armed && target instanceof HTMLSpanElement && target.getRootNode() === element.shadowRoot &&
-        target.parentElement?.hidden === true && target.style.color.includes('--scene-reentry-color')) {
+        target.hidden && target.style.backgroundColor.includes('--scene-reentry-color')) {
         armed = false; reentered = true; element.scene = { objects: [{ ...sceneMarker('B', 41), color: 'rgb(90, 100, 110)' }] };
       }
       return original.call(window, target, pseudo);

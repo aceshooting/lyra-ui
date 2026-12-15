@@ -33,12 +33,31 @@ function viewportGeometry(viewport: HTMLElement) {
   return { left: rect.left + viewport.clientLeft * sx, top: rect.top + viewport.clientTop * sy, sx, sy };
 }
 
+/** Layout pixels per client pixel along each axis, `1` for a degenerate (zero or nonfinite) scale. */
+export function viewportPixelScale(viewport: HTMLElement): { sx: number; sy: number } {
+  const { sx, sy } = viewportGeometry(viewport);
+  return { sx: Number.isFinite(sx) && sx > 0 ? sx : 1, sy: Number.isFinite(sy) && sy > 0 ? sy : 1 };
+}
+
+/** Reads a caller point once; an unreadable point (throwing getter, revoked proxy) is absent. */
+function readPoint(position: LyraPanZoomPoint | undefined): { x: number | undefined; y: number | undefined } | undefined {
+  if (position === undefined || position === null) return undefined;
+  try {
+    const { x, y }: { x: unknown; y: unknown } = position;
+    // A non-numeric coordinate falls back to the viewport centre, like a non-finite one.
+    return { x: typeof x === 'number' ? x : undefined, y: typeof y === 'number' ? y : undefined };
+  } catch {
+    return undefined;
+  }
+}
+
 export function pointerInViewport(viewport: HTMLElement, event: MouseEvent): LyraPanZoomPoint {
   const { left, top, sx, sy } = viewportGeometry(viewport);
   return { x: (event.clientX - left) / sx, y: (event.clientY - top) / sy };
 }
 
-export function captureViewAnchor(viewport: HTMLElement, position?: LyraPanZoomPoint): ViewAnchor | undefined {
+export function captureViewAnchor(viewport: HTMLElement, requested?: LyraPanZoomPoint): ViewAnchor | undefined {
+  const position = readPoint(requested);
   const box = paintedBox(viewport);
   if (!box.width || !box.height) return undefined;
   const { left, top, sx, sy } = viewportGeometry(viewport);

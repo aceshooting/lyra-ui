@@ -88,3 +88,24 @@ describe('lightbox native modal helper content', () => {
     }
   });
 });
+
+describe('lightbox native modal reconnect', () => {
+  it('moves into a native modal carrier when reconnected under a newer native modal', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><dialog><button>Inside</button></dialog><lr-lightbox></lr-lightbox></div>`);
+    const native = wrapper.querySelector('dialog')!;
+    const lightbox = wrapper.querySelector('lr-lightbox') as LyraLightbox;
+    try {
+      await lightbox.show();
+      expect(lightbox.shadowRoot!.querySelectorAll('dialog').length).to.equal(0);
+      native.showModal();
+      lightbox.remove();
+      wrapper.append(lightbox);
+      await lightbox.updateComplete;
+      await waitUntil(() => lightbox.shadowRoot!.querySelectorAll('dialog:modal').length === 1, 'the reconnected surface sits above the native modal');
+      expect(lightbox.open).to.equal(true);
+    } finally {
+      lightbox.remove();
+      native.close();
+    }
+  });
+});

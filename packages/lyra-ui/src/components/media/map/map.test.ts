@@ -6311,6 +6311,17 @@ describe('dataLayers clustering and heatmap', () => {
     expect(layers.get(id)!.paint!['text-color']).to.equal('rgb(18, 52, 86)');
   });
 
+  it('scores a translucent on-tone count color as it looks over the cluster fill', async () => {
+    const expected = { transparent: 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0.2)': 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0.8)': 'rgba(0, 0, 0, 0.8)' };
+    for (const [onBrand, color] of Object.entries(expected)) {
+      const el = (await fixture(html`<lr-map engine="maplibre" data-lr-theme-scope style=${`--lr-color-on-brand: ${onBrand}`}></lr-map>`)) as LyraMap;
+      const { layers } = stubMaplibreMap(el, { glyphs: 'https://example.invalid/{range}.pbf' });
+      el.dataLayers = entry({ color: '#ffffff', cluster: {} });
+      await el.updateComplete;
+      expect(layers.get(`${dataLayerResourceId(el, 'pins')}-cluster-count`)!.paint!['text-color'], onBrand).to.equal(color);
+    }
+  });
+
   it('keeps the default on-tone count with no halo and clears overrides on a retained cluster', async () => {
     const el = (await fixture(html`<lr-map engine="maplibre"></lr-map>`)) as LyraMap;
     const { layers, sources } = stubMaplibreMap(el, { glyphs: 'https://example.invalid/{range}.pbf' });

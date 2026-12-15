@@ -38,6 +38,8 @@ describe('anchor obstacle properties', () => {
     fc.assert(fc.property(fc.option(area, { nil: undefined }), fc.option(area, { nil: undefined }), (authored, avoid) => {
       const merged = mergeSafeAreas(authored, avoid);
       if (!avoid || !authored) { expect(merged).to.equal(authored ?? avoid); return; }
+      // Placement rejects an edge that is present but undefined, so the merge must not repair it.
+      if (Object.values<number | undefined>(authored).includes(undefined)) { expect(merged === authored, 'invalid area kept').to.equal(true); return; }
       for (const key of ['blockStart', 'inlineEnd', 'blockEnd', 'inlineStart'] as const) {
         expect(merged![key], key).to.equal(Math.max(authored[key] ?? 0, avoid[key] ?? 0));
       }

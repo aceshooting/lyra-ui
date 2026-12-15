@@ -714,7 +714,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     this.fieldInputElement(order[targetIndex]!)?.focus();
   }
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     // Every barring condition, not just `readonly`: an own/fieldset-cascaded `disabled` (and any
     // platform condition `willValidate` folds in) bars constraint validation exactly as `readonly`
     // does, and this override used to check only the one it happened to own — so a

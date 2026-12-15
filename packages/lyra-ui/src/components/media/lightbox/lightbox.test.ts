@@ -1526,3 +1526,57 @@ it('keeps focus inside the modal when Next disables itself on the last image', a
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.contain('previous-button');
   el.open = false;
 });
+
+describe('lr-lightbox close and frame lifecycle', () => {
+  it('stays in the top layer until its exit animation has finished', async () => {
+    const el = (await fixture(html`<lr-lightbox .images=${[image]} style="--hide-duration: 300ms"></lr-lightbox>`)) as LyraLightbox;
+    await el.show();
+    expect(el.matches(':popover-open')).to.equal(true);
+    const closed = el.close();
+    await el.updateComplete;
+    expect(el.hasAttribute('data-closing')).to.equal(true);
+    expect(el.matches(':popover-open'), 'the fading surface keeps its top-layer stacking').to.equal(true);
+    await closed;
+    expect(el.matches(':popover-open')).to.equal(false);
+  });
+
+  it('reports no lr-after-hide when removed during its exit animation', async () => {
+    const el = (await fixture(html`<lr-lightbox .images=${[image]} style="--hide-duration: 300ms"></lr-lightbox>`)) as LyraLightbox;
+    await el.show();
+    let afterHide = 0;
+    el.addEventListener('lr-after-hide', () => afterHide++);
+    const closed = el.close();
+    await el.updateComplete;
+    el.remove();
+    await closed;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(afterHide).to.equal(0);
+  });
+
+  it('forwards .strings to the embedded pan-zoom frame', async () => {
+    const el = (await fixture(html`<lr-lightbox .images=${[image]}></lr-lightbox>`)) as LyraLightbox;
+    el.strings = { zoomIn: 'Enlarge now' };
+    await el.show();
+    const frame = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-pan-zoom')!;
+    await frame.updateComplete;
+    expect(frame.shadowRoot!.querySelector('[part="zoom-in"]')?.getAttribute('aria-label')).to.equal('Enlarge now');
+    await el.close();
+  });
+
+  it('unmounts the frame controls with without-zoom and keeps focus inside the viewer', async () => {
+    const el = (await fixture(html`<lr-lightbox .images=${[image]}></lr-lightbox>`)) as LyraLightbox;
+    await el.show();
+    const frame = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-pan-zoom')!;
+    await frame.updateComplete;
+    const reset = frame.shadowRoot!.querySelector<HTMLButtonElement>('[part="reset"]')!;
+    await focusAfterPointer(reset, frame.shadowRoot!.querySelector<HTMLElement>('[part="controls"]')!);
+    expect(frame.shadowRoot!.activeElement?.getAttribute('part')).to.equal('reset');
+    el.withoutZoom = true;
+    await el.updateComplete;
+    await frame.updateComplete;
+    expect(frame.shadowRoot!.querySelectorAll('[part="controls"]')).to.have.length(0);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(el.shadowRoot!.activeElement?.getAttribute('part') ?? null).to.equal('close-button');
+    await el.close();
+  });
+});

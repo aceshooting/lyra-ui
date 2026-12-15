@@ -14,7 +14,7 @@ function statusLog(element: LyraMap): SceneStatus[] {
   });
   return states;
 }
-function report(host: RenderBridgeHost, state: 'installed' | 'pending' | 'unavailable', revision?: number) {
+function report(host: RenderBridgeHost, state: 'installed' | 'pending' | 'unavailable', revision?: number): Parameters<RenderBridgeHost['onState']>[0] {
   const input = host.captureRenderInput();
   return { state, acceptedSceneRevision: revision ?? input.acceptedSceneRevision,
     presentationRevision: input.presentationRevision, allocationRevision: input.allocation?.revision,
@@ -279,4 +279,39 @@ describe('lr-map scene renderer recovery', () => {
     });
   }
 
+});
+
+describe('lr-map scene marker failure settlement', () => {
+  let env: Awaited<ReturnType<typeof renderEnvironment>>;
+  beforeEach(async () => { env = await renderEnvironment(); });
+  afterEach(async () => { await env.close(); fixtureCleanup(); });
+
+  it('reports unresolvable marker colors as unavailable instead of loading', async () => {
+    let states: SceneStatus[] = [];
+    await env.mount(element => { states = statusLog(element); element.scene = { objects: [{ ...sceneMarker(), color: 'var(--scene-missing-color)' }] }; });
+    await waitUntil(() => states.at(-1)?.state === 'unavailable', 'presentation failure reported');
+    expect(states.at(-1)?.code).to.equal('engine');
+  });
+
+  for (const code of ['limit', 'engine'] as const) {
+    it(`settles pending markers on a bridge ${code} error and recovers on the next installation`, async () => {
+      const { element, peer } = await env.mount(element => { element.scene = { objects: [sceneMarker()] }; });
+      const bridge = await env.bridge(peer), states = statusLog(element);
+      bridge.host.onState(report(bridge.host, 'pending'));
+      bridge.host.onError(code);
+      await waitUntil(() => states.at(-1)?.state === 'unavailable', 'renderer error settles pending markers');
+      expect(states.at(-1)?.code).to.equal(code);
+      bridge.host.onState(report(bridge.host, 'installed'));
+      await waitUntil(() => states.at(-1)?.state === 'ready', 'installation recovers');
+    });
+  }
+
+  it('replaces a context loss with the renderer state that settles its restoration', async () => {
+    const { element, peer } = await env.mount(element => { element.scene = { objects: [sceneMarker()] }; });
+    const bridge = await env.bridge(peer), states = statusLog(element);
+    bridge.host.onError('context-lost');
+    await waitUntil(() => states.at(-1)?.code === 'context-lost', 'context loss reported');
+    bridge.host.onState({ ...report(bridge.host, 'unavailable'), code: 'limit' });
+    await waitUntil(() => states.at(-1)?.code === 'limit', 'restoration settles to its own failure');
+  });
 });

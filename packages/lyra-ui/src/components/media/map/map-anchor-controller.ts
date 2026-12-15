@@ -133,8 +133,10 @@ export class MapAnchorController {
   private placement?: MapAnchorPlacement;
   private readonly frame = new OwnedFrame(this.host.element);
   /** When this anchor was last raised; the most recently raised one is painted in front. */
+  // oxlint-disable-next-line no-unused-private-class-members -- read on every ranked member by the static rank().
   private raisedAt = 0;
   /** The shared stack order of the current Escape entry. */
+  // oxlint-disable-next-line no-unused-private-class-members -- read on the focused sibling anchor by activate().
   private order = 0;
   /** The next placement starts a session: it raises the anchor and honours a child's `[autofocus]`. */
   private fresh = true;

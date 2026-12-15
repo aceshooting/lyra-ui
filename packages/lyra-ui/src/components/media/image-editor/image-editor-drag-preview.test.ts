@@ -154,3 +154,26 @@ for (const interruption of ['mode', 'canvas', 'source', 'disconnect'] as const) 
     expect(editor.previewCanvas === active).to.equal(true);
   });
 }
+
+it('zeroes the reduced drag surface when the drag ends', async () => {
+  const { canvas } = await setup();
+  pointer(canvas, 'pointerdown', .75);
+  pointer(canvas, 'pointermove', .875);
+  await waitUntil(() => detail(canvas) < 75);
+  const surfaces: HTMLCanvasElement[] = [];
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+    if (args[0] instanceof HTMLCanvasElement) surfaces.push(args[0]);
+    return (drawImage as (...rest: unknown[]) => void).apply(this, args);
+  };
+  try {
+    pointer(canvas, 'pointermove', .9);
+    await waitUntil(() => surfaces.length > 0, 'drag repaint draws through the reduced surface');
+  } finally {
+    CanvasRenderingContext2D.prototype.drawImage = drawImage;
+  }
+  const surface = surfaces[0]!;
+  expect(surface.width).to.be.greaterThan(0);
+  pointer(canvas, 'pointerup', .9);
+  expect([surface.width, surface.height]).to.deep.equal([0, 0]);
+});

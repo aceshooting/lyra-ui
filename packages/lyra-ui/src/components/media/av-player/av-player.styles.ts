@@ -352,7 +352,17 @@ export const styles = css`
     color: var(--lr-color-text);
     background: var(--lr-color-surface);
   }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  /* Reduced transparency and increased contrast keep the themed treatment and only make its own
+     scrim opaque: system colours belong to forced colours alone, where they follow the palette the
+     user chose instead of overriding the theme with a light Canvas under a dark one. */
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    :host([controls-surface='clear']) [part='toolbar'] {
+      --_lr-media-clear-scrim-start: 1;
+      --_lr-media-clear-scrim-end: 1;
+      background-color: var(--lr-mask-opaque);
+    }
+  }
+  @media (forced-colors: active) {
     :host([controls-surface='clear']) [part='toolbar'] {
       background: Canvas;
       color: CanvasText;

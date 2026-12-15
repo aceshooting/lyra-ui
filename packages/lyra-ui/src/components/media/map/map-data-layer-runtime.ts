@@ -1,3 +1,4 @@
+import type { SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 import type { CanonicalPointImage } from './map-point-images.js';
 import type { Feature, FeatureCollection } from 'geojson';
 import { projectChoroplethNoData, type CanonicalChoroplethNoData } from '../../../internal/choropleth-no-data.js';
@@ -13,7 +14,7 @@ import {
 import { projectMapInteractionOptions, type CanonicalMapInteraction } from './map-interaction-options.js';
 import { projectMapDataLayerModel, projectMapRowPlacement, projectMapLabelOptions, type CanonicalMapLabel } from './map-data-layer-model.js';
 import { projectAdmittedGeoJson, type CanonicalGeoJsonProjection } from './map-geojson-diff.js';
-import type { MapDataLayerPointRadius } from './map-data-layers.js';
+import { stringMatchExpression, type MapDataLayerPointRadius } from './map-data-layers.js';
 import {
   boundedOwnArrayLength,
   isRuntimeArray,
@@ -416,8 +417,8 @@ function projectLineDash(raw: unknown, field: string | undefined): readonly unkn
   if (constant || !field) return constant;
   const categories = projectCategoryEntries(raw, dashPattern);
   if (!categories.length) return undefined;
-  return Object.freeze(['match', ['get', field],
-    ...categories.flatMap(([key, pattern]) => [key, ['literal', pattern]]), ['literal', [1]]]);
+  return Object.freeze(stringMatchExpression(['get', field],
+    categories.map(([key, pattern]) => [key, ['literal', pattern]] as const), ['literal', [1]]));
 }
 
 function projectLineOptions(value: unknown): CanonicalLineOptions | undefined {
@@ -596,7 +597,19 @@ export function projectMapChoropleth(value: unknown): CanonicalMapChoropleth | u
   }
 }
 
+/** The owner window's own origin as the location that vouches for a same-origin custom-scheme
+ * source URL. An opaque (`'null'`) or unparsable origin vouches for nothing, so only web URLs pass;
+ * the module realm's location is never consulted. */
+function ownerDocumentLocation(ownerOrigin: string): SafeUrlDocumentLocation | null {
+  if (ownerOrigin === 'null') return null;
+  try {
+    const parsed = new URL(ownerOrigin);
+    return { protocol: parsed.protocol, host: parsed.host, origin: ownerOrigin };
+  } catch { return null; }
+}
+
 /** One immutable projection of a `dataLayers` assignment, resolved against the owner document. */
 export function projectMapDataLayers(source: unknown, baseUrl: string, ownerOrigin: string) {
-  return projectMapDataLayerModel(source, { baseUrl, ownerOrigin, projectGeoJson: projectMapDataLayer });
+  return projectMapDataLayerModel(source, { baseUrl, ownerOrigin, documentLocation: ownerDocumentLocation(ownerOrigin),
+    projectGeoJson: projectMapDataLayer });
 }

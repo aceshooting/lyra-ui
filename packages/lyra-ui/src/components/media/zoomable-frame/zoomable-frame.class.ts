@@ -327,7 +327,8 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
 
   /** The URL of the content to display. Active/non-embeddable schemes are rejected. */
   @property() src = '';
-  /** Inline HTML to display. A present `srcdoc` wins over `src`, including an empty attribute. */
+  /** Inline HTML to display. A present `srcdoc` wins over `src`, including an empty attribute; a
+   *  nonstring property value renders as an empty document. */
   @property() srcdoc = '';
   /** Forwards the native fullscreen opt-in to the iframe. */
   @property({ type: Boolean }) allowfullscreen = false;
@@ -608,10 +609,10 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       this.navigationGeneration++;
     }
     if (changed.has('withoutInteraction') && this.withoutInteraction) {
-      const frame = this.iframe;
-      const wasFocused = this.frameIsActive(frame);
-      this.releaseFrameFocus(frame);
-      if (wasFocused) this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
+      this.releaseFrameFocus(this.iframe);
+      // Closes any host focus still owed, even when focus left without a boundary event reaching
+      // the frame; a no-op when no host focus was emitted.
+      this.emitHostBlur(undefined, activeElementIn(this.ownerDocument));
       this.setFrameFocused(false);
     }
   }
@@ -666,8 +667,14 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     return this.cachedZoomLevels;
   }
 
+  /** The inline document markup; a nonstring property value renders as an empty document. */
+  private get safeSrcdoc(): string {
+    const value: unknown = this.srcdoc;
+    return typeof value === 'string' ? value : '';
+  }
+
   private get hasInlineDocument(): boolean {
-    return this.hasAttribute('srcdoc') || (typeof this.srcdoc === 'string' && this.srcdoc !== '');
+    return this.hasAttribute('srcdoc') || this.safeSrcdoc !== '';
   }
 
   private get hasNavigation(): boolean {
@@ -678,7 +685,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
     const inline = this.hasInlineDocument;
     return JSON.stringify([
       inline,
-      inline ? this.srcdoc : safeZoomableFrameSrc(this.src),
+      inline ? this.safeSrcdoc : safeZoomableFrameSrc(this.src),
       this.allowfullscreen,
       safeLoading(this.loading),
       safeReferrerPolicy(this.referrerpolicy),
@@ -983,7 +990,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
       part="iframe"
       title=${label}
       src=${src ?? nothing}
-      srcdoc=${inline ? this.srcdoc : nothing}
+      srcdoc=${inline ? this.safeSrcdoc : nothing}
       ?allowfullscreen=${this.allowfullscreen && !allowsFullscreen(allow)}
       allow=${allow ?? nothing}
       name=${safeFrameName(this.name) ?? nothing}

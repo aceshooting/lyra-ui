@@ -125,17 +125,25 @@ export function trackOverlay(points: readonly LyraMapTrackPoint[], index: number
   return { layers, sources: [{ id: source, source: { type: 'geojson', data: { type: 'FeatureCollection', features } } }] };
 }
 
-/** A clock exists only while an attached map owns a nonempty admitted track. */
+/** A clock exists only while an attached map owns a nonempty admitted track. Frames and paint
+ * throttling use `view`, the map's own window, when given; otherwise the module realm's. */
 export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: number,
-  update: (detail: LyraMapPlaybackProgressDetail, moved: boolean, tick: boolean, ended: boolean) => void) {
+  update: (detail: LyraMapPlaybackProgressDetail, moved: boolean, tick: boolean, ended: boolean) => void,
+  view?: Window | null) {
   const first = points[0]!.time, last = points[points.length - 1]!.time;
-  const clock = createSimulationClock({ range: [first, last], instant: first, rate });
+  const owner = view && typeof view.requestAnimationFrame === 'function' ? view : undefined;
+  const scheduler = owner ? {
+    monotonicNow: () => owner.performance.now(), epochNow: () => Date.now(),
+    requestFrame: (callback: () => void) => owner.requestAnimationFrame(callback),
+    cancelFrame: (handle: unknown) => { owner.cancelAnimationFrame(handle as number); },
+  } : undefined;
+  const clock = createSimulationClock({ range: [first, last], instant: first, rate }, scheduler ? { scheduler } : {});
   let disposed = false;
   let index = -1, previousPaint = -Infinity;
   function render(snapshot: ClockSnapshot): void {
     const time = snapshot.instant;
     const tick = snapshot.reason === 'tick' && snapshot.playing;
-    const now = performance.now();
+    const now = (owner ?? globalThis).performance.now();
     if (tick && now - previousPaint < 80) return;
     previousPaint = now;
     let lo = 0, hi = points.length;

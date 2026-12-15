@@ -5,6 +5,7 @@ import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { ControlMapEngine, type FakeMapControl } from '../../../../test/map-control-engine.js';
 import '../../lr-map.js';
+import { projectMapLayers } from './map-layers-control.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapLayerChangeDetail, type LyraMapLayersControlOptions } from '../../lr-map.js';
 
 type CornerControl = FakeMapControl & { onAdd?(): HTMLElement; onRemove?(): void };
@@ -381,4 +382,27 @@ it('gives disabled layer choices a disabled affordance and outlines hovered cont
     await setForcedColors('none');
     await resetMouse();
   }
+});
+
+it('projects a directory holding revoked arrays without throwing', () => {
+  const revoked = () => { const { proxy, revoke } = Proxy.revocable<unknown[]>([], {}); revoke(); return proxy; };
+  const directory = { basemaps: revoked(), groups: [{ id: 'g', label: 'Group', overlays: [
+    { id: 'o', label: 'Overlay', picker: { multiple: true, values: revoked(), choices: [{ id: 'a', label: 'A' }] } },
+    { id: 'p', label: 'Other', overlays: revoked(), picker: { choices: revoked() } },
+  ] }, { id: 'h', label: 'Hidden', overlays: revoked() }] };
+  let result: ReturnType<typeof projectMapLayers>;
+  expect(() => { result = projectMapLayers(directory, 'Layers', 'Basemap', false); }).not.to.throw();
+  expect(result!.basemaps).to.deep.equal([]);
+  expect(result!.groups[0]!.overlays.map(entry => entry.id)).to.deep.equal(['o', 'p']);
+});
+
+it('styles the trigger of a disabled control as disabled', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const trigger = root.querySelector<HTMLElement>('[part="layers-trigger"]')!;
+  expect(Number(getComputedStyle(trigger).opacity)).to.equal(1);
+  map.setAttribute('disabled', '');
+  await waitUntil(() => root.querySelector('[part="layers-control"] details')?.hasAttribute('inert') === true);
+  expect(getComputedStyle(trigger).cursor).to.equal('not-allowed');
+  expect(Number(getComputedStyle(trigger).opacity)).to.be.below(1);
 });

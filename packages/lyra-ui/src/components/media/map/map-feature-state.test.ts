@@ -204,3 +204,29 @@ describe('map retained feature state boundaries', () => {
     expect(calls.length).to.equal(0);
   });
 });
+
+describe('map retained feature state budget', () => {
+  it('checks a write against running totals instead of rescanning every retained entry', () => {
+    const { store } = fixture();
+    for (let id = 0; id < 1000; id++) { store.set(target(id), { a: 1, b: 2 }); store.remove(target(id), 'b'); }
+    const iterator = Set.prototype[Symbol.iterator]; let iterations = 0;
+    Set.prototype[Symbol.iterator] = function (this: Set<unknown>) { iterations++; return iterator.call(this); } as typeof iterator;
+    try { expect(store.set(target(5000), { c: 3 }).accepted).to.equal(true); } finally { Set.prototype[Symbol.iterator] = iterator; }
+    expect(iterations, 'one write does not walk the other entries').to.be.below(16);
+  });
+
+  it('keeps the aggregate text, node and entry limits after removals, replacements and replay', () => {
+    const { store, peer } = fixture();
+    const big = (seed: number) => ({ text: String(seed).padEnd(4000, 'x') });
+    let accepted = 0;
+    for (let id = 0; id < 400 && store.set(target(id), big(id)).accepted; id++) accepted++;
+    expect(accepted, 'about one MiB of retained text').to.be.within(250, 270);
+    store.remove(target(0)); store.replay(peer, 1);
+    expect(store.set(target(9999), big(9999)).accepted, 'a removal frees its share').to.equal(true);
+    expect(store.set(target(9999), big(1)).accepted, 'replacing an entry charges only the difference').to.equal(true);
+    store.dispose();
+    const fresh = fixture().store;
+    for (let id = 0; id < 1024; id++) expect(fresh.set(target(id), { v: id }).accepted).to.equal(true);
+    expect(fresh.set(target(2000), { v: 1 }).accepted, 'the entry cap').to.equal(false);
+  });
+});

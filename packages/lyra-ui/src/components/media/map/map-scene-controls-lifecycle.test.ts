@@ -236,3 +236,41 @@ describe('scene control callback retirement', () => {
     } finally { control.onRemove(); }
   });
 });
+
+describe('scene control activation and attach hardening', () => {
+  const sceneContext = { isCurrent: () => true, state: () => ({ ready: true, busy: false, label: 'Globe' }), unavailable: () => undefined };
+
+  it('re-enables the button and clears aria-busy when an activate listener throws', async () => {
+    const h = peer();
+    const control = new MapGlobeControl();
+    const root = control.onAdd(h.value);
+    control.setSceneContext(sceneContext);
+    control.on('activate', () => { throw new Error('listener failure'); });
+    expect(() => (control as unknown as { activate(): void }).activate()).to.throw('listener failure');
+    await Promise.resolve();
+    expect(button(root).disabled).to.equal(false);
+    expect(button(root).getAttribute('aria-busy')).to.equal('false');
+    control.onRemove();
+  });
+
+  it('retires the first attachment when onAdd runs again', () => {
+    const h = peer();
+    const control = new MapGlobeControl();
+    const first = control.onAdd(h.value);
+    h.corner.append(first);
+    control.onAdd(h.value);
+    expect(first.isConnected).to.equal(false);
+    expect([...h.listeners.values()].every(set => set.size === 1)).to.equal(true);
+    control.onRemove();
+    expect([...h.listeners.values()].every(set => set.size === 0)).to.equal(true);
+  });
+
+  it('adopts no peer when the canvas has no owner document', () => {
+    const h = peer();
+    const control = new MapGlobeControl();
+    const broken = { ...h.value, getCanvas: () => ({}) as HTMLCanvasElement };
+    expect(() => control.onAdd(broken)).to.throw(TypeError);
+    expect((control as unknown as { peer?: unknown }).peer).to.equal(undefined);
+    expect([...h.listeners.values()].every(set => set.size === 0)).to.equal(true);
+  });
+});

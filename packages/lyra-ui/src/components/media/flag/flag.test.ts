@@ -1740,3 +1740,61 @@ describe('settled sources, forced colors and reflected vocabularies', () => {
     }
   });
 });
+
+describe('resolver generation races', () => {
+  afterEach(() => setFlagUrlResolver(registerLyraFlagPeer()));
+
+  it('never caches an outgoing resolver result under the incoming generation', async () => {
+    let settle!: (resolver: (code: string) => Promise<string>) => void;
+    setFlagUrlResolver(new Promise((resolve) => { settle = resolve; }));
+    const el = await fixture<LyraFlag>(html`<lr-flag country="pt"></lr-flag>`);
+    await el.updateComplete;
+    // The outgoing resolver settles in the same task that installs its replacement.
+    // The outgoing resolver's own request is still pending when the incoming generation asks.
+    settle(() => new Promise<string>((resolve) => { setTimeout(() => resolve(TEST_FLAG_SRC), 100); }));
+    setFlagUrlResolver(async () => TEST_FLAG_SRC_REPLACEMENT);
+    expect((await img(el)).getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);
+  });
+
+  it('does not report a missing resolver for a generation that has already been replaced', async () => {
+    let settle!: (resolver: null) => void;
+    setFlagUrlResolver(new Promise((resolve) => { settle = resolve; }));
+    const { result: el, warnings } = await captureConsoleWarnings(async () => {
+      const mounted = await fixture<LyraFlag>(html`<lr-flag country="ie"></lr-flag>`);
+      await mounted.updateComplete;
+      settle(null);
+      setFlagUrlResolver(async () => TEST_FLAG_SRC);
+      await img(mounted);
+      return mounted;
+    });
+    expect(warnings).to.deep.equal([]);
+    expect(el.hasAttribute('data-error')).to.equal(false);
+  });
+});
+
+describe('same-task moves and hostile codes', () => {
+  afterEach(() => setFlagUrlResolver(registerLyraFlagPeer()));
+
+  it('keeps its assertive sink mounted across a same-task move while a load is pending', async () => {
+    const selector = `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`;
+    setFlagUrlResolver(() => new Promise<string>(() => {}));
+    const wrapper = await fixture<HTMLDivElement>(html`<div><section></section><lr-flag country="be"></lr-flag></div>`);
+    const el = wrapper.querySelector('lr-flag') as LyraFlag;
+    await waitUntil(() => document.querySelector(selector) !== null, 'the sink mounts when the load starts');
+    wrapper.querySelector('section')!.append(el);
+    await el.updateComplete;
+    await aTimeout(20);
+    expect(document.querySelector(selector) !== null, 'the moved flag still owns a mounted sink').to.equal(true);
+    el.remove();
+  });
+
+  it('treats a non-string country as absent instead of throwing', async () => {
+    const el = await fixture<LyraFlag>(html`<lr-flag></lr-flag>`);
+    el.country = ['fr'] as never;
+    await el.updateComplete;
+    el.country = ['fra'] as never;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    expect(el.loading).to.equal(false);
+  });
+});

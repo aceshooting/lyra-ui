@@ -82,6 +82,19 @@ it('repairs an invalid orientation or position attribute written over the reflec
     .to.deep.equal(['horizontal', 'horizontal', 50, '50']);
 });
 
+it('repairs an out-of-range or blank position attribute that normalizes to a new value', async () => {
+  const el = await fixture<LyraImageComparer>(html`<lr-image-comparer position="50"></lr-image-comparer>`);
+  el.setAttribute('position', '150');
+  await el.updateComplete;
+  expect([el.position, el.getAttribute('position')]).to.deep.equal([100, '100']);
+  el.setAttribute('position', '-5');
+  await el.updateComplete;
+  expect([el.position, el.getAttribute('position')]).to.deep.equal([0, '0']);
+  el.setAttribute('position', 'bogus');
+  await el.updateComplete;
+  expect([el.position, el.getAttribute('position')]).to.deep.equal([50, '50']);
+});
+
 it('picks up a host description that mounts after the comparer', async () => {
   const wrapper = await fixture<HTMLElement>(html`<div><lr-image-comparer aria-describedby="late-hint"></lr-image-comparer></div>`);
   const el = wrapper.querySelector<LyraImageComparer>('lr-image-comparer')!;

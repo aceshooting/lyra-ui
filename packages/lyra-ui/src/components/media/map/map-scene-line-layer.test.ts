@@ -170,3 +170,36 @@ it('reports context loss while current, ignores retired context events and updat
     expect(test.sources.size).to.equal(1);
   } finally { layer.dispose(); }
 });
+
+it('waits through WebGL context loss and reinstalls after the restored style loads', () => {
+  const test = lineLayerHarness();
+  const listeners = new Map<string, () => void>();
+  test.map.on = ((type: string, listener: () => void) => { listeners.set(type, listener); return test.map; }) as typeof test.map.on;
+  let styleLoaded = true, sourceWrites = 0;
+  test.map.isStyleLoaded = () => styleLoaded;
+  const add = test.map.addSource.bind(test.map);
+  test.map.addSource = (id, specification) => {
+    if (!styleLoaded) throw new Error('Style is not done loading');
+    sourceWrites++; return add(id, specification);
+  };
+  const layer = createMapSceneLineLayer(test.options);
+  try {
+    layer.update(request(1));
+    expect(layer.capture().outcome.state).to.equal('drawn');
+    const canvas = test.map.getCanvas();
+    // The engine destroys its style on loss and rebuilds it from a snapshot on restore.
+    styleLoaded = false;
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    test.sources.clear(); test.layers.clear();
+    const writes = sourceWrites;
+    layer.update(request(2));
+    expect(sourceWrites).to.equal(writes);
+    expect(layer.capture().outcome).to.deep.equal({ state: 'failed', code: 'context-lost' });
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(layer.capture()).to.deep.equal({ revision: 2, outcome: { state: 'pending' } });
+    styleLoaded = true;
+    listeners.get('style.load')!();
+    expect(layer.capture().outcome.state).to.equal('drawn');
+    expect(test.sources.size).to.equal(1); expect(test.layers.size).to.equal(1);
+  } finally { layer.dispose(); }
+});

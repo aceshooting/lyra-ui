@@ -55,7 +55,9 @@ let alpha3Lookup: Map<string, string> | undefined;
  * silently mapping to a successor state's flag.
  */
 export function alpha3ToAlpha2(code: string): string | undefined {
-  if (!ALPHA3_RE.test(code)) return undefined;
+  // `RegExp#test` stringifies its argument, so a one-element array or a `toString` object would
+  // otherwise pass and reach `toUpperCase()`.
+  if (typeof code !== 'string' || !ALPHA3_RE.test(code)) return undefined;
   if (!alpha3Lookup) {
     alpha3Lookup = new Map();
     for (let index = 0; index < ALPHA3_TO_ALPHA2_PACKED.length; index += 5) {

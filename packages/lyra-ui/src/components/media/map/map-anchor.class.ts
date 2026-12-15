@@ -185,7 +185,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   });
   private requestingClose = false;
   private readonly unattachedWarning = new OwnedTimeout(this);
-  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
+  private scrollRegionsTracked = false;
 
   override connectedCallback(): void {
     const active = this.attachmentRevision > 0 && this.open && !this.autofocusPending
@@ -198,10 +198,13 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     super.connectedCallback();
     // Long content takes a keyboard tab stop only while the body actually scrolls. Registered on
     // first connection; the controller follows later disconnects and reconnects itself.
-    this.scrollRegions ??= trackScrollRegions(this, () => {
-      const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
-      return [body && { el: body, role: false }];
-    });
+    if (!this.scrollRegionsTracked) {
+      this.scrollRegionsTracked = true;
+      trackScrollRegions(this, () => {
+        const body = this.renderRoot.querySelector<HTMLElement>('[part~="body"]');
+        return [body && { el: body, role: false }];
+      });
+    }
     const parent = this.parentElement as Partial<MapAnchorOwner> | null;
     if (!this.hasAttribute('slot') && parent && parent.localName !== this.localName && (parent.localName === tag('map') || typeof parent[MAP_ANCHOR_SEAM] === 'function')) {
       this.slot = 'anchors';

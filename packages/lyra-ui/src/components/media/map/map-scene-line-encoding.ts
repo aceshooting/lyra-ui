@@ -43,3 +43,14 @@ export function decodeTileVertex(x: number, y: number, altitude: number,
 export function lineWorldShift(firstLongitude: number): number {
   return canonicalLongitude(firstLongitude) - firstLongitude;
 }
+
+/** Mercator world y in `[0, 1]` for a latitude clamped to the Mercator limit. */
+export function mercatorWorldY(latitude: number): number {
+  const clamped = Math.max(-MERCATOR_LATITUDE_LIMIT, Math.min(MERCATOR_LATITUDE_LIMIT, latitude));
+  return clamped === 0 ? 0.5 : (1 - Math.asinh(Math.tan(clamped * radians)) / Math.PI) / 2;
+}
+
+/** Inverse of `mercatorWorldY()`. */
+export function latitudeFromWorldY(worldY: number): number {
+  return Math.atan(Math.sinh(Math.PI * (1 - 2 * worldY))) / radians;
+}

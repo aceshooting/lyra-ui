@@ -265,3 +265,39 @@ it('drops a pending zoom-change emission on disconnect and reuses bound control 
   iframe.dispatchEvent(new Event('load'));
   expect(loads, 'current iframe load relays via its stored metadata').to.equal(1);
 });
+
+it('closes an owed host focus when interaction is withdrawn after focus already left', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><lr-zoomable-frame srcdoc="<p>x</p>"></lr-zoomable-frame><button>Outside</button></div>`);
+  const el = wrapper.querySelector('lr-zoomable-frame')!;
+  const outside = wrapper.querySelector('button')!;
+  await el.updateComplete;
+  const relays: string[] = [];
+  el.addEventListener('focus', (event) => { if (event.bubbles) relays.push('focus'); });
+  el.addEventListener('blur', (event) => { if (event.bubbles) relays.push('blur'); });
+  el.focus();
+  expect(relays).to.deep.equal(['focus']);
+  // Focus leaves without any boundary event reaching the frame or its document hub.
+  const swallow = (event: Event): void => { event.stopImmediatePropagation(); };
+  window.addEventListener('focusout', swallow, true);
+  try { outside.focus(); } finally { window.removeEventListener('focusout', swallow, true); }
+  el.withoutInteraction = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-frame-focused')).to.equal(false);
+  expect(relays).to.deep.equal(['focus', 'blur']);
+  el.withoutInteraction = false;
+  await el.updateComplete;
+  el.focus();
+  expect(relays).to.deep.equal(['focus', 'blur', 'focus']);
+  el.blur();
+});
+
+it('renders a non-string srcdoc property as an empty inline document', async () => {
+  const el = await fixture<LyraZoomableFrame>(html`<lr-zoomable-frame srcdoc="<p>x</p>"></lr-zoomable-frame>`);
+  for (const value of [10n, Symbol('doc'), { toJSON() { throw new Error('hostile'); } }, null]) {
+    Reflect.set(el, 'srcdoc', value);
+    let failed = false;
+    try { await el.updateComplete; } catch { failed = true; }
+    expect(failed, String(typeof value)).to.equal(false);
+    expect(el.shadowRoot!.querySelector('iframe')!.getAttribute('srcdoc'), String(typeof value)).to.equal('');
+  }
+});

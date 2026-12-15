@@ -33,7 +33,8 @@ export interface MapOwnedResourceContext {
   readonly prepare: (requirements: LyraMapFeatureRequirements, signal: AbortSignal) => Promise<void>;
   /** Synchronous ownership notification, after admission and before source-dependent retirement. */
   readonly beforeMutation?: () => void;
-  readonly afterMutation?: (safeToRestore: boolean) => void;
+  /** `committed` is true only when the native transaction completed and now holds the desired state. */
+  readonly afterMutation?: (safeToRestore: boolean, committed: boolean) => void;
   readonly beforeSourceChange?: (change: MapOwnedSourceChange) => void;
 }
 export interface MapOwnedSourceChange {
@@ -167,7 +168,7 @@ export class MapOwnedResources {
     const notify = (change: MapOwnedSourceChange): void => {
       guard(); context.beforeSourceChange?.(Object.freeze(change)); guard();
     };
-    let started = false; let locked = false; let original: State | undefined; let safeToRestore = false;
+    let started = false; let locked = false; let original: State | undefined; let safeToRestore = false; let committed = false;
     let fullRollback = false, mutableStarted = false;
     const layerJournal: Array<() => void> = [];
     try {
@@ -325,7 +326,7 @@ export class MapOwnedResources {
         if (held) { fullRollback = true; peer.removeImage(id); }
         this.carriedImages.delete(id); guard();
       }
-      safeToRestore = true;
+      safeToRestore = true; committed = true;
       return Object.freeze({ ok: true });
     } catch (error) {
       const code = error instanceof ResourceFailure ? error.code : 'peer';
@@ -357,7 +358,7 @@ export class MapOwnedResources {
       if (locked) this.mutating = false;
       this.transactions.delete(transaction);
       if (this.active === transaction) this.active = undefined;
-      try { this.sweep(); } finally { context.afterMutation?.(safeToRestore); }
+      try { this.sweep(); } finally { context.afterMutation?.(safeToRestore, committed); }
     }
   }
 

@@ -50,6 +50,23 @@ describe('map style font admission', () => {
     expect(Object.keys(admitted)).to.have.length(64);
   });
 
+  it('rejects wildcard unicode ranges that start beyond the last code point', () => {
+    for (const range of ['U+2?????', 'U+11????', 'U+7?????']) {
+      expect(snapshot({ 'font-faces': { Demo: [{ url: 'font.woff2', 'unicode-range': [range] }] } })['font-faces'], range).to.equal(undefined);
+    }
+    for (const range of ['U+10????', 'U+??????', 'U+4??']) {
+      expect(snapshot({ 'font-faces': { Demo: [{ url: 'font.woff2', 'unicode-range': [range] }] } })['font-faces'], range).to.deep.equal({ Demo: [{ url: 'font.woff2', 'unicode-range': [range] }] });
+    }
+  });
+
+  it('snapshots a style without font providers into a detached frozen copy', () => {
+    const input = { version: 8, sources: { a: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } }, layers: [] as unknown[] };
+    const result = snapshotMapStyle(input) as Record<string, unknown>;
+    input.layers.push({});
+    expect(result).to.deep.equal({ version: 8, sources: { a: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } }, layers: [] });
+    expect(Object.isFrozen(result) && Object.isFrozen(result['sources'])).to.equal(true);
+  });
+
   it('detaches and freezes valid providers and ordinary style fields', () => {
     const ranges = ['U+0-7F'];
     const input = style({ 'font-faces': { Demo: [{ url: 'font.woff2', 'unicode-range': ranges }] } });
