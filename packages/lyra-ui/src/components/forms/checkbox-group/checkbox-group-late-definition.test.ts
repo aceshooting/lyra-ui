@@ -13,6 +13,7 @@ describe('<lr-checkbox-group> with a late lr-checkbox definition', () => {
       <lr-checkbox value="a" size="s">A</lr-checkbox>
       <lr-checkbox value="b">B</lr-checkbox>
     </lr-checkbox-group>`);
+    expect(() => group.formResetCallback(), 'a reset before the options upgrade').not.to.throw();
     group.value = ['b'];
     const boxes = [...group.querySelectorAll('lr-checkbox')] as LyraCheckbox[];
 

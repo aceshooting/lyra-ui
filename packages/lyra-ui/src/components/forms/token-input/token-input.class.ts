@@ -4,6 +4,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { AutocorrectState, installNativeInputModeAliases, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { guard } from 'lit/directives/guard.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
@@ -458,7 +459,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  inline editor on click, Enter, or F2. Defaults to `false`, in which case the token row renders
    *  exactly as it does without this feature and stays non-focusable. Own or fieldset-cascaded
    *  disablement removes every edit trigger from focus and marks it `aria-disabled="true"`; one
-   *  roving stop is restored when the control becomes enabled again. */
+   *  roving stop is restored when the control becomes enabled again. While an editor is open,
+   *  pressing any remove button keeps it focused so the click lands; the removal closes the
+   *  editor and discards its draft. */
   @property({ attribute: 'editable', type: Boolean, reflect: true })
   get editable(): boolean {
     return this._editable;
@@ -648,6 +651,12 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (target?.matches('[part~="remove"]')) this.removeToken(index);
     else if (target) this.startEdit(index);
   };
+  /** Keeps an open inline editor focused while a remove button is pressed. Otherwise the editor's
+   *  blur commit re-renders the token row between press and release, and the click never lands.
+   *  The removal then closes the editor and discards its draft, as any removal during an edit does. */
+  private onRemoveMouseDown = (event: MouseEvent): void => {
+    if (this.editingIndex >= 0) event.preventDefault();
+  };
   private onTokenFocus = (event: FocusEvent): void => {
     const index = this.tokenEventIndex(event);
     if (index >= 0 && this.rovingIndex !== index) this.rovingIndex = index;
@@ -674,6 +683,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   };
   /** One native blur can be followed by a teardown blur when its commit removes the focused editor. */
   private editorBlurRelayed = false;
+  /** Incremented per opened inline editor, so a deferred blur commit can tell it is stale. */
+  private editGeneration = 0;
   private readonly slotPresence = new SlotPresenceController(this);
   // Selected by id rather than by tag: an open token editor is also an `input`, and it precedes
   // this one in DOM order, so a bare `input` selector would silently retarget `focus()`, `blur()`,
@@ -908,7 +919,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
    *  `ElementInternals` directly -- which is what `installInteractionOnInvalid()` above covers.) */
   reportValidity(): boolean {
     this.validityController.syncConstraints();
-    this.touched = true;
+    // A barred control is not validated, so reporting it is not interaction either.
+    if (!this.barredFromValidation) this.touched = true;
     this.syncValidity();
     return this.internals.reportValidity();
   }
@@ -1239,7 +1251,13 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   /** Open the inline editor for a token, seeded with that token's full current text. */
   private startEdit(index: number): void {
     if (isLiveDisabled(this) || this.readonly || !this.editable) return;
-    if (index < 0 || index >= this.value.length) return;
+    if (index < 0 || index >= this.value.length || index === this.editingIndex) return;
+    // Settle an editor that is still open (its blur commit has not run yet) before replacing it.
+    if (this.editingIndex >= 0) {
+      this.commitEdit(false);
+      if (this.editingIndex >= 0 || index >= this.value.length) return;
+    }
+    this.editGeneration++;
     this.editingIndex = index;
     this.editDraft = this.value[index]!; // safe: index bounds-checked above
     this.rovingIndex = index;
@@ -1384,10 +1402,16 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     this.editorBlurRelayed = true;
     event.stopPropagation();
+    const generation = this.editGeneration;
     // A disconnect can synchronously trigger blur just before `disconnectedCallback()` clears the
     // editor. Publish the host blur one microtask later so lifecycle state settles first, while
     // still committing before that public blur for a genuine user focus move.
     queueMicrotask(() => {
+      // A newer editor opened before this microtask ran; it is not the one that blurred.
+      if (generation !== this.editGeneration) {
+        relayNativeEvent(this, event);
+        return;
+      }
       if (!this.isConnected || !this.editable || isLiveDisabled(this)) {
         this.discardTransientState(false);
       } else {
@@ -1542,7 +1566,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       })}
       ?disabled=${this.effectiveDisabled}
       aria-disabled=${this.readonly ? 'true' : nothing}
-
+      @mousedown=${this.onRemoveMouseDown}
     >
       ${closeIcon()}
     </button>`;
@@ -1566,7 +1590,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
         ><input
           part="token-editor"
           dir=${this.editDraft ? 'auto' : nothing}
-          .value=${this.editDraft}
+          .value=${live(this.editDraft)}
           aria-label=${this.localize('tokenInputEditWithContext', undefined, {
             label: token,
           })}
@@ -1659,7 +1683,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
             this.editingIndex >= 0 ? this.enterKeyHint : '',
             this.editingIndex >= 0 ? this.spellcheck : false,
             this.editingIndex >= 0 ? this.autocapitalize : '',
-            this.editingIndex >= 0 ? this.autocorrect : false,
+            this.editingIndex >= 0 ? nativeAutocorrectAttribute(this, this.autocorrect) : nothing,
           ],
           () => {
             this.renderedTokenEntries = entries;
@@ -1688,7 +1712,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           id="input"
           part="input"
           dir=${this.draft ? 'auto' : nothing}
-          .value=${this.draft}
+          .value=${live(this.draft)}
           placeholder=${this.placeholder}
           ?disabled=${this.effectiveDisabled}
           ?readonly=${this.readonly}
@@ -1702,7 +1726,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           aria-labelledby=${labelledBy}
           aria-describedby=${describedBy ?? nothing}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-invalid=${hasError || (this.touched && !this.internals.validity.valid)
+          aria-invalid=${hasError || (!this.barredFromValidation && this.touched && !this.internals.validity.valid)
             ? 'true'
             : 'false'}
           @input=${this.onInput}

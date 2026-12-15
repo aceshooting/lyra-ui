@@ -1,5 +1,5 @@
 import type { LyraCurrencyDisplayEntry, LyraCurrencyEntry } from './currency-types.js';
-import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
+import { getDisplayNames, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 
 export interface ResolvedCurrencyEntry extends LyraCurrencyDisplayEntry {
   readonly searchText: string;
@@ -20,6 +20,8 @@ function resolveSymbol(code: string, locale: string, currencyDisplay: 'symbol' |
 const presentations = new Map<string, readonly [string, string, string]>();
 let nameImplementation = Intl.DisplayNames?.prototype?.of;
 let partsImplementation = Intl.NumberFormat?.prototype?.formatToParts;
+/** `locale` is already canonical (see {@link resolveCurrencyPresentation}), so equivalent caller
+ *  spellings share one entry and a malformed or oversized one is never kept as a key. */
 function presentationFor(
   code: string,
   locale: string,
@@ -45,8 +47,10 @@ function presentationFor(
 /** Resolve display-only names and symbols without changing currency identity. */
 export function resolveCurrencyPresentation(
   entries: readonly LyraCurrencyEntry[],
-  locale: string,
+  callerLocale: string,
 ): readonly ResolvedCurrencyEntry[] {
+  // Canonical once, here: the memo key, the display names and the formatters all agree on it.
+  const locale = resolveIntlLocale(callerLocale);
   // Looked up once per resolution, and only when some code is not memoized yet.
   let names: Intl.DisplayNames | null | undefined;
   const displayNames = (): Intl.DisplayNames | undefined => {

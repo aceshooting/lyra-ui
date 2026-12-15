@@ -2,7 +2,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
@@ -15,7 +15,8 @@ import { appearanceStyles } from './radio-button.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { CheckedFormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { slotContentKindOf, type SlotContentKind } from '../../../internal/slot-content.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
@@ -55,6 +56,11 @@ interface RadioGroupController {
 }
 
 export type RadioAppearance = 'default' | 'button';
+
+// Closed sets: an unsupported attribute or property write resolves to the declared default, so no
+// unknown tier or appearance reaches the reflected attribute or the rendered chrome.
+const RADIO_APPEARANCE = literalSetConverter<RadioAppearance>(['default', 'button'], 'default');
+const RADIO_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 // Spelled locally rather than aliased to the internal adjacent-runs type: the protected
 // `buttonRunPosition` getter is part of this class's public signature, and an alias would make that
 // internal type publicly reachable. The two unions are identical, so group projections still assign.
@@ -234,10 +240,10 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   static override styles = [LyraElement.styles, sizes, groupOptionSize, styles, appearanceStyles];
   static override properties = {
     appearance: { reflect: true,
-      converter: declaredDefaultConverter<RadioAppearance>('default'),
+      converter: RADIO_APPEARANCE,
     },
     pill: { type: Boolean, reflect: true },
-    size: { reflect: true, converter: declaredDefaultConverter<LyraSize>('m') },
+    size: { reflect: true, converter: RADIO_SIZE },
   };
 
   /**
@@ -275,12 +281,12 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       this.recomputeButtonAdornments();
     },
   });
-  // Radio keeps its own `name`/`value` storage: unlike the other checked controls it skips a write
-  // that changes nothing, which is what keeps `value="on"` from being written for the default.
+  // Radio keeps its own `name` storage: unlike the other checked controls it skips a write that
+  // changes nothing. `value` is the shared checked-control accessor (`CheckedFormAssociated`), so
+  // `null`, a removed attribute and an explicit `'on'` reflect exactly like a native radio's.
   private committingCustomError = false;
   private resettingCustomError = false;
   private _radioName = '';
-  private _radioValue = 'on';
   private _groupDisabled = false;
   private _groupRequired = false;
   private _groupSize: LyraSize | null = null;
@@ -316,21 +322,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     this.syncStandaloneRadios();
     this.requestUpdate('name', old);
   }
-  override get value(): string { return this._radioValue; }
-  /** `null` restores the native default `'on'`, which the reflected `value` attribute then carries. */
-  override set value(value: string | null) {
-    const old = this._radioValue;
-    const next = value ?? 'on';
-    if (old === next) return;
-    this._radioValue = next;
-    if (value == null) {
-      if (this.hasAttribute('value')) this.removeAttribute('value');
-    } else if (this.getAttribute('value') !== next) {
-      this.setAttribute('value', next);
-    }
-    this.syncFormState();
-    if (this.checked) this.currentGroup()?.reconcileRadio?.(this);
-    this.requestUpdate('value', old);
+  /** A checked radio's new value re-resolves the owning group's value. */
+  protected override valueWritten(previous: string): void {
+    if (previous !== this.value && this.checked) this.currentGroup()?.reconcileRadio?.(this);
   }
   /** The consumer error: the owning group's while grouped, otherwise this radio's own. */
   private radioCustomMessage(): string {
@@ -413,7 +407,18 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
   /** Size projected by the owning group without rewriting this option's authored `size`. */
   get effectiveSize(): LyraSize {
-    return this.currentGroup()?.size ?? this._groupSize ?? this.size;
+    const group = this.currentGroup();
+    return group ? RADIO_SIZE.normalize(group.size) : this._groupSize ?? RADIO_SIZE.normalize(this.size);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // Lit's converters cover attributes and reflection only; a direct property write is clamped
+    // here, before render or reflection reads it.
+    if (changed.has('size')) this.size = RADIO_SIZE.normalizeReflected(this, 'size', this.size);
+    if (changed.has('appearance')) {
+      this.appearance = RADIO_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
+    }
   }
   private syncFormState(): void {
     this.commitFormValue(this.value);

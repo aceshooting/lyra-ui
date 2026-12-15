@@ -1,5 +1,6 @@
 import { calendarDayOf, calendarDayInstant, calendarRangeValue } from '../../../internal/zoned-calendar-day.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -23,7 +24,10 @@ import {
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { outsidePressHandler } from '../../../internal/popup-controller.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { tag } from '../../../internal/prefix.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { callerFormatted } from '../../../internal/caller-format.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -124,14 +128,16 @@ function parseGranularities(value: unknown): LyraPeriodGranularity[] {
  * period, not a labelled field, so it has no label/hint/error chrome and dispatches only the
  * library's `lr-change-request`/`lr-change` pair. Persist `value` and restore it by assignment.
  *
- * The date picker registers the first time the dialog opens. An authored host `aria-label` names
- * the control group and the dialog.
+ * The date picker registers the first time the dialog opens, and `updateComplete` waits for it.
+ * The custom endpoint fields' own value and validity events stay inside. An authored host `aria-label` names the
+ * control group and the dialog.
  *
  * @customElement lr-period-picker
  * @event lr-change-request - A step or a pick is about to change `value`; `detail` is
  *   `{ value, period, previousValue, previousPeriod }` with the proposed period. Cancelable:
  *   `preventDefault()` keeps the current value and suppresses `lr-change`; a listener may instead
- *   resolve the request by assigning `value` itself. Programmatic writes request nothing.
+ *   resolve the request by assigning `value` itself. A listener that disables, removes or adopts the
+ *   picker withdraws the request. Programmatic writes request nothing.
  * @event lr-change - `value` changed through a step or a pick; same detail shape.
  * @csspart base - The control group around the three buttons.
  * @csspart previous - The previous-period button.
@@ -226,24 +232,27 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   /**
    * The granularities the dialog offers, in order: a space- or comma-separated subset of `all`,
    * `year`, `month`, `week`, `day` and `custom`. Unknown tokens are ignored; an empty list offers
-   * every granularity.
+   * every granularity. Removing the attribute restores the default.
    */
-  @property() granularities = 'all year month week day custom';
+  @property({ converter: declaredDefaultConverter('all year month week day custom') })
+  granularities = 'all year month week day custom';
   /** Earliest selectable day as ISO `YYYY-MM-DD`; also the start of `all` and the stop for previous. */
-  @property({ reflect: true }) min = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) min = '';
   /** Latest selectable day as ISO `YYYY-MM-DD`; also the end of `all` and the stop for next. */
-  @property({ reflect: true }) max = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) max = '';
   /**
    * Clamps the end of a period containing today (or `max`, when earlier) to that day, and stops
    * stepping and picking there: "month to date", "year to date".
    */
   @property({ type: Boolean, attribute: 'to-date', reflect: true }) toDate = false;
   /** IANA reporting zone for instant accessors and today. Empty uses the browser zone. */
-  @property({ attribute: 'time-zone' }) timeZone = '';
+  @property({ attribute: 'time-zone', converter: declaredDefaultConverter('') }) timeZone = '';
   /** ISO day that overrides what counts as today; empty uses the system date. */
-  @property({ reflect: true }) today = '';
-  /** First day of a week: `sun`..`sat`, or `auto` to follow the effective locale. */
-  @property({ attribute: 'first-day-of-week', reflect: true })
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) today = '';
+  /** First day of a week: `sun`..`sat`, or `auto` to follow the effective locale. Removing the
+   *  attribute restores `auto`. */
+  @property({ attribute: 'first-day-of-week', reflect: true,
+    converter: declaredDefaultConverter<LyraDatePickerFirstDayOfWeek>('auto') })
   firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto';
   /** Shows ISO week numbers beside the weekly picker's day grid. */
   @property({ type: Boolean, attribute: 'with-week-numbers', reflect: true }) withWeekNumbers = false;
@@ -251,7 +260,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   @property({ type: Boolean, attribute: 'without-steps', reflect: true }) withoutSteps = false;
   /** Disables stepping and the dialog. */
   @property({ type: Boolean, reflect: true }) disabled = false;
-  /** Replaces the trigger text: called with the resolved period and the built-in label. */
+  /** Replaces the trigger text: called with the resolved period and the built-in label. A formatter
+   *  that throws or returns a non-string keeps the built-in label. */
   @property({ attribute: false }) formatLabel?: LyraPeriodLabelFormatter;
 
   @state() private open = false;
@@ -399,12 +409,16 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       previousPeriod: this.period,
     });
     const mark = this.valueGuard.open();
+    const wasConnected = this.isConnected;
+    const initialDocument = this.ownerDocument;
     requestThenCommit({
       requestDetail: detail,
       emitRequest: (proposed, init: { cancelable: true }) => this.emit('lr-change-request', proposed, init),
       guard: this.valueGuard,
       commit: () => {
-        if (this.disabled || !admitted()) return;
+        // A listener that disabled, detached or adopted the picker withdrew the request.
+        if (this.disabled || this.isConnected !== wasConnected || this.ownerDocument !== initialDocument ||
+            !admitted()) return;
         this.value = value;
         this.emit('lr-change', Object.freeze({ ...detail, period: this.period }));
       },
@@ -416,7 +430,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
   private labelFor(period: LyraPeriod | null): string {
     if (!period) return this.localize('periodPickerPlaceholder');
     const label = this.defaultLabel(period);
-    const custom = this.formatLabel?.(period, label);
+    // A formatter that throws or returns anything but a string keeps the built-in label.
+    const custom = callerFormatted(this.formatLabel, [period, label] as const, () => label);
     return typeof custom === 'string' ? custom : label;
   }
 
@@ -551,9 +566,10 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   private renderEndpoints(): TemplateResult {
     const [start = '', end = ''] = this.customDraft.split('/');
+    const knownDate = unsafeStatic(tag('known-date'));
     return html`<div class="endpoints" @input=${this.stopPickerEvent} @change=${this.stopPickerEvent}
-      @lr-change=${this.stopPickerEvent}>
-      ${[true, false].map((editingStart) => html`<lr-known-date
+      @lr-change=${this.stopPickerEvent} @lr-invalid=${this.stopPickerEvent}>
+      ${[true, false].map((editingStart) => staticHtml`<${knownDate}
         label=${this.localize(editingStart ? 'rangeStart' : 'rangeEnd')}
         .locale=${this.renderMessageLocale}
         .strings=${this.strings}
@@ -561,7 +577,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         max=${this.effectiveMax ?? nothing}
         .value=${live(editingStart ? start : end)}
         @lr-input=${(event: CustomEvent<{ value: string }>) => this.editEndpoint(event, editingStart)}
-      ></lr-known-date>`)}
+      ></${knownDate}>`)}
     </div>`;
   }
 
@@ -575,6 +591,11 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     event.stopPropagation();
   };
 
+  protected override getUpdateComplete(): Promise<boolean> {
+    // Includes the date picker's first registration, which starts when the dialog opens.
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.disabled && this.open) this.open = false;
@@ -585,7 +606,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.open) void loadLazyChildren('period-picker', this.renderRoot);
+    if (this.open) ensureLazyChildren(this, 'period-picker');
     if (!changed.has('open')) return;
     setCustomState(this.internals, 'open', this.open);
     if (this.open) this.attachPopup();
@@ -727,9 +748,10 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         pickerValue = draft === 'year' ? anchor.slice(0, 4) : draft === 'month' ? anchor.slice(0, 7) : week ? `${week.start}/${week.end}` : anchor;
       }
     }
-    return html`<div part="panel">
+    const datePicker = unsafeStatic(tag('date-picker'));
+    return staticHtml`<div part="panel">
       ${custom ? this.renderEndpoints() : nothing}
-      <lr-date-picker
+      <${datePicker}
         part="date-picker"
         frame="plain"
         caption-layout="dropdown"
@@ -742,7 +764,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         today=${this.today || nothing}
         .timeZone=${this.timeZone}
         .locale=${this.renderMessageLocale}
-        first-day-of-week=${this.firstDayOfWeek}
+        first-day-of-week=${this.firstDayOfWeek || 'auto'}
         ?with-week-numbers=${this.withWeekNumbers && draft === 'week'}
         .strings=${this.strings}
         @lr-change-request=${this.onPickerRequest}
@@ -753,7 +775,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
         @lr-focus-day=${this.stopPickerEvent}
         @lr-view-change=${this.stopPickerEvent}
         @lr-clear=${this.stopPickerEvent}
-      ></lr-date-picker>
+      ></${datePicker}>
       ${custom
         ? html`<button part="apply" type="button" ?disabled=${!this.customPeriod} @click=${this.apply}
             >${this.localize('periodPickerApply')}</button>`

@@ -116,7 +116,8 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * flipping and snapping back -- which is what lets a host refuse "uncheck the last remaining
  * option" (`detail.value.length === 0`) with no flicker -- and no `input`/`change`/`lr-change`
  * follows. A listener may instead resolve the request by assigning the group's `value` itself
- * during the dispatch, which suppresses the option's own write the same way. The owned checkbox's
+ * during the dispatch, which suppresses the option's own write the same way; a listener that
+ * disables, detaches or adopts the group, or moves, disables or removes the option, cancels it. The owned checkbox's
  * `lr-checkbox-toggle-request` is consumed and republished as this event, exactly as the group
  * already translates a child's `input`/`change`/`lr-change` into its own.
  * @event lr-invalid - The aggregate checkbox group failed a validity check. Cancelable: calling
@@ -622,6 +623,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     const proposed = (event as CustomEvent<{ checked: boolean }>).detail.checked;
     let allowed = false;
     const previousValue = this.value;
+    const initialDocument = this.ownerDocument;
+    const wasConnected = this.isConnected;
     requestThenCommit({
       requestDetail: {
         value: this.projectedValue(option, proposed),
@@ -635,8 +638,14 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       // write run. A flag set inside `commit` is the only reading that stays correct alongside a
       // guard -- a listener that resolved the request by assigning `value` leaves
       // `defaultPrevented` false while still suppressing the commit.
+      // A listener that disabled, detached or adopted the group, or moved, disabled or removed
+      // the option, withdrew the toggle it was asked about.
       commit: () => {
-        allowed = !isLiveDisabled(this);
+        allowed = !isLiveDisabled(this) &&
+          this.isConnected === wasConnected &&
+          this.ownerDocument === initialDocument &&
+          this.ownsCheckbox(option) &&
+          !isLiveDisabled(option);
       },
     });
     if (allowed) this.previousValues.set(option, previousValue);
@@ -925,7 +934,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
     this.pendingValues = undefined;
     this.suppressCheckboxSync = true;
     try {
-      this.boxes.forEach((box) => box.resetFromGroup());
+      // An option that has not upgraded yet has no reset hook; its own upgrade reads its defaults.
+      this.boxes.forEach((box) => box.resetFromGroup?.());
     } finally {
       this.suppressCheckboxSync = false;
     }

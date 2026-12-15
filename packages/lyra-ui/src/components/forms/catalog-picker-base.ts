@@ -10,7 +10,7 @@ import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } f
 import { hostAriaLabel } from '../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { collectionSupport } from '../../internal/collection-snapshot.js';
-import { autocorrectConverter, spellcheckConverter } from '../../internal/converters.js';
+import { autocorrectConverter, normalizeAutocorrect, spellcheckConverter } from '../../internal/converters.js';
 import { relayNativeEvent } from '../../internal/native-event-relay.js';
 import { emitValueEvents } from '../../internal/value-events.js';
 import { requestThenCommit } from '../../internal/request-commit.js';
@@ -129,14 +129,20 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   /** Native capitalization guidance for the optional filter. */
   @property() override autocapitalize = '';
   private autocorrectValue = true;
-  /** Native autocorrection guidance for the optional filter; HTML accepts on/off.
+  /** Native autocorrection guidance for the optional filter; HTML accepts on/off. Reads are
+   * boolean. Writes accept Web Awesome's boolean IDL and Shoelace's string vocabulary:
+   * `'off'`/`'false'` (ASCII case-insensitive) normalize to false, every other string and `null`
+   * to true.
    * @default true */
   @property({ converter: autocorrectConverter })
   override get autocorrect(): boolean { return this.autocorrectValue; }
-  override set autocorrect(next: boolean) {
+  override set autocorrect(next: boolean | string) {
     const previous = this.autocorrectValue;
-    this.autocorrectValue = Boolean(next);
+    this.autocorrectValue = normalizeAutocorrect(next);
     this.requestUpdate('autocorrect', previous);
+    // Attribute presence decides whether the filter carries an authored hint, so removing an `on`
+    // attribute (which parses back to the same `true`) must still re-render.
+    if (previous === this.autocorrectValue) this.requestUpdate();
   }
 
   protected abstract get entries(): readonly SelectionCatalogEntry[];
@@ -321,7 +327,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     this.addEventListener('invalid', () => this.projectValidation());
   }
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (!this.internals) return;
     if (isBarredFromValidation(this, this.internals)) this[SET_ANCHORED_VALIDITY]({});
     else if (this.value && !this.entries.some((row) => row.code === this.value && !row.disabled)) {
@@ -352,15 +358,18 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const raw = (event as CustomEvent<{ value: unknown }>).detail.value;
     const next = raw === null ? '' : raw;
     // An unavailable proposal is not offered to listeners: the control's own `lr-change` reaches
-    // `onControlEvent()`, which rejects it and restores the control's display.
-    if (isLiveDisabled(this) || typeof next !== 'string' || (next && !this.entries.some((row) => row.code === next && !row.disabled))) return;
+    // `onControlEvent()`, which rejects it, restores the control's display (including a searchable
+    // filter's text) and withholds the control's `lr-activate`/`lr-clear` for it.
+    if (!this.acceptsProposal(next)) return;
     if (next === this.value) return;
     let accepted = false;
     requestThenCommit({
       requestDetail: { value: next, previousValue: this.value },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-change-request', detail, init),
       guard: this.changeGuard,
-      // The visible control applies the write; its `lr-change` then commits it here.
+      // The visible control applies the write; its `lr-change` then commits it here, re-checking
+      // what a listener may have changed meanwhile (disabled or detached this picker, or withdrew
+      // the entry): such a commit is rejected and restored the same way.
       commit: () => { accepted = true; },
     });
     if (accepted) return;
@@ -374,7 +383,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (event.type !== 'lr-change') return;
     const raw = (event as CustomEvent<{ value: string | null }>).detail.value;
     const next = raw === null ? '' : raw;
-    if (isLiveDisabled(this) || typeof next !== 'string' || (next && !this.entries.some((row) => row.code === next && !row.disabled))) {
+    if (!this.acceptsProposal(next) || !this.isConnected) {
+      this.rejectedControlCommit = true;
+      queueMicrotask(() => { this.rejectedControlCommit = false; });
       this.syncChildValue(child);
       return;
     }
@@ -398,6 +409,18 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (!isLiveDisabled(this) && this.searchable && event.target === this.control &&
         event.composedPath()[0] === this.input) submitOnEnter(this, event);
   };
+  /** Set while the visible control finishes a commit this picker rejected (one microtask). */
+  private rejectedControlCommit = false;
+  /** The visible control announces `lr-activate`/`lr-clear` after its own commit; a commit this
+   *  picker rejected and restored announces nothing. */
+  private readonly onControlOutcome = (event: Event): void => {
+    if (this.rejectedControlCommit && event.target === this.control) event.stopPropagation();
+  };
+  /** Whether this picker can take `next` right now: enabled, and either a clear or an available entry. */
+  private acceptsProposal(next: unknown): next is string {
+    return !isLiveDisabled(this) && typeof next === 'string' &&
+      (!next || this.entries.some((row) => row.code === next && !row.disabled));
+  }
   private syncChildValue(child: PickerControl): void {
     child.value = 'inputValue' in child ? this.value || null : this.value;
   }
@@ -599,6 +622,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       @change=${this.onControlEvent} @lr-change=${this.onControlEvent} @lr-change-request=${this.onControlRequest}
       @focus=${this.onControlFocus} @blur=${this.onControlFocus} @focusout=${this.onControlFocusOut}
       @keydown=${this.onControlKeyDown} @lr-show=${this.onControlShow}
+      @lr-activate=${this.onControlOutcome} @lr-clear=${this.onControlOutcome}
     >${guard([optionRows, this.effectiveLocale, this.rowPresentationEpoch], () => optionRows.map((row) => {
       const { label, sub } = this.optionDisplay(row);
       return html`<${optionTag} .value=${row.code} .label=${label} .sub=${sub}

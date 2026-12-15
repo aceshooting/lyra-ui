@@ -22,6 +22,10 @@ import {
   SET_OPTION_SELECTED_FROM_OWNER,
 } from '../../../internal/option-selection.js';
 import { styles } from './option.styles.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
+
+/** Removing one of these string attributes restores `''`, never Lit's `null` fallback. */
+const EMPTY_STRING_DEFAULT = declaredDefaultConverter('');
 
 export interface LyraOptionEventMap {
   'lr-option-change': CustomEvent<null>;
@@ -105,8 +109,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   private defaultSelectedValue = false;
   private selectedDirty = false;
 
-  /** The selection key submitted with the form. */
-  @property({ reflect: true }) value = '';
+  /** The selection key submitted with the form. Removing the attribute restores `''`. */
+  @property({ reflect: true, converter: EMPTY_STRING_DEFAULT }) value = '';
 
   /** Disable selecting this option. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -173,22 +177,22 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   /** Tooltip text forwarded to the row the owning `lr-select`/`lr-combobox` renders for this
    * option (and to a multiple-mode tag). It never changes the accessible name. */
-  @property() override title = '';
+  @property({ converter: EMPTY_STRING_DEFAULT }) override title = '';
 
   /** Optional group heading this option belongs under (attribute `group`, not reflected). The
    * owning `lr-select`/`lr-combobox` starts a new heading row (part `group-label`) with a
    * `role="group"` wrapper whenever an option's `group` differs from the previous option's, so
    * consecutive options sharing a value form one group. An empty value renders no heading. */
-  @property() group = '';
+  @property({ converter: EMPTY_STRING_DEFAULT }) group = '';
 
   /** Extra text the filter should match beyond the label. */
-  @property({ attribute: 'search-text' }) searchText = '';
+  @property({ attribute: 'search-text', converter: EMPTY_STRING_DEFAULT }) searchText = '';
 
   /** Optional secondary line rendered under the label (e.g. a status/date summary). */
-  @property() sub = '';
+  @property({ converter: EMPTY_STRING_DEFAULT }) sub = '';
 
   /** Optional color for a small leading status dot (any valid CSS color). */
-  @property({ attribute: 'dot-color' }) dotColor = '';
+  @property({ attribute: 'dot-color', converter: EMPTY_STRING_DEFAULT }) dotColor = '';
 
   /** Opaque application payload, e.g. the backend record this option represents. Never read or
    *  rendered by `<lr-option>` itself. The light-DOM counterpart to an async `source` row's own
@@ -247,7 +251,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   private readonly labelTextObserver = new AccessibleTextController(
-    this, [], (records) => this.handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled'], true, false,
+    this, [], (records) => this.handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
     () => defaultLabelForwardingSlots(this).length > 0,
   );
   private observedDefaultLabel?: string;
@@ -348,7 +352,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     }
     for (const [root, ancestors] of roots) {
       const release = subscribeInheritedAttributes(root, this.ownerDocument.defaultView?.MutationObserver, {
-        attributes: ['inert', 'hidden'],
+        attributes: ['inert', 'hidden', 'aria-hidden'],
         changed: records => {
           const changed = records.some(record => ancestors.has(record.target as Element) &&
             (record.attributeName === 'hidden' ? record.target.contains(this) : !defaultLabelForwardingSlots(this).length));
@@ -398,8 +402,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   private handleLabelRecords(records: MutationRecord[]): void {
     this.cachedDefaultLabel = undefined;
     const presentationChanged = records.some((record) => {
+      // `aria-hidden` takes an option out of its picker exactly like `hidden` (isCatalogOptionAvailable()).
       if (record.type === 'attributes' && (record.attributeName === 'inert' ||
-          (record.target === this && (record.attributeName === 'hidden' || record.attributeName === 'aria-disabled')))) return true;
+          (record.target === this && (record.attributeName === 'hidden' || record.attributeName === 'aria-disabled' ||
+            record.attributeName === 'aria-hidden')))) return true;
       // A removed slot name no longer identifies its former adornment. Notify directly
       // for source assignment changes even when decorative text leaves the label unchanged.
       if (record.type === 'attributes' && record.attributeName === 'slot' && this.contains(record.target)) return true;

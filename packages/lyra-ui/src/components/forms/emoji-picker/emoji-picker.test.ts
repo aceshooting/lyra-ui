@@ -1327,7 +1327,8 @@ describe('touched state under platform-forced blur', () => {
     el.groups = groups;
     await el.updateComplete;
     const input = el.shadowRoot!.querySelector('[part="search"]') as HTMLInputElement;
-    input.dispatchEvent(new FocusEvent('blur'));
+    input.focus();
+    input.blur();
     await el.updateComplete;
     expect((el as unknown as { touched: boolean }).touched).to.be.true;
   });
@@ -2261,7 +2262,8 @@ it('reflects aria-required and aria-invalid as true on the grid once required is
   expect(grid.getAttribute('aria-invalid')).to.equal('false'); // not yet touched
 
   const input = el.shadowRoot!.querySelector('[part="search"]') as HTMLInputElement;
-  input.dispatchEvent(new FocusEvent('blur'));
+  input.focus();
+  input.blur();
   await el.updateComplete;
   expect(grid.getAttribute('aria-invalid')).to.equal('true');
 });

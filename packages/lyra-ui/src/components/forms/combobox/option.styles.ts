@@ -44,9 +44,12 @@ export const styles = css`
      'current' on focusin, and :host(:state(current)) [part~='base'] below is (0,3,0) while a bare
      [part~='base']:active is only (0,2,0). Without the current-qualified arm -- (0,4,0), so it
      wins wherever it sits -- the current background swallowed the pressed one on every press an
-     option receives in a roving-tabindex listbox. The two disabled :active rules below are also
+     option receives in a roving-tabindex listbox. The hover-qualified arm is the same fix for a
+     non-focusable option, which never turns current: :host(:state(hover)) [part~='base'] above is
+     (0,3,0) too. The two disabled :active rules below are also
      (0,4,0) and come later, so they still clear this background when disabled. */
   [part~='base']:active,
+  :host(:state(hover)) [part~='base']:active,
   :host(:state(current)) [part~='base']:active {
     background: var(
       --lr-option-active-bg,

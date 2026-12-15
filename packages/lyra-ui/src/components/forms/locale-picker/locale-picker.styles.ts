@@ -380,13 +380,30 @@ export const styles = css`
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    :where([part="trigger"]):active:where(:not(:disabled)) {
-      outline-style: double;
-      outline-width: var(--lr-border-width-medium);
+    /* Complete on its own, and repeated over the focus ring: a keyboard press is not hovered, so
+       nothing else supplies the colour, and the ring's own rule outranks a bare :active. */
+    :where([part="trigger"]):active:where(:not(:disabled)),
+    [part='trigger']:focus-visible:active:where(:not(:disabled)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
+    /* Forced colors flatten the option and Retry hover and press fills, so each gets an outline. */
+    [part="option"]:hover,
     [part="option"][data-active] {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part="option"]:active {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='load-retry']:hover:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='load-retry']:active:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     [part="option"][aria-selected="true"] {
       border-color: Highlight;

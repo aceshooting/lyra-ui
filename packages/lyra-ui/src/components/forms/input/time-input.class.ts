@@ -8,12 +8,14 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import type { Placement } from '@floating-ui/dom';
 import {
   html,
+  isServer,
   nothing,
   type ComplexAttributeConverter,
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -31,12 +33,11 @@ import {
   topLayerPlacement,
   type DeferredOperationHandle,
 } from '../../../internal/anchored-overlay-runtime.js';
-import { PopupController, emitPopupEvent } from '../../../internal/popup-controller.js';
+import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import {
   activateNonmodalOverlay,
-  composedContains,
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import {
@@ -192,7 +193,10 @@ function containsElement(container: Element | null, value: unknown): value is El
  * validation and picker options use the native time step base (valid `min`, then the reset
  * default, then midnight) and the picker projects only complete times on that grid.
  * Each picker column is a one-stop listbox: ArrowUp/ArrowDown/Home/End rove its enabled options,
- * and the native option button supplies Enter/Space activation.
+ * and the native option button supplies Enter/Space activation. An outside press closes the
+ * picker through the overlay stack, so a press inside a higher stacked surface leaves it open.
+ * Left/Right move through the segments in their rendered order, which stays left-to-right under
+ * RTL. `reportValidity()` on a disabled or readonly field does not count as interaction.
  * When a controlled locale, hour format, or step change removes the segment that currently owns
  * focus, focus moves to the first surviving segment after the new pattern renders. Changes never
  * reclaim focus from another control.
@@ -507,7 +511,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     host: this,
     popup: () => this.renderRoot.querySelector('[part="popup"]'),
     emit: (name, cancelable) => emitPopupEvent(this, name, cancelable),
-    onPointer: (event) => this.onDocumentPointerDown(event),
+    // An outside press dismisses through the overlay stack, so a press inside a higher stacked
+    // surface (a dialog, a popover, another field's popup) leaves this picker open.
+    onPointer: outsidePressHandler(this, {
+      overlay: () => this.overlayHandle,
+      dismiss: () => void this.requestVisibility(false, true, false),
+    }),
   });
   private visibilityPromise: Promise<void> = Promise.resolve();
   private segmentOrderKey = '';
@@ -614,11 +623,22 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.pendingKeyboardClear = false;
     this.genuineValue = normalizeTimeValue(next);
     const normalized = this.committedValue;
+    // Drafts, the digit buffer and seconds visibility are not reactive, and the base setter skips
+    // an unchanged value, so a write that only discards a partial draft still repaints.
+    const transient = this.partial || this.digitBuffer !== '' || this.digitSegment !== undefined;
+    const before = this.renderedDraftKey;
     this.partial = false;
     this.resetDigitBuffer();
     this.syncDraft(normalized);
     super.value = normalized;
+    if (transient || before !== this.renderedDraftKey) this.requestUpdate();
     this.syncComponentStates();
+  }
+
+  /** The non-reactive draft state a render reads, compared across a `value` write. */
+  private get renderedDraftKey(): string {
+    const { hour, minute, second, dayPeriod } = this.draft;
+    return `${hour}|${minute}|${second}|${dayPeriod}|${this.secondsVisible}`;
   }
 
   /** Milliseconds since local midnight, or `NaN` while blank/incomplete.
@@ -1053,6 +1073,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     }
     if ((event.key === 'Home' || event.key === 'End') && !this.readonly) {
       event.preventDefault();
+      this.resetDigitBuffer();
       const bounds = this.segmentBounds(name);
       const next = event.key === 'Home' ? bounds.min : bounds.max;
       this.setDraftSegment(name, name === 'dayPeriod' ? (next === 0 ? 'am' : 'pm') : next);
@@ -1262,6 +1283,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       host: this,
       panel: () => this.renderRoot.querySelector('[part="popup"]') as HTMLElement | null,
       onEscape: () => void this.hide(),
+      onBackdrop: () => void this.requestVisibility(false, true, false),
       restoreFocusTo: () => this.segmentElement(
         this.segmentOrder.includes(openedFrom) ? openedFrom : this.activeSegmentFor(),
       ),
@@ -1298,12 +1320,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     this.restoreFocusOnClose = true;
     this.rovedOptions.clear();
   }
-
-  private onDocumentPointerDown = (event: Event): void => {
-    const target = event.composedPath()[0];
-    if (isElementNode(target) && composedContains(this, target)) return;
-    void this.requestVisibility(false, true, false);
-  };
 
   private onExpand = (): void => {
     if (isLiveDisabled(this)) return;
@@ -1361,7 +1377,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       input.value = this.value;
       return;
     }
-    if ((input.value !== '' && !normalized) || this.readonly || isLiveDisabled(this)) return;
+    if ((input.value !== '' && !normalized) || this.readonly || isLiveDisabled(this)) {
+      input.value = this.value;
+      return;
+    }
     this.value = normalized;
     const value = this.value;
     dispatchNativeInputEvent(this, {
@@ -1375,14 +1394,17 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     const normalized = normalizeTimeValue(input.value);
-    if ((input.value !== '' && !normalized) || this.readonly || isLiveDisabled(this)) return;
+    if ((input.value !== '' && !normalized) || this.readonly || isLiveDisabled(this)) {
+      input.value = this.value;
+      return;
+    }
     this.value = normalized;
     const value = this.value;
     dispatchNativeEvent(this, 'change');
     this.emit('lr-change', { value });
   };
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -1426,7 +1448,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   }
 
   override reportValidity(): boolean {
-    this.touched = true;
+    // A barred control is not validated, so reporting it is not interaction either.
+    if (!isBarredFromValidation(this, this.internals)) this.touched = true;
     this.updateValidity();
     return super.reportValidity();
   }
@@ -1573,8 +1596,9 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const stepMilliseconds = finiteNumber(Number(this.step), 60) * 1000;
     const stepBase = timeStepBaseMilliseconds(this.min, this.defaultValue);
     const baseRemainder = ((stepBase % stepMilliseconds) + stepMilliseconds) % stepMilliseconds;
+    const wholeSecondRemainder = 1000 % stepMilliseconds;
     const everyWholeSecondIsOnGrid = stepMilliseconds <= 1000 &&
-      Math.abs(1000 % stepMilliseconds) <= 0.000_001 &&
+      (wholeSecondRemainder <= 0.000_001 || stepMilliseconds - wholeSecondRemainder <= 0.000_001) &&
       (baseRemainder <= 0.000_001 || stepMilliseconds - baseRemainder <= 0.000_001);
     const twelveHour = this.usesTwelveHour;
     const columns = new Map<SegmentName, (number | DayPeriod)[]>();
@@ -1657,7 +1681,11 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
         (!parsedMax || milliseconds <= parsedMax.milliseconds);
     };
     const values: number[] = [];
-    const normalizedBase = ((base % stepMilliseconds) + stepMilliseconds) % stepMilliseconds;
+    // A step past `Number.MAX_VALUE / 1000` overflows to Infinity, where the modulo is NaN; the
+    // only grid point within the day is then the base itself, as for any step of a day or more.
+    const normalizedBase = Number.isFinite(stepMilliseconds)
+      ? ((base % stepMilliseconds) + stepMilliseconds) % stepMilliseconds
+      : base;
     if (stepMilliseconds >= 1000) {
       for (let milliseconds = normalizedBase; milliseconds < 86_400_000; milliseconds += stepMilliseconds) {
         const wholeSecond = Math.abs(milliseconds % 1000) <= 0.000_001 ||
@@ -1844,7 +1872,7 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
           tabindex="-1"
           aria-hidden="true"
           aria-label=${accessibleName}
-          .value=${this.value}
+          .value=${isServer ? this.value : live(this.value)}
           autocomplete=${this.autocomplete}
           min=${this.min}
           max=${this.max}

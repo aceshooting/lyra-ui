@@ -194,6 +194,21 @@ describe('<lr-markdown-editor>', () => {
     expect(el.shadowRoot!.activeElement === textarea(el)).to.equal(true);
   });
 
+  it('mirrors directional toolbar glyphs under RTL only', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div>
+      <lr-markdown-editor dir="rtl" actions="bold quote bulleted-list"></lr-markdown-editor>
+      <lr-markdown-editor actions="quote bulleted-list"></lr-markdown-editor>
+    </div>`);
+    const [rtl, ltr] = [...host.querySelectorAll<LyraMarkdownEditor>('lr-markdown-editor')];
+    const glyph = (el: LyraMarkdownEditor, action: string): SVGElement =>
+      el.shadowRoot!.querySelector<SVGElement>(`[part~="toolbar-button-${action}"] svg`)!;
+    for (const action of ['quote', 'bulleted-list']) {
+      expect(getComputedStyle(glyph(rtl!, action)).transform, action).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+      expect(getComputedStyle(glyph(ltr!, action)).transform, `ltr ${action}`).to.equal('none');
+    }
+    expect(getComputedStyle(glyph(rtl!, 'bold')).transform).to.equal('none');
+  });
+
   it('switches modes from the mode buttons and renders a sanitized preview', async () => {
     const el = await fixture<LyraMarkdownEditor>(html`
       <lr-markdown-editor label="Body" .value=${'**bold** <img src="x" alt="" onerror="window.__mdEditorXss = 1"><script>window.__mdEditorXss = 2</script>'}></lr-markdown-editor>
@@ -248,9 +263,9 @@ describe('<lr-markdown-editor>', () => {
     const failed = oneEvent(el, 'lr-preview-error');
     const announced: string[] = [];
     const original = AnnouncementSinkController.prototype.announceAssertive;
-    AnnouncementSinkController.prototype.announceAssertive = function (this: AnnouncementSinkController, message: string): void {
+    AnnouncementSinkController.prototype.announceAssertive = function (this: AnnouncementSinkController, message: string): boolean {
       announced.push(message);
-      original.call(this, message);
+      return original.call(this, message);
     };
     let escaped = false;
     const watch = (): void => { escaped = true; };

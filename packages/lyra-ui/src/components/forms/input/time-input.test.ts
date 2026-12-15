@@ -2460,3 +2460,100 @@ it('queues a focus() requested before the first render onto the active segment',
     'the queued focus reaches a segment',
   );
 });
+
+describe('lr-time-input draft, validity and overlay integrity', () => {
+  it('drops the pending digit buffer when Home/End jumps a segment', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" value="10:30"></lr-time-input>`);
+    key(segment(el, 'hour'), '1');
+    await el.updateComplete;
+    expect(segment(el, 'hour').textContent?.trim()).to.equal('1');
+    key(segment(el, 'hour'), 'End');
+    await el.updateComplete;
+    expect(segment(el, 'hour').textContent?.trim(), 'the jumped-to bound is shown').to.equal('23');
+    expect(el.value).to.equal('23:30');
+    key(segment(el, 'hour'), '5');
+    expect(el.value, 'the next digit starts a fresh entry').to.equal('05:30');
+    key(segment(el, 'minute'), '4');
+    key(segment(el, 'minute'), 'Home');
+    key(segment(el, 'minute'), '7');
+    expect(el.value).to.equal('05:07');
+  });
+
+  it('repaints a discarded partial draft on a same-value write', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" with-clear></lr-time-input>`);
+    const blank = segment(el, 'hour').textContent?.trim();
+    key(segment(el, 'hour'), '0');
+    key(segment(el, 'hour'), '9');
+    await el.updateComplete;
+    expect(segment(el, 'hour').textContent?.trim()).to.equal('09');
+    expect(el.value).to.equal('');
+    el.value = '';
+    await el.updateComplete;
+    expect(segment(el, 'hour').textContent?.trim()).to.equal(blank);
+    expect(el.shadowRoot!.querySelector('[part~="clear-button"]') === null, 'nothing left to clear').to.equal(true);
+    expect(el.validity.badInput).to.equal(false);
+  });
+
+  it('does not mark a barred control interacted when reportValidity() runs', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input required disabled></lr-time-input>`);
+    expect(el.reportValidity()).to.equal(true);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(el.validity.valueMissing).to.equal(true);
+    expect(el.hasAttribute('data-invalid'), 'no user-invalid paint before any interaction').to.equal(false);
+    el.readonly = true;
+    el.reportValidity();
+    el.readonly = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('stays open for a press inside a higher stacked popup', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-time-input id="lower" hour-format="24" value="09:00"></lr-time-input>
+      <lr-time-input id="upper" hour-format="24" value="10:00"></lr-time-input>
+    </div>`);
+    const lower = wrapper.querySelector<LyraTimeInput>('#lower')!;
+    const upper = wrapper.querySelector<LyraTimeInput>('#upper')!;
+    await lower.show();
+    await upper.show();
+    const popup = upper.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
+    popup.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await lower.updateComplete;
+    expect([lower.open, upper.open]).to.deep.equal([true, true]);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await upper.updateComplete;
+    expect([lower.open, upper.open], 'an outside press closes the topmost popup first').to.deep.equal([true, false]);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    await lower.updateComplete;
+    expect(lower.open).to.equal(false);
+  });
+
+  it('projects the grid base for a step too large to express in milliseconds', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24" step="1e306"></lr-time-input>`);
+    await el.show();
+    await el.updateComplete;
+    const columns = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="column"]')];
+    expect(columns.map((column) => column.querySelectorAll('[role="option"]').length)).to.deep.equal([1, 1]);
+    el.step = 1 / 3;
+    await el.updateComplete;
+    expect(columns[0]!.querySelectorAll('[role="option"]').length, 'every whole second lies on a 1/3 s grid').to.equal(24);
+  });
+
+  it('keeps the hidden autofill field on the committed value after a rejected or rewritten edit', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input value="09:00" readonly></lr-time-input>`);
+    const native = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-autofill]')!;
+    native.value = '10:00';
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText' }));
+    native.value = '11:00';
+    native.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect([el.value, native.value]).to.deep.equal(['09:00', '09:00']);
+    el.readonly = false;
+    el.addEventListener('lr-input', () => { el.value = '09:00'; }, { once: true });
+    native.value = '12:00';
+    native.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText' }));
+    await el.updateComplete;
+    expect([el.value, native.value]).to.deep.equal(['09:00', '09:00']);
+  });
+});

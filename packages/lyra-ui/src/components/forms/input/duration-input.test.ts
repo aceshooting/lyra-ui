@@ -296,3 +296,34 @@ it('validates second-sized steps relative to the minimum and reports the unit', 
   expect(el.input!.getAttribute('aria-invalid')).to.equal('false');
   expect(new FormData(form).get('elapsed')).to.equal('32');
 });
+
+describe('lr-duration-input attribute defaults and large values', () => {
+  it('restores the false and off defaults when spellcheck, autocorrect or autocomplete is removed', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Paid time" spellcheck="true" autocorrect="on" autocomplete="name"></lr-duration-input>`);
+    expect([field.spellcheck, field.autocorrect, field.autocomplete]).to.deep.equal([true, true, 'name']);
+    field.removeAttribute('spellcheck');
+    field.removeAttribute('autocorrect');
+    field.removeAttribute('autocomplete');
+    await field.updateComplete;
+    expect([field.spellcheck, field.autocorrect, field.autocomplete]).to.deep.equal([false, false, 'off']);
+    expect(field.input!.getAttribute('spellcheck')).to.equal('false');
+    expect(field.input!.getAttribute('autocomplete')).to.equal('off');
+    field.autocorrect = null as unknown as boolean;
+    expect(field.autocorrect, 'a null write keeps the off default').to.equal(false);
+  });
+
+  it('accepts a parsed whole-second duration whose minute amount is not exact in binary', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Paid time" unit="minutes" step="0.016666666666666666"></lr-duration-input>`);
+    // 279620 h 16 min 2 s: the minute amount round-trips to the seconds only within float error.
+    edit(field, '279620:16:02', 'change');
+    expect(field.value).to.equal(1_006_632_962 / 60);
+    expect(field.validity.badInput).to.equal(false);
+    expect(field.validity.stepMismatch, 'one second is a whole number of steps').to.equal(false);
+    expect(field.validity.valid).to.equal(true);
+    field.value = 1.5 + 1e-9;
+    expect(field.validity.badInput, 'a fraction of a second is still bad input').to.equal(true);
+    field.step = Number.MIN_VALUE;
+    field.value = 1;
+    expect(field.validity.stepMismatch, 'a step ratio past the number range cannot be verified').to.equal(true);
+  });
+});

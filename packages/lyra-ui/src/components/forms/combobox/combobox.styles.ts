@@ -96,8 +96,21 @@ export const styles = css`
   :host([appearance="accent"]) [part="start"],
   :host([appearance="accent"]) [part="end"],
   :host([appearance="accent"]) [part="expand-icon"],
+  :host([appearance="accent"]) [part="clear-button"],
+  :host([appearance="accent"]) [part="spinner"],
+  :host([appearance="accent"]) [part="unknown-value"],
   :host([appearance="accent"]) [part="combobox-input"]::placeholder {
     color: inherit;
+  }
+  /* The default hover steps quiet text up to --lr-color-text, which is dark on the brand fill:
+     the accent clear button keeps the on-brand color and takes a currentColor tint instead. */
+  :host([appearance="accent"]) [part="clear-button"]:where(:not(:disabled)):hover {
+    color: inherit;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: var(--lr-radius);
+  }
+  :host([appearance="accent"]) [part="clear-button"]:where(:not(:disabled)):active {
+    background: ${activeTint('currentColor')};
   }
   /* [part~=] because the "+N" overflow indicator carries two names ('tag tag-overflow'); matches
      lr-select's identical selector for the same reason. */
@@ -269,6 +282,11 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     white-space: nowrap;
   }
+  /* Quiet text on the tag's quiet brand fill falls below text contrast at this badge size, so the
+     badge inside a tag takes the tag's own text color. */
+  [part~="tag"] [part="unknown-value"] {
+    color: inherit;
+  }
   /* Same compact-chip-remove pattern as lr-chip's [part='remove-button']: the hit target meets the
      --lr-icon-button-size floor while the visible glyph stays a compact 1rem close icon (font-size:
      var(--lr-font-size-m), independent of --lr-combobox-tag-font-size, which shrinks below that at
@@ -357,7 +375,9 @@ export const styles = css`
     inline-size: var(--lr-size-1em);
     block-size: var(--lr-size-1em);
     color: var(--lr-color-text-quiet);
-    animation: lr-combobox-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite;
+    /* The motion scope collapses durations to near zero; an infinite spin at that duration would
+       strobe, so a reduced-motion scope drops the animation itself. */
+    animation: var(--_lr-motion-animation, lr-combobox-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite);
   }
   [part="spinner"] svg {
     inline-size: 100%;
@@ -419,9 +439,12 @@ export const styles = css`
     visibility: hidden;
     opacity: 0;
     transform: translateY(var(--lr-size-neg-0-25rem));
-    transition: opacity var(--hide-duration, var(--lr-transition-fast)),
-      transform var(--hide-duration, var(--lr-transition-fast)),
-      visibility var(--hide-duration, var(--lr-transition-fast));
+    /* One shorthand-valued private property per state: --lr-transition-fast is a full
+       duration-plus-easing value, so it is only valid inside the transition shorthand. */
+    --_lr-combobox-popup-transition: var(--hide-duration, var(--lr-transition-fast));
+    transition: opacity var(--_lr-combobox-popup-transition),
+      transform var(--_lr-combobox-popup-transition),
+      visibility var(--_lr-combobox-popup-transition);
   }
   [part="option"] {
     cursor: pointer;
@@ -437,8 +460,10 @@ export const styles = css`
   :host([open]) [part="listbox"][data-positioned] {
     visibility: visible;
     opacity: 1;
-    transform: translateY(0);
-    transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-transition-fast)));
+    /* Not translateY(0): an identity transform would still make the open listbox a containing
+       block for fixed-position content inside it. */
+    transform: none;
+    --_lr-combobox-popup-transition: var(--_lr-motion-transition, var(--show-duration, var(--lr-transition-fast)));
   }
 
   [part="option"][aria-selected="true"] {

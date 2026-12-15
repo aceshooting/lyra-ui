@@ -66,7 +66,7 @@ export const styles = css`
   /* The contained row is the only visible edge, so it is the one that steps under the pointer. */
   /* no-pressed-state: a press focuses the overlaid native input, and the focused segment then
      paints its own active ring, as on the segment hover rule below. */
-  :host([appearance='contained']:not(:disabled)) [part~='segments']:hover {
+  :host([appearance='contained']:not(:disabled, [data-invalid])) [part~='segments']:hover {
     border-color: var(--lr-otp-input-hover-border-color, var(--lr-color-brand));
   }
   [part='control'] {
@@ -135,6 +135,20 @@ export const styles = css`
       --lr-otp-input-invalid-border-color,
       var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
     );
+  }
+  /* The contained row has no per-segment edges, so its invalid edge is the row's own. */
+  :host([appearance='contained']) [part~='invalid']:not([part~='active']) {
+    border-color: var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
+  }
+  :host([appearance='contained'][data-invalid]) [part~='segments'] {
+    border-color: var(
+      --lr-otp-input-invalid-border-color,
+      var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
+    );
+  }
+  /* The focused cell of a contained row keeps its usual active edge. */
+  :host([appearance='contained']) [part~='invalid'][part~='active'] {
+    border-color: var(--lr-otp-input-active-border-color, var(--lr-focus-ring-color));
   }
   :host(:disabled) [part~='segment'] {
     opacity: var(--lr-opacity-disabled);

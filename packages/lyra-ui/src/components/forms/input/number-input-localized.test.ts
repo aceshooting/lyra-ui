@@ -247,3 +247,70 @@ describe('lr-number-input localized', () => {
     }
   });
 });
+
+describe('lr-number-input localized draft and stepping integrity', () => {
+  it('repaints the native text when a same-value write or form reset drops an unparsed draft', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-number-input lang="en" localized label="Amount"></lr-number-input></form>`);
+    const el = form.querySelector<LyraNumberInput>('lr-number-input')!;
+    await typeInto(el, 'abc');
+    expect(el.value).to.equal('');
+    expect(nativeOf(el).getAttribute('aria-valuetext'), 'the spoken value follows the typed draft').to.equal('abc');
+    el.value = '';
+    await el.updateComplete;
+    expect(nativeOf(el).value, 'a programmatic write replaces the draft').to.equal('');
+    expect(nativeOf(el).hasAttribute('aria-valuetext')).to.equal(false);
+    expect(el.validity.badInput).to.equal(false);
+    await typeInto(el, 'xyz');
+    form.reset();
+    await el.updateComplete;
+    expect(nativeOf(el).value, 'a reset replaces the draft').to.equal('');
+    expect(el.validity.badInput).to.equal(false);
+  });
+
+  it('leaves ArrowUp/ArrowDown to the native text field while readonly or disabled', async () => {
+    const el = await fixture<LyraNumberInput>(html`<lr-number-input lang="en" localized readonly label="Amount" value="5"></lr-number-input>`);
+    for (const configure of [() => undefined, () => { el.readonly = false; el.disabled = true; }]) {
+      configure();
+      await el.updateComplete;
+      const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true, cancelable: true });
+      nativeOf(el).dispatchEvent(event);
+      expect(event.defaultPrevented).to.equal(false);
+      expect(el.value).to.equal('5');
+    }
+  });
+
+  it('drops the checkpoint of a step that changed nothing', async () => {
+    const el = await fixture<LyraNumberInput>(html`<lr-number-input lang="en" localized label="Amount" value="10" max="10"></lr-number-input>`);
+    await focusByKeyboard(nativeOf(el));
+    await sendKeys({ press: 'ArrowUp' });
+    expect(el.value).to.equal('10');
+    // A same-value programmatic write makes the value dirty, so a later default change no longer
+    // reaches it; a vetoed edit must restore that dirty state, not the one before the no-op step.
+    el.value = '10';
+    el.addEventListener('lr-change-request', (event) => event.preventDefault());
+    nativeOf(el).select();
+    await sendKeys({ type: '4' });
+    nativeOf(el).dispatchEvent(new Event('change', { bubbles: true }));
+    expect(el.value).to.equal('10');
+    el.setAttribute('value', '7');
+    expect(el.value, 'a dirty value ignores a new default').to.equal('10');
+  });
+
+  it('commits a typed draft stepped by ArrowUp once, not again on the following change', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-number-input lang="en" localized label="Amount" value="5"></lr-number-input><button type="button">After</button></div>`);
+    const el = wrapper.querySelector<LyraNumberInput>('lr-number-input')!;
+    const requests: string[] = [];
+    const changes: string[] = [];
+    el.addEventListener('lr-change-request', (event) => requests.push(event.detail.value));
+    el.addEventListener('lr-change', (event) => changes.push(event.detail.value));
+    await typeInto(el, '6');
+    await sendKeys({ press: 'ArrowUp' });
+    await el.updateComplete;
+    expect(el.value).to.equal('7');
+    expect(nativeOf(el).value).to.equal('7');
+    await focusByKeyboard(wrapper.querySelector('button')!);
+    await el.updateComplete;
+    expect(requests).to.deep.equal(['7']);
+    expect(changes).to.deep.equal(['7']);
+  });
+});

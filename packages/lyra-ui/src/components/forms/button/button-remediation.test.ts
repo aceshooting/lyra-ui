@@ -445,3 +445,78 @@ describe('lr-button alias, label and mode consistency', () => {
     expect(el.hasAttribute('tabindex'), 'temporary tabindex cleared on disconnect').to.equal(false);
   });
 });
+
+describe('lr-button disabled links, live disablement and blank names', () => {
+  const base = (el: LyraButton): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+
+  for (const state of ['disabled', 'loading'] as const) {
+    it(`keeps a ${state} link button unfocusable and swallows its clicks`, async () => {
+      const el = await fixture<LyraButton>(html`<lr-button href="https://example.com/" ?disabled=${state === 'disabled'} ?loading=${state === 'loading'}>Open</lr-button>`);
+      const anchor = base(el);
+      expect(anchor.localName).to.equal('a');
+      const events: string[] = [];
+      for (const type of ['click', 'focus']) el.addEventListener(type, () => events.push(type));
+      expect(anchor.hasAttribute('tabindex')).to.equal(false);
+      anchor.focus();
+      expect(el.shadowRoot!.activeElement === null).to.equal(true);
+      anchor.click();
+      expect(events).to.deep.equal([]);
+    });
+  }
+
+  it('does not hand parked loading focus to a link that became disabled', async () => {
+    const el = await fixture<LyraButton>(html`<lr-button href="https://example.com/">Open</lr-button>`);
+    await focusByKeyboard(el);
+    expect(el.shadowRoot!.activeElement === base(el), 'precondition').to.equal(true);
+    el.loading = true;
+    await el.updateComplete;
+    el.disabled = true;
+    el.loading = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === base(el)).to.equal(false);
+  });
+
+  it('refuses focus and submission in the same task its fieldset becomes disabled', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><fieldset><lr-button type="submit">Send</lr-button></fieldset></form>`);
+    const el = form.querySelector<LyraButton>('lr-button')!;
+    let submits = 0;
+    form.addEventListener('submit', (event) => { event.preventDefault(); submits++; });
+    form.querySelector('fieldset')!.disabled = true;
+    el.focus();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    el.click();
+    base(el).click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(submits).to.equal(0);
+  });
+
+  for (const mutation of ['fieldset', 'link'] as const) {
+    it(`does not run its form action when a click listener switches it to ${mutation === 'link' ? 'link mode' : 'a disabled fieldset'}`, async () => {
+      const form = await fixture<HTMLFormElement>(html`<form><fieldset><lr-button type="submit">Send</lr-button></fieldset></form>`);
+      const el = form.querySelector<LyraButton>('lr-button')!;
+      let submits = 0;
+      form.addEventListener('submit', (event) => { event.preventDefault(); submits++; });
+      el.addEventListener('click', () => {
+        if (mutation === 'fieldset') form.querySelector('fieldset')!.disabled = true;
+        else el.href = 'https://example.com/';
+      }, { once: true });
+      base(el).click();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(submits).to.equal(0);
+    });
+  }
+
+  it('treats a whitespace-only host aria-label as absent', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <label for="blank-name-button">Save draft</label>
+      <lr-button id="blank-name-button" aria-label="   ">Go</lr-button>
+      <lr-button aria-label="  ">Visible</lr-button>
+      <lr-button aria-label="">Opted out</lr-button>
+    </div>`);
+    const [labelled, blank, empty] = [...wrapper.querySelectorAll<LyraButton>('lr-button')] as [LyraButton, LyraButton, LyraButton];
+    await Promise.all([labelled.updateComplete, blank.updateComplete, empty.updateComplete]);
+    await waitUntil(() => base(labelled).getAttribute('aria-label') === 'Save draft', 'the external label names the button');
+    expect(base(blank).hasAttribute('aria-label')).to.equal(false);
+    expect(base(empty).getAttribute('aria-label'), 'an explicit empty opt-out is preserved').to.equal('');
+  });
+});

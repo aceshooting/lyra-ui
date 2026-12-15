@@ -1806,6 +1806,7 @@ describe('shared listbox row geometry', () => {
     const restore = forceCoarsePointer(select);
     try {
       expect(measure()[0]!.height).to.be.at.least(44);
+      // The coarse-pointer touch floor applies to every tier, the default medium one included.
       select.size = 'medium';
       await select.updateComplete;
       expect(measure()[0]!.height).to.be.at.least(44);

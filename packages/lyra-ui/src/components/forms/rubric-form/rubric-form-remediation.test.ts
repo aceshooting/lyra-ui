@@ -397,3 +397,18 @@ describe('rubric field labels and layout', () => {
     expect((await committed).detail.previousValue).to.deep.equal({ note: 'Saved' });
   });
 });
+
+it('publishes no field errors while disabled or inside a disabled fieldset', async () => {
+  const required: RubricKey[] = [{ key: 'note', type: 'comment', required: true }];
+  const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-rubric-form .keys=${required}></lr-rubric-form></fieldset>`);
+  const el = fieldset.querySelector('lr-rubric-form') as LyraRubricForm;
+  await el.updateComplete;
+  expect(Object.keys(el.errors)).to.deep.equal(['note']);
+  el.disabled = true;
+  expect(el.errors).to.deep.equal({});
+  el.disabled = false;
+  fieldset.disabled = true;
+  await el.updateComplete;
+  expect(el.errors).to.deep.equal({});
+  expect(el.checkValidity()).to.equal(true);
+});

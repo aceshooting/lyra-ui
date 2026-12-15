@@ -9,6 +9,7 @@ import {
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -300,9 +301,24 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   @property({ useDefault: true }) modes = 'write preview split';
   /** Placeholder of the source; also the accessible-name fallback when there is no label. */
   @property() placeholder = '';
+  private _readonly = false;
   /** Keeps the value focusable, selectable and submittable while barring edits and constraint
-   *  validation. Hides the formatting buttons; the mode switch stays available. */
-  @property({ type: Boolean, reflect: true }) readonly = false;
+   *  validation. Hides the formatting buttons; the mode switch stays available. Validity and
+   *  `aria-invalid` follow as soon as it is written, not one render later.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean {
+    return this._readonly;
+  }
+  set readonly(next: boolean) {
+    const previous = this._readonly;
+    this._readonly = Boolean(next);
+    // The platform answers `willValidate` from the attribute, so reflect before revalidating.
+    this.toggleAttribute('readonly', this._readonly);
+    this.updateValidity();
+    this.syncValidityStates();
+    this.requestUpdate('readonly', previous, { reflect: false });
+  }
   @property() label = '';
   /** `hidden` keeps the label as the accessible name but removes it visually. */
   @property({ attribute: 'label-display', reflect: true, useDefault: true }) labelDisplay: LyraLabelDisplay = 'visible';
@@ -433,20 +449,31 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     if (this.effectiveMode === 'preview') return false;
     if (ta.value !== this.value) ta.value = this.value;
     const edit = formatMarkdown(ta.value, ta.selectionStart, ta.selectionEnd, action);
+    // An edit that rewrites the range with the same text (a line action over blank lines) changes
+    // nothing, so it announces nothing either.
+    if (edit.text === ta.value.slice(edit.from, edit.to)) return false;
     if (ta.maxLength >= 0 && ta.value.length - (edit.to - edit.from) + edit.text.length > ta.maxLength) return false;
     // Script-driven editing commands do not fire beforeinput in every engine, so announce the edit
     // first and let a listener veto it.
     const intent = dispatchNativeInputEvent(
       ta, { data: edit.text, inputType: 'insertReplacementText', cancelable: true }, 'beforeinput');
-    if (intent.defaultPrevented || !this.isConnected || isLiveDisabled(this)) return false;
+    // A listener may have disabled, removed, locked or switched the editor to preview instead.
+    // Re-read the mode: the listener ran synchronously and may have changed it, which the
+    // compiler's narrowing from the guard above cannot see.
+    const modeAfterIntent = this.effectiveMode as LyraMarkdownEditorMode;
+    if (intent.defaultPrevented || !this.isConnected || isLiveDisabled(this) || this.readonly ||
+        modeAfterIntent === 'preview') return false;
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(edit.from, edit.to);
     const doc = ta.ownerDocument;
     const before = ta.value;
     let canceled = false;
+    let sawInput = false;
     const watchVeto = (event: Event): void => { if (event.defaultPrevented) canceled = true; };
+    const watchInput = (): void => { sawInput = true; };
     // Registered last on the target, so it observes a cancellation by any earlier listener.
     ta.addEventListener('beforeinput', watchVeto);
+    ta.addEventListener('input', watchInput);
     let applied = false;
     try {
       applied = edit.text === ''
@@ -456,10 +483,12 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       applied = false;
     } finally {
       ta.removeEventListener('beforeinput', watchVeto);
+      ta.removeEventListener('input', watchInput);
     }
     if (canceled) return false;
-    // Fall back only when the browser made no edit at all; a listener that rewrote the value keeps it.
-    if (!applied || ta.value === before) {
+    // Fall back only when the browser made no edit at all. Once the edit's `input` was dispatched,
+    // a listener that rewrote the value, even back to what it was, keeps it.
+    if (!applied || (!sawInput && ta.value === before)) {
       ta.setRangeText(edit.text, edit.from, edit.to, 'end');
       dispatchNativeInputEvent(ta, { data: edit.text, inputType: 'insertReplacementText' });
     }
@@ -538,7 +567,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
 
   /** Bridges required and length constraints into `ElementInternals`, like `<lr-textarea>`. */
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -547,11 +576,9 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
       return;
     }
-    const native = this.textareaEl;
-    if (native && native.value !== this.value) native.value = this.value;
-    const own = lengthViolations(this.value, this.minlength, this.maxlength);
-    const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
-    const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
+    // Computed from the properties alone: the textarea's own length flags trail its attributes by a
+    // render, and only ever restate these same code-unit limits.
+    const { tooShort, tooLong } = lengthViolations(this.value, this.minlength, this.maxlength);
     if (!tooShort && !tooLong) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -568,6 +595,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       if (this.previewFailed) this.previewFailed = false;
     }
     if (changed.has('value')) this.previewRenderError = false;
+    // Length limits are read from the properties, so this render already paints their validity.
+    if (changed.has('minlength') || changed.has('maxlength')) this.updateValidity();
     if (!this.previewReady && this.effectiveMode !== 'write' &&
         this.ownerDocument?.defaultView?.customElements.get(tag('markdown'))) {
       this.previewReady = true;
@@ -577,13 +606,12 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
+    // A mode change moves the validation anchor between the source and the mode switch.
+    if (changed.has('mode')) this.updateValidity();
     this.toggleAttribute(
       'data-invalid',
       !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid,
     );
-    if (changed.has('minlength') || changed.has('maxlength') || changed.has('readonly') || changed.has('mode')) {
-      this.updateValidity();
-    }
     if (changed.has('resize') && this.resize !== 'auto' && changed.get('resize') === 'auto') {
       this.widthObserver.disconnect();
       clearTextareaFit(this.textareaEl);
@@ -623,9 +651,13 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
         this.requestUpdate();
         return;
       }
-      // A mode change while loading replaced the renderer node; ask the registry, not the old node,
-      // which never upgrades once detached.
-      if (ok && this.ownerDocument.defaultView?.customElements.get(preview.localName)) this.previewReady = true;
+      // A mode change while loading replaced the renderer node, and the old one never upgrades once
+      // detached; ask the current node, then this document's registry. After adoption into another
+      // document the node can be upgraded by the registry it was created in.
+      const current = this.renderRoot.querySelector('[data-preview-renderer]');
+      const defined = current?.matches(':defined') ||
+        Boolean(this.ownerDocument.defaultView?.customElements.get(preview.localName));
+      if (ok && defined) this.previewReady = true;
       else this.failPreview(new Error('lr-markdown could not be registered'));
     });
     trackLazyChildLoad(this, settled);
@@ -847,13 +879,16 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   private renderPreview(): TemplateResult {
     const showFallback = !this.previewReady || this.previewFailed;
     const showError = this.previewFailed || this.previewRenderError;
-    return html`<div part="preview" role="region" tabindex="0" aria-label=${this.localize('markdownEditorPreview')}>
+    const renderer = unsafeStatic(tag('markdown'));
+    return staticHtml`<div part="preview" role="region" tabindex="0" aria-label=${this.localize('markdownEditorPreview')}>
       ${showError ? html`<p part="preview-error">${this.localize('markdownEditorPreviewUnavailable')}</p>` : nothing}
       ${showFallback ? html`<div part="preview-fallback" dir="auto">${this.value}</div>` : nothing}
-      <lr-markdown
+      <${renderer}
         data-preview-renderer
         ?hidden=${showFallback}
         html-mode="sanitize"
+        .locale=${this.renderMessageLocale}
+        .strings=${this.strings}
         .content=${this.value}
         @lr-render-error=${this.onPreviewEvent}
         @lr-link-activate=${this.onPreviewEvent}
@@ -864,7 +899,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
         @lr-copy=${this.onPreviewEvent}
         @lr-copy-error=${this.onPreviewEvent}
         @lr-error=${this.onPreviewEvent}
-      ></lr-markdown>
+      ></${renderer}>
     </div>`;
   }
 

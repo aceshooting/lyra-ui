@@ -142,8 +142,8 @@ interface TrackedFocus {
  *   value as it stands, and the toggle the user acted on (by identity). Cancelable:
  *   `preventDefault()` keeps every toggle unchanged and no `lr-change` follows. A listener may
  *   instead resolve the request by assigning the group's `value` itself during the dispatch, which
- *   suppresses the change the same way, as does a listener that disables the group or moves the
- *   option out of it or makes it unavailable. The detail is a detached, frozen snapshot.
+ *   suppresses the change the same way, as does a listener that disables, detaches or adopts the
+ *   group, or moves the option out of it or makes it unavailable. The detail is a detached, frozen snapshot.
  * @event lr-change - A committed user change, with single-mode exclusivity already applied;
  *   `detail: { value, previousValue, option }`. Not cancelable and not fired for programmatic changes.
  * @csspart base - The `role="group"` flex container.
@@ -187,6 +187,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   }
 
   private _disabled = false;
+  private reflectingDisabled = false;
   private _selectionMode: LyraToggleGroupSelectionMode = 'multiple';
   private _orientation: LyraOrientation = 'horizontal';
   private _size?: LyraSize;
@@ -288,11 +289,19 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     return this._disabled;
   }
   set disabled(next: boolean) {
+    // The reflection below re-enters through `attributeChangedCallback`; that echo changes nothing.
+    if (this.reflectingDisabled) return;
     const old = this._disabled;
     this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
+    this.reflectingDisabled = true;
+    try {
+      this.toggleAttribute('disabled', this._disabled);
+    } finally {
+      this.reflectingDisabled = false;
+    }
+    if (old === this._disabled) return;
     this.sync();
-    this.requestUpdate('disabled', old);
+    this.requestUpdate('disabled', old, { reflect: false });
   }
 
   /**
@@ -303,7 +312,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
    * toggle is pressed. An assignment none of whose values names an owned toggle yet -- made before
    * any toggle exists, or while the toggles still lack their `value`s -- is held and applied once a
    * toggle carrying one of those values arrives, by attribute or by property; a later assignment, a
-   * press or a programmatic `pressed` write on an owned toggle drops it.
+   * press or a programmatic `pressed` write on an owned toggle drops it; moving the group keeps it.
    */
   get value(): readonly string[] {
     const values = new Set<string>();
@@ -372,7 +381,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     this.runs.dispose();
     this.definitionSyncQueued = false;
     this.valueSyncQueued = false;
-    this.pendingValue = undefined;
+    // A value still waiting for its toggles survives a DOM move; the reconnect sync applies it.
     this.trackedFocus = undefined;
     this.lastPressed = undefined;
     // Disconnecting an observer drops its queued records, so a group unwrapped in one step
@@ -661,7 +670,22 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     this.trackedFocus = undefined;
     if (!stop) return;
     const target = collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0];
-    if (target) applyComposedFocusRepair(tracked.snapshot, () => [target]);
+    if (target) {
+      applyComposedFocusRepair(tracked.snapshot, () => [target]);
+      return;
+    }
+    // A replacement toggle that has not rendered yet has no button to receive focus; repair once it has.
+    if (stop.hasUpdated) return;
+    const generation = this.generation;
+    const ownerDocument = this.ownerDocument;
+    void stop.updateComplete.then(() => {
+      if (
+        this.generation !== generation || !this.isConnected || this.ownerDocument !== ownerDocument ||
+        !this.ownsToggle(stop) || !this.isAvailable(stop) || this.trackedFocus !== undefined
+      ) return;
+      const rendered = collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0];
+      if (rendered) applyComposedFocusRepair(tracked.snapshot, () => [rendered]);
+    });
   }
 
   private queueDefinitionSync(): void {
@@ -724,6 +748,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       return;
     }
     const proposed = (event as CustomEvent<LyraToggleChangeDetail>).detail.pressed;
+    const ownerDocument = this.ownerDocument;
     let allowed = false;
     const previousValue = this.value;
     requestThenCommit({
@@ -739,8 +764,10 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       // A flag set here stays correct alongside the guard, because a listener that resolved the
       // request by assigning `value` leaves `defaultPrevented` false while still suppressing it.
       commit: () => {
-        // A listener that disabled the group, or moved, hid or disabled the option, retired it.
-        allowed = !this.disabled && this.ownsToggle(option) && this.isAvailable(option);
+        // A listener that disabled, detached or adopted the group, or moved, hid or disabled the
+        // option, retired it.
+        allowed = !this.disabled && this.isConnected && this.ownerDocument === ownerDocument &&
+          this.ownsToggle(option) && this.isAvailable(option);
       },
     });
     if (allowed) this.previousValues.set(option, previousValue);

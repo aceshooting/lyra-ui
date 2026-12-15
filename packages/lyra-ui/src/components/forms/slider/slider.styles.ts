@@ -94,6 +94,10 @@ export const styles = css`
     background: var(--lr-slider-indicator-bg, var(--track-color-active, var(--lr-color-brand)));
     translate: var(--track-active-offset, 0) 0;
   }
+  /* The offset follows the value axis: toward the inline end, which is physically left under RTL. */
+  :host(:dir(rtl)) [part="indicator"] {
+    translate: calc(-1 * var(--track-active-offset, 0px)) 0;
+  }
   /* Tick marks for with-markers, painted in the surface color so they stay visible over both the
      unfilled track and the brand-colored indicator. */
   [part="markers"] {
@@ -437,7 +441,8 @@ export const styles = css`
     --_lr-label-collapse: var(--lr-form-control-label-collapse-inline-size, var(--lr-size-20rem));
     column-gap: var(--_lr-label-gap);
   }
-  :host([label-placement='start']:not([orientation='vertical'])) > :is([part~='label'], [part='label-row']) {
+  /* A hidden label keeps the shared visually-hidden box; this rule would otherwise outrank it. */
+  :host([label-placement='start']:not([orientation='vertical'], [label-display='hidden'])) > :is([part~='label'], [part='label-row']) {
     flex: 0 0 var(--_lr-label-column);
     box-sizing: border-box;
     min-inline-size: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, 100%);
@@ -489,6 +494,8 @@ export const styles = css`
     transform: translateX(-50%);
   }
   :host([orientation="vertical"]) [part="indicator"] {
+    /* Vertical values grow toward the block start, so a positive offset moves the indicator up. */
+    translate: 0 calc(-1 * var(--track-active-offset, 0px));
     inset-block-start: auto;
     inset-inline-start: 50%;
     inline-size: var(

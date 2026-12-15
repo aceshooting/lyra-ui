@@ -1,7 +1,9 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion, type ReducedMotionPreference } from '../../../../test/wtr-media.js';
+import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
 import { __setProseMirrorImporterForTesting, clearProseMirrorCache } from '../../../internal/prosemirror-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type { LyraRichTextEditor } from './rich-text-editor.class.js';
@@ -19,6 +21,20 @@ const toolButton = (el: LyraRichTextEditor, action: string): HTMLButtonElement |
   el.shadowRoot!.querySelector<HTMLButtonElement>(`[part~="toolbar-button-${action}"]`);
 const activeId = (el: LyraRichTextEditor): string =>
   (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['action'] ?? el.shadowRoot!.activeElement?.getAttribute('part') ?? '';
+
+/** Longest computed transition duration of an element, in seconds. */
+function longestTransition(element: Element): number {
+  return Math.max(...getComputedStyle(element).transitionDuration.split(',').map((value) => {
+    const amount = parseFloat(value);
+    return value.trim().endsWith('ms') ? amount / 1000 : amount;
+  }));
+}
+
+/** Sets the preference, then waits a frame: WebKit applies it on the next rendering update. */
+async function preferMotion(preference: ReducedMotionPreference): Promise<void> {
+  await setReducedMotion(preference);
+  await nextFrame();
+}
 
 describe('<lr-rich-text-editor>', () => {
   it('mounts an accessible, labelled editor with the populated value and toolbar', async () => {
@@ -234,6 +250,56 @@ describe('<lr-rich-text-editor>', () => {
     } finally {
       __setProseMirrorImporterForTesting(undefined);
       clearProseMirrorCache();
+    }
+  });
+
+  it('fails closed when the sanitizer peer is missing, keeps validity, and a later editor recovers', async () => {
+    expectDevWarning('lyra-dompurify-unavailable');
+    __setDompurifyImporterForTesting(() => Promise.reject(new Error('missing peer')));
+    clearDompurifyCache();
+    try {
+      const errors: unknown[] = [];
+      const form = await fixture<HTMLFormElement>(html`<form><lr-rich-text-editor name="body" label="Notes" required minlength="10"
+        value="<p>Short</p>" @lr-editor-error=${(event: CustomEvent) => errors.push(event.detail)}></lr-rich-text-editor></form>`);
+      const el = form.querySelector<LyraRichTextEditor>('lr-rich-text-editor')!;
+      expect(await el.editorReady).to.equal(false);
+      await el.updateComplete;
+      expect(el.matches(':state(unavailable)')).to.equal(true);
+      expect(el.matches(':state(loading)')).to.equal(false);
+      expect(errors.length).to.equal(1);
+      expect(el.shadowRoot!.querySelector('[contenteditable], [part="toolbar"]') === null).to.equal(true);
+      expect(el.shadowRoot!.querySelector('[part="fallback"]')?.textContent).to.equal('Short');
+      expect(el.getText()).to.equal('Short');
+      expect(el.validity.tooShort).to.equal(true);
+      expect(el.insertContent('more')).to.equal(false);
+      expect(new FormData(form).get('body')).to.equal('<p>Short</p>');
+    } finally {
+      __setDompurifyImporterForTesting(undefined);
+      clearDompurifyCache();
+    }
+    const recovered = await mounted(html`<lr-rich-text-editor value="<p>Back</p>"></lr-rich-text-editor>`);
+    expect(recovered.matches(':state(unavailable)')).to.equal(false);
+    expect(recovered.value).to.equal('<p>Back</p>');
+  });
+
+  it('eases the frame, toolbar and link editor by default and stops every transition under reduced motion', async () => {
+    await preferMotion('no-preference');
+    try {
+      const el = await mounted(html`<lr-rich-text-editor label="Notes" value="<p>Hello</p>"></lr-rich-text-editor>`);
+      el.focus();
+      el.select();
+      el.applyFormat('link');
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="link-apply"]') !== null, 'link editor open');
+      const moving = ['[part="base"]', '[part~="toolbar-button-bold"]', '[part="link-apply"]']
+        .map((selector) => el.shadowRoot!.querySelector<HTMLElement>(selector)!);
+      for (const element of moving) expect(longestTransition(element)).to.be.greaterThan(0.05);
+      await preferMotion('reduce');
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+      await waitUntil(() => moving.every((element) => longestTransition(element) < 0.01), 'transitions stop');
+      await preferMotion('no-preference');
+      await waitUntil(() => moving.every((element) => longestTransition(element) > 0.05), 'transitions return');
+    } finally {
+      await preferMotion('no-preference');
     }
   });
 

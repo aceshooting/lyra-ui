@@ -10,15 +10,17 @@ import { property, state } from 'lit/decorators.js';
 import type { LyraAppearance } from '../../../internal/variants.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { LyraFormControlElement } from '../../../internal/form-control-element.js';
+import { setFormOwner, type FormOwnerValue } from '../../../internal/direct-form-associated.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
-import { isBarredFromValidation } from '../../../internal/form-associated.js';
+import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { capturePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
+import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -149,7 +151,7 @@ function pathData(stroke: SignatureStroke): string {
  * @status stable
  * @since 26.0.0
  */
-export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
+export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
@@ -174,6 +176,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     required: { type: Boolean, reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     strokes: { attribute: false, noAccessor: true },
+    customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
   };
 
   /** Visible label, before the `label` slot. */
@@ -208,7 +211,13 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   private readonly formControl = new FormControlController(this, {
     invalid: (init) => this.emit('lr-invalid', null, init),
     interacted: () => this.markInteracted(),
+    customError: () => this.formControl.customValidityMessage,
   });
+  /**
+   * The consumer-supplied validation message, reflected to `custom-error`. Setting it is the same
+   * as `setCustomValidity()`; `null` or `''` clears it.
+   */
+  declare customError: string | null;
   private readonly internals = this.formControl.formInternals;
   private readonly hostDescription = new HostDescriptionController(this, () => this.surface ?? null);
   private readonly slots = new SlotPresenceController(this);
@@ -316,19 +325,18 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     return this._strokes.length ? (this.dataUrl ??= this.exportPng()) : '';
   }
 
-  /** The owning `<form>`, or `null` when there is none. */
+  /** The owning `<form>`, or `null` when there is none. Assign a form element or its `id` to
+   *  associate the pad with a form elsewhere in the document (reflected to `form`). */
   get form(): HTMLFormElement | null {
     return this.internals.form;
   }
-
-  /** The control's `ValidityState`. */
-  get validity(): ValidityState {
-    return this.internals.validity;
+  set form(owner: FormOwnerValue) {
+    setFormOwner(this, owner);
   }
 
-  /** The current validation message, or an empty string when valid. */
-  get validationMessage(): string {
-    return this.internals.validationMessage;
+  /** Whether the pad is disabled explicitly or by an ancestor `<fieldset disabled>`. */
+  get effectiveDisabled(): boolean {
+    return this._disabled || this.fieldsetDisabled;
   }
 
   /** Removes every stroke without firing events. */
@@ -337,11 +345,15 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   checkValidity(): boolean {
-    return this.formControl.checkValidity();
+    return this.formControl.checkValidity(() => this.updateValidity());
   }
 
   reportValidity(): boolean {
-    return this.formControl.reportValidity(this.markInteracted);
+    return this.formControl.reportValidity(() => {
+      this.updateValidity();
+      // A report counts as interaction only while the pad takes part in constraint validation.
+      if (!this.barred) this.markInteracted();
+    });
   }
 
   /** Sets, or with `''` clears, a consumer-supplied validation error. */
@@ -426,8 +438,10 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     return this.surface ?? null;
   }
 
+  /** Live disablement: also reads the UA's `:disabled` fieldset cascade, which leads
+   *  `formDisabledCallback()` within the task that disables an ancestor fieldset. */
   private get inactive(): boolean {
-    return this._disabled || this.fieldsetDisabled;
+    return isLiveDisabled(this);
   }
 
   private get barred(): boolean {
@@ -496,23 +510,28 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     if (box?.width && box.height) this.ratio = box.width / box.height;
     this.exportedRatio = this.ratio;
     const canvas = this.ownerDocument.createElement('canvas');
-    // A zero-sized canvas exports the empty 'data:,' URL, so an extreme ratio keeps one pixel.
-    const width = (canvas.width = Math.max(1, Math.round(EXPORT_SIZE * Math.min(1, this.ratio))));
-    const height = (canvas.height = Math.max(1, Math.round(EXPORT_SIZE / Math.max(1, this.ratio))));
-    const context = canvas.getContext('2d');
-    if (!context) return '';
-    context.lineWidth = EXPORT_SIZE / 256;
-    context.lineCap = context.lineJoin = 'round';
-    for (const stroke of this._strokes) {
-      context.beginPath();
-      for (const [x, y] of stroke) {
-        context.lineTo(x * width, y * height);
-        if (stroke.length === 1) context.arc(x * width, y * height, context.lineWidth / 2, 0, 2 * Math.PI);
+    try {
+      // A zero-sized canvas exports the empty 'data:,' URL, so an extreme ratio keeps one pixel.
+      const width = (canvas.width = Math.max(1, Math.round(EXPORT_SIZE * Math.min(1, this.ratio))));
+      const height = (canvas.height = Math.max(1, Math.round(EXPORT_SIZE / Math.max(1, this.ratio))));
+      const context = canvas.getContext('2d');
+      if (!context) return '';
+      context.lineWidth = EXPORT_SIZE / 256;
+      context.lineCap = context.lineJoin = 'round';
+      for (const stroke of this._strokes) {
+        context.beginPath();
+        for (const [x, y] of stroke) {
+          context.lineTo(x * width, y * height);
+          if (stroke.length === 1) context.arc(x * width, y * height, context.lineWidth / 2, 0, 2 * Math.PI);
+        }
+        if (stroke.length === 1) context.fill();
+        else context.stroke();
       }
-      if (stroke.length === 1) context.fill();
-      else context.stroke();
+      return canvas.toDataURL();
+    } finally {
+      // The data URL is the only result kept; zeroing frees the bitmap without waiting for GC.
+      canvas.width = canvas.height = 0;
     }
-    return canvas.toDataURL();
   }
 
   private announceDrawingLimit(): void {
@@ -556,7 +575,11 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
 
   private cancelStroke(): void {
     this.followUncapturedGesture(undefined);
+    const pointerId = this.pointerId;
     this.active = this.pointerId = undefined;
+    // Cleared first, so the `lostpointercapture` this release fires finds no stroke to commit.
+    const surface = this.surface;
+    if (pointerId !== undefined && surface) releasePointer(surface, pointerId);
     this.penDown = false;
     this.activePathData = '';
     this.activePath?.removeAttribute('d');

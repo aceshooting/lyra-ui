@@ -6,6 +6,8 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { observeReactivePropertyWrites } from '../../../internal/reactive-property-writes.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
+import { tag } from '../../../internal/prefix.js';
 import { live } from 'lit/directives/live.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
@@ -279,8 +281,15 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   get adapter(): LyraPhoneNumberAdapter | undefined { return this._adapter; }
   set adapter(next: LyraPhoneNumberAdapter | undefined) {
     const previous = this._adapter;
+    let countries: unknown;
+    try {
+      countries = next?.countries;
+    } catch {
+      // A throwing `countries` getter offers no rows; the adapter is still installed.
+      countries = undefined;
+    }
     this._adapter = next;
-    this.adapterCountries = normalizeCountryCatalog(next?.countries);
+    this.adapterCountries = normalizeCountryCatalog(countries);
     this.requestUpdate('adapter', previous);
   }
   private _countries?: readonly LyraPhoneCountry[];
@@ -299,18 +308,22 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   /**
    * Whether the `label` renders on screen. `hidden` keeps the label as the accessible name but
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
-   * unaffected. Reflected so styles and `[label-display]` selectors match.
+   * unaffected. Reflected so styles and `[label-display]` selectors match. Removing the attribute
+   * restores `visible`.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true,
+    converter: declaredDefaultConverter<LyraLabelDisplay>('visible') }) labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
-   * association is unchanged. Reflected so `[label-placement]` selectors match.
+   * association is unchanged. Reflected so `[label-placement]` selectors match. Removing the
+   * attribute restores `top`.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true,
+    converter: declaredDefaultConverter<LyraLabelPlacement>('top') }) labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   @property({ attribute: 'error-text' }) errorText = '';
   /** SSR slot-presence hint for label content that cannot be inspected before hydration. */
@@ -328,8 +341,9 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   /** Rounds the field's corners to a full pill, mirroring `lr-input`'s own `pill`. The country
    *  trigger's leading corners follow, since both read `--lr-phone-input-radius`. */
   @property({ type: Boolean, reflect: true }) pill = false;
-  /** Visual treatment, with the same vocabulary and paint as every Lyra field. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
+  /** Visual treatment, with the same vocabulary and paint as every Lyra field. Removing the
+   *  attribute restores `outlined`. */
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraAppearance>('outlined') }) appearance: LyraAppearance = 'outlined';
   /** Native telephone input name. An empty override is preserved. Whitespace alone falls back through phoneLabel, label, placeholder, and the localized name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Accessible name for the country selector, also shown as its empty-catalog placeholder.
@@ -369,9 +383,24 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   set enterkeyhint(next: string) {
     this.enterKeyHint = next ?? '';
   }
+  private _readonly = false;
   /** Native readonly mode: keeps the telephone value focusable/copyable/submittable while
-   * preventing telephone and country edits and barring constraint validation. */
-  @property({ type: Boolean, reflect: true }) readonly = false;
+   * preventing telephone and country edits and barring constraint validation. Validity and
+   * `aria-invalid` follow as soon as it is written, not one render later.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean {
+    return this._readonly;
+  }
+  set readonly(next: boolean) {
+    const previous = this._readonly;
+    this._readonly = Boolean(next);
+    // The platform answers `willValidate` from the attribute, so reflect before revalidating.
+    this.toggleAttribute('readonly', this._readonly);
+    this.updateValidity();
+    this.syncValidityStates();
+    this.requestUpdate('readonly', previous, { reflect: false });
+  }
   /** Forwards native autofocus to the real shadow input rather than the non-focusable host. */
   @property({ type: Boolean, reflect: true }) override autofocus = false;
   /** Forwarded to the internal `<input>`'s own `spellcheck`. Defaults to `true`, matching the
@@ -632,7 +661,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
    * raised and published `:state(invalid)`/`:state(user-invalid)`, painting every disabled field
    * with the documented `:state(user-invalid)` error styling.
    */
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -679,7 +708,11 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
         changed.has('defaultCountry')) &&
       this.editableValue
     ) {
+      // Re-reading the same text under a new configuration is not an edit: a pristine control
+      // keeps following its default value.
+      const { dirty } = this.captureLiveValueCheckpoint();
       this.applyParsed(this.editableValue, this.parse(this.editableValue));
+      this.restoreLiveValueCheckpoint({ value: this.captureLiveValueCheckpoint().value, dirty });
     }
   }
 
@@ -865,6 +898,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
       this.countryNames = { rows, locale, names: rows.map((row) => this.countryName(row)) };
     }
     const { names } = this.countryNames;
+    const flagTag = unsafeStatic(tag('flag'));
 
     return html`
       <div part="form-control">
@@ -895,7 +929,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
             </select>
             <span part="country-trigger" aria-hidden="true">
               ${this.flags && country
-                ? html`<lr-flag part="flag" country=${country} fidelity="compact" aria-label=""></lr-flag>`
+                ? staticHtml`<${flagTag} part="flag" country=${country} fidelity="compact" aria-label=""></${flagTag}>`
                 : nothing}
               <span part="country-code" ?data-placeholder=${!country}>${
                 country || this.effectiveCountryLabel

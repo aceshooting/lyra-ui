@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { registerLyraLocaleDelta } from '../../../internal/localization.js';
 import '../../lr-color-picker.js';
 import type { LyraColorPicker } from '../../lr-color-picker.js';
 
@@ -467,5 +468,163 @@ describe('color picker readonly, reset and naming boundaries', () => {
     expect(priv.hasEyeDropper).to.equal(!hadMainEyeDropper);
     expect(priv.normalizedSwatches()).to.not.equal(beforeSwatches);
     expect(priv.swatchDocument === doc, 'swatches resolve in the adopted document').to.equal(true);
+  });
+});
+
+describe('color picker draft, dirty, validity and gesture boundaries', () => {
+  const reject = async (picker: LyraColorPicker, text = '#12x'): Promise<HTMLInputElement> => {
+    const input = part<HTMLInputElement>(picker, 'input');
+    input.value = text;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await picker.updateComplete;
+    expect(input.hasAttribute('data-rejected')).to.equal(true);
+    return input;
+  };
+
+  it('drops a rejected draft when a value, swatch or format change supersedes it', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#00ff00"></lr-color-picker>`);
+    let input = await reject(picker);
+    picker.value = '#0000ff';
+    await picker.updateComplete;
+    expect(input.value).to.equal('#0000ff');
+    expect(input.hasAttribute('data-rejected')).to.equal(false);
+    expect(input.getAttribute('aria-invalid')).to.equal('false');
+
+    input = await reject(picker);
+    part<HTMLButtonElement>(picker, 'swatch').click();
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#00ff00');
+    expect(input.value).to.equal('#00ff00');
+    expect(input.hasAttribute('data-rejected')).to.equal(false);
+
+    input = await reject(picker);
+    picker.format = 'rgb';
+    await picker.updateComplete;
+    expect(input.value).to.equal(picker.getFormattedValue('rgb'));
+    expect(input.hasAttribute('data-rejected')).to.equal(false);
+  });
+
+  it('lets the first Escape after reopening close the panel instead of clearing a stale rejection', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker label="Accent" value="#ff0000"></lr-color-picker>`);
+    picker.open = true;
+    await picker.updateComplete;
+    await reject(picker);
+    picker.open = false;
+    await picker.updateComplete;
+    picker.open = true;
+    await picker.updateComplete;
+    const input = part<HTMLInputElement>(picker, 'input');
+    expect(input.value).to.equal('#ff0000');
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+    input.dispatchEvent(escape);
+    await picker.updateComplete;
+    expect(picker.open).to.equal(false);
+  });
+
+  it('keeps a canonicalized pristine value following its default attribute and reset', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-color-picker name="c" value="RED"></lr-color-picker></form>`);
+    const picker = form.querySelector<LyraColorPicker>('lr-color-picker')!;
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#ff0000');
+    picker.setAttribute('value', '#00F');
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#0000ff');
+    form.reset();
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#0000ff');
+    picker.defaultValue = '#0f0';
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#00ff00');
+  });
+
+  it('reports aria-invalid after a failed submission and follows readonly in the same render', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-color-picker label="Accent" required></lr-color-picker></form>`);
+    const picker = form.querySelector<LyraColorPicker>('lr-color-picker')!;
+    picker.value = '';
+    await picker.updateComplete;
+    const trigger = part(picker, 'trigger');
+    expect(trigger.getAttribute('aria-invalid')).to.equal('false');
+    form.addEventListener('submit', (event) => event.preventDefault());
+    form.requestSubmit();
+    await picker.updateComplete;
+    expect(picker.matches(':state(user-invalid)')).to.equal(true);
+    expect(trigger.getAttribute('aria-invalid')).to.equal('true');
+    picker.readonly = true;
+    expect(picker.hasAttribute('readonly')).to.equal(true);
+    expect(picker.validity.valid).to.equal(true);
+    await picker.updateComplete;
+    expect(trigger.getAttribute('aria-invalid')).to.equal('false');
+    picker.readonly = false;
+    await picker.updateComplete;
+    expect(trigger.getAttribute('aria-invalid')).to.equal('true');
+  });
+
+  it('refuses interaction in the same task an ancestor fieldset disables it', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset>
+      <lr-color-picker inline value="#ff0000"></lr-color-picker><lr-color-picker value="#ff0000"></lr-color-picker>
+    </fieldset>`);
+    const [inline, popup] = [...fieldset.querySelectorAll<LyraColorPicker>('lr-color-picker')];
+    await inline!.updateComplete;
+    const events = changes(inline!);
+    const handle = part(inline!, 'hue-slider');
+    fieldset.disabled = true;
+    press(handle, 'ArrowRight');
+    popup!.show();
+    expect(inline!.value).to.equal('#ff0000');
+    expect(events).to.deep.equal([]);
+    expect(popup!.open).to.equal(false);
+  });
+
+  it('keeps swatch focus on the origin when the change request is vetoed', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00"></lr-color-picker>`);
+    picker.addEventListener('lr-change-request', (event) => event.preventDefault());
+    const radios = [...picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="swatch"]')];
+    radios[0]!.focus();
+    press(radios[0]!, 'ArrowRight');
+    expect(picker.value).to.equal('#ff0000');
+    expect(picker.shadowRoot!.activeElement === radios[0]).to.equal(true);
+  });
+
+  it('commits no change when an input listener replaces the value during the final pointer move', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000"></lr-color-picker>`);
+    const slider = part(picker, 'hue-slider');
+    const rect = slider.getBoundingClientRect();
+    slider.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, composed: true, pointerId: 91, clientX: rect.left + rect.width * 0.25, clientY: rect.top,
+    }));
+    await picker.updateComplete;
+    const events = changes(picker);
+    picker.addEventListener('input', () => { picker.value = '#00ff00'; }, { once: true });
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 91, clientX: rect.left + rect.width * 0.75, clientY: rect.top }));
+    await picker.updateComplete;
+    expect(picker.value).to.equal('#00ff00');
+    expect(events.filter((name) => name === 'change' || name === 'lr-change')).to.deep.equal([]);
+  });
+
+  it('relabels palette swatches when the active locale catalog is registered later', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div lang="en-x-cpswatch"><lr-color-picker inline swatches="#ff0000"></lr-color-picker></div>`);
+    const picker = wrapper.querySelector<LyraColorPicker>('lr-color-picker')!;
+    await picker.updateComplete;
+    const swatch = (): string | null => part(picker, 'swatch').getAttribute('aria-label');
+    const before = swatch();
+    registerLyraLocaleDelta('en-x-cpswatch', 'en', { colorPickerSwatch: 'Pick {color}' });
+    await picker.updateComplete;
+    expect(before).to.not.equal('Pick #ff0000');
+    expect(swatch()).to.equal('Pick #ff0000');
+  });
+
+  it('returns an inline panel to flow when inline and open change in the same update', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker label="Accent" value="#ff0000"></lr-color-picker>`);
+    picker.open = true;
+    await picker.updateComplete;
+    const panel = part(picker, 'panel');
+    await waitUntil(() => panel.style.position !== '', 'the popup panel was never positioned');
+    picker.inline = true;
+    picker.open = false;
+    await picker.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(panel.style.position).to.equal('');
+    expect(panel.hasAttribute('data-lr-top-layer')).to.equal(false);
+    expect(['static', 'relative']).to.include(getComputedStyle(panel).position);
   });
 });

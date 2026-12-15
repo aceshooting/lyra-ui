@@ -31,8 +31,8 @@ for (const name of ['lr-checkbox', 'lr-switch', 'lr-radio', 'lr-radio-button']) 
     control.defaultValue = null; await control.updateComplete;
     expect(control.value).to.equal('on');
     expect(control.defaultValue).to.equal('on');
-    // Radio options retain their reflected default; standalone check controls omit it.
-    expect(control.getAttribute('value')).to.equal(name.startsWith('lr-radio') ? 'on' : null);
+    // Every checked control, radios included, restores the native default without materializing it.
+    expect(control.getAttribute('value')).to.equal(null);
     expect(new FormData(form).get('choice')).to.equal('on');
     expect(changes).to.equal(0);
   });

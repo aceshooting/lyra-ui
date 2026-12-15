@@ -5,7 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { autocorrectConverter, blankNumberConverter, literalSetConverter, spellcheckConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -17,7 +17,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { LyraAppearance, LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
-import { formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
+import { durationWholeSeconds, formatDurationDraft, nearInteger, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -228,19 +228,21 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   @property({ attribute: 'inputmode' }) override inputMode = '';
   /** Native virtual keyboard action hint. */
   @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
-  /** Whether native spellchecking is enabled. */
-  @property({ converter: spellcheckConverter }) override spellcheck = false;
+  /** Whether native spellchecking is enabled. Removing the attribute restores the `false` default.
+   * @default false */
+  @property({ converter: falseDefaultSpellcheckConverter }) override spellcheck = false;
   /** Native automatic capitalization preference. */
   @property() override autocapitalize = '';
-  /** Native autofill hint. */
-  @property() autocomplete = 'off';
+  /** Native autofill hint. Removing the attribute restores the `off` default. */
+  @property({ useDefault: true }) autocomplete = 'off';
   private readonly autocorrectState = new AutocorrectState(this, false);
-  /** Native editing-assistance state.
+  /** Native editing-assistance state. Removing the attribute, or writing `null`, restores the
+   * `false` default.
    * @default false
    */
-  @property({ converter: autocorrectConverter })
+  @property({ converter: { fromAttribute: (value: string | null) => value !== null && normalizeAutocorrect(value) } })
   override get autocorrect(): boolean { return this.autocorrectState.value; }
-  override set autocorrect(next: boolean | 'off' | 'on') { this.autocorrectState.set(next); }
+  override set autocorrect(next: boolean | 'off' | 'on') { this.autocorrectState.set(next ?? false); }
 
   /** Prevents editing while preserving form submission. */
   @property({ type: Boolean, reflect: true }) readonly = false;
@@ -329,7 +331,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
     }).format(value);
   }
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     const set = (flags: ValidityStateFlags, message?: () => string) => this[SET_ANCHORED_VALIDITY](flags, message);
     const value = this.value;
     if (isBarredFromValidation(this, this.internals)) return set({});
@@ -337,8 +339,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
       if (this.draft?.trim()) return set({ badInput: true }, () => this.localize('durationInputInvalid', undefined, { format: this.format }));
       if (this.required) return set({ valueMissing: true }, () => this.localize('fieldRequired'));
     } else {
-      const seconds = value * (this.unit === 'seconds' ? 1 : 60);
-      if (!Number.isSafeInteger(Math.round(seconds)) || Math.abs(seconds - Math.round(seconds)) > 1e-8)
+      if (durationWholeSeconds(value, this.unit) === null)
         return set({ badInput: true }, () => this.localize('durationInputInvalid', undefined, { format: this.format }));
       const min = finiteNumber(this.min ?? -Number.MAX_VALUE, -Number.MAX_VALUE);
       const max = finiteNumber(this.max ?? Number.MAX_VALUE, Number.MAX_VALUE);
@@ -349,7 +350,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
         return set({ rangeOverflow: true }, () => this.localize('durationInputMaximum', undefined, { max: this.quantity(max) }));
       if (step > 0) {
         const steps = (value - finiteNumber(this.min ?? 0, 0)) / step;
-        if (Math.abs(steps - Math.round(steps)) > 1e-8)
+        if (!nearInteger(steps))
           return set({ stepMismatch: true }, () => this.localize('durationInputStep', undefined, { step: this.quantity(step) }));
       }
     }

@@ -352,3 +352,53 @@ it('keeps highlighting across a reconnect and supersedes a load pending at disco
   await highlighted(el);
   expect(layer(el)!.textContent).to.equal('a: 1');
 });
+
+it('re-resolves the highlight theme after moving into a differently themed subtree', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <div class="light"><lr-code-editor syntax-highlighting language="json" value='{"a": 1}'></lr-code-editor></div>
+    <div class="dark" data-lr-theme-scope style="--lr-color-text: #f5f5f5; --lr-color-surface: #101010"></div>
+  </div>`);
+  const el = wrapper.querySelector<LyraCodeEditor>('lr-code-editor')!;
+  const overlay = await highlighted(el);
+  expect(overlay.hasAttribute('data-dark-theme')).to.equal(false);
+  wrapper.querySelector('.dark')!.append(el);
+  await el.updateComplete;
+  await waitUntil(
+    () => layer(el)?.getAttribute('data-dark-theme') === 'true',
+    'the moved editor kept the light highlight theme',
+    { timeout: 2_000 },
+  );
+});
+
+it('arms the highlight geometry observer on reconnect after an update while detached', async () => {
+  const el = await fixture<LyraCodeEditor>(html`
+    <lr-code-editor syntax-highlighting language="json" value="[1]"></lr-code-editor>
+  `);
+  await highlighted(el);
+  const parent = el.parentElement!;
+  el.remove();
+  el.value = '[1, 2]';
+  await el.updateComplete;
+  parent.append(el);
+  await el.updateComplete;
+  const textarea = textareaOf(el);
+  textarea.style.inlineSize = '240px';
+  textarea.style.blockSize = '173px';
+  await waitUntil(
+    () => Math.abs(layer(el)!.getBoundingClientRect().height - textarea.clientHeight) < 1,
+    'the highlight layer stopped following the textarea after reconnection',
+    { timeout: 2_000 },
+  );
+});
+
+it('stops watching the theme once highlighting is turned off', async () => {
+  const el = await fixture<LyraCodeEditor>(html`
+    <lr-code-editor syntax-highlighting language="json" value="[1]"></lr-code-editor>
+  `);
+  await highlighted(el);
+  const seam = el as unknown as { highlightThemeWatcher?: unknown };
+  expect(seam.highlightThemeWatcher !== undefined).to.equal(true);
+  el.syntaxHighlighting = false;
+  await el.updateComplete;
+  expect(seam.highlightThemeWatcher === undefined, 'the theme watcher outlived highlighting').to.equal(true);
+});

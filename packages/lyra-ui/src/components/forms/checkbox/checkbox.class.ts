@@ -3,13 +3,9 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import {
-  installFormControlLabelSupport,
-  observeExternalLabelAssociations,
-  resolveExternalLabels,
-  resolveExternalLabelText,
-} from '../../../internal/form-control-labels.js';
-import { html, svg, nothing, type PropertyValues, type ReactiveController, type TemplateResult, type SVGTemplateResult } from 'lit';
+import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
+import { ExternalLabelPresenceController } from '../../../internal/external-label-presence.js';
+import { html, svg, nothing, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
@@ -123,7 +119,8 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * flips at all rather than flipping and snapping back, and none of
  * `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request
  * by assigning `checked` itself during the dispatch, which suppresses the built-in write the same
- * way. Not fired for a programmatic `.checked` assignment, nor while the control is disabled. An
+ * way. A listener that disables, detaches or adopts the checkbox into another document cancels
+ * the toggle too. Not fired for a programmatic `.checked` assignment, nor while the control is disabled. An
  * `<lr-checkbox-group>` owner consumes this event and republishes it as its own
  * `lr-checkbox-group-toggle-request`, the same way it already translates `input`/`change`.
  * @event focus - Re-dispatched from the internal control as a bubbling, composed event.
@@ -250,20 +247,10 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     changed: present => { this.hasLabelSlot = present; },
   });
   private readonly description = new HostDescriptionController(this, () => this[VALIDITY_ANCHOR]());
-  private externalLabelSubscription?: ReturnType<typeof observeExternalLabelAssociations>;
-  private readonly externalLabelSync: ReactiveController = {
-    hostConnected: () => {
-      this.externalLabelSubscription?.disconnect();
-      this.externalLabelSubscription = observeExternalLabelAssociations(this, () => this.syncExternalLabel());
-      if (this.hasUpdated) this.syncExternalLabel();
-      else this.seedFirstRenderState(() => this.syncExternalLabel());
-    },
-    hostDisconnected: () => {
-      this.externalLabelSubscription?.disconnect();
-      this.externalLabelSubscription = undefined;
-      this.hasExternalLabel = false;
-    },
-  };
+  private readonly externalLabel = new ExternalLabelPresenceController(this, {
+    changed: present => { this.hasExternalLabel = present; },
+    seed: read => this.seedFirstRenderState(read),
+  });
   // Tracked separately from `_fieldsetDisabled` -- driven by an owning
   // `<lr-checkbox-group>` propagating its own effective (explicit-or-
   // inherited) disabled state, rather than by this checkbox's own direct
@@ -369,39 +356,17 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
     super.adoptedCallback();
     this.labelController.adopted();
     this.description.adopted();
-    this.externalLabelSubscription?.disconnect();
-    this.externalLabelSubscription = this.isConnected
-      ? observeExternalLabelAssociations(this, () => this.syncExternalLabel())
-      : undefined;
-    this.syncExternalLabel();
+    this.externalLabel.adopted();
   }
 
-  constructor() {
-    super();
-    this.addController(this.externalLabelSync);
+  /** @internal Lets `<lr-checkbox-group>` restore all child defaults before one aggregate sync.
+   *  Mirrors this control's own form reset: the box is pristine again (no `user-*` states, no
+   *  `aria-invalid`), and a `setCustomValidity()` error survives. Needed when the group's form
+   *  resets a box that belongs to another form, or the group is reset directly. */
+  resetFromGroup(): void {
+    this.setInteracted(false);
+    this.restoreCheckedFromDefault();
   }
-
-  private syncExternalLabel(): void {
-    if (!this.isConnected) {
-      this.hasExternalLabel = false;
-      return;
-    }
-    const labels = resolveExternalLabels(this);
-    this.externalLabelSubscription?.update(labels);
-    this.hasExternalLabel = resolveExternalLabelText(labels, this) !== '';
-  }
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    if (this.hasUpdated && this.isConnected) {
-      const labels = resolveExternalLabels(this);
-      this.externalLabelSubscription?.update(labels);
-      this.hasExternalLabel = resolveExternalLabelText(labels, this) !== '';
-    }
-  }
-
-  /** @internal Lets `<lr-checkbox-group>` restore all child defaults before one aggregate sync. */
-  resetFromGroup(): void { this.restoreCheckedFromDefault(); }
   /** @internal Driven by an owning `<lr-checkbox-group>`; released when the checkbox leaves the group's control. */
   setGroupDisabled(value: boolean): void {
     if (this._groupDisabled === value) return;
@@ -430,6 +395,8 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
   private toggle(): void {
     if (this.liveDisabled) return;
     const proposed = !this.checked;
+    const initialDocument = this.ownerDocument;
+    const wasConnected = this.isConnected;
     // The veto point sits BEFORE the write, not after it: a host that refuses this toggle (the
     // canonical case is an `<lr-checkbox-group>` owner refusing to let the last checked option be
     // cleared) leaves the control exactly as the user found it, instead of letting it flip and
@@ -441,7 +408,12 @@ export class LyraCheckbox extends CheckedFormAssociated(LyraCheckboxBase) {
         this.emit('lr-checkbox-toggle-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
-        if (this.liveDisabled) return;
+        // A listener that disabled, detached or adopted the box withdrew the toggle it was asked about.
+        if (
+          this.liveDisabled ||
+          this.isConnected !== wasConnected ||
+          this.ownerDocument !== initialDocument
+        ) return;
         // Set inside the commit, not before the veto: a REFUSED first toggle must not start
         // matching `:state(user-invalid)` for a change that never happened. A listener that resolves
         // the request by writing `checked` itself suppresses the commit, so that write counts as

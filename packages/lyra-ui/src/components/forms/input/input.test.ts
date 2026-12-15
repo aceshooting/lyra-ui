@@ -2553,3 +2553,39 @@ describe('lr-input match constraint', () => {
     expect(confirm.checkValidity(), 'the restored default matches the sibling again').to.be.true;
   });
 });
+
+describe('lr-input motion preference and type normalization', () => {
+  it('drops the opt-in field transition under data-lr-motion="reduce"', async () => {
+    const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const preferenceSheet = new CSSStyleSheet();
+    preferenceSheet.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, preferenceSheet];
+    try {
+      const scope = await fixture<HTMLElement>(html`<div style="--lr-form-control-transition: border-color 1s">
+        <div data-lr-motion="system"><lr-input id="system" label="System"></lr-input></div>
+        <div data-lr-motion="reduce"><lr-input id="reduce" label="Reduced"></lr-input></div>
+      </div>`);
+      const wrapper = (id: string): HTMLElement => scope.querySelector<LyraInput>(`#${id}`)!.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        expect(getComputedStyle(wrapper('system')).transitionProperty).to.equal('border-color');
+      }
+      expect(getComputedStyle(wrapper('reduce')).transitionProperty).to.equal('none');
+    } finally {
+      document.adoptedStyleSheets = previousSheets;
+    }
+  });
+
+  it('repairs an unsupported reflected type that normalizes to the current type', async () => {
+    const el = await fixture<LyraInput>(html`<lr-input label="Name"></lr-input>`);
+    el.setAttribute('type', 'bogus');
+    await el.updateComplete;
+    expect(el.type).to.equal('text');
+    expect(el.getAttribute('type')).to.equal('text');
+    el.type = 'email';
+    el.setAttribute('type', 'bogus');
+    await el.updateComplete;
+    expect([el.type, el.getAttribute('type')]).to.deep.equal(['text', 'text']);
+  });
+});

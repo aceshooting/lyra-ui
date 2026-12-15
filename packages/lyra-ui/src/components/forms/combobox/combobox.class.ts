@@ -121,6 +121,7 @@ export type LyraComboboxPlacement = 'top' | 'bottom';
 export type LyraComboboxCommit = 'value' | 'text';
 const NO_SELECTION: readonly string[] = Object.freeze([]);
 const COMBOBOX_COMMIT = literalSetConverter<LyraComboboxCommit>(['value', 'text'], 'value');
+const COMBOBOX_PLACEMENT = literalSetConverter<LyraComboboxPlacement>(['top', 'bottom'], 'bottom');
 
 /** The full shared `LyraAppearance` vocabulary, matching `<lr-select>`'s trigger. A value outside
  *  this set -- a typo, or any other unsupported string -- clamps to the documented `'outlined'`
@@ -198,9 +199,13 @@ export interface ComboboxSourceRow {
    *  optional `dompurify` peer (plus a passive-content pass that drops interactive, network and
    *  styling hooks) before rendering. While the peer loads, or when it is missing or fails, the
    *  row shows the plain `label`. `label` stays the accessible name, filter text and committed
-   *  text either way. At most 4,096 UTF-16 code units; longer markup is ignored. */
+   *  text either way. At most 4,096 UTF-16 code units; longer markup is ignored. The markup renders
+   *  in the component's shadow root, so `id`, `class`, `slot`, `name` and id-reference attributes
+   *  are removed as well. */
   readonly html?: string;
-  /** Optional decorative leading visual. Its rendered subtree is inert and aria-hidden. */
+  /** Optional decorative leading visual. Its rendered subtree is inert and aria-hidden. Text over
+   *  4,096 UTF-16 code units or a list over 64 items is dropped; adornment text counts toward the
+   *  source text ceiling. The same bounds apply to `start` and `end`. */
   readonly icon?: unknown;
   /** Leading adornment, mirroring `<lr-option>`'s `start`/`prefix` slots. Inert and aria-hidden,
    *  like `icon`, so it never joins the option's accessible name. */
@@ -235,6 +240,7 @@ type ComboboxOccurrence = LyraOption | ComboboxSourceRow;
 
 /** Whether a changed query keeps its previous suggestions during the source debounce. */
 export type ComboboxStaleResults = 'keep' | 'loading';
+const STALE_RESULTS = literalSetConverter<ComboboxStaleResults>(['keep', 'loading'], 'keep');
 
 /** Async row provider for a remote-backed combobox. Receives the current query and an options bag
  *  carrying an `AbortSignal` and the component's hard row ceiling. Forward the signal to
@@ -270,6 +276,7 @@ const MAX_SOURCE_ROWS = 2_000;
 const MAX_SOURCE_TEXT_UNITS = 250_000;
 const MAX_SOURCE_FIELD_UNITS = 4_096;
 const MAX_RENDER_ROWS = 1_000;
+const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false" i])';
 
 /** The single argument a {@link LyraCombobox.dataSource} provider receives: the query text and an
  *  `AbortSignal` that aborts when a newer request supersedes this one. */
@@ -331,22 +338,55 @@ function dataSourceResultToRows(result: unknown, owner: Window & typeof globalTh
     // resource loads. Only text and attributes are read back out of it.
     const parsed = new owner.DOMParser().parseFromString(result, 'text/html');
     // Only option elements (`<option>` or any `*-option` tag) become rows; other markup is dropped.
-    return Array.from(parsed.body.children)
-      .filter((element) => element.localName === 'option' || element.localName.endsWith('-option'))
-      .map(rowFromOptionElement);
+    const options = Array.from(parsed.body.children)
+      .filter((element) => element.localName === 'option' || element.localName.endsWith('-option'));
+    return cappedRows(options, options.length);
   }
-  if (Array.isArray(result))
-    return result.map((item: unknown) => (isElementNode(item) ? rowFromOptionElement(item) : item));
+  // Only the rows the ceiling can keep are converted; `total` still reports the full count.
+  if (Array.isArray(result)) return cappedRows(result, result.length);
   return result;
 }
 
-/** Whether Lit can render `value` as a child: text, a DOM node, a genuine template result, or a flat list of those. */
-function isRenderable(value: unknown, nested = false): boolean {
-  if (typeof value === 'string' || typeof value === 'number') return true;
-  if (typeof value !== 'object' || value === null) return false;
-  if (Array.isArray(value)) return !nested && value.every((item) => isRenderable(item, true));
+/** Converts at most `MAX_SOURCE_ROWS` items, each in isolation: one throwing element drops only
+ *  its own row. */
+function cappedRows(items: readonly unknown[], total: number): ComboboxSourceResult {
+  const rows: unknown[] = [];
+  const limit = Math.min(total, MAX_SOURCE_ROWS);
+  for (let index = 0; index < limit; index++) {
+    try {
+      const item: unknown = items[index];
+      rows.push(isElementNode(item) ? rowFromOptionElement(item) : item);
+    } catch {
+      rows.push(null);
+    }
+  }
+  return { rows: rows as ComboboxSourceRow[], total };
+}
+
+/** Upper bound on the items of one array-valued row adornment. */
+const MAX_RENDERABLE_ITEMS = 64;
+
+/** Text units a renderable adornment contributes, or `-1` when Lit cannot render `value` as a
+ *  child within the per-field bounds: text up to the field ceiling, a DOM node, a genuine template
+ *  result, or a flat list of at most `MAX_RENDERABLE_ITEMS` of those. */
+function renderableUnits(value: unknown, nested = false): number {
+  if (typeof value === 'number') return String(value).length;
+  if (typeof value === 'string') return value.length <= MAX_SOURCE_FIELD_UNITS ? value.length : -1;
+  if (typeof value !== 'object' || value === null) return -1;
+  if (Array.isArray(value)) {
+    if (nested || value.length > MAX_RENDERABLE_ITEMS) return -1;
+    let units = 0;
+    for (let index = 0; index < value.length; index++) {
+      const item = renderableUnits(value[index], true);
+      if (item < 0) return -1;
+      units += item;
+    }
+    return units <= MAX_SOURCE_FIELD_UNITS ? units : -1;
+  }
   const { nodeType, cloneNode, strings } = value as Record<string, unknown>;
-  return (typeof nodeType === 'number' && typeof cloneNode === 'function') || (Array.isArray(strings) && Object.hasOwn(strings, 'raw'));
+  return (typeof nodeType === 'number' && typeof cloneNode === 'function') || (Array.isArray(strings) && Object.hasOwn(strings, 'raw'))
+    ? 0
+    : -1;
 }
 
 function normalizeSourceResult(input: unknown): {
@@ -380,8 +420,12 @@ function normalizeSourceResult(input: unknown): {
   const limit = Math.min(candidateRows.length, MAX_SOURCE_ROWS);
   for (let index = 0; index < limit; index++) {
     try {
-      const value = (candidateRows[index] as { value?: unknown } | null)?.value;
-      const label = (candidateRows[index] as { label?: unknown } | null)?.label;
+      // Read once: a proxy or getter-backed array must not answer differently per field.
+      const candidate: unknown = candidateRows[index];
+      if (typeof candidate !== 'object' || candidate === null) continue;
+      const source = candidate as Record<string, unknown>;
+      const value = source['value'];
+      const label = source['label'];
       if (
         typeof value !== 'string' ||
         typeof label !== 'string' ||
@@ -390,7 +434,6 @@ function normalizeSourceResult(input: unknown): {
       ) {
         continue;
       }
-      const source = candidateRows[index] as Record<string, unknown>;
       const optionalText = (key: string): string | undefined => {
         const candidate = source[key];
         return typeof candidate === 'string' &&
@@ -398,9 +441,13 @@ function normalizeSourceResult(input: unknown): {
           ? candidate
           : undefined;
       };
+      let adornmentUnits = 0;
       const content = (key: string): unknown => {
         const candidate = source[key];
-        return isRenderable(candidate) ? candidate : undefined;
+        const units = renderableUnits(candidate);
+        if (units < 0) return undefined;
+        adornmentUnits += units;
+        return candidate;
       };
       const icon = content('icon');
       const start = content('start');
@@ -421,6 +468,7 @@ function normalizeSourceResult(input: unknown): {
           ? badgeCandidate
           : undefined;
       const units =
+        adornmentUnits +
         value.length +
         label.length +
         (sub?.length ?? 0) +
@@ -954,7 +1002,8 @@ export class LyraCombobox<
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: declaredDefaultConverter<LyraLabelDisplay>('visible') })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -962,7 +1011,8 @@ export class LyraCombobox<
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: declaredDefaultConverter<LyraLabelPlacement>('top') })
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Supporting text used when the hint property is empty. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -1036,7 +1086,7 @@ export class LyraCombobox<
    * render. This hook applies everywhere that value's label appears -- the trigger, a `multiple`
    * tag, and the synthetic listbox row -- and is used only while the value is genuinely unmatched,
    * so it can never override a real option's own label. A blank return falls back to the raw
-   * value, exactly as no hook at all would. Caller-supplied text: it is not localized here. Not
+   * value, exactly as no hook at all would, and so does a non-string return or a throw. Caller-supplied text: it is not localized here. Not
    * consulted while an async `source` fetch has never yet resolved for this element, or while
    * `loading` is `true` -- the value is not yet known to be unmatched at all, so `loadingText`
    * renders instead (see `isUnknownValue()`).
@@ -1078,8 +1128,9 @@ export class LyraCombobox<
     if (normalized === old) return;
     this.requestUpdate('appearance', old);
   }
-  /** Preferred vertical side for the floating listbox. */
-  @property({ reflect: true, converter: declaredDefaultConverter('bottom') })
+  /** Preferred vertical side for the floating listbox. An unsupported attribute value, or removing
+   * the attribute, restores `bottom`; any value other than `top` places it below. */
+  @property({ reflect: true, converter: COMBOBOX_PLACEMENT })
   placement: LyraComboboxPlacement = 'bottom';
   /**
    * Copies the trigger's width, height, or both onto the listbox -- the same property
@@ -1087,7 +1138,8 @@ export class LyraCombobox<
    * clamped between `--lr-size-12rem` and `--lr-size-28rem`. Set `sync="width"`
    * so a full-width trigger with short option labels gets a listbox that aligns to its own edges
    * instead of floating narrower in the middle -- the width clamp described above no longer
-   * applies while this is set, since the anchor's own width is now the intentional bound.
+   * applies while this is set, since the anchor's own width is now the intentional bound. Changes
+   * apply live while the listbox is open.
    * @default undefined
    */
   @property({ reflect: true }) sync?: PlaceSync;
@@ -1141,8 +1193,8 @@ export class LyraCombobox<
   private placedTopLayer?: boolean;
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`/`lr-select`. The
    *  Web Awesome / Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a
-   *  migration is a tag rename with no attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  migration is a tag rename with no attribute rewrite. Removing the attribute restores `m`. */
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
   /** Rounds the trigger row's corners to a full pill, mirroring `lr-input`'s own `pill`. It is a
    *  single override of `--lr-combobox-radius`, so a consumer setting that property directly still
    *  wins for a bespoke shape. */
@@ -1199,9 +1251,10 @@ export class LyraCombobox<
 
   /** How source suggestions behave during a changed query's debounce. `keep` retains them until
    * the request starts. `loading` immediately replaces them with the loading status and prevents
-   * activation of the old rows. Applies to `source` and `dataSource`.
+   * activation of the old rows. Applies to `source` and `dataSource`. An unsupported attribute
+   * value, or removing the attribute, restores `keep`.
    * @default 'keep' */
-  @property({ attribute: 'stale-results' }) staleResults: ComboboxStaleResults = 'keep';
+  @property({ attribute: 'stale-results', converter: STALE_RESULTS }) staleResults: ComboboxStaleResults = 'keep';
 
   /**
    * Async option provider in the single-argument call shape: it receives `{ query, signal }` and
@@ -1210,8 +1263,9 @@ export class LyraCombobox<
    * `{ rows, total }` envelope, or a string of option markup. Elements and markup contribute only
    * their `value` attribute, label text and `disabled` state; markup is parsed into an inert
    * document and is never inserted, so it cannot run script; only its top-level `<option>` or
-   * `*-option` elements become rows. Results then pass the same row and
-   * text ceilings as `source`.
+   * `*-option` elements become rows. Only the first 2,000 elements or markup options are read
+   * (the reported total counts them all), and an element whose reads throw drops only its own
+   * row. Results then pass the same row and text ceilings as `source`.
    *
    * It drives the same async pipeline as {@link source} -- debounce, `lr-options-request`,
    * cancellation, the loading and failed states -- and assigning either provider replaces the
@@ -1352,6 +1406,7 @@ export class LyraCombobox<
   @state() private touched = false;
   // Bumped whenever validity is recomputed outside a property write (an observed-attribute change
   // seen by a `validators` entry), so `updated()`'s `data-invalid` reflection re-runs for it.
+  // oxlint-disable-next-line no-unused-private-class-members -- each bump schedules a render; tests read the count to prove revalidation ran.
   @state() private validityRevision = 0;
   private validatorAttributeObserver?: () => void;
   // Applies to `form-control-label` too: leaving that box visible would orphan its required
@@ -1925,7 +1980,8 @@ export class LyraCombobox<
    *  fixed and still submits with the form, the control remains focusable, selectable and
    *  copyable, but no popup opens and no edit -- typed, picked, or a tag/clear-button removal --
    *  can change it. Mirrors `<lr-input>`'s own `readonly`; bars constraint validation exactly like
-   *  `disabled` -- see `isBarredFromValidation()`.
+   *  `disabled` -- see `isBarredFromValidation()`. A `setCustomValidity()` error is kept but not
+   *  enforced while barred, and `reportValidity()` then does not mark the control interacted.
    * @default false */
   get readonly(): boolean {
     return this._readonly;
@@ -1956,6 +2012,8 @@ export class LyraCombobox<
     ) as LyraPickerValue<Multiple>;
   }
   set value(next: LyraPickerValue<Multiple> | null | undefined) {
+    // A newer value write supersedes a deferred `selectedRows` write still waiting for its rows.
+    this.pendingSelectedRowValues = undefined;
     this.setValue(next, true);
   }
 
@@ -2157,8 +2215,8 @@ export class LyraCombobox<
    * Assigning rows from the current local or async source maps their stable `value` fields back to
    * controlled selection. Detached values are ignored, duplicates collapse, single mode keeps the
    * first row, and the write is silent like `value`. A property binding that arrives before local
-   * options or async rows is deferred until that source resolves. Read rows remain detached
-   * snapshots. */
+   * options or async rows is deferred until that source resolves; a later `value` write, user
+   * commit or form reset drops the deferred write. Read rows remain detached snapshots. */
   get selectedRows(): ComboboxSourceRow[] {
     return this.resolveSelectedRowSlots()
       .filter((row): row is ComboboxSourceRow => row != null)
@@ -2374,6 +2432,8 @@ export class LyraCombobox<
     this.touched = false;
     this._restoredStateActive = false;
     this._valueDirty = false;
+    // A deferred `selectedRows` write waiting for its rows is superseded by the reset selection.
+    this.pendingSelectedRowValues = undefined;
     const resetValues =
       this.explicitDefault || this._defaultSelected.length > 0
         ? this._defaultSelected
@@ -2451,7 +2511,9 @@ export class LyraCombobox<
   }
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
-      this.touched = true;
+      // A control barred from constraint validation (disabled, readonly) reports valid without a
+      // submit-style interaction, so it is not marked interacted either.
+      if (!this.barredFromValidation) this.touched = true;
       this.updateValidity();
       this.syncCustomStates();
     });
@@ -2639,10 +2701,12 @@ export class LyraCombobox<
     });
   }
   private get searchCorpus() {
+    // Option text is read defensively: a script write of `null` must not break filtering.
+    const text = (candidate: unknown): string => (typeof candidate === 'string' ? candidate : '');
     return this.memo.get('corpus', [this.options, this.effectiveLocale], () => this.options.map(option => ({
-      label: foldSearchText(option.label, this.effectiveLocale),
-      search: foldSearchText(option.searchText, this.effectiveLocale),
-      value: foldSearchText(option.value, this.effectiveLocale),
+      label: foldSearchText(text(option.label), this.effectiveLocale),
+      search: foldSearchText(text(option.searchText), this.effectiveLocale),
+      value: foldSearchText(text(option.value), this.effectiveLocale),
     })));
   }
   private readonly selectedWrites = new SelectedWriteQueue<LyraOption>(writes => {
@@ -2713,7 +2777,14 @@ export class LyraCombobox<
     // a cached raw string -- `pickRow()` keeps a synthetic row out of that cache precisely so the
     // two can never disagree about whether a value is unmatched.
     if (this.getUnknownLabel && this.isUnknownValue(value)) {
-      const override = nonBlank(this.getUnknownLabel(value));
+      // Caller code: a throwing hook or a non-string return falls back like a blank one.
+      let candidate: unknown;
+      try {
+        candidate = this.getUnknownLabel(value);
+      } catch {
+        candidate = undefined;
+      }
+      const override = typeof candidate === 'string' ? nonBlank(candidate) : undefined;
       if (override !== undefined) return override;
     }
     // Checked in order: an explicit pick's own label (works even after the
@@ -3148,7 +3219,7 @@ export class LyraCombobox<
         listbox, this.placedTopLayer, this.topLayer, runtime,
       );
       const cleanup = place(anchor, listbox, {
-        placement: `${this.placement}-start`,
+        placement: `${this.placement === 'top' ? 'top' : 'bottom'}-start`,
         ...topLayerPlacement(
           this.topLayer,
           resolveEffectivePositioningStrategy(this, this.strategy.authored, 'fixed'),
@@ -3239,11 +3310,16 @@ export class LyraCombobox<
     // updated() layered under this class must still run.
     this.syncExternalDescription();
     this.syncLoadingStates();
+    // Every state that changes which rows render or how tall they are re-measures the cap: async
+    // source status reveals rows after `asyncRows` already landed, and sanitized rich row markup
+    // arrives after the rows it restyles. A highlight-only update deliberately does not.
     if (changed.has('visibleOptions') || changed.has('open') || changed.has('query') ||
         changed.has('options') || changed.has('asyncRows') || changed.has('maxRender') ||
         changed.has('value') || changed.has('listboxPositioned') || changed.has('strings') ||
         changed.has('lang') || changed.has('size') || changed.has('filter') ||
-        changed.has('allowCreate') || changed.has('withUnknownOption')) this.syncVisibleOptionsCap();
+        changed.has('allowCreate') || changed.has('withUnknownOption') || changed.has('rowHtml') ||
+        changed.has('rowHtmlUnavailable') || changed.has('sourceLoading') || changed.has('sourceFailed') ||
+        changed.has('loading')) this.syncVisibleOptionsCap();
     // A vetoed transition already put `open` back during willUpdate(), so `changed` still names it
     // while nothing about the state actually moved: tearing down and rebuilding the popup
     // machinery here would undo the veto it was meant to honour.
@@ -3288,7 +3364,9 @@ export class LyraCombobox<
     } else if (changed.has('open') && this.openVetoed) {
       this.restoreFocusOnClose = true;
     }
-    if (changed.has('topLayer') && !changed.has('open') && this.open && this.isConnected) {
+    // `sync` is the one placement option that writes inline sizing onto the listbox, so a live
+    // change has to re-run placement: the positioner releases the width it owns on the next setup.
+    if ((changed.has('topLayer') || changed.has('sync')) && !changed.has('open') && this.open && this.isConnected) {
       this.invalidateListboxPositioning();
       this.beginListboxPositioning();
     }
@@ -3792,13 +3870,58 @@ export class LyraCombobox<
     // Moving from the input to a trigger control must preserve the query until that control
     // activates. In particular, closing on input blur would remove a query-only clear button
     // before its native click. Tab still dismisses when focus leaves the whole trigger.
-    const trigger = this.renderRoot.querySelector('[part="combobox"]');
-    const target = event.relatedTarget;
-    if (target && typeof (target as Node).nodeType === 'number' && trigger?.contains(target as Node)) return;
+    if (this.containsControlFocus(event.relatedTarget)) return;
     this.restoreFocusOnClose = false;
     if (this.commitsText && this.textEdited && !isLiveDisabled(this) && !this.readonly) this.commitText(this.query);
     void this.hide();
   };
+
+  /**
+   * Whether `target` keeps focus inside this control: the trigger row always, and the listbox
+   * while it shows the failed-source dialog, whose retry control (or replacement `source-error`
+   * content) is reachable with Tab. A focus move between those surfaces is not a dismissal.
+   */
+  private containsControlFocus(target: EventTarget | null): boolean {
+    if (!target || typeof (target as Node).nodeType !== 'number') return false;
+    const node = target as Node;
+    const trigger = this.renderRoot.querySelector('[part="combobox"]');
+    if (trigger?.contains(node)) return true;
+    if (!this.sourceErrorShown) return false;
+    const listbox = this.renderRoot.querySelector('[part="listbox"]');
+    if (!listbox) return false;
+    if (listbox.contains(node)) return true;
+    // Slotted `source-error` content is light DOM: follow it up to the slot it is assigned to.
+    let child: Node | null = node;
+    while (child && child.parentNode !== this) child = child.parentNode;
+    const slot = child && isElementNode(child) ? child.assignedSlot : null;
+    return slot !== null && listbox.contains(slot);
+  }
+
+  private onListboxFocusOut = (event: FocusEvent): void => {
+    if (!this.open || this.containsControlFocus(event.relatedTarget)) return;
+    this.restoreFocusOnClose = false;
+    void this.hide();
+  };
+
+  /** Focuses the filter input without the focus handler's implicit open. */
+  private focusInputSilently(): void {
+    const restoringFocus = this.restoringOverlayFocus;
+    this.restoringOverlayFocus = true;
+    try {
+      this.inputEl?.focus();
+    } finally {
+      this.restoringOverlayFocus = restoringFocus;
+    }
+  }
+
+  /** The retry control unmounts when the retried request starts, so a focused retry hands focus
+   *  back to the filter input instead of dropping it on the document. */
+  private retrySource(): void {
+    const focused = shadowFocusTarget(this);
+    const retryFocused = Boolean(focused && this.renderRoot.querySelector('[part="listbox"]')?.contains(focused));
+    this.refresh();
+    if (retryFocused) this.focusInputSilently();
+  }
 
   private onInputFocus = (event: FocusEvent): void => {
     if (isLiveDisabled(this)) {
@@ -3811,6 +3934,8 @@ export class LyraCombobox<
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || shouldIgnoreNavigationKey(e) || isLiveDisabled(this) || this.readonly) return;
+    // Shift+Arrow/Home/End extend the text selection of the filter input; they are not listbox moves.
+    if (e.shiftKey && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const navigable = ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End'].includes(e.key)
       ? this.navigableRows(this.renderedRows.rows)
       : [];
@@ -3820,9 +3945,13 @@ export class LyraCombobox<
         if (!this.meetsMinimumQuery(this.open ? this.query : this.openingQuery)) return;
         e.preventDefault();
         if (!this.open) {
-          const selected = new Set(this.committed);
-          this.activeIndex = navigable.findIndex(row => selected.has(row.value));
+          // Open first: show() aligns the query (free-text mode reopens on the committed text), and
+          // the highlighted row must index the rows that opening actually renders.
           void this.show();
+          const opened = this.navigableRows(this.renderedRows.rows);
+          const selected = new Set(this.committed);
+          // Free-text mode commits a label, not an option value.
+          this.activeIndex = opened.findIndex(row => selected.has(this.commitsText ? row.label : row.value));
           return;
         }
         if (e.key === 'ArrowDown') {
@@ -3893,7 +4022,8 @@ export class LyraCombobox<
   };
 
   private onComboMouseDown = (e: MouseEvent): void => {
-    if (isLiveDisabled(this)) return;
+    // Secondary and middle presses keep their native meaning (context menu, paste, autoscroll).
+    if (isLiveDisabled(this) || e.button !== 0) return;
     // The free-text input owns the browser's native caret placement and Shift-selection defaults.
     // A mousedown whose real target is the input itself (not just something inside it -- there is
     // nothing inside it) must therefore remain uncancelled; preventing it here would strip basic
@@ -3905,7 +4035,10 @@ export class LyraCombobox<
       if (shadowFocusTarget(this) === this.inputEl && !this.open && !this.readonly) void this.show();
       return;
     }
-    if ((e.target as HTMLElement).closest('button')) return;
+    // A text node target (synthetic dispatch on slotted text) resolves through its parent element.
+    const origin = e.target as Node | null;
+    const target = isElementNode(origin) ? origin : origin?.parentElement;
+    if (target?.closest('button')) return;
     e.preventDefault();
     this.inputEl?.focus();
     void this.show();
@@ -3922,14 +4055,18 @@ export class LyraCombobox<
   // dropdown mid-interaction. Cancelling mousedown does not suppress the
   // subsequent click, so option selection still lands in onListboxClick.
   private onListboxMouseDown = (e: MouseEvent): void => {
+    // A text field in replacement `source-error` content needs the press to place its caret and
+    // take focus; focus moving there keeps the listbox open (see containsControlFocus()).
+    if (this.sourceErrorShown && e.composedPath().some((node) => isElementNode(node) && node.matches(TEXT_ENTRY_SELECTOR))) return;
     e.preventDefault();
   };
 
   private onListboxClick = (e: MouseEvent): void => {
     if (this.hidesStaleSourceResults && (!this.open || this.sourceRowsAreStale || this.pending)) return;
-    const optionEl = (e.target as HTMLElement).closest(
+    const origin = e.target as Node | null;
+    const optionEl = (isElementNode(origin) ? origin : origin?.parentElement)?.closest<HTMLElement>(
       '[part="option"]'
-    ) as HTMLElement | null;
+    ) ?? null;
     const row = this._renderedRows[Number(optionEl?.dataset['index'])];
     if (row) this.pickRow(row);
   };
@@ -4049,7 +4186,10 @@ export class LyraCombobox<
             void this.updateComplete.then(() => {
               if (!retainsFocus() || (button.isConnected && shadowFocusTarget(this) === button)) return;
               const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[part~="tag__remove-button"]');
-              (buttons[Math.min(index, buttons.length - 1)] ?? this.inputEl)?.focus();
+              const next = buttons[Math.min(index, buttons.length - 1)];
+              // Falling back to the input must not open a listbox the removal left closed.
+              if (next) next.focus();
+              else this.focusInputSilently();
             });
           }
         }}
@@ -4202,13 +4342,7 @@ export class LyraCombobox<
                     if (!this.clear() && !retainsFocus()) return;
                     // Clearing can remove this focused button; return focus without reopening
                     // a listbox that was already closed.
-                    const restoringFocus = this.restoringOverlayFocus;
-                    this.restoringOverlayFocus = true;
-                    try {
-                      this.inputEl?.focus();
-                    } finally {
-                      this.restoringOverlayFocus = restoringFocus;
-                    }
+                    this.focusInputSilently();
                   }}
                 >
                   <span aria-hidden="true" inert
@@ -4241,6 +4375,7 @@ export class LyraCombobox<
             ? 'true'
             : 'false'}
           @mousedown=${this.onListboxMouseDown}
+          @focusout=${this.onListboxFocusOut}
           @click=${this.onListboxClick}
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
@@ -4265,7 +4400,7 @@ export class LyraCombobox<
                     // A listbox may not own a document-outline heading -- the renderer's own doc
                     // comment names this exact position as the case to opt out in.
                     headingLevel: 'none',
-                    onRetry: () => this.refresh(),
+                    onRetry: () => this.retrySource(),
                     emitRetryRequest: (detail, init: { cancelable: true }) => this.emit('lr-retry-request', detail, init),
                     // `error` is already this form control's validation-message slot; see the
                     // renderer's `slotNames` doc for why that collision has to be renamed here.

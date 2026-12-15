@@ -599,3 +599,73 @@ it('runs fitToContent once per user input edit without repeating it in updated()
   await el.updateComplete;
   expect(fits, 'updated() skips redundant fitToContent for the same user edit').to.equal(1);
 });
+
+it('keeps textarea aria-invalid and validity in step with readonly, minlength and maxlength changes', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor></lr-code-editor>`);
+  const textarea = el.input!;
+  textarea.value = 'abcd';
+  textarea.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: 'abcd' }));
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid')).to.equal('false');
+
+  el.minlength = 6;
+  expect(el.validity.tooShort, 'tooShort is synchronous like a native minlength write').to.equal(true);
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid'), 'minlength').to.equal('true');
+  el.minlength = undefined;
+  expect(el.validity.valid).to.equal(true);
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid')).to.equal('false');
+
+  el.maxlength = 2;
+  expect(el.validity.tooLong, 'tooLong is synchronous like a native maxlength write').to.equal(true);
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid'), 'maxlength').to.equal('true');
+
+  el.readonly = true;
+  expect(el.hasAttribute('readonly')).to.equal(true);
+  expect(el.validity.valid, 'readonly bars validation synchronously').to.equal(true);
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid'), 'readonly').to.equal('false');
+  el.readonly = false;
+  expect(el.validity.tooLong).to.equal(true);
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid'), 'readonly cleared').to.equal('true');
+  el.maxlength = undefined;
+  await el.updateComplete;
+  expect(textarea.getAttribute('aria-invalid')).to.equal('false');
+});
+
+it('keeps the false autocorrect default on removal or null and parses spellcheck case-insensitively', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor autocorrect="on" spellcheck="TRUE"></lr-code-editor>`);
+  expect(el.autocorrect).to.equal(true);
+  expect(el.spellcheck).to.equal(true);
+  expect(el.input!.spellcheck).to.equal(true);
+  el.removeAttribute('autocorrect');
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(false);
+  expect(el.input!.getAttribute('autocorrect')).to.equal('off');
+  el.autocorrect = true;
+  (el as unknown as { autocorrect: null }).autocorrect = null;
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(false);
+  expect(el.input!.getAttribute('autocorrect')).to.equal('off');
+  el.setAttribute('spellcheck', 'False');
+  await el.updateComplete;
+  expect(el.spellcheck).to.equal(false);
+});
+
+it('treats a nullish language as no language instead of throwing', async () => {
+  const el = await fixture<LyraCodeEditor>(html`<lr-code-editor syntax-highlighting language="json"></lr-code-editor>`);
+  let failure: unknown;
+  try {
+    (el as unknown as { language: null }).language = null;
+    await el.updateComplete;
+    (el as unknown as { language: undefined }).language = undefined;
+    await el.updateComplete;
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure instanceof Error ? failure.message : failure).to.equal(undefined);
+  expect(el.shadowRoot!.querySelector('.editor-highlight') === null).to.equal(true);
+});

@@ -102,14 +102,6 @@ export const styles = css`
     background: ${activeFill('var(--_lr-rich-text-editor-pressed-bg)')};
     color: var(--_lr-rich-text-editor-pressed-color);
   }
-  :host(:dir(rtl)) :is(
-    [part~='toolbar-button-undo'],
-    [part~='toolbar-button-redo'],
-    [part~='toolbar-button-quote'],
-    [part~='toolbar-button-bulleted-list']
-  ) svg {
-    transform: scaleX(-1);
-  }
   @media (forced-colors: active) {
     [part~='toolbar-button-pressed'] {
       background: Highlight;

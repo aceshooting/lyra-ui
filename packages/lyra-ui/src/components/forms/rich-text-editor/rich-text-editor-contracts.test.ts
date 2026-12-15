@@ -5,6 +5,7 @@ import { sinkTexts } from '../../../../test/announcements.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { __setDompurifyImporterForTesting, clearDompurifyCache } from '../../../internal/dompurify-loader.js';
@@ -317,6 +318,60 @@ describe('<lr-rich-text-editor> events, reentry, validity and lifecycle contract
     expect(filtered).to.deep.equal([]);
   });
 
+  it('reports filtered insertContent() HTML before the edit events, once, even when nothing is left to insert', async () => {
+    const el = await mounted(html`<lr-rich-text-editor value="<p>start</p>"></lr-rich-text-editor>`);
+    const events: string[] = [];
+    for (const type of ['lr-content-filtered', 'input', 'lr-input', 'lr-selection-change']) {
+      el.addEventListener(type, (event) => {
+        const { source, removed } = ((event as CustomEvent).detail ?? {}) as { source?: string; removed?: number };
+        events.push(source ? `${type}:${source}:${removed}` : type);
+      });
+    }
+    el.select();
+    events.length = 0;
+    expect(el.insertContent('<p>kept</p><script>x()</script>', { as: 'html' })).to.equal(true);
+    expect(el.value).to.equal('<p>kept</p>');
+    expect(events).to.deep.equal(['lr-content-filtered:insert:1', 'input', 'lr-input', 'lr-selection-change']);
+
+    events.length = 0;
+    expect(el.insertContent('<img src="https://x.test/a.png">', { as: 'html' })).to.equal(true);
+    expect(el.value).to.equal('<p>kept</p>');
+    await Promise.resolve();
+    expect(events).to.deep.equal(['lr-content-filtered:insert:1']);
+  });
+
+  it('keeps a filter report still pending from a paste when insertContent() follows at once', async function () {
+    if (!syntheticClipboardSupported()) this.skip();
+    const el = await mounted(html`<lr-rich-text-editor value="<p>start</p>"></lr-rich-text-editor>`);
+    el.focus();
+    const sources: string[] = [];
+    el.addEventListener('lr-content-filtered', (event) => sources.push((event as CustomEvent<{ source: string }>).detail.source));
+    dispatchPaste(content(el), { 'text/html': '<img src="https://x.test/a.png">' });
+    el.insertContent('<p>kept</p><script>x()</script>', { as: 'html' });
+    await Promise.resolve();
+    expect(sources.sort()).to.deep.equal(['insert', 'paste']);
+  });
+
+  it('stops after a disconnect inside lr-content-filtered and reports nothing stale after a re-entrant value write', async () => {
+    const el = await mounted(html`<lr-rich-text-editor value="<p>start</p>"></lr-rich-text-editor>`);
+    const events: string[] = [];
+    for (const type of ['lr-content-filtered', 'input', 'lr-input']) el.addEventListener(type, () => events.push(type));
+
+    el.addEventListener('input', () => { el.value = '<p>clean</p>'; }, { once: true });
+    el.insertContent('<p>a</p><script>x()</script>', { as: 'html' });
+    expect(el.value).to.equal('<p>clean</p>');
+    expect(events).to.deep.equal(['lr-content-filtered', 'input', 'lr-input']);
+
+    el.addEventListener('lr-content-filtered', () => { el.value = '<p>replaced</p>'; }, { once: true });
+    el.insertContent('<p>b</p><script>x()</script>', { as: 'html' });
+    expect(el.value, 'a value written while the report fires wins').to.equal('<p>replaced</p>');
+
+    events.length = 0;
+    el.addEventListener('lr-content-filtered', () => el.remove(), { once: true });
+    el.insertContent('<p>c</p><script>x()</script>', { as: 'html' });
+    expect(events).to.deep.equal(['lr-content-filtered']);
+  });
+
   it('re-checks readonly after beforeinput, checks canApply with options, and guards live values after dispatch', async () => {
     const el = await mounted(html`<lr-rich-text-editor value="<pre><code>code</code></pre>"></lr-rich-text-editor>`);
     el.focus();
@@ -394,6 +449,20 @@ describe('<lr-rich-text-editor> events, reentry, validity and lifecycle contract
     expect(el.hasAttribute('data-invalid')).to.equal(true);
     el.setCustomValidity('');
     expect(el.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('settles an editorReady captured before the engine starts when the editor disconnects', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const el = document.createElement(tag('rich-text-editor')) as LyraRichTextEditor;
+    host.append(el);
+    const early = el.editorReady;
+    el.remove();
+    expect(await Promise.race([early, new Promise((resolve) => setTimeout(() => resolve('pending'), 500))])).to.equal(false);
+
+    const detached = el.editorReady;
+    host.append(el);
+    expect(await el.editorReady).to.equal(true);
+    expect(await detached, 'captured while detached').to.equal(true);
   });
 
   it('settles enginePending and readyPromise on disconnect during load and applies autofocus once without stealing focus', async () => {
@@ -578,6 +647,51 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     }
   });
 
+  it('suppresses plain link clicks and opens Mod+clicked links from the adopting frame', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameWindow = frame.contentWindow!;
+    const originalOpen = window.open;
+    const opened: string[] = [];
+    const openedInFrame: string[] = [];
+    window.open = ((url?: string | URL) => {
+      opened.push(String(url));
+      return null;
+    }) as typeof window.open;
+    frameWindow.open = ((url?: string | URL) => {
+      openedInFrame.push(String(url));
+      return null;
+    }) as typeof window.open;
+    try {
+      const el = await mounted(html`<lr-rich-text-editor value="<p><a href='https://x.test/'>go</a></p>"></lr-rich-text-editor>`);
+      frame.contentDocument!.body.append(el);
+      await el.updateComplete;
+      await waitUntil(() => content(el).querySelector('a') !== null);
+      const anchor = content(el).querySelector('a')!;
+
+      const plain = new frameWindow.MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
+      anchor.dispatchEvent(plain);
+      expect(plain.defaultPrevented).to.equal(true);
+      expect(opened.length + openedInFrame.length).to.equal(0);
+
+      const modified = new frameWindow.MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        metaKey: MOD === 'Meta',
+        ctrlKey: MOD === 'Control',
+      });
+      anchor.dispatchEvent(modified);
+      expect(modified.defaultPrevented).to.equal(true);
+      expect(openedInFrame).to.deep.equal(['https://x.test/']);
+      expect(opened).to.deep.equal([]);
+      el.remove();
+    } finally {
+      window.open = originalOpen;
+      frame.remove();
+    }
+  });
+
   it('renders an initial tabIndex=0 stop on the first toolbar button before client updates settle', () => {
     const el = document.createElement(tag('rich-text-editor')) as LyraRichTextEditor;
     const container = document.createElement('div');
@@ -642,6 +756,51 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     expect(esc.defaultPrevented).to.equal(false);
   });
 
+  it('keeps the link editor buttons bordered, hoverable and visibly disabled in forced colors', async function () {
+    const el = await mounted(html`<lr-rich-text-editor actions="link" value="<p><a href='https://x.test/'>go</a></p>"></lr-rich-text-editor>`);
+    el.focus();
+    el.select();
+    el.applyFormat('link');
+    await el.updateComplete;
+    const part = (name: string): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    const system = (keyword: string): string => {
+      probe.style.color = keyword;
+      return getComputedStyle(probe).color;
+    };
+    let honoured = false;
+    try {
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced colors never matched', { timeout: 1000 });
+        honoured = true;
+      } catch {
+        honoured = false;
+      }
+      if (!honoured) this.skip();
+      for (const name of ['link-apply', 'link-remove']) {
+        const button = part(name);
+        await waitUntil(() => getComputedStyle(button).borderTopColor === system('ButtonText'), `${name} border`);
+        expect(getComputedStyle(button).borderTopStyle, name).to.equal('solid');
+        expect(getComputedStyle(button).borderTopWidth, name).to.equal('1px');
+        await hoverUntilMatched(button, `${name} did not receive :hover`);
+        await waitUntil(() => getComputedStyle(button).backgroundColor === system('Highlight'), `${name} hover fill`);
+        await waitUntil(() => getComputedStyle(button).color === system('HighlightText'), `${name} hover text`);
+        await resetMouse();
+        button.disabled = true;
+        await waitUntil(() => getComputedStyle(button).borderTopColor === system('GrayText'), `${name} disabled border`);
+        await waitUntil(() => getComputedStyle(button).color === system('GrayText'), `${name} disabled text`);
+        button.disabled = false;
+      }
+    } finally {
+      await resetMouse();
+      probe.remove();
+      await setForcedColors('none').catch(() => undefined);
+      await waitUntil(() => !matchMedia('(forced-colors: active)').matches, 'forced colors never reset');
+    }
+  });
+
   it('preserves pressed toolbar button foreground and background mix on hover', async () => {
     const el = await mounted(html`<lr-rich-text-editor value="<p><strong>bold</strong></p>" actions="bold italic"></lr-rich-text-editor>`);
     el.focus();
@@ -649,6 +808,8 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     await el.updateComplete;
     const bold = toolButton(el, 'bold');
     expect(bold.part.contains('toolbar-button-pressed')).to.equal(true);
+    // Pressing eases the colors in when a frame was painted first; sample the settled ones.
+    await Promise.all(bold.getAnimations().map((animation) => animation.finished));
     const restingColor = getComputedStyle(bold).color;
     const restingBg = getComputedStyle(bold).backgroundColor;
     const italic = toolButton(el, 'italic');

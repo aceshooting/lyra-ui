@@ -325,7 +325,10 @@ function isSegmentedScoreKey(key: ScoreRubricKey): boolean {
   const { min, max, step } = scoreDomain(key);
   if (!Number.isInteger(min) || !Number.isInteger(max) || !Number.isInteger(step)) return false;
   const count = (max - min) / step;
-  return Number.isInteger(count) && count >= 0 && count <= 10;
+  if (!Number.isInteger(count) || count < 0 || count > 10) return false;
+  // Beyond the safe-integer range neighbouring scores collide, so several segments would repeat
+  // one value; a single-point domain has nothing to collide with.
+  return count === 0 || (Number.isSafeInteger(min) && Number.isSafeInteger(max));
 }
 
 function canonicalScore(value: unknown, key: ScoreRubricKey): number | undefined {
@@ -561,6 +564,10 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   @state() private _errors: Record<string, string> = {};
   @state() private touchedFields = new Set<string>();
+  /** Whether the user has acted on the rubric: a visited field, an edit, or a submit/report attempt
+   *  while it validates. Tracked apart from `touchedFields`, which only names fields with errors to
+   *  reveal, so a valid or custom-error-only rubric still reaches `:state(user-valid|user-invalid)`. */
+  @state() private interacted = false;
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
 
@@ -592,15 +599,18 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private _disabled = false;
   private readonly structuredValidity = new StructuredFormValidityController(this, {
     baseErrorMessage: () => this.validityController.customValidityMessage,
-    fieldErrors: () => this._errors,
+    fieldErrors: () => (this.barredFromValidation ? {} : this._errors),
     validityController: () => this.validityController,
     reveal: () => {
       this.syncFormState();
       this.markInteracted();
     },
     emit: snapshot => this.emit('lr-validity-change', snapshot),
+    barred: () => this.barredFromValidation,
   });
   private pendingFocusFirst = false;
+  /** Retires an item-transition focus that is still waiting when the rubric moves or a newer one starts. */
+  private focusGeneration = 0;
 
   constructor() {
     super();
@@ -701,6 +711,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     this._itemId = next ?? '';
     if (old !== this._itemId) {
       this.touchedFields = new Set();
+      this.interacted = false;
       this.syncCustomStates();
       // Only steal focus on a genuine item-to-item transition -- `hasUpdated`
       // (inherited from ReactiveElement, and still reliably `false` here: it
@@ -880,14 +891,14 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
    *
    * Two mappings are specific to a multi-field rubric. `required` is not a property here but a
    * per-key flag, so the host is `:state(required)` exactly when at least one of its keys is —
-   * i.e. when the rubric cannot be submitted empty. And "the user has interacted" is
-   * `touchedFields` being non-empty: any field visited, or a `reportValidity()`/submit attempt,
-   * which reveals every outstanding error at once.
+   * i.e. when the rubric cannot be submitted empty. And "the user has interacted" means any field
+   * visited or edited, or a `reportValidity()`/submit attempt while the rubric validates, which
+   * also reveals every outstanding error at once.
    */
   private syncCustomStates(): void {
     syncValidityStates(this.internals, {
       required: this._keys.some((key) => Boolean(key.required)),
-      hasInteracted: this.touchedFields.size > 0,
+      hasInteracted: this.interacted,
       barred: this.barredFromValidation,
     });
   }
@@ -896,8 +907,11 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   // mirrors the reveal branch of `reportValidity()` below: a form submission attempt reveals every
   // outstanding error exactly like an explicit Submit-triggered `reportValidity()` call would.
   private markInteracted = (): void => {
-    if (Object.keys(this._errors).length === 0) return;
-    this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
+    // A barred rubric reports nothing, so a report or submit attempt reveals nothing either.
+    if (this.barredFromValidation) return;
+    this.interacted = true;
+    const keys = Object.keys(this._errors);
+    if (keys.length > 0) this.touchedFields = new Set([...this.touchedFields, ...keys]);
     this.syncCustomStates();
   };
 
@@ -909,7 +923,9 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   /**
    * Reveals every current field error (as if each field had been visited)
    * and returns overall validity -- the hook Submit calls before acting,
-   * mirroring a native `<form>`'s `reportValidity()`.
+   * mirroring a native `<form>`'s `reportValidity()`. It counts as interaction for
+   * `:state(user-valid|user-invalid)` even when only a custom error (or nothing) is wrong; a
+   * disabled or fieldset-disabled rubric reveals nothing and stays pristine.
    */
   reportValidity(): boolean {
     return this.structuredValidity.reportValidity();
@@ -944,6 +960,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     // is immediately invalid once more. Ordered after the `value` write (which runs
     // `syncFormState()`), so the republish below sees the cleared set.
     this.touchedFields = new Set();
+    this.interacted = false;
     this.syncCustomStates();
   }
   formStateRestoreCallback(state: string | File | FormData | null, _mode?: 'restore' | 'autocomplete'): void {
@@ -1001,6 +1018,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
   private markTouched(key: string): void {
     // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
     if (isLiveDisabled(this) || this.touchedFields.has(key)) return;
+    this.interacted = true;
     this.touchedFields = new Set(this.touchedFields).add(key);
     // The first visited field is what turns the `user-*` states on, and it has to happen
     // synchronously — `:state(user-invalid)` must be true the instant that field reports.
@@ -1024,26 +1042,33 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
    *  `focus()` waits for its first render and skips its disabled parts; a category control that is
    *  still registering is focused once defined, unless focus has moved on in the meantime. */
   private focusFirstControl(options?: FocusOptions): void {
+    const generation = ++this.focusGeneration;
+    if (!this.isConnected || isLiveDisabled(this)) return;
     for (const key of this._keys) {
       // A checkbox group without options has no box to focus.
       if (key.type === 'category' && key.multiple && (key.options ?? []).length === 0) continue;
       const control = this.fieldElement(key.key)?.querySelector<HTMLElement>('.control');
       if (!control) continue;
       if (control.matches(':defined')) control.focus(options);
-      else this.focusWhenDefined(control, options);
+      else this.focusWhenDefined(control, generation, options);
       return;
     }
   }
 
-  private focusWhenDefined(control: HTMLElement, options?: FocusOptions): void {
+  private focusWhenDefined(control: HTMLElement, generation: number, options?: FocusOptions): void {
     const ownerDocument = this.ownerDocument;
     const registry = ownerDocument.defaultView?.customElements;
     if (!registry) return;
     const origin = deepActiveElementIn(ownerDocument);
     void registry.whenDefined(control.localName).then(() => {
+      // A newer focus request, a move, an adoption, a re-render or disablement retires this one.
+      if (
+        generation !== this.focusGeneration || !this.isConnected || this.ownerDocument !== ownerDocument ||
+        !control.isConnected || !this.renderRoot.contains(control) || isLiveDisabled(this)
+      ) return;
       const active = deepActiveElementIn(ownerDocument);
       if (active !== origin && active !== null && active !== ownerDocument.body) return;
-      if (control.isConnected && !isLiveDisabled(this)) control.focus(options);
+      control.focus(options);
     });
   }
 
@@ -1073,7 +1098,14 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.focusGeneration += 1;
     this.description.adopted();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusGeneration += 1;
+    this.pendingFocusFirst = false;
   }
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
@@ -1147,6 +1179,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
           }));
         })}
         .value=${live(value)}
+        ?disabled=${disabled}
         label=${accessibleLabel}
         @lr-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
@@ -1265,7 +1298,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
     const fieldId = `${this.baseId}-f${index}`;
     const required = Boolean(k.required);
     const ownsFieldLabel = k.type !== 'category' && k.type !== 'comment';
-    const hasError = this.touchedFields.has(k.key) && Boolean(this._errors[k.key]);
+    const hasError = !this.barredFromValidation && this.touchedFields.has(k.key) && Boolean(this._errors[k.key]);
     const errId = hasError ? `${fieldId}-err` : '';
     const label = k.label ?? k.key;
     const current = this._value[k.key];
@@ -1280,8 +1313,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         })}</p>`;
     }
 
-    return html`
-      <div
+    return html`<div
         part="field"
         data-key=${k.key}
         ?data-required=${ownsFieldLabel && required}
@@ -1294,13 +1326,14 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
             : html`<span part="label">${label}</span>`}
         ${control} ${k.type === 'score' && k.description ? html`<p part="description">${k.description}</p>` : nothing}
         ${k.type === 'score' && hasError ? html`<p part="error" id=${errId}>${this._errors[k.key]}</p>` : nothing}
-      </div>
-    `;
+      </div>`;
   }
 
   override render(): TemplateResult {
     const hasLabel = this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
-    const aggregateError = this.errorText || this.customError || '';
+    const barred = isBarredFromValidation(this, this.internals);
+    // A barred rubric reports no validity, so a custom error is withheld until it validates again.
+    const aggregateError = this.errorText || (barred ? '' : this.customError) || '';
     const { hasHint, hasError, hintId, errorId, describedBy } = formControlSupportingState({
       presence: this.slotPresence,
       idPrefix: this.baseId,
@@ -1310,66 +1343,52 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       helpTextSlot: false,
     });
     const hostLabel = hostAriaLabel(this);
-    const barred = isBarredFromValidation(this, this.internals);
-    return html`
-      <div
+    return html`<div
         part="base"
         role="group"
         aria-label=${hostLabel ?? nothing}
         aria-labelledby=${hostLabel === null && hasLabel ? this.aggregateLabelId : nothing}
         aria-describedby=${describedBy ?? nothing}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-invalid=${hasError || (!barred && this.touchedFields.size > 0 && !this.internals.validity.valid) ? 'true' : 'false'}
+        aria-invalid=${hasError || (!barred && this.interacted && !this.internals.validity.valid) ? 'true' : 'false'}
       >
         <div part="form-control">
           <div
             id=${this.aggregateLabelId}
             part="aggregate-label form-control-label"
             ?hidden=${!hasLabel}
-          >
-            ${this.label}<slot name="label"></slot>
-          </div>
-          <div part="fields form-control-input">
-            ${this._keys.length === 0
+          >${this.label}<slot name="label"></slot></div>
+          <div part="fields form-control-input">${this._keys.length === 0
               ? html`<p part="empty">${this.localize('noData')}</p>`
-              : repeat(this._keys, key => key.key, (key, index) => this.renderField(key, index))}
-            ${this._keysTruncatedFrom === undefined
+              : repeat(this._keys, key => key.key, (key, index) => this.renderField(key, index))}${this._keysTruncatedFrom === undefined
               ? nothing
               : html`<p part="limit" role="note">${this.localize('rubricKeysLimit', undefined, {
                   count: this.formatLocaleNumber(this._keys.length),
                   total: this.formatLocaleNumber(this._keysTruncatedFrom),
-                })}</p>`}
-          </div>
+                })}</p>`}</div>
           <div
             id=${errorId}
             part="aggregate-error form-control-error"
             ?hidden=${!hasError}
-          >
-            ${aggregateError}<slot name="error"></slot>
-          </div>
+          >${aggregateError}<slot name="error"></slot></div>
           <div
             id=${hintId}
             part="aggregate-hint form-control-help-text"
             ?hidden=${!hasHint}
-          >
-            ${this.hint}<slot name="hint"></slot>
-          </div>
+          >${this.hint}<slot name="hint"></slot></div>
         </div>
         ${this._keys.length > 0
           ? html`<div part="footer">
               <slot name="actions"></slot>
               ${this._skippable
-                ? html`<button part="skip" data-agent-action="neutral" type="button" ?disabled=${this.effectiveDisabled} @click=${() => this.skip()}>
-                    ${this.localize('rubricSkip')}
-                  </button>`
+                ? html`<button part="skip" data-agent-action="neutral" type="button" ?disabled=${this.effectiveDisabled} @click=${() => this.skip()}
+                  >${this.localize('rubricSkip')}</button>`
                 : nothing}
-              <button part="submit" data-agent-action="brand" type="button" ?disabled=${this.effectiveDisabled} @click=${() => this.submit()}>
-                ${this.localize(this._hasNext ? 'rubricSubmitAndNext' : 'rubricSubmit')}
-              </button>
+              <button part="submit" data-agent-action="brand" type="button" ?disabled=${this.effectiveDisabled} @click=${() => this.submit()}
+              >${this.localize(this._hasNext ? 'rubricSubmitAndNext' : 'rubricSubmit')}</button>
             </div>`
           : nothing}
-      </div>
-    `;
+      </div>`;
   }
 }
 

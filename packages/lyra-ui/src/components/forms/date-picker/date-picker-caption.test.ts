@@ -106,13 +106,13 @@ describe('lr-date-picker caption layout', () => {
     expect(root(open).querySelector('.caption [part="month-label"]')!.textContent.trim()).to.equal('May');
   });
 
-  it('offers the full explicit year range and disables the displayed unavailable period', async () => {
+  it('caps a wide explicit year range at 100 years each side and disables the displayed unavailable period', async () => {
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker caption-layout="dropdown"
       min="1800-01-01" max="2200-12-31" focused-date="2026-04-15"
       .isDateDisabled=${() => true}></lr-date-picker>`);
     const years = select(el, 'year-select')!;
-    expect(years.options[0]!.value).to.equal('1800');
-    expect(years.options[years.options.length - 1]!.value).to.equal('2200');
+    expect(years.options[0]!.value).to.equal('1926');
+    expect(years.options[years.options.length - 1]!.value).to.equal('2126');
     expect(years.selectedOptions[0]!.disabled).to.equal(true);
     expect(select(el, 'month-select')!.selectedOptions[0]!.disabled).to.equal(true);
   });

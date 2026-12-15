@@ -1257,3 +1257,60 @@ describe('flip and rotate on slotted icon content', () => {
     expect(callsAfterDisconnect).to.equal(0);
   });
 });
+
+describe('lr-icon-button relationship, toolbar and disabled-link lifecycle', () => {
+  const control = (el: LyraIconButton): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+
+  for (const mode of ['button', 'link'] as const) {
+    it(`never copies host aria-describedby IDREFs onto the internal ${mode}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <p id="icon-help">Removes the row</p>
+        <lr-icon-button name="close" label="Remove" .href=${mode === 'link' ? 'https://example.com/' : undefined}
+          aria-describedby="icon-missing"></lr-icon-button>
+      </div>`);
+      const el = wrapper.querySelector<LyraIconButton>('lr-icon-button')!;
+      await el.updateComplete;
+      expect(control(el).getAttribute('aria-describedby'), 'a dangling reference is not copied').to.equal(null);
+      el.setAttribute('aria-describedby', 'icon-help');
+      await el.updateComplete;
+      const help = wrapper.querySelector('#icon-help')!;
+      if ('ariaDescribedByElements' in control(el)) {
+        expect(control(el).ariaDescribedByElements?.includes(help)).to.equal(true);
+      }
+      help.remove();
+      el.setAttribute('aria-describedby', 'icon-gone');
+      await el.updateComplete;
+      expect(control(el).getAttribute('aria-describedby'), 'a removed target is not restored as a raw IDREF').to.equal(null);
+    });
+  }
+
+  it('keeps a toolbar tabindex lease on the control that replaces it when link mode toggles', async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button name="close" label="Close"></lr-icon-button>`);
+    const [action] = el.getToolbarActions();
+    action!.setTabIndex(-1);
+    const button = control(el);
+    expect(button.getAttribute('tabindex')).to.equal('-1');
+    el.href = 'https://example.com/';
+    await el.updateComplete;
+    const anchor = control(el);
+    expect(anchor === button).to.equal(false);
+    expect(anchor.getAttribute('tabindex'), 'the replacement stays out of the toolbar tab order').to.equal('-1');
+    el.href = undefined;
+    await el.updateComplete;
+    expect(control(el).getAttribute('tabindex')).to.equal('-1');
+    action!.releaseTabIndex!();
+    expect(control(el).hasAttribute('tabindex'), 'release restores the untouched control').to.equal(false);
+  });
+
+  it('keeps a disabled link unfocusable and swallows its clicks', async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button name="close" label="Open" href="https://example.com/" disabled></lr-icon-button>`);
+    const anchor = control(el) as HTMLAnchorElement;
+    const events: string[] = [];
+    for (const type of ['click', 'focus']) el.addEventListener(type, () => events.push(type));
+    expect(anchor.hasAttribute('tabindex')).to.equal(false);
+    anchor.focus();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    anchor.click();
+    expect(events).to.deep.equal([]);
+  });
+});

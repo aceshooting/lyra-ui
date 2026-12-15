@@ -61,8 +61,22 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default));
   }
+  /* The label above the field reads the shared label gap first: its margin adds whatever the
+     shared gap exceeds the section gap by (a negative margin when it is smaller). */
   [part='form-control-label'] {
+    margin-block-end: calc(
+      var(--lr-form-control-label-gap, var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default))) -
+        var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default))
+    );
     ${formControlLabelTypography({ color: css`var(--lr-color-text)`, weight: css`inherit` })}
+  }
+  /* A start-placed label owns its own spacing (column gap, or its margin once collapsed), so the
+     section row gap would stack on it; hint and error keep the section gap as a margin instead. */
+  :host([label-placement='start']) [part='form-control'] {
+    row-gap: 0;
+  }
+  :host([label-placement='start']) [part='form-control'] > :is([part~='hint'], [part~='error']) {
+    margin-block-start: var(--lr-emoji-picker-control-gap, var(--_lr-emoji-picker-control-gap-default));
   }
   /* [part]:empty never matches -- the part always holds a literal <slot> child -- so emptiness is
      tracked by SlotPresenceController and reflected as the hidden attribute. */
@@ -302,6 +316,7 @@ export const styles = css`
       var(--lr-emoji-picker-keyboard-active-outline-color, var(--lr-color-brand));
     ${focusRingOffsetInward}
   }
+  /* Drawn inside the cell: an outer outline would bleed across the narrow gap into a neighbour. */
   [part='emoji']:active:not(:disabled) {
     background: var(
       --lr-emoji-picker-pressed-bg,
@@ -309,6 +324,8 @@ export const styles = css`
     );
     outline-color: var(--lr-emoji-picker-pressed-outline-color, var(--lr-color-brand));
     outline-style: double;
+    outline-width: var(--lr-border-width-medium);
+    outline-offset: calc(-1 * var(--lr-border-width-medium));
   }
   /* A selected or keyboard-active cell mixes hover and press from its own state fill. */
   [part='emoji']:is([aria-selected='true'], [data-active]):hover:not(:disabled) {
@@ -390,6 +407,16 @@ export const styles = css`
       color: HighlightText;
       background: Highlight;
       outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    /* Forced colors flatten Retry's hover and press fills as well. */
+    [part='load-retry']:hover:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      ${focusRingOffsetInward}
+    }
+    [part='load-retry']:active:not(:disabled, :focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      ${focusRingOffsetInward}
     }
     /* Forced colors flatten the clear button's hover and press fills, so both get an outline;
        a keyboard focus ring keeps its own. */

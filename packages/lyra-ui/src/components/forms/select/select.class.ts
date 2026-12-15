@@ -57,7 +57,8 @@ import {
 } from '../../../internal/option-catalog-host.js';
 import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
 import { revealRow } from '../../../internal/reveal-row.js';
-import { TypeAheadBuffer } from '../../../internal/type-ahead-buffer.js';
+import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { isCatalogOptionAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
@@ -74,10 +75,12 @@ import {
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
 import {
-  declaredDefaultConverter,
+  literalSetConverter,
+  optionalLiteralSetConverter,
   omittedEmptyStringConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import {
   getFormOwner,
   isBarredFromValidation,
@@ -123,6 +126,22 @@ export type LyraSelectTagRenderer = (
   option: LyraOption,
   index: number
 ) => unknown;
+
+/** `customTag()`'s "use the built-in chip" answer, distinct from any value a renderer can return. */
+const NO_CUSTOM_TAG = Symbol('no-custom-tag');
+
+// Closed sets: an unsupported attribute or property write resolves to the declared default (or, for
+// the opt-in `sync`, to unset), so neither the reflected attribute nor positioning ever sees it.
+const SELECT_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const SELECT_APPEARANCE = literalSetConverter<LyraAppearance>(
+  ['accent', 'filled', 'outlined', 'filled-outlined', 'plain'], 'outlined');
+const SELECT_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['visible', 'hidden'], 'visible');
+const SELECT_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
+const SELECT_PLACEMENT = literalSetConverter<Placement>([
+  'top', 'top-start', 'top-end', 'right', 'right-start', 'right-end',
+  'bottom', 'bottom-start', 'bottom-end', 'left', 'left-start', 'left-end',
+], 'bottom');
+const SELECT_SYNC = optionalLiteralSetConverter<PlaceSync>(['width', 'height', 'both']);
 
 export interface LyraSelectEventMap<Multiple extends boolean = boolean> {
   'lr-show': CustomEvent<null>;
@@ -185,8 +204,8 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * searching for a later unselected match, including another occurrence of the same value.
  *
  * Options are `<lr-option value>` children, the same element `<lr-combobox>`
- * uses. Unlike `lr-combobox` there is no filter/source/empty-text/max-render
- * surface -- see `<lr-combobox>` for the filterable case.
+ * uses. Unlike `lr-combobox` there is no filter/source/empty-text surface -- see
+ * `<lr-combobox>` for the filterable case. `max-render` caps the mounted popup rows the same way.
  *
  * Deliberately no `readonly`: the native `<select>` has no read-only state either, so this control
  * offers `disabled` alone (which also leaves form submission). A read-only form view renders the
@@ -603,7 +622,8 @@ export class LyraSelect<
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
    */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  @property({ attribute: 'label-display', reflect: true, converter: SELECT_LABEL_DISPLAY })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -611,7 +631,8 @@ export class LyraSelect<
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: SELECT_LABEL_PLACEMENT })
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are present. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -646,18 +667,21 @@ export class LyraSelect<
    *  `lr-combobox`/`lr-locale-picker`, so same-tier controls line up in a toolbar row. Accepts both
    *  the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'`
    *  spellings of `s`/`m`/`l`; the two render identically. The listbox uses this tier for its
-   *  option rows, including grouped rows. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
-  /** Visual treatment of the trigger surface. Removing the attribute restores `outlined`. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraAppearance>('outlined') })
+   *  option rows, including grouped rows. An unsupported value, and a removed attribute, resolve
+   *  to `m`. */
+  @property({ reflect: true, converter: SELECT_SIZE }) size: LyraSize = 'm';
+  /** Visual treatment of the trigger surface. An unsupported value, and a removed attribute,
+   *  resolve to `outlined`. */
+  @property({ reflect: true, converter: SELECT_APPEARANCE })
   appearance: LyraAppearance = 'outlined';
   /** Fully-rounded trigger corners. Changes the private radius default to `--lr-radius-pill`, so
    *  an inherited or direct `--lr-select-radius` remains authoritative. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Preferred listbox placement. `flip`/`shift` may still override it to keep the popup in view,
    *  and the `left`/`right` component is swapped under RTL. Changes reposition an already-open
-   *  listbox without closing it or changing overlay stack ownership. */
-  @property({ reflect: true, converter: declaredDefaultConverter('bottom') })
+   *  listbox without closing it or changing overlay stack ownership. An unsupported value, and a
+   *  removed attribute, resolve to `bottom`. */
+  @property({ reflect: true, converter: SELECT_PLACEMENT })
   placement: Placement = 'bottom';
   /**
    * Copies the trigger's width, height, or both onto the listbox -- the same property
@@ -668,10 +692,11 @@ export class LyraSelect<
    * middle -- the content clamp above no longer applies while this is set, since the trigger's own
    * width is now the intentional bound. A synced listbox is still bounded by the space actually
    * measured beside its anchor, so an over-wide trigger cannot push it off-screen. Changes
-   * reposition an already-open listbox without closing it.
+   * reposition an already-open listbox without closing it. An unsupported value, and a removed
+   * attribute, leave it unset.
    * @default undefined
    */
-  @property({ reflect: true }) sync?: PlaceSync;
+  @property({ reflect: true, converter: SELECT_SYNC }) sync?: PlaceSync;
   private readonly strategy = new PositioningStrategyState(this, 'absolute');
   /**
    * CSS positioning scheme the listbox is laid out with -- the one property `<lr-select>`,
@@ -824,7 +849,8 @@ export class LyraSelect<
     return this.memo.get('selectedLabels', [
       this._selected, this.options, this._selectedOptions, this.optionsObserved,
       this.getUnknownLabel, this.loading, this.effectiveLocale, this.strings, this.callbackRefreshEpoch,
-    ], () => getListFormat(this.effectiveLocale, { type: 'unit' }).format(this._selected.map((value, index) => this.labelFor(value, index))));
+    ], () => getListFormat(this.effectiveLocale, { type: 'unit' }).format(
+      this.selectionEntries().map(({ value, index }) => this.labelFor(value, index))));
   }
 
   private get optionIndex() {
@@ -959,7 +985,12 @@ export class LyraSelect<
   // `.defaultValue = …` property write the instant the *next* option connects, since neither one
   // has any other way to know the default was already set programmatically.
   private _defaultValueDirty = false;
-  private readonly typeBuffer = new TypeAheadBuffer(this);
+  // Accent-insensitive, matching the labels the buffer is compared against.
+  private readonly typeBuffer = new TypeAheadBuffer(this, foldSearchText);
+  private readonly typeAheadMemo: TypeAheadMemo = new WeakMap();
+  /** Watches the trigger's start/end adornments while `multiple`, so the overlaid chip row is inset
+   *  past them instead of painting over them. Idle (and unobserved) in single mode. */
+  private readonly adornmentObserver = new OwnedResizeObserver(this, () => this.measureAdornmentInsets());
 
   /** Focus the internal select trigger. */
   override focus(options?: FocusOptions): void {
@@ -1043,6 +1074,7 @@ export class LyraSelect<
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncExternalDescription();
+    if (this.hasUpdated && this.multiple) this.adornmentObserver.resume();
     if (this.optionRefreshDeferred) {
       this.optionRefreshDeferred = false;
       this.flushOptionRefresh();
@@ -1060,6 +1092,7 @@ export class LyraSelect<
     // -- capture that distinction here, while it's still reliable, for
     // `updated()`'s `open`-handling below to consult.
     this._isFirstUpdate = !this.hasUpdated;
+    this.normalizeClosedSets(changed);
     // Re-apply initial values once `multiple` has settled. Occurrence-based selectedOptions
     // requests wait for the first collected slot catalog, after its reset defaults are captured.
     if (
@@ -1095,6 +1128,25 @@ export class LyraSelect<
       const navigable = this.navigableOptions();
       this.setActiveIndex(this.open ? navigable.findIndex((option) => this.selectedIndex.members.has(option)) : -1, navigable);
     }
+  }
+
+  /** Lit's converters cover attributes and reflection only; a direct property write is clamped
+   *  here, before render, reflection or `place()` can read an unsupported value. */
+  private normalizeClosedSets(changed: PropertyValues): void {
+    if (changed.has('size')) this.size = SELECT_SIZE.normalizeReflected(this, 'size', this.size);
+    if (changed.has('appearance')) {
+      this.appearance = SELECT_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
+    }
+    if (changed.has('placement')) {
+      this.placement = SELECT_PLACEMENT.normalizeReflected(this, 'placement', this.placement);
+    }
+    if (changed.has('labelDisplay')) {
+      this.labelDisplay = SELECT_LABEL_DISPLAY.normalizeReflected(this, 'label-display', this.labelDisplay);
+    }
+    if (changed.has('labelPlacement')) {
+      this.labelPlacement = SELECT_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', this.labelPlacement);
+    }
+    if (changed.has('sync')) this.sync = SELECT_SYNC.normalizeReflected(this, 'sync', this.sync);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -1209,9 +1261,13 @@ export class LyraSelect<
     // Leaving `multiple` collapses the selection to its first entry, so the single-mode
     // string value and the submitted entry can never disagree with what the trigger shows.
     if (!this._multiple && this._selected.length > 1) {
+      // Keep the first VISIBLE selection. Before the catalog is observed a committed `''` may still
+      // be an option that has not mounted yet, so the raw first entry is kept then.
+      const first = this.optionsObserved ? this.selectionEntries()[0] : undefined;
+      const index = first?.index ?? 0;
       this.setSelection(
-        this._selected.slice(0, 1),
-        this._selectedOptions.slice(0, 1)
+        this._selected.slice(index, index + 1),
+        [this.selectedSlots[index]]
       );
     } else {
       this.syncFormValue();
@@ -1264,8 +1320,29 @@ export class LyraSelect<
     this.requestUpdate('required', old);
   }
 
+  /** Whether a committed `''` is a real selection: only while some option declares `value=""`.
+   *  Otherwise it is the "nothing selected" placeholder and stays out of every public reading. */
+  private emptyValueSelectable(): boolean {
+    return this.resolvedLabelFor('', 0) !== undefined;
+  }
+
+  /** The visible committed values paired with their raw `_selected` slot. Every path that reads,
+   *  indexes, removes or reports the selection goes through this one projection, so a hidden `''`
+   *  entry can never shift a chip onto the wrong slot, misalign `selectedData`, or leak into an
+   *  event detail. */
+  private selectionEntries(
+    values: readonly string[] = this._selected
+  ): Array<{ value: string; index: number }> {
+    const keepEmpty = !values.includes('') || this.emptyValueSelectable();
+    const entries: Array<{ value: string; index: number }> = [];
+    values.forEach((value, index) => {
+      if (keepEmpty || value !== '') entries.push({ value, index });
+    });
+    return entries;
+  }
+
   private get effectiveSelected(): readonly string[] {
-    if (!this._selected.includes('') || this.resolvedLabelFor('', 0) !== undefined) {
+    if (!this._selected.includes('') || this.emptyValueSelectable()) {
       return this._selected;
     }
     return this._selected.filter((value) => value !== '');
@@ -1376,9 +1453,8 @@ export class LyraSelect<
    * `selectedRows`.
    * @default [] */
   get selectedData(): readonly unknown[] {
-    return this.resolveOccurrenceSlots(this._selected, this._selectedOptions).map(
-      (option) => option?.data
-    );
+    const slots = this.resolveOccurrenceSlots(this._selected, this._selectedOptions);
+    return this.selectionEntries().map(({ index }) => slots[index]?.data);
   }
 
   /**
@@ -1623,7 +1699,9 @@ export class LyraSelect<
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
       this.updateValidity();
-      this.markInteracted();
+      // A control barred from validation (own or fieldset-cascaded `disabled`) reports nothing, so
+      // nothing was revealed to the user: re-enabling it later must not open in `user-invalid`.
+      if (!this.barredFromValidation) this.markInteracted();
     });
   }
 
@@ -1652,6 +1730,7 @@ export class LyraSelect<
   }
 
   override disconnectedCallback(): void {
+    this.adornmentObserver.disconnect();
     this.selectedWrites.clear();
     markVetoGuardWrite(this.selectionWriteGuard);
     this.listboxHidden = true;
@@ -1912,8 +1991,34 @@ export class LyraSelect<
     if (this.loading) return this.localize('loading');
     // Unmatched only, so the hook can never override a real option's own label. `getTag` cannot
     // serve this case -- it is handed a matched option, which by definition does not exist here.
-    const override = this.optionsObserved ? this.getUnknownLabel?.(value) : undefined;
+    const override = this.optionsObserved ? this.unknownLabelOverride(value) : undefined;
     return override !== undefined && override.trim().length > 0 ? override : value;
+  }
+
+  /** The consumer's `getUnknownLabel()` answer, or `undefined` when it is not a function, throws or
+   *  returns anything but a string -- a broken hook falls back to the raw value instead of taking
+   *  the whole render down with it. */
+  private unknownLabelOverride(value: string): string | undefined {
+    const hook: unknown = this.getUnknownLabel;
+    if (typeof hook !== 'function') return undefined;
+    try {
+      const label: unknown = hook.call(this, value);
+      return typeof label === 'string' ? label : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The consumer's `getTag()` chip, or `NO_CUSTOM_TAG` when it is not a function or throws, so the
+   *  built-in chip (with its remove button) renders instead of an empty or crashed tag row. */
+  private customTag(option: LyraOption, position: number): unknown {
+    const renderer: unknown = this.getTag;
+    if (typeof renderer !== 'function') return NO_CUSTOM_TAG;
+    try {
+      return renderer.call(this, option, position);
+    } catch {
+      return NO_CUSTOM_TAG;
+    }
   }
 
   /** Whether a committed value matches no currently-slotted `<lr-option>` -- a stale value from
@@ -1948,13 +2053,24 @@ export class LyraSelect<
   private get onlyOption(): LyraOption | undefined {
     if (!this.autoCommitSingleOption) return undefined;
     // Authored options only: a synthetic unmatched-value row is not a choice the author offered,
-    // so it must never turn a one-option select into a two-option one (or vice versa).
-    const navigable = this.navigableOptions(this.options);
-    return navigable.length === 1 ? navigable[0] : undefined;
+    // so it must never turn a one-option select into a two-option one (or vice versa). Stops at
+    // the second available option, so a large catalog costs at most a scan to that point.
+    let only: LyraOption | undefined;
+    for (const option of this.options) {
+      if (!isCatalogOptionAvailable(option, this)) continue;
+      if (only) return undefined;
+      only = option;
+    }
+    return only;
   }
 
+  /** The available rows, read live on every call. Availability is not memoized: an option's own
+   *  `disabled`/`hidden`/`inert`/`aria-*` state, or a wrapper's, can change in the same task as the
+   *  key press that reads it, long before any option-change notification arrives, so a cached
+   *  answer would let the cursor land on (and Enter try to commit) a row that is no longer
+   *  available. Bounded by the rendered row window (see `maxRender`). */
   private navigableOptions(options: readonly LyraOption[] = this.listboxOptions): LyraOption[] {
-    return this.memo.get('navigable', [options], () => options.filter((option) => isCatalogOptionAvailable(option, this)));
+    return options.filter((option) => isCatalogOptionAvailable(option, this));
   }
 
   /**
@@ -2233,6 +2349,7 @@ export class LyraSelect<
     super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // updated() layered under this class must still run.
     this.syncExternalDescription();
+    if (changed.has('multiple')) this.observeAdornments();
     const suppressOpenLifecycle =
       changed.has('open') &&
       this.suppressedOpenLifecycleGeneration === this.openStateGeneration;
@@ -2290,6 +2407,33 @@ export class LyraSelect<
     if (changed.has('open')) {
       this.pendingOpenTransitionStart = undefined;
       this.suppressedOpenLifecycleGeneration = undefined;
+    }
+  }
+
+  private observeAdornments(): void {
+    if (!this.multiple) {
+      this.adornmentObserver.clear();
+      return;
+    }
+    for (const name of ['start', 'end']) {
+      const node = this.renderRoot.querySelector(`[part="${name}"]`);
+      // The initial observation delivers once, which performs the first measurement.
+      if (node) this.adornmentObserver.observe(node);
+    }
+  }
+
+  /** Writes each adornment's inline size (plus the trigger gap) as a private inset the chip-row
+   *  rules read. CSSOM custom properties, never a style attribute. */
+  private measureAdornmentInsets(): void {
+    const control = this.renderRoot.querySelector<HTMLElement>('.control');
+    if (!control) return;
+    for (const name of ['start', 'end']) {
+      const node = this.renderRoot.querySelector<HTMLElement>(`[part="${name}"]`);
+      const size = node && !node.hidden ? node.getBoundingClientRect().width : 0;
+      control.style.setProperty(
+        `--_lr-select-${name}-inset`,
+        size > 0 ? `calc(${size}px + var(--lr-select-gap, var(--_lr-select-gap)))` : '0px',
+      );
     }
   }
 
@@ -2352,7 +2496,11 @@ export class LyraSelect<
     const open = this.open;
     const slots = this.resolveOccurrenceSlots(values, preferred);
     const data = slots.map((option) => option?.data);
-    const value = multiple ? [...values] : values[0] ?? '';
+    // The proposal is described exactly as `value`/`selectedData` will read once committed: a
+    // hidden `''` entry no option claims never appears in it.
+    const visible = this.selectionEntries(values);
+    const value = multiple ? visible.map((entry) => entry.value) : visible[0]?.value ?? '';
+    const requestData = visible.map((entry) => data[entry.index]);
     const previousValue = this.value;
     // Match the un-narrowed event projection used by emitValueEvents; Multiple is unresolved here.
     const self = this as unknown as LyraSelect<boolean>;
@@ -2360,7 +2508,7 @@ export class LyraSelect<
     this.selectionRequestDispatching = true;
     try {
       requestThenCommit({
-        requestDetail: { value, previousValue, data },
+        requestDetail: { value, previousValue, data: requestData },
         guard: this.selectionWriteGuard,
         emitRequest: (detail, init: { cancelable: true }) => self.emit('lr-change-request', detail, init),
         commit: () => {
@@ -2437,7 +2585,8 @@ export class LyraSelect<
 
   /** A canceled clear leaves the selection, form state, and clear notification untouched. */
   private clear(button?: HTMLElement): void {
-    if (isLiveDisabled(this) || this._selected.length === 0) return;
+    // Nothing visible to clear: a hidden `''` entry alone is not a selection worth announcing.
+    if (isLiveDisabled(this) || this.effectiveSelected.length === 0) return;
     this.requestSelection([], [], () => {
       this.emitValueEvents();
       this.emit('lr-clear');
@@ -2445,7 +2594,9 @@ export class LyraSelect<
     });
   }
 
-  private removeTag(value: string, index: number, event: Event): void {
+  /** `index` is the raw `_selected` slot the chip renders; `position` is the chip's own place among
+   *  the rendered remove buttons, which focus returns to after the removal. */
+  private removeTag(value: string, index: number, position: number, event: Event): void {
     event.stopPropagation();
     if (this._selected[index] !== value) return;
     const retainsFocus = captureFocusContinuity(this);
@@ -2458,7 +2609,7 @@ export class LyraSelect<
         ),
       ];
       (
-        buttons[Math.min(index, buttons.length - 1)] ?? this.triggerElement
+        buttons[Math.min(position, buttons.length - 1)] ?? this.triggerElement
       )?.focus();
     });
   }
@@ -2510,18 +2661,21 @@ export class LyraSelect<
       ? navigable[this.activeIndex]
       : this._selectedOptions[this._selectedOptions.length - 1];
     const currentIndex = navigable.indexOf(currentOption as LyraOption);
-    const labels = this.memo.get('typeAheadLabels', [navigable, this.effectiveLocale], () => {
-      const locale = this.effectiveLocale;
-      return new Map(navigable.map(option => [option, foldSearchText(option.label, locale)]));
-    });
-    const prefix = foldSearchText(this.typeBuffer.text, this.effectiveLocale);
-    let match: number | null = null;
-    for (let step = 1; step <= navigable.length; step++) {
-      const index = (currentIndex + step + navigable.length) % navigable.length;
-      const option = navigable[index]!;
-      if ((this.open || !this.multiple || !this.selectedIndex.members.has(option)) &&
-          labels.get(option)?.startsWith(prefix)) { match = index; break; }
-    }
+    // The shared buffer owns the search order: a single key cycles from just after the current
+    // option, while a narrowing multi-key prefix starts AT it, so "b" then "a" keeps "Banana"
+    // instead of skipping to "Bandana". Closed multiple mode only considers unselected occurrences.
+    // Labels are read once per catalog generation and locale (availability is still checked live),
+    // so repeated keys in a large catalog never re-read every option's label.
+    const labels = this.memo.get('typeAheadLabels', [this.listboxOptions, this.effectiveLocale], () =>
+      new Map(this.listboxOptions.map((option) => [option, option.label])));
+    const match = this.typeBuffer.match(
+      navigable,
+      currentIndex,
+      (option) => labels.get(option) ?? option.label,
+      this.effectiveLocale,
+      (option) => this.open || !this.multiple || !this.selectedIndex.members.has(option),
+      this.typeAheadMemo,
+    );
     if (match === null) return;
     const candidate = navigable[match]!;
     if (this.open) this.setActiveIndex(match, navigable);
@@ -2529,7 +2683,8 @@ export class LyraSelect<
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
+    // `:disabled` (an ancestor fieldset) leads the re-rendered `disabled` trigger.
+    if (e.defaultPrevented || shouldIgnoreNavigationKey(e) || isLiveDisabled(this)) return;
     const navigable = this.navigableOptions();
     const move = (): number | null => resolveListMove(e, {
       count: navigable.length,
@@ -2599,9 +2754,11 @@ export class LyraSelect<
       case 'Delete':
         // The trigger keeps the native select-style Backspace/Delete shortcut even though the
         // sibling tag row now also provides independently-focusable remove buttons.
-        if (this.multiple && this._selected.length > 0) {
+        if (this.multiple && this.effectiveSelected.length > 0) {
           e.preventDefault();
-          this.removeValueAt(this._selected.length - 1);
+          // The last VISIBLE selection, never a hidden `''` entry behind it.
+          const last = this.selectionEntries().at(-1);
+          if (last) this.removeValueAt(last.index);
         }
         break;
       default:
@@ -2635,12 +2792,13 @@ export class LyraSelect<
 
   private renderRows(
     options: readonly LyraOption[],
-    activeId: string
+    activeId: string,
+    navigable: readonly LyraOption[]
   ): TemplateResult[] {
     const out: TemplateResult[] = [];
     const chosen = new Set(this._selectedOptions);
-    // The same memoized availability keyboard navigation uses, instead of an ancestor walk per row.
-    const available = new Set(this.navigableOptions(options));
+    // The same availability pass keyboard navigation used for this render.
+    const available = new Set(navigable);
     let currentGroup: string | undefined;
     let groupRows: TemplateResult[] = [];
     let groupIndex = 0;
@@ -2710,10 +2868,13 @@ export class LyraSelect<
   /** One selected value's chip. `getTag` replaces the whole built-in chip so a consumer owns the
    * markup (and re-declares parts/removal behavior if desired); a returned string renders as text,
    * never as markup. Built-in remove buttons are siblings of the trigger, never nested inside it. */
-  private renderTag(value: string, index: number): unknown {
+  private renderTag(value: string, index: number, position: number): unknown {
     const slot = this.selectedSlots[index];
     const option = (slot?.value === value ? slot : undefined) ?? this.optionIndex.values.get(value);
-    if (this.getTag && option) return this.getTag(option, index);
+    if (option) {
+      const custom = this.customTag(option, position);
+      if (custom !== NO_CUSTOM_TAG) return custom;
+    }
     const label = this.labelFor(value, index);
     const unknown = this.isUnknownValue(value, index);
     return html`<span part="tag tag__base" title=${option?.title || nothing} ?data-unknown-value=${unknown}>
@@ -2728,7 +2889,7 @@ export class LyraSelect<
         type="button"
         ?disabled=${this.effectiveDisabled}
         aria-label=${this.localize('removeWithContext', undefined, { label })}
-        @click=${(event: Event) => this.removeTag(value, index, event)}
+        @click=${(event: Event) => this.removeTag(value, index, position, event)}
       >
         ${closeIcon()}
       </button>
@@ -2737,7 +2898,7 @@ export class LyraSelect<
 
   override render(): TemplateResult {
     const options = this.listboxOptions;
-    const navigable = this.open || this.activeIndex >= 0
+    const navigable = this.open || this.activeIndex >= 0 || this.listboxRendered
       ? this.navigableOptions(options)
       : [];
     const active =
@@ -2762,11 +2923,14 @@ export class LyraSelect<
     const singleValueUnknown =
       hasValue && !this.multiple && this.isUnknownValue(selected[0]!);
     // `0` removes the cap entirely, matching the upstream contract this mirrors.
-    const shownValues =
+    // Chips carry their raw `_selected` slot (removal and occurrence lookup) and their visible
+    // position (`getTag`'s index, aligned with `value`) separately.
+    const entries = this.multiple && hasValue ? this.selectionEntries() : [];
+    const shownEntries =
       this.maxOptionsVisible > 0
-        ? selected.slice(0, this.maxOptionsVisible)
-        : selected;
-    const overflow = selected.length - shownValues.length;
+        ? entries.slice(0, this.maxOptionsVisible)
+        : entries;
+    const overflow = entries.length - shownEntries.length;
     const showClear = (this.withClear || this.clearable) && hasValue;
     const supporting = formControlSupportingState({
       presence: this.slotPresence, idPrefix: 'select', hint: this.hint,
@@ -2883,8 +3047,8 @@ export class LyraSelect<
           </button>
           ${this.multiple && hasValue
             ? html`<span part="tags"
-                >${shownValues.map((value, index) =>
-                  this.renderTag(value, index)
+                >${shownEntries.map(({ value, index }, position) =>
+                  this.renderTag(value, index, position)
                 )}${overflow > 0
                   ? html`<span
                       part="tag tag-overflow tag__base"
@@ -2928,7 +3092,7 @@ export class LyraSelect<
           @click=${this.onListboxClick}
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
-          ${this.listboxRendered ? html`${this.renderRows(options, activeId)}${this.optionWindow.overflow > 0
+          ${this.listboxRendered ? html`${this.renderRows(options, activeId, navigable)}${this.optionWindow.overflow > 0
             ? html`<div part="option-overflow">${this.localize('selectSelectedOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(this.optionWindow.overflow) })}</div>` : nothing}` : nothing}
         </div>
         ${renderFormControlHintError({

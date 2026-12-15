@@ -35,15 +35,21 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import {
-  declaredDefaultConverter,
   literalSetConverter,
   omittedEmptyStringConverter,
 } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import {
   isAccessibilitySubtreeExcluded,
   isAriaTrue,
 } from '../../../internal/accessibility-visibility.js';
-import { composedParentElement } from '../../../internal/active-element.js';
+import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/overlay-stack.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { AdjacentRunScheduler, measureAdjacentRuns, type AdjacentRunPosition } from '../../../internal/adjacent-runs.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
@@ -89,6 +95,11 @@ const RADIO_GROUP_ORIENTATION = literalSetConverter<RadioGroupOrientation>(
   ['horizontal', 'vertical'],
   'vertical',
 );
+// Closed sets: an unsupported attribute or property write resolves to the declared default, so the
+// reflected attribute, the projected option size and the label chrome never carry it.
+const RADIO_GROUP_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const RADIO_GROUP_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['visible', 'hidden'], 'visible');
+const RADIO_GROUP_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
 
 /**
  * `<lr-radio-group>` — a labeled, keyboard-navigable group of radios.
@@ -230,6 +241,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
       converter: RADIO_GROUP_ORIENTATION,
     },
     form: { noAccessor: true },
+    shoelaceDefaultValue: { attribute: 'default-value', noAccessor: true },
   };
   /**
    * Size of the group's own chrome, on the library's shared ladder. Accepts both spellings of every
@@ -238,28 +250,46 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    * its options off the same `--lr-form-control-*` values the controls themselves use, and
    * projects the effective tier to owned options without rewriting their authored `size` state.
    */
-  @property({ reflect: true,
-    converter: declaredDefaultConverter<LyraSize>('m'),
-  }) size: LyraSize = 'm';
-  /** Option layout and `aria-orientation`. Arrow keys move in either axis; Left/Right are mirrored under RTL. */
+  @property({ reflect: true, converter: RADIO_GROUP_SIZE }) size: LyraSize = 'm';
+  /** Option layout and `aria-orientation`. Arrow keys move in either axis; Left/Right are mirrored
+   *  under RTL. An unsupported value resolves to `vertical`. */
   orientation: RadioGroupOrientation = 'vertical';
   @property() label = '';
-  /** Visually hide the group label while preserving its accessible name. */
-  @property({ attribute: 'label-display', reflect: true, useDefault: true }) labelDisplay: LyraLabelDisplay = 'visible';
+  /** Visually hide the group label while preserving its accessible name. An unsupported value
+   *  resolves to `visible`. */
+  @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_DISPLAY })
+  labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
    * association is unchanged. Reflected so `[label-placement]` selectors match.
-   * With `start` the toolbar moves below the options.
+   * With `start` the toolbar moves below the options. An unsupported value resolves to `top`.
    * @attr label-placement
    */
-  @property({ attribute: 'label-placement', reflect: true, useDefault: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_PLACEMENT })
+  labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
   @property({ attribute: 'help-text' }) helpText = '';
-  /** Shoelace's separate spelling for the reset default. */
-  @property({ attribute: 'default-value' }) private shoelaceDefaultValue = '';
+  private _shoelaceDefaultValue = '';
+  /** Shoelace's separate spelling for the reset default. Applied synchronously, like `value`, so
+   *  `value`, `defaultValue` and `FormData` read it as soon as the element upgrades. */
+  private get shoelaceDefaultValue(): string { return this._shoelaceDefaultValue; }
+  private set shoelaceDefaultValue(next: string | null) {
+    const old = this._shoelaceDefaultValue;
+    this._shoelaceDefaultValue = next ?? '';
+    this.applyShoelaceDefaultValue();
+    this.requestUpdate('shoelaceDefaultValue', old);
+  }
+  /** Mirrors the alias into `defaultValue` while the attribute is present, and once on removal. */
+  private applyShoelaceDefaultValue(): void {
+    const present = this.hasAttribute('default-value');
+    if (present || this.hadShoelaceDefaultValue) {
+      this.hadShoelaceDefaultValue = present;
+      this.defaultValue = this.shoelaceDefaultValue;
+    }
+  }
   /** SSR slot-presence hints used before light-DOM assignment can be inspected. */
   @property({ type: Boolean, attribute: 'with-label' }) withLabel = false;
   @property({ type: Boolean, attribute: 'with-hint' }) withHint = false;
@@ -281,6 +311,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   private _name = '';
   private _value: string | null = null;
   private _defaultValue = '';
+  private _hasDefaultValue = false;
   private _valueDirty = false;
   private reflectingDefaultValue = false;
   private _required = false;
@@ -293,6 +324,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   // the group before its options' own values still lands on the intended radio.
   private pendingSelection?: string | null;
   private hadShoelaceDefaultValue = false;
+  private trackedFocus?: { readonly radio: LyraRadio; readonly snapshot: ComposedFocusRepairSnapshot };
 
   /** Submitted form-data key. Lyra defaults to empty, unlike `<sl-radio-group>`'s `"option"`;
    *  the migration codemod inserts `name="option"`, while a manual tag rename must set it
@@ -307,30 +339,37 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.requestUpdate('name', old);
   }
 
-  /** Value of the selected radio; empty when none is selected. Setting it selects the matching radio and unselects the others. */
+  /** Value of the selected radio; empty when none is selected. Setting it selects the matching radio
+   *  and unselects the others. `null` (or `undefined`) clears the selection; `''` is a value like any
+   *  other and selects a `<lr-radio value="">`, now or once one arrives. */
   get value(): string { return this._value ?? ''; }
   set value(next: string | null) {
     // Unconditional, including the value already held: the guard records that a write happened.
     markVetoGuardWrite(this.selectGuard);
     this._valueDirty = true;
-    this.selectValue(next ?? '');
+    this.selectValue(next ?? null);
   }
 
-  /** Reflected current reset default; changing it never overwrites a dirty live selection. */
+  /** Reflected current reset default; changing it never overwrites a dirty live selection. An
+   *  authored `value=""` attribute is an empty-string default that selects (and on `form.reset()`
+   *  restores) a `<lr-radio value="">`; an absent attribute, or a property write of `''` without
+   *  one, means no default. */
   get defaultValue(): string { return this._defaultValue; }
   set defaultValue(next: string) {
     if (this.reflectingDefaultValue) return;
     const old = this._defaultValue;
     this._defaultValue = next ?? '';
+    // An empty string is a default only while the authored attribute itself says so.
+    this._hasDefaultValue = this._defaultValue !== '' || (next === '' && this.getAttribute('value') === '');
     this.reflectingDefaultValue = true;
     try {
-      if (this._defaultValue) this.setAttribute('value', this._defaultValue);
+      if (this._hasDefaultValue) this.setAttribute('value', this._defaultValue);
       else this.removeAttribute('value');
     } finally {
       this.reflectingDefaultValue = false;
     }
     if (!this._valueDirty) {
-      this.selectValue(this._defaultValue);
+      this.selectValue(this._hasDefaultValue ? this._defaultValue : null);
       this._valueDirty = false;
     }
     this.requestUpdate('defaultValue', old);
@@ -447,7 +486,10 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   private armMembershipObserver(): void {
     if (this.membershipObserver?.active || !this.isConnected || !this.ownerDocument.defaultView?.MutationObserver) return;
-    const observer = new OwnedMutationObserver(this, () => this.scheduleMembershipSync());
+    const observer = new OwnedMutationObserver(this, (records) => {
+      // An empty batch carries no evidence either way, so it reconciles like any membership change.
+      if (!records.length || records.some((record) => this.affectsMembership(record))) this.scheduleMembershipSync();
+    });
     this.membershipObserver = observer;
     observer.observe(this, {
       attributes: true,
@@ -470,6 +512,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     });
   }
   override disconnectedCallback(): void {
+    this.trackedFocus = undefined;
     this.resetMembershipObserver();
     this.runs.dispose();
     this.releaseRadios(this.managedRadios);
@@ -491,19 +534,30 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   private resetMembershipObserver(): void {
     this.membershipObserverGeneration += 1;
+    // A sync queued for the retired generation is skipped; let the new one queue its own.
+    this.membershipSyncQueued = false;
     this.membershipObserver?.disconnect();
     this.membershipObserver = undefined;
   }
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (
-      changed.has('shoelaceDefaultValue') &&
-      (this.hasAttribute('default-value') || this.hadShoelaceDefaultValue)
-    ) {
-      this.defaultValue = this.shoelaceDefaultValue;
-      this.hadShoelaceDefaultValue = this.hasAttribute('default-value');
+    this.normalizeClosedSets(changed);
+  }
+  /** Lit's converters cover attributes and reflection only; a direct property write is clamped
+   *  here, before render or reflection reads it. */
+  private normalizeClosedSets(changed: PropertyValues): void {
+    if (changed.has('orientation')) {
+      this.orientation = RADIO_GROUP_ORIENTATION.normalizeReflected(this, 'orientation', this.orientation);
+    }
+    if (changed.has('size')) this.size = RADIO_GROUP_SIZE.normalizeReflected(this, 'size', this.size);
+    if (changed.has('labelDisplay')) {
+      this.labelDisplay = RADIO_GROUP_LABEL_DISPLAY.normalizeReflected(this, 'label-display', this.labelDisplay);
+    }
+    if (changed.has('labelPlacement')) {
+      this.labelPlacement = RADIO_GROUP_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', this.labelPlacement);
     }
   }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('size') || changed.has('orientation')) this.syncRadios();
@@ -557,21 +611,19 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     return true;
   }
 
-  // This group deliberately has no pre-commit veto point equivalent to
-  // `<lr-checkbox-group>`'s `lr-checkbox-group-toggle-request`. `<lr-checkbox-group>` needs one
-  // because unchecking a box can empty the whole selection, and a host may want "at least one
-  // stays checked". A radio group has no equivalent user path: a click only ever transfers the
-  // checked radio to a new one -- `<lr-radio>`'s own `select()` (radio.class.ts) only ever sets
-  // `checked = true` on the clicked radio, never `false` on the previously-checked one; that clear
-  // happens here in `selectValue()`'s sync loop as a side effect of a NEW selection existing, not
-  // as a state a user can reach on its own. A required-but-empty group is already reachable only
-  // before first interaction, which `lr-invalid`'s existing veto already covers.
+  // User selections are proposed through the cancelable `lr-change-request` before anything
+  // commits (see `selectRadio()`); there is no separate "deselect" request because no user path
+  // empties a radio group: `<lr-radio>`'s own `select()` only ever checks the activated radio, and
+  // clearing the previously checked one happens here, as a side effect of a NEW selection. A
+  // required-but-empty group is reachable only before first interaction, which `lr-invalid`'s veto
+  // already covers.
   private selectValue(desired: string | null): void {
     const radios = this.radios();
     if (radios.length === 0) {
       const old = this._value;
       this.selectedRadio = undefined;
-      this._value = desired || null;
+      // `null` is "nothing selected"; `''` is a pending selection like any other string.
+      this._value = desired;
       this.pendingSelection = desired;
       this.syncFormState();
       this.updateValidity();
@@ -588,7 +640,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     } finally {
       this.syncingRadios = false;
     }
-    this.pendingSelection = match || !desired ? undefined : desired;
+    this.pendingSelection = match || desired === null ? undefined : desired;
     this.syncRadios(match);
   }
 
@@ -616,7 +668,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
           if (radio.checked !== (radio === checkedRadio)) radio.checked = radio === checkedRadio;
         }
         checked = checkedRadio ? [checkedRadio] : [];
-        if (checkedRadio || !this.pendingSelection) this.pendingSelection = undefined;
+        if (checkedRadio || this.pendingSelection === null) this.pendingSelection = undefined;
       } else {
         checkedRadio = preferred?.checked && current.has(preferred)
           ? preferred
@@ -629,10 +681,11 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         ? checkedRadio
         : enabled[0];
       for (const radio of radios) {
-        radio.setGroupSize(this.size);
+        radio.setGroupSize(RADIO_GROUP_SIZE.normalize(this.size));
         radio.setGroupRequired(this.required && !this.effectiveDisabled);
         radio.setGroupTabbable(radio === tabbableRadio);
       }
+      this.repairFocus(radios, tabbableRadio, availability);
       const oldValue = this._value;
       this.selectedRadio = checkedRadio;
       this._value = checkedRadio?.value ?? null;
@@ -678,16 +731,20 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   /** @internal */
   selectRadio(radio: LyraRadio): boolean {
     if (this.effectiveDisabled || !this.ownsRadio(radio) || !this.isRadioAvailable(radio)) return false;
-    const detail = Object.freeze({ value: radio.value, option: radio, radio });
+    const requestedValue = radio.value;
+    const detail = Object.freeze({ value: requestedValue, option: radio, radio });
     if (!radio.checked) {
       const previousValue = this.value;
       requestThenCommit({
-        requestDetail: { value: radio.value, previousValue, option: radio, radio },
+        requestDetail: { value: requestedValue, previousValue, option: radio, radio },
         emitRequest: (request, init: { cancelable: true }) =>
           this.emit('lr-change-request', request, init),
         guard: this.selectGuard,
         commit: () => {
-          if (this.effectiveDisabled || !this.ownsRadio(radio) || !this.isRadioAvailable(radio) || radio.checked) return;
+          // A listener that changed the radio's value during the request changed the proposal
+          // itself: what was approved is no longer what would commit, so nothing commits.
+          if (this.effectiveDisabled || !this.ownsRadio(radio) || !this.isRadioAvailable(radio) || radio.checked ||
+              radio.value !== requestedValue) return;
           this._valueDirty = true;
           this.hasInteracted = true;
           this.pendingSelection = undefined;
@@ -712,7 +769,28 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.emit('lr-activate', detail);
     return true;
   }
+  /** Remembers which owned radio holds focus, so `syncRadios()` can hand focus to the new tab stop
+   *  when that radio is removed, disabled, hidden or inerted instead of letting it fall to the body. */
+  private onFocusIn = (event: FocusEvent): void => {
+    const radio = event.target as Partial<Node> | null;
+    if (radio?.nodeType !== 1 || !this.ownsRadio(radio as Element)) return;
+    const snapshot = captureComposedFocusRepair(radio as LyraRadio, radio as LyraRadio);
+    this.trackedFocus = snapshot ? { radio: radio as LyraRadio, snapshot } : undefined;
+  };
+
+  /** Hands focus lost with the tracked radio to the current tab stop. A move to any other target is
+   *  the user's own and is never undone. */
+  private repairFocus(radios: readonly LyraRadio[], stop: LyraRadio | undefined, availability: Map<Element, boolean>): void {
+    const tracked = this.trackedFocus;
+    if (!tracked) return;
+    if (radios.includes(tracked.radio) && this.isRadioAvailable(tracked.radio, availability)) return;
+    this.trackedFocus = undefined;
+    const target = stop?.[VALIDITY_ANCHOR]();
+    if (target) applyComposedFocusRepair(tracked.snapshot, [target]);
+  }
+
   private onFocusOut = (event: FocusEvent): void => {
+    this.releaseTrackedFocus();
     // `:disabled` leads `effectiveDisabled` while a fieldset's forced blur is being delivered.
     const radio = event.target as Element;
     if (!this.ownsRadio(radio) || this.hasInteracted || isLiveDisabled(this) || radio.matches(':disabled')) return;
@@ -720,6 +798,21 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.reflectValidityStates();
     this.requestUpdate();
   };
+  /** Keeps the tracked radio only while focus was lost to the document together with it (removed
+   *  or made unavailable); focus that moved anywhere else is no longer this group's to repair. */
+  private releaseTrackedFocus(): void {
+    const tracked = this.trackedFocus;
+    if (!tracked) return;
+    queueMicrotask(() => {
+      if (this.trackedFocus !== tracked) return;
+      const active = deepActiveElementIn(this.ownerDocument);
+      if (active !== null && composedContains(tracked.radio, active)) return;
+      const lost = active === null || active === this.ownerDocument.body || active === this.ownerDocument.documentElement;
+      const vanished = !tracked.radio.isConnected || !this.isRadioAvailable(tracked.radio);
+      if (!lost || !vanished) this.trackedFocus = undefined;
+    });
+  }
+
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -755,12 +848,32 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.scheduleMembershipSync();
   };
 
+  /** Whether one observed mutation can change which radios this group owns or their availability.
+   *  Content inside a named slot (`label`, `toolbar`, `hint`, `error`, ...) never holds an owned
+   *  radio, so its styling and structure churn is ignored; only the `slot` attribute of a top-level
+   *  child itself (moving it into or out of the option slot) still counts. */
+  private affectsMembership(record: MutationRecord): boolean {
+    if (record.target === this) return true;
+    let topLevel: Node | null = record.target;
+    while (topLevel && topLevel.parentNode !== this) topLevel = topLevel.parentNode;
+    // The group itself (children added or removed) or a detached target: always reconcile.
+    if (!topLevel || topLevel.nodeType !== 1 || !(topLevel as Element).hasAttribute('slot')) return true;
+    return record.target === topLevel && record.attributeName === 'slot';
+  }
+
+  private membershipSyncQueued = false;
+
+  /** At most one queued membership sync per microtask, however many slot changes and observer
+   *  deliveries ask for one in the meantime. */
   private scheduleMembershipSync(): void {
+    if (this.membershipSyncQueued) return;
     const ownerDocument = this.ownerDocument;
     const generation = this.membershipObserverGeneration;
     const ownerWindow = ownerDocument?.defaultView;
     if (!ownerWindow) return;
+    this.membershipSyncQueued = true;
     ownerWindow.queueMicrotask(() => {
+      this.membershipSyncQueued = false;
       if (
         this.membershipObserverGeneration === generation &&
         this.isConnected &&
@@ -833,13 +946,21 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     });
   }
 
-  checkValidity(): boolean { return this.validityController.checkValidity(); }
+  /** Re-reads the owned radios first, so a same-task membership change (a checked radio removed
+   *  before the membership observer reports it) is already reflected in the answer. */
+  checkValidity(): boolean {
+    return this.validityController.checkValidity(() => this.syncRadios());
+  }
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
-    this.hasInteracted = true;
-    this.updateValidity();
-    this.requestUpdate();
-    return this.internals.reportValidity();
+    return this.validityController.reportValidity(() => {
+      this.syncRadios();
+      this.updateValidity();
+      // A group barred from validation (own or fieldset-cascaded `disabled`) reveals nothing, so
+      // re-enabling it later must not open in `user-invalid`.
+      if (!this.barredFromValidation) this.hasInteracted = true;
+      this.reflectValidityStates();
+      this.requestUpdate();
+    });
   }
   setCustomValidity(message: string = ''): void {
     this.validityController.setCustomValidity(message ?? '');
@@ -859,7 +980,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     } finally {
       this.syncingRadios = false;
     }
-    if (this.defaultValue) this.pendingSelection = this.defaultValue;
+    if (this._hasDefaultValue) this.pendingSelection = this._defaultValue;
     this.hasInteracted = false;
     this.syncRadios();
   }
@@ -894,8 +1015,9 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     // A direct JS property write bypasses the reflected-attribute converter, so re-normalize here
     // too -- an out-of-vocabulary orientation must never reach aria-orientation.
     const ariaOrientation = RADIO_GROUP_ORIENTATION.normalize(this.orientation);
-    return html`
-      <div part="base" role="radiogroup"
+    // Flush at both ends: the host is a block box, so template whitespace beside the base would
+    // render as blank lines under an inherited preserving `white-space`.
+    return html`<div part="base" role="radiogroup"
         aria-label=${accessibleLabel ?? nothing}
         aria-labelledby=${accessibleLabel === null && hasLabel ? this.labelId : nothing}
         aria-describedby=${describedBy ?? nothing}
@@ -905,8 +1027,9 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         aria-invalid=${supporting.hasError ||
           (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
         @keydown=${this.onKeyDown}
-        @focusout=${this.onFocusOut}>
-        <div part="form-control">
+        @focusin=${this.onFocusIn}
+        @focusout=${this.onFocusOut}
+        ><div part="form-control">
           <div part="label form-control-label" id=${this.labelId} ?hidden=${!hasLabel}>${this.label}<slot name="label"></slot></div>
           <div part="toolbar" data-form-control-row ?hidden=${!this.slotPresence.has('toolbar')}><slot name="toolbar"></slot></div>
           <div part="radios form-control-input button-group button-group__base">
@@ -916,9 +1039,8 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
           ...supporting, idPrefix: this.supportingId, hint: this.hint || this.helpText,
           errorText: this.errorText, helpTextSlot: true,
         })}
-        </div>
-      </div>
-    `;
+        </div
+      ></div>`;
   }
 }
 

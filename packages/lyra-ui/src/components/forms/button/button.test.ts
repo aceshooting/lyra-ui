@@ -1862,7 +1862,11 @@ it("makes a loading anchor busy and fully inoperable", async () => {
   expect(anchor.hasAttribute("href")).to.be.false;
   expect(anchor.getAttribute("aria-disabled")).to.equal("true");
   expect(anchor.getAttribute("aria-busy")).to.equal("true");
-  expect(anchor.tabIndex).to.equal(-1);
+  // No `tabindex`: an href-less anchor is then genuinely unfocusable (a `tabindex="-1"` would
+  // make it pointer- and script-focusable).
+  expect(anchor.hasAttribute("tabindex")).to.be.false;
+  anchor.focus();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
   el.click();
   expect(clicks).to.equal(0);
 });

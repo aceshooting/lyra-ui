@@ -112,8 +112,21 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
   @property({ attribute: 'error-text' }) errorText = '';
   /** Accessible name of the combined group. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  /** Prevent edits while preserving form submission. */
-  @property({ type: Boolean, reflect: true }) readonly = false;
+  private _readonly = false;
+  /** Prevent edits while preserving form submission. Bars constraint validation as soon as it is
+   *  written, so validity, `aria-invalid` and the error text never trail the attribute by a render.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean { return this._readonly; }
+  set readonly(next: boolean) {
+    const previous = this._readonly;
+    this._readonly = Boolean(next);
+    // The platform answers `willValidate` from the attribute, so reflect before revalidating.
+    this.toggleAttribute('readonly', this._readonly);
+    this.updateValidity();
+    this.syncValidityStates();
+    this.requestUpdate('readonly', previous, { reflect: false });
+  }
 
   private readonly slots = new SlotPresenceController(this);
   private readonly hostDescription = new HostDescriptionController(this,
@@ -165,9 +178,22 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     this.edited = false;
     this.dateDraft = undefined;
     this.beforeEdit = undefined;
-    this.syncEditors = true;
     super.value = this.displaySource;
+    // Write the editors now: a controlled write from an `lr-input` listener must already be what
+    // they hold when the same gesture's `lr-change` is combined, not only after the next render.
+    this.syncEditors = !this.syncEditorValues();
     this.requestUpdate();
+  }
+
+  /** Paints `displaySource` into both editors; `false` while they are not rendered yet. */
+  private syncEditorValues(): boolean {
+    const date = this.dateField;
+    const time = this.timeField;
+    if (!date || !time) return false;
+    const parts = readDateTime(this.displaySource, this.timeZone);
+    date.value = parts?.date ?? '';
+    time.value = parts?.time ?? '';
+    return true;
   }
 
   protected override commitFormValue(source: string): void {
@@ -180,7 +206,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     }).format(milliseconds);
   }
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     const set = (flags: ValidityStateFlags, message?: () => string) => this[SET_ANCHORED_VALIDITY](flags, message);
     if (isBarredFromValidation(this, this.internals)) return set({});
     const current = readDateTime(super.value, this.timeZone);
@@ -218,12 +244,7 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.syncEditors) {
-      this.syncEditors = false;
-      const parts = readDateTime(this.displaySource, this.timeZone);
-      if (this.dateField) this.dateField.value = parts?.date ?? '';
-      if (this.timeField) this.timeField.value = parts?.time ?? '';
-    }
+    if (this.syncEditors) this.syncEditors = !this.syncEditorValues();
   }
 
   private reconcileDateDraft(event: Event): void {
@@ -320,10 +341,10 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
         @focusout=${this.reconcileDateDraft} @blur=${this.reconcileDateDraft}>
         <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
-          .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}
+          .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('date')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${dateTag}>
         <${timeTag} part="time" .value=${parts?.time ?? ''} .step=${this.step}
-          .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
+          .locale=${this.renderMessageLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
           ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${timeTag}>
       </div>${renderFormControlHintError({ ...support, ...state })}
     </div>`;

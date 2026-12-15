@@ -30,7 +30,26 @@ export function parseDurationDraft(text: string, unit: LyraDurationInputUnit, fo
   const match = /^(\d+)(?::([0-5]\d)(?::([0-5]\d))?)?$/.exec(normalized);
   if (!match || (format === 'hh:mm:ss' && match[2] !== undefined && match[3] === undefined)) return null;
   const seconds = Number(match[1]) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
-  return Number.isSafeInteger(seconds) ? seconds / (unit === 'seconds' ? 1 : 60) : null;
+  if (!Number.isSafeInteger(seconds)) return null;
+  const value = seconds / (unit === 'seconds' ? 1 : 60);
+  // A minute amount near the safe-integer ceiling can round back to an unsafe second count.
+  return durationWholeSeconds(value, unit) === seconds ? value : null;
+}
+
+/**
+ * Whether `value` lies within floating-point error of an integer. The tolerance grows with the
+ * magnitude: a minute amount of a few hundred thousand hours already carries ~1e-7 s of error
+ * from the division by 60, which a fixed absolute tolerance would misread as a fraction.
+ */
+export function nearInteger(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value - Math.round(value)) <= 1e-8 + Math.abs(value) * Number.EPSILON * 8;
+}
+
+/** The whole, safe-integer seconds an amount in `unit` represents, or `null` for a fraction of a second. */
+export function durationWholeSeconds(value: number, unit: LyraDurationInputUnit): number | null {
+  const seconds = value * (unit === 'seconds' ? 1 : 60);
+  const whole = Math.round(seconds);
+  return Number.isSafeInteger(whole) && nearInteger(seconds) ? whole : null;
 }
 
 export function formatDurationDraft(value: number | null, unit: LyraDurationInputUnit, format: LyraDurationInputFormat, locale: string): string {

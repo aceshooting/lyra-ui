@@ -27,7 +27,9 @@ export function selectionWeekStart(date: Date, firstDay: number): Date {
   return clampDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() - offset), localDate(0), null);
 }
 
+/** Last day of the week containing `date`, measured from `date` itself so a week clamped at
+ * 0000-01-01 never spills into the following week. */
 export function selectionWeekEnd(date: Date, firstDay: number): Date {
-  const start = selectionWeekStart(date, firstDay);
-  return clampDate(localDate(start.getFullYear(), start.getMonth(), start.getDate() + 6), null, localDate(9999, 11, 31));
+  const offset = (date.getDay() - firstDay + 7) % 7;
+  return clampDate(localDate(date.getFullYear(), date.getMonth(), date.getDate() + 6 - offset), null, localDate(9999, 11, 31));
 }

@@ -2,6 +2,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { resolveValidityAnchor } from '../../../internal/anchored-validity.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import '../../lr-date-time-input.js';
 import '../../../translations/fr/forms.js';
 import '../../../translations/fr/shared.js';
@@ -412,4 +413,47 @@ it('honors a pre-render host focus call only while the date-time input can be op
   await el.updateComplete;
   expect(document.activeElement === outside).to.equal(true);
   expect(el.matches(':focus-within')).to.equal(false);
+});
+
+it('keeps a controlled lr-input write through the same gesture\'s lr-change', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="Meeting" value="2025-01-02T10:30"></lr-date-time-input>`);
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  await time.updateComplete;
+  el.addEventListener('lr-input', () => { el.value = '2025-01-02T10:45'; });
+  const hour = time.shadowRoot!.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  await focusByKeyboard(hour);
+  await sendKeys({ press: 'ArrowUp' });
+  await el.updateComplete;
+  expect(el.value).to.equal('2025-01-02T10:45');
+  expect(time.value).to.equal('10:45');
+});
+
+it('hands a registered message locale, not its Intl fallback, to both editors', async () => {
+  registerLyraLocale('x-dti-catalog', { ...LYRA_DEFAULT_STRINGS, date: 'Jour X' });
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input locale="x-dti-catalog"></lr-date-time-input>`);
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  const time = el.shadowRoot!.querySelector('lr-time-input')!;
+  expect(date.getAttribute('aria-label')).to.equal('Jour X');
+  expect(date.locale).to.equal('x-dti-catalog');
+  expect(time.locale).to.equal('x-dti-catalog');
+});
+
+it('revalidates as soon as readonly changes, before the next render', async () => {
+  const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`
+    <lr-date-time-input label="Meeting" required></lr-date-time-input>`);
+  el.reportValidity();
+  await el.updateComplete;
+  const group = el.shadowRoot!.querySelector('[role="group"]')!;
+  expect(group.getAttribute('aria-invalid')).to.equal('true');
+  el.readonly = true;
+  expect(el.checkValidity()).to.equal(true);
+  await el.updateComplete;
+  expect(group.getAttribute('aria-invalid')).to.equal('false');
+  el.readonly = false;
+  expect(el.checkValidity()).to.equal(false);
+  await el.updateComplete;
+  expect(group.getAttribute('aria-invalid')).to.equal('true');
+  expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent!.trim()).to.not.equal('');
 });

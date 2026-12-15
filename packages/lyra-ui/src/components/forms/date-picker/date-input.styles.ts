@@ -261,7 +261,10 @@ export const styles = css`
        closed popup from layout so its stale fixed-position box cannot enlarge an ancestor's
        scrollable overflow. */
     ${anchoredPopupReveal}
-    transition-duration: var(--_lr-motion-duration, var(--hide-duration, var(--lr-transition-fast)));
+    /* A duration token, not the --lr-transition-fast shorthand, which is invalid here. */
+    transition-duration: var(--_lr-motion-duration, var(--hide-duration, var(--lr-duration-fast)));
+    /* A closing popup stays visible through its exit; it must not take presses meanwhile. */
+    pointer-events: none;
   }
   [part="popup"]:where([data-two-months], [data-side-presets]) {
     inline-size: max-content;
@@ -277,7 +280,8 @@ export const styles = css`
   }
   :host([open]) [part="popup"][data-positioned] {
     ${anchoredPopupOpen}
-    transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-transition-fast)));
+    transition-duration: var(--_lr-motion-duration, var(--show-duration, var(--lr-duration-fast)));
+    pointer-events: auto;
   }
   @media (prefers-reduced-motion: reduce) {
     [part="popup"] {

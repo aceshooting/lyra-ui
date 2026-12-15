@@ -148,16 +148,32 @@ const buttonChromeStyles = css`
   :host(:state(user-invalid)) [part~="button"] {
     border-color: var(--lr-radio-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
   }
+  /* :host(:disabled) covers the same task a fieldset disables the host, before the part token's
+     render lands. */
+  :host(:disabled) [part~="button"],
   [part~="button"]:where([part~="disabled"]) {
     ${disabledControl}
   }
   @media (forced-colors: active) {
-    [part~="button"][part~="checked"],
+    [part~="button"][part~="checked"]:where(:not([part~="disabled"])),
     [part~="button"][part~="checked"]:not([part~="disabled"]):is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;
       color: HighlightText;
+    }
+    /* Disabled segments, checked or not, read in the system's disabled colour, never Highlight. */
+    :host(:disabled) [part~="button"],
+    [part~="button"][part~="disabled"] {
+      border-color: GrayText;
+      color: GrayText;
+    }
+    :host(:disabled) [part~="button"][part~="checked"],
+    [part~="button"][part~="checked"][part~="disabled"] {
+      forced-color-adjust: none;
+      background: GrayText;
+      border-color: GrayText;
+      color: Canvas;
     }
   }
 `;

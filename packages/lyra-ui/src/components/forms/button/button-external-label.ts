@@ -7,6 +7,15 @@ import {
 } from '../../../internal/form-control-labels.js';
 import { isActionableElement } from '../../../internal/focus-navigation.js';
 
+
+/** The authored host name `<lr-button>` forwards: an explicitly empty value is the opt-out and is
+ *  kept, while a whitespace-only one counts as absent so slotted text or an external `<label>`
+ *  names the button. */
+export function authoredButtonLabel(label: string | null | undefined): string | null {
+  if (typeof label !== 'string') return null;
+  return label === '' || label.trim() !== '' ? label : null;
+}
+
 interface ButtonLabelHost extends HTMLElement, ReactiveControllerHost {
   readonly accessibleLabel: string | null;
   readonly effectiveDisabled: boolean;
@@ -50,7 +59,7 @@ class ButtonExternalLabelController implements ReactiveController {
       for (const label of this.labels) label.addEventListener('click', this.onLabelClick);
     }
     this.associationSubscription?.update(next);
-    if (this.host.accessibleLabel !== null) {
+    if (authoredButtonLabel(this.host.accessibleLabel) !== null) {
       // The host `aria-label` binding owns the attribute from here on. Forget the external name
       // without removing it: an author name equal to it is already the attribute's value, and
       // removing it would delete the author's name behind Lit's back.

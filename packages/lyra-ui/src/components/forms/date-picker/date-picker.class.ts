@@ -32,22 +32,27 @@ import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js'
 import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import {
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-  getOwnDataDescriptor,
-} from '../../../internal/data-descriptors.js';
 import { dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraTimeInput } from '../input/time-input.class.js';
 import type { LyraFrame, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { styles } from './date-picker.styles.js';
+import { isoWeekNumber } from '../../../internal/calendar-date.js';
+import {
+  canonicalDateRangePresets,
+  normalizeRangeTime,
+  projectPresetBounds,
+  type CanonicalDateRangePreset,
+  type LyraDateRangePreset,
+  type LyraDateRangePresetBounds,
+} from './date-range-presets.js';
 import {
   isSafeArray,
   copyNativeDate,
   projectDisabledDateKeys,
   parseDisabledWeekdays,
+  dateRangeValue,
   inclusiveDayCount,
 } from './date-picker-disabled-dates.js';
 export { projectDisabledDateKeys, parseDisabledWeekdays, inclusiveDayCount } from './date-picker-disabled-dates.js';
@@ -106,14 +111,9 @@ const MAX_VIEW_PERIOD_DAYS = 366 * 10;
 // update that touches only these keeps the per-period availability answers.
 const AVAILABILITY_NEUTRAL_KEYS: ReadonlySet<PropertyKey> = new Set(['rangePreview', 'focusedDate', 'viewDate']);
 
-/** ISO 8601 week number of the week containing `date`. */
-function isoWeekNumber(date: Date): number {
-  const utc = utcDate(date.getFullYear(), date.getMonth(), date.getDate());
-  const day = utc.getUTCDay() || 7;
-  utc.setUTCDate(utc.getUTCDate() + 4 - day);
-  const yearStart = utcDate(utc.getUTCFullYear(), 0, 1);
-  return Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-}
+// Cumulative day probes one search for the nearest selectable period may spend: a century of days.
+// Without it a predicate that rejects every day would scan millions of days in one update.
+const MAX_PERIOD_SEARCH_DAYS = 366 * 100;
 
 export type LyraDatePickerPageBy = 'months' | 'single';
 export type LyraDatePickerView = 'days' | 'months' | 'years' | 'decades';
@@ -176,7 +176,7 @@ const captionLayoutConverter: ComplexAttributeConverter<LyraDatePickerCaptionLay
   toAttribute: normalizeCaptionLayout,
 };
 
-/** Years listed on each side of the shown year when `min`/`max` leave the year select open. */
+/** Most years the year select lists on each side of the shown year, within `min`/`max`. */
 const CAPTION_YEAR_WINDOW = 100;
 
 const VIEW_ORDER: readonly LyraDatePickerView[] = ['days', 'months', 'years', 'decades'];
@@ -216,109 +216,11 @@ export interface LyraDatePickerEventMap {
   'lr-view-change': CustomEvent<{ view: LyraDatePickerView; date: Date }>;
   'lr-clear': CustomEvent<null>;
 }
-/**
- * One quick-range option for `presets`.
- *
- * The same shape as `<lr-time-range>`'s `TimeRangePreset`, with ISO `YYYY-MM-DD` dates instead of
- * numbers; unlike it, a bound may be left open (it resolves to `min`/`max`).
- */
-export interface LyraDateRangePreset extends LyraDateRangePresetBounds {
-  readonly label: string;
-  /** Resolves fresh local dates and optional times on every activation. Returning null cancels the pick. */
-  readonly resolve?: (now: Date) => LyraDateRangePresetBounds | null;
-  /**
-   * Caller-owned stable identity, echoed verbatim on `appliedPreset`. Optional: an untagged preset
-   * still round-trips by object identity alone.
-   */
-  readonly id?: string;
-}
+export type { LyraDateRangePreset, LyraDateRangePresetBounds } from './date-range-presets.js';
 
 export type LyraDatePickerPresetsPlacement = LyraLabelPlacement;
 
-/** Inclusive local dates and optional wall-clock times returned by a quick-range preset. */
-export interface LyraDateRangePresetBounds {
-  /**
-   * Inclusive range start, ISO `YYYY-MM-DD`. Omit (or leave empty) for an OPEN start, which
-   * resolves to the picker's `min`. An open bound with no corresponding `min`/`max` cannot be
-   * resolved, so its button renders disabled rather than doing nothing when pressed.
-   */
-  readonly start?: string;
-  /** Inclusive range end, ISO `YYYY-MM-DD`. Omit for an OPEN end, resolving to `max`. */
-  readonly end?: string;
-  /** Local start time (`HH:mm`) in day-range mode with `withTime`. */
-  readonly startTime?: string;
-  /** Local end time (`HH:mm`) in day-range mode with `withTime`. */
-  readonly endTime?: string;
-}
-
-interface CanonicalDateRangePreset extends LyraDateRangePresetBounds {
-  readonly label: string;
-  readonly resolve?: NonNullable<LyraDateRangePreset['resolve']> | undefined;
-  readonly source: LyraDateRangePreset;
-}
-
 type DateRangeTimes = { startTime: string; endTime: string };
-
-function normalizeRangeTime(value: unknown): string {
-  return typeof value === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/u.test(value) ? value : '';
-}
-
-function projectPresetBounds(value: object): LyraDateRangePresetBounds | undefined {
-  const bounds: { -readonly [K in keyof LyraDateRangePresetBounds]: string } = {};
-  for (const key of ['start', 'end', 'startTime', 'endTime'] as const) {
-    const field = getOwnDataDescriptor(value, key);
-    if (field === MISSING_OWN_DATA_DESCRIPTOR) continue;
-    if (field === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
-    if (field.value === undefined) continue;
-    if (typeof field.value !== 'string') return undefined;
-    if ((key === 'startTime' || key === 'endTime') && field.value && !normalizeRangeTime(field.value)) return undefined;
-    bounds[key] = field.value;
-  }
-  return bounds;
-}
-
-const canonicalPresetSnapshots = new WeakMap<
-  readonly unknown[],
-  readonly CanonicalDateRangePreset[]
->();
-
-/**
- * Reads the fields this component renders exactly once from own data descriptors. The original
- * preset remains opaque after this boundary because `appliedPreset` is intentionally the caller's
- * identity, not a structural clone.
- */
-function projectDateRangePreset(value: unknown): CanonicalDateRangePreset | undefined {
-  if (!isSafeNonArrayObject(value)) return undefined;
-  const label = getOwnDataDescriptor(value, 'label');
-  const resolve = getOwnDataDescriptor(value, 'resolve');
-  if (typeof label !== 'object' || typeof label.value !== 'string' || !label.value.trim() ||
-    resolve === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
-  const callback = resolve === MISSING_OWN_DATA_DESCRIPTOR ? undefined : resolve.value as unknown;
-  if (callback !== undefined && typeof callback !== 'function') return undefined;
-  const bounds = projectPresetBounds(value);
-  if (!bounds) return undefined;
-  return Object.freeze({
-    ...bounds,
-    label: label.value,
-    resolve: callback as CanonicalDateRangePreset['resolve'],
-    source: value as unknown as LyraDateRangePreset,
-  });
-}
-
-function canonicalDateRangePresets(
-  values: readonly unknown[]
-): readonly CanonicalDateRangePreset[] {
-  const cached = canonicalPresetSnapshots.get(values);
-  if (cached) return cached;
-  const projected: CanonicalDateRangePreset[] = [];
-  for (const value of values) {
-    const preset = projectDateRangePreset(value);
-    if (preset) projected.push(preset);
-  }
-  const snapshot = Object.freeze(projected);
-  canonicalPresetSnapshots.set(values, snapshot);
-  return snapshot;
-}
 
 /**
  * `<lr-date-picker>` — an inline month-grid calendar for picking a single date
@@ -354,7 +256,9 @@ function canonicalDateRangePresets(
  *
  * An authored host aria-label names an enclosing group while each grid retains its own period
  * name. Live constraints repair roving state without moving unrelated focus. Day and period
- * navigation stay within the supported ISO years 0000–9999.
+ * navigation stay within the supported ISO years 0000–9999. PageUp lands on the same day of the
+ * previous month or the nearest enabled day before it, never back on the current day. Readonly
+ * and disabled pickers preview no pending range or week.
  *
  * @customElement lr-date-picker
  * @event lr-change-request - A user pick (a day click or Enter/Space on a day, a week number
@@ -536,7 +440,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * view. `dropdown` replaces it with a month select and a year select; `dropdown-months` and
    * `dropdown-years` show only one select next to the other part as text. The selects move the
    * view, never the value, and emit `lr-view-change` on the first visible month. Years run from `min` to
-   * `max`. Each unbounded end extends 100 years from the shown year. Months and years with no selectable
+   * `max`, at most 100 years on each side of the shown year (an unbounded end also stops there). Months and years with no selectable
    * day are disabled. Month and year granularity never show the days view, so this has no effect
    * there. Unknown values become `label`.
    */
@@ -590,10 +494,12 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   /** Shows a week-number column. */
   @property({ type: Boolean, attribute: 'with-week-numbers', reflect: true })
   withWeekNumbers = false;
-  /** Dates to disable: a comma/space-separated string of ISO dates, or an array of ISO strings or `Date` objects. */
+  /** Dates to disable: a comma/space-separated string of ISO dates, or an array of ISO strings or `Date` objects.
+   * The first 10,000 entries count; entries that are not days in years 0000-9999 are ignored. */
   @property({ attribute: 'disabled-dates' })
   disabledDates: LyraDatePickerDisabledDates = '';
-  /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`). */
+  /** Weekdays to disable, as comma- or space-separated names or numbers (`0` = Sunday, e.g. `sat,sun`).
+   * From script, a single integer `0`-`6` also works; any other non-string value disables nothing. */
   @property({ attribute: 'disabled-days-of-week' }) disabledDaysOfWeek = '';
   /** Optional JavaScript predicate that disables matching calendar dates. */
   @property({ attribute: false }) isDateDisabled?: (date: Date) => boolean;
@@ -903,13 +809,13 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
 
   set valueAsLocalDate(next: Date | null) {
     const date = copyNativeDate(next);
-    if (!date) {
+    // A date outside years 0000-9999 has no ISO form; it clears rather than writing a half value.
+    if (!date || !formatISO(date)) {
       this.value = '';
       return;
     }
     if (this.effectiveGranularity === 'week') {
-      const start = this.weekStart(date);
-      this.value = this.serialize(start, this.weekEnd(start));
+      this.value = this.serialize(this.weekStart(date), this.weekEnd(date));
       return;
     }
     this.value = this.serialize(date, null);
@@ -926,7 +832,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this.valueAsLocalDate = date && localDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   }
 
-  /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days. */
+  /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days; an
+   * endpoint outside years 0000-9999 is dropped, and a range whose fields throw clears the value. */
   get valueAsRange(): DateRange {
     if (this.effectiveMode !== 'range') return { from: null, to: null };
     if (!this.timeZone) return this.selection;
@@ -935,15 +842,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   }
 
   set valueAsRange(next: DateRange) {
-    if (this.timeZone) { this.value = calendarRangeValue(next, this.timeZone); return; }
-    let from = copyNativeDate(next?.from);
-    let to = copyNativeDate(next?.to);
-    if (from && to && to < from) [from, to] = [to, from];
-    this.value = from
-      ? to
-        ? `${formatISO(from)}/${formatISO(to)}`
-        : formatISO(from)
-      : '';
+    this.value = dateRangeValue(next, this.timeZone);
   }
 
   private get focusedDateValue(): Date | null {
@@ -969,7 +868,11 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // willUpdate() layered under this class must still run.
-    if (changed.size === 0 || [...changed.keys()].some((key) => !AVAILABILITY_NEUTRAL_KEYS.has(key)))
+    if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
+    // The value only changes availability through a pending day range (minRange/maxRange).
+    const valueNeutral = this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day';
+    if (changed.size === 0 || [...changed.keys()].some((key) =>
+      !AVAILABILITY_NEUTRAL_KEYS.has(key) && !(key === 'value' && valueNeutral)))
       this.viewPeriodAvailabilityCache.clear();
     if ((changed.has('timeZone') || changed.has('today')) && !this.value && !this.focusedDate) {
       const today = this.resolvedToday();
@@ -1081,6 +984,11 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this.disabledWeekdaysCacheSource = this.disabledDaysOfWeek;
     this.disabledWeekdaysCache = parseDisabledWeekdays(this.disabledDaysOfWeek);
     return this.disabledWeekdaysCache;
+  }
+
+  /** O(1) answer for a calendar where no day can ever be selected. */
+  private get allDatesDisabled(): boolean {
+    return this.disabled || this.disabledWeekdays.size >= 7;
   }
 
   private isDisabled(
@@ -1402,8 +1310,8 @@ const active = shadowFocusTarget(this);
 
   /** Navigate the view to a date and focus it, clamped to `min`/`max`. */
   goToDate(date: string | Date): void {
-    const d = typeof date === 'string' ? parseISO(date) : date;
-    if (!d || !Number.isFinite(d.getTime())) return;
+    const d = typeof date === 'string' ? parseISO(date) : copyNativeDate(date);
+    if (!d) return;
     // A `Date` argument (goToToday() passes `new Date()`) can carry a
     // non-midnight time-of-day, but isDisabled()/normalizeFocusedDate()
     // always compare against a midnight-normalized `today` -- leaving the
@@ -1495,10 +1403,9 @@ const active = shadowFocusTarget(this);
 
   /** Keeps an all-disabled selection page on a page with an enabled period. */
   private clampViewDateToEnabledPeriod(view = this.effectiveView): Date | null {
-    if (view === 'days') return null;
+    if (view === 'days' || this.allDatesDisabled) return null;
     const periods = this.viewPeriods(view);
     if (
-      this.disabled ||
       periods.some(
         (period) => !this.viewPeriodDisabled(period.start, period.end)
       )
@@ -1564,9 +1471,12 @@ const active = shadowFocusTarget(this);
   }
 
   private firstEnabledViewPeriod(start: Date, direction: -1 | 1): Date | null {
+    if (this.allDatesDisabled) return null;
     const span = this.viewPeriodMonths();
     let candidate = this.viewPeriodStart(start);
-    for (let index = 0; index < 366; index++) {
+    // Each disabled period may cost a scan of its days; stop once the search has spent its budget.
+    let probedDays = 0;
+    for (let index = 0; index < 366 && probedDays < MAX_PERIOD_SEARCH_DAYS; index++) {
       if (candidate.getFullYear() < 0 || candidate.getFullYear() > 9999) return null;
       const end = localDate(
         candidate.getFullYear(),
@@ -1574,6 +1484,7 @@ const active = shadowFocusTarget(this);
         0
       );
       if (!this.viewPeriodDisabled(candidate, end)) return candidate;
+      probedDays += inclusiveDayCount(candidate, end);
       candidate = addMonths(candidate, direction * span);
     }
     return null;
@@ -1746,9 +1657,17 @@ const active = shadowFocusTarget(this);
       case 'ArrowDown':
         next = firstEnabledFrom(step(current, 7), 1);
         break;
-      case 'PageUp':
-        next = firstEnabledFrom(addMonthsClampingDay(current, -1), 1);
+      case 'PageUp': {
+        // Walk back from the same day last month; only when nothing earlier is enabled may the
+        // walk turn forward, and then never onto or past the current day.
+        const target = addMonthsClampingDay(current, -1);
+        next = firstEnabledFrom(target, -1);
+        if (!next) {
+          const forward = firstEnabledFrom(target, 1);
+          next = forward && forward < current ? forward : null;
+        }
         break;
+      }
       case 'PageDown':
         next = firstEnabledFrom(addMonthsClampingDay(current, 1), 1);
         break;
@@ -1897,7 +1816,9 @@ const active = shadowFocusTarget(this);
     let inRangePreview = false;
     // Only a pending range start (or any week-granularity hover) previews, so other hovers skip a
     // re-render.
-    const previews = week || (this.effectiveMode === 'range' && Boolean(from) && !to);
+    // Readonly and disabled pickers accept no pick, so nothing previews one.
+    const previews = !this.readonly && !this.disabled &&
+      (week || (this.effectiveMode === 'range' && Boolean(from) && !to));
     if (week) {
       const preview = weekContext.preview;
       inRangePreview = preview !== null && date >= preview.start && date <= preview.end && !inSpan;
@@ -2052,20 +1973,23 @@ const active = shadowFocusTarget(this);
         <div class="calendar-body">
           ${this.withWeekNumbers
             ? html`<div part="weeknumbers" aria-hidden="true">
-                ${matrix.map(
-                  (week) =>
-                    html`<span part="weeknumber"
-                      ?data-selectable=${weekContext.week}
+                ${matrix.map((week) => {
+                  // A row is a pick target only while the picker accepts picks and the row has
+                  // an enabled day for selectWeekRow() to commit through.
+                  const selectable = weekContext.week && !this.readonly && !this.disabled &&
+                    week.some((date) => !this.isDisabled(date, min, max, today));
+                  return html`<span part="weeknumber"
+                      ?data-selectable=${selectable}
                       @click=${() => this.selectWeekRow(week)}
                       @pointerenter=${() => {
-                        if (weekContext.week) this.rangePreview = week[0]!;
+                        if (selectable) this.rangePreview = week[0]!;
                       }}
                       @pointerleave=${() => {
                         if (this.rangePreview) this.rangePreview = null;
                       }}
-                      >${weekContext.numberFormat.format(isoWeekNumber(week[0]!))}</span
-                    >`
-                )}
+                      >${weekContext.numberFormat.format(isoWeekNumber(week[0]!.getFullYear(), week[0]!.getMonth() + 1, week[0]!.getDate()))}</span
+                    >`;
+                })}
               </div>`
             : nothing}
           <div
@@ -2141,8 +2065,13 @@ const active = shadowFocusTarget(this);
     if (layout !== 'dropdown-months') {
       const min = parseISO(this.min);
       const max = parseISO(this.max);
-      const first = min?.getFullYear() ?? Math.max(0, year - CAPTION_YEAR_WINDOW);
-      const last = max?.getFullYear() ?? Math.min(9999, year + CAPTION_YEAR_WINDOW);
+      // At most CAPTION_YEAR_WINDOW years on each side of the shown year (or of the nearer bound when
+      // the shown year lies outside them), so wide bounds never render thousands of options.
+      const lowest = min?.getFullYear() ?? 0;
+      const highest = Math.max(lowest, max?.getFullYear() ?? 9999);
+      const centre = Math.min(Math.max(year, lowest), highest);
+      const first = Math.max(lowest, centre - CAPTION_YEAR_WINDOW);
+      const last = Math.min(highest, centre + CAPTION_YEAR_WINDOW);
       years = html`<select
         part="year-select"
         aria-label=${this.localize('knownDateYear')}
@@ -2170,20 +2099,32 @@ const active = shadowFocusTarget(this);
 
   /** A caption select moves the visible month; the value never changes. */
   private moveCaption(event: Event, year: boolean): void {
-    const picked = Number.parseInt((event.target as HTMLSelectElement).value, 10);
-    if (!Number.isInteger(picked)) return;
+    const select = event.target as HTMLSelectElement;
     const current = this.viewDate;
+    // A no-op pick (disabled picker, or a month the visible-page clamp maps back onto the shown
+    // one) restores the select to the shown month or year, since no render will.
+    const restore = (): void => {
+      select.value = String(year ? current.getFullYear() : current.getMonth());
+    };
+    const picked = Number.parseInt(select.value, 10);
+    if (this.disabled || !Number.isInteger(picked)) {
+      restore();
+      return;
+    }
     const next = this.clampViewAnchor(
       year ? localDate(picked, current.getMonth(), 1) : localDate(current.getFullYear(), picked, 1)
     );
-    if (next.getFullYear() === current.getFullYear() && next.getMonth() === current.getMonth()) return;
+    if (next.getFullYear() === current.getFullYear() && next.getMonth() === current.getMonth()) {
+      restore();
+      return;
+    }
     this.viewDate = next;
     this.emit('lr-view-change', { view: this.effectiveView, date: new Date(next.getTime()) });
   }
 
   /** Returns whether a selection period contains at least one selectable day. */
   private viewPeriodHasEnabledDate(start: Date, end: Date): boolean {
-    if (this.disabled) return false;
+    if (this.allDatesDisabled) return false;
     const key = `${formatISO(start)}/${formatISO(end)}`;
     const cached = this.viewPeriodAvailabilityCache.get(key);
     if (cached !== undefined) return cached;

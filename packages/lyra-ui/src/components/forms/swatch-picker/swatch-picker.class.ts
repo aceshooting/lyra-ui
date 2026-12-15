@@ -176,9 +176,12 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   private readonly stateInternals = attachInternalsSafely(this);
   private _items: readonly SwatchPickerItem[] = Object.freeze([]);
   private itemsSource?: unknown;
+  /** Bumped per assignment so a nested assignment made by an item getter wins over the outer one. */
+  private itemsGeneration = 0;
   private readonly itemSnapshots = new WeakMap<object, SwatchPickerItem>();
   /** The selectable color swatches, in display order. Assign a new array to update: mutating an
-   *  array and assigning it again does not. */
+   *  array and assigning it again does not. Each assignment re-reads every item's fields, so an item
+   *  object mutated in place updates when passed again inside a new array. */
   get items(): readonly SwatchPickerItem[] {
     return this._items;
   }
@@ -187,6 +190,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     // Rebinding the same array (or this getter's snapshot) is a no-op: assign a new array to update.
     if (next === this.itemsSource || next === old) return;
     this.itemsSource = next;
+    const generation = ++this.itemsGeneration;
     const snapshots: SwatchPickerItem[] = [];
     const rows: SwatchPickerItem[] = [];
     // Reserve surviving raw identities before fresh equivalents can consume their snapshots.
@@ -233,36 +237,43 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     }
     for (const raw of rows) {
       try {
-        let item = this.itemSnapshots.get(raw);
-        if (item && reserved.delete(item)) {
-          snapshots.push(item);
+        // Fields are re-read on every assignment: a caller may mutate an item object in place and
+        // pass it again inside a new array, so a remembered snapshot is reused only while it still
+        // describes the object.
+        const { value, color, label } = raw;
+        if (
+          typeof value !== 'string' ||
+          typeof color !== 'string' ||
+          typeof label !== 'string' ||
+          label.trim() === ''
+        ) continue;
+        const { icon, gemstone, disabled } = raw;
+        const item: SwatchPickerItem = {
+          value,
+          color,
+          label,
+          ...(icon === undefined ? {} : { icon }),
+          ...(gemstone === undefined ? {} : { gemstone }),
+          ...(disabled === true ? { disabled } : {}),
+        };
+        const key = snapshotKey(item);
+        const remembered = this.itemSnapshots.get(raw);
+        const current = remembered !== undefined && snapshotKey(remembered) === key;
+        if (current && reserved.delete(remembered)) {
+          snapshots.push(remembered);
           continue;
         }
-        if (!item) {
-          const { value, color, label } = raw;
-          if (
-            typeof value !== 'string' ||
-            typeof color !== 'string' ||
-            typeof label !== 'string' ||
-            label.trim() === ''
-          ) continue;
-          const { icon, gemstone, disabled } = raw;
-          item = {
-            value,
-            color,
-            label,
-            ...(icon === undefined ? {} : { icon }),
-            ...(gemstone === undefined ? {} : { gemstone }),
-            ...(disabled === true ? { disabled } : {}),
-          };
-        }
-        const snapshot = buckets.get(snapshotKey(item))?.pop() ?? Object.freeze({ ...item });
-        if (!this.itemSnapshots.has(raw)) this.itemSnapshots.set(raw, snapshot);
+        const snapshot = buckets.get(key)?.pop() ?? Object.freeze({ ...item });
+        // A repeated occurrence of the same object keeps the first occurrence's snapshot mapping.
+        if (!current) this.itemSnapshots.set(raw, snapshot);
         snapshots.push(snapshot);
       } catch {
         // A hostile getter invalidates only that row; later valid swatches remain available.
       }
+      // A getter that assigned `items` again superseded this assignment; its result stands.
+      if (generation !== this.itemsGeneration) return;
     }
+    if (generation !== this.itemsGeneration) return;
     this._items = Object.freeze(snapshots);
     this.requestUpdate('items', old);
   }
@@ -357,6 +368,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     const previousIndex = this.resolveSelectedIndex();
     if (index !== previousIndex || option.value !== this.value) {
       const previousValue = this.value;
+      let committed = false;
       const request = requestThenCommit({
         requestDetail: { value: option.value, previousValue },
         emitRequest: (request, init: { cancelable: true }) =>
@@ -364,6 +376,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
         guard: this.selectGuard,
         commit: () => {
           if (this.disabled || option.disabled || !this.items.includes(option)) return;
+          committed = true;
           this.selectedOption = option;
           this.value = option.value;
           if (previousValue === option.value) this.requestUpdate();
@@ -371,6 +384,10 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
         },
       });
       if (request.defaultPrevented || this.value !== option.value) return false;
+      // Between duplicate values only the commit itself moves the selection.
+      if (previousValue === option.value && !committed) return false;
+      // A listener may have disabled the picker or replaced the palette while it decided.
+      if (this.disabled || !this.items.includes(option)) return false;
     }
     // Every activation of an enabled swatch reports, including the re-pick of the current value
     // that `lr-change` is defined to stay silent for. See the class doc's `lr-activate` entry.

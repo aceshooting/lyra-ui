@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraSwitch } from '../../lr-switch.js';
 import '../../lr-switch.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
@@ -149,5 +149,46 @@ it('paints switch track borders and thumb fills with system colors under forced 
   } finally {
     await resetMouse();
     await setForcedColors('none');
+  }
+});
+
+describe('lr-switch external labels and request listener mutations', () => {
+  const owner = (el: LyraSwitch): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('.switch-owner')!;
+
+  it('lets an associated external label name the switch over its own slotted label', async () => {
+    const wrapper = await fixture<HTMLElement>('<div><label for="external-switch">Dark mode</label><lr-switch id="external-switch">On</lr-switch><lr-switch>Visible</lr-switch></div>');
+    const [external, labelled] = [...wrapper.querySelectorAll<LyraSwitch>('lr-switch')] as [LyraSwitch, LyraSwitch];
+    await Promise.all([external.updateComplete, labelled.updateComplete]);
+    expect(owner(external).getAttribute('aria-label')).to.equal('Dark mode');
+    expect(owner(external).hasAttribute('aria-labelledby'), 'external name is not overridden').to.equal(false);
+    expect(owner(labelled).getAttribute('aria-labelledby')).to.equal('switch-label');
+    wrapper.querySelector('label')!.remove();
+    await waitUntil(() => owner(external).getAttribute('aria-labelledby') === 'switch-label');
+    expect(owner(external).hasAttribute('aria-label')).to.equal(false);
+  });
+
+  it('names a switch wrapped by a label from that label', async () => {
+    const wrapper = await fixture<HTMLElement>('<div><label>Notifications <lr-switch></lr-switch></label></div>');
+    const el = wrapper.querySelector<LyraSwitch>('lr-switch')!;
+    await el.updateComplete;
+    await waitUntil(() => !owner(el).hasAttribute('aria-labelledby'));
+    expect(owner(el).getAttribute('aria-label')).to.equal('Notifications');
+  });
+
+  for (const mutation of ['detach', 'adopt'] as const) {
+    it(`commits nothing when a toggle-request listener ${mutation}s the switch`, async () => {
+      const wrapper = await fixture<HTMLElement>('<div><lr-switch>Enable</lr-switch></div>');
+      const el = wrapper.querySelector<LyraSwitch>('lr-switch')!;
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(type, () => events.push(type));
+      const other = document.implementation.createHTMLDocument('other');
+      el.addEventListener('lr-switch-toggle-request', () => {
+        if (mutation === 'detach') el.remove();
+        else other.body.append(el);
+      }, { once: true });
+      owner(el).click();
+      expect(el.checked).to.equal(false);
+      expect(events).to.deep.equal([]);
+    });
   }
 });

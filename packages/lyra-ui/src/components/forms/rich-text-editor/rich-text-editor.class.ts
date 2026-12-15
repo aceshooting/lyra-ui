@@ -211,8 +211,12 @@ type ToolbarStop =
  * tab without an opener.
  *
  * Composition: listen to `lr-selection-change`, position `<lr-selection-toolbar>` with
- * `selectionRect()`, and call `applyFormat()`. `textBeforeCaret()`, `caretRect()` and
- * `replaceBeforeCaret()` give mention completion the caret it needs.
+ * `selectionRect()`, and call `applyFormat()`. For mentions, pass the editor itself to
+ * `attachMentionTrigger(editor, popover, { trigger: '@' })`: it implements the
+ * `LyraMentionTextSurface` protocol (`textBeforeCaret()`, `caretRect()`, `replaceBeforeCaret()`), so
+ * the popover opens at the caret, ArrowUp/ArrowDown move into its list, Enter or Tab inserts the
+ * chosen label as plain text after the trigger, and Escape closes it, all without the editor's own
+ * keys acting on the consumed keystroke.
  *
  * Server rendering emits the label, hint, error and frame at `rows` with a busy, non-editable content
  * region; the value is rendered once the editor mounts on the client, because sanitizing needs a DOM.
@@ -232,7 +236,8 @@ type ToolbarStop =
  *   insertion to the application (call `insertContent()`).
  * @event lr-content-filtered - Content was dropped on its way in. `detail: { source, removed }`, where
  *   `source` is `'paste'`, `'drop'`, `'value'` or `'insert'` and `removed` counts dropped elements and
- *   unsafe attributes or URLs (presentational attributes and layout wrappers are not counted).
+ *   unsafe attributes or URLs (presentational attributes and layout wrappers are not counted). For
+ *   a paste, drop or insertion it fires before that edit's `input`.
  * @event lr-editor-error - The editing engine or sanitizer could not load; the field now shows its
  *   plain-text fallback. `detail: { error }`.
  * @event blur - Re-dispatched from the content's own `blur`, bubbling and composed.
@@ -371,7 +376,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   static override styles = [LyraElement.styles, styles];
   protected static override collectionSupport = collectionSupport;
-  protected static override readonly immutableEventDetails = ['lr-selection-change'] as const;
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-selection-change']);
 
   /** Minimum block size of the content, in lines. */
   // numeric-guard-exempt: only multiplied inside a CSS calc() through a custom property; an invalid
@@ -441,7 +446,6 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   @state() private linkDraft = '';
   @state() private linkInvalid = false;
   /** Bumped whenever the selection or document changes, so pressed states re-render. */
-  @state() private selectionVersion = 0;
 
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly announcer = new AnnouncementSinkController(this);
@@ -503,7 +507,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     if (removed > 0) this.emit('lr-content-filtered', { source: 'value', removed });
   }
 
-  /** Resolves `true` once the editor is editable, or `false` when it failed closed. */
+  /** Resolves `true` once the editor is editable, or `false` when it failed closed or was
+   *  disconnected first. Reconnecting starts over with a new promise. */
   get editorReady(): Promise<boolean> {
     return this.readyPromise;
   }
@@ -588,12 +593,13 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     return this.engine?.selectionRect() ?? null;
   }
 
-  /** Up to `max` characters of the current text block before the caret (mention completion). */
+  /** Up to `max` characters of the current text block before a collapsed caret; `''` while a range
+   *  is selected. Part of the `LyraMentionTextSurface` protocol `attachMentionTrigger()` uses. */
   textBeforeCaret(max: number): string {
     return this.engine?.textBeforeCaret(Number.isFinite(max) ? Math.trunc(max) : 0) ?? '';
   }
 
-  /** The viewport rectangle of the caret. */
+  /** The viewport rectangle of the caret; `<lr-mention-popover>` anchors to it. */
   caretRect(): DOMRect | null {
     return this.engine?.caretRect() ?? null;
   }
@@ -610,7 +616,11 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!isLiveDisabled(this)) this.surfaceEl?.focus(options);
+    if (isLiveDisabled(this)) return;
+    // The engine restores its own selection into the content; a bare focus() can leave the DOM
+    // selection elsewhere (after focus visited a toolbar or popup), which the engine would adopt.
+    if (this.engine && !this.readonly) this.engine.focus();
+    else this.surfaceEl?.focus(options);
   }
 
   override blur(): void {
@@ -669,7 +679,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   /** Bridges required and length constraints into `ElementInternals`, like `<lr-textarea>`. */
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -890,9 +900,9 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.engine = undefined;
     const settlePending = this.settleEnginePending;
     this.settleEnginePending = undefined;
-    const hadPending = this.enginePending !== undefined;
     this.enginePending = undefined;
-    if (hadPending) this.resolveReady(false);
+    // Also before the first start: a promise captured by then is replaced below and would never settle.
+    this.resolveReady(false);
     settlePending?.(false);
     if (engine) {
       this.detachContentListeners(engine.dom);
@@ -981,7 +991,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private onSelectionChanged(): void {
-    this.selectionVersion++;
+    this.requestUpdate('selectionVersion', null);
     const engine = this.engine;
     if (!engine || isLiveDisabled(this)) return;
     const [from, to] = engine.selectionRange();

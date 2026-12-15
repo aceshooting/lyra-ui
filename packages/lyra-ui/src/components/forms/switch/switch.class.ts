@@ -4,6 +4,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
+import { ExternalLabelPresenceController } from '../../../internal/external-label-presence.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -75,6 +76,8 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * switch, the same as clicking a checkbox's associated `<label>`. If left
  * empty, set `aria-label` on the host so the control still has an accessible name. Host
  * `aria-label` is forwarded by presence, including an explicitly empty value; a whitespace-only one is ignored.
+ * An associated external `<label for>` or wrapping `<label>` with text names the switch in place
+ * of this slot, as it does `<lr-checkbox>`.
  * @slot hint - Custom hint content.
  * @slot help-text - Shoelace alias for `hint`.
  * @slot error - Custom error content.
@@ -95,7 +98,8 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * never slides at all rather than sliding and snapping back, and none of
  * `input`/`lr-input`/`change`/`lr-change` fire. A listener may instead resolve the request by
  * assigning `checked` itself during the dispatch, which suppresses the built-in write the same
- * way. Not fired for a programmatic `.checked` assignment, while the control is disabled, or for
+ * way, and a listener that disables, detaches or adopts the switch into another document cancels
+ * it too. Not fired for a programmatic `.checked` assignment, while the control is disabled, or for
  * an arrow key that names the state the switch already holds.
  * @event focus - The internal switch control received focus. Bridges the internal element's
  * non-bubbling native `focus`, re-dispatched as bubbling and composed.
@@ -228,6 +232,11 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
   @property({ attribute: 'error-text' }) errorText = '';
 
   @state() private hasLabelSlot = false;
+  @state() private hasExternalLabel = false;
+  private readonly externalLabel = new ExternalLabelPresenceController(this, {
+    changed: present => { this.hasExternalLabel = present; },
+    seed: read => this.seedFirstRenderState(read),
+  });
   private readonly slotPresence = new SlotPresenceController(this);
   private readonly labelController = new CheckedControlLabelController(this, {
     changed: present => { this.hasLabelSlot = present; },
@@ -284,11 +293,14 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     super.adoptedCallback();
     this.labelController.adopted();
     this.description.adopted();
+    this.externalLabel.adopted();
   }
 
   private setFromUser(next: boolean): void {
     if (this.liveDisabled) return;
     if (this.checked === next) return;
+    const initialDocument = this.ownerDocument;
+    const wasConnected = this.isConnected;
     // The veto point sits BEFORE the write, not after it: a host that refuses this toggle leaves
     // the switch exactly as the user found it, instead of letting it slide across and snapping it
     // back a frame later. `requestThenCommit()` also suppresses the commit when a listener
@@ -299,7 +311,12 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
         this.emit('lr-switch-toggle-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
-        if (this.liveDisabled) return;
+        // A listener that disabled, detached or adopted the switch withdrew the toggle it was asked about.
+        if (
+          this.liveDisabled ||
+          this.isConnected !== wasConnected ||
+          this.ownerDocument !== initialDocument
+        ) return;
         // Set inside the commit, for `<lr-checkbox>`'s `toggle()` reason: `syncValidityStates()`
         // reads this flag, so marking it before the veto would let a
         // REFUSED first toggle start matching `:state(user-invalid)` for a change that never
@@ -385,7 +402,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
             aria-invalid=${invalid ? 'true' : 'false'}
             aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
             aria-label=${hostName ?? nothing}
-            aria-labelledby=${hostName !== null ? nothing : 'switch-label'}
+            aria-labelledby=${hostName !== null || this.hasExternalLabel ? nothing : 'switch-label'}
             aria-describedby=${describedBy || nothing}
             @keydown=${this.onKeyDown}
             @focus=${this.onFocus}

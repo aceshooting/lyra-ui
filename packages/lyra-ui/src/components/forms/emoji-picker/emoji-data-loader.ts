@@ -21,6 +21,11 @@ const LOCALE_DATA_IMPORTERS: Readonly<Record<string, () => Promise<unknown>>> = 
 const importEnglishData = (): Promise<unknown> =>
   import('emoji-picker-element-data/en/emojibase/data.json', { with: { type: 'json' } });
 
+/** Admission ceilings `<lr-emoji-picker>` applies to any group list, built-in or caller-supplied. */
+export const EMOJI_PICKER_MAX_GROUPS = 64;
+export const EMOJI_PICKER_MAX_EMOJIS = 20_000;
+export const EMOJI_PICKER_MAX_SHORTCODES = 64;
+
 const SUPPORTED_LOCALE_DIRECTORIES: ReadonlySet<string> = new Set(Object.keys(LOCALE_DATA_IMPORTERS));
 
 /**
@@ -214,11 +219,25 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
   // attributes resolve it as `{ default: [...] }`, not a bare array. Falling back to `.default`
   // when `raw` itself isn't an array (rather than assuming the bare-array shape and silently
   // substituting `[]` for the real data) mirrors spreadsheet-loader.ts's identical fallback.
-  const candidate = (raw as { default?: unknown } | null)?.default;
-  const entries = Array.isArray(raw) ? raw : Array.isArray(candidate) ? candidate : null;
+  // The bare array is checked first, so a module that is the array never has `.default` read.
+  let entries: readonly unknown[] | null = null;
+  if (Array.isArray(raw)) entries = raw;
+  else {
+    const candidate = (raw as { default?: unknown } | null)?.default;
+    if (Array.isArray(candidate)) entries = candidate;
+  }
   if (entries === null) return null;
+  const length: unknown = entries.length;
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) return null;
+  // Each ceiling admits one entry past the picker's own, so the picker still detects and discloses
+  // the overflow while a hostile or corrupted module can no longer grow this result without bound.
+  const groupCeiling = EMOJI_PICKER_MAX_GROUPS + 1;
+  const emojiCeiling = EMOJI_PICKER_MAX_EMOJIS + 1;
+  const shortcodeCeiling = EMOJI_PICKER_MAX_SHORTCODES + 1;
+  let admitted = 0;
   const byGroup = new Map<number, Omit<EmojiPickerGroup, 'emojis'> & { emojis: EmojiPickerItem[] }>();
-  for (const value of entries as unknown[]) {
+  for (let index = 0; index < length && admitted < emojiCeiling; index += 1) {
+    const value: unknown = entries[index];
     if (value === null || typeof value !== 'object') continue;
     const entry = value as Record<string, unknown>;
     const { emoji, annotation, group, shortcodes } = entry;
@@ -228,6 +247,7 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
     ) continue;
     let bucket = byGroup.get(group);
     if (!bucket) {
+      if (byGroup.size >= groupCeiling) continue;
       bucket = {
         key: String(group),
         // A bare numeric fallback, deliberately NOT assembled English prose: this loader is a
@@ -240,13 +260,17 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
       };
       byGroup.set(group, bucket);
     }
-    bucket.emojis.push({
-      emoji,
-      name: annotation,
-      shortcodes: Array.isArray(shortcodes)
-        ? shortcodes.filter((shortcode): shortcode is string => typeof shortcode === 'string')
-        : undefined,
-    });
+    let copied: string[] | undefined;
+    if (Array.isArray(shortcodes)) {
+      copied = [];
+      const bound = Math.min(Number(shortcodes.length) || 0, shortcodeCeiling);
+      for (let shortcodeIndex = 0; shortcodeIndex < bound; shortcodeIndex += 1) {
+        const shortcode: unknown = shortcodes[shortcodeIndex];
+        if (typeof shortcode === 'string') copied.push(shortcode);
+      }
+    }
+    bucket.emojis.push({ emoji, name: annotation, shortcodes: copied });
+    admitted += 1;
   }
   return [...byGroup.entries()].sort(([a], [b]) => a - b).map(([, group]) => group);
 }

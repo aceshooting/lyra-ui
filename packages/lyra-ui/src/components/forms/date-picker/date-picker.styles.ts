@@ -550,13 +550,14 @@ export const styles = css`
     opacity: var(--lr-opacity-disabled);
   }
   @media (forced-colors: active) {
+    /* State outlines below stand aside for the keyboard focus ring, which shares the outline. */
     :where(
         [part="previous"],
         [part="next"],
         [part="title"],
         [part~="day"],
         [part~="view-item"]
-      ):hover:not(:disabled) {
+      ):hover:not(:disabled):not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: var(--lr-size-neg-1px);
     }
@@ -566,26 +567,26 @@ export const styles = css`
         [part="title"],
         [part~="day"],
         [part~="view-item"]
-      ):active:not(:disabled) {
+      ):active:not(:disabled):not(:focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
     }
     /* Forced colors drop the range fills, so a frame marks the interior and a dashed one the preview. */
-    [part~="day-range-inner"],
-    [part~="day-range-preview"] {
+    :where([part~="day-range-inner"], [part~="day-range-preview"]):not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: var(--lr-size-neg-1px);
     }
-    [part~="day-range-preview"] {
+    :where([part~="day-range-preview"]):not(:focus-visible) {
       outline-style: dashed;
     }
     [part~="day-selected"],
     [part~="view-item-selected"] {
       color: HighlightText;
       background: Highlight;
+    }
+    :where([part~="day-selected"], [part~="view-item-selected"]):not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
     }
-    [part~="day-today"],
-    [part~="view-item-today"] {
+    :where([part~="day-today"], [part~="view-item-today"]):not(:focus-visible) {
       outline-style: dotted;
     }
     [part~="day"]:disabled,

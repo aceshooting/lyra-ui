@@ -403,7 +403,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    *  with `<lr-input>`'s identical property. Omitted, `0`, or a non-finite value means no debounce
    *  at all: `input`/`lr-input` keep firing per keystroke, and `lr-input-settled`
    *  never fires. A pending debounce is flushed immediately by `change`/Enter/blur (so a blur never
-   *  drops the last keystroke) and cancelled with no stray settle by disconnection and a
+   *  drops the last keystroke) and cancelled with no stray settle by disconnection, form reset and a
    *  programmatic `value` write that changes the value -- a same-value write does not disturb it. */
   @property({ converter: blankNumberConverter(undefined) }) debounce?: number;
 
@@ -461,15 +461,19 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     this.textareaEl?.blur();
   }
 
+  /** Selects the whole value, including one assigned earlier in the same task. */
   select(): void {
+    this.syncNativeValue();
     this.textareaEl?.select();
   }
 
+  /** Passthrough to the native selection range, applied to the current value even before render. */
   setSelectionRange(
     selectionStart: number,
     selectionEnd: number,
     selectionDirection: 'forward' | 'backward' | 'none' = 'none',
   ): void {
+    this.syncNativeValue();
     this.textareaEl?.setSelectionRange(
       selectionStart,
       selectionEnd,
@@ -500,7 +504,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   }
 
   /** Passthrough to the native `<textarea>`'s `setRangeText()`. Mirrors `wa-textarea`'s own method
-   *  of the same name/signature. No-op if the element hasn't rendered yet. */
+   *  of the same name/signature. Edits the current value, including one assigned earlier in the
+   *  same task. No-op if the element hasn't rendered yet. */
   setRangeText(
     replacement: string,
     start?: number,
@@ -509,6 +514,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   ): void {
     const ta = this.textareaEl;
     if (!ta) return;
+    this.syncNativeValue();
     setNativeRangeText(ta, replacement, start, end, selectMode);
     this.value = ta.value;
     this.fitToContent();
@@ -538,6 +544,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.settledDebounce.cancel();
+    this.countAnnounceTimer.cancel();
+    this.widthObserver.disconnect();
     this.countAnnouncementSink.adopted();
     this.hostDescription.adopted();
   }
@@ -571,7 +579,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   private scheduleCountAnnouncement(): void {
     this.countAnnounceTimer.cancel();
-    if (!this.withCount) return;
+    if (!this.withCount || !this.isConnected) return;
     this.countAnnounceTimer.schedule(this.countAnnounceDelay, () => {
       if (!this.withCount) return;
       if (!isAccessibilityVisible(this)) return;
@@ -602,7 +610,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * disabled>` (or one inside a `<fieldset disabled>`) still reported `valueMissing` and published
    * `:state(invalid)`/`:state(user-invalid)`, which no native `<textarea required disabled>` does.
    */
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
+    this.syncNativeValue();
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -615,7 +624,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       return;
     }
     const native = this.textareaEl;
-    if (native && native.value !== this.value) native.value = this.value;
     const own = lengthViolations(this.value, this.minlength, this.maxlength);
     const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
     const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
@@ -629,13 +637,33 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     );
   }
 
+  /** Writes the live value into the native textarea before a same-task native read or edit. */
+  private syncNativeValue(): void {
+    const native = this.textareaEl;
+    if (native && native.value !== this.value) native.value = this.value;
+  }
+
+  protected override publishCustomStates(): void {
+    super.publishCustomStates();
+    this.syncInvalidPresentation();
+  }
+
+  /** Host `data-invalid` and the native textarea's `aria-invalid`, from the live validity. Validity
+   *  can change after the render that committed them (a tightened length limit is only bridged
+   *  once rendered, `readonly` bars validation once reflected), so they are reconciled after every
+   *  render and every validity sync rather than left to the template alone. */
+  private syncInvalidPresentation(): void {
+    if (!this.hasUpdated) return;
+    const invalid = !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid;
+    this.toggleAttribute('data-invalid', invalid);
+    this.textareaEl?.setAttribute('aria-invalid', invalid || this.renderedSupportingError ? 'true' : 'false');
+  }
+
+  private renderedSupportingError = false;
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
-    this.toggleAttribute(
-      'data-invalid',
-      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
-    );
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native textarea only on this render, so validity has to be recomputed after it.
     if (
@@ -645,6 +673,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     ) {
       this.updateValidity();
     }
+    this.syncInvalidPresentation();
     if (changed.has('resize')) {
       if (this.resize === 'auto') {
         this.widthObserver.observe(this.textareaEl);
@@ -661,8 +690,13 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
   }
 
+  /** Restores the default and drops any pending `lr-input-settled` or count announcement for the
+   *  edits the reset discarded. */
   override formResetCallback(): void {
     super.formResetCallback();
+    this.settledDebounce.cancel();
+    this.countAnnounceTimer.cancel();
+    this.announcedCountText = '';
     this.touched = false;
   }
 
@@ -769,6 +803,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       helpText: this.helpText, withHint: this.withHint,
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
+    this.renderedSupportingError = hasError;
     const hasNamedLabel = this.slotPresence.has('label') || Boolean(normalizeLabel(this.label));
     const hasLabel = hasNamedLabel || this.withLabel;
     const accessibleLabel = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel);
@@ -781,11 +816,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       this.resize === 'auto'
         ? 'none'
         : sanitizeCssResize(this.resize, 'vertical');
-    return html`
-      <div part="form-control">
-        <label part="form-control-label" for="textarea" ?hidden=${!hasLabel}>
-          <span part="label">${this.label}<slot name="label"></slot></span>
-        </label>
+    return html`<div part="form-control">
+        <label part="form-control-label" for="textarea" ?hidden=${!hasLabel}
+          ><span part="label">${this.label}<slot name="label"></slot></span
+        ></label>
         <div part="base form-control-input textarea-adjuster textarea-wrapper">
           <textarea
             id="textarea"
@@ -826,18 +860,13 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
           ></textarea>
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError, hint: this.hint || this.helpText, helpTextSlot: true })}
-        <div part="footer" data-form-control-row ?hidden=${!this.withCount}>
-          ${this.withCount
-            ? html`<div part="count" aria-hidden="true">
-                  ${this.countText()}
-                </div>
-                <div class="count-announcement" aria-hidden="true">
-                  ${this.announcedCountText}
-                </div>`
-            : nothing}
-        </div>
-      </div>
-    `;
+        <div part="footer" data-form-control-row ?hidden=${!this.withCount}
+          >${this.withCount
+            ? html`<div part="count" aria-hidden="true">${this.countText()}</div
+                ><div class="count-announcement" aria-hidden="true">${this.announcedCountText}</div>`
+            : nothing}</div
+        >
+      </div>`;
   }
 }
 

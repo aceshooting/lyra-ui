@@ -831,3 +831,38 @@ it('publishes live pressed state for silent writes and leaves a vetoed activatio
   await el.updateComplete;
   expect(el.matches(':state(pressed)')).to.equal(false);
 });
+
+describe('<lr-toggle> value and request lifecycle hardening', () => {
+  it('restores an empty value when the value attribute is removed or a nullish value is assigned', async () => {
+    const el = await fixture<LyraToggle>(html`<lr-toggle value="bold">Bold</lr-toggle>`);
+    el.removeAttribute('value');
+    await el.updateComplete;
+    expect(el.value).to.equal('');
+    expect(el.hasAttribute('value')).to.equal(false);
+    el.value = null as unknown as string;
+    expect(el.value).to.equal('');
+    el.value = undefined as unknown as string;
+    expect(el.value).to.equal('');
+    const changed = oneEvent(el, 'lr-change');
+    control(el).click();
+    expect((await changed).detail.value).to.equal('');
+  });
+
+  it('retires a press whose request listener adopted the toggle into another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Toggle request adoption"></iframe>`);
+    const foreignDocument = frame.contentDocument!;
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-toggle value="bold">Bold</lr-toggle></div>`);
+    const el = wrapper.querySelector<LyraToggle>('lr-toggle')!;
+    await el.updateComplete;
+    let changes = 0;
+    el.addEventListener('lr-change', () => { changes += 1; });
+    el.addEventListener('lr-toggle-toggle-request', () => {
+      foreignDocument.body.append(foreignDocument.adoptNode(el));
+    }, { once: true });
+    control(el).click();
+    expect(el.ownerDocument === foreignDocument).to.equal(true);
+    expect(el.pressed).to.equal(false);
+    expect(changes).to.equal(0);
+    el.remove();
+  });
+});

@@ -62,6 +62,9 @@ export const styles = css`
      disabled content attribute *or* an ancestor <fieldset disabled>'s cascade. The attribute
      selector caught only the first, leaving a fieldset-disabled radio's base at full opacity with
      a normal cursor while effectiveDisabled correctly gated tabindex/aria-disabled. */
+  /* Both: the part token follows effectiveDisabled after a render, :host(:disabled) matches in the
+     same task a fieldset disables the host, before that render lands. */
+  :host(:disabled) [part~="base"],
   [part~="base"][part~="disabled"] {
     ${disabledControl}
   }
@@ -132,6 +135,16 @@ export const styles = css`
     [part~="dot"] {
       forced-color-adjust: none;
       background: Highlight;
+    }
+    /* A disabled radio keeps its checked mark, but in the system's disabled colour rather than the
+       active Highlight an operable control uses. */
+    :host(:disabled) [part~="dot"],
+    [part~="base"][part~="disabled"] [part~="dot"] {
+      background: GrayText;
+    }
+    :host(:disabled) [part~="circle"],
+    [part~="base"][part~="disabled"] [part~="circle"] {
+      border-color: GrayText;
     }
   }
   [part="label"][hidden] {

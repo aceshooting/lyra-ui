@@ -1,5 +1,4 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
@@ -29,7 +28,13 @@ import { closeIcon } from '../../../internal/icons.js';
 import { revealRange, revealRow } from '../../../internal/reveal-row.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styles } from './emoji-picker.styles.js';
-import { loadEmojiDataOutcomeCached, type EmojiDataLoadFailure } from './emoji-data-loader.js';
+import {
+  EMOJI_PICKER_MAX_EMOJIS as MAX_EMOJIS,
+  EMOJI_PICKER_MAX_GROUPS as MAX_EMOJI_GROUPS,
+  EMOJI_PICKER_MAX_SHORTCODES as MAX_SHORTCODES_PER_EMOJI,
+  loadEmojiDataOutcomeCached,
+  type EmojiDataLoadFailure,
+} from './emoji-data-loader.js';
 import type { OptionalPeerFailure } from '../../../internal/optional-peer-failure.js';
 // Data types live in ./emoji-types.js (extracted to break a type-only import cycle with
 // emoji-data-loader.ts); re-exported so `export *` from lr-emoji-picker.js keeps the public paths.
@@ -54,7 +59,7 @@ const MAX_VIRTUAL_COLUMNS = 20;
 // The numeric keys are an implementation detail of the optional emojibase-backed loader, not
 // consumer-authored group metadata. Provenance is tracked separately so a consumer group that
 // happens to use key "0" still renders its caller-owned label verbatim.
-const BUILT_IN_GROUP_LABEL_KEYS: Readonly<Record<string, string>> = {
+const BUILT_IN_GROUP_LABEL_KEYS: Readonly<Record<string, string>> = Object.freeze(Object.assign(Object.create(null), {
   0: 'emojiPickerGroupSmileysEmotion',
   1: 'emojiPickerGroupPeopleBody',
   2: 'emojiPickerGroupComponent',
@@ -65,7 +70,7 @@ const BUILT_IN_GROUP_LABEL_KEYS: Readonly<Record<string, string>> = {
   7: 'emojiPickerGroupObjects',
   8: 'emojiPickerGroupSymbols',
   9: 'emojiPickerGroupFlags',
-};
+}));
 
 interface VirtualEmojiRow {
   heading: EmojiPickerGroup;
@@ -93,9 +98,16 @@ interface EmojiProjection {
   items: readonly EmojiPickerItem[];
 }
 
-const MAX_EMOJI_GROUPS = 64;
-const MAX_EMOJIS = 20_000;
-const MAX_SHORTCODES_PER_EMOJI = 64;
+/** One read of a caller array's `length`, as a non-negative safe integer; `undefined` when a
+ *  hostile proxy throws or reports something that is not a length. */
+function readLength(source: readonly unknown[]): number | undefined {
+  try {
+    const length: unknown = source.length;
+    return typeof length === 'number' && Number.isSafeInteger(length) && length >= 0 ? length : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const groupSnapshotLimits = new WeakMap<object, boolean>();
 const loadedGroupSnapshots = new WeakMap<object, readonly EmojiPickerGroup[]>();
@@ -107,9 +119,14 @@ function snapshotEmojiGroups(
 ): readonly EmojiPickerGroup[] {
   if (!isRuntimeArray(source)) return Object.freeze([]);
   const groups: EmojiPickerGroup[] = [];
+  const sourceLength = readLength(source);
+  if (sourceLength === undefined) {
+    groupSnapshotLimits.set(groups, false);
+    return Object.freeze(groups);
+  }
   let remaining = MAX_EMOJIS;
-  let limited = source.length > MAX_EMOJI_GROUPS;
-  const groupBound = Math.min(source.length, MAX_EMOJI_GROUPS);
+  let limited = sourceLength > MAX_EMOJI_GROUPS;
+  const groupBound = Math.min(sourceLength, MAX_EMOJI_GROUPS);
   let groupIndex = 0;
   for (; groupIndex < groupBound && remaining > 0; groupIndex += 1) {
     try {
@@ -120,9 +137,11 @@ function snapshotEmojiGroups(
       const label = group['label'];
       const rawEmojis = group['emojis'];
       if (typeof key !== 'string' || typeof label !== 'string' || !Array.isArray(rawEmojis)) continue;
-      if (rawEmojis.length > remaining) limited = true;
+      const emojiCount = readLength(rawEmojis);
+      if (emojiCount === undefined) continue;
+      if (emojiCount > remaining) limited = true;
       const emojis: EmojiPickerItem[] = [];
-      const length = Math.min(rawEmojis.length, remaining);
+      const length = Math.min(emojiCount, remaining);
       for (let itemIndex = 0; itemIndex < length; itemIndex += 1) {
         try {
           const rawItem = rawEmojis[itemIndex];
@@ -135,12 +154,20 @@ function snapshotEmojiGroups(
             typeof emoji !== 'string' || typeof name !== 'string' ||
             (rawShortcodes !== undefined && !Array.isArray(rawShortcodes))
           ) continue;
-          if (rawShortcodes !== undefined && rawShortcodes.length > MAX_SHORTCODES_PER_EMOJI) limited = true;
-          const shortcodes = rawShortcodes === undefined
-            ? undefined
-            : Object.freeze(rawShortcodes.slice(0, MAX_SHORTCODES_PER_EMOJI).filter(
-              (entry): entry is string => typeof entry === 'string',
-            ));
+          let shortcodes: readonly string[] | undefined;
+          if (rawShortcodes !== undefined) {
+            const shortcodeCount = readLength(rawShortcodes);
+            if (shortcodeCount === undefined) continue;
+            if (shortcodeCount > MAX_SHORTCODES_PER_EMOJI) limited = true;
+            // Indexed reads into a plain array: `slice()`/`filter()` would run a subclass's species constructor.
+            const copied: string[] = [];
+            const shortcodeBound = Math.min(shortcodeCount, MAX_SHORTCODES_PER_EMOJI);
+            for (let shortcodeIndex = 0; shortcodeIndex < shortcodeBound; shortcodeIndex += 1) {
+              const entry: unknown = rawShortcodes[shortcodeIndex];
+              if (typeof entry === 'string') copied.push(entry);
+            }
+            shortcodes = Object.freeze(copied);
+          }
           const cached = itemSnapshots.get(rawItem);
           // Reuse identity only while the explicitly reassigned source still has the same content.
           const unchanged = cached?.emoji === emoji && cached.name === name &&
@@ -548,9 +575,36 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   @property({ attribute: 'error-text' }) errorText = '';
 
   private readonly slotPresence = new SlotPresenceController(this);
-  // Set on the search input's first native `blur`; gates the `aria-invalid` reflection below so
-  // validity styling never flashes on first render -- mirrors `<lr-select>`'s identical `touched`.
-  @state() private touched = false;
+  /** The shared interaction flag behind `:state(user-valid|user-invalid)`: a blur that leaves the
+   *  picker, a pick, `reportValidity()` or a submit attempt. `aria-invalid` waits for the same flag,
+   *  so the two never disagree. */
+  private get touched(): boolean {
+    return this.hasInteracted;
+  }
+
+  protected override interactionChanged(): void {
+    super.interactionChanged();
+    this.requestUpdate();
+  }
+
+  /** A focused emoji that a re-render removed blurs with no user turn; only a blur from a target
+   *  that is still in the document counts. */
+  protected override countsAsInteraction(event: Event): boolean {
+    return event.type !== 'focusout' || !this.updatingFocus;
+  }
+
+  /** Set while this element renders or repairs its own focus: a blur caused by a re-render
+   *  removing the focused emoji, or by the grid handing focus back, is no user turn. */
+  private updatingFocus = false;
+
+  protected override update(changed: PropertyValues): void {
+    this.updatingFocus = true;
+    try {
+      super.update(changed);
+    } finally {
+      this.updatingFocus = false;
+    }
+  }
 
   private readonly labelId = nextId('emoji-picker-label');
 
@@ -562,12 +616,6 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   private loadGroups: (locale: string) => Promise<EmojiPickerGroup[] | EmojiDataLoadFailure | null> =
     loadEmojiDataOutcomeCached;
 
-  constructor() {
-    super();
-    // A native submit fires `invalid` without the JS `reportValidity()`; mark the field
-    // interacted so its own invalid chrome and `aria-invalid` match `:state(user-invalid)`.
-    installInteractionOnInvalid(this, () => { this.touched = true; });
-  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -591,34 +639,49 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     if (this.builtInGroupsLocale === locale) return;
     this.builtInGroupsLocale = locale;
     const request = this.pendingGroupsLoad = Symbol();
-    void this.loadGroups(locale).then((loaded) => {
-      if (this.pendingGroupsLoad !== request) return;
-      this.pendingGroupsLoad = undefined;
-      if (this.groupsWereSet) return;
-      if (!Array.isArray(loaded)) {
-        // Fail closed and SAY so. Leaving `groups` at its `[]` default rendered the picker's
-        // ordinary "no emoji found" state -- byte-identical to a genuine zero-match search and to
-        // a consumer's deliberate `groups = []` opt-out -- so a skipped `emoji-picker-element-data`
-        // install was indistinguishable from working software, diagnosable only by a one-time
-        // console.warn nobody sees. Mirrors <lr-combobox>'s `sourceFailed` treatment of the same
-        // shape.
-        // A bare `null` (an injected loader without a reason) is a failed load.
-        this.peerLoadFailure = loaded?.reason ?? 'failed';
-        this.announcePeerLoadFailure();
-        this.emit('lr-load-error');
-        return;
-      }
-      this.applyingBuiltInGroups = true;
-      try {
-        this.groups = loaded;
-      } finally {
-        this.applyingBuiltInGroups = false;
-      }
-      this.builtInGroups = new WeakSet(this._groups);
-    });
+    // A loader that throws synchronously or rejects is a failed load, never an unhandled rejection.
+    let pending: Promise<EmojiPickerGroup[] | EmojiDataLoadFailure | null>;
+    try {
+      pending = Promise.resolve(this.loadGroups(locale));
+    } catch {
+      pending = Promise.resolve(null);
+    }
+    void pending.then(
+      (loaded) => this.applyBuiltInLoad(request, loaded),
+      () => this.applyBuiltInLoad(request, null),
+    );
+  }
+
+  private applyBuiltInLoad(request: symbol, loaded: EmojiPickerGroup[] | EmojiDataLoadFailure | null): void {
+    if (this.pendingGroupsLoad !== request) return;
+    this.pendingGroupsLoad = undefined;
+    if (this.groupsWereSet) return;
+    if (!Array.isArray(loaded)) {
+      // Fail closed and SAY so. Leaving `groups` at its `[]` default rendered the picker's
+      // ordinary "no emoji found" state -- byte-identical to a genuine zero-match search and to
+      // a consumer's deliberate `groups = []` opt-out -- so a skipped `emoji-picker-element-data`
+      // install was indistinguishable from working software, diagnosable only by a one-time
+      // console.warn nobody sees. Mirrors <lr-combobox>'s `sourceFailed` treatment of the same
+      // shape.
+      // A bare `null` (an injected loader without a reason) is a failed load.
+      this.peerLoadFailure = loaded?.reason ?? 'failed';
+      this.announcePeerLoadFailure();
+      this.emit('lr-load-error');
+      return;
+    }
+    this.applyingBuiltInGroups = true;
+    try {
+      this.groups = loaded;
+    } finally {
+      this.applyingBuiltInGroups = false;
+    }
+    this.builtInGroups = new WeakSet(this._groups);
   }
 
   private retryLoad = (): void => {
+    if (isLiveDisabled(this) || this.groupsWereSet || !this.peerLoadFailure) return;
+    // Retry unmounts itself with the failure surface; keep keyboard focus inside the picker.
+    if (shadowFocusTarget(this) === this.renderRoot.querySelector('[part="load-retry"]')) this.searchEl?.focus();
     this.peerLoadFailure = undefined;
     this.builtInGroupsLocale = undefined;
     this.loadBuiltInGroups();
@@ -678,9 +741,10 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
     () => this.renderRoot.querySelector<HTMLElement>('[part="grid"]'),
   );
 
+  /** Restores the default value; the shared reset also clears the interaction flag behind
+   *  `:state(user-*)` and `aria-invalid`. */
   override formResetCallback(): void {
     super.formResetCallback();
-    this.touched = false;
   }
 
   private projectionCache?: EmojiProjection;
@@ -858,11 +922,12 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
    */
   private groupLabel(group: EmojiPickerGroup): string {
     if (!this.builtInGroups.has(group)) {
-      // An explicitly empty label opts out of the visible heading; whitespace does not.
+      // An explicitly empty label opts out of the visible heading; whitespace does not. A blank
+      // consumer label is named by its own key: the built-in table describes loader ids only.
       const custom = group.label === '' ? '' : normalizeLabel(group.label);
-      if (custom !== undefined) return custom;
+      return custom ?? this.localize('emojiPickerGroupUnknown', undefined, { group: group.key });
     }
-    const labelKey = BUILT_IN_GROUP_LABEL_KEYS[group.key];
+    const labelKey = Object.hasOwn(BUILT_IN_GROUP_LABEL_KEYS, group.key) ? BUILT_IN_GROUP_LABEL_KEYS[group.key] : undefined;
     return labelKey
       ? this.localize(labelKey)
       : this.localize('emojiPickerGroupUnknown', undefined, { group: group.key });
@@ -1031,15 +1096,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   };
 
   private onSearchBlur = (event: FocusEvent): void => {
-    // This element's own `disabled` becoming true force-blurs the search input if it currently
-    // holds focus -- plain native HTML behavior (disabling a focused control blurs it), not a user
-    // interaction. That blur can land synchronously nested inside the very property write that
-    // disabled this control, before `effectiveDisabled` was even read for this render, so it
-    // already reads true here whenever this is that case. Marking `touched` for it was, depending
-    // on timing, capable of reentering that same in-flight update and tripping Lit's dev-mode
-    // "scheduled an update after an update completed" warning for a state flip nothing observable
-    // needed -- a disabled control is barred from validation regardless.
-    if (!isLiveDisabled(this)) this.touched = true;
+    // Interaction is recorded by the shared host `focusout` handler, which ignores a platform blur
+    // from disablement and a move to another target inside this picker (search to grid).
     relayNativeEvent(this, event);
   };
 
@@ -1159,7 +1217,16 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
   @state() private inputLimited = false;
   private limitMounted = false;
   protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
+    this.updatingFocus = true;
+    try {
+      super.updated(changed);
+      this.updatedFocusAware(changed);
+    } finally {
+      this.updatingFocus = false;
+    }
+  }
+
+  private updatedFocusAware(changed: PropertyValues): void {
     if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.announcements.announcePolite(this.localize('emojiPickerInputLimit'));
     this.limitMounted = true;
     this.bindRenderedGeometryProbe();

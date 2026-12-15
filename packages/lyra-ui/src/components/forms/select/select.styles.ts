@@ -46,7 +46,12 @@ export const styles = css`
        ancestor still reaches this trigger, while the halo itself is painted in one place for every
        field-shaped control in the library. */
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
-    --_lr-form-control-transition: var(--lr-form-control-transition, none);
+    /* A data-lr-motion="reduce" scope (--_lr-motion-transition) outranks the opt-in field
+       transition, exactly as it outranks every --lr-transition-* token. */
+    --_lr-form-control-transition: var(
+      --_lr-motion-transition,
+      var(--lr-form-control-transition, none)
+    );
     /* --lr-select-trigger-height is deliberately undeclared: it is read only through the two var()
        fallbacks on [part='trigger'] below, so any declared value (even auto) dead-arms them -- how
        --lr-select-trigger-min-height became dead code. The per-tier floor then falls out of the
@@ -203,8 +208,27 @@ export const styles = css`
   :host([appearance="accent"]) [part="trigger"] [part="end"] {
     color: inherit;
   }
+  /* The chip row and the clear button are siblings of the trigger, not children, so they never
+     inherit its on-brand colour: restate it for every part painted over the loud fill, including
+     the single-mode unknown-value badge (quiet text inside the trigger). currentColor-derived
+     fills keep their hover/press feedback legible on that fill. */
   :host([appearance="accent"]) [part~="tag"] {
     background: color-mix(in srgb, currentColor 20%, transparent);
+    color: var(--lr-select-tag-color, var(--lr-color-on-brand));
+  }
+  :host([appearance="accent"]) [part~="tag__remove-button"],
+  :host([appearance="accent"]) [part~="tag__remove-button"]:hover:where(:not(:disabled)),
+  :host([appearance="accent"]) [part="clear-button"],
+  :host([appearance="accent"]) [part="clear-button"]:hover:where(:not(:disabled)),
+  :host([appearance="accent"]) [part="clear-button"]:active:where(:not(:disabled)),
+  :host([appearance="accent"]) [part="trigger"] [part="unknown-value"] {
+    color: var(--lr-color-on-brand);
+  }
+  :host([appearance="accent"]) [part="clear-button"]:hover:where(:not(:disabled)) {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+  }
+  :host([appearance="accent"]) [part="clear-button"]:active:where(:not(:disabled)) {
+    background: ${activeFill('color-mix(in srgb, currentColor 16%, transparent)')};
   }
   /* Every appearance restates the hover feedback: the treatments above out-specify the shared hover
      rule, so otherwise only outlined keeps a pointer affordance. :host([filled]) is listed for the
@@ -316,13 +340,18 @@ export const styles = css`
     gap: var(--lr-space-2xs);
     min-inline-size: 0;
   }
+  /* The chip row is overlaid on the trigger, so it is inset past whatever the trigger paints at
+     either edge: the measured start/end adornments (--_lr-select-start-inset/-end-inset, written by
+     select.class.ts while multiple, 0px when empty) plus the expand icon. */
   .control > [part="tags"] {
     z-index: var(--lr-layer-content);
     align-self: center;
-    margin-inline-start: var(--lr-form-control-padding-inline);
+    margin-inline-start: calc(
+      var(--lr-form-control-padding-inline) + var(--_lr-select-start-inset, 0px)
+    );
     margin-inline-end: calc(
       var(--lr-select-expand-size, var(--_lr-select-expand-size)) +
-        var(--lr-form-control-padding-inline)
+        var(--lr-form-control-padding-inline) + var(--_lr-select-end-inset, 0px)
     );
     padding-block: var(--lr-form-control-padding-block);
     pointer-events: none;
@@ -403,7 +432,7 @@ export const styles = css`
   }
   .control[data-clearable] > [part="tags"] {
     margin-inline-end: calc(var(--lr-select-expand-size, var(--_lr-select-expand-size)) +
-      var(--lr-icon-button-size) + var(--lr-border-width-thin));
+      var(--lr-icon-button-size) + var(--lr-border-width-thin) + var(--_lr-select-end-inset, 0px));
   }
   .control[data-clearable] [part="trigger"] {
     padding-inline-end: var(--lr-icon-button-size);
@@ -428,6 +457,9 @@ export const styles = css`
     ${disabledControl}
   }
 
+  /* Whichever of end/expand-icon leads the inline-end cluster takes the free space, so the
+     cluster stays at the inline end even while multiple mode moves the value text out of flow. */
+  [part="end"]:not([hidden]),
   [part="end"][hidden] + [part="expand-icon"] {
     margin-inline-start: auto;
   }
@@ -455,7 +487,10 @@ export const styles = css`
     /* Retain layout during the outgoing transition. Once it settles, hidden removes the
        closed popup from layout so its stale position cannot enlarge an ancestor's scroll area. */
     ${anchoredPopupReveal}
-    --_lr-select-popup-transition: var(--hide-duration, var(--lr-transition-fast));
+    --_lr-select-popup-transition: var(
+      --_lr-motion-duration,
+      var(--hide-duration, var(--lr-transition-fast))
+    );
     transition: opacity var(--_lr-select-popup-transition),
       transform var(--_lr-select-popup-transition),
       visibility var(--_lr-select-popup-transition);
@@ -465,7 +500,10 @@ export const styles = css`
   }
   :host([open]) [part="listbox"][data-positioned] {
     ${anchoredPopupOpen}
-    --_lr-select-popup-transition: var(--show-duration, var(--lr-transition-fast));
+    --_lr-select-popup-transition: var(
+      --_lr-motion-duration,
+      var(--show-duration, var(--lr-transition-fast))
+    );
   }
   /* A disabled form control cannot retain even the outgoing visibility frame of an ordinary
      close transition: fieldset-cascaded disablement uses :disabled too, unlike [disabled]. */
@@ -557,6 +595,21 @@ export const styles = css`
      italic label and dashed border still mark the value as unavailable. */
   [part~="tag"] [part="unknown-value"] {
     color: inherit;
+  }
+  /* Forced colours repaint every fill as Canvas, which erases the chip and badge shapes that only
+     a fill drew, and the trigger treatments whose resting edge is transparent; a system-colour
+     edge keeps each of them distinguishable. */
+  @media (forced-colors: active) {
+    :host([filled]) [part="trigger"],
+    :host([appearance="filled"]) [part="trigger"],
+    :host([appearance="accent"]) [part="trigger"],
+    :host([appearance="plain"]) [part="trigger"] {
+      border-color: ButtonText;
+    }
+    [part~="tag"]:not([data-unknown-value]),
+    [part="option-badge"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
 
   [part="option"] {

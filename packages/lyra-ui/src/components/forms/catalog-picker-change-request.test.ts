@@ -129,3 +129,68 @@ it('lets a host veto clearing a searchable selection and reports an accepted cle
   expect(el.value).to.equal('');
   expect(el.validity.valueMissing).to.equal(true);
 });
+
+describe('catalog picker rejected and invalidated proposals', () => {
+  async function openOption(el: Picker, value: string): Promise<HTMLElement> {
+    const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+    el.click();
+    await waitUntil(() => child.shadowRoot!.querySelector(`[part="option"][data-value="${value}"]`), 'the option renders');
+    return child.shadowRoot!.querySelector<HTMLElement>(`[part="option"][data-value="${value}"]`)!;
+  }
+
+  for (const mutation of ['disable', 'detach', 'remove-entry'] as const) {
+    it(`leaves the visible control unchanged when a request listener performs ${mutation}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div><lr-country-picker label="Country" value="FR"
+        .countries=${['FR', 'DE', 'IT']}></lr-country-picker></div>`);
+      const el = wrapper.querySelector<HTMLElementTagNameMap['lr-country-picker']>('lr-country-picker')!;
+      const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'lr-input', 'lr-change', 'lr-activate']) el.addEventListener(type, () => events.push(type));
+      el.addEventListener('lr-change-request', () => {
+        if (mutation === 'disable') el.disabled = true;
+        else if (mutation === 'detach') el.remove();
+        else el.countries = ['FR', 'IT'];
+      }, { once: true });
+      const option = await openOption(el, 'DE');
+      option.click();
+      expect(el.value).to.equal('FR');
+      expect(child.value, 'the visible control never committed').to.equal('FR');
+      expect(events).to.deep.equal([]);
+    });
+  }
+
+  it('rejects a proposal before listeners when its fieldset was disabled in the same task', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-country-picker label="Country" value="FR"
+      .countries=${['FR', 'DE', 'IT']}></lr-country-picker></fieldset>`);
+    const el = fieldset.querySelector<HTMLElementTagNameMap['lr-country-picker']>('lr-country-picker')!;
+    const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+    const events: string[] = [];
+    for (const type of ['input', 'change', 'lr-change-request', 'lr-activate']) el.addEventListener(type, () => events.push(type));
+    const option = await openOption(el, 'DE');
+    fieldset.disabled = true;
+    option.click();
+    expect(el.value).to.equal('FR');
+    expect(child.value).to.equal('FR');
+    expect(events).to.deep.equal([]);
+  });
+});
+
+describe('catalog picker autocorrect normalization', () => {
+  it('normalizes string writes and re-renders when the attribute is removed', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker searchable label="Country"
+      autocorrect="on" .countries=${['FR', 'DE']}></lr-country-picker>`);
+    await waitUntil(() => Boolean(el.input));
+    const combo = el.shadowRoot!.querySelector<LyraCombobox<false>>('lr-combobox')!;
+    expect(combo.getAttribute('autocorrect')).to.equal('on');
+    el.removeAttribute('autocorrect');
+    await el.updateComplete;
+    expect(el.autocorrect).to.equal(true);
+    expect(combo.hasAttribute('autocorrect'), 'no stale authored hint').to.equal(false);
+    for (const value of ['off', 'false', 'OFF']) {
+      (el as unknown as { autocorrect: string }).autocorrect = value;
+      expect(el.autocorrect, value).to.equal(false);
+    }
+    (el as unknown as { autocorrect: string }).autocorrect = 'on';
+    expect(el.autocorrect).to.equal(true);
+  });
+});

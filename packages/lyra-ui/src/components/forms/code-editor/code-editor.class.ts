@@ -30,6 +30,7 @@ import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import {
   autocorrectConverter,
   blankNumberConverter,
+  normalizeAutocorrect,
 } from '../../../internal/converters.js';
 import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import {
@@ -202,7 +203,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, sizes, styles];
-  /** Language identifier exposed as a reflected host styling hook. */
+  /** Language identifier exposed as a reflected host styling hook; `null` or `undefined` means no language. */
   @property({ reflect: true, useDefault: true }) language = '';
   /** Paints `language` tokens through the optional `shiki` peer behind the native textarea.
    *  Unset (the default) renders and loads nothing extra. */
@@ -280,7 +281,22 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   @property({ attribute: 'error-text' }) errorText = '';
   /** Native placeholder shown when the editor is empty. */
   @property() placeholder = '';
-  @property({ type: Boolean, reflect: true }) readonly = false;
+  private _readonly = false;
+  /** Native read-only state forwarded to the textarea. Bars constraint validation as soon as it is
+   *  written, so validity and `aria-invalid` never trail the reflected attribute by a render.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean {
+    return this._readonly;
+  }
+  set readonly(next: boolean) {
+    const previous = this._readonly;
+    this._readonly = Boolean(next);
+    // The platform answers `willValidate` from the attribute, so reflect before revalidating.
+    this.toggleAttribute('readonly', this._readonly);
+    this.revalidateConstraints();
+    this.requestUpdate('readonly', previous, { reflect: false });
+  }
   private _rows = 4;
 
   /** Visible native row count.
@@ -318,6 +334,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   set minlength(next: number | undefined) {
     const previous = this._minlength;
     this._minlength = normalizeLengthLimit(next);
+    if (this._minlength !== previous) this.revalidateConstraints();
     this.requestUpdate('minlength', previous);
   }
   private _maxlength?: number;
@@ -330,6 +347,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   set maxlength(next: number | undefined) {
     const previous = this._maxlength;
     this._maxlength = normalizeLengthLimit(next);
+    if (this._maxlength !== previous) this.revalidateConstraints();
     this.requestUpdate('maxlength', previous);
   }
   /** Native CSS `resize` behavior. `auto` grows to content and scrolls at a consumer-supplied
@@ -363,7 +381,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   @property({
     converter: {
-      fromAttribute: (value: string | null) => value === '' || value === 'true',
+      // Enumerated attribute: ASCII case-insensitive, and an unrecognized keyword keeps the default.
+      fromAttribute: (value: string | null) => value === '' || value?.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()) === 'true',
     },
     useDefault: true,
   })
@@ -378,13 +397,21 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
   private readonly autocorrectState = new AutocorrectState(this, false);
   /** Native `autocorrect` toggle forwarded to the textarea as `on`/`off`; the attribute accepts `on`/`off`.
+   *  Removing the attribute or writing `null` restores the `false` default.
    * @default false */
-  @property({ converter: autocorrectConverter, useDefault: true })
+  @property({
+    converter: {
+      // Absence restores this editor's own `false` default rather than the shared `on` default.
+      fromAttribute: (value: string | null) => value !== null && normalizeAutocorrect(value),
+      toAttribute: autocorrectConverter.toAttribute,
+    },
+    useDefault: true,
+  })
   override get autocorrect(): boolean {
     return this.autocorrectState.value;
   }
-  override set autocorrect(next: boolean | string) {
-    this.autocorrectState.set(next);
+  override set autocorrect(next: boolean | string | null) {
+    this.autocorrectState.set(next ?? false);
   }
   /** Lowercase alias of `inputMode`: the native virtual-keyboard hint forwarded to the textarea; empty omits it. */
   declare inputmode: string;
@@ -441,6 +468,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.textGeometryObserver = undefined;
     this.highlightGeometryObserver?.disconnect();
     this.highlightGeometryObserver = undefined;
+    // A move or adoption can land under another palette; the layer re-resolves on reconnection.
+    this.themedHighlightLayer = undefined;
     // Supersedes a pending grammar load; a resolved highlighter is kept for reconnection.
     this.highlightToken++;
     super.disconnectedCallback();
@@ -788,7 +817,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const token = ++this.highlightToken;
     this.highlighter = null;
     const language = this.language;
-    if (!this.syntaxHighlighting || !language.trim() || !this.isConnected) return;
+    if (!this.syntaxHighlighting || typeof language !== 'string' || !language.trim() || !this.isConnected) return;
     const { languages, languageLoaders } = this;
     const current = (): boolean => token === this.highlightToken && this.isConnected;
     void import('./code-editor-highlight.js')
@@ -845,8 +874,16 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       this.themedHighlightLayer = undefined;
       this.highlightGeometryObserver?.disconnect();
       this.highlightGeometryObserver = undefined;
+      const watcher = this.highlightThemeWatcher;
+      if (watcher) {
+        this.highlightThemeWatcher = undefined;
+        watcher.hostDisconnected();
+        this.removeController(watcher);
+      }
       return;
     }
+    // A detached update cannot arm observers or read a palette; reconnection repeats this step.
+    if (!this.isConnected) return;
     const runtime = this.highlightRuntime;
     if (runtime && !this.highlightThemeWatcher) {
       this.highlightThemeWatcher = new runtime.ThemeWatcher(this, () => this.refreshHighlightTheme());
@@ -901,7 +938,12 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     }
     this.updateHighlightLayer();
   }
-  protected updateValidity(): void {
+  /** Recomputes validity and its custom states at the write, like a native constraint attribute. */
+  private revalidateConstraints(): void {
+    this.updateValidity();
+    this.syncValidityStates();
+  }
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -915,9 +957,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     }
     const native = this.textarea;
     if (native && native.value !== this.value) native.value = this.value;
-    const own = lengthViolations(this.value, this.minlength, this.maxlength);
-    const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
-    const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
+    // The host's own limits, never the rendered textarea's: those attributes trail a limit write
+    // by one render, while these flags already cover every value the native ones could report.
+    const { tooShort, tooLong } = lengthViolations(this.value, this.minlength, this.maxlength);
     this[SET_ANCHORED_VALIDITY](
       tooShort || tooLong ? { tooShort, tooLong } : {},
       tooShort || tooLong

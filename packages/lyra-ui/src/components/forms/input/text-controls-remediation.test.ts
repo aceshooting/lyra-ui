@@ -338,6 +338,8 @@ describe('native selection forwarding', () => {
       await host.updateComplete;
       const field = host.shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>('input:not([type="hidden"]), textarea')!;
       field.value = '12345';
+      // lr-textarea writes its own value into the field first, so the edit must reach it as typing does.
+      if (tag === 'lr-textarea') field.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       host.setSelectionRange(1, 4, 'backward');
       expect([host.selectionStart, host.selectionEnd, host.selectionDirection]).to.deep.equal([1, 4, 'backward']);
       host.selectionStart = 2;

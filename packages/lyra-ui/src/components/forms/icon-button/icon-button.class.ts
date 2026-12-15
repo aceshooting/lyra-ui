@@ -152,7 +152,10 @@ function namesControl(nodes: Iterable<Node>): boolean {
  * `safeActionLinkHref`) switches the interactive root to a native anchor. `rel` is independently
  * settable (no default); `opener` is always stripped and any `target` force-adds the
  * non-removable `noopener noreferrer` guard. `download` narrows URL validation to downloadable
- * schemes. A disabled link keeps the anchor anatomy but removes `href`, so it cannot navigate.
+ * schemes. A disabled link keeps the anchor anatomy but removes `href` and takes no `tabindex`, so
+ * it cannot navigate or take focus, and its clicks do not reach host listeners. A toolbar
+ * tabindex lease (`getToolbarActions()`) follows the native control when an `href` or
+ * `download` change swaps the button and the anchor.
  *
  * Component-scoped theme inputs remain undeclared on the host, so values inherited from an
  * ancestor theme wrapper override the built-in fallback. A value set directly on the icon button
@@ -268,6 +271,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   private externalDescriptionLease?: ResolvedAriaRelationshipLease;
   private externalLabelLease?: ResolvedAriaRelationshipLease;
   private toolbarActionCache?: LyraToolbarAction;
+  /** Moves an active toolbar tabindex lease onto a native control that replaced the leased one. */
+  private retargetToolbarLease?: () => void;
 
   /** Whether the button is disabled; reflects to the `disabled` attribute synchronously. */
   get disabled(): boolean {
@@ -406,6 +411,14 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     relayNativeEvent(this, event);
   };
 
+  /** A disabled link renders no `href`, so it has nothing to activate. Its click must not reach
+   *  host listeners either, matching a disabled native button, which dispatches none. */
+  private onLinkClick = (event: MouseEvent): void => {
+    if (!this.effectiveDisabled) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   private onBlur = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };
@@ -498,11 +511,17 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // updated() layered under this class must still run.
     this.syncFallbackGeometry();
+    // `href`/`download` property writes swap the native `<button>` and `<a>` without any host
+    // attribute mutation a toolbar could observe; carry its tab-order lease to the new control.
+    this.retargetToolbarLease?.();
     syncAriaControlsElements(this, this.baseEl, this.triggerControls);
     this.syncDescribedByElements();
   }
 
   private syncDescribedByElements(): void {
+    // Read for reactivity only: the template never binds the raw IDREFs, which cannot resolve from
+    // this shadow root and would become the relationship's restore baseline.
+    void this.triggerDescribedBy;
     const target = this.isConnected ? this.baseEl : undefined;
     if (!target) {
       this.releaseExternalDescription();
@@ -552,6 +571,13 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   private createToolbarAction(): LyraToolbarAction {
     const host = this;
     const lease = leaseTabIndex();
+    let managed: { element: HTMLElement | undefined; tabIndex: 0 | -1 } | undefined;
+    this.retargetToolbarLease = () => {
+      const current = host.baseEl ?? undefined;
+      if (!managed || managed.element === current) return;
+      managed.element = current;
+      lease.set(current, managed.tabIndex);
+    };
     return {
       id: 'icon-button',
       get disabled() {
@@ -561,9 +587,13 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
         host.focus(options);
       },
       setTabIndex(tabIndex) {
-        lease.set(host.baseEl ?? undefined, tabIndex);
+        managed = { element: host.baseEl ?? undefined, tabIndex };
+        lease.set(managed.element, tabIndex);
       },
-      releaseTabIndex: lease.release,
+      releaseTabIndex() {
+        managed = undefined;
+        lease.release();
+      },
       matchesEventPath(path) {
         // `!= null`, not `!== undefined`: Lit's @query getter is
         // `this.renderRoot?.querySelector(selector) ?? null`, so before the first render it yields
@@ -660,9 +690,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}
       aria-current=${current}
       aria-controls=${this.triggerControls || nothing}
-      aria-describedby=${this.triggerDescribedBy || nothing}
       aria-disabled=${disabled ? 'true' : 'false'}
-      tabindex=${disabled ? '-1' : nothing}
+      @click=${this.onLinkClick}
       @focus=${this.onFocus}
       @blur=${this.onBlur}
     >${content}</a>` : html`<button
@@ -676,7 +705,6 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       aria-pressed=${pressed}
       aria-current=${current}
       aria-controls=${this.triggerControls || nothing}
-      aria-describedby=${this.triggerDescribedBy || nothing}
       @focus=${this.onFocus}
       @blur=${this.onBlur}
     >${content}</button>`;

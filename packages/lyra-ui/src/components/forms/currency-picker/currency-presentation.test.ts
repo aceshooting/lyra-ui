@@ -12,3 +12,30 @@ it('resolves a new locale without evicting shared number formatters', () => {
   getNumberFormat('en');
   expect(getNumberFormat('en', { style: 'percent', maximumFractionDigits: 3 }) === shared).to.equal(true);
 });
+
+describe('currency presentation cache keys', () => {
+  it('shares one memoized presentation across equivalent locale spellings and bounds hostile ones', () => {
+    const prototype = Intl.DisplayNames.prototype;
+    const original = prototype.of;
+    let calls = 0;
+    prototype.of = function (this: Intl.DisplayNames, code: string) {
+      calls += 1;
+      return original.call(this, code);
+    };
+    try {
+      const entries = [{ code: 'EUR' }];
+      resolveCurrencyPresentation(entries, 'lt-LT');
+      const warm = calls;
+      expect(warm).to.be.above(0);
+      resolveCurrencyPresentation(entries, 'lt_LT');
+      resolveCurrencyPresentation(entries, ' lt-lt ');
+      expect(calls).to.equal(warm);
+      const hostile = `${'x'.repeat(4096)}-invalid`;
+      const [row] = resolveCurrencyPresentation(entries, hostile);
+      expect(row!.code).to.equal('EUR');
+    } finally {
+      prototype.of = original;
+    }
+  });
+
+});

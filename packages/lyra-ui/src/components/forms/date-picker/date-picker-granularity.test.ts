@@ -107,7 +107,8 @@ describe('lr-date-picker granularity', () => {
       with-week-numbers min="2026-05-13" focused-date="2026-05-14"></lr-date-picker>`);
     const numbers = Array.from(root(el).querySelectorAll<HTMLElement>('[part="weeknumber"]'));
     // May 2026 starts on a Friday, so with Monday weeks the rows begin Apr 27, May 4, 11, 18, 25.
-    expect(numbers[0]!.hasAttribute('data-selectable')).to.equal(true);
+    expect(numbers.map((number) => number.hasAttribute('data-selectable')).slice(0, 3),
+      'only a row with a selectable day is a pick target').to.deep.equal([false, false, true]);
     const log = recordEvents(el);
     numbers[1]!.click();
     await el.updateComplete;

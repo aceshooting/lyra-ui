@@ -154,7 +154,8 @@ interface NormalizedLocaleEntry {
  *  Intl has no display name (it then returns the bare tag). */
 function localeNativeName(tag: string): string {
   const name = intlNativeName(tag);
-  return name === tag ? (LOCALE_ENDONYMS[tag] ?? name) : name;
+  // An own-key lookup: a caller tag such as `constructor` must never resolve an inherited member.
+  return name === tag && Object.hasOwn(LOCALE_ENDONYMS, tag) ? LOCALE_ENDONYMS[tag]! : name;
 }
 
 /** A row whose derived endonym is resolved only when something reads `label`. Constructing a
@@ -622,6 +623,10 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   private _name = '';
   private _disabled = false;
   private _required = false;
+  // Each setter reflects its attribute, which re-enters it through `attributeChangedCallback`.
+  private reflectingName = false;
+  private reflectingDisabled = false;
+  private reflectingRequired = false;
   private _defaultValue = '';
   private _valueDirty = false;
   private settingDefaultValue = false;
@@ -751,11 +756,20 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
       if (this.searchElement && shadowFocusTarget(this) === this.searchElement) this.focus();
     }
     this.announceOpenTransition(changed);
-    if (!this.openVetoed && changed.has('open') && !this.open) {
+    // A vetoed `lr-show` lands here too (open is back to false), so a query typed into the refused
+    // open never pre-fills the next one; a vetoed `lr-hide` keeps `open` and its query.
+    if (changed.has('open') && !this.open) {
       this.activeIndex = -1;
       this.clearSearch();
     }
-    if (!this.openVetoed && changed.has('open') && this.open) this.setActiveIndex(this.visibleEntries.findIndex((row) => row.tag === this._value));
+    if (!this.openVetoed && changed.has('open') && this.open) {
+      // A printable key that opened a closed searchable picker filtered first: its first match is
+      // what Enter commits, exactly as when typing into the open filter.
+      const rows = this.visibleEntries;
+      this.setActiveIndex(this.searchable && this.searchQuery.trim()
+        ? (rows.length ? 0 : -1)
+        : rows.findIndex((row) => row.tag === this._value));
+    }
     if (this.open && (this.searchable || changed.has('locales') || changed.has('registryTick')) && this.activeIndex >= 0) {
       const retained = this.visibleEntries.findIndex(row => row.tag === this.activeTag);
       this.setActiveIndex(retained >= 0 ? retained : this.activeIndex);
@@ -798,22 +812,35 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     return this._name;
   }
   set name(next: string) {
+    if (this.reflectingName) return;
     const old = this._name;
     this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
+    this.reflectingName = true;
+    try {
+      reflectFormName(this, this._name);
+    } finally {
+      this.reflectingName = false;
+    }
+    // Reflected above; Lit's own reflection would write back `name=""` for a cleared name.
+    this.requestUpdate('name', old, { reflect: false });
   }
 
   get disabled(): boolean {
     return this._disabled;
   }
   set disabled(next: boolean) {
+    if (this.reflectingDisabled) return;
     if (next) this.cancelLocaleLoad();
     const old = this._disabled;
     this._disabled = Boolean(next);
     // Reflected before the recomputation below, because `internals.willValidate` answers from the
     // live host attribute rather than from this field.
-    this.toggleAttribute('disabled', this._disabled);
+    this.reflectingDisabled = true;
+    try {
+      this.toggleAttribute('disabled', this._disabled);
+    } finally {
+      this.reflectingDisabled = false;
+    }
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
     if (this._disabled) this.hide();
@@ -821,18 +848,24 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     // `user-invalid` states go with it — synchronously, so a same-tick `checkValidity()` answers
     // from the new state rather than from the previous render's.
     this.updateValidity();
-    this.requestUpdate('disabled', old);
+    this.requestUpdate('disabled', old, { reflect: false });
   }
 
   get required(): boolean {
     return this._required;
   }
   set required(next: boolean) {
+    if (this.reflectingRequired) return;
     const old = this._required;
     this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
+    this.reflectingRequired = true;
+    try {
+      this.toggleAttribute('required', this._required);
+    } finally {
+      this.reflectingRequired = false;
+    }
     this.updateValidity();
-    this.requestUpdate('required', old);
+    this.requestUpdate('required', old, { reflect: false });
   }
 
   /** Whether the control is disabled explicitly or by an ancestor fieldset. */
@@ -956,17 +989,19 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     this.requestUpdate();
   }
   checkValidity(): boolean {
-    return this.validityController.checkValidity();
+    return this.validityController.checkValidity(() => this.updateValidity());
   }
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
-    // Reporting is what a submit attempt does, and a failed submit is precisely when native
-    // `:user-invalid` starts matching — so it counts as interaction, exactly as it does in the
-    // `FormAssociated` mixin. (A submission attempt itself never calls this method -- it drives
-    // `ElementInternals` directly -- which is what `installInteractionOnInvalid()` above covers.)
-    this.touched = true;
-    this.syncCustomStates();
-    return this.internals.reportValidity();
+    return this.validityController.reportValidity(() => {
+      this.updateValidity();
+      // Reporting is what a submit attempt does, and a failed submit is precisely when native
+      // `:user-invalid` starts matching — so it counts as interaction, exactly as it does in the
+      // `FormAssociated` mixin, but only while the picker takes part in constraint validation.
+      // (A submission attempt itself never calls this method -- it drives `ElementInternals`
+      // directly -- which is what `installInteractionOnInvalid()` above covers.)
+      if (!this.isBarred()) this.touched = true;
+      this.syncCustomStates();
+    });
   }
 
   /**

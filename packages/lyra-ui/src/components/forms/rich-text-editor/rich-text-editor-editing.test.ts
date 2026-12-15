@@ -230,6 +230,11 @@ describe('<lr-rich-text-editor> editing', () => {
     el.addEventListener('lr-selection-change', (event) => selections.push((event as CustomEvent).detail));
     await selectAll(el);
     expect(selections.at(-1)).to.deep.equal({ text: 'hello @jo', empty: false, active: [] });
+    const detail = selections.at(-1) as { active: string[] };
+    expect(Object.isFrozen(detail)).to.equal(true);
+    expect(Object.isFrozen(detail.active)).to.equal(true);
+    expect(Object.isFrozen((el.constructor as unknown as { immutableEventDetails: readonly string[] }).immutableEventDetails))
+      .to.equal(true);
     expect(el.selectionRect()?.width).to.be.greaterThan(0);
     el.focus();
     await sendKeys({ press: 'End' });

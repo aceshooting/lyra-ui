@@ -13,7 +13,7 @@ import {
   type LyraSize,
   type LyraVariant,
 } from '../../../internal/variants.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { literalSetConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import {
   acquireResolvedAriaRelationship,
@@ -142,7 +142,7 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  *   still holds the old value. Cancelable: `preventDefault()` keeps the current state and no
  *   `lr-change` follows. A listener may instead resolve the request by assigning `pressed`
  *   itself during the dispatch, which suppresses the built-in commit the same way; a listener that
- *   disables or removes the toggle also drops the commit. Never fired for
+ *   disables, removes or adopts the toggle into another document also drops the commit. Never fired for
  *   a programmatic write or while disabled, and consumed by an owning `<lr-toggle-group>`.
  * @event lr-change - A committed user toggle; `detail: { pressed, value }`. Not cancelable, not
  *   fired for programmatic writes, and consumed by an owning `<lr-toggle-group>`.
@@ -229,17 +229,18 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   /** Disables the toggle. An owning group's `disabled` is projected without changing this. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Item identity inside an `<lr-toggle-group>`, echoed in event details. Never submitted. */
-  @property()
+  /** Item identity inside an `<lr-toggle-group>`, echoed in event details. Never submitted.
+   *  Removing the `value` attribute, or assigning `null`/`undefined`, restores `''`. */
+  @property({ converter: omittedEmptyStringConverter })
   get value(): string {
     return this._value;
   }
   set value(next: string) {
     const old = this._value;
-    this._value = next;
+    this._value = next == null ? '' : String(next);
     this.requestUpdate('value', old);
     // A property write sets no attribute the owning group could observe, so it is told directly.
-    if (old !== next) this.groupLink?.valueWritten(this);
+    if (old !== this._value) this.groupLink?.valueWritten(this);
   }
 
   /** Semantic tone of the pressed fill. Unsupported values fall back to `neutral`. */
@@ -427,14 +428,15 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
     if (this.effectiveDisabled) return;
     const next = !this.pressed;
     const connected = this.isConnected;
+    const ownerDocument = this.ownerDocument;
     requestThenCommit({
       requestDetail: { pressed: next, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-toggle-toggle-request', detail, init),
       guard: this.pressGuard,
       commit: () => {
-        // A request listener that disabled or removed the toggle retired this activation.
-        if (this.effectiveDisabled || (connected && !this.isConnected)) return;
+        // A request listener that disabled, removed or adopted the toggle retired this activation.
+        if (this.effectiveDisabled || this.isConnected !== connected || this.ownerDocument !== ownerDocument) return;
         this.pressed = next;
         this.emit('lr-change', { pressed: this.pressed, value: this.value });
       },

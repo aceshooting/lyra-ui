@@ -35,7 +35,7 @@ import {
   setFormOwner,
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -142,7 +142,9 @@ export interface LyraTimeRangeEventMap {
  * @event change - Native event fired when a handle interaction or preset commits.
  * @event lr-input - Fired continuously while dragging or on each arrow-key press. `detail: { value: { start, end }, start, end }`.
  * @event lr-change - Fired on pointer release, keyboard keyup or handle-blur commit, or when a
- *   preset button is clicked. `detail: { value: { start, end }, start, end }`.
+ *   preset button is clicked. `detail: { value: { start, end }, start, end }`. A preset's change
+ *   reports the preset's range even when an `input` listener rewrites it, and is skipped when a
+ *   listener disabled, removed, adopted or reset the control.
  * @event focus - Native focus relayed once from either handle.
  * @event blur - Native blur relayed once from either handle.
  * @event lr-invalid - Cancelable prefixed alias fired when native validity checking fails.
@@ -255,8 +257,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  multiplier; the drag hit-area never shrinks below 24px (WCAG 2.5.8). Not pixel-matched to
    *  `lr-input`'s row-height scale -- this component's own dimensions aren't on that ladder. The Web Awesome / Shoelace spellings
    *  `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a migration is a tag rename with no
-   *  attribute rewrite. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  attribute rewrite. Removing the attribute restores `m`. */
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
   /** Start handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
   @property({ attribute: 'start-label' }) startLabel?: string;
   /** End handle name. Omission or whitespace alone uses the localized default. An empty string clears the name. */
@@ -340,6 +342,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   );
   private get drags() { return this.dragController.active; }
   private keyboardChanged = false;
+  /** Advanced whenever reset, disconnection or adoption retires in-flight gestures. */
+  private gestureGeneration = 0;
 
   private internals: ElementInternals;
   private validityController: FormControlController;
@@ -764,7 +768,13 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     this.start = nextStart;
     this.end = nextEnd;
     this.markInteracted();
+    const generation = this.gestureGeneration;
+    const initialDocument = this.ownerDocument;
     const detail = this.emitInput();
+    // An `input` listener that disabled, detached, adopted or reset the control ended the
+    // gesture; one that rewrote the range does not change the committed detail.
+    if (this.liveDisabled || !this.isConnected || this.ownerDocument !== initialDocument ||
+        generation !== this.gestureGeneration) return;
     this.emitChange(detail);
   }
 
@@ -926,6 +936,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
 
   /** Retire every pending input generation without turning its current value into a commit. */
   private abortActiveGestures(): void {
+    this.gestureGeneration++;
     this.keyboardChanged = false;
     this.dragController.abort();
   }
@@ -998,6 +1009,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     const endPct = this.percentOf(this.end, hi);
     const startBounds = this.reachableBounds('start');
     const endBounds = this.reachableBounds('end');
+    // A barred control (disabled, inside a disabled fieldset) is never invalid, even with a custom error.
+    const invalid = !isBarredFromValidation(this, this.internals) && !this.internals.validity.valid;
     const startValue = Number.isFinite(this.start)
       ? finiteRange(this.start, startBounds.min, startBounds.min, startBounds.max)
       : undefined;
@@ -1043,7 +1056,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           tabindex=${this.effectiveDisabled ? '-1' : '0'}
           aria-label=${this.startLabel === '' ? '' : normalizeLabel(this.startLabel) ?? this.localize('rangeStart')}
           aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-          aria-invalid=${this.internals.validity.valid ? 'false' : 'true'}
+          aria-invalid=${invalid ? 'true' : 'false'}
           aria-valuemin=${startBounds.min}
           aria-valuemax=${startBounds.max}
           aria-valuenow=${startValue ?? nothing}
@@ -1063,7 +1076,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
           tabindex=${this.effectiveDisabled ? '-1' : '0'}
           aria-label=${this.endLabel === '' ? '' : normalizeLabel(this.endLabel) ?? this.localize('rangeEnd')}
           aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-          aria-invalid=${this.internals.validity.valid ? 'false' : 'true'}
+          aria-invalid=${invalid ? 'true' : 'false'}
           aria-valuemin=${endBounds.min}
           aria-valuemax=${endBounds.max}
           aria-valuenow=${endValue ?? nothing}

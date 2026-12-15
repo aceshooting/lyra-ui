@@ -7,6 +7,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -353,6 +354,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    *  against the stale, not-yet-updated segment count. */
   private rawValue = '';
   private segmentEditPendingChange = false;
+  /** The value a flush already committed with `change`, until the next focus or native change. */
+  private changeFlushedValue?: string;
   /** Invalidates a deferred autosubmission whose completion has since been superseded. */
   private autosubmitToken = 0;
   /** The deferred autosubmission, scheduled on the host's current window and dropped on removal. */
@@ -729,10 +732,21 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     super.disconnectedCallback();
     this.autosubmitToken += 1;
     this.autosubmitTimer.cancel();
+    this.retireTransientInteraction();
+  }
+
+  /** Not every engine blurs a removed focused control, so focus and an uncommitted edit are
+   *  forgotten here: a reconnected control must neither paint an active cell nor commit a stale
+   *  `change` on its next blur. */
+  private retireTransientInteraction(): void {
+    this.focused = false;
+    this.segmentEditPendingChange = false;
+    this.changeFlushedValue = undefined;
   }
 
   override reportValidity(): boolean {
-    this.touched = true;
+    // A barred control is not validated, so reporting it is not interaction either.
+    if (!isBarredFromValidation(this, this.internals)) this.touched = true;
     return super.reportValidity();
   }
 
@@ -749,6 +763,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     super.adoptedCallback();
     this.autosubmitToken += 1;
     this.autosubmitTimer.cancel();
+    this.retireTransientInteraction();
     this.hostDescription.adopted();
   }
 
@@ -770,8 +785,12 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       // Re-derive from the latest edit or raw assignment, since the setter may already
       // have truncated it against the stale segment count from before this same update batch.
       const next = this.sanitize(this.rawValue);
-      if (next !== this.value) this.value = next;
-      else this.packSegmentValues(next);
+      if (next !== this.value) {
+        // Re-sanitizing is not a value write: a pristine control keeps following its default.
+        const { dirty } = this.captureLiveValueCheckpoint();
+        this.value = next;
+        this.restoreLiveValueCheckpoint({ value: this.value, dirty });
+      } else this.packSegmentValues(next);
     }
     if (
       changed.has('value') ||
@@ -800,7 +819,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
    * still reported `valueMissing` and published `:state(invalid)`/`:state(user-invalid)`, which no
    * barred native control does.
    */
-  private updateValidity(): void {
+  protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -825,6 +844,12 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
       event.stopPropagation();
       return;
     }
+    // The native control turns disabled/readonly only on the next render; refuse the edit until then.
+    if (isLiveDisabled(this) || this.readonly || !this.isConnected) {
+      event.stopImmediatePropagation();
+      if (this.control && this.control.value !== this.value) this.control.value = this.value;
+      return;
+    }
     const raw = (event.target as HTMLInputElement).value;
     const next = this.sanitize(raw);
     const previousFilled = this.filledSegmentCount;
@@ -839,6 +864,9 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     }
     this.touched = true;
     this.value = next;
+    // Sanitizing rewrites the native value, which can suppress the platform's own `change`, so the
+    // edit is committed by Enter or blur like a fixed-cell edit.
+    this.segmentEditPendingChange = true;
     this.revealActiveSegment();
     relayNativeEvent(this, event);
     this.emit('lr-input', { value: next });
@@ -847,7 +875,8 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (isLiveDisabled(this) || shouldIgnoreNavigationKey(event)) return;
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    // Shift+Arrow extends the native selection, which keyup maps back onto the cells.
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.shiftKey) {
       event.preventDefault();
       const physical = event.key === 'ArrowRight' ? 1 : -1;
       const delta = this.effectiveDirection === 'rtl' ? -physical : physical;
@@ -902,11 +931,30 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     event.preventDefault();
     if (!pasted) return;
     const values = Array.from({ length: this.renderedSegmentCount }, (_, index) => pasted[index] ?? '');
-    this.commitSegmentEdit(values, 'insertFromPaste', pasted, Math.min(pasted.length, this.renderedSegmentCount - 1));
+    const nextActive = Math.min(pasted.length, this.renderedSegmentCount - 1);
+    // Pasting the code already entered changes nothing, so it emits nothing.
+    const current = this.normalizedSegmentValues();
+    if (values.every((value, index) => value === current[index])) {
+      this.setActiveSegment(nextActive);
+      return;
+    }
+    this.commitSegmentEdit(values, 'insertFromPaste', pasted, nextActive);
   };
 
   private onChange = (event: Event): void => {
+    if (isLiveDisabled(this) || !this.isConnected) {
+      event.stopPropagation();
+      return;
+    }
+    // An Enter submission already committed this value; the platform's later blur-time `change`
+    // for the same edit is not a second commit.
+    if (!this.segmentEditPendingChange && this.changeFlushedValue === this.value) {
+      this.changeFlushedValue = undefined;
+      event.stopPropagation();
+      return;
+    }
     this.segmentEditPendingChange = false;
+    this.changeFlushedValue = undefined;
     const value = this.value;
     relayNativeEvent(this, event);
     this.emit('lr-change', { value });
@@ -916,11 +964,18 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     if (!this.segmentEditPendingChange) return;
     this.segmentEditPendingChange = false;
     const value = this.value;
+    this.changeFlushedValue = value;
     emitValueEvents(this, 'change', { value }, (detail) => this.emit('lr-change', detail));
   }
 
   private onFocus = (event: FocusEvent): void => {
+    // A same-task fieldset cascade leaves the native control focusable until the next render.
+    if (isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
     this.focused = true;
+    this.changeFlushedValue = undefined;
     relayNativeEvent(this, event);
   };
   private onBlur = (event: FocusEvent): void => {
@@ -970,11 +1025,10 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const labelledBy = hasNamedLabel && !hostLabel ? this.labelId : nothing;
     let segmentIndex = -1;
 
-    return html`
-      <div part="base form-control">
-        <label part="label form-control-label" id=${this.labelId} for="control" ?hidden=${!hasLabel}>
-          ${this.label}<slot name="label"></slot>
-        </label>
+    return html`<div part="base form-control">
+        <label part="label form-control-label" id=${this.labelId} for="control" ?hidden=${!hasLabel}
+          >${this.label}<slot name="label"></slot
+        ></label>
         <div part="field segments" @click=${() => this.focus()}>
           ${this.cells.map((cell) =>
             cell.kind === 'separator'
@@ -986,7 +1040,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
             id="control"
             name=${this.name || nothing}
             type="text"
-            .value=${this.value}
+            .value=${live(this.value)}
             maxlength=${this.renderedSegmentCount}
             inputmode=${this.type === 'numeric' ? 'numeric' : 'text'}
             autocomplete=${this.autocomplete}
@@ -1013,8 +1067,7 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
           />
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
-      </div>
-    `;
+      </div>`;
   }
 }
 

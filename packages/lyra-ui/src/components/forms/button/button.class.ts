@@ -44,7 +44,7 @@ import {
   type LyraFormValidator,
 } from '../form-validator.js';
 import { findDefaultButton, isImplicitSubmission, isImplicitSubmissionInput, submitFormImplicitly } from '../../../internal/submit-on-enter.js';
-import { createButtonExternalLabelController } from './button-external-label.js';
+import { authoredButtonLabel, createButtonExternalLabelController } from './button-external-label.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -107,16 +107,23 @@ export interface LyraButtonEventMap {
  * as a button (e.g. a CTA). Native navigation is then the anchor's own activation, so the
  * submit/reset click handler and `type` (submit/reset) have no effect in that mode. When the
  * button is disabled (its own `disabled` or an ancestor `<fieldset disabled>`) the anchor renders
- * with `aria-disabled="true"` and **no `href`** — an href-less anchor is not focusable or
- * navigable, so a disabled link button genuinely cannot be activated (unlike a bare
- * `aria-disabled` on a still-navigable link). It also dims to `--lr-opacity-disabled` with a
+ * with `aria-disabled="true"`, **no `href`** and no `tabindex` — an href-less anchor is not
+ * focusable or navigable, so a disabled (or loading) link button genuinely cannot be activated
+ * (unlike a bare `aria-disabled` on a still-navigable link), and its clicks do not reach host
+ * listeners. It also dims to `--lr-opacity-disabled` with a
  * `not-allowed` cursor and drops its hover/press feedback, exactly as the native `<button>` path
  * does — an `<a>` can never match the `:disabled` pseudo-class, so that arm of the disabled
  * styling is keyed off `aria-disabled` instead. An unsafe/unparseable `href` falls back to the
  * native `<button>`.
  *
  * `accessibleLabel` (attribute `aria-label`) is forwarded reactively to the internal button/anchor
- * as a literal string (for an icon-only button with no visible label). Host `aria-describedby`
+ * as a literal string (for an icon-only button with no visible label). An explicitly empty value
+ * is forwarded; a whitespace-only one counts as absent, so slotted text or an associated external
+ * `<label>` names the button.
+ *
+ * Submit/reset run after every click listener had its turn: a listener that disables the button or
+ * its fieldset, detaches it, or gives it an `href` cancels the action, while `type` and the form
+ * owner are read when it runs, as a native button reads them. Host `aria-describedby`
  * IDREFs are resolved through `ariaDescribedByElements`; external `aria-labelledby` is not copied
  * across the shadow boundary.
  * Description targets follow same-ID replacement, removal, reinsertion, reconnection and document
@@ -721,13 +728,21 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  navigation (the anchor has no `@click` handler of its own). Disabled and loading buttons
    *  remain inert in both modes. */
   override click(): void {
-    if (this.effectiveDisabled || this.loading) return;
+    if (this.actionBarred) return;
     this.baseEl?.click();
   }
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    if (!this.effectiveDisabled && !this.loading) this.baseEl?.focus(options);
+    if (!this.actionBarred) this.baseEl?.focus(options);
+  }
+
+  /** Disabled, loading, or disabled by an ancestor `<fieldset>` in this very task: the UA's
+   *  synchronous `:disabled` cascade leads `formDisabledCallback()` and this button's next render,
+   *  so the rendered native control may still read as enabled. */
+  private get actionBarred(): boolean {
+    return this.effectiveDisabled || this.loading ||
+      (typeof this.matches === 'function' && this.matches(':disabled'));
   }
 
   override blur(): void {
@@ -825,7 +840,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       if (settled) return;
       settled = true;
       ownerWindow?.removeEventListener('click', finishAtWindow);
-      if (event.defaultPrevented || this.effectiveDisabled || this.loading)
+      // Click listeners ran in between: one that disabled this button (or its fieldset), detached
+      // it, or switched it to link mode cancelled the form action. `type` and the form owner are
+      // read live by the action itself, as a native button reads them at activation.
+      if (event.defaultPrevented || this.actionBarred || !this.isConnected || this.resolvedHref !== null)
         return;
       this.runClickDefaultAction();
     };
@@ -840,6 +858,15 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     // microtask fallback performs the same action when the event never reaches Window.
     ownerWindow?.addEventListener('click', finishAtWindow);
     queueMicrotask(finish);
+  };
+
+  /** A disabled or loading link renders no `href` and no `tabindex`, so it is neither focusable nor
+   *  activatable; its click must not reach host listeners either, matching a disabled native
+   *  button, which dispatches none. */
+  private onLinkClick = (event: MouseEvent): void => {
+    if (!this.effectiveDisabled && !this.loading) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   };
 
   private onFocusChange = (event: FocusEvent): void => {
@@ -1035,7 +1062,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
       const parked = deepActiveElementIn(this.getRootNode() as Document | ShadowRoot) === this;
       if (this.loadingFocus === 'temporary' && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
       this.loadingFocus = undefined;
-      if (parked) this.baseEl?.focus({ preventScroll: true });
+      // A button disabled while loading stays unfocusable, like a native button disabled under focus.
+      if (parked && !this.actionBarred) this.baseEl?.focus({ preventScroll: true });
     }
     syncAriaControlsElements(this, this.baseEl, this.triggerControls);
     this.syncDescribedByElements();
@@ -1167,7 +1195,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         rel=${this.resolvedRel ?? nothing}
         download=${this.download ?? nothing}
         role=${disabled ? 'link' : nothing}
-        aria-label=${this.accessibleLabel ?? nothing}
+        aria-label=${authoredButtonLabel(this.accessibleLabel) ?? nothing}
         aria-haspopup=${this.triggerHasPopup ?? nothing}
         aria-expanded=${this.triggerExpanded ?? nothing}
         aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}
@@ -1175,7 +1203,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         aria-controls=${this.triggerControls || nothing}
         aria-disabled=${disabled ? 'true' : 'false'}
         aria-busy=${this.loading ? 'true' : 'false'}
-        tabindex=${disabled ? '-1' : nothing}
+        @click=${this.onLinkClick}
         @focus=${this.onFocusChange}
         @blur=${this.onFocusChange}
         >${content}</a
@@ -1188,7 +1216,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         ?data-icon-button=${this.isIconButton}
         ?data-grow-label=${this.labelGrows}
         type="button"
-        aria-label=${this.accessibleLabel ?? nothing}
+        aria-label=${authoredButtonLabel(this.accessibleLabel) ?? nothing}
         aria-haspopup=${this.triggerHasPopup ?? nothing}
         aria-expanded=${this.triggerExpanded ?? nothing}
         aria-keyshortcuts=${this.triggerKeyShortcuts ?? nothing}

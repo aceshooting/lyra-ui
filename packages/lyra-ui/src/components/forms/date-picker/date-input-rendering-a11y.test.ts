@@ -236,11 +236,11 @@ it("is accessible", async () => {
   await expect(el).to.be.accessible();
 });
 
-it("transitions the popup with the shared fast-transition token and respects reduced motion", async () => {
+it("transitions the popup with the shared fast-duration token and respects reduced motion", async () => {
   try {
     await setReducedMotion("no-preference");
     const el = (await fixture(
-      html`<lr-date-input data-lr-theme-scope style="--lr-transition-fast: 2s"></lr-date-input>`
+      html`<lr-date-input data-lr-theme-scope style="--lr-duration-fast: 2s"></lr-date-input>`
     )) as LyraDateInput;
     const popup = el.shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
     expect(getComputedStyle(popup).transitionDuration).to.equal("2s");

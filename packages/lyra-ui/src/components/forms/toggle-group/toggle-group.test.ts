@@ -1013,3 +1013,110 @@ describe('<lr-toggle-group>', () => {
     }
   });
 });
+
+describe('<lr-toggle-group> value and lifecycle hardening', () => {
+  it('keeps toggle values non-null when a value attribute is removed', async () => {
+    const group = await mount(html`<lr-toggle-group label="Filters">
+      <lr-toggle value="a">A</lr-toggle>
+      <lr-toggle value="b">B</lr-toggle>
+    </lr-toggle-group>`);
+    const [first, second] = owned(group);
+    const runtime = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
+    const originalIssuedWarnings = runtime.litIssuedWarnings;
+    const warn = console.warn;
+    const messages: string[] = [];
+    runtime.litIssuedWarnings = new Set();
+    console.warn = (message: unknown) => { messages.push(String(message)); };
+    try {
+      first!.removeAttribute('value');
+      second!.pressed = true;
+      first!.pressed = true;
+      await settle();
+      expect(group.value).to.deep.equal(['', 'b']);
+      expect(messages.some((message) => message.includes('ambiguous'))).to.equal(true);
+    } finally {
+      console.warn = warn;
+      if (originalIssuedWarnings === undefined) delete runtime.litIssuedWarnings;
+      else runtime.litIssuedWarnings = originalIssuedWarnings;
+    }
+  });
+
+  it('retires an activation whose group request listener adopted the group into another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Toggle group request adoption"></iframe>`);
+    const foreignDocument = frame.contentDocument!;
+    const group = await mount(html`<lr-toggle-group label="Filters">
+      <lr-toggle value="a">A</lr-toggle>
+      <lr-toggle value="b">B</lr-toggle>
+    </lr-toggle-group>`);
+    const [first] = owned(group);
+    let changes = 0;
+    group.addEventListener('lr-change', () => { changes += 1; });
+    group.addEventListener('lr-toggle-group-toggle-request', () => {
+      foreignDocument.body.append(foreignDocument.adoptNode(group));
+    }, { once: true });
+    control(first!).click();
+    expect(group.ownerDocument === foreignDocument).to.equal(true);
+    expect(first!.pressed).to.equal(false);
+    expect(changes).to.equal(0);
+    group.remove();
+  });
+
+  it('keeps a value assigned before any toggle exists across a DOM move', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-toggle-group label="Filters"></lr-toggle-group></div>`);
+    const group = wrapper.querySelector<LyraToggleGroup>('lr-toggle-group')!;
+    await group.updateComplete;
+    group.value = ['b'];
+    const destination = document.createElement('section');
+    wrapper.append(destination);
+    destination.append(group);
+    for (const value of ['a', 'b']) {
+      const toggle = document.createElement('lr-toggle');
+      toggle.value = value;
+      toggle.textContent = value.toUpperCase();
+      group.append(toggle);
+    }
+    await settle();
+    expect(pressed(owned(group))).to.deep.equal(['b']);
+  });
+
+  it('projects a disabled write once, without a re-entrant second reconciliation', async () => {
+    const group = await mount(html`<lr-toggle-group label="Filters">
+      <lr-toggle value="a">A</lr-toggle>
+    </lr-toggle-group>`);
+    const [toggle] = owned(group);
+    const original = toggle!.setGroupProjection;
+    let projections = 0;
+    toggle!.setGroupProjection = function (this: LyraToggle, projection) {
+      projections += 1;
+      return original.call(this, projection);
+    };
+    try {
+      group.disabled = true;
+      expect(projections).to.equal(1);
+      expect(group.hasAttribute('disabled')).to.equal(true);
+      projections = 0;
+      group.removeAttribute('disabled');
+      expect(group.disabled).to.equal(false);
+      expect(projections).to.equal(1);
+      projections = 0;
+      group.disabled = false;
+      expect(projections).to.equal(0);
+    } finally {
+      toggle!.setGroupProjection = original;
+    }
+  });
+
+  it('moves focus onto a not-yet-rendered toggle that replaced the focused one', async () => {
+    const group = await mount(html`<lr-toggle-group label="Filters">
+      <lr-toggle value="a">A</lr-toggle>
+    </lr-toggle-group>`);
+    const [first] = owned(group);
+    first!.focus();
+    expect(focusedValue(owned(group))).to.equal('a');
+    const replacement = document.createElement('lr-toggle');
+    replacement.value = 'b';
+    replacement.textContent = 'B';
+    first!.replaceWith(replacement);
+    await waitUntil(() => focusedValue(owned(group)) === 'b', 'focus was not repaired onto the replacement toggle');
+  });
+});

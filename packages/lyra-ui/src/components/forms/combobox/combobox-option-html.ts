@@ -1,5 +1,29 @@
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 
+/** Attributes that name or reference ids, classes or slots in the hosting shadow root. */
+const SHADOW_SCOPED_ATTRIBUTES = new Set([
+  'id',
+  'class',
+  'slot',
+  'name',
+  'for',
+  'form',
+  'headers',
+  'list',
+  'itemref',
+  'popovertarget',
+  'commandfor',
+  'anchor',
+  'aria-activedescendant',
+  'aria-controls',
+  'aria-describedby',
+  'aria-details',
+  'aria-errormessage',
+  'aria-flowto',
+  'aria-labelledby',
+  'aria-owns',
+]);
+
 /**
  * Sanitizes the optional `html` of async combobox rows: the optional `dompurify` peer first, then
  * the passive-content pass. Resolves a map from each row to its non-blank sanitized markup, or
@@ -28,6 +52,15 @@ export async function sanitizeComboboxOptionHtml<Row extends { readonly html?: s
     holder.content.replaceChildren(
       passive.sanitizePassiveMarkupFragment(sanitizer, row.html, ownerDocument, 'passive-document')
     );
+    // The markup lands inside this component's own shadow root, beside the ids its ARIA wiring
+    // resolves (`aria-describedby`, `aria-activedescendant`) and the classes its stylesheet
+    // targets. Identity, styling-hook and id-reference attributes could hijack either, and no
+    // consumer stylesheet can reach this markup anyway, so they are all dropped.
+    for (const element of passive.elementsIncludingTemplateContents(holder.content)) {
+      for (const name of element.getAttributeNames()) {
+        if (SHADOW_SCOPED_ATTRIBUTES.has(name.toLowerCase())) element.removeAttribute(name);
+      }
+    }
     const clean = holder.innerHTML;
     // Markup that sanitizes to nothing visible keeps the plain label rather than a blank row.
     if (clean.trim() !== '') sanitized.set(row, clean);

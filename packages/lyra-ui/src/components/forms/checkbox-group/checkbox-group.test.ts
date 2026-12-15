@@ -2466,3 +2466,52 @@ describe('aggregate state consistency', () => {
     expect(changes).to.equal(0);
   });
 });
+
+describe('lr-checkbox-group request listener mutations and reset', () => {
+  for (const mutation of ['move-out', 'detach-group', 'disable-option'] as const) {
+    it(`does not commit an option toggle when a group request listener performs ${mutation}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-checkbox-group label="Topics"><lr-checkbox value="a">A</lr-checkbox><lr-checkbox value="b">B</lr-checkbox></lr-checkbox-group>
+        <div class="outside"></div>
+      </div>`);
+      const group = wrapper.querySelector<LyraCheckboxGroup>('lr-checkbox-group')!;
+      const a = group.querySelector<LyraCheckbox>('lr-checkbox')!;
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'lr-input', 'lr-change']) {
+        a.addEventListener(type, () => events.push(`a:${type}`));
+        group.addEventListener(type, () => events.push(`group:${type}`));
+      }
+      group.addEventListener('lr-checkbox-group-toggle-request', () => {
+        if (mutation === 'move-out') wrapper.querySelector('.outside')!.append(a);
+        else if (mutation === 'detach-group') group.remove();
+        else a.disabled = true;
+      }, { once: true });
+      a.shadowRoot!.querySelector<HTMLElement>('.checkbox-owner')!.click();
+      expect(a.checked).to.equal(false);
+      expect(events).to.deep.equal([]);
+    });
+  }
+
+  it('returns an option owned by another form to pristine validity when the group form resets', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <form id="group-reset-form"><lr-checkbox-group label="Topics">
+        <lr-checkbox value="a" required form="group-reset-other">A</lr-checkbox>
+      </lr-checkbox-group></form>
+      <form id="group-reset-other"></form>
+    </div>`);
+    const form = wrapper.querySelector<HTMLFormElement>('#group-reset-form')!;
+    const a = form.querySelector<LyraCheckbox>('lr-checkbox')!;
+    const owner = a.shadowRoot!.querySelector<HTMLElement>('.checkbox-owner')!;
+    owner.click();
+    owner.click();
+    await a.updateComplete;
+    expect(owner.getAttribute('aria-invalid'), 'precondition').to.equal('true');
+    expect(a.matches(':state(user-invalid)'), 'precondition state').to.equal(true);
+    form.reset();
+    await a.updateComplete;
+    expect(a.checked).to.equal(false);
+    expect(owner.getAttribute('aria-invalid')).to.equal('false');
+    expect(a.matches(':state(user-invalid)')).to.equal(false);
+    expect(a.matches(':state(invalid)'), 'still genuinely invalid').to.equal(true);
+  });
+});

@@ -141,3 +141,22 @@ describe('lr-checkbox owner-disabled, invalid and naming states', () => {
     }
   });
 });
+
+describe('lr-checkbox request listener mutations', () => {
+  for (const mutation of ['detach', 'adopt'] as const) {
+    it(`commits nothing when a toggle-request listener ${mutation}s the checkbox`, async () => {
+      const wrapper = await fixture<HTMLElement>('<div><lr-checkbox>Agree</lr-checkbox></div>');
+      const el = wrapper.querySelector<LyraCheckbox>('lr-checkbox')!;
+      const events: string[] = [];
+      for (const type of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(type, () => events.push(type));
+      const other = document.implementation.createHTMLDocument('other');
+      el.addEventListener('lr-checkbox-toggle-request', () => {
+        if (mutation === 'detach') el.remove();
+        else other.body.append(el);
+      }, { once: true });
+      el.shadowRoot!.querySelector<HTMLElement>('.checkbox-owner')!.click();
+      expect(el.checked).to.equal(false);
+      expect(events).to.deep.equal([]);
+    });
+  }
+});

@@ -236,7 +236,8 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  *   Set `rtl` to start the number at the right edge in a right-to-left layout.
  * @cssprop [--lr-form-control-transition=none] - Opt-in `transition` for the control row's border,
  *   fill and focus halo (for example `border-color 150ms, box-shadow 150ms`). Unset, nothing
- *   animates; reduced motion always disables it.
+ *   animates; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope)
+ *   always disables it.
  * @cssprop [--lr-input-gap=var(--lr-space-xs)] - Gap between the start/end adornments and the
  * native input in the control row. Unlike the size knobs above it does not vary by `size` tier.
  * Override it to retune without a `::part(input-wrapper)` rule.
@@ -345,6 +346,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   set type(next: LyraInputType) {
     const old = this._type;
     this._type = INPUT_TYPES.has(next) ? next : 'text';
+    // Lit never reflects a change that came from the attribute itself, and an unchanged result
+    // requests no update at all, so an unsupported attribute is repaired here.
+    if (this._type !== next && this.hasAttribute('type') && this.getAttribute('type') !== this._type) {
+      this.setAttribute('type', this._type);
+    }
     if (old !== this._type) this.requestUpdate('type', old);
   }
   /** Visual size on the library's one control ladder — shared with `lr-button`/`lr-select`/
@@ -524,6 +530,17 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.editCheckpoint = undefined;
     this.nativeEdit = false;
     this.handledNativeValue = undefined;
+  }
+
+  /**
+   * @internal Records the shown text as already committed: the commit can re-format it (a
+   * localized number) before the native `change` that a typed edit still fires, so the text is
+   * shown now and that `change` is recognized instead of committing the same edit again.
+   */
+  protected markNativeTextCommitted(): void {
+    const input = this.inputEl;
+    if (input && input.value !== this.nativeInputText) input.value = this.nativeInputText;
+    this.handledNativeValue = input?.value;
   }
 
   /** @internal The value an uncommitted user edit started from, or `undefined` when none is pending. */
@@ -877,7 +894,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * `required`) reports `valueMissing`, not a mismatch, exactly like a hand-written comparison
    * would prioritize "did you fill this in" over "does it agree with the other field".
    */
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     const native = this.constraintControl;
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
@@ -1089,11 +1106,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) this.settledDebounce.flush();
     if (isImplicitSubmission(event) && this.nativeEdit && this.editCheckpoint) {
       const accepted = this.commitUserEdit(this.value, this.editCheckpoint);
-      // The commit can re-format the shown text (a localized number) before the native `change`
-      // this Enter still fires; show it now so that `change` carries the text recorded as handled.
-      const input = this.inputEl;
-      if (input && input.value !== this.nativeInputText) input.value = this.nativeInputText;
-      this.handledNativeValue = input?.value;
+      // The native `change` this Enter still fires must carry the text recorded as handled.
+      this.markNativeTextCommitted();
       if (!accepted) { event.preventDefault(); return; }
     }
     submitOnEnter(this, event);

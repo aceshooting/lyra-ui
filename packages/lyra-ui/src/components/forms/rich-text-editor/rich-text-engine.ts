@@ -59,8 +59,6 @@ export interface RichTextEngine {
   readonly dom: HTMLElement;
   /** Canonical HTML and removed count from parsing the initial content once at mount. */
   readonly initial: { readonly html: string; readonly removed: number };
-  /** Sanitizes, parses and serializes `html` without changing the editor. */
-  canonicalize(html: string): { html: string; removed: number };
   /** Replaces the document silently (clears history; fires nothing) and returns its canonical HTML. */
   setContent(html: string, options?: { readonly onlyIfChanged?: boolean }): { html: string; removed: number; changed: boolean };
   getHtml(): string;
@@ -89,6 +87,8 @@ export interface RichTextEngine {
 }
 
 const API_META = 'lr-rich-text-api';
+/** How many items sanitizing removed from the HTML a host-initiated insert carries. */
+const INSERT_REMOVED_META = 'lr-rich-text-insert-removed';
 
 /** Mounts a ProseMirror editor into `mount`; the view finds the enclosing shadow root itself. */
 export function createRichTextEngine(
@@ -334,6 +334,8 @@ export function createRichTextEngine(
       if (pendingSource && (tr.getMeta('paste') || tr.getMeta('uiEvent') === 'drop')) {
         flushPendingFilter();
       }
+      const insertRemoved = tr.getMeta(INSERT_REMOVED_META) as number | undefined;
+      if (insertRemoved) callbacks.filtered('insert', insertRemoved);
       if (destroyed) return;
       if (tr.docChanged) {
         callbacks.documentChanged(tr.getMeta(API_META) ? 'api' : 'user');
@@ -541,10 +543,6 @@ export function createRichTextEngine(
   return {
     dom: view.dom,
     initial: initialCanonical,
-    canonicalize(html) {
-      const { doc, removed } = parseDoc(html);
-      return { html: serialize(doc), removed };
-    },
     setContent(html, options) {
       const { doc, removed } = parseDoc(html);
       const serialized = serialize(doc);
@@ -619,12 +617,10 @@ export function createRichTextEngine(
       });
       const result = sanitize(content);
       const slice: Slice = parser.parseSlice(result.content);
-      const applied = run((state, dispatch) => {
-        dispatch?.(state.tr.replaceSelection(slice));
+      return run((state, dispatch) => {
+        dispatch?.(state.tr.replaceSelection(slice).setMeta(INSERT_REMOVED_META, result.removed));
         return true;
       });
-      if (!destroyed && result.removed > 0) callbacks.filtered('insert', result.removed);
-      return applied;
     },
     selectAll() {
       view.dispatch(view.state.tr.setSelection(new kit.state.AllSelection(view.state.doc)));
@@ -640,7 +636,8 @@ export function createRichTextEngine(
       return rectAround(from, to);
     },
     textBeforeCaret(max) {
-      const { $from } = view.state.selection;
+      const { $from, empty } = view.state.selection;
+      if (!empty) return '';
       const start = Math.max($from.start(), $from.pos - Math.max(0, max));
       return textBetween(view.state.doc, start, $from.pos);
     },

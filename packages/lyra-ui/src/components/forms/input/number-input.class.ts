@@ -67,7 +67,8 @@ const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>([
  * grouping and decimal separators of the effective locale (`25.000` and `10,24` in `de`), while
  * `value`, the submitted form value, `valueAsNumber` and range/step validity keep the native
  * `type="number"` form (`25000`, `10.24`). The internal input becomes a text field with spinbutton
- * semantics; ArrowUp/ArrowDown step the value as the native field does. Grouping is checked, so
+ * semantics; ArrowUp/ArrowDown step the value as the native field does (readonly or disabled, they
+ * keep the text field's caret movement), committing any typed text once. Grouping is checked, so
  * text the locale would not write (`10.24` in `de`, `10,24` in `en`) reports `badInput` instead
  * of being misread. Typed text stays as entered until `change` or blur, which re-format it.
  *
@@ -215,9 +216,16 @@ export class LyraNumberInput extends LyraInput {
     const edit = this.pendingTextEdit;
     this.pendingTextEdit = undefined;
     const keepsDraft = edit !== undefined && edit.value === (next ?? '');
-    this.draftText = keepsDraft ? edit.text : null;
-    this.draftUnparsed = keepsDraft && edit.unparsed;
+    const draftText = keepsDraft ? edit.text : null;
+    const draftUnparsed = keepsDraft && edit.unparsed;
+    const draftChanged = draftText !== this.draftText || draftUnparsed !== this.draftUnparsed;
+    this.draftText = draftText;
+    this.draftUnparsed = draftUnparsed;
     super.value = next;
+    // The draft is not reactive and the base setter skips an unchanged canonical value, so a write
+    // that only replaces or discards the draft (a reset, `value = ''` over unparsed text, or a typed
+    // draft over the same value) still repaints the text and its spinbutton value text.
+    if (draftChanged) this.requestUpdate();
   }
 
   protected override get nativeInputType(): string {
@@ -274,7 +282,8 @@ export class LyraNumberInput extends LyraInput {
   };
 
   private onLocalizedKeyDown = (event: KeyboardEvent): void => {
-    if (!this.textEntry || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+    // A readonly or disabled field cannot step, so its arrows keep their native caret movement.
+    if (!this.textEntry || event.defaultPrevented || isLiveDisabled(this) || this.readonly || shouldIgnoreNavigationKey(event)) return;
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     if (event.composedPath()[0] !== this.input) return;
     event.preventDefault();
@@ -348,6 +357,7 @@ export class LyraNumberInput extends LyraInput {
     if (isLiveDisabled(this) || this.readonly) return;
     const retainsFocus = captureFocusContinuity(this);
     const before = this.value;
+    const editPending = this.pendingEditOrigin !== undefined;
     const checkpoint = this.writeUserEdit(() => {
       if (direction === 'up') this.stepUp();
       else this.stepDown();
@@ -358,6 +368,12 @@ export class LyraNumberInput extends LyraInput {
       const value = this.value;
       this.announceUserEdit('insertReplacementText');
       this.commitUserEdit(value, checkpoint);
+      // The step committed any text typed before it; the native `change` that text still fires on
+      // blur must not commit it a second time.
+      if (editPending) this.markNativeTextCommitted();
+    } else if (!editPending) {
+      // A step at a bound changed nothing; its checkpoint must not become a later edit's origin.
+      this.clearEditCheckpoint();
     }
     // The buttons are not tab stops, so a click would otherwise leave focus nowhere useful --
     // hand it to the field the user is editing, matching the clear button's own behavior.
