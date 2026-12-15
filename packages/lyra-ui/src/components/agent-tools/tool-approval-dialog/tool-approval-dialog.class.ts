@@ -25,7 +25,11 @@ import {
   type ApprovalDecision,
 } from '../approval-state.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
-import { optionalLiteralSetConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import {
+  declaredDefaultConverter,
+  falseDefaultSpellcheckConverter,
+  optionalLiteralSetConverter,
+} from '../../../internal/converters.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
@@ -319,12 +323,12 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   }
 
   /** Native editing-assistance attributes forwarded to the raw-JSON textarea. */
-  @property({ converter: spellcheckConverter }) override spellcheck = false;
-  @property() override autocapitalize = 'off';
-  @property({ attribute: 'autocorrect' }) autoCorrect = 'off';
-  @property() autocomplete = 'off';
+  @property({ converter: falseDefaultSpellcheckConverter }) override spellcheck = false;
+  @property({ converter: declaredDefaultConverter('off') }) override autocapitalize = 'off';
+  @property({ attribute: 'autocorrect', converter: declaredDefaultConverter('off') }) autoCorrect = 'off';
+  @property({ converter: declaredDefaultConverter('off') }) autocomplete = 'off';
   /** Native `wrap` mode of the arguments editor textarea: `soft` (default), `hard` or `off`. */
-  @property() wrap: ToolApprovalDialogWrap = 'soft';
+  @property({ converter: declaredDefaultConverter<ToolApprovalDialogWrap>('soft') }) wrap: ToolApprovalDialogWrap = 'soft';
   @property({ attribute: 'inputmode' }) override inputMode = '';
   @property({ attribute: 'enterkeyhint' }) override enterKeyHint = '';
 
@@ -402,6 +406,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
           this.overlay?.deactivate();
           this.overlay = undefined;
         }, () => !this.open);
+        this.resetProposalState();
       }
     }
     const proposalChanged = changed.has('proposalKey') || changed.has('toolName') || changed.has('args');
@@ -430,6 +435,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     this.suppressNextErrorAnnouncement = false;
     if (changed.has('open') && this.open) {
       this.overlay?.focusInitial();
+      const deny = this.shadowRoot?.querySelector<HTMLElement & { disabled?: boolean }>('[part="deny-button"]');
+      if (deny && !deny.disabled && shadowFocusTarget(this) !== deny) {
+        deny.focus();
+      }
       return;
     }
     if (changed.has('editing')) {
@@ -506,6 +515,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   close(reason: ToolApprovalDialogCloseReason = 'api'): void {
     if (!this.open) return;
     this.open = false;
+    this.resetProposalState();
     this.emit('lr-close', { reason });
     // The close-reason union is open-ended (`string & {}`), which TypeScript cannot narrow by equality.
     if (reason === 'approve') this.emit('lr-decision-settled', { decision: approvalDecision('approve') });
@@ -632,7 +642,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
                   autocomplete=${this.autocomplete || nothing}
                   autocapitalize=${this.autocapitalize || nothing}
                   autocorrect=${this.autoCorrect || nothing}
-                  wrap=${this.wrap}
+                  wrap=${this.wrap || 'soft'}
                   inputmode=${this.inputMode || nothing}
                   enterkeyhint=${this.enterKeyHint || nothing}
                   aria-label=${this.localize('toolApprovalArgsLabel')}

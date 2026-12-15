@@ -400,3 +400,63 @@ it('moves focus to the last surviving decision after several trailing rules are 
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement === decisionSelects(el)[1]).to.equal(true);
 });
+
+it('announces crossing the render cap after reparenting or iframe adoption without duplicating an already-limited cap', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(3)}></lr-permission-rules>`);
+  const container = document.createElement('div');
+  document.body.append(container);
+  try {
+    container.append(el);
+    el.rules = manyRules(101);
+    await el.updateComplete;
+    const limitText = el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+    expect(sinkTexts()).to.deep.equal([limitText]);
+  } finally {
+    container.remove();
+  }
+
+  const adopted = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(3)}></lr-permission-rules>`);
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const otherDocument = iframe.contentDocument!;
+    otherDocument.body.append(adopted);
+    adopted.rules = manyRules(101);
+    await adopted.updateComplete;
+    const limitText = adopted.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim();
+    expect(sinkTexts('polite', otherDocument)).to.deep.equal([limitText]);
+    expect(sinkTexts()).to.deep.equal([]);
+  } finally {
+    adopted.remove();
+    iframe.remove();
+  }
+
+  const alreadyLimited = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(101)}></lr-permission-rules>`);
+  const nextContainer = document.createElement('div');
+  document.body.append(nextContainer);
+  try {
+    nextContainer.append(alreadyLimited);
+    alreadyLimited.rules = manyRules(102);
+    await alreadyLimited.updateComplete;
+    expect(sinkTexts()).to.deep.equal([]);
+  } finally {
+    nextContainer.remove();
+  }
+});
+
+it('paints light and dark option surfaces on the native decision select', async () => {
+  const wrapper = await fixture(html`
+    <div>
+      <lr-permission-rules data-lr-theme="light" .rules=${rules}></lr-permission-rules>
+      <lr-permission-rules data-lr-theme="dark" .rules=${rules}></lr-permission-rules>
+    </div>
+  `);
+  const [light, dark] = [...wrapper.querySelectorAll<LyraPermissionRules>('lr-permission-rules')];
+  await Promise.all([light!.updateComplete, dark!.updateComplete]);
+  const lightOption = light!.shadowRoot!.querySelector<HTMLOptionElement>('select[part="decision"] option')!;
+  const darkOption = dark!.shadowRoot!.querySelector<HTMLOptionElement>('select[part="decision"] option')!;
+  expect(getComputedStyle(lightOption).backgroundColor).to.equal('rgb(255, 255, 255)');
+  expect(getComputedStyle(lightOption).color).to.equal('rgb(10, 10, 10)');
+  expect(getComputedStyle(darkOption).backgroundColor).to.equal('rgb(10, 10, 10)');
+  expect(getComputedStyle(darkOption).color).to.equal('rgb(250, 250, 250)');
+});

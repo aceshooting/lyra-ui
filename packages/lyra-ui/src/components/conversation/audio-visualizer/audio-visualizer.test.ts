@@ -1168,24 +1168,71 @@ describe('live analyser draw loop', () => {
 });
 
 describe('reduced-motion ambient throttling in drawFrame', () => {
-  it('throttles ambient (no-live-signal) redraws to the ~2Hz interval, then draws for real once it elapses', async () => {
+  it('throttles ambient (no-live-signal) redraws with a deferred timer instead of rAF busy-waiting, then draws once elapsed', async () => {
     await withForcedReducedMotion(async () => {
-      const el = (await fixture(html`<lr-audio-visualizer state="idle"></lr-audio-visualizer>`)) as LyraAudioVisualizer;
-      const priv = el as unknown as {
-        lastAmbientDrawMs: number;
-      };
-      // Drive drawFrame by hand with controlled timestamps so the 500ms throttle window is deterministic.
-      await waitUntil(() => visibilityOf(el).visible);
-      cancelCurrentFrame(el);
-      priv.lastAmbientDrawMs = 1000;
+      const scheduledDelays: number[] = [];
+      const originalSetTimeout = window.setTimeout;
+      const restoreSetTimeout = replaceOwnProperty(
+        window,
+        'setTimeout',
+        ((cb: TimerHandler, delay?: number, ...args: unknown[]) => {
+          scheduledDelays.push(Number(delay ?? 0));
+          return Reflect.apply(originalSetTimeout, window, [cb, delay, ...args]) as number;
+        }) as typeof window.setTimeout,
+      );
+      try {
+        const el = (await fixture(html`<lr-audio-visualizer state="idle"></lr-audio-visualizer>`)) as LyraAudioVisualizer;
+        const priv = el as unknown as {
+          lastAmbientDrawMs: number;
+          reducedMotionRetry: TestOwnedAnimationFrame;
+        };
+        // Drive drawFrame by hand with controlled timestamps so the 500ms throttle window is deterministic.
+        await waitUntil(() => visibilityOf(el).visible);
+        cancelCurrentFrame(el);
+        scheduledDelays.length = 0;
+        priv.lastAmbientDrawMs = 1000;
 
-      invokeDrawFrame(el, 1200); // 200ms later: still inside the throttle window
-      expect(priv.lastAmbientDrawMs).to.equal(1000); // no real draw happened
-      expect(frameHandle(el)).to.not.be.undefined; // but another frame was requested
+        invokeDrawFrame(el, 1200); // 200ms later: still inside the throttle window
+        expect(priv.lastAmbientDrawMs).to.equal(1000); // no real draw happened
+        expect(frameHandle(el)).to.be.undefined; // no per-frame rAF busy-wait
+        expect(priv.reducedMotionRetry.pending).to.equal(true);
+        expect(scheduledDelays).to.deep.equal([300]);
 
-      cancelCurrentFrame(el);
-      invokeDrawFrame(el, 1600); // 600ms after the last real draw: interval elapsed, draws for real
-      expect(priv.lastAmbientDrawMs).to.equal(1600);
+        // Visibility hidden cancels the deferred retry timer.
+        await setDisplayed(el, false);
+        expect(priv.reducedMotionRetry.pending).to.equal(false);
+        await setDisplayed(el, true);
+        cancelCurrentFrame(el);
+        priv.lastAmbientDrawMs = 1000;
+        invokeDrawFrame(el, 1200);
+        expect(priv.reducedMotionRetry.pending).to.equal(true);
+
+        // Switching to a live signal cancels the deferred ambient retry timer.
+        el.level = 0.4;
+        await el.updateComplete;
+        expect(priv.reducedMotionRetry.pending).to.equal(false);
+
+        el.level = null;
+        await el.updateComplete;
+        cancelCurrentFrame(el);
+        priv.lastAmbientDrawMs = 1000;
+        invokeDrawFrame(el, 1200);
+        expect(priv.reducedMotionRetry.pending).to.equal(true);
+
+        cancelCurrentFrame(el);
+        invokeDrawFrame(el, 1600); // 600ms after the last real draw: interval elapsed, draws for real
+        expect(priv.lastAmbientDrawMs).to.equal(1600);
+        expect(priv.reducedMotionRetry.pending).to.equal(false);
+
+        // Disconnect cancels a pending retry timer.
+        priv.lastAmbientDrawMs = 1600;
+        invokeDrawFrame(el, 1700);
+        expect(priv.reducedMotionRetry.pending).to.equal(true);
+        el.remove();
+        expect(priv.reducedMotionRetry.pending).to.equal(false);
+      } finally {
+        restoreSetTimeout();
+      }
     });
   });
 });
@@ -2074,5 +2121,151 @@ it('clamps extreme devicePixelRatio and keeps backing store dimensions at least 
     expect(canvas.height).to.equal(40);
   } finally {
     (window as unknown as { devicePixelRatio: number }).devicePixelRatio = original;
+  }
+});
+
+it('repairs invalid state and mode attributes written post-mount while already at their defaults', async () => {
+  const el = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer></lr-audio-visualizer>`);
+  expect(el.state).to.equal('idle');
+  expect(el.mode).to.equal('bars');
+
+  el.setAttribute('state', 'invalid');
+  el.setAttribute('mode', 'invalid');
+  await el.updateComplete;
+
+  expect(el.state).to.equal('idle');
+  expect(el.mode).to.equal('bars');
+  expect(el.getAttribute('state')).to.equal('idle');
+  expect(el.getAttribute('mode')).to.equal('bars');
+});
+
+it('tears down existing watchers before re-creating them on repeated connectedCallback()', async () => {
+  const observers: Array<{ disconnected: boolean }> = [];
+  class TrackingResizeObserver {
+    disconnected = false;
+    constructor() {
+      observers.push(this);
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {
+      this.disconnected = true;
+    }
+  }
+  const restoreResizeObserver = replaceOwnProperty(window, 'ResizeObserver', TrackingResizeObserver);
+  try {
+    const el = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer></lr-audio-visualizer>`);
+    expect(observers.length).to.equal(1);
+    expect(observers[0]!.disconnected).to.equal(false);
+
+    const priv = el as unknown as {
+      stopDprWatch?: () => void;
+      stopMotionWatch?: () => void;
+    };
+    const originalDprStop = priv.stopDprWatch;
+    const originalMotionStop = priv.stopMotionWatch;
+    let dprStops = 0;
+    let motionStops = 0;
+    priv.stopDprWatch = () => {
+      dprStops += 1;
+      originalDprStop?.();
+    };
+    priv.stopMotionWatch = () => {
+      motionStops += 1;
+      originalMotionStop?.();
+    };
+
+    el.connectedCallback();
+    expect(observers.length).to.equal(2);
+    expect(observers[0]!.disconnected).to.equal(true);
+    expect(observers[1]!.disconnected).to.equal(false);
+    expect(dprStops).to.equal(1);
+    expect(motionStops).to.equal(1);
+
+    el.remove();
+    expect(observers[1]!.disconnected).to.equal(true);
+  } finally {
+    restoreResizeObserver();
+  }
+});
+
+it('recreates an externally closed AudioContext and still closes context when sourceNode.disconnect() throws', async () => {
+  const contexts: FakeAudioContext[] = [];
+  let throwOnDisconnect = false;
+
+  class FakeAudioContext extends EventTarget {
+    state: 'suspended' | 'running' | 'closed' = 'running';
+    stateChangeListeners = 0;
+    closeCalls = 0;
+    suspendCalls = 0;
+    constructor() {
+      super();
+      contexts.push(this);
+    }
+    override addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void {
+      if (type === 'statechange') this.stateChangeListeners += 1;
+      super.addEventListener(type, listener, options);
+    }
+    override removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void {
+      if (type === 'statechange') this.stateChangeListeners -= 1;
+      super.removeEventListener(type, listener, options);
+    }
+    createMediaStreamSource(): { connect: () => void; disconnect: () => void } {
+      return {
+        connect: () => {},
+        disconnect: () => {
+          if (throwOnDisconnect) throw new Error('disconnect failed');
+        },
+      };
+    }
+    createAnalyser(): { fftSize: number; frequencyBinCount: number; getByteTimeDomainData: () => void } {
+      return { fftSize: 256, frequencyBinCount: 128, getByteTimeDomainData: () => {} };
+    }
+    resume(): Promise<void> {
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    suspend(): Promise<void> {
+      this.suspendCalls += 1;
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+    close(): Promise<void> {
+      this.closeCalls += 1;
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+  }
+
+  const restoreAudioContext = replaceOwnProperty(window, 'AudioContext', FakeAudioContext);
+  try {
+    const el = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer></lr-audio-visualizer>`);
+    el.stream = usableAudioStream();
+    await el.updateComplete;
+    expect(contexts.length).to.equal(1);
+    expect(contexts[0]!.stateChangeListeners).to.equal(1);
+
+    // Externally close the context; syncing a new stream detaches its listener and builds a fresh context.
+    contexts[0]!.state = 'closed';
+    el.stream = usableAudioStream();
+    await el.updateComplete;
+    expect(contexts[0]!.stateChangeListeners).to.equal(0);
+    expect(contexts.length).to.equal(2);
+    expect(contexts[1]!.state).to.equal('running');
+    expect(contexts[1]!.stateChangeListeners).to.equal(1);
+
+    // A throwing sourceNode.disconnect() must not prevent suspend on stream removal or close on disconnect.
+    throwOnDisconnect = true;
+    el.stream = null;
+    await el.updateComplete;
+    expect(contexts[1]!.suspendCalls).to.equal(1);
+
+    el.stream = usableAudioStream();
+    await el.updateComplete;
+    expect(() => el.remove()).to.not.throw();
+    expect(contexts[1]!.closeCalls).to.equal(1);
+    expect(contexts[1]!.stateChangeListeners).to.equal(0);
+  } finally {
+    restoreAudioContext();
   }
 });

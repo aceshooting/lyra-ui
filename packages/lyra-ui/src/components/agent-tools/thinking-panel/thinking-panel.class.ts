@@ -1,5 +1,6 @@
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
-import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { labelWithVisibleText, normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { nextId } from '../../../internal/a11y.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -396,15 +397,21 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
 
   override render(): TemplateResult {
     const duration = this.durationDisplay;
+    const fallbackLabel = this.localize('thinkingPanelLabel');
     // Explicit property overrides outrank catalogs, including when they equal the built-in English
     // text or are empty; only omission enters localization.
-    const label = this.label == null ? this.localize('thinkingPanelLabel') : this.label;
+    const label = this.label == null ? fallbackLabel : this.label;
+    const hostContext = resolveAccessibleName(this);
+    const visible = [normalizeLabel(label), duration?.text].filter(Boolean).join(' ');
+    const headerLabel = hostContext ? labelWithVisibleText(visible, hostContext) : visible ? nothing : fallbackLabel;
+    const bodyLabel = resolveAccessibleName(this, label, fallbackLabel) ?? fallbackLabel;
 
     return html`
       <div part="base">
         <button
           part="header"
           type="button"
+          aria-label=${headerLabel}
           aria-expanded=${this.expanded ? 'true' : 'false'}
           aria-controls=${this.bodyId}
           @click=${this.toggle}
@@ -421,7 +428,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
           part="body"
           id=${this.bodyId}
           role="group"
-          aria-label=${hostAriaLabel(this) ?? label}
+          aria-label=${bodyLabel}
           ?hidden=${!this.expanded}
           @scroll=${this.onScroll}
         >

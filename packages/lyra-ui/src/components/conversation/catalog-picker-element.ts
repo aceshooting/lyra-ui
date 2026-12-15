@@ -1,7 +1,11 @@
 import type { PropertyDeclarations } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AutocorrectState } from '../../internal/native-text-control.js';
-import { autocorrectConverter, spellcheckFromAttributeConverter } from '../../internal/converters.js';
+import {
+  autocorrectConverter,
+  omittedEmptyStringConverter,
+  spellcheckFromAttributeConverter,
+} from '../../internal/converters.js';
 import type { LyraLabelDisplay, LyraLabelPlacement } from '../../internal/variants.js';
 import { LyraFormControlElement } from '../../internal/form-control-element.js';
 import {
@@ -15,7 +19,10 @@ import { GlassScrollLayer } from '../../internal/glass-scroll-layer.js';
 import { syncValidityStates } from '../../internal/custom-states.js';
 import type { LyraSelectionDirection } from '../../internal/shared-unions.js';
 import { shadowFocusTarget } from '../../internal/active-element.js';
-import { syncAriaDescribedByElements } from '../../internal/aria-reflection.js';
+import {
+  acquireNativeControlDescription,
+  type NativeControlDescriptionLease,
+} from '../../internal/native-control-description.js';
 import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
@@ -52,16 +59,14 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     required: { type: Boolean, reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    readonly: { type: Boolean, reflect: true, noAccessor: true },
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
   };
 
   /** Informational only (e.g. `'ollama'`, `'elevenlabs'`); rendered as a small leading badge. */
   @property() provider = '';
   /** Let the user type/commit a value that isn't in `catalog`, even when `catalog` is non-empty. */
   @property({ type: Boolean, reflect: true, attribute: 'allow-custom' }) allowCustom = false;
-  /** Keeps user edits and catalog commits from changing `value` while retaining focus, popup
-   *  navigation, selection/copy, form submission, reset, and programmatic writes. */
-  @property({ type: Boolean, reflect: true }) readonly: boolean = false;
   /**
    * Optional visible title above the control, rendered alongside the `label` slot in a
    * `part="form-control-label"` `<label>` paired with the active control's id. A host `aria-label`
@@ -139,11 +144,18 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
   private _name = '';
   private _disabled = false;
   private _required = false;
+  private _readonly = false;
+  private reflectingName = false;
+  private reflectingDisabled = false;
+  private reflectingRequired = false;
+  private reflectingReadonly = false;
   protected suppressControlBlur = false;
   protected modeFocusRepair?: ComposedFocusRepairSnapshot;
   protected focusedModeRepair?: ComposedFocusRepairSnapshot;
   protected focusReturnTarget?: HTMLElement;
-  private hasSyncedDescribedByElements = false;
+  private modeFocusGeneration = 0;
+  private catalogControlId?: string;
+  private externalDescriptionLease?: NativeControlDescriptionLease;
 
   constructor() {
     super();
@@ -167,32 +179,68 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
   /** The form submission key, reflected synchronously for native form APIs. */
   get name(): string { return this._name; }
   set name(next: string) {
+    if (this.reflectingName) return;
     const old = this._name;
     this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
+    this.reflectingName = true;
+    try {
+      reflectFormName(this, this._name);
+    } finally {
+      this.reflectingName = false;
+    }
+    this.requestUpdate('name', old, { reflect: false });
   }
 
   get disabled(): boolean { return this._disabled; }
   set disabled(next: boolean) {
+    if (this.reflectingDisabled) return;
     const old = this._disabled;
     this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
+    this.reflectingDisabled = true;
+    try {
+      this.toggleAttribute('disabled', this._disabled);
+    } finally {
+      this.reflectingDisabled = false;
+    }
     this._fieldsetDisabled =
       this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
     if (this._disabled) this.releaseOnDisable();
     // Disabling bars constraint validation, so the violation is dropped synchronously with it.
     this.updateValidity();
-    this.requestUpdate('disabled', old);
+    this.requestUpdate('disabled', old, { reflect: false });
   }
 
   get required(): boolean { return this._required; }
   set required(next: boolean) {
+    if (this.reflectingRequired) return;
     const old = this._required;
     this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
+    this.reflectingRequired = true;
+    try {
+      this.toggleAttribute('required', this._required);
+    } finally {
+      this.reflectingRequired = false;
+    }
     this.updateValidity();
-    this.requestUpdate('required', old);
+    this.requestUpdate('required', old, { reflect: false });
+  }
+
+  /** Keeps user edits and catalog commits from changing `value` while retaining focus, popup
+   *  navigation, selection/copy, form submission, reset, and programmatic writes.
+   *  @default false */
+  get readonly(): boolean { return this._readonly; }
+  set readonly(next: boolean) {
+    if (this.reflectingReadonly) return;
+    const old = this._readonly;
+    this._readonly = Boolean(next);
+    this.reflectingReadonly = true;
+    try {
+      this.toggleAttribute('readonly', this._readonly);
+    } finally {
+      this.reflectingReadonly = false;
+    }
+    this.updateValidity();
+    this.requestUpdate('readonly', old, { reflect: false });
   }
 
   /** Whether the control is disabled explicitly or by an ancestor fieldset. */
@@ -262,16 +310,51 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     this.publishValidityStates();
   }
 
-  protected syncCatalogDescription(controlId: string): void {
-    const hostDescribedBy = this.getAttribute('aria-describedby');
-    // A no-op assignment of ariaDescribedByElements can erase literal hint/error idrefs.
-    if (!hostDescribedBy && !this.hasSyncedDescribedByElements) return;
-    const control = this.renderRoot.querySelector<HTMLElement>(`#${CSS.escape(controlId)}`);
-    this.hasSyncedDescribedByElements = syncAriaDescribedByElements(
-      this,
-      control ?? undefined,
-      hostDescribedBy,
-    );
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.syncCatalogDescription();
+  }
+
+  override disconnectedCallback(): void {
+    this.releaseCatalogDescription();
+    this.clearModeFocus();
+    super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    this.releaseCatalogDescription();
+    this.clearModeFocus();
+    super.adoptedCallback();
+    if (this.hasUpdated) this.syncCatalogDescription();
+  }
+
+  private localCatalogDescriptionIds(): string {
+    const ids: string[] = [];
+    for (const part of ['error', 'hint']) {
+      const el = this.renderRoot?.querySelector<HTMLElement>(`[part="${part}"]`);
+      if (el && !el.hidden && el.id) ids.push(el.id);
+    }
+    return ids.join(' ');
+  }
+
+  protected syncCatalogDescription(controlId = this.catalogControlId): void {
+    if (controlId) this.catalogControlId = controlId;
+    if (!this.isConnected || !this.catalogControlId) return;
+    const control = this.renderRoot?.querySelector<HTMLElement>(`#${CSS.escape(this.catalogControlId)}`);
+    if (!control) return;
+    if (this.externalDescriptionLease) this.externalDescriptionLease.update(control);
+    else {
+      this.externalDescriptionLease = acquireNativeControlDescription(
+        this,
+        control,
+        () => this.localCatalogDescriptionIds(),
+      );
+    }
+  }
+
+  private releaseCatalogDescription(): void {
+    this.externalDescriptionLease?.release();
+    this.externalDescriptionLease = undefined;
   }
 
   protected prepareModeFocus(closedMode: boolean): boolean {
@@ -293,7 +376,15 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     const repair = this.modeFocusRepair;
     this.modeFocusRepair = undefined;
     if (!repair) return;
+    const generation = ++this.modeFocusGeneration;
     this.scheduleAfterUpdate(() => {
+      if (
+        generation !== this.modeFocusGeneration ||
+        !this.isConnected ||
+        repair.document !== this.ownerDocument
+      ) {
+        return;
+      }
       const replacement = this.renderRoot.querySelector<HTMLElement>('[part="trigger"], [part="combobox-input"]');
       const target = replacement && isComposedFocusAvailable(replacement)
         ? replacement : this.modeFocusFallback();
@@ -303,6 +394,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
   }
 
   protected clearModeFocus(): void {
+    this.modeFocusGeneration += 1;
     this.modeFocusRepair = undefined;
     this.focusedModeRepair = undefined;
     this.focusReturnTarget = undefined;

@@ -79,6 +79,7 @@ export const styles = css`
   }
   button[part="frame"] {
     cursor: pointer;
+    min-block-size: var(--lr-size-24px);
   }
   [part="frame"][data-internal] {
     color: var(
@@ -89,6 +90,10 @@ export const styles = css`
   button[part="frame"]:hover,
   button[part="frame"]:focus-visible {
     color: var(--lr-stack-trace-interactive-color, var(--lr-color-brand));
+  }
+  button[part='frame']:hover [part='frame-location'],
+  button[part='frame']:focus-visible [part='frame-location'] {
+    color: inherit;
   }
   /* Hover recolours the label only, leaving pressed nothing to deepen, so pressed tints the
      frame's transparent surface toward --lr-color-mix-partner, which follows the text colour:
@@ -105,8 +110,10 @@ export const styles = css`
   }
   [part="frame-location"] {
     color: var(--lr-color-text-quiet);
-    margin-inline-start: var(--lr-space-xs);
     overflow-wrap: anywhere;
+  }
+  [part='frame-function'] + [part='frame-location'] {
+    margin-inline-start: var(--lr-space-xs);
   }
   [part="frame"][data-raw] {
     white-space: pre-wrap;
@@ -114,6 +121,8 @@ export const styles = css`
   }
   [part="internal-toggle"] {
     display: block;
+    text-align: start;
+    min-block-size: var(--lr-size-24px);
     font: inherit;
     font-size: var(--lr-font-size-xs);
     color: var(--lr-stack-trace-interactive-color, var(--lr-color-brand));

@@ -90,13 +90,13 @@ export type ToolRendererRegistry = ReadonlyMap<string, ToolRendererDefinition>;
 const toolRendererRegistryKey = Symbol.for('@aceshooting/lyra-ui.tool-renderer-registry.v1');
 interface ToolRendererRegistryState {
   readonly defaultRegistry: Map<string, ToolRendererDefinition>;
-  loadCache: WeakMap<LazyToolRendererDefinition, Promise<DirectToolRendererDefinition>>;
+  loadCache: WeakMap<LazyToolRendererDefinition['load'], Promise<DirectToolRendererDefinition>>;
 }
 const toolRendererState = sharedBrowserRegistry<ToolRendererRegistryState>(
   toolRendererRegistryKey,
   () => ({
     defaultRegistry: new Map<string, ToolRendererDefinition>(),
-    loadCache: new WeakMap<LazyToolRendererDefinition, Promise<DirectToolRendererDefinition>>(),
+    loadCache: new WeakMap<LazyToolRendererDefinition['load'], Promise<DirectToolRendererDefinition>>(),
   }),
 );
 const defaultRegistry = toolRendererState.defaultRegistry;
@@ -180,8 +180,9 @@ function unwrapLoadedRenderer(mod: unknown): unknown {
 export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToolRendererDefinition> {
   assertRendererDefinition(def);
   if (!def.load) return Promise.resolve(def);
+  const loader = def.load;
   const cache = toolRendererState.loadCache;
-  const cached = cache.get(def);
+  const cached = cache.get(loader);
   if (cached) return cached;
   let loaded: Promise<DirectToolRendererDefinition | { default: DirectToolRendererDefinition }>;
   try {
@@ -194,9 +195,9 @@ export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToo
     assertDirectRendererDefinition(resolved);
     return resolved;
   });
-  cache.set(def, promise);
+  cache.set(loader, promise);
   void promise.catch(() => {
-    if (cache.get(def) === promise) cache.delete(def);
+    if (cache.get(loader) === promise) cache.delete(loader);
   });
   return promise;
 }

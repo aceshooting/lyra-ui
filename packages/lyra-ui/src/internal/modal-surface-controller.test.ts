@@ -218,4 +218,37 @@ describe('ModalSurfaceController host presentation', () => {
       await host.updateComplete;
     }
   });
+
+  it('preserves the captured opener when reopened while already active', async () => {
+    const opener = document.createElement('button');
+    opener.type = 'button';
+    opener.textContent = 'Trigger';
+    document.body.append(opener);
+    const host = await fixture<ModalHost>(fixtureHtml`<h3c-modal-host></h3c-modal-host>`);
+    try {
+      opener.focus();
+      host.open = true;
+      await host.updateComplete;
+      expect(focusedId(host)).to.equal('first');
+      opener.style.visibility = 'hidden';
+
+      host.surface.open(() => {
+        host.overlay?.resume();
+      });
+
+      host.open = false;
+      requestAnimationFrame(() => {
+        opener.style.visibility = '';
+      });
+      await host.updateComplete;
+      await waitUntil(
+        () => opener.style.visibility === '' && document.activeElement === opener,
+        'deferred focus return did not restore focus to the preserved opener',
+      );
+    } finally {
+      host.open = false;
+      await host.updateComplete;
+      opener.remove();
+    }
+  });
 });

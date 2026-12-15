@@ -39,4 +39,11 @@ describe('tool param schema memoization', () => {
     const badEnumNames = { type: 'string', enum: ['a', 'b'], enumNames: 'AB' } as unknown as ToolParamFormProperty;
     expect(toolParamChoices(badEnumNames)!.map((choice) => choice.label)).to.deep.equal(['a', 'b']);
   });
+
+  it('rejects an empty string enum array while accepting a non-empty one', () => {
+    const emptyEnum: ToolParamFormProperty = { type: 'string', enum: [] };
+    const singleEnum: ToolParamFormProperty = { type: 'string', enum: ['a'] };
+    expect(validToolParamConstraints(emptyEnum)).to.equal(false);
+    expect(validToolParamConstraints(singleEnum)).to.equal(true);
+  });
 });

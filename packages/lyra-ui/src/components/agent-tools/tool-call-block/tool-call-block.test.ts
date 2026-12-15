@@ -8,8 +8,6 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
-import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
 expectLocaleFallback('de-DE', ['durationSeconds', 'toolCallBlockHeaderPending']);
@@ -292,6 +290,29 @@ describe('<lr-tool-call-block>', () => {
     expect([part(el, 'error') !== null, part(el, 'result') !== null]).to.deep.equal([true, true]);
   });
 
+  it('treats an empty plain object from another realm as absent args', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameWindow = iframe.contentWindow as (Window & typeof globalThis) | null;
+      if (!frameWindow) throw new Error('The iframe realm was unavailable.');
+      const emptyCrossRealmArgs = new frameWindow.Object();
+      const el = await fixture<Block>(html`<lr-tool-call-block name="t" expanded></lr-tool-call-block>`);
+      el.args = emptyCrossRealmArgs;
+      await el.updateComplete;
+      expect(part(el, 'args') === null).to.equal(true);
+      expect(part(el, 'empty') !== null).to.equal(true);
+
+      const nonEmptyCrossRealmArgs = frameWindow.Object.assign(new frameWindow.Object(), { q: 'lyra' });
+      el.args = nonEmptyCrossRealmArgs;
+      await el.updateComplete;
+      expect(part(el, 'args') !== null).to.equal(true);
+      expect(part(el, 'empty') === null).to.equal(true);
+    } finally {
+      iframe.remove();
+    }
+  });
+
   it('masks redacted paths, honours a placeholder override and ignores dangling paths', async () => {
     const el = await fixture<Block>(html`<lr-tool-call-block
       name="lookup"
@@ -325,7 +346,6 @@ describe('<lr-tool-call-block>', () => {
       .result=${{ ok: true }}
       error-text="boom"
     ></lr-tool-call-block>`);
-    expectDevWarning(collectionTruncationWarningKey('lr-tool-call-block', 'redactedFields'));
     const hostile: string[] = [];
     Object.defineProperty(hostile, 'length', { value: 1, writable: true });
     Object.defineProperty(hostile, 0, { get: () => 'args.apiKey', enumerable: true });
@@ -335,12 +355,45 @@ describe('<lr-tool-call-block>', () => {
     const view = el.shadowRoot!.querySelector('lr-tool-result-view') as HTMLElement & { result: unknown };
     // The owned snapshot of an unreadable list either drops it or keeps it unreadable; both must
     // leave no unmasked secret reachable.
+    expect(Object.isFrozen(el.redactedFields)).to.equal(true);
     expect(JSON.stringify(viewer.data ?? null)).to.not.contain('secret');
     expect([viewer.data, view.result, text(part(el, 'error')!.querySelector('p'))]).to.deep.equal([
       'Value hidden',
       'Value hidden',
       'Value hidden',
     ]);
+  });
+
+  it('fails closed when redactedFields is a revoked Proxy or throws while reading length', async () => {
+    const revoked = Proxy.revocable(['args.secret'], {});
+    revoked.revoke();
+    const hostileLength = new Proxy(['args.secret'], {
+      getOwnPropertyDescriptor(target, prop) {
+        if (prop === 'length') throw new Error('length blocked');
+        return Reflect.getOwnPropertyDescriptor(target, prop);
+      },
+    });
+
+    for (const badFields of [revoked.proxy, hostileLength]) {
+      const el = await fixture<Block>(html`<lr-tool-call-block
+        name="lookup"
+        expanded
+        .args=${{ secret: 'token' }}
+        .result=${{ ok: true }}
+        error-text="boom"
+      ></lr-tool-call-block>`);
+      el.redactedFields = badFields;
+      await settleChildren(el);
+      const viewer = el.shadowRoot!.querySelector('lr-json-viewer') as HTMLElement & { data: unknown };
+      const view = el.shadowRoot!.querySelector('lr-tool-result-view') as HTMLElement & { result: unknown };
+      expect(Object.isFrozen(el.redactedFields)).to.equal(true);
+      expect(el.redactedFields.length).to.equal(0);
+      expect([viewer.data, view.result, text(part(el, 'error')!.querySelector('p'))]).to.deep.equal([
+        'Value hidden',
+        'Value hidden',
+        'Value hidden',
+      ]);
+    }
   });
 
   it('shows a verbatim label override with a visible status text, and restores the verb when removed', async () => {

@@ -235,6 +235,12 @@ export const trueDefaultSpellcheckConverter: ComplexAttributeConverter<boolean> 
   toAttribute: (value): string | null => (value ? null : 'false'),
 };
 
+/** Spellcheck variant that keeps the default `false` value absent and serializes only `true`. */
+export const falseDefaultSpellcheckConverter: ComplexAttributeConverter<boolean> = {
+  fromAttribute: (value: string | null): boolean => value !== null && asciiLower(value) !== 'false',
+  toAttribute: (value): string | null => (value ? 'true' : null),
+};
+
 /** Parse-only spellcheck variant for non-reflected properties. */
 export const spellcheckFromAttributeConverter: ComplexAttributeConverter<boolean> = {
   fromAttribute: spellcheckUnlessFalse,

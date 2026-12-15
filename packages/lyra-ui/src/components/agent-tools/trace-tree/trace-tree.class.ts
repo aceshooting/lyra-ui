@@ -2,7 +2,9 @@ import { tag } from '../../../internal/prefix.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { html, svg, nothing, type TemplateResult, type PropertyValues, type SVGTemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -351,6 +353,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     this.sourceReveal = undefined;
     this.sourceAnnouncement = undefined;
     this.pendingAnnouncements = [];
+    this.focusWasInside = false;
     super.disconnectedCallback();
   }
 
@@ -370,11 +373,6 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const snapshot = captureHierarchySourceEffects(this, control,
       () => this.treeSource === source && this.sourceWrapper === binding && this.sourceVersion === version);
     if (!snapshot.current()) return;
-    for (const row of this.renderRoot.querySelectorAll<HTMLElement>('[data-source-key]')) {
-      const active = row.dataset['sourceKey'] === this.activeSpanId;
-      row.setAttribute('aria-current', String(active));
-      row.toggleAttribute('data-active', active);
-    }
     const status = applyHierarchySourceEffects(snapshot, {
       errorText: () => this.localize('treeSourceError'),
       loadingText: () => this.localize('loading'),
@@ -712,9 +710,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   private focusRow(row: SpanRow): void {
+    const version = this.sourceVersion;
     this.focusedId = row.span.id;
     void this.updateComplete.then(() => {
-      this.renderedRowById(row.span.id)?.focus();
+      if (this.isConnected && this.treeSource === undefined && this.sourceVersion === version && this.focusedId === row.span.id) {
+        this.renderedRowById(row.span.id)?.focus();
+      }
     });
   }
 
@@ -774,6 +775,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
+        if (isRepeatedActivationKey(e)) return;
         this.selectRow(current.span.id);
         break;
       default:
@@ -781,8 +783,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
   };
 
+  private focusWasInside = false;
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.focusWasInside = captureComposedFocusRepair(this, this) !== null;
     if (this.treeSource !== undefined) this.syncSource();
     if (this.treeSource !== undefined) {
       this.wasSource = true;
@@ -886,6 +891,11 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const focusWasInside = this.focusWasInside;
+    this.focusWasInside = false;
+    if (focusWasInside && this.treeSource === undefined) {
+      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="row"][tabindex="0"]'));
+    }
     if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
     if (changed.has('activeSpanId') && this.activeSpanId) {
       const row = this.renderedRowById(this.activeSpanId);
@@ -997,6 +1007,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
       summary: this.sourceSummary(), content: span => this.renderSourceSpan(span), name: span => this.spanAccessibleLabel(span),
       select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
+      currentKey: this.activeSpanId ?? null,
     });
     const hierarchy = this.hierarchy();
     this.renderedProjectionTruncated = hierarchy.truncated || !!publicCollectionTruncation(this, 'spans');
@@ -1013,12 +1024,12 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         ${rows.length === 0
           ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
           : html`${this.withTokens || this.withCost ? this.renderHeader() : nothing}${repeat(rows, (row) => row.span.id, (row) => this.renderRow(row, firstId, extent))}`}
-        ${this.renderedProjectionTruncated
-          ? html`<p part="limit" role="note">${this.localize('spanProjectionLimit', undefined, {
-              count: this.formatLocaleNumber(this.effectiveMaxNodes),
-            })}</p>`
-          : nothing}
       </div>
+      ${this.renderedProjectionTruncated
+        ? html`<p part="limit" role="note">${this.localize('spanProjectionLimit', undefined, {
+            count: this.formatLocaleNumber(this.effectiveMaxNodes),
+          })}</p>`
+        : nothing}
       <lr-live-region part="live-region" mode="polite"></lr-live-region>
     `;
   }

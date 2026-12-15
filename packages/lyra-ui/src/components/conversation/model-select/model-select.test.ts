@@ -2,6 +2,7 @@ import { resolvedColorIn } from '../../../../test/shadow-style.js';
 import { measureListboxRow } from '../../../../test/row-style.js';
 import { fixture, expect, oneEvent, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import "../../lr-model-select.js";
 import type { LyraModelSelect } from "../../lr-model-select.js";
@@ -2457,13 +2458,13 @@ describe("hint/error chrome", () => {
     if (Reflect.has(control, 'ariaDescribedByElements')) {
       const ids = (control.ariaDescribedByElements ?? []).map((element) => element.id);
       expect(ids).to.include('external-help-text');
+      expect(ids).to.include('model-select-hint');
       expect(control.ariaDescribedByElements?.includes(external)).to.equal(true);
     } else {
-      expect(control.getAttribute('aria-describedby') ?? '').to.contain('external-help-text');
+      expect(control.getAttribute('aria-describedby') ?? '').to.contain('model-select-hint');
     }
-    // The trigger's own hint chrome stays reachable either way -- it's rendered as a literal id
-    // in the control's `aria-describedby` string, independent of the host-reflection branch.
-    expect(el.shadowRoot!.querySelector('[part="hint"]')).to.exist;
+    expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('external-help-text');
+    expect(el.shadowRoot!.querySelector('[part="hint"]') !== null).to.equal(true);
   });
 
   it('resolves a host-authored aria-describedby onto the free-text combobox input (regression)', async () => {
@@ -2479,11 +2480,59 @@ describe("hint/error chrome", () => {
     if (Reflect.has(control, 'ariaDescribedByElements')) {
       const ids = (control.ariaDescribedByElements ?? []).map((element) => element.id);
       expect(ids).to.include('external-help-text-2');
+      expect(ids).to.include('model-select-error');
       expect(control.ariaDescribedByElements?.includes(external)).to.equal(true);
     } else {
-      expect(control.getAttribute('aria-describedby') ?? '').to.contain('external-help-text-2');
+      expect(control.getAttribute('aria-describedby') ?? '').to.contain('model-select-error');
     }
-    expect(el.shadowRoot!.querySelector('[part="error"]')).to.exist;
+    expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('external-help-text-2');
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+  });
+
+  it('combines host aria-describedby and ariaDescribedByElements with hint and error without leaking light-DOM idrefs', async () => {
+    type DescribedElement = HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <span id="ext-model-desc">External description</span>
+        <lr-model-select
+          hint="H"
+          error-text="E"
+          aria-describedby="ext-model-desc"
+          .catalog=${CATALOG}
+        ></lr-model-select>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraModelSelect>('lr-model-select')! as LyraModelSelect & DescribedElement;
+    const ext = wrapper.querySelector<HTMLElement>('#ext-model-desc')!;
+    const control = trigger(el) as HTMLButtonElement & DescribedElement;
+    const reflects = Reflect.has(control, 'ariaDescribedByElements');
+    const describedIds = () =>
+      reflects
+        ? Array.from(control.ariaDescribedByElements ?? []).map((node) => node.id)
+        : (control.getAttribute('aria-describedby')?.match(/\S+/g) ?? []);
+
+    expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('ext-model-desc');
+    if (reflects) {
+      expect(describedIds()).to.deep.equal(['ext-model-desc', 'model-select-error', 'model-select-hint']);
+    } else {
+      expect(describedIds()).to.deep.equal(['model-select-error', 'model-select-hint']);
+    }
+
+    el.removeAttribute('aria-describedby');
+    await el.updateComplete;
+    await waitUntil(() => describedIds().length === 2, 'clearing host aria-describedby retains hint and error');
+    expect(describedIds()).to.deep.equal(['model-select-error', 'model-select-hint']);
+
+    if (reflects && Reflect.has(el, 'ariaDescribedByElements')) {
+      el.ariaDescribedByElements = [ext];
+      await el.updateComplete;
+      await waitUntil(
+        () => describedIds()[0] === 'ext-model-desc',
+        'host ariaDescribedByElements resolves onto the shadow control',
+      );
+      expect(describedIds()).to.deep.equal(['ext-model-desc', 'model-select-error', 'model-select-hint']);
+      expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('ext-model-desc');
+    }
   });
 });
 
@@ -3759,4 +3808,101 @@ it("paints the selected and keyboard-active options with the system highlight un
     probe.remove();
     await setForcedColors("none");
   }
+});
+
+describe('catalog picker reflection, mode focus, and RTL alignment', () => {
+  it('omits empty name reflection, guards disabled reentrancy, and bars validation synchronously on readonly', async () => {
+    const el = await fixture<LyraModelSelect>(
+      html`<lr-model-select name="model" .catalog=${CATALOG}></lr-model-select>`,
+    );
+    el.name = '';
+    expect(el.hasAttribute('name')).to.equal(false);
+    await el.updateComplete;
+    expect(el.hasAttribute('name')).to.equal(false);
+
+    el.setAttribute('name', 'model');
+    expect(el.name).to.equal('model');
+    el.removeAttribute('name');
+    expect(el.name).to.equal('');
+    await el.updateComplete;
+    expect(el.hasAttribute('name')).to.equal(false);
+
+    const internal = el as unknown as { releaseOnDisable: () => void };
+    const originalRelease = internal.releaseOnDisable.bind(el);
+    let releaseCalls = 0;
+    internal.releaseOnDisable = () => {
+      releaseCalls += 1;
+      originalRelease();
+    };
+    el.disabled = true;
+    expect(releaseCalls).to.equal(1);
+    el.disabled = false;
+    await el.updateComplete;
+
+    el.required = true;
+    expect(el.checkValidity()).to.equal(false);
+    el.readonly = true;
+    expect(el.hasAttribute('readonly')).to.equal(true);
+    expect(el.checkValidity()).to.equal(true);
+    el.readonly = false;
+    expect(el.hasAttribute('readonly')).to.equal(false);
+    expect(el.checkValidity()).to.equal(false);
+    await el.updateComplete;
+  });
+
+  it('cancels a pending mode-focus repair when disconnected before reconnect', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div>
+        <lr-model-select .catalog=${CATALOG}></lr-model-select>
+        <button type="button" id="outside-focus">Outside</button>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraModelSelect>('lr-model-select')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside-focus')!;
+    await el.updateComplete;
+
+    await focusByKeyboard(trigger(el));
+    expect(el.shadowRoot!.activeElement === trigger(el)).to.equal(true);
+
+    // Trigger a mode switch and immediately detach before the queued microtask drains.
+    el.allowCustom = true;
+    (el as unknown as { performUpdate(): void }).performUpdate();
+    el.remove();
+    await Promise.resolve();
+    wrapper.prepend(el);
+    await el.updateComplete;
+    await Promise.resolve();
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+    // Repeat when focus explicitly moved elsewhere before reconnect.
+    await focusByKeyboard(input(el));
+    el.allowCustom = false;
+    (el as unknown as { performUpdate(): void }).performUpdate();
+    el.remove();
+    await focusByKeyboard(outside);
+    wrapper.prepend(el);
+    await el.updateComplete;
+    await Promise.resolve();
+    expect(document.activeElement === outside).to.equal(true);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  });
+
+  it('aligns free-text input text to host and ancestor RTL direction', async () => {
+    const direct = await fixture<LyraModelSelect>(
+      html`<lr-model-select dir="rtl" allow-custom value="gpt-4.1"></lr-model-select>`,
+    );
+    await direct.updateComplete;
+    const directStyle = getComputedStyle(input(direct));
+    expect(directStyle.direction).to.equal('rtl');
+    expect(directStyle.textAlign).to.equal('right');
+
+    const ancestor = await fixture<HTMLElement>(html`
+      <div dir="rtl">
+        <lr-model-select allow-custom value="gpt-4.1"></lr-model-select>
+      </div>
+    `);
+    const nested = ancestor.querySelector<LyraModelSelect>('lr-model-select')!;
+    await nested.updateComplete;
+    expect(getComputedStyle(input(nested)).textAlign).to.equal('right');
+  });
 });

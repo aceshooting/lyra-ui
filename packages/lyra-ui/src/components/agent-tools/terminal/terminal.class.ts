@@ -1,6 +1,6 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -16,8 +16,21 @@ import {
 import { ansiSegmentStyle, createAnsiParser, type AnsiStyles } from '../../../internal/ansi.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
-import { observeTextSelection } from '../../../internal/text-selection-observer.js';
+import {
+  getOwnDataDescriptor,
+  isPlainDataRecord,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnDataValue,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
+import {
+  snapshotLyraHighlightAnchorKind,
+  snapshotLyraHighlights,
+} from '../../../internal/highlight-collection.js';
+import {
+  observeTextSelection,
+  textSelectionShadowRoots,
+} from '../../../internal/text-selection-observer.js';
 import { downloadBlob } from '../../../internal/csv.js';
 import type {
   LyraAnchor,
@@ -107,6 +120,25 @@ const TONE_BACKGROUND_VAR: Record<LyraHighlightTone, string> = {
 };
 
 function plainTextOfLine(line: TerminalLine): string { return line.text; }
+
+/** Reads a line-range anchor without invoking accessors or accepting non-integer bounds. */
+function readLineRangeAnchor(
+  value: unknown,
+  knownLineRangeKind = false,
+): { start: number; end: number } | undefined {
+  if (!isPlainDataRecord(value)) return undefined;
+  if (!knownLineRangeKind && readOwnDataValue(value, 'kind') !== 'line-range') return undefined;
+  const start = readOwnDataValue(value, 'start');
+  if (typeof start !== 'number' || !Number.isSafeInteger(start)) return undefined;
+  const endDescriptor = getOwnDataDescriptor(value, 'end');
+  if (endDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+  const rawEnd = endDescriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : endDescriptor.value;
+  if (rawEnd !== undefined) {
+    if (typeof rawEnd !== 'number' || !Number.isSafeInteger(rawEnd) || rawEnd < start) return undefined;
+    return { start, end: rawEnd };
+  }
+  return { start, end: start };
+}
 
 /** Resolves a scalar column without allocating a character array. */
 function columnOffset(text: string, column: number): number {
@@ -439,8 +471,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
+    this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
     // Acquired on connect, not on the first announcement: assistive tech has to have been
     // observing a live region *before* text arrives for the change to be announced at all, and
     // streamed output can start in the same task the element is appended in.
@@ -453,6 +484,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.releaseSelection = undefined;
     this.downloadGeneration += 1;
     this.cancelPendingAnnouncement();
+    this.announcer.setTimerHost(undefined);
   }
 
   override adoptedCallback(): void {
@@ -460,8 +492,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.sink.adopted();
     this.copyFeedback.reset();
     this.downloadGeneration += 1;
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
+    this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -527,13 +558,13 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     const removed = removeCount > 0 ? this.buffer.splice(0, removeCount) : [];
     for (const line of removed) this.retainedCellCount -= line.text.length;
     let resourceTrimmed = 0;
-    while (this.retainedCellCount > MAX_RETAINED_CELLS && this.buffer.length > 1) {
-      const line = this.buffer.shift();
-      if (line) this.retainedCellCount -= line.text.length;
+    while (this.retainedCellCount > MAX_RETAINED_CELLS && this.buffer.length - resourceTrimmed > 1) {
+      this.retainedCellCount -= this.buffer[resourceTrimmed]!.text.length;
       resourceTrimmed++;
     }
+    if (resourceTrimmed > 0) this.buffer.splice(0, resourceTrimmed);
     if (this.pendingOverflow) this.pendingOverflow.linesDropped += removed.length + resourceTrimmed;
-    const trimmed = removed.length > 0 || resourceTrimmed;
+    const trimmed = removed.length > 0 || resourceTrimmed > 0;
     if (!trimmed) return;
     if (refresh) {
       this.invalidateLines();
@@ -799,8 +830,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
     this.emitSearchChangeIfChanged(previousSearch);
     if (this.searchActiveIndex >= 0) this.jumpToActiveMatch();
+    this.explicitRowRefresh = true;
     this.requestUpdate();
     await this.updateComplete;
+    await this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>(tag('virtual-list'))?.updateComplete;
     return this.searchMatches.length;
   }
 
@@ -814,6 +847,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, 1);
     this.emitSearchChangeIfChanged(previousSearch);
     this.jumpToActiveMatch();
+    this.explicitRowRefresh = true;
+    this.requestUpdate();
+    await this.updateComplete;
+    await this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>(tag('virtual-list'))?.updateComplete;
     return true;
   }
 
@@ -825,6 +862,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.searchActiveIndex = advanceViewerSearchIndex(this.searchActiveIndex, this.searchMatches.length, -1);
     this.emitSearchChangeIfChanged(previousSearch);
     this.jumpToActiveMatch();
+    this.explicitRowRefresh = true;
+    this.requestUpdate();
+    await this.updateComplete;
+    await this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<boolean> }>(tag('virtual-list'))?.updateComplete;
     return true;
   }
 
@@ -866,9 +907,11 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     const minLine = this.lines[0]!.number;
     const maxLine = this.lines[this.lines.length - 1]!.number;
     for (const highlight of highlights) {
-      if (highlight.anchor.kind !== 'line-range') continue;
-      const start = Math.max(highlight.anchor.start, minLine);
-      const end = Math.min(highlight.anchor.end ?? highlight.anchor.start, maxLine);
+      if (snapshotLyraHighlightAnchorKind(highlight) !== 'line-range') continue;
+      const range = readLineRangeAnchor(highlight.anchor, true);
+      if (!range) continue;
+      const start = Math.max(range.start, minLine);
+      const end = Math.min(range.end, maxLine);
       for (let lineNumber = start; lineNumber <= end; lineNumber++) {
         if (perLine.has(lineNumber)) continue;
         perLine.set(lineNumber, highlight);
@@ -887,20 +930,24 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     if (shouldIgnoreNavigationKey(e)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      if (isRepeatedActivationKey(e)) return;
       this.activateHighlight(h);
     }
   };
 
   /** Scrolls to a line-range anchor or the highlight with that id, turning `follow` off. Resolves `true` once scrolled, `false` when the target is missing or outside the buffer. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
-    let start: number | undefined;
+    let range: { start: number; end: number } | undefined;
     if (typeof target === 'string') {
       const highlight = this.normalizedHighlights.find((h) => h.id === target);
-      if (highlight?.anchor.kind === 'line-range') start = highlight.anchor.start;
-    } else if (target.kind === 'line-range') {
-      start = target.start;
+      if (highlight && snapshotLyraHighlightAnchorKind(highlight) === 'line-range') {
+        range = readLineRangeAnchor(highlight.anchor, true);
+      }
+    } else {
+      range = readLineRangeAnchor(target);
     }
-    if (start === undefined) return false;
+    if (!range) return false;
+    const start = range.start;
     const found = start >= (this.buffer[0]?.number ?? Infinity) && start <= (this.buffer.at(-1)?.number ?? -Infinity);
     if (!found) return false;
     if (this.follow) {
@@ -952,7 +999,9 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   private onVisibleRangeChanged = (e: CustomEvent<LyraVirtualListRange>): void => {
     e.stopPropagation();
-    const atBottom = this.lines.length === 0 || e.detail.end >= this.lines.length - 1;
+    const committedCount = this.sourceMemo?.source.count ?? 0;
+    const atBottom = committedCount === 0 || e.detail.end >= committedCount - 1;
+    if (!atBottom && this.linesSnapshot === null) return;
     if (atBottom !== this.follow) {
       this.follow = atBottom;
       this.emit('lr-follow-change', { following: atBottom });
@@ -967,7 +1016,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private releaseSelection?: () => void;
 
   /** Binds the shared selection observer to the viewport (re-bound on reconnect). The virtual
-   *  list owns the line text, so its shadow selection is read before the document fallback. */
+   *  list owns the line text, so its shadow root joins the composed-range shadow root list. */
   private bindViewportSelection(): void {
     this.releaseSelection?.();
     const viewport = this.renderRoot.querySelector('[part="viewport"]');
@@ -990,16 +1039,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
           ? { kind: 'line-range', start: Math.min(startLine, endLine), end: Math.max(startLine, endLine) }
           : null;
       this.emit('lr-text-select', { text, anchor, rects } satisfies TextSelectDetail);
-    }, undefined, {
-      readRange: () => {
-        const shadowGetSelection = (root: ShadowRoot | null | undefined) =>
-          (root as unknown as { getSelection?: () => Selection | null } | null | undefined)?.getSelection?.();
-        const listShadow = this.renderRoot.querySelector(tag('virtual-list'))?.shadowRoot;
-        const selection =
-          shadowGetSelection(listShadow) ?? shadowGetSelection(this.shadowRoot) ?? this.ownerDocument.getSelection();
-        return !selection || selection.isCollapsed || selection.rangeCount === 0 ? null : selection.getRangeAt(0);
-      },
-    }) : undefined;
+    }, () => {
+      const listShadow = this.renderRoot.querySelector(tag('virtual-list'))?.shadowRoot;
+      return [...textSelectionShadowRoots(this, viewport), ...(listShadow ? [listShadow] : [])];
+    }, { legacyFallback: true }) : undefined;
   }
 
   // --- Render ------------------------------------------------------------
@@ -1122,7 +1165,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     const explicitRefresh = this.explicitRowRefresh;
     this.explicitRowRefresh = false;
     if (explicitRefresh || ['highlights', 'activeHighlightId', 'locale', 'strings', 'scrollTargetLineNumber'].some(key => changed.has(key))) {
-      this.renderRoot.querySelector<HTMLElement & { requestUpdate(): void }>(tag('virtual-list'))?.requestUpdate();
+      this.renderRoot.querySelector<HTMLElement & { requestUpdate(name?: PropertyKey): void }>(tag('virtual-list'))?.requestUpdate('renderItem');
     }
     // An unchanged `activeItemId` does not scroll again, so re-engaging follow while the target
     // already is the newest line (the reader scrolled away with no new output) scrolls explicitly.

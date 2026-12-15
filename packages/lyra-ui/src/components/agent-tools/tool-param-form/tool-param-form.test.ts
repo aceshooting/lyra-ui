@@ -8,6 +8,7 @@ import type {
 } from '../../lr-tool-param-form.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
 
@@ -2708,4 +2709,460 @@ it('uses the schema bounds and effective decimal separator in numeric editors', 
   control.value = '3.5';
   await control.updateComplete;
   expect(control.validity.rangeOverflow).to.equal(true);
+});
+
+describe('lr-tool-param-form localized numeric drafts and nested control containment', () => {
+  async function typeNumericDraft(
+    el: LyraToolParamForm,
+    control: LyraNumberInput,
+    text: string,
+  ): Promise<void> {
+    await control.updateComplete;
+    const native = control.input!;
+    native.value = text;
+    native.dispatchEvent(new InputEvent('input', {
+      bubbles: true,
+      composed: true,
+      inputType: 'insertText',
+      data: text,
+    }));
+    await el.updateComplete;
+    await control.updateComplete;
+  }
+
+  it('preserves partial localized number drafts while typing -2, 1.8 from 1.5, and 1,000 in en locale', async () => {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        days: { type: 'integer', default: 3 },
+        amount: { type: 'number' },
+      },
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form locale="en" .schema=${schema} .value=${{ amount: 1.5 }}></lr-tool-param-form>
+    `);
+    const daysControl = field(el, 'days').querySelector<LyraNumberInput>('lr-number-input')!;
+    const amountControl = field(el, 'amount').querySelector<LyraNumberInput>('lr-number-input')!;
+
+    await typeNumericDraft(el, daysControl, '-');
+    expect(daysControl.input!.value).to.equal('-');
+    expect(el.checkValidity()).to.equal(false);
+    expect(el.validity.badInput).to.equal(true);
+    expect(el.errors['days']).to.equal('Must be a whole number.');
+
+    await typeNumericDraft(el, daysControl, '-2');
+    expect(daysControl.input!.value).to.equal('-2');
+    expect(el.effectiveValue['days']).to.equal(-2);
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.validity.badInput).to.equal(false);
+
+    await typeNumericDraft(el, amountControl, '1.');
+    expect(amountControl.input!.value).to.equal('1.');
+    await typeNumericDraft(el, amountControl, '1.8');
+    expect(amountControl.input!.value).to.equal('1.8');
+    expect(el.effectiveValue['amount']).to.equal(1.8);
+    expect(el.checkValidity()).to.equal(true);
+
+    for (const partial of ['1', '1,', '1,0', '1,00']) {
+      await typeNumericDraft(el, amountControl, partial);
+      expect(amountControl.input!.value).to.equal(partial);
+    }
+    expect(el.checkValidity()).to.equal(false);
+    expect(el.validity.badInput).to.equal(true);
+
+    await typeNumericDraft(el, amountControl, '1,000');
+    expect(amountControl.input!.value).to.equal('1,000');
+    expect(el.effectiveValue['amount']).to.equal(1000);
+    expect(el.checkValidity()).to.equal(true);
+    expect(el.validity.badInput).to.equal(false);
+  });
+
+  it('reports badInput and localized numeric errors for unparseable text in optional and required numeric fields', async () => {
+    const cases: readonly {
+      readonly type: 'number' | 'integer';
+      readonly required: boolean;
+      readonly expected: string;
+    }[] = [
+      { type: 'number', required: false, expected: 'Must be a finite number.' },
+      { type: 'number', required: true, expected: 'Must be a finite number.' },
+      { type: 'integer', required: false, expected: 'Must be a whole number.' },
+      { type: 'integer', required: true, expected: 'Must be a whole number.' },
+    ];
+    for (const entry of cases) {
+      const schema: FlatToolParamSchema = {
+        type: 'object',
+        properties: { amount: { type: entry.type } },
+        ...(entry.required ? { required: ['amount'] } : {}),
+      };
+      const el = await fixture<LyraToolParamForm>(html`
+        <lr-tool-param-form locale="en" .schema=${schema}></lr-tool-param-form>
+      `);
+      const control = field(el, 'amount').querySelector<LyraNumberInput>('lr-number-input')!;
+      await typeNumericDraft(el, control, 'abc');
+      expect(control.input!.value, `${entry.type}/${entry.required}`).to.equal('abc');
+      expect(el.checkValidity(), `${entry.type}/${entry.required}`).to.equal(false);
+      expect(el.validity.badInput, `${entry.type}/${entry.required}`).to.equal(true);
+      expect(el.errors['amount'], `${entry.type}/${entry.required}`).to.equal(entry.expected);
+
+      el.value = {};
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(control.input!.value).to.equal('');
+      expect(el.validity.badInput).to.equal(false);
+    }
+  });
+
+  it('contains lr-change-request from nested number inputs so document listeners cannot veto commits', async () => {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: { count: { type: 'integer', default: 3 } },
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form locale="en" .schema=${schema}></lr-tool-param-form>
+    `);
+    const control = field(el, 'count').querySelector<LyraNumberInput>('lr-number-input')!;
+    await control.updateComplete;
+
+    let escapedRequests = 0;
+    const vetoListener = (event: Event): void => {
+      escapedRequests += 1;
+      event.preventDefault();
+    };
+    document.addEventListener('lr-change-request', vetoListener);
+    try {
+      const increment = control.shadowRoot!.querySelector<HTMLButtonElement>('[part~="stepper-increment"]')!;
+      increment.click();
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(escapedRequests).to.equal(0);
+      expect(control.value).to.equal('4');
+      expect(el.effectiveValue['count']).to.equal(4);
+
+      await typeNumericDraft(el, control, '7');
+      control.input!.dispatchEvent(new Event('change', { bubbles: true }));
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(escapedRequests).to.equal(0);
+      expect(control.value).to.equal('7');
+      expect(el.effectiveValue['count']).to.equal(7);
+    } finally {
+      document.removeEventListener('lr-change-request', vetoListener);
+    }
+  });
+});
+
+describe('lr-tool-param-form prototype safety, enum selection, reset, limits, and deferred focus guards', () => {
+  it('never renders or announces Object.prototype members after serialization failure', async () => {
+    const protoSchema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        toString: { type: 'string' },
+        constructor: { type: 'string' },
+        form: { type: 'string' },
+      },
+      required: ['form'],
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${protoSchema}></lr-tool-param-form>
+    `);
+    const beforeCatch = assertiveSinkTexts().length;
+    el.value = { bad: () => 'nope' } as unknown as ToolParamFormValue;
+    expect(el.reportValidity()).to.equal(false);
+    for (const key of ['toString', 'constructor', 'form']) {
+      field(el, key).dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+    }
+    await el.updateComplete;
+
+    expect(el.formError).to.equal('Value must be JSON-serializable.');
+    for (const key of ['toString', 'constructor']) {
+      const input = field(el, key).querySelector<HTMLInputElement>('input')!;
+      expect(input.value).to.equal('');
+      expect(input.getAttribute('aria-invalid')).to.equal('false');
+    }
+    const renderedErrors = Array.from(el.shadowRoot!.querySelectorAll('[part="error"]'), (node) => node.textContent ?? '');
+    const catchAnnouncements = assertiveSinkTexts().slice(beforeCatch);
+    for (const text of [...renderedErrors, ...catchAnnouncements]) {
+      expect(text).to.not.include('native code');
+      expect(text).to.not.include('function ');
+    }
+    expect(catchAnnouncements).to.include('Value must be JSON-serializable.');
+  });
+
+  it('announces field and root errors independently for a schema property named "form"', async () => {
+    const collisionSchema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        form: {
+          type: 'string',
+          enum: Array.from({ length: 501 }, (_, index) => `opt-${index}`),
+        },
+      },
+      required: ['form'],
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${collisionSchema}></lr-tool-param-form>
+    `);
+    const step1 = assertiveSinkTexts().length;
+    expect(el.reportValidity()).to.equal(false);
+    await el.updateComplete;
+    expect(assertiveSinkTexts().slice(step1)).to.deep.equal([
+      'This field is required. Tool parameter schemas support at most 100 fields and 500 choices per field.',
+    ]);
+
+    el.value = { form: 'opt-0' };
+    await el.updateComplete;
+    const step2 = assertiveSinkTexts().length;
+    el.value = {};
+    await el.updateComplete;
+    expect(assertiveSinkTexts().slice(step2)).to.deep.equal(['This field is required.']);
+  });
+
+  it('leaves a required string enum with an empty-string option unselected until explicitly chosen', async () => {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        mode: {
+          type: 'string',
+          oneOf: [
+            { const: '', title: 'None' },
+            { const: 'fast', title: 'Fast' },
+          ],
+        },
+      },
+      required: ['mode'],
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${schema} .value=${{}}></lr-tool-param-form>
+    `);
+    const select = field(el, 'mode').querySelector<LyraSelect>('lr-select')!;
+    await select.updateComplete;
+    expect(select.selectedOptions.length).to.equal(0);
+    expect(el.checkValidity()).to.equal(false);
+
+    select.open = true;
+    await select.updateComplete;
+    await waitUntil(() => select.shadowRoot!.querySelectorAll('[part="option"]').length === 2);
+    const noneRow = select.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-value=""]')!;
+    noneRow.click();
+    await el.updateComplete;
+    await select.updateComplete;
+
+    expect(el.value).to.deep.equal({ mode: '' });
+    expect(el.effectiveValue).to.deep.equal({ mode: '' });
+    expect(el.checkValidity()).to.equal(true);
+    expect(select.selectedOptions.length).to.equal(1);
+    expect(select.selectedOptions[0]!.value).to.equal('');
+  });
+
+  it('resets nested select and number controls on form reset and schema replacement while restoring defaults', async () => {
+    const initialSchema: FlatToolParamSchema = {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['a', 'b'] },
+        units: { type: 'string', enum: ['c', 'f'], default: 'c' },
+        count: { type: 'integer' },
+        days: { type: 'integer', default: 3 },
+      },
+      required: ['mode', 'count'],
+    };
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <form>
+          <lr-tool-param-form locale="en" name="args" .schema=${initialSchema}></lr-tool-param-form>
+        </form>
+        <button type="button" class="outside">Outside</button>
+      </div>
+    `);
+    const form = wrapper.querySelector('form')!;
+    const el = form.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('.outside')!;
+    const modeSelect = field(el, 'mode').querySelector<LyraSelect>('lr-select')!;
+    const unitsSelect = field(el, 'units').querySelector<LyraSelect>('lr-select')!;
+    const countInput = field(el, 'count').querySelector<LyraNumberInput>('lr-number-input')!;
+    const daysInput = field(el, 'days').querySelector<LyraNumberInput>('lr-number-input')!;
+    await Promise.all([
+      modeSelect.updateComplete,
+      unitsSelect.updateComplete,
+      countInput.updateComplete,
+      daysInput.updateComplete,
+    ]);
+
+    await focusByKeyboard(modeSelect);
+    await focusByKeyboard(countInput);
+    daysInput.input!.value = 'abc';
+    daysInput.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: 'abc' }));
+    await focusByKeyboard(daysInput);
+    await focusByKeyboard(outside);
+    await el.updateComplete;
+    await Promise.all([modeSelect.updateComplete, countInput.updateComplete, daysInput.updateComplete]);
+
+    expect(modeSelect.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-invalid')).to.equal('true');
+    expect(countInput.hasAttribute('data-invalid')).to.equal(true);
+    expect(countInput.input!.getAttribute('aria-invalid')).to.equal('true');
+    expect(daysInput.input!.value).to.equal('abc');
+    expect(daysInput.validity.badInput).to.equal(true);
+
+    form.reset();
+    await el.updateComplete;
+    await Promise.all([
+      modeSelect.updateComplete,
+      unitsSelect.updateComplete,
+      countInput.updateComplete,
+      daysInput.updateComplete,
+    ]);
+
+    expect(modeSelect.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-invalid')).to.equal('false');
+    expect(modeSelect.matches(':state(user-invalid)')).to.equal(false);
+    expect(unitsSelect.value).to.equal('c');
+    expect(countInput.hasAttribute('data-invalid')).to.equal(false);
+    expect(countInput.input!.getAttribute('aria-invalid')).to.equal('false');
+    expect(countInput.matches(':state(user-invalid)')).to.equal(false);
+    expect(daysInput.value).to.equal('3');
+    expect(daysInput.input!.value).to.equal('3');
+    expect(daysInput.validity.badInput).to.equal(false);
+    expect(daysInput.hasAttribute('data-invalid')).to.equal(false);
+    expect(daysInput.matches(':state(user-invalid)')).to.equal(false);
+
+    await focusByKeyboard(modeSelect);
+    countInput.input!.value = 'xyz';
+    countInput.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: 'xyz' }));
+    await focusByKeyboard(countInput);
+    await focusByKeyboard(outside);
+    await el.updateComplete;
+    await Promise.all([modeSelect.updateComplete, countInput.updateComplete]);
+    expect(modeSelect.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-invalid')).to.equal('true');
+    expect(countInput.input!.value).to.equal('xyz');
+    expect(countInput.hasAttribute('data-invalid')).to.equal(true);
+
+    el.schema = {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['a', 'b', 'c'], default: 'b' },
+        units: { type: 'string', enum: ['c', 'f'], default: 'c' },
+        count: { type: 'integer' },
+        days: { type: 'integer', default: 7 },
+      },
+      required: ['mode', 'count'],
+    };
+    await el.updateComplete;
+    const swappedMode = field(el, 'mode').querySelector<LyraSelect>('lr-select')!;
+    const swappedUnits = field(el, 'units').querySelector<LyraSelect>('lr-select')!;
+    const swappedCount = field(el, 'count').querySelector<LyraNumberInput>('lr-number-input')!;
+    const swappedDays = field(el, 'days').querySelector<LyraNumberInput>('lr-number-input')!;
+    await Promise.all([
+      swappedMode.updateComplete,
+      swappedUnits.updateComplete,
+      swappedCount.updateComplete,
+      swappedDays.updateComplete,
+    ]);
+
+    expect(swappedMode === modeSelect).to.equal(true);
+    expect(swappedCount === countInput).to.equal(true);
+    expect(swappedMode.value).to.equal('b');
+    expect(swappedMode.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute('aria-invalid')).to.equal('false');
+    expect(swappedMode.matches(':state(user-invalid)')).to.equal(false);
+    expect(swappedUnits.value).to.equal('c');
+    expect(swappedCount.value).to.equal('');
+    expect(swappedCount.input!.value).to.equal('');
+    expect(swappedCount.validity.badInput).to.equal(false);
+    expect(swappedCount.hasAttribute('data-invalid')).to.equal(false);
+    expect(swappedCount.input!.getAttribute('aria-invalid')).to.equal('false');
+    expect(swappedCount.matches(':state(user-invalid)')).to.equal(false);
+    expect(swappedDays.value).to.equal('7');
+    expect(swappedDays.input!.value).to.equal('7');
+  });
+
+  it('caps oversized oneOf, items.enum, and items.anyOf choices at 500, reports schema limits, omits FormData, and rejects empty enum', async () => {
+    const oversizedCases: readonly { readonly name: string; readonly property: ToolParamFormProperty }[] = [
+      {
+        name: 'oneOf',
+        property: {
+          type: 'string',
+          oneOf: Array.from({ length: 501 }, (_, index) => ({ const: `opt-${index}`, title: `Option ${index}` })),
+        },
+      },
+      {
+        name: 'items.enum',
+        property: {
+          type: 'array',
+          items: { type: 'string', enum: Array.from({ length: 501 }, (_, index) => `item-${index}`) },
+        },
+      },
+      {
+        name: 'items.anyOf',
+        property: {
+          type: 'array',
+          items: {
+            anyOf: Array.from({ length: 501 }, (_, index) => ({ const: `tag-${index}`, title: `Tag ${index}` })),
+          },
+        },
+      },
+    ];
+    for (const entry of oversizedCases) {
+      const form = await fixture<HTMLFormElement>(html`
+        <form><lr-tool-param-form name="args"></lr-tool-param-form></form>
+      `);
+      const el = form.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+      el.schema = { type: 'object', properties: { choice: entry.property } };
+      await el.updateComplete;
+
+      expect(field(el, 'choice').querySelectorAll('lr-option').length, entry.name).to.equal(500);
+      expect(el.formError, entry.name).to.equal(
+        'Tool parameter schemas support at most 100 fields and 500 choices per field.',
+      );
+      expect(el.checkValidity(), entry.name).to.equal(false);
+      expect(new FormData(form).has('args'), entry.name).to.equal(false);
+    }
+
+    const emptyEnumEl = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${{
+        type: 'object',
+        properties: { choice: { type: 'string', enum: [] } },
+      }}></lr-tool-param-form>
+    `);
+    expect(emptyEnumEl.checkValidity()).to.equal(false);
+    expect(emptyEnumEl.errors['choice']).to.equal('This field has an invalid constraint.');
+  });
+
+  it('skips deferred reportValidity focus on missing-property errors when disabled or removed before render completes', async () => {
+    const missingSchema: FlatToolParamSchema = {
+      type: 'object',
+      properties: { city: { type: 'string' } },
+      required: ['missing'],
+    };
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button type="button" class="anchor">Keep focus</button>
+        <lr-tool-param-form .schema=${missingSchema}></lr-tool-param-form>
+      </div>
+    `);
+    const button = wrapper.querySelector<HTMLButtonElement>('.anchor')!;
+    const disabledForm = wrapper.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+
+    await focusByKeyboard(button);
+    expect(disabledForm.reportValidity()).to.equal(false);
+    disabledForm.disabled = true;
+    await disabledForm.updateComplete;
+    await Promise.resolve();
+    expect(disabledForm.shadowRoot!.activeElement === null).to.equal(true);
+    expect(document.activeElement === button).to.equal(true);
+
+    const removedWrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <button type="button" class="anchor">Keep focus</button>
+        <lr-tool-param-form .schema=${missingSchema}></lr-tool-param-form>
+      </div>
+    `);
+    const removedButton = removedWrapper.querySelector<HTMLButtonElement>('.anchor')!;
+    const removedForm = removedWrapper.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+
+    await focusByKeyboard(removedButton);
+    expect(removedForm.reportValidity()).to.equal(false);
+    removedForm.remove();
+    removedWrapper.append(removedForm);
+    await removedForm.updateComplete;
+    await Promise.resolve();
+    expect(removedForm.shadowRoot!.activeElement === null).to.equal(true);
+    expect(document.activeElement === removedButton).to.equal(true);
+  });
 });

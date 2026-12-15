@@ -4,7 +4,7 @@ import type { LyraPageSource, LyraSourceRecord } from '../../../data-sources.js'
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
 
 import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize } from '../../../internal/source-paging.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -237,7 +237,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
 
-  protected static override readonly ownedCollectionProperties = Object.freeze(['suites', 'statusFilter']);
+  protected static override readonly ownedCollectionProperties = Object.freeze(['suites']);
   /** Each suite (and its nested tests) is caller-owned data -- only the outer sequence is
    *  bounded/detached/frozen. A generic structural clone would silently drop an accessor-defined
    *  `status` (no data descriptor to copy) before `rebuildNormalizedSuites()` ever saw it, so a
@@ -267,6 +267,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private sourceSize?: number;
   private sourceFilter?: string;
   private sourceExpanded = new Map<string, boolean>();
+  private lastSourceResult: unknown;
   @state() private sourceVersion = 0;
   private readonly sourcePages = new SourcePageController<TestResultsSourceRow, TestResultsSourceQuery, TestResultsSourceSummary>(this, {
     normalizeRecord: (record, isCurrent) => this.normalizeSourceRecord(record, isCurrent),
@@ -291,7 +292,13 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         if (++counts[status] > summary[status]) throw new TypeError('Inconsistent status count');
       }
     },
-    onChange: () => { this.sourceVersion++; },
+    onChange: () => {
+      if (this.sourcePages.state.result !== this.lastSourceResult) {
+        this.lastSourceResult = this.sourcePages.state.result;
+        this.sourceExpanded.clear();
+      }
+      this.sourceVersion++;
+    },
   });
 
   /** Complete result provider; undefined restores suites. Same-source assignment refreshes. */
@@ -336,6 +343,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       if (!this.sourceMode) {
         if (this.sourceInputs) this.sourcePages.bind(undefined);
         this.sourceInputs = undefined; this.sourceSize = undefined; this.sourceFilter = undefined;
+        this.sourceExpanded.clear(); this.lastSourceResult = undefined;
         return;
       }
       const source = this.dataSource!;
@@ -352,10 +360,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, size, filter, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       this.cancelLegacy();
-      this.sourceInputs = inputs; this.sourceExpanded.clear();
+      this.sourceInputs = inputs; this.sourceExpanded.clear(); this.lastSourceResult = undefined;
       this.sourcePages.bind({ source, revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
       void this.sourcePages.request(Object.freeze({ statuses: Object.freeze(statuses) }), page, size);
-    } catch { this.sourcePages.bind(undefined); this.sourceInputs = undefined; this.sourceExpanded.clear(); }
+    } catch { this.sourcePages.bind(undefined); this.sourceInputs = undefined; this.sourceExpanded.clear(); this.lastSourceResult = undefined; }
     finally { this.sourceSyncing = false; }
   }
 
@@ -363,7 +371,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private readonly filterGuard = new VetoWriteGuard();
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === 'statusFilter') markVetoGuardWrite(this.filterGuard);
     if (args[0] === 'suites' && this.legacyGeneration !== undefined) {
       this.cancelLegacy();
       this.legacyNeedsNormalization = true;
@@ -381,8 +388,41 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     super.requestUpdate(...args);
   }
 
-  /** When non-empty, only tests whose status is in this set are shown. Empty means "show all". */
-  @property({ attribute: false }) statusFilter: readonly TestStatus[] = [];
+  private _statusFilter: readonly TestStatus[] = Object.freeze([]);
+  private lastStatusFilterAssignment?: {
+    readonly source: WeakRef<object> | { readonly primitive: unknown };
+    readonly retained: readonly TestStatus[];
+  };
+
+  /** When non-empty, only tests whose status is in this set are shown. Empty means "show all".
+   *  @default [] */
+  @property({ attribute: false, noAccessor: true })
+  get statusFilter(): readonly TestStatus[] {
+    return this._statusFilter;
+  }
+  set statusFilter(value: readonly TestStatus[]) {
+    markVetoGuardWrite(this.filterGuard);
+    const previousAssignment = this.lastStatusFilterAssignment;
+    if (
+      Object.is(value, this._statusFilter) ||
+      (previousAssignment &&
+        (('primitive' in previousAssignment.source
+          ? Object.is(value, previousAssignment.source.primitive)
+          : value !== undefined && Object.is(value, previousAssignment.source.deref())) ||
+          Object.is(value, previousAssignment.retained)))
+    ) {
+      return;
+    }
+    const snapshot = snapshotPublicCollection(value, this.ownerDocument?.defaultView) as readonly TestStatus[];
+    if (this.lastStatusFilterAssignment !== previousAssignment) return;
+    const previous = this._statusFilter;
+    this._statusFilter = snapshot;
+    const source = (typeof value === 'object' && value !== null) || typeof value === 'function'
+      ? new WeakRef(value as object)
+      : { primitive: value };
+    this.lastStatusFilterAssignment = { source, retained: snapshot };
+    this.requestUpdate('statusFilter', this.hasUpdated ? previous : undefined);
+  }
 
   /** Stable source-run identity used to correlate lifecycle announcements. */
   @property({ attribute: 'run-id' }) runId: string | null = null;
@@ -444,19 +484,23 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     super.adoptedCallback();
     this.announcements.adopted();
     this.sourcePages.adopted();
-    this.sourceInputs = undefined; this.syncSource();
+    this.sourceInputs = undefined; this.sourceExpanded.clear(); this.lastSourceResult = undefined; this.syncSource();
     if (!this.sourceMode && this.isConnected) this.rebuildNormalizedSuites();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.syncSource();
+    if (this.sourceMode && this.sourcePages.state.result !== this.lastSourceResult) {
+      this.lastSourceResult = this.sourcePages.state.result;
+      this.sourceExpanded.clear();
+    }
     if (this.sourceMode && this.sourcePages.state.result && this.sourcePage !== this.sourcePages.state.page) {
       this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
       this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePage] : undefined;
     }
     if (!this.sourceMode && (changed.has('suites') || changed.has('dataSource') || this.legacyNeedsNormalization)) this.rebuildNormalizedSuites();
-    else if (!this.sourceMode && !this.legacyPending && changed.has('statusFilter')) this.rebuildProjection();
+    else if (!this.sourceMode && !this.legacyPending && !this.legacyError && changed.has('statusFilter')) this.rebuildProjection();
     if (this.detailSlotsDirty) {
       this.rebuildDetailSlotNames();
       this.detailSlotsDirty = false;
@@ -493,6 +537,8 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     const input = this.suites;
     this.legacyPending = true; this.legacyError = false;
     this.normalizedSuitesCache = []; this.projectedSuitesCache = []; this.legacyRows = [];
+    this.completeStatusCounts = { passed: 0, failed: 0, skipped: 0, running: 0 };
+    this.projectionTruncated = false;
     this.legacyDone = new Promise(resolve => { this.settleLegacy = resolve; });
     const rows: typeof this.legacyRows = [];
     const suites: TestSuiteResult[] = [];
@@ -592,7 +638,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     this.cancelLegacy(); this.pendingCompletionRun = undefined;
     this.legacyFilterAnnouncement = false;
     this.statusAnnouncementInitialized = false; this.previousStatusAnnouncement = '';
-    this.sourceInputs = undefined; this.sourceExpanded.clear();
     super.disconnectedCallback();
   }
 
@@ -615,7 +660,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     }
     this.projectedSuitesCache = suites;
     const total = STATUSES.reduce((sum, status) => sum + (!statuses.size || statuses.has(status) ? this.completeStatusCounts[status] : 0), 0);
-    this.projectionTruncated = chosen.size < total;
+    this.projectionTruncated = chosen.size < total || Boolean(publicCollectionTruncation(this, 'suites'));
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -648,7 +693,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         }
       }
     }
-    if (!this.sourceMode && this.limitAnnouncementInitialized && this.projectionTruncated && !this.previouslyTruncated) {
+    if (!this.sourceMode && !this.legacyError && this.limitAnnouncementInitialized && this.projectionTruncated && !this.previouslyTruncated) {
       this.announcements.announcePolite(this.localize('testResultsLimit', undefined, {
         count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_TESTS),
       }));
@@ -881,9 +926,14 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     if (this.sourceMode) return this.renderSource();
     if (this.legacyPending || this.legacyError) return html`<div part=${this.legacyError ? 'input-error' : 'source-status'} aria-busy=${this.legacyPending ? 'true' : 'false'}>${this.localize(this.legacyError ? 'testResultsInputTooLarge' : 'loading')}</div><lr-live-region mode="polite"></lr-live-region>`;
     const ariaLabel = overallSemanticLabel(this, this.localize('testResultsLabel'));
+    const limitNote = this.projectionTruncated
+      ? html`<p part="limit" role="note">${this.localize('testResultsLimit', undefined, {
+          count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_TESTS),
+        })}</p>`
+      : nothing;
     return html`
       ${this.normalizedSuitesCache.length === 0
-        ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
+        ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>${limitNote}`
         : html`
             <div
               part="base"
@@ -895,11 +945,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
               ${this.projectedSuitesCache.length === 0
                 ? html`<lr-empty part="empty" heading=${this.localize('noMatches')}></lr-empty>`
                 : repeat(this.projectedSuitesCache, (suite) => suite.id, (suite, index) => this.renderSuite(suite, index))}
-              ${this.projectionTruncated
-                ? html`<p part="limit" role="note">${this.localize('testResultsLimit', undefined, {
-                    count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_TESTS),
-                  })}</p>`
-                : nothing}
+              ${limitNote}
             </div>
           `}
       <lr-live-region mode="polite"></lr-live-region>

@@ -105,6 +105,29 @@ describe('parseStackTrace', () => {
     expect(groups[0]!.frames[0]!.functionName).to.be.undefined;
   });
 
+  it('parses V8 frames whose file path contains balanced parentheses', () => {
+    const trace = [
+      'Error: boom',
+      '    at render (C:\\Program Files (x86)\\app\\index.js:10:5)',
+      '    at Page (/app/src/app/(marketing)/page.tsx:12:4)',
+    ].join('\n');
+    const groups = parseStackTrace(trace, []);
+    expect(groups).to.have.lengthOf(1);
+    expect(groups[0]!.frames).to.have.lengthOf(2);
+    expect(groups[0]!.frames[0]).to.deep.include({
+      functionName: 'render',
+      file: 'C:\\Program Files (x86)\\app\\index.js',
+      line: 10,
+      column: 5,
+    });
+    expect(groups[0]!.frames[1]).to.deep.include({
+      functionName: 'Page',
+      file: '/app/src/app/(marketing)/page.tsx',
+      line: 12,
+      column: 4,
+    });
+  });
+
   it('parses a Firefox/Safari-style trace (fn@file:line:col)', () => {
     const trace = 'doThing@https://example.com/app.js:12:3\n@https://example.com/app.js:20:1';
     const groups = parseStackTrace(trace, []);
@@ -435,6 +458,9 @@ describe('malformed frame tokens degrade to raw trace text', () => {
       `    at fn (/app/a.js:1:${OVERFLOW_LOCATION})`,
     ],
     ['a parenthesised location not preceded by a space', '    at fn(/app/a.js:1:1)'],
+    ['a parenthesised location with an unmatched closing parenthesis', '    at render (/app/a)b/index.js:10:5)'],
+    ['a parenthesised location with an unmatched opening parenthesis', '    at render (/app/a(b/index.js:10:5)'],
+    ['a parenthesised location missing its opening parenthesis', '    at render /app/index.js:10:5)'],
     ['a parenthesised location with no coordinates', '    at fn (native)'],
     ['a frame whose remainder is a single character', '    at )'],
     ['a bare frame with no colon-separated coordinates', '    at /app/a.js'],

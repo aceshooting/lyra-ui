@@ -154,6 +154,9 @@ export const styles = css`
   [part="bar"]:active::after {
     background: ${activeFill('transparent')};
   }
+  button[part='bar']:where(:focus-visible) {
+    outline: none;
+  }
   button[part="bar"]:focus-visible::before {
     ${focusRing}
   }

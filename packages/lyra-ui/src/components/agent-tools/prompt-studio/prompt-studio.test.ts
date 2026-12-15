@@ -10,6 +10,7 @@ import type {
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { sinkTexts } from '../../../../test/announcements.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const messages: PromptStudioMessage[] = [
   { id: 'system', role: 'system', content: 'Answer for {{audience}}.' },
@@ -1287,4 +1288,170 @@ it('returns keyboard focus to Add message when the last message is removed', asy
   await waitUntil(() => studio.shadowRoot!.activeElement?.getAttribute('part') === 'add-message');
   expect(studio.messages.length).to.equal(0);
   expect(changes).to.deep.equal([[]]);
+});
+
+it('announces a large-workspace transition assigned synchronously after document adoption', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio></lr-prompt-studio>`);
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const otherDocument = iframe.contentDocument!;
+    otherDocument.body.append(el);
+    el.strings = { promptStudioLargeWorkspace: 'Workspace rows: {count}' };
+    el.versions = Array.from({ length: 501 }, (_, index) => ({ id: `v${index}`, label: `Version ${index}`, messages: [] }));
+    await el.updateComplete;
+    await waitUntil(
+      () => sinkTexts('polite', otherDocument).includes('Workspace rows: 501'),
+      'synchronous post-adoption workspace announcement',
+    );
+    expect(sinkTexts().includes('Workspace rows: 501')).to.equal(false);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});
+
+it('keeps focus inside the studio when a focused button, textarea, or variable input is disabled or removed', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio
+    .messages=${reorderMessages}
+    .variables=${[{ name: 'audience', value: 'developers' }]}
+  ></lr-prompt-studio>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+
+  for (const selector of ['[part="run"]', '[part="message-content"]', '[part="variable"] input']) {
+    el.disabled = false;
+    await el.updateComplete;
+    const target = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+    await focusByKeyboard(target);
+    el.disabled = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === base, `disabling ${selector}`).to.equal(true);
+  }
+
+  el.disabled = false;
+  await el.updateComplete;
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="message-content"]')!;
+  await focusByKeyboard(textarea);
+  el.messages = reorderMessages.slice(1);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement !== null, 'removing focused message row').to.equal(true);
+
+  const variableInput = el.shadowRoot!.querySelector<HTMLInputElement>('[part="variable"] input')!;
+  await focusByKeyboard(variableInput);
+  el.variables = [];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement !== null, 'removing focused variable row').to.equal(true);
+});
+
+it('keeps focus inside the studio when a reorder listener disables reordering', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio reorderable .messages=${reorderMessages}></lr-prompt-studio>`);
+  const moveDown = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-message-id="system"] [part="move-message-down"]')!;
+  await focusByKeyboard(moveDown);
+  el.addEventListener('lr-change', () => { el.reorderable = false; }, { once: true });
+  const changePending = oneEvent(el, 'lr-change');
+  await sendKeys({ press: 'Enter' });
+  await changePending;
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.reorderable).to.equal(false);
+  expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="base"]')).to.equal(true);
+});
+
+it('leaves focus on an external control when a message move is clicked programmatically', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button type="button">Outside</button>
+      <lr-prompt-studio reorderable .messages=${reorderMessages}></lr-prompt-studio>
+    </div>
+  `);
+  const outside = wrapper.querySelector<HTMLButtonElement>('button')!;
+  const el = wrapper.querySelector<LyraPromptStudio>('lr-prompt-studio')!;
+  await el.updateComplete;
+  await focusByKeyboard(outside);
+  const moveDown = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-message-id="system"] [part="move-message-down"]')!;
+  moveDown.click();
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.messages.map((message) => message.id)).to.deep.equal(['user', 'system', 'assistant']);
+  expect(document.activeElement === outside).to.equal(true);
+});
+
+it('rotates only the chevron glyphs on reorder buttons so custom inline padding keeps uniform non-overlapping boxes', async () => {
+  const el = await fixture<LyraPromptStudio>(html`
+    <lr-prompt-studio
+      reorderable
+      style="inline-size: 48rem; --lr-button-padding-inline: 1.25rem;"
+      .messages=${reorderMessages}
+    ></lr-prompt-studio>
+  `);
+  const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="message-actions"]')!;
+  const up = actions.querySelector<HTMLElement>('[part="move-message-up"]')!.getBoundingClientRect();
+  const down = actions.querySelector<HTMLElement>('[part="move-message-down"]')!.getBoundingClientRect();
+  const remove = actions.querySelector<HTMLElement>('[part="remove-message"]')!.getBoundingClientRect();
+  expect(up.width).to.be.closeTo(remove.width, 0.5);
+  expect(up.height).to.be.closeTo(remove.height, 0.5);
+  expect(down.width).to.be.closeTo(remove.width, 0.5);
+  expect(down.height).to.be.closeTo(remove.height, 0.5);
+  expect(up.bottom).to.be.at.most(down.top + 0.5);
+  expect(down.bottom).to.be.at.most(remove.top + 0.5);
+});
+
+it('ignores an invalid role selection and restores the controlled role', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio .messages=${messages}></lr-prompt-studio>`);
+  let requests = 0;
+  let changes = 0;
+  el.addEventListener('lr-change-request', () => { requests += 1; });
+  el.addEventListener('lr-change', () => { changes += 1; });
+  const roleSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="message-role"]')!;
+  roleSelect.selectedIndex = -1;
+  roleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  await el.updateComplete;
+  expect(requests).to.equal(0);
+  expect(changes).to.equal(0);
+  expect(el.messages.map((message) => message.role)).to.deep.equal(['system', 'user']);
+  expect(roleSelect.value).to.equal('system');
+});
+
+it('aborts state mutation and lr-change when a request listener disconnects the studio', async () => {
+  const editEl = await fixture<LyraPromptStudio>(html`<lr-prompt-studio .messages=${messages}></lr-prompt-studio>`);
+  let editChanges = 0;
+  editEl.addEventListener('lr-change-request', () => editEl.remove(), { once: true });
+  editEl.addEventListener('lr-change', () => { editChanges += 1; });
+  const textarea = editEl.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="message-content"]')!;
+  textarea.value = 'Detached edit';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  await editEl.updateComplete;
+  expect(editChanges).to.equal(0);
+  expect(editEl.messages[0]!.content).to.equal(messages[0]!.content);
+  expect(textarea.value).to.equal(messages[0]!.content);
+
+  const moveEl = await fixture<LyraPromptStudio>(html`<lr-prompt-studio reorderable .messages=${reorderMessages}></lr-prompt-studio>`);
+  let reorderChangeRequests = 0;
+  let reorderChanges = 0;
+  moveEl.addEventListener('lr-message-reorder-request', () => moveEl.remove(), { once: true });
+  moveEl.addEventListener('lr-change-request', () => { reorderChangeRequests += 1; });
+  moveEl.addEventListener('lr-change', () => { reorderChanges += 1; });
+  moveEl.shadowRoot!.querySelector<HTMLButtonElement>('[data-message-id="system"] [part="move-message-down"]')!.click();
+  await moveEl.updateComplete;
+  expect(reorderChangeRequests).to.equal(0);
+  expect(reorderChanges).to.equal(0);
+  expect(moveEl.messages.map((message) => message.id)).to.deep.equal(['system', 'user', 'assistant']);
+});
+
+it('renders no template whitespace inside a white-space-preserving wrapper', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="white-space: pre-wrap"><lr-prompt-studio
+      reorderable
+      .messages=${messages}
+      .variables=${[{ name: 'audience', value: 'developers' }]}
+      .versions=${versions}
+    ></lr-prompt-studio></div>
+  `);
+  const el = wrapper.querySelector<LyraPromptStudio>('lr-prompt-studio')!;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector('[part="save"]')!.textContent).to.equal('Save version');
+  expect(el.shadowRoot!.querySelector('[part="run"]')!.textContent).to.equal('Run prompt');
+  expect(el.shadowRoot!.querySelector('[part="add-message"]')!.textContent).to.equal('Add message');
+  expect(el.shadowRoot!.querySelector('[part="version"]')!.textContent).to.equal('Production');
 });

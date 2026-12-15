@@ -1,7 +1,7 @@
 export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -239,12 +239,12 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     return agentStatusText(this.localizeBound, status);
   }
 
-  private ordered<T extends SubagentNavigationRun>(source: readonly T[]): OrderedRuns<T> {
+  private ordered<T extends SubagentNavigationRun>(source: readonly T[], boundaryTruncated = false): OrderedRuns<T> {
     const runs = firstByIdentity(
       source,
       (run) => run.id,
     );
-    const truncated = runs.length > MAX_RENDERED_RUNS;
+    const truncated = runs.length > MAX_RENDERED_RUNS || boundaryTruncated;
 
     // `selectedRunId` and as much of its nearest-ancestor chain as fits reserve positions inside
     // the render cap before ordinary input-order runs fill the rest -- mirrors
@@ -348,10 +348,12 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     super.willUpdate(changed);
     this.focusedRunRowId = captureComposedFocusRepair(this, this)?.activeElement.closest<HTMLElement>('[data-run-id]')?.dataset['runId'];
     if (changed.has('navigationRuns') || changed.has('selectedRunId')) {
-      this.navigationCache = this.navigationRuns == null ? undefined : this.ordered(this.navigationRuns);
+      this.navigationCache = this.navigationRuns == null
+        ? undefined
+        : this.ordered(this.navigationRuns, Boolean(publicCollectionTruncation(this, 'navigationRuns')));
     }
     if (changed.has('runs') || changed.has('selectedRunId')) {
-      this.orderedRunsCache = this.ordered(this.runs);
+      this.orderedRunsCache = this.ordered(this.runs, Boolean(publicCollectionTruncation(this, 'runs')));
       const rows = this.orderedRunsCache.rows;
       const ids = new Set(rows.map((row) => row.run.id));
       for (const id of this.retryAttempts.keys()) if (!ids.has(id)) this.retryAttempts.delete(id);
@@ -639,7 +641,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     return html`
       <div part="base">
         ${ordered.rows.length
-          ? html`${this.navigationCache
+          ? this.navigationCache
             ? html`<ul part="list" role="list" aria-label=${label}>${this.renderNavigationRows(this.navigationCache.roots, this.navigationCache, 0)}</ul>`
             : html`<ul
               part="list"
@@ -647,13 +649,13 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
               aria-label=${label}
               @keydown=${this.onKeyDown}
               @focusin=${this.onFocusIn}
-            >${repeat(this.orderedRunsCache.rows, (row) => row.run.id, (row) => this.renderRun(row, firstId))}</ul>`}
-              ${ordered.truncated
-                ? html`<p part="limit" role="note">${this.localize('subagentPanelLimit', undefined, {
-                      count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_RUNS),
-                    })}</p>`
-                : nothing}`
+            >${repeat(this.orderedRunsCache.rows, (row) => row.run.id, (row) => this.renderRun(row, firstId))}</ul>`
           : html`<lr-empty part="empty" tabindex="-1" heading=${this.localize('subagentPanelEmpty')}></lr-empty>`}
+        ${ordered.truncated
+          ? html`<p part="limit" role="note">${this.localize('subagentPanelLimit', undefined, {
+                count: getNumberFormat(this.effectiveLocale).format(ordered.rows.length > 0 ? ordered.rows.length : MAX_RENDERED_RUNS),
+              })}</p>`
+          : nothing}
       </div>
     `;
   }

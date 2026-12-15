@@ -1246,3 +1246,99 @@ describe('lr-json-schema-viewer style-src CSP', () => {
     expect(depths[0]).to.equal('0');
   });
 });
+
+it('ignores non-array issues assignments and non-object issue entries without throwing', async () => {
+  const el = await fixture<LyraJsonSchemaViewer>(html`<lr-json-schema-viewer .schema=${schema}></lr-json-schema-viewer>`);
+  for (const malformed of [undefined, null, {}] as unknown as SchemaValidationIssue[][]) {
+    el.issues = malformed;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="issue"]').length).to.equal(0);
+    expect(el.shadowRoot!.querySelector('[part="issue-limit"]') === null).to.equal(true);
+  }
+  el.issues = [42 as unknown as SchemaValidationIssue, { path: '', message: 'ok' }];
+  await el.updateComplete;
+  const issues = [...el.shadowRoot!.querySelectorAll('[part="issue"]')];
+  expect(issues.length).to.equal(1);
+  expect(issues[0]!.textContent).to.contain('ok');
+});
+
+it('formats sparse constraint arrays without holes and emits a single trailing ellipsis when budgeted', async () => {
+  const examples: unknown[] = [];
+  examples[0] = 'first';
+  examples[49_999] = 'last admitted';
+  const budgetedDefault = Array.from({ length: 60 }, (_, index) => index);
+  const el = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer
+      .schema=${{ type: 'string', examples, default: budgetedDefault } as unknown as JsonSchemaNode}
+    ></lr-json-schema-viewer>
+  `);
+  const constraintsText = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+    .map((item) => item.textContent?.trim() ?? '');
+  const examplesRow = constraintsText.find((row) => row.startsWith('examples: ')) ?? '';
+  const defaultRow = constraintsText.find((row) => row.startsWith('default: ')) ?? '';
+  expect(examplesRow).to.equal('examples: ["first", "last admitted"]');
+  expect(examplesRow).to.not.include(', ,');
+  expect(defaultRow).to.include(', …]');
+  expect(defaultRow).to.not.include('…, …');
+});
+
+it('caches required membership over sparse required arrays across selection updates', async () => {
+  const req: string[] = [];
+  req[49_999] = 'query';
+  const el = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer
+      .schema=${{
+        type: 'object',
+        required: req,
+        properties: {
+          query: { type: 'string' },
+          optional: { type: 'number' },
+        },
+      }}
+    ></lr-json-schema-viewer>
+  `);
+  expect(el.schema!.required!.length).to.equal(50_000);
+  expect(0 in el.schema!.required!).to.equal(false);
+  expect(49_999 in el.schema!.required!).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/query"] [part="required"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/optional"] [part="required"]') === null).to.equal(true);
+
+  el.selectedPath = '/properties/query';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/query"] [part="required"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/optional"] [part="required"]') === null).to.equal(true);
+
+  el.selectedPath = '/properties/optional';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/query"] [part="required"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/optional"] [part="required"]') === null).to.equal(true);
+});
+
+it('restores keyboard focus to a surviving node trigger when the focused branch disappears', async () => {
+  const el = await fixture<LyraJsonSchemaViewer>(html`<lr-json-schema-viewer .schema=${schema}></lr-json-schema-viewer>`);
+  const deep = el.shadowRoot!.querySelector<HTMLElement>('[data-path="/properties/options/properties/limit"]')!;
+  await focusByKeyboard(deep);
+  expect(el.shadowRoot!.activeElement === deep).to.equal(true);
+
+  el.maxDepth = 1;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-path="/properties/options/properties/limit"]') === null).to.equal(true);
+  const stop = el.shadowRoot!.querySelector<HTMLElement>('[part~="node-trigger"][tabindex="0"]');
+  expect(stop !== null).to.equal(true);
+  expect(el.shadowRoot!.activeElement === stop).to.equal(true);
+});
+
+it('falls back to the localized default label when label is whitespace-only', async () => {
+  const el = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer label="   " .schema=${schema}></lr-json-schema-viewer>
+  `);
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('JSON Schema');
+
+  el.strings = { schemaViewerLabel: 'Custom schema default' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Custom schema default');
+
+  el.label = '  Trimmed label  ';
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Trimmed label');
+});

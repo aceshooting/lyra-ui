@@ -79,8 +79,8 @@ export const styles = css`
   [part='version']:where(:active:not(:disabled)) {
     background: ${activeFill('var(--lr-color-surface-raised)')};
   }
-  [part='move-message-up'] { transform: rotate(-90deg); }
-  [part='move-message-down'] { transform: rotate(90deg); }
+  [part='move-message-up'] svg { transform: rotate(-90deg); }
+  [part='move-message-down'] svg { transform: rotate(90deg); }
   /* Glyph-only reorder actions. The data-agent-action qualifier outranks the shared action chrome,
      whose font: inherit would otherwise restore the line box the centring rule removes. */
   [part='move-message-up'][data-agent-action],
@@ -103,6 +103,10 @@ export const styles = css`
   }
   [part='version']:where([aria-pressed='true']):where(:active:not(:disabled)) {
     background: ${activeFill(`var(--lr-prompt-studio-version-selected-hover-bg, ${hoverFill('var(--lr-prompt-studio-version-selected-bg, var(--lr-color-brand-quiet))').cssText})`)};
+  }
+  /* no-hover-state: programmatic focus fallback when all studio controls are unavailable. */
+  [part='base']:focus-visible {
+    ${focusRing}
   }
   [part='version']:focus-visible,
   [part='message-role']:focus-visible, [part='message-content']:focus-visible, [part='variable'] input:focus-visible {

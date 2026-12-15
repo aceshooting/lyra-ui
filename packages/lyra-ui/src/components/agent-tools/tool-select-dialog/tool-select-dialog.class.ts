@@ -2,7 +2,7 @@ export type {} from '../../forms/checkbox/checkbox.class.js';
 export type {} from '../../forms/switch/switch.class.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -460,7 +460,11 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     }
     if (changed.has('open')) {
       if (this.open) {
+        this.query = '';
+        this.renderedToolLimit = MAX_RENDERED_TOOLS;
         this.renderedWindow = undefined;
+        this.searchAnnouncer.cancel();
+        this.lastSearchAnnouncement = undefined;
         this.modalSurface.open(() => this.activateOverlay());
       } else {
         const hadOverlay = this.overlay !== undefined;
@@ -470,30 +474,50 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
         }, () => !this.open);
         this.query = '';
         this.renderedToolLimit = MAX_RENDERED_TOOLS;
+        this.searchAnnouncer.cancel();
+        this.lastSearchAnnouncement = undefined;
       }
     }
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('query') && changed.get('query') !== undefined && this.open) {
-      const count = this.filteredGroups().total;
-      this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined,
-        {count: this.formatLocaleNumber(count), pluralCount: count}));
-    }
     if (changed.has('open') && this.open) {
+      const { q, total } = this.filteredGroups();
+      this.lastSearchAnnouncement = { q, count: total };
       this.modalSurface.show();
       this.overlay?.focusInitial();
+    } else if (changed.has('query') && changed.get('query') !== undefined && this.open) {
+      const { q, total } = this.filteredGroups();
+      const previous = this.lastSearchAnnouncement;
+      if (!previous || previous.q !== q || previous.count !== total) {
+        this.lastSearchAnnouncement = { q, count: total };
+        this.searchAnnouncer.announce(this.localize('viewerSearchMatchCount', undefined, {
+          count: this.formatLocaleNumber(total),
+          pluralCount: total,
+        }));
+      }
+    } else if (!this.open) {
+      this.searchAnnouncer.cancel();
+    } else if (
+      (changed.has('tools') || changed.has('filter')) &&
+      this.lastSearchAnnouncement?.q === '' &&
+      !this.searchAnnouncer.isPending &&
+      this.filteredGroups().q === ''
+    ) {
+      this.lastSearchAnnouncement = { q: '', count: this.filteredGroups().total };
     }
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.searchAnnouncer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.searchAnnouncer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
     this.modalSurface.reconnect({
       isOpen: () => this.open,
       overlay: () => this.overlay,
@@ -502,6 +526,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   }
 
   override disconnectedCallback(): void {
+    this.searchAnnouncer.setTimerHost(undefined);
     super.disconnectedCallback();
     this.modalSurface.disconnect();
     this.overlay?.suspend();
@@ -687,7 +712,11 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
     return this.canonicalSelectedToolIdsCache;
   }
 
-  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly searchAnnouncer = new Announcer({
+    onFlush: (text) => { this.announcements.announcePolite(text); },
+  });
+  private lastSearchAnnouncement?: { readonly q: string; readonly count: number };
   private readonly searchNames = createHaystackMemo<CanonicalTool>((tool, locale) => foldSearchText(tool.name, locale));
   private readonly searchDescriptions = createHaystackMemo<CanonicalTool>((tool, locale) => foldSearchText(tool.description ?? '', locale));
   private filteredCache?: {
@@ -923,7 +952,7 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
           <input
             part="search-input"
             type="search"
-            .value=${this.query}
+            .value=${live(this.query)}
             placeholder=${searchPlaceholder}
             aria-label=${searchAccessibleName}
             autocomplete=${this.autocomplete || nothing}

@@ -52,7 +52,7 @@ export class ModalSurfaceController {
   /** Applies the common open effect before component-specific state resets. */
   open(activate: () => void): void {
     cancelDeferredFocusReturn(this.host);
-    this.opener = captureFocusReturnOpener(this.host);
+    this.opener = captureFocusReturnOpener(this.host) ?? (this.active ? this.opener : null);
     this.prepare();
     activate();
   }

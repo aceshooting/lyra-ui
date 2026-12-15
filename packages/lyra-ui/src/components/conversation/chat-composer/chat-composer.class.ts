@@ -35,7 +35,7 @@ export type { ChatComposerStatus } from '../../../internal/chat-composer-status.
 import {
   autocorrectConverter,
   literalSetConverter,
-  trueDefaultBooleanConverter,
+  spellcheckFromAttributeConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -406,7 +406,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   /** Accessible name for the internal textarea. Takes precedence over the placeholder-derived name. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
-  @property({ converter: trueDefaultBooleanConverter }) override spellcheck =
+  @property({ converter: spellcheckFromAttributeConverter }) override spellcheck =
     true;
   /** Forwarded to the internal `<textarea>`'s own `autocapitalize`. Empty string omits the
    *  attribute (browser default). */
@@ -436,10 +436,12 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   private descriptionLease?: ResolvedAriaRelationshipLease;
   private readonly resizeFrame = new OwnedFrame(this);
   private lastTextareaWidth = 0;
+  private fittedTextarea?: { value: string; minRows: number; maxRows: number };
   private readonly textareaResizeObserver = new OwnedResizeObserver(this, entries => {
     const width = readInlineSize(entries[0]);
     if (width === undefined || Math.abs(width - this.lastTextareaWidth) < 0.5) return;
     this.lastTextareaWidth = width;
+    this.fittedTextarea = undefined;
     if (!this.resizeFrame.pending) this.resizeFrame.schedule(() => this.resizeTextarea());
   });
 
@@ -478,6 +480,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   declare selectionDirection: ChatComposerSelectionDirection | null;
 
   override focus(options?: FocusOptions): void {
+    if (isLiveDisabled(this)) return;
     if (this.deferFocusUntilRendered(options)) return;
     this.textareaEl?.focus(options);
   }
@@ -540,8 +543,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.resizeTextarea();
     this.armTextareaResizeObserver();
+    this.resizeTextarea();
     if (this.isConnected) this.descriptionLease ??= acquireResolvedAriaRelationship(this, this.input, 'aria-describedby');
   }
 
@@ -575,9 +578,10 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.placementFocusRepair = null;
     if (repair && this.isConnected) applyComposedFocusRepair(repair);
     if (
-      changed.has('value') ||
-      changed.has('minRows') ||
-      changed.has('maxRows')
+      (changed.has('value') ||
+        changed.has('minRows') ||
+        changed.has('maxRows')) &&
+      this.needsTextareaResize()
     ) {
       this.resizeTextarea();
     }
@@ -633,6 +637,18 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     this.touched = false;
   }
 
+  private needsTextareaResize(): boolean {
+    const ta = this.textareaEl;
+    const fitted = this.fittedTextarea;
+    if (!ta || !fitted) return true;
+    return (
+      fitted.value !== this.value ||
+      ta.value !== fitted.value ||
+      fitted.minRows !== this.effectiveMinRows ||
+      fitted.maxRows !== this.effectiveMaxRows
+    );
+  }
+
   /**
    * Grows/shrinks the textarea between `min-rows` and `max-rows`, reading
    * the *computed* line-height/padding/border back out of the element at
@@ -659,13 +675,20 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     const minHeight = lineHeight * minRows + paddingBlock + borderBlock;
     const maxHeight = lineHeight * maxRows + paddingBlock + borderBlock;
 
-    // Clear the applied height so deleting wrapped text can shrink the textarea.
-    ta.style.height = 'auto';
-    // Compare border-box heights and ignore wrapped placeholder text for empty drafts.
-    const contentHeight = ta.value === '' ? minHeight : ta.scrollHeight + borderBlock;
+    let contentHeight: number;
+    if (ta.value === '') {
+      // Ignore wrapped placeholder text for empty drafts without forcing a layout reset.
+      contentHeight = minHeight;
+    } else {
+      // Clear the applied height so deleting wrapped text can shrink the textarea.
+      ta.style.height = 'auto';
+      // Compare border-box heights.
+      contentHeight = ta.scrollHeight + borderBlock;
+    }
     const next = Math.min(Math.max(contentHeight, minHeight), maxHeight);
     ta.style.height = `${next}px`;
     ta.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+    this.fittedTextarea = { value: ta.value, minRows, maxRows };
   }
 
   private armTextareaResizeObserver(): void {
@@ -678,10 +701,11 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   private resetTextareaResizeWork(): void {
     this.textareaResizeObserver.clear();
     this.resizeFrame.cancel();
+    this.fittedTextarea = undefined;
   }
 
   private onTextareaInput = (event: InputEvent): void => {
-    if (this.effectiveDisabled || this.readOnly) {
+    if (isLiveDisabled(this) || this.readOnly) {
       event.stopPropagation();
       return;
     }
@@ -692,7 +716,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private onTextareaChange = (event: Event): void => {
-    if (this.effectiveDisabled || this.readOnly) {
+    if (isLiveDisabled(this) || this.readOnly) {
       event.stopPropagation();
       return;
     }
@@ -702,7 +726,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private onTextareaKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || this.withoutEnterSubmit ||
+    if (isLiveDisabled(this) || e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || this.withoutEnterSubmit ||
         this.status !== 'idle' || shouldIgnoreNavigationKey(e)) return;
     e.preventDefault();
     if (isRepeatedActivationKey(e)) return;
@@ -710,7 +734,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private onActionClick = (): void => {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (this.status === 'idle') {
       this.submit();
     } else if (!this.withoutStop) {
@@ -719,7 +743,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private submit(): void {
-    if (this.submitDisabled || this.effectiveDisabled || this.status !== 'idle')
+    if (this.submitDisabled || isLiveDisabled(this) || this.status !== 'idle')
       return;
     this.emit('lr-submit', { value: this.value });
   }
@@ -731,7 +755,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   };
 
   private onTextareaFocus = (event: FocusEvent): void => {
-    if (this.effectiveDisabled) {
+    if (isLiveDisabled(this)) {
       event.stopPropagation();
       return;
     }

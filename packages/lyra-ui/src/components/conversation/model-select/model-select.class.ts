@@ -534,7 +534,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
       hint: this.hint,
       errorText: this.errorText,
       helpTextSlot: false,
-      extraDescribedBy: [this.getAttribute('aria-describedby')],
     });
   }
 

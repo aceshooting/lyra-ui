@@ -68,9 +68,9 @@ function applyItemsReorder(el: LyraTaskList, event: CustomEvent): void {
   el.items = next;
 }
 
-async function liveRegionText(el: LyraTaskList): Promise<string> {
+async function liveRegionText(el: LyraTaskList, mode: 'polite' | 'assertive' = 'polite'): Promise<string> {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  return el.shadowRoot!.querySelector('lr-live-region')!.shadowRoot!.querySelector('[part="region"]')!
+  return el.shadowRoot!.querySelector(`lr-live-region[mode="${mode}"]`)!.shadowRoot!.querySelector('[part="region"]')!
     .textContent!;
 }
 
@@ -292,12 +292,15 @@ describe('reorderable', () => {
     expect(announcement).to.contain('3');
   });
 
-  it('returns the shared live region to polite for a confirmed move after an assertive failure', async () => {
+  it('announces a confirmed move politely on its own channel without clearing an assertive failure', async () => {
     const el = (await fixture(html`<lr-task-list reorderable .items=${clone()}></lr-task-list>`)) as LyraTaskList;
     el.items = el.items.map((item) => (item.id === 'prepare' ? { ...item, status: 'error' } : item));
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
-    expect(region.mode).to.equal('assertive');
+    const assertiveRegion = el.shadowRoot!.querySelector<HTMLElementTagNameMap['lr-live-region']>('lr-live-region[mode="assertive"]')!;
+    const politeRegion = el.shadowRoot!.querySelector<HTMLElementTagNameMap['lr-live-region']>('lr-live-region[mode="polite"]')!;
+    expect(assertiveRegion.mode).to.equal('assertive');
+    expect(politeRegion.mode).to.equal('polite');
+    expect(await liveRegionText(el, 'assertive')).to.contain('Prepare sources');
 
     const row = itemRow(el, 'prepare');
     row.focus();
@@ -305,8 +308,10 @@ describe('reorderable', () => {
     modifiedArrow(row, 'ArrowDown');
     await el.updateComplete;
 
-    expect(region.mode).to.equal('polite');
-    expect(await liveRegionText(el)).to.contain('Prepare sources');
+    expect(politeRegion.mode).to.equal('polite');
+    expect(assertiveRegion.mode).to.equal('assertive');
+    expect(await liveRegionText(el, 'polite')).to.contain('Prepare sources');
+    expect(await liveRegionText(el, 'assertive')).to.contain('Prepare sources');
   });
 
   it('keeps an asynchronous request through unrelated updates without announcing early', async () => {

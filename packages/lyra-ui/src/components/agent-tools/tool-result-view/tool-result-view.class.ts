@@ -12,6 +12,7 @@ import {
   getDefaultToolRendererRegistry,
   loadToolRenderer,
   type DirectToolRendererDefinition,
+  type LazyToolRendererDefinition,
   type ToolRendererDefinition,
   type ToolRendererRegistry,
   type ToolRenderContext,
@@ -36,6 +37,7 @@ type RenderState =
 
 const RESULT_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STATUSES, 'success');
 const FALLBACK_STATE: RenderState = { kind: 'fallback' };
+const MAX_SYNC_RESOLVE_PASSES = 8;
 
 /** The two supported built-in fallback presentations. Invalid runtime values normalize to `json`. */
 export type ToolResultFallback = 'json' | 'text';
@@ -177,13 +179,12 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   // returned successfully, rather than a fallback or later render.
   private renderAttempt?: symbol;
 
-  // The last `def` findToolRenderer() returned that went through a successful
-  // load(), paired with its resolved (post-load) definition. Keyed by `def`
-  // object identity so an unrelated property change (result/args/registry
-  // mutating without dispatch actually landing on a different definition)
-  // can reuse the already-loaded module instead of flashing the loading
-  // skeleton again for a load() that's already resolved and cached.
-  private resolvedLazy?: { def: ToolRendererDefinition; resolved: DirectToolRendererDefinition };
+  // The last lazy loader that went through a successful `load()`, paired with its
+  // resolved (post-load) definition. Keyed by `def.load` function identity (which
+  // survives owned-registry snapshot cloning) so an unrelated property change or a
+  // replacement `registry` Map carrying the same lazy renderer reuses the
+  // already-loaded module instead of flashing the loading skeleton again.
+  private resolvedLazy?: { load: LazyToolRendererDefinition['load']; resolved: DirectToolRendererDefinition };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -230,7 +231,27 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
       changed.has('registry')
     ) {
       this.resolveOnConnect = !this.isConnected;
-      if (!this.resolveOnConnect) void this.resolve();
+      if (!this.resolveOnConnect) {
+        for (let pass = 0; pass < MAX_SYNC_RESOLVE_PASSES; pass += 1) {
+          const toolName = this.toolName;
+          const result = this.result;
+          const args = this.args;
+          const registry = this.registry;
+          void this.resolve();
+          if (
+            this.toolName === toolName
+            && Object.is(this.result, result)
+            && Object.is(this.args, args)
+            && this.registry === registry
+          ) {
+            break;
+          }
+          if (!this.isConnected) {
+            this.resolveOnConnect = true;
+            break;
+          }
+        }
+      }
     }
   }
 
@@ -253,7 +274,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     }
 
     if (def.load) {
-      if (this.resolvedLazy?.def === def) {
+      if (this.resolvedLazy?.load === def.load) {
         this.renderWith(this.resolvedLazy.resolved);
         return;
       }
@@ -268,7 +289,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
         return;
       }
       if (generation !== this.generation) return;
-      this.resolvedLazy = { def, resolved };
+      this.resolvedLazy = { load: def.load, resolved };
       this.renderWith(resolved);
       return;
     }

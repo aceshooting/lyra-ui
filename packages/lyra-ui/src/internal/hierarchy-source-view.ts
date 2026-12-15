@@ -20,6 +20,7 @@ export interface HierarchySourceViewOptions<T> {
   readonly content: (value: T) => unknown;
   readonly name: (value: T) => string;
   readonly select: (row: LyraHierarchyRow<T>) => void;
+  readonly currentKey?: string | null | undefined;
 }
 
 // A row owns every keydown that starts inside it, so the tree-level handler skips those events
@@ -93,10 +94,14 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       const latest = control.slot(index);
       return latest.state === 'ready' && latest.value === row && epoch === control.epoch && projection === control.projection;
     };
+    const currentKey = options.currentKey;
+    const isCurrent = currentKey !== undefined && row.key === currentKey;
     return html`<div part="source-row" role="treeitem" data-source-key=${row.key}
+      ?data-active=${isCurrent}
       style=${styleMap({ '--source-depth': `${Math.min(32, row.level - 1)}` })}
       aria-label=${options.name(row.value)} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize}
       aria-expanded=${row.childCount ? String(row.expanded) : nothing} aria-selected=${String(row.selected)}
+      aria-current=${currentKey !== undefined ? (isCurrent ? 'true' : 'false') : nothing}
       aria-checked=${row.selectionState === 'partial' ? 'mixed' : nothing} aria-disabled=${String(Boolean(row.disabled || control.error))}
       tabindex=${!row.disabled && !control.error && control.activeKey === row.key ? '0' : '-1'}
       @focusin=${(event: Event) => { if (currentRow(event)) control.focusRow(index, row); }}

@@ -4,7 +4,11 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
 import { glassSurface } from '../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../internal/glass-independent-root.styles.js';
-import { formControlFocusHalo, formControlRequiredMarker } from '../../internal/form-control.styles.js';
+import {
+  formControlFocusHalo,
+  formControlRequiredMarker,
+  formControlTextDirection,
+} from '../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../internal/form-control/chrome.styles.js';
 import {
   anchoredPopupOpen,
@@ -92,6 +96,7 @@ export function catalogPickerStyles(
     ${formControlLabelPlacement}
 
     ${formControlRequiredMarker}
+    ${formControlTextDirection}
 
     [part='trigger'],
     [part='combobox'] {

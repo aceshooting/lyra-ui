@@ -35,7 +35,9 @@ import type { ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../agent-
 import type { LyraToolTimeline } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 export type { ToolTimelineEntry } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 import { styles } from './agent-workspace.styles.js';
-import { autocorrectConverter, normalizeAutocorrect, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { AutocorrectState } from '../../../internal/native-text-control.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { lengthLimitConverter } from '../../../internal/length-constraints.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -194,6 +196,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     if (this.regionLabel) this.regionLabel.update(target);
     else this.regionLabel = acquireResolvedAriaRelationship(this, target, 'aria-labelledby');
   }
+  private readonly slots = new SlotPresenceController(this);
   private readonly hostDescription = new HostDescriptionController(this, () => this.shadowRoot?.querySelector('[part="base"]') ?? null);
   protected static override collectionSupport = collectionSupport;
 
@@ -307,7 +310,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   /** Minimum and maximum rows for the built-in composer. */
   @property({ converter: blankNumberConverter(1), attribute: 'composer-min-rows' }) composerMinRows = 1;
   /** Maximum rows the built-in composer grows to before scrolling (default 8). */
-  @property({ converter: lengthLimitConverter, useDefault: true, attribute: 'composer-max-rows' }) composerMaxRows = 8;
+  @property({ converter: blankNumberConverter(8), attribute: 'composer-max-rows' }) composerMaxRows = 8;
 
   /** Gates the built-in Send action without disabling its textarea or busy Stop action. */
   @property({ type: Boolean, attribute: 'composer-submit-disabled' }) composerSubmitDisabled = false;
@@ -332,17 +335,15 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   @property({ converter: trueDefaultBooleanConverter, attribute: 'composer-spellcheck' }) composerSpellcheck = true;
   /** Native `autocapitalize` hint forwarded to the built-in composer's textarea; empty leaves it unset. */
   @property({ attribute: 'composer-autocapitalize' }) composerAutocapitalize = '';
-  private composerAutocorrectValue = true;
+  private readonly composerAutocorrectState = new AutocorrectState(this, true);
   /** Native autocorrect state for the built-in composer.
    * @default true */
   @property({ converter: autocorrectConverter, attribute: 'composer-autocorrect' })
   get composerAutocorrect(): boolean {
-    return this.composerAutocorrectValue;
+    return this.composerAutocorrectState.value;
   }
   set composerAutocorrect(next: boolean | string) {
-    const previous = this.composerAutocorrectValue;
-    this.composerAutocorrectValue = normalizeAutocorrect(next);
-    this.requestUpdate('composerAutocorrect', previous);
+    this.composerAutocorrectState.set(next);
   }
   /** Native textarea `wrap` mode (`soft`, `hard`, or `off`) for the built-in composer. */
   @property({ attribute: 'composer-wrap' }) composerWrap: ChatComposerWrap = 'soft';
@@ -388,7 +389,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncRegionLabel();
-    if (!this.withoutDetails && !this.hasSlotted('details') && this.hasBuiltInDetails) {
+    if (!this.withoutDetails && !this.slots.hasResolved('details') && this.hasBuiltInDetails) {
       ensureLazyChildren(this, 'agent-workspace');
     }
     const notice = this.inputLimitMessages().join(' ');
@@ -417,12 +418,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     });
   }
 
-  private hasSlotted(name: string): boolean {
-    return Array.from(this.children).some((element) => element.getAttribute('slot') === name);
-  }
-
   private builtInToolTimeline(): LyraToolTimeline | null {
-    if (this.withoutDetails || this.hasSlotted('details')) return null;
+    if (this.withoutDetails || this.slots.hasResolved('details')) return null;
     // `:defined` skips a timeline whose deferred registration has not resolved yet.
     return this.renderRoot?.querySelector<LyraToolTimeline>(`${tag('tool-timeline')}:defined`) ?? null;
   }
@@ -483,8 +480,9 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   private get safeUnreadStartIndex(): number | null {
     if (this.unreadStartIndex == null) return null;
     const normalized = finiteCount(this.unreadStartIndex);
-    if (this.hasSlotted('messages')) return normalized;
+    if (this.slots.hasResolved('messages')) return normalized;
     const messages = this.effectiveMessages;
+    if (messages.length === 0) return null;
     const effectiveIndex = messages.filter(({ sourceIndex }) => sourceIndex < normalized).length;
     return Math.max(0, effectiveIndex - this.messageWindowOffsetFor(messages));
   }
@@ -560,15 +558,6 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   private messageWindowOffsetFor(messages: readonly EffectiveWorkspaceMessage[]): number {
     return Math.max(0, messages.length - MAX_RENDERED_MESSAGES);
   }
-
-  /** Bound to every named slot whose assignment `render()` reads back through `hasSlotted()` --
-   *  `messages` (which decides how `safeUnreadStartIndex` is projected), `details`, `composer`, and
-   *  `header-actions` (whose empty wrapper is hidden).
-   *  A slot assignment change alone schedules no Lit update, so without this the branch is only
-   *  ever evaluated at mount. */
-  private onNamedSlotChange = (): void => {
-    this.requestUpdate();
-  };
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
@@ -661,18 +650,21 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   override render(): TemplateResult {
     const heading = this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('agentWorkspaceLabel');
     const label = this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? heading;
-    const hasSlottedDetails = this.hasSlotted('details');
+    const hasSlottedDetails = this.slots.has('details');
+    const hasResolvedDetails = this.slots.hasResolved('details');
     const hasDetails = hasSlottedDetails || (!this.withoutDetails && this.hasBuiltInDetails);
-    const hasSlottedComposer = this.hasSlotted('composer');
+    const hasSlottedComposer = this.slots.has('composer');
+    const hasResolvedComposer = this.slots.hasResolved('composer');
+    const hasResolvedMessages = this.slots.hasResolved('messages');
     const inputLimits = this.inputLimitMessages();
-    const hasHeaderActions = this.hasSlotted('header-actions');
+    const hasHeaderActions = this.slots.has('header-actions');
     return html`
       <div part="base" role="region" aria-label=${label}>
         <div part="header" ?hidden=${!heading && inputLimits.length === 0 && !hasHeaderActions}>
           ${heading ? this.renderHeading(heading) : nothing}
           ${inputLimits.map((notice) => html`<p part="input-limit" role="note">${notice}</p>`)}
           <span part="header-actions" ?hidden=${!hasHeaderActions}
-            ><slot name="header-actions" @slotchange=${this.onNamedSlotChange}></slot
+            ><slot name="header-actions"></slot
           ></span>
         </div>
         <div part="body" data-details=${hasDetails ? 'true' : 'false'}>
@@ -683,8 +675,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
               .unreadStartIndex=${this.safeUnreadStartIndex}
               aria-label=${this.localize('agentWorkspaceConversation')}
             >
-              <slot name="messages" @slotchange=${this.onNamedSlotChange}
-                >${this.hasSlotted('messages') ? nothing : this.renderMessages()}</slot
+              <slot name="messages"
+                >${hasResolvedMessages ? nothing : this.renderMessages()}</slot
               >
             </lr-chat-viewport>
           </section>
@@ -693,14 +685,14 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
             aria-label=${this.localize('agentWorkspaceDetails')}
             ?hidden=${!hasDetails}
           >
-            <slot name="details" @slotchange=${this.onNamedSlotChange}
-              >${!this.withoutDetails && !hasSlottedDetails ? this.renderDetails() : nothing}</slot
+            <slot name="details"
+              >${!this.withoutDetails && !hasResolvedDetails ? this.renderDetails() : nothing}</slot
             >
           </aside>
         </div>
         <div part="composer" ?hidden=${this.withoutComposer && !hasSlottedComposer}>
-          <slot name="composer" @slotchange=${this.onNamedSlotChange}>
-            ${!this.withoutComposer
+          <slot name="composer">
+            ${!this.withoutComposer && !hasResolvedComposer
               ? html`<lr-chat-composer
                   part="composer-input"
                   frame="plain"
@@ -717,6 +709,9 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
                   .maxLength=${this.composerMaxLength}
                   .spellcheck=${this.composerSpellcheck}
                   .autocapitalize=${this.composerAutocapitalize}
+                  autocorrect=${this.hasAttribute('composer-autocorrect')
+                    ? (this.composerAutocorrect ? 'on' : 'off')
+                    : nothing}
                   .autocorrect=${this.composerAutocorrect}
                   .wrap=${this.composerWrap}
                   .autocomplete=${this.composerAutocomplete}

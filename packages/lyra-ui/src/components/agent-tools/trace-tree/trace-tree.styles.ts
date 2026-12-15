@@ -18,6 +18,8 @@ export const styles = css`
   [part~='source-label'] { flex: 1; }
   [part~='source-row']:where([data-active]) {
     --_source-row-fill: var(--lr-trace-tree-row-active-bg, var(--lr-color-brand-quiet));
+    --_source-row-hover-fill: initial;
+    --_source-row-active-fill: initial;
     color: var(--lr-trace-tree-row-active-color, var(--lr-color-text));
   }
   .source-span {
@@ -102,6 +104,7 @@ export const styles = css`
 
   [part='row'] {
     cursor: pointer;
+    ${interactiveTransition}
   }
   [part='row']:hover {
     background: var(--lr-trace-tree-row-hover-bg, var(--lr-color-surface-raised));

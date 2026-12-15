@@ -1498,6 +1498,14 @@ describe("native textarea surface", () => {
     expect(textareaOf(el).spellcheck).to.be.true;
   });
 
+  it('parses spellcheck="FALSE" case-insensitively', async () => {
+    const el = await fixture<LyraChatComposer>(
+      html`<lr-chat-composer spellcheck="FALSE"></lr-chat-composer>`
+    );
+    expect(el.spellcheck).to.equal(false);
+    expect(textareaOf(el).spellcheck).to.equal(false);
+  });
+
   it("forwards native editing-assistance attributes onto the textarea", async () => {
     const el = (await fixture(html`
       <lr-chat-composer
@@ -1845,6 +1853,24 @@ it("nudges the send glyph by the logical offset tokens, mirroring the inline off
   expect(after.ltr.y - before.ltr.y).to.be.closeTo(-2, 0.01);
   expect(after.rtl.x - before.rtl.x).to.be.closeTo(-3, 0.01);
   expect(after.rtl.y - before.rtl.y).to.be.closeTo(-2, 0.01);
+});
+
+it('keeps the block send-glyph offset in RTL when the inline offset is unitless 0', async () => {
+  const rtl = await fixture<LyraChatComposer>(html`<lr-chat-composer dir="rtl"></lr-chat-composer>`);
+  await rtl.updateComplete;
+  const glyphOffset = () => {
+    const glyph = rtl.shadowRoot!.querySelector<HTMLElement>('[part="send-glyph"]')!;
+    const button = rtl.shadowRoot!.querySelector<HTMLElement>('[part="action-button"]')!;
+    const g = glyph.getBoundingClientRect();
+    const b = button.getBoundingClientRect();
+    return { x: g.left - b.left, y: g.top - b.top };
+  };
+  const before = glyphOffset();
+  rtl.style.setProperty('--lr-chat-composer-send-glyph-offset-inline', '0');
+  rtl.style.setProperty('--lr-chat-composer-send-glyph-offset-block', '-2px');
+  const after = glyphOffset();
+  expect(after.x - before.x).to.be.closeTo(0, 0.01);
+  expect(after.y - before.y).to.be.closeTo(-2, 0.01);
 });
 
 describe("frame", () => {
@@ -2348,7 +2374,7 @@ it('does not clobber textarea height when resizeTextarea runs while detached', a
   expect(ta.style.height).to.not.contain('NaN');
 });
 
-it('ignores synchronous blur and click when disabled via an ancestor fieldset', async () => {
+it('ignores synchronous blur, focus, click, edit, and submit when disabled via an ancestor fieldset', async () => {
   const host = await fixture<HTMLDivElement>(html`<div>
     <fieldset><lr-chat-composer required></lr-chat-composer></fieldset>
     <button type="button">Outside</button>
@@ -2358,14 +2384,84 @@ it('ignores synchronous blur and click when disabled via an ancestor fieldset', 
   const el = fieldset.querySelector<LyraChatComposer>('lr-chat-composer')!;
   await el.updateComplete;
   const ta = textareaOf(el);
+  const action = actionButtonOf(el)!;
   await focusByKeyboard(ta);
   fieldset.disabled = true;
   ta.dispatchEvent(new FocusEvent('blur', { bubbles: false, composed: false }));
   await el.updateComplete;
   expect(ta.getAttribute('aria-invalid')).to.equal('false');
-  // Engines differ on whether a control keeps focus once it is disabled, so start the click check
-  // from focus outside the composer: the click must not pull it back in.
+
+  // Re-enable, seed a value, and focus outside so the next fieldset.disabled = true flip tests
+  // same-tick guards before updateComplete disables the internal textarea and action button.
+  fieldset.disabled = false;
+  el.value = 'initial';
+  await el.updateComplete;
   await focusByKeyboard(outside);
+
+  let inputs = 0;
+  let lrInputs = 0;
+  let changes = 0;
+  let lrChanges = 0;
+  let submits = 0;
+  let focusEvents = 0;
+  el.addEventListener('input', () => inputs++);
+  el.addEventListener('lr-input', () => lrInputs++);
+  el.addEventListener('change', () => changes++);
+  el.addEventListener('lr-change', () => lrChanges++);
+  el.addEventListener('lr-submit', () => submits++);
+  el.addEventListener('focus', () => focusEvents++);
+
+  fieldset.disabled = true;
+  el.focus();
+  expect(document.activeElement === outside).to.equal(true);
   el.click();
   expect(document.activeElement === outside).to.equal(true);
+  ta.dispatchEvent(new FocusEvent('focus', { bubbles: true, composed: true }));
+
+  ta.value = 'blocked';
+  ta.dispatchEvent(new InputEvent('input', { data: 'd', bubbles: true, composed: true }));
+  ta.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  const enter = enterKeydown();
+  ta.dispatchEvent(enter);
+  action.click();
+
+  expect(el.value).to.equal('initial');
+  expect(enter.defaultPrevented).to.equal(false);
+  expect([inputs, lrInputs, changes, lrChanges, submits, focusEvents]).to.deep.equal([0, 0, 0, 0, 0, 0]);
+});
+
+it('runs resizeTextarea once for normal input and refits after an lr-input listener reverts value', async () => {
+  const el = await fixture<LyraChatComposer>(
+    html`<lr-chat-composer min-rows="1" max-rows="5" value="locked"></lr-chat-composer>`
+  );
+  await el.updateComplete;
+  const ta = textareaOf(el);
+  const restingHeight = parseFloat(ta.style.height);
+
+  const internal = el as unknown as { resizeTextarea(): void };
+  const originalResize = internal.resizeTextarea.bind(el);
+  let resizeCalls = 0;
+  internal.resizeTextarea = () => {
+    resizeCalls += 1;
+    originalResize();
+  };
+
+  typeInto(el, 'line 1\nline 2');
+  await el.updateComplete;
+  expect(resizeCalls, 'normal input should fit once without a duplicate updated() pass').to.equal(1);
+  expect(parseFloat(ta.style.height)).to.be.greaterThan(restingHeight);
+
+  el.value = 'locked';
+  await el.updateComplete;
+  expect(parseFloat(ta.style.height)).to.equal(restingHeight);
+
+  resizeCalls = 0;
+  el.addEventListener('lr-input', () => {
+    el.value = 'locked';
+  });
+  typeInto(el, 'locked\nline 2\nline 3');
+  await el.updateComplete;
+  expect(resizeCalls, 'reverting lr-input should trigger a second fit after reconciliation').to.equal(2);
+  expect(ta.value).to.equal('locked');
+  expect(parseFloat(ta.style.height)).to.equal(restingHeight);
 });

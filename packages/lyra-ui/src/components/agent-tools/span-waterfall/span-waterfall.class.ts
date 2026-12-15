@@ -229,6 +229,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   get treeSource(): TraceTreeSource | undefined { return this._treeSource; }
   set treeSource(value: TraceTreeSource | undefined) {
     const previous = this._treeSource;
+    if (value === undefined && previous === undefined) return;
     this._treeSource = value;
     this.sourceVersion++;
     this.sourceReveal = undefined;
@@ -321,11 +322,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const snapshot = captureHierarchySourceEffects(this, control,
       () => this.treeSource === source && this.sourceWrapper === binding && this.sourceVersion === version);
     if (!snapshot.current()) return;
-    for (const row of this.renderRoot.querySelectorAll<HTMLElement>('[data-source-key]')) {
-      const active = row.dataset['sourceKey'] === this.activeSpanId;
-      row.setAttribute('aria-current', String(active));
-      row.toggleAttribute('data-active', active);
-    }
     const status = applyHierarchySourceEffects(snapshot, {
       errorText: () => this.localize('treeSourceError'),
       loadingText: () => this.localize('loading'),
@@ -723,7 +719,9 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   }
 
   private renderAxis(view: ViewWindow): TemplateResult {
-    const ticks = boundedTicks(view.start, view.end, niceStep(view.end - view.start, 5), 8);
+    const rawTicks = boundedTicks(view.start, view.end, niceStep(view.end - view.start, 5), 8)
+      .filter((t) => t >= view.start && t <= view.end);
+    const ticks = rawTicks.length > 0 ? rawTicks : view.start === view.end ? [view.start] : [view.start, view.end];
     return html`
       <div part="axis" aria-hidden="true">
         ${ticks.map((t) => {
@@ -824,6 +822,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
           retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
           summary: this.sourceSummary(), content: span => this.renderSourceSpan(span, view), name: span => this.spanAccessibleLabel(span),
           select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
+          currentKey: this.activeSpanId ?? null,
         })}
       </div>`;
     }

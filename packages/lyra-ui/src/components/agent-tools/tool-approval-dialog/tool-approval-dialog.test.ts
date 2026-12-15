@@ -588,6 +588,64 @@ describe('editing', () => {
     expect(ta.getAttribute('enterkeyhint')).to.equal('done');
   });
 
+  it('restores false, off, and soft defaults when native editing attributes are removed', async () => {
+    const el = await fixture<LyraToolApprovalDialog>(html`
+      <lr-tool-approval-dialog
+        open
+        tool-name="web_search"
+        .args=${ARGS}
+        spellcheck="true"
+        autocapitalize="sentences"
+        autocorrect="on"
+        autocomplete="on"
+        wrap="hard"
+      ></lr-tool-approval-dialog>
+    `);
+    editButton(el).click();
+    await el.updateComplete;
+
+    expect([el.spellcheck, el.autocapitalize, el.autoCorrect, el.autocomplete, el.wrap]).to.deep.equal([
+      true,
+      'sentences',
+      'on',
+      'on',
+      'hard',
+    ]);
+
+    el.removeAttribute('spellcheck');
+    el.removeAttribute('autocapitalize');
+    el.removeAttribute('autocorrect');
+    el.removeAttribute('autocomplete');
+    el.removeAttribute('wrap');
+    await el.updateComplete;
+
+    expect([el.spellcheck, el.autocapitalize, el.autoCorrect, el.autocomplete, el.wrap]).to.deep.equal([
+      false,
+      'off',
+      'off',
+      'off',
+      'soft',
+    ]);
+    const ta = textarea(el);
+    expect([
+      ta.getAttribute('spellcheck'),
+      ta.getAttribute('autocapitalize'),
+      ta.getAttribute('autocorrect'),
+      ta.getAttribute('autocomplete'),
+      ta.getAttribute('wrap'),
+    ]).to.deep.equal(['false', 'off', 'off', 'off', 'soft']);
+
+    el.setAttribute('spellcheck', 'FALSE');
+    await el.updateComplete;
+    expect(el.spellcheck).to.equal(false);
+    expect(ta.getAttribute('spellcheck')).to.equal('false');
+
+    el.setAttribute('spellcheck', '');
+    await el.updateComplete;
+    expect(el.spellcheck).to.equal(true);
+    expect(ta.getAttribute('spellcheck')).to.equal('true');
+  });
+
   it('resets an in-progress edit back to the read-only view every time the dialog re-opens', async () => {
     const el = (await fixture(
       html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS} open></lr-tool-approval-dialog>`,
@@ -930,6 +988,52 @@ describe('focus management', () => {
     expect((document.activeElement) === (trigger)).to.equal(true);
 
     trigger.remove();
+  });
+
+  it('moves focus back to Deny and preserves the original opener on synchronous close-then-reopen', async () => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'open';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const el = await fixture<LyraToolApprovalDialog>(
+      html`<lr-tool-approval-dialog proposal-key="p1" tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+    );
+    try {
+      el.open = true;
+      await el.updateComplete;
+      expect(el.shadowRoot!.activeElement === denyButton(el)).to.equal(true);
+
+      el.addEventListener(
+        'lr-close',
+        () => {
+          el.proposalKey = 'p2';
+          el.toolName = 'delete_file';
+          el.args = { path: '/tmp/example' };
+          el.open = true;
+        },
+        { once: true },
+      );
+
+      approveButton(el).focus();
+      expect(el.shadowRoot!.activeElement === approveButton(el)).to.equal(true);
+      approveButton(el).click();
+      await el.updateComplete;
+
+      expect(el.open).to.equal(true);
+      expect(el.toolName).to.equal('delete_file');
+      expect(el.shadowRoot!.activeElement === denyButton(el)).to.equal(true);
+
+      el.close('deny');
+      await el.updateComplete;
+      expect(el.open).to.equal(false);
+      expect(document.activeElement === trigger).to.equal(true);
+    } finally {
+      el.open = false;
+      await el.updateComplete;
+      trigger.remove();
+    }
   });
 
   it('returns focus to an opener the host re-shows only after lr-close', async () => {
@@ -1541,6 +1645,67 @@ describe('async pending decisions', () => {
     expect(el.open).to.be.false;
     expect(el.pendingAction).to.equal(null);
     expect(closeReason).to.equal('deny');
+  });
+
+  it('clears pendingAction, its reflected attribute, and draft state immediately on close or open = false', async () => {
+    const viaWaitUntil = await fixture<LyraToolApprovalDialog>(
+      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS} open></lr-tool-approval-dialog>`,
+    );
+    let resolve!: () => void;
+    viaWaitUntil.addEventListener('lr-approve-request', (event) => {
+      event.detail.waitUntil(new Promise<void>((done) => (resolve = done)));
+    });
+    approveButton(viaWaitUntil).click();
+    await viaWaitUntil.updateComplete;
+    expect(viaWaitUntil.pendingAction).to.equal('approve');
+    expect(viaWaitUntil.hasAttribute('pending-action')).to.equal(true);
+    resolve();
+    await waitUntil(() => !viaWaitUntil.open);
+    await viaWaitUntil.updateComplete;
+    expect(viaWaitUntil.pendingAction).to.equal(null);
+    expect(viaWaitUntil.hasAttribute('pending-action')).to.equal(false);
+
+    const viaClose = await fixture<LyraToolApprovalDialog>(
+      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS} open></lr-tool-approval-dialog>`,
+    );
+    editButton(viaClose).click();
+    await viaClose.updateComplete;
+    setTextareaValue(viaClose, '{"query": "edited"}');
+    viaClose.addEventListener('lr-approve-request', (event) => event.preventDefault());
+    let pendingDuringClose: LyraToolApprovalDialog['pendingAction'] = 'approve';
+    let attrDuringClose = true;
+    viaClose.addEventListener('lr-close', () => {
+      pendingDuringClose = viaClose.pendingAction;
+      attrDuringClose = viaClose.hasAttribute('pending-action');
+    });
+    approveButton(viaClose).click();
+    await viaClose.updateComplete;
+    expect(viaClose.pendingAction).to.equal('approve');
+    expect(viaClose.hasAttribute('pending-action')).to.equal(true);
+    viaClose.close('approve');
+    expect(pendingDuringClose).to.equal(null);
+    expect(attrDuringClose).to.equal(false);
+    await viaClose.updateComplete;
+    expect(viaClose.pendingAction).to.equal(null);
+    expect(viaClose.hasAttribute('pending-action')).to.equal(false);
+    expect(viaClose.shadowRoot!.querySelector('[part="args-editor"]') === null).to.equal(true);
+
+    const viaOpenFalse = await fixture<LyraToolApprovalDialog>(
+      html`<lr-tool-approval-dialog tool-name="web_search" .args=${ARGS} open></lr-tool-approval-dialog>`,
+    );
+    editButton(viaOpenFalse).click();
+    await viaOpenFalse.updateComplete;
+    setTextareaValue(viaOpenFalse, '{"query": "draft"}');
+    viaOpenFalse.addEventListener('lr-deny-request', (event) => event.preventDefault());
+    denyButton(viaOpenFalse).click();
+    await viaOpenFalse.updateComplete;
+    expect(viaOpenFalse.pendingAction).to.equal('deny');
+    expect(viaOpenFalse.hasAttribute('pending-action')).to.equal(true);
+    viaOpenFalse.open = false;
+    await viaOpenFalse.updateComplete;
+    expect(viaOpenFalse.pendingAction).to.equal(null);
+    expect(viaOpenFalse.hasAttribute('pending-action')).to.equal(false);
+    expect(viaOpenFalse.shadowRoot!.querySelector('[part="args-editor"]') === null).to.equal(true);
   });
 });
 

@@ -321,14 +321,14 @@ it('keeps disabled rows inactive and long detail within a narrow RTL allocation'
 
 it('keeps loaded historical statuses silent instead of diffing them as legacy task changes', async () => {
   const el = await fixture<TaskList>(html`<lr-task-list .treeSource=${oneRow(row(0))}></lr-task-list>`); await ready(el);
-  const region = el.shadowRoot!.querySelector('lr-live-region') as import('../../utility/live-region/live-region.class.js').LyraLiveRegion;
-  let statusAnnouncements = 0; const original = region.announce;
-  region.announce = () => { statusAnnouncements++; };
+  const regions = [...el.shadowRoot!.querySelectorAll('lr-live-region')] as import('../../utility/live-region/live-region.class.js').LyraLiveRegion[];
+  let statusAnnouncements = 0; const originals = regions.map((region) => region.announce);
+  regions.forEach((region) => { region.announce = () => { statusAnnouncements++; }; });
   try {
     el.treeSource = oneRow({ ...row(0), value: { ...row(0).value, status: 'error' } }); await ready(el);
     await waitUntil(() => Boolean(el.shadowRoot!.querySelector('.source-task[data-status="error"]')));
     expect(statusAnnouncements).to.equal(0);
-  } finally { region.announce = original; }
+  } finally { regions.forEach((region, index) => { region.announce = originals[index]!; }); }
 });
 
 it('stops row metadata descriptor reads after provider replacement', async () => {
@@ -415,13 +415,33 @@ it('rejects a top-level task summary larger than the complete projection total',
 });
 
 
-it('names source tasks from their rendered label, detail and rich slot content', async () => {
-  const el = await fixture<TaskList>(html`<lr-task-list .treeSource=${oneRow({ ...row(0), childCount: 0,
+it('names source tasks cleanly without body aria-label or Expand/Collapse toggle leakage and passes axe', async () => {
+  const el = await fixture<TaskList>(html`<lr-task-list .treeSource=${oneRow({ ...row(0), childCount: 1, expanded: false,
     value: { id: 'task0', label: 'Task', status: 'pending', detail: 'Details' } })}>
     <span slot="detail-task0">Additional context</span></lr-task-list>`); await ready(el);
-  expect(el.shadowRoot!.querySelector('[data-source-key]')!.getAttribute('aria-label')).to.equal('');
+  const body = el.shadowRoot!.querySelector('[part="body"]')!;
+  expect(body.hasAttribute('aria-label')).to.equal(false);
+  expect(body.hasAttribute('role')).to.equal(false);
+
+  const parentRow = el.shadowRoot!.querySelector('[part="source-row"]')!;
+  const label = parentRow.getAttribute('aria-label') ?? '';
+  expect(label).to.equal('Task — Pending — Details');
+  expect(label).not.to.include('Expand');
+  expect(label).not.to.include('Collapse');
+  expect(accessibleName(parentRow)).to.equal('Task — Pending — Details');
   await expect(el).to.be.accessible();
-  expect(accessibleName(el.shadowRoot!.querySelector('[data-source-key]')!)).to.equal('Pending Task Details Additional context');
+
+  // Expanded parent row and blank-label fallback also exclude Expand/Collapse and keep axe green.
+  el.treeSource = oneRow({ ...row(0), childCount: 1, expanded: true,
+    value: { id: 'task0', label: '   ', status: 'running' } });
+  await ready(el);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="source-row"]')?.getAttribute('aria-expanded') === 'true');
+  const expandedRow = el.shadowRoot!.querySelector('[part="source-row"]')!;
+  const expandedLabel = expandedRow.getAttribute('aria-label') ?? '';
+  expect(expandedLabel).to.equal('task0 — Running');
+  expect(expandedLabel).not.to.include('Expand');
+  expect(expandedLabel).not.to.include('Collapse');
+  await expect(el).to.be.accessible();
 });
 
 for (const ranged of [false, true]) it(`preserves provider and ${ranged ? 'ranged' : 'indexed'} view method receivers`, async () => {

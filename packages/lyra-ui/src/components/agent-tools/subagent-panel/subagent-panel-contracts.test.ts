@@ -1,4 +1,7 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-subagent-panel.js';
 import type { LyraSubagentPanel, SubagentRun } from '../../lr-subagent-panel.js';
@@ -254,4 +257,48 @@ it('keeps compact depth-12 status labels untruncated and drops stacked side bord
       `retry inline padding (${dir})`,
     ).to.be.at.least(parseFloat(getComputedStyle(trigger11).paddingInlineStart));
   }
+});
+
+it('shows and announces the limit note when runs or navigationRuns truncate at the snapshot boundary below 500 rows', async () => {
+  const heavyMetadata = (count: number): Record<string, number> => {
+    const record: Record<string, number> = {};
+    for (let index = 0; index < count; index += 1) record[`k${index}`] = index;
+    return record;
+  };
+
+  const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel></lr-subagent-panel>`);
+  expectDevWarning(collectionTruncationWarningKey(el.localName, 'runs'));
+  expectDevWarning(collectionTruncationWarningKey(el.localName, 'navigationRuns'));
+
+  el.runs = [
+    { id: 'r1', label: 'Run 1', status: 'done', metadata: heavyMetadata(20_000) },
+    { id: 'r2', label: 'Run 2', status: 'done', metadata: heavyMetadata(20_000) },
+    { id: 'r3', label: 'Run 3', status: 'done', metadata: heavyMetadata(20_000) },
+  ];
+  await el.updateComplete;
+
+  expect(el.shadowRoot!.querySelectorAll('[part~="run"]').length).to.equal(2);
+  const partialLimit = el.shadowRoot!.querySelector('[part="limit"]');
+  expect(partialLimit?.getAttribute('role')).to.equal('note');
+  expect(partialLimit?.textContent?.trim()).to.equal('Only the first 2 subagent runs are shown.');
+  await waitUntil(() =>
+    (document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent ?? '')
+      .includes('Only the first 2 subagent runs are shown.'),
+  );
+
+  // Even when boundary truncation drops every row, [part="limit"] still renders alongside the empty state.
+  el.runs = [{ id: 'oversized', label: 'Oversized', status: 'done', metadata: heavyMetadata(50_100) }];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
+  const emptyLimit = el.shadowRoot!.querySelector('[part="limit"]');
+  expect(emptyLimit?.getAttribute('role')).to.equal('note');
+  expect(emptyLimit?.textContent?.trim()).to.equal('Only the first 500 subagent runs are shown.');
+
+  // Boundary truncation on navigationRuns is also surfaced when deduplicated rows stay below 500.
+  el.navigationRuns = Array.from({ length: 10_001 }, () => ({ id: 'dup', label: 'Duplicate' }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part~="run"]').length).to.equal(1);
+  const navLimit = el.shadowRoot!.querySelector('[part="limit"]');
+  expect(navLimit?.getAttribute('role')).to.equal('note');
+  expect(navLimit?.textContent?.trim()).to.equal('Only the first 1 subagent runs are shown.');
 });

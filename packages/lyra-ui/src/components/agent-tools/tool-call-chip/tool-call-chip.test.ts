@@ -1,10 +1,10 @@
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
-import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-call-chip.js';
 import type { LyraToolCallChip } from '../../lr-tool-call-chip.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
@@ -757,6 +757,60 @@ describe('detail tooltip', () => {
     expect(tooltip.scrollHeight).to.be.greaterThan(tooltip.clientHeight);
     expect(getComputedStyle(tooltip).overflowY).to.equal('auto');
   });
+
+  it('detects preview content forwarded through a wrapper shadow root named slot', async () => {
+    const mountWrapper = async (populated: boolean): Promise<{
+      host: HTMLDivElement;
+      chip: LyraToolCallChip;
+      base: HTMLButtonElement;
+      tooltip: HTMLElement;
+    }> => {
+      const host = await fixture<HTMLDivElement>(
+        populated
+          ? html`<div><span slot="preview">Query: solar panel efficiency</span></div>`
+          : html`<div></div>`,
+      );
+      const shadow = host.attachShadow({ mode: 'open' });
+      const chip = document.createElement('lr-tool-call-chip') as LyraToolCallChip;
+      chip.name = 'web_search';
+      const forwarded = document.createElement('slot');
+      forwarded.name = 'preview';
+      chip.append(forwarded);
+      shadow.append(chip);
+      await chip.updateComplete;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await chip.updateComplete;
+      return {
+        host,
+        chip,
+        base: chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!,
+        tooltip: chip.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!,
+      };
+    };
+
+    const populated = await mountWrapper(true);
+    await focusByKeyboard(populated.base);
+    await populated.chip.updateComplete;
+    expect(populated.tooltip.hidden).to.equal(false);
+    expect(populated.base.getAttribute('aria-describedby')).to.equal(populated.tooltip.id);
+
+    populated.host.querySelector('[slot="preview"]')!.remove();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await populated.chip.updateComplete;
+    expect(populated.tooltip.hidden).to.equal(true);
+    expect(populated.base.hasAttribute('aria-describedby')).to.equal(false);
+    populated.base.blur();
+
+    const empty = await mountWrapper(false);
+    await focusByKeyboard(empty.base);
+    await empty.chip.updateComplete;
+    expect(empty.tooltip.hidden).to.equal(true);
+    expect(empty.base.hasAttribute('aria-describedby')).to.equal(false);
+    empty.base.dispatchEvent(new MouseEvent('mouseenter'));
+    await empty.chip.updateComplete;
+    expect(empty.tooltip.hidden).to.equal(true);
+    empty.base.blur();
+  });
 });
 
 it('is accessible in the default (empty, no detail) state', async () => {
@@ -852,4 +906,56 @@ describe('keyboard-only detail tooltip focus', () => {
       await resetMouse();
     }
   });
+});
+
+it('keeps a visible border for every status and distinct hover and active cues under forced colors', async () => {
+  const statuses = ['pending', 'running', 'success', 'error', 'denied', 'incomplete'] as const;
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      ${statuses.map((status) => html`<lr-tool-call-chip name="web_search" status=${status}></lr-tool-call-chip>`)}
+    </div>
+  `);
+  const probe = document.createElement('div');
+  probe.style.border = '1px solid ButtonText';
+  probe.style.backgroundColor = 'Highlight';
+  probe.style.color = 'HighlightText';
+  wrapper.append(probe);
+  try {
+    await setForcedColors('active');
+  } catch {
+    probe.remove();
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const buttonText = getComputedStyle(probe).borderTopColor;
+    const highlight = getComputedStyle(probe).backgroundColor;
+    const highlightText = getComputedStyle(probe).color;
+    const chips = [...wrapper.querySelectorAll<LyraToolCallChip>('lr-tool-call-chip')];
+    for (let index = 0; index < statuses.length; index += 1) {
+      const base = chips[index]!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      const borderColor = getComputedStyle(base).borderTopColor;
+      expect(borderColor, statuses[index]).to.not.equal('rgba(0, 0, 0, 0)');
+      expect(borderColor, statuses[index]).to.not.equal('transparent');
+      expect(borderColor, statuses[index]).to.equal(buttonText);
+    }
+
+    const target = chips[1]!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await hoverUntilMatched(target, 'forced-colors chip hover');
+    await waitUntil(
+      () => getComputedStyle(target).borderTopColor === highlight,
+      'forced-colors chip hover border never painted Highlight',
+    );
+    await sendMouse({ type: 'down' });
+    await waitUntil(
+      () =>
+        getComputedStyle(target).backgroundColor === highlight &&
+        getComputedStyle(target).color === highlightText,
+      'forced-colors chip active state never painted Highlight/HighlightText',
+    );
+  } finally {
+    await resetMouse();
+    probe.remove();
+    await setForcedColors('none');
+  }
 });

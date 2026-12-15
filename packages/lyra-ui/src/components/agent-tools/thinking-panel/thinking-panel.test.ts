@@ -7,6 +7,7 @@ import type { LyraThinkingPanel } from '../../lr-thinking-panel.js';
 import '../../lr-streaming-text.js';
 import '../../lr-markdown.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { contrastRatio, effectiveBackground, resolvedColorToken } from '../../../../test/color-contrast.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -1137,7 +1138,7 @@ describe('header text contrast at rest, hover and press', () => {
     for (const { name, template } of cases) {
       it(`keeps the ${name} readable and following the header colour (${theme})`, async () => {
         const wrapper = await fixture<HTMLElement>(
-          html`<div data-lr-theme=${theme}>${template}</div>`,
+          html`<div data-lr-theme=${theme} style="--lr-transition-fast: 0s">${template}</div>`,
         );
         const el = wrapper.querySelector('lr-thinking-panel') as LyraThinkingPanel;
         await el.updateComplete;
@@ -1251,4 +1252,66 @@ it('moves focus from the body or its slotted content to the header on external c
     el.expanded = true;
     await el.updateComplete;
   }
+});
+
+it('meets the --lr-icon-button-size floor at size="s" and transitions header pointer paint until reduced motion', async () => {
+  await setReducedMotion('no-preference');
+  try {
+    const el = await fixture<LyraThinkingPanel>(html`<lr-thinking-panel size="s"></lr-thinking-panel>`);
+    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    const floor = Number.parseFloat(
+      resolvedInShadow(el, 'min-block-size: var(--lr-icon-button-size)', 'min-block-size'),
+    );
+    expect(floor).to.be.greaterThan(0);
+    expect(header.getBoundingClientRect().height).to.be.at.least(floor);
+    expect(getComputedStyle(header).transitionProperty).to.equal(
+      resolvedInShadow(el, 'transition: var(--lr-transition-interactive)', 'transition-property'),
+    );
+    expect(getComputedStyle(header).transitionDuration).to.equal(
+      resolvedInShadow(el, 'transition: var(--lr-transition-interactive)', 'transition-duration'),
+    );
+
+    await setReducedMotion('reduce');
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+    const reduced = getComputedStyle(header);
+    expect(reduced.transitionProperty === 'none' || reduced.transitionDuration === '0s').to.equal(true);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
+});
+
+it('keeps header and body accessible names non-empty when label or host aria-label is empty or customized', async () => {
+  const emptyLabel = await fixture<LyraThinkingPanel>(html`
+    <lr-thinking-panel mode="post-hoc" label="" expanded>Reasoning</lr-thinking-panel>
+  `);
+  const emptyHeader = emptyLabel.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!;
+  const emptyBody = emptyLabel.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(emptyLabel.shadowRoot!.querySelector('[part="label"]')!.textContent).to.equal('');
+  expect(emptyHeader.getAttribute('aria-label')).to.equal('Thinking');
+  expect(emptyBody.getAttribute('aria-label')).to.equal('Thinking');
+  await expect(emptyLabel).to.be.accessible();
+
+  const blankHostLabel = await fixture<LyraThinkingPanel>(html`
+    <lr-thinking-panel mode="post-hoc" aria-label="" label="Reasoning" expanded>Details</lr-thinking-panel>
+  `);
+  const blankHeader = blankHostLabel.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!;
+  const blankBody = blankHostLabel.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(blankHeader.hasAttribute('aria-label')).to.equal(false);
+  expect(blankBody.getAttribute('aria-label')).to.equal('Reasoning');
+  await expect(blankHostLabel).to.be.accessible();
+
+  const customHostLabel = await fixture<LyraThinkingPanel>(html`
+    <lr-thinking-panel mode="post-hoc" aria-label="Custom reasoning" expanded>Details</lr-thinking-panel>
+  `);
+  const customHeader = customHostLabel.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!;
+  const customBody = customHostLabel.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(customHeader.getAttribute('aria-label')).to.equal('Thinking Custom reasoning');
+  expect(customBody.getAttribute('aria-label')).to.equal('Custom reasoning');
+  await expect(customHostLabel).to.be.accessible();
+
+  customHostLabel.label = '';
+  await customHostLabel.updateComplete;
+  expect(customHeader.getAttribute('aria-label')).to.equal('Custom reasoning');
+  expect(customBody.getAttribute('aria-label')).to.equal('Custom reasoning');
+  await expect(customHostLabel).to.be.accessible();
 });

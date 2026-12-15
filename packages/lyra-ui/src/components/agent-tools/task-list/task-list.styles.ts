@@ -68,6 +68,7 @@ export const styles = css`
     }
     button[part="header"] {
       cursor: pointer;
+      transition: var(--lr-transition-interactive);
     }
     /* Pointer hover and press remain separate from the resting header treatment. */
     :where(button[part="header"]):hover {
@@ -131,6 +132,7 @@ export const styles = css`
     }
     [part="item"][tabindex] {
       border-radius: var(--lr-radius);
+      transition: var(--lr-transition-interactive);
     }
     :where([part="item"][tabindex]):hover {
       background: var(--lr-task-list-item-hover-bg, var(--lr-color-brand-quiet));
@@ -196,7 +198,9 @@ export const styles = css`
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      [part="toggle"] {
+      [part="toggle"],
+      button[part="header"],
+      [part="item"][tabindex] {
         transition: none !important;
       }
       :is([part="item"], .source-task)[data-status="running"] [part="status-icon"] svg {

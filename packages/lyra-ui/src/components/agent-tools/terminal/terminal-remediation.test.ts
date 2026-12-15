@@ -4,6 +4,8 @@ import { render } from 'lit';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-terminal.js';
 import type { LyraTerminal } from '../../lr-terminal.js';
+import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
+import type { LyraTerminalOverflowDetail } from './terminal.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
@@ -332,4 +334,323 @@ it('ignores an empty selection with rangeCount === 0 and suppresses disconnected
   el.write('disconnected-only-output');
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(polite()).not.to.include('disconnected-only-output');
+});
+
+it('preserves auto-height measurements and active scroll corrections across highlight and search updates', async () => {
+  const longLine = 'wrapped-token '.repeat(200);
+  const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${`${longLine}\ntarget line`}></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+    updateComplete: Promise<boolean>;
+    offsetForIndex(index: number): number;
+    scrollToIndex(index: number, options?: { align?: 'start' | 'center' | 'end'; behavior?: 'auto' | 'smooth' }): void;
+  };
+  await waitUntil(() => list.offsetForIndex(1) > 80, 'wrapped first line should measure above the default estimate');
+  const measuredOffset = list.offsetForIndex(1);
+
+  el.highlights = [{ id: 'h1', anchor: { kind: 'line-range', start: 2, end: 2 } }];
+  await el.updateComplete;
+  await list.updateComplete;
+  expect(list.offsetForIndex(1)).to.equal(measuredOffset);
+
+  el.activeHighlightId = 'h1';
+  await el.updateComplete;
+  await list.updateComplete;
+  expect(list.offsetForIndex(1)).to.equal(measuredOffset);
+
+  expect(await el.search('target')).to.equal(1);
+  expect(list.offsetForIndex(1)).to.equal(measuredOffset);
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('active');
+
+  const tallLines = Array.from({ length: 39 }, (_, index) => `row-${index + 1} ${'wrapped '.repeat(60)}`);
+  tallLines.push('bottom-sentinel');
+  const scrollEl = await fixture<LyraTerminal>(html`<lr-terminal .follow=${false} .content=${tallLines.join('\n')}></lr-terminal>`);
+  const scrollList = scrollEl.shadowRoot!.querySelector('lr-virtual-list') as typeof list;
+  await waitUntil(() => scrollList.shadowRoot!.querySelector('[data-line-number="1"]') !== null);
+
+  scrollList.scrollToIndex(39, { align: 'end', behavior: 'auto' });
+  scrollEl.highlights = [{ id: 'last', anchor: { kind: 'line-range', start: 40, end: 40 } }];
+  scrollEl.activeHighlightId = 'last';
+  await waitUntil(() => {
+    const row = scrollList.shadowRoot!.querySelector<HTMLElement>('[data-line-number="40"]');
+    const scroller = scrollList.shadowRoot!.querySelector<HTMLElement>('[part="base"]');
+    if (!row || !scroller) return false;
+    const rowRect = row.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    return rowRect.top >= scrollerRect.top - 2 && rowRect.bottom <= scrollerRect.bottom + 2;
+  }, 'scroll correction should still converge on the target line after highlight updates');
+});
+
+it('refreshes active search markers on searchNext and searchPrevious even when scrollTargetLineNumber is unchanged', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="alpha&#10;hit one&#10;hit two"></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  expect(await el.search('hit')).to.equal(2);
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('active');
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('match');
+
+  const events: Array<{ activeMatchIndex: number }> = [];
+  el.addEventListener('lr-search-change', (event) => {
+    events.push((event as CustomEvent<{ activeMatchIndex: number }>).detail);
+  });
+
+  // Pre-position scrollTargetLineNumber on line 3 so searchNext() leaves it unchanged.
+  expect(await el.scrollToAnchor({ kind: 'line-range', start: 3 })).to.equal(true);
+  const nextPromise = el.searchNext();
+  expect(events.length).to.equal(1);
+  expect(events[0]!.activeMatchIndex).to.equal(1);
+  expect(await nextPromise).to.equal(true);
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('active');
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('match');
+
+  // Pre-position scrollTargetLineNumber on line 2 so searchPrevious() leaves it unchanged.
+  expect(await el.scrollToAnchor({ kind: 'line-range', start: 2 })).to.equal(true);
+  const prevPromise = el.searchPrevious();
+  expect(events.length).to.equal(2);
+  expect(events[1]!.activeMatchIndex).to.equal(0);
+  expect(await prevPromise).to.equal(true);
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('active');
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('match');
+});
+
+it('ignores throwing getters, null, non-finite, fractional, and inverted line-range anchors', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="one&#10;two&#10;three"></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & { updateComplete: Promise<boolean> };
+  let getterCalls = 0;
+
+  const throwingKind = {};
+  Object.defineProperty(throwingKind, 'kind', {
+    enumerable: true,
+    get() { getterCalls += 1; throw new Error('kind getter should not run'); },
+  });
+  const throwingStart = { kind: 'line-range' };
+  Object.defineProperty(throwingStart, 'start', {
+    enumerable: true,
+    get() { getterCalls += 1; throw new Error('start getter should not run'); },
+  });
+  const throwingEnd = { kind: 'line-range', start: 1 };
+  Object.defineProperty(throwingEnd, 'end', {
+    enumerable: true,
+    get() { getterCalls += 1; throw new Error('end getter should not run'); },
+  });
+
+  const malformedAnchors: unknown[] = [
+    null,
+    throwingKind,
+    throwingStart,
+    throwingEnd,
+    { kind: 'line-range', start: Number.NaN },
+    { kind: 'line-range', start: Number.POSITIVE_INFINITY },
+    { kind: 'line-range', start: Number.NEGATIVE_INFINITY },
+    { kind: 'line-range', start: 1.5 },
+    { kind: 'line-range', start: 1, end: Number.NaN },
+    { kind: 'line-range', start: 1, end: Number.POSITIVE_INFINITY },
+    { kind: 'line-range', start: 1, end: 2.5 },
+    { kind: 'line-range', start: 3, end: 1 },
+  ];
+
+  for (const anchor of malformedAnchors) {
+    expect(await el.scrollToAnchor(anchor as LyraAnchor)).to.equal(false);
+  }
+
+  el.highlights = [
+    ...malformedAnchors.map((anchor, index) => ({ id: `bad-${index}`, anchor }) as unknown as LyraHighlight),
+    { id: 'valid', anchor: { kind: 'line-range', start: 2, end: 2 } },
+  ];
+  await el.updateComplete;
+  await list.updateComplete;
+
+  expect(getterCalls).to.equal(0);
+  expect(list.shadowRoot!.querySelector('[data-line-number="1"]')?.getAttribute('data-highlight-id')).to.equal(null);
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-highlight-id')).to.equal('valid');
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-highlight-id')).to.equal(null);
+
+  for (let index = 0; index < malformedAnchors.length; index++) {
+    expect(await el.scrollToAnchor(`bad-${index}`)).to.equal(false);
+  }
+  expect(await el.scrollToAnchor('valid')).to.equal(true);
+  expect(getterCalls).to.equal(0);
+});
+
+it('reads composed-range selections across both the terminal and virtual-list shadow roots', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="first line&#10;second line"></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await waitUntil(() => list.shadowRoot!.querySelector('[data-line-number="2"]') !== null);
+  const line1 = list.shadowRoot!.querySelector('[data-line-number="1"]')!;
+  const line2 = list.shadowRoot!.querySelector('[data-line-number="2"]')!;
+
+  const listShadow = list.shadowRoot as ShadowRoot & { getSelection?: () => Selection | null };
+  const hostShadow = el.shadowRoot as ShadowRoot & { getSelection?: () => Selection | null };
+  const originalListGetSelection = Object.getOwnPropertyDescriptor(listShadow, 'getSelection');
+  const originalHostGetSelection = Object.getOwnPropertyDescriptor(hostShadow, 'getSelection');
+  const originalWindowGetSelection = window.getSelection;
+  let capturedShadowRoots: ShadowRoot[] = [];
+
+  Object.defineProperty(listShadow, 'getSelection', { configurable: true, value: () => null });
+  Object.defineProperty(hostShadow, 'getSelection', { configurable: true, value: () => null });
+  window.getSelection = (() => ({
+    isCollapsed: false,
+    rangeCount: 0,
+    getComposedRanges: ({ shadowRoots }: { shadowRoots: ShadowRoot[] }) => {
+      capturedShadowRoots = shadowRoots;
+      return [{
+        startContainer: line1,
+        startOffset: 0,
+        endContainer: line2,
+        endOffset: line2.childNodes.length,
+        collapsed: false,
+      } as StaticRange];
+    },
+  })) as unknown as typeof window.getSelection;
+
+  try {
+    let detail: { text: string; anchor: unknown } | undefined;
+    el.addEventListener('lr-text-select', (event) => {
+      detail = (event as CustomEvent<{ text: string; anchor: unknown }>).detail;
+    }, { once: true });
+    el.shadowRoot!.querySelector('[part="viewport"]')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+
+    expect(capturedShadowRoots.includes(el.shadowRoot!)).to.equal(true);
+    expect(capturedShadowRoots.includes(list.shadowRoot!)).to.equal(true);
+    expect(detail?.anchor).to.deep.equal({ kind: 'line-range', start: 1, end: 2 });
+    expect(detail?.text).to.include('first line');
+    expect(detail?.text).to.include('second line');
+  } finally {
+    window.getSelection = originalWindowGetSelection;
+    if (originalListGetSelection) Object.defineProperty(listShadow, 'getSelection', originalListGetSelection);
+    else Reflect.deleteProperty(listShadow, 'getSelection');
+    if (originalHostGetSelection) Object.defineProperty(hostShadow, 'getSelection', originalHostGetSelection);
+    else Reflect.deleteProperty(hostShadow, 'getSelection');
+  }
+});
+
+it('keeps follow enabled when a stale visible-range event arrives before pending writes commit', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="one&#10;two&#10;three"></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await el.updateComplete;
+  expect(el.follow).to.equal(true);
+
+  let followChanges = 0;
+  el.addEventListener('lr-follow-change', () => followChanges++);
+
+  el.write('\nfour\nfive');
+  // Prior bottom index (2) still matches committed count (3), and non-bottom index (1) arrives
+  // before the pending write commits; neither should disengage follow.
+  list.dispatchEvent(new CustomEvent('lr-visible-range-change', { bubbles: true, composed: true, detail: { start: 0, end: 2 } }));
+  list.dispatchEvent(new CustomEvent('lr-visible-range-change', { bubbles: true, composed: true, detail: { start: 0, end: 1 } }));
+  expect(el.follow).to.equal(true);
+  expect(followChanges).to.equal(0);
+
+  await el.updateComplete;
+  list.dispatchEvent(new CustomEvent('lr-visible-range-change', { bubbles: true, composed: true, detail: { start: 0, end: 1 } }));
+  expect(el.follow).to.equal(false);
+  expect(followChanges).to.equal(1);
+});
+
+it('preserves a non-zero block height for blank lines in default wrapped mode', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="a&#10;&#10;b"></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await waitUntil(() => list.shadowRoot!.querySelector('[data-line-number="2"]') !== null);
+  const blankLine = list.shadowRoot!.querySelector<HTMLElement>('[data-line-number="2"]')!;
+  expect(blankLine.getBoundingClientRect().height).to.be.greaterThan(0);
+});
+
+it('releases the previous window timer host when disconnected or adopted into a viewless document', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal announce-output></lr-terminal>`);
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameDoc = iframe.contentDocument!;
+  const frameWin = iframe.contentWindow!;
+
+  const originalSetTimeout = frameWin.setTimeout;
+  const originalClearTimeout = frameWin.clearTimeout;
+  const scheduled: number[] = [];
+  const cleared: number[] = [];
+  let nextHandle = 500;
+
+  frameWin.setTimeout = (() => {
+    const handle = ++nextHandle;
+    scheduled.push(handle);
+    return handle;
+  }) as unknown as typeof frameWin.setTimeout;
+  frameWin.clearTimeout = ((handle?: number) => {
+    if (handle !== undefined) cleared.push(handle);
+  }) as typeof frameWin.clearTimeout;
+
+  try {
+    frameDoc.body.append(el);
+    await el.updateComplete;
+    el.write('from iframe');
+    expect(scheduled.length).to.equal(1);
+    const frameHandle = scheduled[0]!;
+
+    const viewless = document.implementation.createHTMLDocument('viewless');
+    viewless.body.append(el);
+    expect(cleared).to.include(frameHandle);
+
+    el.write('\nafter adopt into viewless document');
+    expect(scheduled.length).to.equal(1);
+  } finally {
+    el.remove();
+    frameWin.setTimeout = originalSetTimeout;
+    frameWin.clearTimeout = originalClearTimeout;
+    iframe.remove();
+  }
+});
+
+it('evicts the exact oldest lines under the retained-cell ceiling and preserves surviving line numbers', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+    source?: { count: number; keyAt(index: number): number };
+  };
+  const overflows: LyraTerminalOverflowDetail[] = [];
+  el.addEventListener('lr-overflow', (event) => {
+    overflows.push((event as CustomEvent<LyraTerminalOverflowDetail>).detail);
+  });
+
+  const makeLine = (number: number): string => `${String(number).padStart(4, '0')}:${'a'.repeat(9995)}`;
+  const batch = (start: number, count: number): string =>
+    Array.from({ length: count }, (_, index) => makeLine(start + index)).join('\n');
+
+  el.write(batch(1, 90));
+  el.write(`\n${batch(91, 90)}`);
+  expect(overflows.length).to.equal(0);
+
+  el.write(`\n${batch(181, 90)}`);
+  await el.updateComplete;
+
+  expect(overflows).to.deep.equal([{
+    truncated: true,
+    inputCharactersDropped: 0,
+    lineCharactersDropped: 0,
+    linesDropped: 70,
+  }]);
+  const lines = el.getPlainText().split('\n');
+  expect(lines.length).to.equal(200);
+  expect(lines[0]!.startsWith('0071:')).to.equal(true);
+  expect(lines[199]!.startsWith('0270:')).to.equal(true);
+  expect(list.source?.count).to.equal(200);
+  expect(list.source?.keyAt(0)).to.equal(71);
+  expect(list.source?.keyAt(199)).to.equal(270);
+});
+
+it('suppresses repeated Enter and Space highlight activation while still preventing default scroll', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal content="a" .highlights=${[{ id: 'h', anchor: { kind: 'line-range', start: 1 } }]}></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  await waitUntil(() => list.shadowRoot!.querySelector('[data-line-number="1"]') !== null);
+  const line = list.shadowRoot!.querySelector('[data-line-number="1"]')!;
+  let activations = 0;
+  el.addEventListener('lr-highlight-activate', () => activations++);
+
+  const repeatedEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, composed: true, cancelable: true });
+  line.dispatchEvent(repeatedEnter);
+  expect(repeatedEnter.defaultPrevented).to.equal(true);
+  expect(activations).to.equal(0);
+
+  const repeatedSpace = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, composed: true, cancelable: true });
+  line.dispatchEvent(repeatedSpace);
+  expect(repeatedSpace.defaultPrevented).to.equal(true);
+  expect(activations).to.equal(0);
+
+  const normalEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: false, bubbles: true, composed: true, cancelable: true });
+  line.dispatchEvent(normalEnter);
+  expect(normalEnter.defaultPrevented).to.equal(true);
+  expect(activations).to.equal(1);
 });

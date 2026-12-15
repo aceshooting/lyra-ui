@@ -12,6 +12,7 @@ import type { LyraVirtualList } from "../../layout/virtual-list/virtual-list.cla
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { hoverUntilMatched, resetMouse } from "../../../../test/wtr-mouse.js";
 import { focusByKeyboard } from "../../../../test/wtr-focus.js";
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 function sinkElement(
   politeness: "polite" | "assertive",
@@ -2259,4 +2260,219 @@ it('announces a custom element projected through a forwarding slot once its upda
   // An invalid hyphenated tag name (reserved `font-face`) must fail quietly instead of rejecting unhandled.
   host.append(document.createElement('font-face'));
   await nextFrame();
+});
+
+it('caps live-settle polling for empty non-busy nodes and leaves no lingering timers', async () => {
+  const el = await fixture<LyraChatViewport>(
+    html`<lr-chat-viewport live="polite" live-settle="50"></lr-chat-viewport>`,
+  );
+  const internals = el as unknown as {
+    settlingNodes: Map<Node, unknown>;
+    sampleSettlingNode(node: Node): void;
+  };
+  let sampleCalls = 0;
+  const originalSample = internals.sampleSettlingNode.bind(el);
+  internals.sampleSettlingNode = (node: Node) => {
+    sampleCalls += 1;
+    originalSample(node);
+  };
+
+  const ariaHidden = document.createElement('div');
+  ariaHidden.setAttribute('aria-hidden', 'true');
+  ariaHidden.textContent = 'Hidden from assistive tech';
+  const hidden = document.createElement('div');
+  hidden.hidden = true;
+  hidden.textContent = 'Hidden element';
+  const whitespace = document.createTextNode('   \n\t  ');
+  el.append(ariaHidden, hidden, whitespace);
+
+  await waitUntil(() => sampleCalls > 0, 'live-settle polling started');
+  await waitUntil(() => internals.settlingNodes.size === 0, 'empty non-busy settling nodes drained', {
+    timeout: 3000,
+  });
+  const settledCalls = sampleCalls;
+  // wait-reason: confirm no lingering live-settle timer fires after settlingNodes drains
+  await new Promise<void>((resolve) => setTimeout(resolve, 120));
+  expect(sampleCalls).to.equal(settledCalls);
+  expect(internals.settlingNodes.size).to.equal(0);
+  expect(sinkTexts('polite')).to.deep.equal([]);
+});
+
+it('keeps scrollToUnread positioned at the unread divider while follow is true', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size: 160px">
+      ${Array.from({ length: 20 }, (_, index) => row(`Message ${index}`, 40))}
+    </lr-chat-viewport>
+  `);
+  await el.updateComplete;
+  await nextFrame();
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  expect(el.follow).to.equal(true);
+  expect(scroll.scrollTop).to.be.greaterThan(500);
+
+  el.unreadStartIndex = 5;
+  expect(el.scrollToUnread({ behavior: 'auto' })).to.equal(true);
+  const dividerTop = scroll.scrollTop;
+  expect(dividerTop).to.be.closeTo(200, 1);
+
+  await el.updateComplete;
+  await nextFrame();
+  expect(scroll.scrollTop).to.be.closeTo(dividerTop, 1);
+});
+
+it('normalizes performScrollToEnd to instant under prefers-reduced-motion and data-lr-motion="reduce"', async () => {
+  const collectEndBehaviors = async (template: ReturnType<typeof html>): Promise<Array<ScrollBehavior | undefined>> => {
+    const root = await fixture<HTMLElement>(template);
+    const el = root.querySelector<LyraChatViewport>('lr-chat-viewport')!;
+    await el.updateComplete;
+    await nextFrame();
+    const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+    const originalScrollTo = scroll.scrollTo;
+    const behaviors: Array<ScrollBehavior | undefined> = [];
+    scroll.scrollTo = ((options?: ScrollToOptions | number, y?: number) => {
+      if (typeof options === 'object' && options !== null) {
+        behaviors.push(options.behavior);
+        originalScrollTo.call(scroll, options);
+      } else if (typeof options === 'number' && typeof y === 'number') {
+        originalScrollTo.call(scroll, options, y);
+      }
+    }) as typeof scroll.scrollTo;
+    try {
+      const extra = document.createElement('div');
+      extra.style.blockSize = '40px';
+      extra.textContent = 'Appended';
+      el.append(extra);
+      await nextFrame();
+      el.scrollToBottom({ behavior: 'smooth' });
+      return behaviors;
+    } finally {
+      Reflect.deleteProperty(scroll, 'scrollTo');
+    }
+  };
+
+  await setReducedMotion('reduce');
+  try {
+    const mediaBehaviors = await collectEndBehaviors(html`
+      <div>
+        <lr-chat-viewport style="block-size:100px">
+          ${Array.from({ length: 10 }, (_, i) => row(`m${i}`))}
+        </lr-chat-viewport>
+      </div>
+    `);
+    expect(mediaBehaviors.length).to.be.at.least(2);
+    expect(mediaBehaviors.every((behavior) => behavior === 'instant')).to.equal(true);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
+
+  const attrBehaviors = await collectEndBehaviors(html`
+    <div data-lr-motion="reduce">
+      <lr-chat-viewport style="block-size:100px">
+        ${Array.from({ length: 10 }, (_, i) => row(`m${i}`))}
+      </lr-chat-viewport>
+    </div>
+  `);
+  expect(attrBehaviors.length).to.be.at.least(2);
+  expect(attrBehaviors.every((behavior) => behavior === 'instant')).to.equal(true);
+});
+
+it('ignores IME keyCode 229 on ArrowUp and Home without marking scroll intent', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size:240px">
+      ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    </lr-chat-viewport>
+  `);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  for (const key of ['ArrowUp', 'Home']) {
+    el.scrollToBottom({ behavior: 'auto' });
+    await nextFrame();
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true });
+    Object.defineProperty(event, 'keyCode', { value: 229 });
+    scroll.dispatchEvent(event);
+    expect((el as unknown as { pendingUserIntent: boolean }).pendingUserIntent).to.equal(false);
+    expect((el as unknown as { keyboardScrollIntent?: unknown }).keyboardScrollIntent).to.equal(undefined);
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event('scroll'));
+    expect(el.follow).to.equal(true);
+  }
+});
+
+it('settles a short upward keyboard scroll inside bottomThreshold without scrollend', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>
+      ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    </lr-chat-viewport>
+  `);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  await focusByKeyboard(scroll);
+  await nextFrame();
+  const initial = scroll.scrollTop;
+  const blockScrollEnd = (event: Event): void => {
+    event.stopImmediatePropagation();
+  };
+  scroll.addEventListener('scrollend', blockScrollEnd);
+  try {
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => scroll.scrollTop < initial, 'ArrowUp moved upward inside bottomThreshold');
+    expect(el.follow).to.equal(true);
+    await waitUntil(
+      () => (el as unknown as { keyboardScrollIntent?: unknown }).keyboardScrollIntent === undefined,
+      'keyboard scroll intent settles via quiet-scroll fallback without scrollend',
+      { timeout: 2000 },
+    );
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event('scroll'));
+    await nextFrame();
+    expect(el.follow).to.equal(true);
+  } finally {
+    scroll.removeEventListener('scrollend', blockScrollEnd);
+  }
+});
+
+it('clears active scrollbar drag listeners and keyboard scroll intent on adoptedCallback', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>
+      ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    </lr-chat-viewport>
+  `);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  const internals = el as unknown as {
+    scrollbarDragActive: boolean;
+    scrollbarDragRelease?: () => void;
+    keyboardScrollIntent?: unknown;
+  };
+  await focusByKeyboard(scroll);
+  const blockScrollEnd = (event: Event): void => {
+    event.stopImmediatePropagation();
+  };
+  scroll.addEventListener('scrollend', blockScrollEnd);
+  try {
+    await sendKeys({ press: 'ArrowUp' });
+    dispatchScrollbarPointerDown(scroll);
+    expect(internals.scrollbarDragActive).to.equal(true);
+    expect(internals.scrollbarDragRelease !== undefined).to.equal(true);
+    expect(internals.keyboardScrollIntent !== undefined).to.equal(true);
+    el.adoptedCallback();
+    expect(internals.scrollbarDragActive).to.equal(false);
+    expect(internals.scrollbarDragRelease).to.equal(undefined);
+    expect(internals.keyboardScrollIntent).to.equal(undefined);
+  } finally {
+    scroll.removeEventListener('scrollend', blockScrollEnd);
+  }
+});
+
+it('renders no break-shaped template whitespace under inherited white-space: pre-wrap', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"
+    ><lr-chat-viewport style="block-size:120px" unread-start-index="1" follow="false"
+      >${row('m0')}${row('m1')}${row('m2')}</lr-chat-viewport
+  ></div>`);
+  const el = wrapper.querySelector<LyraChatViewport>('lr-chat-viewport')!;
+  await el.updateComplete;
+  await nextFrame();
+  expect(el.shadowRoot!.querySelector('[part="unread-divider"]') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="jump-pill"]') !== null).to.equal(true);
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });

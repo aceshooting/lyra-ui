@@ -1,11 +1,14 @@
 import { isValidIsoDate } from '../../../internal/calendar-date.js';
+import {
+  MAX_ENUM_OPTIONS,
+  TOOL_PARAM_STRING_FORMATS,
+  hasValidToolParamChoiceShape,
+  hasValidToolParamTypeScopedKeys,
+} from '../../../internal/tool-param-schema.js';
 import type { ToolParamFormProperty, ToolParamStringFormat } from './tool-param-types.js';
 
 export interface ToolParamChoice { readonly value: string; readonly label: string; }
 export type ToolParamConstraintFailure = 'minLength' | 'maxLength' | 'minimum' | 'maximum' | 'format' | 'minItems' | 'maxItems' | 'selection';
-const MAX_CHOICES = 500;
-const FORMATS = new Set(['email', 'uri', 'date', 'date-time']);
-const own = (object: object, key: string): boolean => Object.prototype.hasOwnProperty.call(object, key);
 
 const choicesCache = new WeakMap<object, readonly ToolParamChoice[] | undefined>();
 const constraintsCache = new WeakMap<object, boolean>();
@@ -22,23 +25,13 @@ function computeChoices(property: ToolParamFormProperty): readonly ToolParamChoi
   const titled = property.type === 'array' ? property.items?.anyOf : property.oneOf;
   const values = property.type === 'array' ? property.items?.enum : property.enum;
   if (Array.isArray(titled)) {
-    return Object.freeze(titled.slice(0, MAX_CHOICES).filter((option) => option && typeof option.const === 'string' && typeof option.title === 'string')
+    return Object.freeze(titled.slice(0, MAX_ENUM_OPTIONS).filter((option) => option && typeof option.const === 'string' && typeof option.title === 'string')
       .map((option) => Object.freeze({ value: option.const, label: option.title })));
   }
-  if (Array.isArray(values)) return Object.freeze(values.slice(0, MAX_CHOICES).map((value, index) => Object.freeze({
+  if (Array.isArray(values)) return Object.freeze(values.slice(0, MAX_ENUM_OPTIONS).map((value, index) => Object.freeze({
     value, label: property.type === 'string' && Array.isArray(property.enumNames) ? property.enumNames[index] ?? value : value,
   })));
   return undefined;
-}
-
-function validTitledChoices(value: unknown): boolean {
-  return Array.isArray(value) && value.length > 0 && value.length <= MAX_CHOICES && Array.from(value).every((option) =>
-    option && typeof option === 'object' && !Array.isArray(option)
-    && typeof option.const === 'string' && typeof option.title === 'string'
-    && Object.keys(option).every((key) => key === 'const' || key === 'title'));
-}
-function validStringChoices(value: unknown): boolean {
-  return Array.isArray(value) && value.length <= MAX_CHOICES && Array.from(value).every((choice) => typeof choice === 'string');
 }
 
 /** Reject malformed constraints before looking at a field's value, including optional fields (memoized per field). */
@@ -60,20 +53,10 @@ function computeValidConstraints(property: ToolParamFormProperty): boolean {
   for (const [min, max] of [['minLength', 'maxLength'], ['minimum', 'maximum'], ['minItems', 'maxItems']] as const) {
     if (property[min] !== undefined && property[max] !== undefined && property[min]! > property[max]!) return false;
   }
-  if (property.format !== undefined && !FORMATS.has(property.format)) return false;
-  if (['minLength', 'maxLength', 'format', 'enum', 'oneOf', 'enumNames'].some((key) => own(property, key)) && property.type !== 'string') return false;
-  if (['minimum', 'maximum'].some((key) => own(property, key)) && property.type !== 'number' && property.type !== 'integer') return false;
-  if (['minItems', 'maxItems', 'items'].some((key) => own(property, key)) && property.type !== 'array') return false;
-  if (property.oneOf !== undefined && (!validTitledChoices(property.oneOf) || property.enum !== undefined)) return false;
-  if (property.enumNames !== undefined && (!validStringChoices(property.enumNames) || !property.enum || property.enumNames.length !== property.enum.length)) return false;
-  if (property.type === 'array') {
-    const items = property.items;
-    if (!items || typeof items !== 'object' || Array.isArray(items)) return false;
-    if (Object.keys(items).some((key) => key !== 'type' && key !== 'enum' && key !== 'anyOf')) return false;
-    if (items.anyOf !== undefined) {
-      if (items.enum !== undefined || (items.type !== undefined && items.type !== 'string') || !validTitledChoices(items.anyOf)) return false;
-    } else if (items.type !== 'string' || !validStringChoices(items.enum) || items.enum?.length === 0) return false;
-  }
+  if (property.format !== undefined && !TOOL_PARAM_STRING_FORMATS.has(property.format)) return false;
+  const record = property as unknown as Record<string, unknown>;
+  if (!hasValidToolParamTypeScopedKeys(record, property.type)) return false;
+  if (!hasValidToolParamChoiceShape(record, property.type)) return false;
   const choices = toolParamChoices(property);
   if (choices && new Set(choices.map((choice) => choice.value)).size !== choices.length) return false;
   return true;

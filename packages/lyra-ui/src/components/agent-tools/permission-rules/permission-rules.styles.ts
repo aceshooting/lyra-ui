@@ -63,6 +63,13 @@ export const styles = css`
     ${interactiveTransition}
   }
 
+  /* The browser paints the select's popup from these options; without an explicit surface/text
+     pairing it falls back to UA colors -- a white panel in dark themes. */
+  [part='decision'] option {
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+  }
+
   [part='decision']:where(:not(:disabled):not([data-readonly])):hover {
     background: var(--lr-color-surface-raised);
   }

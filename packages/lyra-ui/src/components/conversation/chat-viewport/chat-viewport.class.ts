@@ -10,6 +10,7 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { finiteCount, finiteDuration, finiteMidpoint, finiteRange } from '../../../internal/numbers.js';
 import type {
@@ -52,6 +53,19 @@ const virtualCount = (list: LyraVirtualList): number => {
 
 /** Consecutive busy settle samples tolerated before the message's text is announced anyway. */
 const MAX_BUSY_SETTLE_SAMPLES = 60;
+/** Consecutive empty non-busy settle samples tolerated before polling stops. */
+const MAX_EMPTY_SETTLE_SAMPLES = 10;
+
+interface SettlingNodeEntry {
+  text: string | null;
+  owner: Window;
+  handle: number;
+  busy?: number;
+  empty?: number;
+}
+
+const isUnreadBoundaryNode = (node: Node): boolean =>
+  isElementNode(node) && node.hasAttribute('data-lr-chat-viewport-unread-boundary');
 
 /**
  * `<lr-chat-viewport>` — the transcript scroll container: owns stick-to-bottom behavior while an
@@ -165,7 +179,10 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.releaseScrollbarDragListeners();
+    this.scrollbarDragActive = false;
     this.clearUserIntent();
+    this.clearKeyboardScrollIntent();
     this.hostDescription.adopted();
     this.announcements.adopted();
     this.resetAnnouncementSession();
@@ -294,7 +311,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   private readonly knownProjectedNodes = new WeakSet<Node>();
   /** Appended children waiting to settle (`liveSettle` mode): the text seen at the previous
    *  sample (`null` before the first stable sample) and the owner-bound pending timer. */
-  private readonly settlingNodes = new Map<Node, { text: string | null; owner: Window; handle: number; busy?: number }>();
+  private readonly settlingNodes = new Map<Node, SettlingNodeEntry>();
   private unreadBoundaryEl?: HTMLElement;
 
   /** Flattened message list, rebuilt only after a slotchange / update / public read invalidates it. */
@@ -481,15 +498,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private performScrollToEnd(behavior: ScrollBehavior): void {
+    const resolved = motionScrollBehavior(this, behavior);
     const list = this.listenedVirtualList;
     if (list) {
       const count = virtualCount(list);
-      if (count > 0) list.scrollToIndex(count - 1, { align: 'end', behavior });
+      if (count > 0) list.scrollToIndex(count - 1, { align: 'end', behavior: resolved });
       return;
     }
     const el = this.scrollEl;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior });
+    el.scrollTo({ top: el.scrollHeight, behavior: resolved });
   }
 
   private get totalCount(): number {
@@ -658,7 +676,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.clearKeyboardScrollIntent();
     const owner = this.listenedVirtualList?.scrollContainer ?? this.scrollEl;
     const win = this.ownerDocument.defaultView;
-    if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !owner || !win) return;
+    if (shouldIgnoreNavigationKey(e) || !owner || !win) return;
     if (e.key !== 'PageUp' && e.key !== 'ArrowUp' && e.key !== 'Home' && !(e.key === ' ' && e.shiftKey)) return;
     if (keyEventOwnedByInnerControl(e, { container: owner })) return;
     for (const target of e.composedPath()) {
@@ -695,7 +713,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const intent = {
       owner, event: e, start: owner.scrollTop, height: owner.scrollHeight, viewport: owner.clientHeight,
       moved: false, last: owner.scrollTop,
-      moving: () => { win.clearTimeout(startDeadline); },
+      moving: () => {
+        win.clearTimeout(startDeadline);
+        cancelSettlement();
+        startDeadline = win.setTimeout(() => {
+          startDeadline = undefined;
+          cancelSettlement();
+          stable(owner.scrollTop, 2);
+        }, 200);
+      },
       cleanup: () => {
         win.clearTimeout(startDeadline);
         cancelSettlement();
@@ -798,15 +824,33 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
   }
 
   private onContentMutations = (records: MutationRecord[]): void => {
-    this.scheduleGrowthTick();
+    let hasContentChange = false;
+    for (const record of records) {
+      if (record.addedNodes) {
+        for (const node of record.addedNodes) {
+          if (!isUnreadBoundaryNode(node)) {
+            hasContentChange = true;
+            break;
+          }
+        }
+      }
+      if (!hasContentChange && record.removedNodes) {
+        for (const node of record.removedNodes) {
+          if (!isUnreadBoundaryNode(node)) {
+            hasContentChange = true;
+            break;
+          }
+        }
+      }
+      if (hasContentChange) break;
+    }
+    if (hasContentChange) this.scheduleGrowthTick();
     const sink = this.announcementSink;
     if (!sink) return;
     for (const record of records) {
+      if (!record.addedNodes) continue;
       for (const node of record.addedNodes) {
-        if (
-          this.knownProjectedNodes.has(node) ||
-          (isElementNode(node) && node.hasAttribute('data-lr-chat-viewport-unread-boundary'))
-        ) {
+        if (this.knownProjectedNodes.has(node) || isUnreadBoundaryNode(node)) {
           continue;
         }
         this.knownProjectedNodes.add(node);
@@ -879,7 +923,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     this.scheduleSettleSample(node, entry);
   }
 
-  private scheduleSettleSample(node: Node, entry: { text: string | null; owner: Window; handle: number; busy?: number }): void {
+  private scheduleSettleSample(node: Node, entry: SettlingNodeEntry): void {
     const delay = this.effectiveLiveSettle;
     if (delay === null) {
       this.settlingNodes.delete(node);
@@ -911,6 +955,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // a bounded run of busy samples the current text is announced like any other settled text.
     entry.busy = this.reportsWorkInProgress(node) ? (entry.busy ?? 0) + 1 : 0;
     if (entry.busy > 0 && entry.busy <= MAX_BUSY_SETTLE_SAMPLES) {
+      entry.empty = 0;
       entry.text = null;
       this.scheduleSettleSample(node, entry);
       return;
@@ -920,6 +965,15 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.settlingNodes.delete(node);
       sink.announce(text);
       return;
+    }
+    if (text === '') {
+      entry.empty = (entry.empty ?? 0) + 1;
+      if (entry.empty >= MAX_EMPTY_SETTLE_SAMPLES) {
+        this.settlingNodes.delete(node);
+        return;
+      }
+    } else {
+      entry.empty = 0;
     }
     entry.text = text || null;
     this.scheduleSettleSample(node, entry);
@@ -1018,8 +1072,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // such rule was silently dead -- virtual mode kept `[part="scroll"]`'s own padding/overflow and
     // never gave `[part="content"]` a resolvable height.
     const virtual = this.virtualListEl !== null;
-    return html`
-      <div part="base" ?data-virtual=${virtual}>
+    return html`<div part="base" ?data-virtual=${virtual}>
         <div
           part="scroll"
           role="log"
@@ -1031,20 +1084,16 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
           @touchmove=${this.passiveIntent}
           @pointerdown=${this.onPointerDown}
           @keydown=${this.onKeyDown}
-        >
-          <div part="content">
-            <slot @slotchange=${this.onSlotChange}></slot>
-            ${this.unreadDividerTop != null
-              ? html`<div
-                  part="unread-divider"
-                  aria-hidden="true"
-                  style=${styleMap({ top: `${this.unreadDividerTop}px` })}
-                >
-                  ${this.localize('newMessages')}
-                </div>`
-              : nothing}
-          </div>
-        </div>
+        ><div part="content"
+          ><slot @slotchange=${this.onSlotChange}></slot
+          >${this.unreadDividerTop != null
+            ? html`<div
+                part="unread-divider"
+                aria-hidden="true"
+                style=${styleMap({ top: `${this.unreadDividerTop}px` })}
+              >${this.localize('newMessages')}</div>`
+            : nothing}</div
+        ></div>
         ${!this.follow
           ? html`<button
               part="jump-pill"
@@ -1055,8 +1104,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
               @click=${this.onJumpClick}
             >${this.jumpIconOnly ? html`<span class="jump-icon">${chevronIcon()}</span>` : this.pillLabel()}</button>`
           : nothing}
-      </div>
-    `;
+      </div>`;
   }
 }
 

@@ -324,7 +324,7 @@ describe('test-results provider lifecycle', () => {
         if (lifecycle === 'locale') {
           el.locale = 'fr'; await el.updateComplete;
         } else if (lifecycle === 'reconnect') {
-          const parent = el.parentNode!; el.remove(); parent.appendChild(el);
+          const parent = el.parentNode!; el.remove(); await Promise.resolve(); parent.appendChild(el);
         } else {
           frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
           frame.contentDocument!.adoptNode(el); frame.contentDocument!.body.appendChild(el);

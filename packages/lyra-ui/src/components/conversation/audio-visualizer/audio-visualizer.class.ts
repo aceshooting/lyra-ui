@@ -8,7 +8,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './audio-visualizer.styles.js';
@@ -112,7 +112,7 @@ export class LyraAudioVisualizer extends LyraElement {
     return this._state;
   }
   set state(next: AudioVisualizerState) {
-    const normalized = AUDIO_VISUALIZER_STATE.normalize(next);
+    const normalized = AUDIO_VISUALIZER_STATE.normalizeReflected(this, 'state', next);
     const old = this._state;
     if (old === normalized) return;
     this._state = normalized;
@@ -125,7 +125,7 @@ export class LyraAudioVisualizer extends LyraElement {
     return this._mode;
   }
   set mode(next: AudioVisualizerMode) {
-    const normalized = AUDIO_VISUALIZER_MODE.normalize(next);
+    const normalized = AUDIO_VISUALIZER_MODE.normalizeReflected(this, 'mode', next);
     const old = this._mode;
     if (old === normalized) return;
     this._mode = normalized;
@@ -146,6 +146,7 @@ export class LyraAudioVisualizer extends LyraElement {
   private stopMotionWatch?: () => void;
   private reducedMotion = false;
   private readonly drawFrameRequest = new OwnedFrame(this);
+  private readonly reducedMotionRetry = new OwnedTimeout(this);
   private lastAmbientDrawMs = Number.NEGATIVE_INFINITY;
   private nextTrackCheckMs = 0;
   private readonly amplitudes: number[] = [];
@@ -198,6 +199,7 @@ export class LyraAudioVisualizer extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.teardownWatchers();
     const owner = this.ownerDocument.defaultView;
     if (!owner) return;
     const ResizeObserverCtor = owner.ResizeObserver;
@@ -237,17 +239,17 @@ export class LyraAudioVisualizer extends LyraElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
+    this.teardownWatchers();
     this.hostSize = undefined;
-    this.stopDprWatch?.();
-    this.stopDprWatch = undefined;
-    this.clearMotionWatcher();
     this.cancelDrawFrame();
     this.closeAudioContext();
   }
 
-  private clearMotionWatcher(): void {
+  private teardownWatchers(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.stopDprWatch?.();
+    this.stopDprWatch = undefined;
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
   }
@@ -268,13 +270,32 @@ export class LyraAudioVisualizer extends LyraElement {
     }
   }
 
+  private disconnectSourceNode(node: MediaStreamAudioSourceNode | undefined = this.sourceNode): void {
+    if (!node) return;
+    try {
+      node.disconnect();
+    } catch {
+      // Ignore teardown failures on an already-disconnected or broken audio node.
+    }
+  }
+
   /** Lazily creates (or tears down) the `AudioContext`/`AnalyserNode` pair to match `stream`.
    *  Clearing `stream` suspends the context (cheap to resume if reassigned soon); `disconnectedCallback`
    *  is what actually closes it. */
   private syncAnalyser(): void {
     this.nextTrackCheckMs = 0;
+    if (this.audioCtx?.state === 'closed') {
+      this.disconnectSourceNode();
+      this.audioCtx.removeEventListener('statechange', this.onAudioCtxStateChange);
+      this.audioCtx = undefined;
+      this.sourceNode = undefined;
+      this.analyser = undefined;
+      this.timeDomainData = undefined;
+      this.wiredStream = undefined;
+      this.wiredMode = undefined;
+    }
     if (!this.isConnected || !this.hasUsableAudioStream) {
-      this.sourceNode?.disconnect();
+      this.disconnectSourceNode();
       this.sourceNode = undefined;
       this.analyser = undefined;
       this.timeDomainData = undefined;
@@ -319,7 +340,7 @@ export class LyraAudioVisualizer extends LyraElement {
       source.connect(analyser);
       const data = new owner.Uint8Array(analyser.frequencyBinCount);
 
-      this.sourceNode?.disconnect();
+      this.disconnectSourceNode();
       this.audioCtx = context;
       this.sourceNode = source;
       this.analyser = analyser;
@@ -330,17 +351,9 @@ export class LyraAudioVisualizer extends LyraElement {
       // the context reports `running` — restart it once the transition lands.
       void context.resume().catch(() => {});
     } catch {
-      try {
-        source?.disconnect();
-      } catch {
-        // Ignore teardown failures on a partially constructed source node.
-      }
+      this.disconnectSourceNode(source);
       if (this.sourceNode && this.sourceNode !== source) {
-        try {
-          this.sourceNode.disconnect();
-        } catch {
-          // Ignore teardown failures on a previously attached source node.
-        }
+        this.disconnectSourceNode(this.sourceNode);
       }
       // A failed source/analyser construction is not reusable state. Close both a newly-created
       // and a previously parked context so the next valid stream starts from a clean transaction.
@@ -362,7 +375,7 @@ export class LyraAudioVisualizer extends LyraElement {
   };
 
   private closeAudioContext(): void {
-    this.sourceNode?.disconnect();
+    this.disconnectSourceNode();
     this.sourceNode = undefined;
     this.analyser = undefined;
     this.timeDomainData = undefined;
@@ -443,6 +456,7 @@ export class LyraAudioVisualizer extends LyraElement {
 
   private scheduleDraw = (): void => {
     if (!this.visibility.visible) return;
+    this.reducedMotionRetry.cancel();
     if (this.drawFrameRequest.pending) return;
     this.drawFrameRequest.schedule((nowMs) => this.drawFrame(nowMs));
   };
@@ -455,11 +469,19 @@ export class LyraAudioVisualizer extends LyraElement {
     }
     const reduced = this.reducedMotion;
     if (reduced && !this.hasLiveSignal) {
-      if (nowMs - this.lastAmbientDrawMs < AMBIENT_REDUCED_MOTION_INTERVAL_MS) {
-        this.scheduleDraw();
+      const elapsed = nowMs - this.lastAmbientDrawMs;
+      if (elapsed < AMBIENT_REDUCED_MOTION_INTERVAL_MS) {
+        const delay = Math.min(
+          AMBIENT_REDUCED_MOTION_INTERVAL_MS,
+          Math.max(0, AMBIENT_REDUCED_MOTION_INTERVAL_MS - elapsed),
+        );
+        this.reducedMotionRetry.schedule(delay, () => this.scheduleDraw());
         return;
       }
+      this.reducedMotionRetry.cancel();
       this.lastAmbientDrawMs = nowMs;
+    } else {
+      this.reducedMotionRetry.cancel();
     }
     this.draw(nowMs);
     // Static output parks the loop after this frame; `scheduleDraw()` restarts it from every input
@@ -470,6 +492,7 @@ export class LyraAudioVisualizer extends LyraElement {
 
   private cancelDrawFrame(): void {
     this.drawFrameRequest.cancel();
+    this.reducedMotionRetry.cancel();
   }
 
   private barsFromTimeDomain(data: Uint8Array, barCount: number): number[] {

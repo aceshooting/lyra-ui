@@ -1,20 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "src/components/agent-tools/agent-question/agent-question.class.ts",
-    "to": "src/components/agent-tools/tool-param-form/tool-param-snapshot.ts",
-    "unresolvedTo": "../tool-param-form/tool-param-snapshot.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/agent-tools/agent-trace/agent-trace.class.ts",
     "to": "src/components/agent-tools/trace-tree/span-projection.ts",
     "unresolvedTo": "../trace-tree/span-projection.js",

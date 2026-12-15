@@ -7,6 +7,7 @@ import "../../lr-markdown-core.js";
 import type { LyraChatMessage } from "../../lr-chat-message.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { setReducedMotion } from "../../../../test/wtr-media.js";
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 let earlierAnnouncements = new Set<Element>();
 beforeEach(() => {
@@ -2114,4 +2115,53 @@ it("keeps built-in failed UI visible while slot presence is unresolved", async (
   } finally {
     slots.has = originalHas;
   }
+});
+
+it('rescues focus from retry-button on same-tick failure-slot append and property update', async () => {
+  const el = await fixture<LyraChatMessage>(html`<lr-chat-message status="failed">Body</lr-chat-message>`);
+  const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+  const bubble = el.shadowRoot!.querySelector<HTMLElement>('[part="bubble"]')!;
+  retry.focus();
+  expect(el.shadowRoot!.activeElement === retry).to.equal(true);
+
+  const customFailure = document.createElement('div');
+  customFailure.slot = 'failure';
+  customFailure.textContent = 'Custom error';
+  el.append(customFailure);
+  el.messageId = 'msg-updated';
+  await el.updateComplete;
+
+  expect(el.shadowRoot!.querySelector('[part="retry-button"]') === null).to.equal(true);
+  expect(el.shadowRoot!.activeElement === bubble).to.equal(true);
+});
+
+it('rescues focus from a same-tick appended failure-slot control when status leaves failed', async () => {
+  const el = await fixture<LyraChatMessage>(html`<lr-chat-message status="failed">Body</lr-chat-message>`);
+  const bubble = el.shadowRoot!.querySelector<HTMLElement>('[part="bubble"]')!;
+
+  const customFailure = document.createElement('div');
+  customFailure.slot = 'failure';
+  const customRetry = document.createElement('button');
+  customRetry.type = 'button';
+  customRetry.textContent = 'Retry';
+  customFailure.append(customRetry);
+  el.append(customFailure);
+  customRetry.focus();
+  expect(document.activeElement === customRetry).to.equal(true);
+
+  el.status = 'sent';
+  await el.updateComplete;
+
+  expect(el.shadowRoot!.querySelector('slot[name="failure"]') === null).to.equal(true);
+  expect(el.shadowRoot!.activeElement === bubble).to.equal(true);
+});
+
+it('renders no break-shaped template whitespace under inherited white-space: pre-wrap', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"
+    ><lr-chat-message status="failed" collapsible .timestamp=${new Date('2024-03-01T10:30:00Z')}
+      ><span slot="avatar">A</span><span slot="badges">model</span>Message body<span slot="attachments">file.png</span><button slot="actions" type="button">Copy</button></lr-chat-message
+  ></div>`);
+  const el = wrapper.querySelector<LyraChatMessage>('lr-chat-message')!;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });

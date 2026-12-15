@@ -794,7 +794,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       hint: this.hint,
       errorText: this.errorText,
       helpTextSlot: false,
-      extraDescribedBy: [this.getAttribute('aria-describedby')],
     });
   }
 

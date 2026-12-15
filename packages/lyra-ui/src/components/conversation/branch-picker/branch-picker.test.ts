@@ -511,3 +511,82 @@ it('wraps cleanly inside narrow inline allocations without overflowing', async (
   await el.updateComplete;
   expect(el.scrollWidth).to.be.at.most(host.clientWidth + 1);
 });
+
+it('marks toolbar actions disabled inside inert, hidden, or aria-hidden subtrees', async () => {
+  for (const attr of ['inert', 'hidden', 'aria-hidden'] as const) {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div><lr-branch-picker count="3" index="1"></lr-branch-picker></div>`,
+    );
+    const el = wrapper.querySelector<LyraBranchPicker>('lr-branch-picker')!;
+    await el.updateComplete;
+    expect(el.getToolbarActions().map((action) => action.disabled)).to.deep.equal([false, false]);
+
+    if (attr === 'aria-hidden') wrapper.setAttribute('aria-hidden', 'true');
+    else wrapper.setAttribute(attr, '');
+    expect(el.getToolbarActions().map((action) => action.disabled), `${attr} disables toolbar actions`).to.deep.equal([true, true]);
+
+    wrapper.removeAttribute(attr);
+    expect(el.getToolbarActions().map((action) => action.disabled), `removing ${attr} restores toolbar actions`).to.deep.equal([false, false]);
+  }
+});
+
+it('guards same-tick focus() and click() immediately after disabled is set', async () => {
+  const el = await fixture<LyraBranchPicker>(html`<lr-branch-picker count="3" index="1"></lr-branch-picker>`);
+  await el.updateComplete;
+  let buttonClicks = 0;
+  let branchChanges = 0;
+  for (const button of el.shadowRoot!.querySelectorAll('button')) {
+    button.addEventListener('click', () => { buttonClicks += 1; });
+  }
+  el.addEventListener('lr-branch-change', () => { branchChanges += 1; });
+
+  el.disabled = true;
+  el.focus();
+  el.click();
+
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(buttonClicks).to.equal(0);
+  expect(branchChanges).to.equal(0);
+  await el.updateComplete;
+});
+
+it('defers newly-mounted live-region announcements to the next task and cancels them on disconnect', async () => {
+  const el = await fixture<LyraBranchPicker>(html`<lr-branch-picker count="1"></lr-branch-picker>`);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-live-region') === null).to.equal(true);
+
+  el.count = 2;
+  el.index = 1;
+  await el.updateComplete;
+  const liveRegion = el.shadowRoot!.querySelector('lr-live-region') as (HTMLElement & {
+    updateComplete: Promise<unknown>;
+    announce: (text: string, options?: { force?: boolean }) => void;
+  }) | null;
+  expect(liveRegion !== null).to.equal(true);
+  await liveRegion!.updateComplete;
+  const regionEl = liveRegion!.shadowRoot!.querySelector('[part="region"]')!;
+  // Nothing lands synchronously in the same task as live-region mounting.
+  expect(regionEl.textContent ?? '').to.equal('');
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(regionEl.textContent ?? '').to.include('2');
+
+  // Disconnecting before the deferred timer fires cancels the announcement.
+  const detached = await fixture<LyraBranchPicker>(html`<lr-branch-picker count="1"></lr-branch-picker>`);
+  await detached.updateComplete;
+  detached.count = 2;
+  detached.index = 1;
+  await detached.updateComplete;
+  const detachedRegion = detached.shadowRoot!.querySelector('lr-live-region') as HTMLElement & {
+    announce: (text: string, options?: { force?: boolean }) => void;
+  };
+  let announceCalls = 0;
+  const originalAnnounce = detachedRegion.announce.bind(detachedRegion);
+  detachedRegion.announce = (text, options) => {
+    announceCalls += 1;
+    originalAnnounce(text, options);
+  };
+  detached.remove();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(announceCalls).to.equal(0);
+});

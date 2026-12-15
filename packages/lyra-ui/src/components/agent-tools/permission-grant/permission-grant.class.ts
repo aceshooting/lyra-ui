@@ -7,6 +7,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -114,20 +115,28 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
   private dispatchingDecision = false;
-  private settledWithFocus = false;
+  private moveDecisionFocusToStatus = false;
 
   @query('[part="status"]') private statusEl?: HTMLElement;
 
+  override disconnectedCallback(): void {
+    this.moveDecisionFocusToStatus = false;
+    super.disconnectedCallback();
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // The decision buttons unmount once the status settles.
-    this.settledWithFocus = changed.get('status') === 'pending' && this.status !== 'pending'
-      && Boolean(shadowFocusTarget(this)?.matches('[part~="decision"]'));
+    // Move focus off a decision button when the actions unmount or become disabled.
+    this.moveDecisionFocusToStatus =
+      Boolean(shadowFocusTarget(this)?.matches('[part~="decision"]')) &&
+      (this.status !== 'pending' || this.disabled || this.identifiedRequestId === null);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.settledWithFocus) this.statusEl?.focus();
+    const shouldMoveFocus = this.moveDecisionFocusToStatus;
+    this.moveDecisionFocusToStatus = false;
+    if (shouldMoveFocus) focusFirstAvailable([this.statusEl]);
   }
 
 

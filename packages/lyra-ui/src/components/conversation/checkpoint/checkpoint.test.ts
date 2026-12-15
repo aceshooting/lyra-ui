@@ -1,7 +1,9 @@
+import { sendKeys } from '@web/test-runner-commands';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-checkpoint.js';
 import type { LyraCheckpoint } from '../../lr-checkpoint.js';
 
@@ -627,4 +629,145 @@ it('mixes the restore button active background from --lr-checkpoint-button-bg in
   } finally {
     await resetMouse();
   }
+});
+
+it('keeps the confirm group open on primary pointer clicks inside it and dismisses on outside click', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-checkpoint checkpoint-id="ck_ptr" label="Saved point"></lr-checkpoint>
+      <button id="outside" type="button">Outside</button>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraCheckpoint>('lr-checkpoint')!;
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  const centerOf = (target: Element): [number, number] => {
+    const rect = target.getBoundingClientRect();
+    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
+  };
+  const clickWithMouse = async (target: Element): Promise<void> => {
+    await sendMouse({ type: 'click', position: centerOf(target) });
+  };
+  const openConfirm = async (): Promise<void> => {
+    await clickWithMouse(el.shadowRoot!.querySelector('[part="restore-button"]')!);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="confirm-group"]') !== null);
+    await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="confirm-button"]'));
+  };
+
+  try {
+    await resetMouse();
+    let restores = 0;
+    el.addEventListener('lr-restore', () => restores++);
+
+    await openConfirm();
+    await clickWithMouse(el.shadowRoot!.querySelector('[part="confirm-prompt"]')!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="confirm-group"]') !== null).to.equal(true);
+
+    await clickWithMouse(el.shadowRoot!.querySelector('[part="cancel-button"]')!);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="confirm-group"]') === null);
+    expect(restores).to.equal(0);
+
+    await openConfirm();
+    await sendKeys({ press: 'Tab' });
+    await waitUntil(() => el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="cancel-button"]'));
+    const confirmed = oneEvent(el, 'lr-restore');
+    await clickWithMouse(el.shadowRoot!.querySelector('[part="confirm-button"]')!);
+    const event = await confirmed;
+    expect((event as CustomEvent).detail).to.deep.equal({ checkpointId: 'ck_ptr', label: 'Saved point' });
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="confirm-group"]') === null);
+    expect(restores).to.equal(1);
+
+    await openConfirm();
+    await clickWithMouse(outside);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="confirm-group"]') === null);
+    expect(restores).to.equal(1);
+  } finally {
+    await resetMouse();
+  }
+});
+
+it('preserves focus when an lr-restore listener moves focus to an external control', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-checkpoint checkpoint-id="ck_ext" label="Saved point"></lr-checkpoint>
+      <button id="external" type="button">External target</button>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraCheckpoint>('lr-checkpoint')!;
+  const external = wrapper.querySelector<HTMLButtonElement>('#external')!;
+  el.addEventListener('lr-restore', () => external.focus());
+
+  const restore = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!;
+  restore.focus();
+  restore.click();
+  await el.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const confirm = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="confirm-button"]')!;
+  expect(el.shadowRoot!.activeElement === confirm).to.equal(true);
+
+  confirm.click();
+  await el.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(el.shadowRoot!.querySelector('[part="confirm-group"]') === null).to.equal(true);
+  expect(document.activeElement === external).to.equal(true);
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('respects prevented and composing Escape keys and marks handled Escape defaultPrevented', async () => {
+  const el = await fixture<LyraCheckpoint>(html`<lr-checkpoint></lr-checkpoint>`);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!.click();
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const group = el.shadowRoot!.querySelector<HTMLElement>('[part="confirm-group"]')!;
+
+  const prevented = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  prevented.preventDefault();
+  group.dispatchEvent(prevented);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="confirm-group"]') !== null).to.equal(true);
+
+  const composing = new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true });
+  group.dispatchEvent(composing);
+  await el.updateComplete;
+  expect(composing.defaultPrevented).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="confirm-group"]') !== null).to.equal(true);
+
+  const legacyIme = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  Object.defineProperty(legacyIme, 'keyCode', { value: 229 });
+  group.dispatchEvent(legacyIme);
+  await el.updateComplete;
+  expect(legacyIme.defaultPrevented).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="confirm-group"]') !== null).to.equal(true);
+
+  let bubbled = false;
+  base.addEventListener('keydown', () => {
+    bubbled = true;
+  });
+  const handled = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  group.dispatchEvent(handled);
+  expect(handled.defaultPrevented).to.equal(true);
+  expect(bubbled).to.equal(false);
+  await el.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(el.shadowRoot!.querySelector('[part="confirm-group"]') === null).to.equal(true);
+  expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="restore-button"]')).to.equal(true);
+});
+
+it('renders no break-shaped template whitespace under inherited white-space: pre-wrap', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"
+    ><lr-checkpoint label="Before refactor" .timestamp=${new Date('2024-01-01T10:30:00Z')}></lr-checkpoint
+  ></div>`);
+  const el = wrapper.querySelector<LyraCheckpoint>('lr-checkpoint')!;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!), 'resting state').to.deep.equal([]);
+
+  el.restoring = true;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!), 'restoring state').to.deep.equal([]);
+
+  el.restoring = false;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="restore-button"]')!.click();
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!), 'confirming state').to.deep.equal([]);
 });

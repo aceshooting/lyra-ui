@@ -6,6 +6,7 @@ import { collectionTruncationWarningKey } from '../../../internal/collection-sna
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import '../../lr-tool-select-dialog.js';
 import '../../lr-dialog.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { expectFocusReturnsToReshownOpener } from '../../../../test/hidden-opener.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type {
@@ -2128,4 +2129,93 @@ it('closes coherently when its native carrier is closed outside the component', 
     expect(el.open).to.equal(true);
     expect(el.shadowRoot!.querySelector('dialog')!.open).to.equal(true);
   } finally { el.close(); await el.updateComplete; native.close(); }
+});
+
+it('mounts the polite live region before typing, coalesces search edits, and skips whitespace-only re-announcements', async () => {
+  const el = await fixture<LyraToolSelectDialog>(html`<lr-tool-select-dialog open .tools=${TOOLS}></lr-tool-select-dialog>`);
+  expect(document.querySelector('[data-lr-live-region="polite"]') !== null).to.equal(true);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  const before = sinkTexts('polite').length;
+  const spoken = (): string[] => sinkTexts('polite').slice(before);
+
+  input.value = '   ';
+  input.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  // wait-reason: asserting a whitespace-only edit from empty never announces; must outlast the 500ms announcer throttle
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(spoken()).to.deep.equal([]);
+
+  input.value = 'p';
+  input.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  input.value = 'python';
+  input.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  await waitUntil(() => spoken().length > 0, 'the coalesced search count is announced');
+  expect(spoken()).to.deep.equal(['1 match']);
+
+  input.value = '  python   ';
+  input.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  // wait-reason: asserting whitespace-only edits do not re-announce; must outlast the 500ms announcer throttle
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(spoken()).to.deep.equal(['1 match']);
+});
+
+it('resets search query and batch limit on same-turn close/reopen while preserving original opener focus return', async () => {
+  const many: ToolSelectDialogTool[] = Array.from({ length: 250 }, (_, index) => ({
+    id: `tool-${index}`,
+    name: `Tool ${index}`,
+  }));
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button type="button" id="opener">Open tools</button>
+      <lr-tool-select-dialog .tools=${many}></lr-tool-select-dialog>
+    </div>
+  `);
+  const opener = wrapper.querySelector<HTMLButtonElement>('#opener')!;
+  const el = wrapper.querySelector<LyraToolSelectDialog>('lr-tool-select-dialog')!;
+  opener.focus();
+  expect(document.activeElement === opener).to.equal(true);
+
+  el.show();
+  await el.updateComplete;
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search-input"]')!;
+  expect(el.shadowRoot!.activeElement === search).to.equal(true);
+
+  search.value = 'Tool';
+  search.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="tool-row"]').length).to.equal(200);
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="load-more"]')!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="tool-row"]').length).to.equal(250);
+
+  el.addEventListener('lr-close', () => {
+    el.show();
+  }, { once: true });
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await el.updateComplete;
+  expect(el.open).to.equal(true);
+  expect(search.value).to.equal('');
+  expect(el.shadowRoot!.querySelectorAll('[part="tool-row"]').length).to.equal(200);
+  expect(el.shadowRoot!.querySelector('[part="load-more"]') !== null).to.equal(true);
+
+  opener.hidden = true;
+  el.addEventListener('lr-close', () => {
+    requestAnimationFrame(() => {
+      opener.hidden = false;
+    });
+  }, { once: true });
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await el.updateComplete;
+  expect(el.open).to.equal(false);
+  await waitUntil(
+    () => !opener.hidden && document.activeElement === opener,
+    'deferred focus did not return to the original opener after same-turn reopen',
+  );
+  expect(document.activeElement === opener).to.equal(true);
 });

@@ -110,15 +110,29 @@ function parseSafeLocation(lineToken: string, columnToken?: string): StackLocati
   return Number.isSafeInteger(column) ? { line, column } : null;
 }
 
-/** Matches a V8 'at <fn> (<file>:<line>:<col>)" frame without regex backtracking: the location's
- *  opening paren is found via `lastIndexOf` (it's always the rightmost one on a well-formed line),
- *  and the trailing `:line:col` is split off the same way, so there is no ambiguous partition for
- *  a backtracking engine to search across. */
+/** Matches a V8 `at <fn> (<file>:<line>:<col>)` frame without regex backtracking: the location's
+ *  opening paren is found via a linear backward scan matching the trailing `)` (preserving
+ *  balanced parentheses inside paths such as `Program Files (x86)` or `(marketing)`), and the
+ *  trailing `:line:col` is split off from the right, so there is no ambiguous partition for a
+ *  backtracking engine to search across. */
 function matchV8FrameWithFn(line: string): V8FrameWithFn | null {
   const prefixMatch = V8_FRAME_PREFIX.exec(line);
   if (!prefixMatch) return null;
   const rest = line.slice(prefixMatch[0].length).trimEnd();
-  const openParen = rest.length > 1 && rest.endsWith(')') ? rest.lastIndexOf('(') : -1;
+  if (rest.length <= 1 || !rest.endsWith(')')) return null;
+  let depth = 0;
+  let openParen = -1;
+  for (let i = rest.length - 1; i >= 0; i--) {
+    const ch = rest[i];
+    if (ch === ')') depth++;
+    else if (ch === '(') {
+      depth--;
+      if (depth === 0) {
+        openParen = i;
+        break;
+      }
+    }
+  }
   if (openParen <= 0 || rest[openParen - 1] !== ' ') return null;
   const fn = rest.slice(0, openParen - 1);
   const inner = rest.slice(openParen + 1, -1);

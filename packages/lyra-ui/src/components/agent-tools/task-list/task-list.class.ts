@@ -41,7 +41,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_taskListCompletedOfTotal, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_taskListLimit, LYRA_DEFAULT_taskListStepCompletedAnnounce, LYRA_DEFAULT_taskListStepFailedAnnounce, LYRA_DEFAULT_taskListStepIncompleteAnnounce, LYRA_DEFAULT_taskListStepStartedAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** A plan step's lifecycle state — not permission-gated, so there is no `denied` state here
@@ -306,6 +306,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     collapse: LYRA_DEFAULT_collapse,
     expand: LYRA_DEFAULT_expand,
     loading: LYRA_DEFAULT_loading,
@@ -562,7 +563,8 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
    *  border (an agent-run panel, a message bubble) doesn't double it. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
+  @query(`${tag('live-region')}[mode="polite"]`) private politeLiveRegion?: LyraLiveRegion;
+  @query(`${tag('live-region')}[mode="assertive"]`) private assertiveLiveRegion?: LyraLiveRegion;
 
   private readonly headerId = nextId('task-list-header');
   private readonly bodyId = nextId('task-list-body');
@@ -699,12 +701,13 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private diffAndAnnounce(firstSight: boolean): void {
-    const region = this.liveRegion;
+    const politeRegion = this.politeLiveRegion;
+    const assertiveRegion = this.assertiveLiveRegion;
     const nextMap = new Map<string, TaskStatus>();
     for (const item of this.taskModel().flat) {
       const status = normalizeTaskStatus(item.status);
       nextMap.set(item.id, status);
-      if (!firstSight && region) {
+      if (!firstSight) {
         const previous = this.previousStatusById.get(item.id);
         if (previous !== undefined && previous !== status) {
           // Every branch forces an immediate flush -- these are discrete lifecycle transitions
@@ -712,23 +715,19 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
           // a caller updating `items` in a synchronous batch expects the *latest* transition heard
           // right away rather than coalesced behind the announcer's default throttle window.
           if (status === 'running') {
-            region.mode = 'polite';
-            region.announce(this.localize('taskListStepStartedAnnounce', undefined, { label: item.label }), {
+            politeRegion?.announce(this.localize('taskListStepStartedAnnounce', undefined, { label: item.label }), {
               force: true,
             });
           } else if (status === 'success') {
-            region.mode = 'polite';
-            region.announce(this.localize('taskListStepCompletedAnnounce', undefined, { label: item.label }), {
+            politeRegion?.announce(this.localize('taskListStepCompletedAnnounce', undefined, { label: item.label }), {
               force: true,
             });
           } else if (status === 'error') {
-            region.mode = 'assertive';
-            region.announce(this.localize('taskListStepFailedAnnounce', undefined, { label: item.label }), {
+            assertiveRegion?.announce(this.localize('taskListStepFailedAnnounce', undefined, { label: item.label }), {
               force: true,
             });
           } else if (status === 'incomplete') {
-            region.mode = 'polite';
-            region.announce(
+            politeRegion?.announce(
               this.localize('taskListStepIncompleteAnnounce', undefined, {
                 label: item.label,
                 status: this.localize('statusIncomplete'),
@@ -846,18 +845,14 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
       return;
     }
     const moved = siblings[pending.toIndex]!;
-    const region = this.liveRegion;
-    if (region) {
-      region.mode = 'polite';
-      region.announce(
-        this.localize('treeNodeMoved', undefined, {
-          label: moved.label,
-          index: getNumberFormat(this.effectiveLocale).format(pending.toIndex + 1),
-          total: getNumberFormat(this.effectiveLocale).format(siblings.length),
-        }),
-        { force: true },
-      );
-    }
+    this.politeLiveRegion?.announce(
+      this.localize('treeNodeMoved', undefined, {
+        label: moved.label,
+        index: getNumberFormat(this.effectiveLocale).format(pending.toIndex + 1),
+        total: getNumberFormat(this.effectiveLocale).format(siblings.length),
+      }),
+      { force: true },
+    );
     if (restoreFocus) this.focusItem(pending.id);
   }
 
@@ -966,7 +961,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
         <div role=${headingLevel ? 'heading' : nothing} aria-level=${headingLevel ?? nothing}>
           ${header}
         </div>
-        <div part="body" id=${this.bodyId} role=${sourceMode ? nothing : 'list'} aria-label=${ariaLabel} ?hidden=${this.collapsed}>
+        <div part="body" id=${this.bodyId} role=${sourceMode ? nothing : 'list'} aria-label=${sourceMode ? nothing : ariaLabel} ?hidden=${this.collapsed}>
           ${sourceMode ? this.renderSource(ariaLabel) : canReorder
             ? repeat(
                 renderedItems,
@@ -980,9 +975,20 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
               count: number.format(this.effectiveMaxNodes),
             })}</p>`
           : nothing}
-        <lr-live-region></lr-live-region>
+        <lr-live-region mode="polite"></lr-live-region>
+        <lr-live-region mode="assertive"></lr-live-region>
       </div>
     `;
+  }
+
+  private sourceTaskAccessibleLabel(item: TaskItem): string {
+    return [
+      item.label.trim() || item.id,
+      this.localize(STATUS_LABEL_KEY[item.status]),
+      item.detail ?? '',
+    ]
+      .filter(Boolean)
+      .join(this.localize('accessibleLabelSeparator'));
   }
 
   private renderSource(ariaLabel: string): TemplateResult | typeof nothing {
@@ -991,7 +997,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
         label: ariaLabel, rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-        summary: this.sourceSummary(), name: () => '', select: () => {},
+        summary: this.sourceSummary(), name: item => this.sourceTaskAccessibleLabel(item), select: () => {},
         content: item => html`<span class="source-task" data-status=${item.status}>
           <span part="status-icon" aria-hidden="true">${STATUS_ICON[item.status]()}</span>
           <span class="sr-only">${this.localize(STATUS_LABEL_KEY[item.status])}</span>

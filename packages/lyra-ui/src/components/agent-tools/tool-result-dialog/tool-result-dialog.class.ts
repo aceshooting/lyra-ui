@@ -50,8 +50,9 @@ export interface LyraToolResultDialogCloseDetail {
 export interface LyraToolResultDialogEventMap {
   'lr-request-close': CustomEvent<{ source: 'escape' | 'backdrop' | 'close-button' }>;
   'lr-close': CustomEvent<LyraToolResultDialogCloseDetail>;
-  /** Cancelable request to toggle `maximized`, fired before it changes. */
+  /** Non-cancelable notification fired after a maximize or restore toggle commits. */
   'lr-after-maximize-change': CustomEvent<{ readonly maximized: boolean }>;
+  /** Cancelable request to toggle `maximized`, fired before it changes. */
   'lr-maximize-change-request': CustomEvent<{ readonly maximized: boolean }>;
 }
 

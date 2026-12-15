@@ -705,3 +705,107 @@ it('resets status and fallback state before emitting lr-render-error so listener
   await waitUntil(() => base(el).querySelector('.recovered') !== null, 'listener recovery preserved');
   expect(base(el).querySelector('.recovered')?.textContent).to.equal('Recovered');
 });
+
+it('caches lazy renderer loads by loader function across custom registries and reuses resolved views across registry map replacements', async () => {
+  let loadCalls = 0;
+  const sharedLazy: ToolRendererDefinition = {
+    load: () => {
+      loadCalls += 1;
+      return Promise.resolve({
+        render: (result) => litHtml`<span class="shared-lazy">${String(result)}</span>`,
+      });
+    },
+  };
+  const custom: ToolRendererRegistry = new Map([['shared_tool', sharedLazy]]);
+  const host = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-tool-result-view tool-name="shared_tool" .registry=${custom} .result=${'first'}></lr-tool-result-view>
+      <lr-tool-result-view tool-name="shared_tool" .registry=${custom} .result=${'second'}></lr-tool-result-view>
+    </div>
+  `);
+  const views = Array.from(host.querySelectorAll<LyraToolResultView>('lr-tool-result-view'));
+  const firstView = views[0]!;
+  const secondView = views[1]!;
+
+  await waitUntil(() => base(firstView).querySelector('.shared-lazy') !== null);
+  await waitUntil(() => base(secondView).querySelector('.shared-lazy') !== null);
+  expect(loadCalls).to.equal(1);
+  expect(base(firstView).querySelector('.shared-lazy')!.textContent).to.equal('first');
+  expect(base(secondView).querySelector('.shared-lazy')!.textContent).to.equal('second');
+
+  const nodeBefore = base(firstView).querySelector('.shared-lazy');
+  let sawSkeleton = false;
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const added of record.addedNodes) {
+        if (added instanceof Element && (added.localName === 'lr-skeleton' || added.querySelector('lr-skeleton') !== null)) {
+          sawSkeleton = true;
+        }
+      }
+    }
+  });
+  observer.observe(base(firstView), { childList: true, subtree: true });
+  try {
+    firstView.registry = new Map([['shared_tool', sharedLazy]]);
+    firstView.result = 'updated';
+    await firstView.updateComplete;
+  } finally {
+    observer.disconnect();
+  }
+
+  expect(loadCalls).to.equal(1);
+  expect(sawSkeleton).to.equal(false);
+  expect(base(firstView).querySelector('lr-skeleton') === null).to.equal(true);
+  expect(base(firstView).querySelector('.shared-lazy') === nodeBefore).to.equal(true);
+  expect(nodeBefore!.textContent).to.equal('updated');
+});
+
+it('commits synchronous lr-render-error recovery within the same update for unregistered tools, throwing matches(), and throwing render()', async () => {
+  registerToolRenderer('recovery_tool', {
+    render: (result) => litHtml`<span class="sync-recovered">${String(result)}</span>`,
+  });
+  registerToolRenderer('throwing_sync_render', {
+    render: () => {
+      throw new Error('sync render boom');
+    },
+  });
+
+  const unregisteredEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view .result=${'from-unregistered'}></lr-tool-result-view>
+  `);
+  unregisteredEl.addEventListener('lr-render-error', () => {
+    unregisteredEl.toolName = 'recovery_tool';
+  }, { once: true });
+  unregisteredEl.toolName = 'missing_tool';
+  await unregisteredEl.updateComplete;
+  expect(base(unregisteredEl).querySelector('.sync-recovered')?.textContent).to.equal('from-unregistered');
+  expect(base(unregisteredEl).querySelector('lr-json-viewer') === null).to.equal(true);
+
+  const throwingRenderEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view .result=${'from-render'}></lr-tool-result-view>
+  `);
+  throwingRenderEl.addEventListener('lr-render-error', () => {
+    throwingRenderEl.toolName = 'recovery_tool';
+  }, { once: true });
+  throwingRenderEl.toolName = 'throwing_sync_render';
+  await throwingRenderEl.updateComplete;
+  expect(base(throwingRenderEl).querySelector('.sync-recovered')?.textContent).to.equal('from-render');
+  expect(base(throwingRenderEl).querySelector('lr-json-viewer') === null).to.equal(true);
+
+  registerToolRenderer('throwing_matcher', {
+    matches: () => {
+      throw new Error('sync matches boom');
+    },
+    render: () => litHtml`unreachable`,
+  });
+  const throwingMatchesEl = await fixture<LyraToolResultView>(html`
+    <lr-tool-result-view .result=${'from-matches'}></lr-tool-result-view>
+  `);
+  throwingMatchesEl.addEventListener('lr-render-error', () => {
+    throwingMatchesEl.toolName = 'recovery_tool';
+  }, { once: true });
+  throwingMatchesEl.toolName = 'unmatched_tool';
+  await throwingMatchesEl.updateComplete;
+  expect(base(throwingMatchesEl).querySelector('.sync-recovered')?.textContent).to.equal('from-matches');
+  expect(base(throwingMatchesEl).querySelector('lr-json-viewer') === null).to.equal(true);
+});

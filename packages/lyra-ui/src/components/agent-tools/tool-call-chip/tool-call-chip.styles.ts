@@ -214,5 +214,22 @@ export const styles = css`
       animation: none !important;
     }
   }
+
+  @media (forced-colors: active) {
+    :host {
+      --_lr-tool-call-chip-border: ButtonText;
+    }
+    [part='base']:hover {
+      border-color: Highlight;
+    }
+    [part='base']:active {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+    [part='base']:active :is([part='icon'], [part='category'], [part='summary'], [part='status-text'], [part='duration']) {
+      color: inherit;
+    }
+  }
   ${toolStatusKeyframes}
 `;

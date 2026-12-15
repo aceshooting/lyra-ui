@@ -2390,13 +2390,13 @@ it('resolves a host-authored aria-describedby onto the closed trigger (regressio
   if (Reflect.has(control, 'ariaDescribedByElements')) {
     const ids = (control.ariaDescribedByElements ?? []).map((element) => element.id);
     expect(ids).to.include('external-voice-note');
+    expect(ids).to.include('voice-picker-hint');
     expect(control.ariaDescribedByElements?.includes(external)).to.equal(true);
   } else {
-    expect(control.getAttribute('aria-describedby') ?? '').to.contain('external-voice-note');
+    expect(control.getAttribute('aria-describedby') ?? '').to.contain('voice-picker-hint');
   }
-  // The trigger's own hint chrome stays reachable either way -- it's rendered as a literal id
-  // in the control's `aria-describedby` string, independent of the host-reflection branch.
-  expect(el.shadowRoot!.querySelector('#voice-picker-hint')).to.exist;
+  expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('external-voice-note');
+  expect(el.shadowRoot!.querySelector('#voice-picker-hint') !== null).to.equal(true);
 });
 
 it('resolves a host-authored aria-describedby onto the free-text combobox input (regression)', async () => {
@@ -2413,11 +2413,60 @@ it('resolves a host-authored aria-describedby onto the free-text combobox input 
   if (Reflect.has(control, 'ariaDescribedByElements')) {
     const ids = (control.ariaDescribedByElements ?? []).map((element) => element.id);
     expect(ids).to.include('external-voice-note-2');
+    expect(ids).to.include('voice-picker-error');
     expect(control.ariaDescribedByElements?.includes(external)).to.equal(true);
   } else {
-    expect(control.getAttribute('aria-describedby') ?? '').to.contain('external-voice-note-2');
+    expect(control.getAttribute('aria-describedby') ?? '').to.contain('voice-picker-error');
   }
-  expect(el.shadowRoot!.querySelector('#voice-picker-error')).to.exist;
+  expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('external-voice-note-2');
+  expect(el.shadowRoot!.querySelector('#voice-picker-error') !== null).to.equal(true);
+});
+
+it('preserves hint, error, and host aria-describedby or ariaDescribedByElements without leaking light-DOM idrefs', async () => {
+  type DescribedElement = HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <span id="ext-voice-desc">External voice guidance</span>
+      <lr-voice-picker
+        hint="H"
+        error-text="E"
+        aria-describedby="ext-voice-desc"
+        .catalog=${CATALOG}
+      ></lr-voice-picker>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraVoicePicker>('lr-voice-picker')! as LyraVoicePicker & DescribedElement;
+  await el.updateComplete;
+  const ext = wrapper.querySelector<HTMLElement>('#ext-voice-desc')!;
+  const control = trigger(el) as HTMLButtonElement & DescribedElement;
+  const reflects = Reflect.has(control, 'ariaDescribedByElements');
+  const describedIds = () =>
+    reflects
+      ? Array.from(control.ariaDescribedByElements ?? []).map((node) => node.id)
+      : (control.getAttribute('aria-describedby')?.match(/\S+/g) ?? []);
+
+  expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('ext-voice-desc');
+  if (reflects) {
+    expect(describedIds()).to.deep.equal(['ext-voice-desc', 'voice-picker-error', 'voice-picker-hint']);
+  } else {
+    expect(describedIds()).to.deep.equal(['voice-picker-error', 'voice-picker-hint']);
+  }
+
+  el.removeAttribute('aria-describedby');
+  await el.updateComplete;
+  await waitUntil(() => describedIds().length === 2, 'clearing host aria-describedby retains hint and error');
+  expect(describedIds()).to.deep.equal(['voice-picker-error', 'voice-picker-hint']);
+
+  if (reflects && Reflect.has(el, 'ariaDescribedByElements')) {
+    el.ariaDescribedByElements = [ext];
+    await el.updateComplete;
+    await waitUntil(
+      () => describedIds()[0] === 'ext-voice-desc',
+      'host ariaDescribedByElements resolves onto the shadow control',
+    );
+    expect(describedIds()).to.deep.equal(['ext-voice-desc', 'voice-picker-error', 'voice-picker-hint']);
+    expect(control.getAttribute('aria-describedby') ?? '').to.not.contain('ext-voice-desc');
+  }
 });
 
 it('marks the closed trigger aria-invalid once a required, empty picker is touched (blurred)', async () => {

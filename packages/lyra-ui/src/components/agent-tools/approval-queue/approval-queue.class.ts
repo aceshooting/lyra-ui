@@ -21,7 +21,7 @@ import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
 import { styles } from './approval-queue.styles.js';
 import { overallSemanticLabel } from '../semantic-owner.js';
 import type { ApprovalAction, ApprovalDecision } from '../approval-state.js';
-import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
+import { sameApprovalArgs } from '../../../internal/approval-args.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -38,29 +38,6 @@ export type ApprovalRequestStatus = 'pending' | ApprovalDecision;
  *  subset -- only the request row DOM is capped, and `selectedRequest` lookup still searches the
  *  full normalized list so a selection beyond the render ceiling still opens its dialog. */
 const MAX_RENDERED_REQUESTS = 500;
-
-
-/** Compare only the selected request's owned snapshots. Repeated references can expand a small
- * graph exponentially. Stop after 50,000 entries and containers or 256 nested levels. */
-function sameApprovalArgs(previous: unknown, next: unknown): boolean {
-  let remaining = 50_000;
-  function equal(left: unknown, right: unknown, depth: number): boolean {
-    if (left === right) return true;
-    if (depth > 256 || !left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
-    if (Array.isArray(left) || Array.isArray(right)) {
-      if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
-    } else if (!isPlainDataRecord(left) || !isPlainDataRecord(right)) return false;
-    const keys = Object.keys(left);
-    remaining -= keys.length + 1;
-    if (remaining < 0 || keys.length !== Object.keys(right).length) return false;
-    return keys.every(key => {
-      const before = Object.getOwnPropertyDescriptor(left, key);
-      const after = Object.getOwnPropertyDescriptor(right, key);
-      return before && after && 'value' in before && 'value' in after && equal(before.value, after.value, depth + 1);
-    });
-  }
-  return equal(previous, next, 0);
-}
 
 /** A host-owned tool call waiting for or carrying a human approval decision. */
 export interface ToolApprovalRequest {

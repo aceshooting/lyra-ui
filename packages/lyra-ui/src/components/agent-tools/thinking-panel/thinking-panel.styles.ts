@@ -1,4 +1,11 @@
-import { activeFill, disclosureChevron, focusRingInsetOffset, focusRingOffsetFrom } from '../../../internal/interactive-control.styles.js';
+import {
+  activeFill,
+  disclosureChevron,
+  focusRingInsetOffset,
+  focusRingOffsetFrom,
+  iconHitTarget,
+  interactiveTransition,
+} from '../../../internal/interactive-control.styles.js';
 import { disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
@@ -47,10 +54,11 @@ export const styles = css`
   [part="header"] {
     ${disclosureHeader}
     flex-wrap: wrap;
-
+    ${iconHitTarget}
+    box-sizing: border-box;
     font-weight: var(--lr-font-weight-semibold);
     font-size: var(--lr-font-size-md-sm);
-
+    ${interactiveTransition}
   }
   [part="header"]:hover {
     background: var(--lr-thinking-panel-header-hover-bg, var(--lr-color-brand-quiet));
@@ -176,6 +184,9 @@ export const styles = css`
     display: none;
   }
   @media (prefers-reduced-motion: reduce) {
+    [part="header"] {
+      transition: none !important;
+    }
     .pending-dot {
       animation: none !important;
       opacity: 1;

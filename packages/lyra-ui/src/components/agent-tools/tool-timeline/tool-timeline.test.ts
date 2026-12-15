@@ -7,6 +7,9 @@ import type { LyraToolCallChip } from '../tool-call-chip/tool-call-chip.class.js
 import type { LyraToolResultView } from '../tool-result-view/tool-result-view.class.js';
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 
 // Locale formatting and RTL fixtures deliberately retain the unregistered English messages.
 expectLocaleFallback('de-DE', [
@@ -1351,4 +1354,302 @@ it('styles load-error with zero margin, error token color, and wrapping', async 
   expect(cs.marginTop).to.equal('0px');
   expect(cs.color).to.equal('rgb(180, 20, 30)');
   expect(cs.overflowWrap).to.equal('anywhere');
+});
+
+it('forwards .strings overrides to composed chips and the opened approval dialog', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline
+      .entries=${[
+        makeEntry({ id: 'done', name: 'search', status: 'success' }),
+        makeEntry({ id: 'gate', name: 'delete_file', status: 'pending', needsApproval: true, args: { path: 'a.txt' } }),
+      ]}
+    ></lr-tool-timeline>
+  `);
+  el.strings = { statusSuccess: 'OK!', approve: 'Valider', deny: 'Refuser' };
+  await el.updateComplete;
+
+  const doneChip = chipIn(entryAt(el, 0));
+  await doneChip.updateComplete;
+  expect(doneChip.shadowRoot!.querySelector('[part="status-text"]')!.textContent).to.equal('OK!');
+
+  chipIn(entryAt(el, 1)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  const approvalDialog = dialog(el);
+  await approvalDialog.updateComplete;
+  expect(approvalDialog.open).to.equal(true);
+  expect(approvalDialog.shadowRoot!.querySelector('[part="approve-button"]')!.textContent!.trim()).to.equal('Valider');
+  expect(approvalDialog.shadowRoot!.querySelector('[part="deny-button"]')!.textContent!.trim()).to.equal('Refuser');
+});
+
+it('reopens the shared approval dialog when an lr-tool-approval-close listener synchronously selects another pending entry', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline
+      .entries=${[
+        makeEntry({ id: 'call-a', name: 'tool_a', status: 'pending', needsApproval: true, args: { step: 1 } }),
+        makeEntry({ id: 'call-b', name: 'tool_b', status: 'pending', needsApproval: true, args: { step: 2 } }),
+      ]}
+    ></lr-tool-timeline>
+  `);
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  const approvalDialog = dialog(el);
+  await approvalDialog.updateComplete;
+  expect(approvalDialog.open).to.equal(true);
+  expect(approvalDialog.proposalKey).to.equal(JSON.stringify([null, 'call-a']));
+
+  el.addEventListener('lr-tool-approval-close', () => {
+    chipIn(entryAt(el, 1)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  }, { once: true });
+
+  approvalDialog.close('escape');
+  await el.updateComplete;
+  await approvalDialog.updateComplete;
+
+  expect(approvalDialog.open).to.equal(true);
+  expect(approvalDialog.proposalKey).to.equal(JSON.stringify([null, 'call-b']));
+  expect(approvalDialog.toolName).to.equal('tool_b');
+});
+
+it('clears pending review state on approval surface load failure, suppresses detached error announcements, and retries cleanly', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline
+      .entries=${[makeEntry({ id: 'call-a', name: 'write_file', status: 'pending', needsApproval: true, args: {} })]}
+    ></lr-tool-timeline>
+  `);
+  const internals = el as unknown as {
+    loadSurface(kind: 'result' | 'approval'): Promise<unknown>;
+    loadingSurfaces: Map<'result' | 'approval', 'loading' | 'ready' | 'failed'>;
+    ensureSurface(kind: 'result' | 'approval', retry?: boolean): void;
+  };
+  let attempts = 0;
+  internals.loadingSurfaces.delete('approval');
+  internals.loadSurface = () => {
+    attempts += 1;
+    if (attempts === 1) return Promise.reject(new Error('offline'));
+    return import('../../lr-tool-approval-dialog.js');
+  };
+
+  const events: string[] = [];
+  el.addEventListener('lr-tool-approval-open', (event) => {
+    events.push(`open:${event.detail.invocationId}`);
+  });
+  el.addEventListener('lr-tool-approval-close', (event) => {
+    events.push(`close:${event.detail.invocationId}:${event.detail.reason}`);
+  });
+
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(attempts).to.equal(1);
+  expect(el.shadowRoot!.querySelector('[part="load-error"]') !== null).to.equal(true);
+  expect(dialog(el).open).to.equal(false);
+  expect(events).to.deep.equal(['open:call-a', 'close:call-a:load-error']);
+
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(attempts).to.equal(2);
+  expect(el.shadowRoot!.querySelector('[part="load-error"]') === null).to.equal(true);
+  expect(dialog(el).open).to.equal(true);
+  expect(events).to.deep.equal(['open:call-a', 'close:call-a:load-error', 'open:call-a']);
+
+  internals.loadingSurfaces.delete('approval');
+  let rejectDetached!: (reason: Error) => void;
+  internals.loadSurface = () => new Promise((_resolve, reject) => { rejectDetached = reject; });
+  const assertiveBefore = sinkTexts('assertive').length;
+  internals.ensureSurface('approval', true);
+  el.remove();
+  rejectDetached(new Error('detached offline'));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(sinkTexts('assertive').length).to.equal(assertiveBefore);
+});
+
+it('emits balanced close and open events when switching directly between two pending approval entries', async () => {
+  const el = await fixture<LyraToolTimeline>(html`
+    <lr-tool-timeline
+      .entries=${[
+        makeEntry({ id: 'call-a', name: 'tool_a', status: 'pending', needsApproval: true, args: { step: 1 } }),
+        makeEntry({ id: 'call-b', name: 'tool_b', status: 'pending', needsApproval: true, args: { step: 2 } }),
+      ]}
+    ></lr-tool-timeline>
+  `);
+  const events: Array<{ type: string; invocationId: string; reason?: string }> = [];
+  el.addEventListener('lr-tool-approval-open', (event) => {
+    events.push({ type: 'open', invocationId: event.detail.invocationId });
+  });
+  el.addEventListener('lr-tool-approval-close', (event) => {
+    events.push({ type: 'close', invocationId: event.detail.invocationId, reason: event.detail.reason });
+  });
+
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  chipIn(entryAt(el, 1)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+
+  expect(events).to.deep.equal([
+    { type: 'open', invocationId: 'call-a' },
+    { type: 'close', invocationId: 'call-a', reason: 'superseded' },
+    { type: 'open', invocationId: 'call-b' },
+  ]);
+  expect(dialog(el).open).to.equal(true);
+  expect(dialog(el).proposalKey).to.equal(JSON.stringify([null, 'call-b']));
+});
+
+it('restores opened result surfaces and syncs input truncation tracking across detach and reconnect', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-tool-timeline', 'entries'));
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-tool-timeline
+        .entries=${[makeEntry({ id: 'kept', name: 'search', startedAt: 10_001 })]}
+        .strings=${{ toolTimelineInputLimit: 'Retained {count} of {total}' }}
+      ></lr-tool-timeline>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraToolTimeline>('lr-tool-timeline')!;
+  const internals = el as unknown as {
+    loadSurface(kind: 'result' | 'approval'): Promise<unknown>;
+    loadingSurfaces: Map<'result' | 'approval', 'loading' | 'ready' | 'failed'>;
+  };
+  let resultLoads = 0;
+  internals.loadingSurfaces.delete('result');
+  internals.loadSurface = (kind) => {
+    if (kind === 'result') resultLoads += 1;
+    return kind === 'result' ? import('../../lr-tool-result-view.js') : import('../../lr-tool-approval-dialog.js');
+  };
+
+  el.remove();
+  entryAt(el, 0).querySelector('lr-details')!.dispatchEvent(
+    new CustomEvent('lr-toggle', { detail: { expanded: true }, bubbles: true, composed: true }),
+  );
+  expect(resultLoads).to.equal(0);
+
+  const overflow = Array.from({ length: 10_000 }, (_, index) =>
+    makeEntry({ id: `old-${index}`, name: 'tool', startedAt: index }),
+  );
+  overflow.push(makeEntry({ id: 'kept', name: 'search', startedAt: 10_001 }));
+  el.entries = overflow;
+
+  const before = sinkTexts('polite').length;
+  wrapper.append(el);
+  await el.updateComplete;
+
+  expect(resultLoads).to.equal(1);
+  expect(sinkTexts('polite').slice(before)).not.to.include('Retained 10,000 of 10,001');
+});
+
+it('compares approval args without invoking getters or expanding shared DAGs, preserves drafts across key reordering, and clears retained args', async () => {
+  let getterCalls = 0;
+  const makeGetterArgs = (): Record<string, unknown> => {
+    const obj: Record<string, unknown> = {};
+    Object.defineProperty(obj, 'secret', {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterCalls += 1;
+        return 'must-not-run';
+      },
+    });
+    return obj;
+  };
+  const makeSharedDag = (): Record<string, unknown> => {
+    let node: Record<string, unknown> = { leaf: 1 };
+    for (let depth = 0; depth < 40; depth += 1) {
+      node = { left: node, right: node };
+    }
+    return node;
+  };
+
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-tool-timeline
+        .entries=${[makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeGetterArgs() })]}
+      ></lr-tool-timeline>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraToolTimeline>('lr-tool-timeline')!;
+  const internals = el as unknown as { reviewedArgs?: { readonly key: string; readonly args: unknown } };
+
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(getterCalls).to.equal(0);
+  expect(internals.reviewedArgs !== undefined).to.equal(true);
+
+  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeGetterArgs() })];
+  await el.updateComplete;
+  expect(getterCalls).to.equal(0);
+
+  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeSharedDag() })];
+  await el.updateComplete;
+  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeSharedDag() })];
+  await el.updateComplete;
+  expect(dialog(el).open).to.equal(true);
+
+  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: { a: 1, b: 2 } })];
+  await el.updateComplete;
+  const approval = dialog(el);
+  await approval.updateComplete;
+  approval.shadowRoot!.querySelector<HTMLButtonElement>('[part="edit-button"]')!.click();
+  await approval.updateComplete;
+  const editor = approval.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="args-editor"]')!;
+  editor.value = '{"a": 99, "b": 2}';
+  editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await approval.updateComplete;
+
+  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: { b: 2, a: 1 } })];
+  await el.updateComplete;
+  await approval.updateComplete;
+  expect(approval.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="args-editor"]')?.value).to.equal('{"a": 99, "b": 2}');
+
+  approval.close('escape');
+  await el.updateComplete;
+  expect(internals.reviewedArgs).to.equal(undefined);
+
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(internals.reviewedArgs !== undefined).to.equal(true);
+  el.entries = [];
+  await el.updateComplete;
+  expect(internals.reviewedArgs).to.equal(undefined);
+
+  el.entries = [makeEntry({ id: 'call-2', name: 'run_tool', status: 'pending', needsApproval: true, args: { a: 1 } })];
+  await el.updateComplete;
+  chipIn(entryAt(el, 0)).shadowRoot!.querySelector<HTMLButtonElement>('[part="base"]')!.click();
+  await el.updateComplete;
+  expect(internals.reviewedArgs !== undefined).to.equal(true);
+  el.remove();
+  expect(internals.reviewedArgs).to.equal(undefined);
+});
+
+it('normalizes whitespace displayName and empty name with the localized toolCall fallback across ungrouped and grouped views', async () => {
+  const entries: ToolTimelineEntry[] = [
+    makeEntry({ id: 'ws', name: 'search', displayName: '   ' }),
+    makeEntry({ id: 'empty', name: '' }),
+  ];
+  const el = await fixture<LyraToolTimeline>(html`<lr-tool-timeline .entries=${entries}></lr-tool-timeline>`);
+
+  const firstChip = chipIn(entryAt(el, 0));
+  const secondChip = chipIn(entryAt(el, 1));
+  await Promise.all([firstChip.updateComplete, secondChip.updateComplete]);
+  const firstLabel = firstChip.shadowRoot!.querySelector('[part="name"]')!.textContent!.trim();
+  const secondLabel = secondChip.shadowRoot!.querySelector('[part="name"]')!.textContent!.trim();
+  expect(firstLabel).to.equal('search');
+  expect(secondLabel).to.equal('Tool call');
+
+  const details = [...el.shadowRoot!.querySelectorAll<HTMLElement & { summary: string }>('lr-details[part="entry-details"]')];
+  expect(details.map((item) => item.summary)).to.deep.equal([
+    `Details for ${firstLabel}`,
+    `Details for ${secondLabel}`,
+  ]);
+
+  el.grouped = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="group-summary"]')!.textContent).to.include(`Used ${firstLabel} and ${secondLabel}`);
+
+  el.strings = { toolCall: 'Appel outil' };
+  await el.updateComplete;
+  const groupedSecondChip = chipIn(entryAt(el, 1));
+  await groupedSecondChip.updateComplete;
+  expect(groupedSecondChip.shadowRoot!.querySelector('[part="name"]')!.textContent!.trim()).to.equal('Appel outil');
+  const groupedDetails = [...el.shadowRoot!.querySelectorAll<HTMLElement & { summary: string }>('lr-details[part="entry-details"]')];
+  expect(groupedDetails[1]!.summary).to.equal('Details for Appel outil');
+  expect(el.shadowRoot!.querySelector('[part="group-summary"]')!.textContent).to.include('Used search and Appel outil');
 });

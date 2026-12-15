@@ -326,28 +326,26 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     this.requestUpdate('status', old);
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    if (!this.hasUpdated) return;
-    const leavingFailed = changed.get('status') === 'failed' && this.status !== 'failed';
-    const hasFailureSlot = this.slots.hasResolved('failure');
-    if (leavingFailed && hasFailureSlot && this.isFocusWithinFailureSlot()) {
-      // Leaving "failed" while the host's own failure content held focus (e.g. the host's own
-      // retry button, whose click listener is documented to flip status away from "failed") --
-      // the <slot name="failure"> this content was rendering through is about to disappear from
-      // this render entirely. An assigned node with no <slot> left to render into is forcibly
-      // blurred by the browser, which silently drops focus to <body> if nothing intervenes. Move
-      // focus to the always-rendered bubble first, synchronously, mirroring onRetryClick's
-      // identical rescue for the built-in retry button.
-      this.bubbleEl?.focus();
-      return;
+  protected override update(changed: PropertyValues): void {
+    if (this.hasUpdated) {
+      const leavingFailed = changed.get('status') === 'failed' && this.status !== 'failed';
+      if (leavingFailed && this.isFocusWithinFailureSlot()) {
+        // Leaving "failed" while the host's own failure content held focus (e.g. the host's own
+        // retry button, whose click listener is documented to flip status away from "failed") --
+        // the <slot name="failure"> this content was rendering through is about to disappear from
+        // this render entirely. An assigned node with no <slot> left to render into is forcibly
+        // blurred by the browser, which silently drops focus to <body> if nothing intervenes. Move
+        // focus to the always-rendered bubble first, synchronously, mirroring onRetryClick's
+        // identical rescue for the built-in retry button.
+        this.bubbleEl?.focus();
+      } else if (
+        (this.status !== 'failed' || this.slots.hasResolved('failure')) &&
+        activeElementIn(this.shadowRoot)?.matches('[part="retry-button"]')
+      ) {
+        this.bubbleEl?.focus();
+      }
     }
-    if (
-      (this.status !== 'failed' || hasFailureSlot) &&
-      activeElementIn(this.shadowRoot)?.matches('[part="retry-button"]')
-    ) {
-      this.bubbleEl?.focus();
-    }
+    super.update(changed);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -449,9 +447,7 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     const action = this.localize('retry');
     const title = this.authorLabel();
     const label = this.localize('conversationActionWithTitle', undefined, { action, title });
-    return html`<button part="retry-button" type="button" aria-label=${label} @click=${this.onRetryClick}>
-      ${retryIcon()}<span>${action}</span>
-    </button>`;
+    return html`<button part="retry-button" type="button" aria-label=${label} @click=${this.onRetryClick}>${retryIcon()}<span>${action}</span></button>`;
   }
 
   override render(): TemplateResult {
@@ -473,16 +469,13 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
     const actionsBlock = html`<span part="actions" ?hidden=${!this.slots.has('actions')}
       ><slot name="actions"></slot
     ></span>`;
-    const attachmentsBlock = html`<div part="attachments" ?hidden=${!this.slots.has('attachments')}>
-      <slot name="attachments"></slot>
-    </div>`;
+    const attachmentsBlock = html`<div part="attachments" ?hidden=${!this.slots.has('attachments')}><slot name="attachments"></slot></div>`;
 
     const avatarBlock = html`<span part="avatar" ?hidden=${!this.slots.has('avatar')}
       ><slot name="avatar"></slot
     ></span>`;
 
-    const header = html`
-        <div part="header" ?hidden=${!showHeader}>
+    const header = html`<div part="header" ?hidden=${!showHeader}>
           ${avatarBeside ? nothing : avatarBlock}
           <span part="badges" ?hidden=${!this.slots.has('badges')}
             ><slot name="badges"></slot
@@ -495,22 +488,12 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
                 aria-controls=${this.bodyId}
                 aria-label=${this.localize('toggleMessage')}
                 @click=${this.toggleCollapsed}
-              >
-                <span class="chevron">${chevronIcon()}</span>
-              </button>`
+              ><span class="chevron">${chevronIcon()}</span></button>`
             : nothing}
-        </div>
-    `;
-    const details = html`
-        ${this.attachmentsPlacement === 'before' ? attachmentsBlock : nothing}
-        <div part="body" id=${this.bodyId} ?hidden=${this.collapsed}>
-          <slot></slot>
-        </div>
-        ${this.attachmentsPlacement === 'before' ? nothing : attachmentsBlock}
-        ${this.status === 'failed'
+        </div>`;
+    const details = html`${this.attachmentsPlacement === 'before' ? attachmentsBlock : nothing}<div part="body" id=${this.bodyId} ?hidden=${this.collapsed}><slot></slot></div>${this.attachmentsPlacement === 'before' ? nothing : attachmentsBlock}${this.status === 'failed'
           ? html`<slot part="failure" name="failure"></slot>`
-          : nothing}
-        <div part="footer" ?hidden=${!showFooter}>
+          : nothing}<div part="footer" ?hidden=${!showFooter}>
           ${statusText
             ? html`<span part="status-indicator" aria-hidden="true"></span><span part="status-text"
                   >${statusText}</span
@@ -521,27 +504,21 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
             ? this.renderRetryButton()
             : nothing}
           ${actionsOutside ? nothing : actionsBlock}
-        </div>
-    `;
+        </div>`;
 
     const alignHeader = avatarBeside && showHeader && this.slots.has('avatar');
     const showDetails = !this.collapsed || this.slots.has('attachments') || suppressBuiltInFailedUi || showFooter;
-    return html`
-      <div
+    return html`<div
         part="bubble"
         ?data-aligned-header=${alignHeader}
         role="article"
         aria-label=${articleLabel}
         tabindex="-1"
-      >
-        ${avatarBeside
+      >${avatarBeside
           ? html`${this.avatarPlacement === 'start' ? avatarBlock : nothing}<div class="content"
               >${header}<div class="details" ?hidden=${alignHeader && !showDetails}>${details}</div></div
             >${this.avatarPlacement === 'end' ? avatarBlock : nothing}`
-          : html`${header}${details}`}
-      </div>
-      ${actionsOutside ? actionsBlock : nothing}
-    `;
+          : html`${header}${details}`}</div>${actionsOutside ? actionsBlock : nothing}`;
   }
 }
 

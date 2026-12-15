@@ -88,6 +88,7 @@ export const styles = css`
     overflow-wrap: anywhere;
     padding-inline: var(--lr-space-s);
     line-height: var(--lr-line-height-normal);
+    min-block-size: calc(var(--lr-size-1em) * var(--lr-line-height-normal));
   }
   /* Only a highlight-owning line is activatable, so only it previews hover and press. */
   lr-virtual-list::part(line-interactive):hover {

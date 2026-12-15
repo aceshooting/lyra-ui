@@ -17,6 +17,7 @@ import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/n
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { nextId } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 
 import { TOOL_CALL_STATUSES, TOOL_STATUS_LABEL_KEY, toolStatusIcon, type ToolStatus } from '../tool-status.js';
@@ -234,19 +235,12 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
   /** Any focus on the trigger describes it, whether or not keyboard focus opened the tooltip. */
   @state() private focusDescribed = false;
 
-  private hasPreviewNodes(nodes: readonly Node[]): boolean {
-    return nodes.some((node) => {
-      if (node.nodeType === 3) return Boolean(node.textContent?.trim());
-      if (node.nodeType !== 1) return false;
-      const slotName = (node as Element).getAttribute('slot');
-      return slotName === null || slotName === '';
-    });
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.hasUpdated) {
-      this.hasDetailSlot = this.hasPreviewNodes(Array.from(this.childNodes));
+      this.seedFirstRenderState(() => {
+        this.hasDetailSlot = hasSlotContent(this);
+      });
     }
   }
 
@@ -310,11 +304,11 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
     this.focusDescribed = false;
   }
 
-  private onDetailSlotChange = (e: Event): void => {
-    this.hasDetailSlot = this.hasPreviewNodes(
-      (e.target as HTMLSlotElement).assignedNodes({ flatten: true })
-    );
-    if (!this.hasDetailSlot) this.hideTooltip();
+  private onDetailSlotChange = (): void => {
+    this.updateBrowserDerivedState(() => {
+      this.hasDetailSlot = hasSlotContent(this);
+      if (!this.hasDetailSlot) this.hideTooltip();
+    });
   };
 
   private showTooltip(): void {

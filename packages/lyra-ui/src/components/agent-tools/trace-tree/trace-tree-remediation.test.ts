@@ -1,5 +1,5 @@
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { normalizeLyraSpans, type LyraSpan, type LyraTraceTree } from '../../lr-trace-tree.js';
 import '../../lr-span-waterfall.js';
 import '../../lr-agent-trace.js';
@@ -141,6 +141,7 @@ it('uses the themed row hover color', async () => {
   const target = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;
   try {
     await hoverUntilMatched(target, 'row hover');
+    await waitUntil(() => getComputedStyle(target).backgroundColor === 'rgb(5, 10, 15)', 'themed row hover color settles');
     expect(getComputedStyle(target).backgroundColor).to.equal('rgb(5, 10, 15)');
   } finally { await resetMouse(); }
 });

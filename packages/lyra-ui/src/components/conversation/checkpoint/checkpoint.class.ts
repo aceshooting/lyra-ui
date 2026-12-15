@@ -1,5 +1,6 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { html, svg, nothing, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -149,26 +150,29 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
       this.fireRestore();
       return;
     }
+    const retainsFocus = captureFocusContinuity(this);
     this.confirmingCheckpointId = this.checkpointId;
     this.confirming = true;
     const generation = ++this.focusGeneration;
     void this.updateComplete.then(() => {
-      if (generation !== this.focusGeneration || !this.isConnected || !this.confirming) return;
+      if (generation !== this.focusGeneration || !this.isConnected || !this.confirming || !retainsFocus()) return;
       (this.renderRoot.querySelector('[part="confirm-button"]') as HTMLButtonElement | null)?.focus();
     });
   };
 
   private revertToRestore(refocus: boolean): void {
     if (!this.confirming) return;
+    const retainsFocus = refocus ? captureFocusContinuity(this) : undefined;
     this.confirming = false;
     const generation = ++this.focusGeneration;
-    if (refocus) {
+    if (retainsFocus) {
       void this.updateComplete.then(() => {
         if (
           generation !== this.focusGeneration ||
           !this.isConnected ||
           this.confirming ||
-          this.withoutRestore
+          this.withoutRestore ||
+          !retainsFocus()
         ) return;
         // Deliberately NOT gated on `restoring`. Confirming is the terminal action here: it destroys
         // the confirm group -- and with it the Confirm button holding focus -- and a host that
@@ -202,8 +206,14 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
 
   private onCancelClick = (): void => this.revertToRestore(true);
 
+  private onConfirmGroupMouseDown = (e: MouseEvent): void => {
+    if (e.button === 0) e.preventDefault();
+  };
+
   private onConfirmGroupKeyDown = (e: KeyboardEvent): void => {
+    if (shouldIgnoreNavigationKey(e)) return;
     if (e.key === 'Escape' && this.confirming) {
+      e.preventDefault();
       e.stopPropagation();
       this.revertToRestore(true);
     }
@@ -260,8 +270,7 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
     const ariaLabel = authored === '' ? '' : normalizeLabel(authored) ?? label;
     const ts = this.normalizedTimestamp;
 
-    return html`
-      <div part="base" role="group" aria-label=${ariaLabel}>
+    return html`<div part="base" role="group" aria-label=${ariaLabel}>
         <span part="line" aria-hidden="true"></span>
         <div class="checkpoint-controls">
           <span part="icon" aria-hidden="true">${bookmarkIcon()}</span>
@@ -269,9 +278,9 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
           ${ts ? html`<time part="timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>` : nothing}
           ${!this.withoutRestore
             ? this.confirming
-              ? html`
-                  <span
+              ? html`<span
                     part="confirm-group"
+                    @mousedown=${this.onConfirmGroupMouseDown}
                     @keydown=${this.onConfirmGroupKeyDown}
                     @focusout=${this.onConfirmGroupFocusOut}
                   >
@@ -281,21 +290,15 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
                       type="button"
                       aria-describedby=${this.confirmPromptId}
                       @click=${this.onConfirmClick}
-                    >
-                      ${this.localize('confirm')}
-                    </button>
+                    >${this.localize('confirm')}</button>
                     <button
                       part="cancel-button"
                       type="button"
                       aria-describedby=${this.confirmPromptId}
                       @click=${this.onCancelClick}
-                    >
-                      ${this.localize('cancel')}
-                    </button>
-                  </span>
-                `
-              : html`
-                  <button
+                    >${this.localize('cancel')}</button>
+                  </span>`
+              : html`<button
                     part="restore-button"
                     type="button"
                     aria-label=${this.restoring
@@ -303,19 +306,13 @@ export class LyraCheckpoint extends LyraElement<LyraCheckpointEventMap> {
                       : this.localize('checkpointRestoreWithContext', undefined, { label })}
                     aria-disabled=${this.restoring ? 'true' : 'false'}
                     @click=${this.onRestoreClick}
-                  >
-                    ${this.restoring
+                  >${this.restoring
                       ? html`<span class="restore-spinner" aria-hidden="true">${spinnerIcon()}</span>`
-                      : nothing}
-                    ${this.restoring ? this.localize('checkpointRestoring') : this.localize('checkpointRestore')}
-                  </button>
-                `
+                      : nothing}${this.restoring ? this.localize('checkpointRestoring') : this.localize('checkpointRestore')}</button>`
             : nothing}
         </div>
         <span part="line" aria-hidden="true"></span>
-      </div>
-      <slot></slot>
-    `;
+      </div><slot></slot>`;
   }
 }
 

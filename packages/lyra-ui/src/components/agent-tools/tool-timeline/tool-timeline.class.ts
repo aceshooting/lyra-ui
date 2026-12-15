@@ -4,7 +4,10 @@ import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { sameApprovalArgs } from '../../../internal/approval-args.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { formatTimeOfDay, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -32,7 +35,7 @@ import { tag } from '../../../internal/prefix.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_toolCallBlockHeaderDenied, LYRA_DEFAULT_toolCallBlockHeaderError, LYRA_DEFAULT_toolCallBlockHeaderIncomplete, LYRA_DEFAULT_toolCallBlockHeaderPending, LYRA_DEFAULT_toolCallBlockHeaderRunning, LYRA_DEFAULT_toolCallBlockHeaderSuccess, LYRA_DEFAULT_toolTimelineDetailsFor, LYRA_DEFAULT_toolTimelineInputLimit, LYRA_DEFAULT_toolTimelineLimit, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_toolCall, LYRA_DEFAULT_toolCallBlockHeaderDenied, LYRA_DEFAULT_toolCallBlockHeaderError, LYRA_DEFAULT_toolCallBlockHeaderIncomplete, LYRA_DEFAULT_toolCallBlockHeaderPending, LYRA_DEFAULT_toolCallBlockHeaderRunning, LYRA_DEFAULT_toolCallBlockHeaderSuccess, LYRA_DEFAULT_toolTimelineDetailsFor, LYRA_DEFAULT_toolTimelineInputLimit, LYRA_DEFAULT_toolTimelineLimit, LYRA_DEFAULT_toolTimelineLoadError } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_envListValueHidden, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusDenied, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -365,6 +368,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     statusPending: LYRA_DEFAULT_statusPending,
     statusRunning: LYRA_DEFAULT_statusRunning,
     statusSuccess: LYRA_DEFAULT_statusSuccess,
+    toolCall: LYRA_DEFAULT_toolCall,
     toolCallBlockHeaderDenied: LYRA_DEFAULT_toolCallBlockHeaderDenied,
     toolCallBlockHeaderError: LYRA_DEFAULT_toolCallBlockHeaderError,
     toolCallBlockHeaderIncomplete: LYRA_DEFAULT_toolCallBlockHeaderIncomplete,
@@ -463,7 +467,14 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     super.connectedCallback();
     this.limitAnnouncementInitialized = this.hasUpdated;
     this.previouslyTruncated = this.projectionTruncated;
+    this.inputPreviouslyTruncated = publicCollectionTruncation(this, 'entries') !== undefined;
     if (this.projectedEntriesCache.some(entry => entry.needsApproval)) this.ensureSurface('approval');
+    if (this.openedEntryIds.size > 0) this.ensureSurface('result');
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.reviewedArgs = undefined;
   }
 
   override adoptedCallback(): void {
@@ -490,9 +501,19 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     this.loadingSurfaces.set(kind, 'loading');
     const load = this.loadSurface(kind).then(() => {
       this.loadingSurfaces.set(kind, 'ready');
+      if (!this.isConnected) return;
       this.requestUpdate();
     }, () => {
       this.loadingSurfaces.set(kind, 'failed');
+      if (kind === 'approval') {
+        const previous = this.reviewingEntry;
+        this.reviewingEntryKey = undefined;
+        this.reviewedArgs = undefined;
+        if (previous && this.isConnected) {
+          this.emit('lr-tool-approval-close', { ...entryCorrelation(previous), reason: 'load-error' });
+        }
+      }
+      if (!this.isConnected) return;
       this.announcements.announceAssertive(this.localize('toolTimelineLoadError'));
       this.requestUpdate();
     });
@@ -528,6 +549,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       const still = projected.find((entry) => entryIdentity(entry) === this.reviewingEntryKey);
       if (!still || !(still.needsApproval && still.approved === undefined)) {
         this.reviewingEntryKey = undefined;
+        this.reviewedArgs = undefined;
         if (previousReview) this.emit('lr-tool-approval-close', {
           ...entryCorrelation(previousReview), reason: 'request-invalidated',
         });
@@ -616,7 +638,17 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       this.ensureSurface('approval', true);
       const key = entryIdentity(entry);
       if (key === this.reviewingEntryKey) return;
+      const previous = this.reviewingEntry;
+      if (previous) {
+        this.reviewingEntryKey = undefined;
+        this.reviewedArgs = undefined;
+        this.emit('lr-tool-approval-close', { ...entryCorrelation(previous), reason: 'superseded' });
+        if (this.disabled || !this.isConnected || this.reviewingEntryKey !== undefined || !this.entryStillNeedsApproval(key)) {
+          return;
+        }
+      }
       this.reviewingEntryKey = key;
+      this.reviewedArgs = undefined;
       this.emit('lr-tool-approval-open', entryCorrelation(entry));
       return;
     }
@@ -634,20 +666,18 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     return entry?.needsApproval === true && entry.approved === undefined;
   }
 
-  private reviewedArgs?: { key: string; json: string; args: unknown };
+  private reviewedArgs?: { readonly key: string; readonly args: unknown };
   // Equivalent args keep the current proposal's draft and pending decision.
   private reviewArgs(entry: CanonicalToolTimelineEntry): unknown {
     const key = entryIdentity(entry);
-    let json: string;
-    try {
-      json = JSON.stringify(entry.args);
-    } catch {
-      this.reviewedArgs = undefined;
-      return entry.args;
-    }
     const previous = this.reviewedArgs;
-    if (previous?.key === key && previous.json === json) return previous.args;
-    this.reviewedArgs = { key, json, args: entry.args };
+    if (
+      previous?.key === key &&
+      (Object.is(previous.args, entry.args) || sameApprovalArgs(previous.args, entry.args))
+    ) {
+      return previous.args;
+    }
+    this.reviewedArgs = { key, args: entry.args };
     return entry.args;
   }
 
@@ -682,6 +712,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     event.stopPropagation();
     const entry = this.reviewingEntry;
     this.reviewingEntryKey = undefined;
+    this.reviewedArgs = undefined;
     if (entry) this.emit('lr-tool-approval-close', {...entryCorrelation(entry), reason: event.detail.reason});
   };
 
@@ -738,6 +769,10 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     return html`<p part="load-error">${this.localize('toolTimelineLoadError')}</p>`;
   }
 
+  private entryDisplayName(entry: CanonicalToolTimelineEntry): string {
+    return normalizeLabel(entry.displayName) ?? normalizeLabel(entry.name) ?? this.localize('toolCall');
+  }
+
   private openedDetailsTemplate(entry: CanonicalToolTimelineEntry, placeholder: string): TemplateResult {
     if (this.loadingSurfaces.get('result') === 'failed') return this.loadError();
     const redacted = this.redactedEntry(entry, placeholder);
@@ -747,6 +782,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         tool-name=${entry.name}
         .args=${redacted.args}
         .result=${redacted.result}
+        .strings=${this.strings}
         @lr-render-error=${(event: CustomEvent<{ toolName: string; error: unknown }>) =>
           this.onRenderError(entry, event)}
       ></lr-tool-result-view>
@@ -781,6 +817,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
               .status=${entry.status}
               .durationMs=${durationMs}
               .icon=${entry.icon ?? ''}
+              .strings=${this.strings}
               call-id=${entry.id}
               @lr-tool-activate=${this.stopOwnedEvent}
               @lr-tool-call-chip-select=${(event: Event) => this.onChipSelect(entry, event)}
@@ -809,8 +846,9 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
           </div>
           <lr-details
             part="entry-details"
-            .summary=${this.localize('toolTimelineDetailsFor', undefined, { name: entry.displayName || entry.name })}
-            .open=${detailsOpened}
+            .summary=${this.localize('toolTimelineDetailsFor', undefined, { name: this.entryDisplayName(entry) })}
+            .open=${live(detailsOpened)}
+            .strings=${this.strings}
             @lr-show=${this.stopOwnedEvent}
             @lr-after-show=${this.stopOwnedEvent}
             @lr-hide=${this.stopOwnedEvent}
@@ -828,12 +866,12 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const statuses = new Set(entries.map((entry) => entry.status));
     const priority: readonly ToolStatus[] = ['error', 'denied', 'running', 'pending', 'incomplete'];
     const status = priority.find((candidate) => statuses.has(candidate)) ?? 'success';
-    const names = new Set(entries.map((entry) => entry.displayName || entry.name));
+    const names = new Set(entries.map((entry) => this.entryDisplayName(entry)));
     // The header verb carries the group state as text, as it does on a single tool call block.
     const label = this.groupSummary || this.localize(GROUP_HEADER_KEY[status], undefined, {
       name: getListFormat(this.effectiveLocale).format(names),
     });
-    return html`<lr-details part="group" appearance="plain"
+    return html`<lr-details part="group" appearance="plain" .strings=${this.strings}
       @lr-show=${this.stopOwnedEvent} @lr-after-show=${this.stopOwnedEvent}
       @lr-hide=${this.stopOwnedEvent} @lr-after-hide=${this.stopOwnedEvent}
       @lr-toggle=${this.stopOwnedEvent}
@@ -872,7 +910,8 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
         .args=${reviewing ? this.reviewArgs(reviewing) : EMPTY_APPROVAL_ARGS}
         .readonly=${this.approvalReadonly}
         .disabled=${this.disabled}
-        .open=${reviewing !== undefined}
+        .strings=${this.strings}
+        .open=${live(reviewing !== undefined)}
         @focus=${this.stopOwnedEvent}
         @blur=${this.stopOwnedEvent}
         @lr-approve-request=${this.onDialogDecision}

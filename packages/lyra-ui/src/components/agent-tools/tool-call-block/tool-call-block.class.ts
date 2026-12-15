@@ -1,5 +1,5 @@
 import { resolveAccessibleName, labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -19,6 +19,7 @@ import {
 import type { LyraJsonViewerEventMap } from '../../utility/json-viewer/json-viewer.class.js';
 import { TOOL_CALL_STATUSES, TOOL_STATUS_LABEL_KEY, toolStatusIcon, type ToolStatus } from '../tool-status.js';
 import {
+  EMPTY_REDACTION_PATHS,
   projectedRedactionFields,
   redactToolDetail,
   TOO_MANY_REDACTION_PATHS,
@@ -77,8 +78,7 @@ function argsPresent(args: unknown): boolean {
   if (args === undefined || args === null) return false;
   if (typeof args !== 'object') return true;
   try {
-    const prototype = Object.getPrototypeOf(args) as unknown;
-    if (prototype !== Object.prototype && prototype !== null) return true;
+    if (!isPlainDataRecord(args)) return true;
     return Object.keys(args).length > 0;
   } catch {
     return true;
@@ -180,10 +180,6 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  protected static override collectionSupport = collectionSupport;
-
-  protected static override readonly ownedCollectionProperties = Object.freeze(['redactedFields']);
-
   /** Tool name. An empty name renders the localized generic tool-call label in its place. */
   @property() name = '';
 
@@ -248,16 +244,37 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   /** Error text. A non-empty string renders the error section. */
   @property({ attribute: 'error-text' }) errorText?: string;
 
+  private redactedFieldsValue: readonly string[] = EMPTY_REDACTION_PATHS as readonly string[];
+  private projectedPaths: readonly unknown[] = EMPTY_REDACTION_PATHS;
+
   /** Dotted paths within `args`/`result`/`error` to mask; a bare `'args'`/`'result'`/`'error'`
-   *  masks the whole branch, and a path with no match is a no-op. */
-  @property({ attribute: false }) redactedFields: readonly string[] = [];
+   *  masks the whole branch, and a path with no match is a no-op.
+   *  @default [] */
+  @property({ attribute: false })
+  get redactedFields(): readonly string[] {
+    return this.redactedFieldsValue;
+  }
+  set redactedFields(value: readonly string[]) {
+    const old = this.redactedFieldsValue;
+    const projected = projectedRedactionFields(value);
+    if (projected === undefined) {
+      // An unreadable redaction list cannot drop this element the way a timeline drops an entry,
+      // so it fails closed: every present branch renders the placeholder while keeping a frozen,
+      // detached public value.
+      this.projectedPaths = TOO_MANY_REDACTION_PATHS;
+      this.redactedFieldsValue = Object.freeze([]);
+    } else {
+      this.projectedPaths = projected;
+      this.redactedFieldsValue = projected as readonly string[];
+    }
+    this.requestUpdate('redactedFields', old);
+  }
 
   private readonly bodyId = nextId('tool-call-block-body');
   private readonly labelId = nextId('tool-call-block-label');
   private readonly argsLabelId = nextId('tool-call-block-args-label');
   private readonly resultLabelId = nextId('tool-call-block-result-label');
   private readonly errorLabelId = nextId('tool-call-block-error-label');
-  private projectedPaths: readonly unknown[] = [];
   private detailMemo?: DetailMemo;
   private restoreFocusToHeader = false;
 
@@ -291,11 +308,6 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated || changed.has('redactedFields')) {
-      // An unreadable array cannot drop this single element the way the timeline drops an entry,
-      // so it fails closed instead: every present branch renders the placeholder.
-      this.projectedPaths = projectedRedactionFields(this.redactedFields) ?? TOO_MANY_REDACTION_PATHS;
-    }
     // `expanded = false` is a field default, so the first update already looks like a collapse;
     // the `hasUpdated` guard keeps mounting (and server rendering) from touching the render root.
     if (this.hasUpdated && changed.get('expanded') === true && !this.expanded) {

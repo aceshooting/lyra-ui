@@ -5,7 +5,8 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-trace-tree.js';
-import type { LyraTraceTree } from '../../lr-trace-tree.js';
+import type { LyraTraceTree, TraceTreeSource } from '../../lr-trace-tree.js';
+import type { LyraHierarchyRow } from '../../../data-sources.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { MAX_RENDERED_LYRA_SPANS, normalizeLyraSpans, type LyraSpan } from './span.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -1530,4 +1531,238 @@ it('treats non-array hiddenKinds values as empty without throwing in legacy mode
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length - 1);
   expect(el.shadowRoot!.querySelector('[data-id="search"]') === null).to.equal(true);
+});
+
+it('keeps the truncation limit note outside role="tree" and passes axe when truncated', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree max-nodes="2" .spans=${SPANS}></lr-trace-tree>`);
+  await el.updateComplete;
+  const limit = el.shadowRoot!.querySelector<HTMLElement>('[part="limit"]');
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(limit !== null).to.equal(true);
+  expect(limit!.getAttribute('role')).to.equal('note');
+  expect(base.contains(limit)).to.equal(false);
+  await expect(el).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+});
+
+it('restores focus to the surviving tabbable row when the focused row is removed via spans or hiddenKinds', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${SPANS}></lr-trace-tree>`);
+  const row = (id: string) => el.shadowRoot!.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+
+  await focusByKeyboard(row('search'));
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('search');
+  el.spans = SPANS.filter((span) => span.id !== 'search');
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('root');
+
+  await focusByKeyboard(row('llm'));
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('llm');
+  el.hiddenKinds = ['llm'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('root');
+});
+
+it('ignores repeated Enter and Space activations while still preventing default scrolling on repeated Space', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${SPANS}></lr-trace-tree>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const selected: string[] = [];
+  el.addEventListener('lr-span-select', (event) => selected.push(event.detail.spanId));
+
+  const repeatedEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, composed: true, cancelable: true });
+  base.dispatchEvent(repeatedEnter);
+  expect(repeatedEnter.defaultPrevented).to.equal(true);
+  expect(selected).to.deep.equal([]);
+
+  const repeatedSpace = new KeyboardEvent('keydown', { key: ' ', repeat: true, bubbles: true, composed: true, cancelable: true });
+  base.dispatchEvent(repeatedSpace);
+  expect(repeatedSpace.defaultPrevented).to.equal(true);
+  expect(selected).to.deep.equal([]);
+
+  const freshEnter = new KeyboardEvent('keydown', { key: 'Enter', repeat: false, bubbles: true, composed: true, cancelable: true });
+  base.dispatchEvent(freshEnter);
+  expect(selected).to.deep.equal(['root']);
+});
+
+it('skips stale async focusRow callbacks after disconnect or superseded navigation before updateComplete', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button type="button" id="outside">Outside</button>
+      <lr-trace-tree .spans=${SPANS}></lr-trace-tree>
+    </div>
+  `);
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  const el = wrapper.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-id="root"]')!);
+
+  base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+  base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-id')).to.equal('llm');
+
+  base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, composed: true }));
+  el.remove();
+  outside.focus();
+  wrapper.append(el);
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(document.activeElement === outside).to.equal(true);
+});
+
+it('sets data-active and aria-current declaratively on newly scrolled provider rows while row 0 stays pinned', async () => {
+  const total = 100;
+  let projects = 0;
+  const makeRow = (index: number): LyraHierarchyRow<LyraSpan> => {
+    const key = `span-${index}`;
+    return {
+      key,
+      value: { id: key, name: `Span ${index}`, kind: 'tool', status: 'success', startMs: index * 10, endMs: index * 10 + 5 },
+      parentKey: null,
+      level: 1,
+      position: index + 1,
+      setSize: total,
+      childCount: 0,
+      expanded: false,
+      selected: false,
+    };
+  };
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project() {
+      projects += 1;
+      return {
+        state: String(projects),
+        total,
+        summary: { startMs: 0, endMs: 1000 },
+        rows: {
+          count: total,
+          keyAt: (index: number) => `span-${index}`,
+          indexOfKey: (key: string | number) => (/^span-\d+$/.test(String(key)) ? Number(String(key).slice(5)) : -1),
+          itemAt: (index: number) => makeRow(index),
+        },
+      };
+    },
+  };
+  const el = await fixture<LyraTraceTree>(
+    html`<lr-trace-tree active-span-id="span-30" .treeSource=${source}></lr-trace-tree>`,
+  );
+  await waitUntil(
+    () => projects >= 2
+      && el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-busy') === 'false'
+      && el.shadowRoot!.querySelector('[data-source-key="span-0"]') !== null,
+    'initial provider window mounts and reveal settles',
+  );
+  const firstRow = el.shadowRoot!.querySelector<HTMLElement>('[part="source-row"][data-source-key="span-0"]')!;
+  await focusByKeyboard(firstRow);
+  expect(firstRow.getAttribute('aria-current')).to.equal('false');
+  expect(firstRow.hasAttribute('data-active')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[data-source-key="span-30"]') === null).to.equal(true);
+
+  const list = el.shadowRoot!.querySelector<
+    HTMLElement & { scrollToIndex(index: number, options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior }): void }
+  >('lr-virtual-list')!;
+  list.scrollToIndex(30, { align: 'start', behavior: 'instant' });
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('[data-source-key="span-29"]') !== null
+      && el.shadowRoot!.querySelector('[data-source-key="span-30"]') !== null
+      && el.shadowRoot!.querySelector('[data-source-key="span-31"]') !== null,
+    'scrolled provider rows around span-30 mount',
+  );
+
+  expect(el.shadowRoot!.querySelector('[data-source-key="span-0"]') !== null, 'focused row 0 stays pinned').to.equal(true);
+  const activeRow = el.shadowRoot!.querySelector<HTMLElement>('[part="source-row"][data-source-key="span-30"]')!;
+  const prevRow = el.shadowRoot!.querySelector<HTMLElement>('[part="source-row"][data-source-key="span-29"]')!;
+  const nextRow = el.shadowRoot!.querySelector<HTMLElement>('[part="source-row"][data-source-key="span-31"]')!;
+  expect(activeRow.hasAttribute('data-active')).to.equal(true);
+  expect(activeRow.getAttribute('aria-current')).to.equal('true');
+  expect(prevRow.hasAttribute('data-active')).to.equal(false);
+  expect(prevRow.getAttribute('aria-current')).to.equal('false');
+  expect(nextRow.hasAttribute('data-active')).to.equal(false);
+  expect(nextRow.getAttribute('aria-current')).to.equal('false');
+
+  el.activeSpanId = 'span-31';
+  await el.updateComplete;
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('[data-source-key="span-31"]')?.getAttribute('aria-current') === 'true'
+      && el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-busy') === 'false',
+    'updating activeSpanId repaints mounted provider rows declaratively',
+  );
+  expect(el.shadowRoot!.querySelector('[data-source-key="span-31"]')!.hasAttribute('data-active')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-source-key="span-30"]')!.getAttribute('aria-current')).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[data-source-key="span-30"]')!.hasAttribute('data-active')).to.equal(false);
+});
+
+it('mixes hovered and pressed active provider rows from --lr-trace-tree-row-active-bg even when row hover and press tokens are set', async () => {
+  const spans: LyraSpan[] = [
+    { id: 'active', name: 'Active span', kind: 'tool', status: 'success', startMs: 0, endMs: 50 },
+    { id: 'plain', name: 'Plain span', kind: 'tool', status: 'success', startMs: 50, endMs: 100 },
+  ];
+  const rows: LyraHierarchyRow<LyraSpan>[] = spans.map((value, index) => ({
+    key: value.id,
+    value,
+    parentKey: null,
+    level: 1,
+    position: index + 1,
+    setSize: spans.length,
+    childCount: 0,
+    expanded: false,
+    selected: false,
+  }));
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project() {
+      return {
+        state: 'active-provider-hover',
+        total: rows.length,
+        summary: { startMs: 0, endMs: 100 },
+        rows: {
+          count: rows.length,
+          keyAt: (index: number) => rows[index]!.key,
+          itemAt: (index: number) => rows[index]!,
+          indexOfKey: (key: string | number) => rows.findIndex((entry) => entry.key === key),
+        },
+      };
+    },
+  };
+  const el = await fixture<LyraTraceTree>(html`
+    <lr-trace-tree
+      active-span-id="active"
+      style="
+        --lr-trace-tree-row-active-bg: rgb(200, 0, 0);
+        --lr-trace-tree-row-hover-bg: rgb(0, 200, 0);
+        --lr-trace-tree-row-pressed-bg: rgb(0, 0, 200);
+      "
+      .treeSource=${source}
+    ></lr-trace-tree>
+  `);
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('[part~="source-row"][data-source-key="active"][data-active]') !== null,
+    'active provider row renders',
+  );
+  const active = el.shadowRoot!.querySelector<HTMLElement>('[part~="source-row"][data-source-key="active"]')!;
+  const probeBg = (value: string): string => {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = value;
+    el.shadowRoot!.append(probe);
+    const resolved = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return resolved;
+  };
+  const expectedHover = probeBg('color-mix(in oklab, rgb(200, 0, 0), var(--lr-color-mix-partner) var(--lr-color-mix-hover))');
+  const expectedPress = probeBg('color-mix(in oklab, rgb(200, 0, 0), var(--lr-color-mix-partner) var(--lr-color-mix-active))');
+  try {
+    await hoverUntilMatched(active, 'active provider row never matched :hover');
+    await waitUntil(
+      () => getComputedStyle(active).backgroundColor === expectedHover,
+      'hovered active provider row did not mix from --lr-trace-tree-row-active-bg',
+    );
+    await sendMouse({ type: 'down' });
+    await waitUntil(
+      () => active.matches(':active') && getComputedStyle(active).backgroundColor === expectedPress,
+      'pressed active provider row did not mix from --lr-trace-tree-row-active-bg',
+    );
+  } finally {
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+  }
 });

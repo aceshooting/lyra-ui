@@ -149,6 +149,30 @@ describe('lr-permission-grant', () => {
     expect(status.textContent).to.equal('Approved');
   });
 
+  it('moves focus to the status text when the host disables a focused decision', async () => {
+    const el = await fixture<LyraPermissionGrant>(html`<lr-permission-grant .requestId=${request.requestId} .scope=${request.scope}></lr-permission-grant>`);
+    const button = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[data-decision="allow-once"]')!;
+    await button.updateComplete;
+    await focusByKeyboard(button);
+    el.disabled = true;
+    await el.updateComplete;
+    await button.updateComplete;
+    const status = el.shadowRoot!.querySelector('[part="status"]')!;
+    expect(el.shadowRoot!.activeElement === status).to.equal(true);
+  });
+
+  it('moves focus to the status text when the host clears request identity on a focused decision', async () => {
+    const el = await fixture<LyraPermissionGrant>(html`<lr-permission-grant .requestId=${request.requestId} .scope=${request.scope}></lr-permission-grant>`);
+    const button = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[data-decision="allow-once"]')!;
+    await button.updateComplete;
+    await focusByKeyboard(button);
+    el.requestId = '';
+    await el.updateComplete;
+    await button.updateComplete;
+    const status = el.shadowRoot!.querySelector('[part="status"]')!;
+    expect(el.shadowRoot!.activeElement === status).to.equal(true);
+  });
+
   it('themes its decision buttons through the shared button tokens', async () => {
     const el = await fixture<LyraPermissionGrant>(html`<lr-permission-grant style="--lr-button-radius: 7px" .requestId=${request.requestId}></lr-permission-grant>`);
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="decision"]')!.shadowRoot!.querySelector('[part~="base"]')!).borderTopLeftRadius).to.equal('7px');

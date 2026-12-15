@@ -992,7 +992,7 @@ describe('lr-terminal', () => {
     const originalCreateObjectURL = ownerWindow.URL.createObjectURL;
     const originalRevokeObjectURL = ownerWindow.URL.revokeObjectURL;
     const originalAnchorClick = ownerWindow.HTMLAnchorElement.prototype.click;
-    const originalGetSelection = ownerDocument.getSelection;
+    const originalGetSelection = ownerWindow.getSelection;
     const clipboardWrites: string[] = [];
     const timers = new Map<number, { callback: () => void; delay: number }>();
     const clears: number[] = [];
@@ -1054,7 +1054,7 @@ describe('lr-terminal', () => {
         focusNode: line,
         getRangeAt: () => range,
       } as unknown as Selection;
-      ownerDocument.getSelection = () => selection;
+      ownerWindow.getSelection = () => selection;
       (list.shadowRoot as unknown as { getSelection?: () => Selection | null }).getSelection = () => null;
       (el.shadowRoot as unknown as { getSelection?: () => Selection | null }).getSelection = () => null;
       let anchor: unknown;
@@ -1077,7 +1077,7 @@ describe('lr-terminal', () => {
       ownerWindow.URL.createObjectURL = originalCreateObjectURL;
       ownerWindow.URL.revokeObjectURL = originalRevokeObjectURL;
       ownerWindow.HTMLAnchorElement.prototype.click = originalAnchorClick;
-      ownerDocument.getSelection = originalGetSelection;
+      ownerWindow.getSelection = originalGetSelection;
       iframe.remove();
     }
   });

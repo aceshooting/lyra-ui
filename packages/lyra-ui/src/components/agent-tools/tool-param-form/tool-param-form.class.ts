@@ -10,8 +10,9 @@ import { installFormControlLabelSupport } from '../../../internal/form-control-l
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import {
   LyraElement,
   type LyraEventDetailSnapshot,
@@ -54,7 +55,8 @@ const MAX_LISTED_CHOICES = 10;
 
 function sameErrors(left: Record<string, string>, right: Record<string, string>): boolean {
   const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every((key) => left[key] === right[key]);
+  return keys.length === Object.keys(right).length
+    && keys.every((key) => Object.hasOwn(right, key) && left[key] === right[key]);
 }
 
 function sameSchema(left: FlatToolParamSchema, right: FlatToolParamSchema): boolean {
@@ -314,6 +316,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private readonly errorAnnouncements = new AnnouncementSinkController(this, {eager: ['assertive']});
   private visibleErrorSnapshot = new Map<string, string>();
   private suppressNextErrorAnnouncement = true;
+  // Active `<lr-number-input>` edits keyed by property name; `true` marks an unparseable draft
+  // (`validity.badInput`). Kept while editing so re-renders do not overwrite partial localized text.
+  private numberDrafts = new Map<string, boolean>();
+  private pendingNestedValueSync = false;
+  private reportValidityGeneration = 0;
 
   constructor() {
     super();
@@ -369,7 +376,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private get missingRequiredKeys(): string[] {
     const properties = this.schemaProperties;
     return this.requiredKeys.filter(
-      (key) => !Object.prototype.hasOwnProperty.call(properties, key) && Boolean(this._errors[key]),
+      (key) => !Object.hasOwn(properties, key) && Object.hasOwn(this._errors, key) && Boolean(this._errors[key]),
     );
   }
 
@@ -444,6 +451,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.reportValidityGeneration += 1;
     this.suppressNextErrorAnnouncement = true;
   }
 
@@ -525,7 +533,19 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   set value(next: ToolParamFormValue) {
     if (next === this._value || next === this.lastValueInput) return;
     this.lastValueInput = next;
+    this.clearNumberDrafts(true);
     this.applyValue(next);
+  }
+
+  private clearNumberDrafts(resetControls = false): void {
+    if (this.numberDrafts.size === 0) return;
+    this.numberDrafts.clear();
+    if (!resetControls || !this.renderRoot) return;
+    for (const control of this.renderRoot.querySelectorAll<LyraNumberInput>(tag('number-input'))) {
+      // Writing `.value` back clears any unparsed or partial localized `draftText` even when the
+      // canonical string value (`''`) matches the incoming bound value.
+      control.value = control.value;
+    }
   }
 
   /** Own writes (edits, reset, restore) leave the caller's last input untouched. */
@@ -627,6 +647,11 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         flags.customError = true;
         continue;
       }
+      if ((type === 'number' || type === 'integer') && this.numberDrafts.get(key) === true) {
+        addError(key, this.localize(type === 'integer' ? 'fieldMustBeInteger' : 'fieldMustBeNumber'));
+        flags.badInput = true;
+        continue;
+      }
       const present = Object.prototype.hasOwnProperty.call(effective, key) && effective[key] !== undefined;
       if (!present) {
         if (required.has(key)) {
@@ -713,9 +738,18 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * mirroring a native `<form>`'s `reportValidity()`.
    */
   reportValidity(): boolean {
+    const generation = ++this.reportValidityGeneration;
     const valid = this.structuredValidity.reportValidity();
     if (!valid && !this.firstInvalidField() && this.missingRequiredKeys.length > 0) {
       void this.updateComplete.then(() => {
+        if (
+          generation !== this.reportValidityGeneration
+          || !this.isConnected
+          || this.barredFromValidation
+          || this.missingRequiredKeys.length === 0
+        ) {
+          return;
+        }
         const error = this.firstMissingPropertyError();
         this.validityController.refreshAnchor();
         error?.focus();
@@ -757,21 +791,68 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.requestUpdate();
   }
 
+  private resetNestedControls(): void {
+    if (!this.renderRoot) return;
+    const controls = this.renderRoot.querySelectorAll<HTMLElement & { formResetCallback?: () => void }>(
+      `${tag('select')}, ${tag('number-input')}`,
+    );
+    for (const control of controls) {
+      if (typeof control.formResetCallback === 'function') control.formResetCallback();
+    }
+    if (controls.length > 0) this.pendingNestedValueSync = true;
+  }
+
+  private syncNestedControlValues(): void {
+    if (!this.renderRoot) return;
+    const props = this.schemaProperties;
+    const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]');
+    for (const fieldEl of fields) {
+      const key = fieldEl.dataset['key'];
+      if (key === undefined || !Object.hasOwn(props, key)) continue;
+      const prop = props[key]!;
+      const effective = Object.hasOwn(this._effectiveValue, key) ? this._effectiveValue[key] : undefined;
+      const select = fieldEl.querySelector<LyraSelect>(tag('select'));
+      if (select) {
+        if (prop.type === 'boolean') {
+          select.value = effective === true ? 'true' : effective === false ? 'false' : '';
+        } else if (prop.type === 'array') {
+          select.value = Array.isArray(effective) ? (effective as string[]) : [];
+        } else {
+          select.value = typeof effective === 'string' ? effective : null;
+        }
+      }
+      const numberInput = fieldEl.querySelector<LyraNumberInput>(tag('number-input'));
+      if (numberInput && !this.numberDrafts.has(key)) {
+        numberInput.value = typeof effective === 'number' && Number.isFinite(effective) ? String(effective) : '';
+      }
+    }
+  }
+
   private clearInteraction(): void {
+    this.reportValidityGeneration += 1;
     this.hasInteracted = false;
     this.touchedFields = new Set();
     this.showFormError = false;
     this.visibleErrorSnapshot = new Map();
     this.suppressNextErrorAnnouncement = true;
+    this.numberDrafts.clear();
+    this.resetNestedControls();
   }
 
   formResetCallback(): void {
     // Cleared before the `value` assignment below, whose setter is what republishes the custom
     // states — a reset form is pristine again, so `user-valid`/`user-invalid` must drop off it.
+    this.reportValidityGeneration += 1;
     this.hasInteracted = false;
+    this.numberDrafts.clear();
+    this.resetNestedControls();
     this.applyValue(this.defaultValueSnapshot);
     this.touchedFields = new Set();
     this.showFormError = false;
+    this.visibleErrorSnapshot = new Map();
+    this.pendingNestedValueSync = false;
+    this.syncNestedControlValues();
+    this.requestUpdate();
   }
   formStateRestoreCallback(
     state: string | File | FormData | null,
@@ -788,6 +869,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         // Invalid persisted state restores the safe empty object.
       }
     }
+    this.clearNumberDrafts(true);
     this.applyValue(restored);
   }
   formDisabledCallback(disabled: boolean): void {
@@ -879,7 +961,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   private syncFormState(): void {
     let effective: ToolParamFormValue = Object.freeze({});
-    let errors: Record<string, string> = {};
+    let errors: Record<string, string> = Object.create(null);
     let flags: ValidityStateFlags = {};
     let formError = '';
     let formValue: string | null = null;
@@ -924,6 +1006,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.pendingNestedValueSync) {
+      this.pendingNestedValueSync = false;
+      this.syncNestedControlValues();
+    }
     this.structuredValidity.publish();
     if (changed.has('value') || changed.has('schema') || changed.has('_errors') || changed.has('_formError')) {
       const nestedUpdates = Array.from(this.firstInvalidField()?.children ?? [])
@@ -931,7 +1017,9 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .map((element) => (element as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete)
         .filter((update): update is Promise<unknown> => update !== undefined);
       if (nestedUpdates.length > 0) {
-        void Promise.all(nestedUpdates).then(() => this.validityController.refreshAnchor());
+        void Promise.all(nestedUpdates).then(() => {
+          if (this.isConnected) this.validityController.refreshAnchor();
+        });
       }
     }
 
@@ -955,11 +1043,15 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   private visibleErrors(): Map<string, string> {
     const visible = new Map<string, string>();
     for (const key of Object.keys(this.schemaProperties)) {
-      const message = this.touchedFields.has(key) ? this._errors[key] : undefined;
-      if (message) visible.set(key, message);
+      const message = this.touchedFields.has(key) && Object.hasOwn(this._errors, key)
+        ? this._errors[key]
+        : undefined;
+      if (message) visible.set(`field:${key}`, message);
     }
     for (const key of this.missingRequiredKeys) {
-      if (this.touchedFields.has(key)) visible.set(key, this.localize('toolParamMissingProperty', undefined, { key }));
+      if (this.touchedFields.has(key)) {
+        visible.set(`missing:${key}`, this.localize('toolParamMissingProperty', undefined, { key }));
+      }
     }
     if (this.showFormError && this._formError) visible.set('form', this._formError);
     return visible;
@@ -994,9 +1086,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     // `input` is this field's real driver, so it's stopped here rather than left to bubble
     // out of <lr-tool-param-form> alongside this component's own separately-emitted `lr-input`.
     e.stopPropagation();
+    if (isLiveDisabled(this)) return;
     const raw = e.target as LyraNumberInput;
+    const badInput = raw.validity.badInput;
+    this.numberDrafts.set(key, badInput);
     const n = raw.valueAsNumber;
-    this.setFieldValue(key, Number.isFinite(n) ? n : undefined);
+    this.setFieldValue(key, !badInput && Number.isFinite(n) ? n : undefined);
   }
 
   private onSelectChange(key: string, e: Event): void {
@@ -1010,7 +1105,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (value === '') {
       if (isLiveDisabled(this)) return;
       this.hasInteracted = true;
-      if (this.schemaProperties[key]?.default !== undefined) {
+      if (Object.hasOwn(this.schemaProperties, key) && this.schemaProperties[key]?.default !== undefined) {
         this.applyValue({ ...this.value, [key]: undefined });
       } else {
         const next = { ...this.value };
@@ -1062,7 +1157,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .required=${required}
         aria-required=${required ? 'true' : 'false'}
         .multiple=${prop.type === 'array'}
-        .value=${prop.type === 'array' ? (Array.isArray(effective) ? effective : []) : (typeof effective === 'string' ? effective : '')}
+        .value=${prop.type === 'array' ? (Array.isArray(effective) ? effective : []) : (typeof effective === 'string' ? effective : null)}
         ?disabled=${this.effectiveDisabled}
         @input=${this.stopNestedControlEvent}
         @lr-input=${this.stopNestedControlEvent}
@@ -1117,13 +1212,14 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         .min=${prop.minimum !== undefined && Number.isFinite(prop.minimum) ? (prop.type === 'integer' ? Math.ceil(prop.minimum) : prop.minimum) : undefined}
         .max=${prop.maximum !== undefined && Number.isFinite(prop.maximum) ? (prop.type === 'integer' ? Math.floor(prop.maximum) : prop.maximum) : undefined}
         .step=${prop.type === 'integer' ? 1 : 'any'}
-        .value=${numValue}
+        .value=${live(this.numberDrafts.has(key) ? noChange : numValue)}
         ?disabled=${this.effectiveDisabled}
         .readonly=${prop.const !== undefined}
         @input=${(e: Event) => this.onNumberInput(key, e)}
         @lr-input=${this.stopNestedControlEvent}
         @change=${this.onValueCommit}
         @lr-change=${this.stopNestedControlEvent}
+        @lr-change-request=${this.stopNestedControlEvent}
       ></lr-number-input>`;
     }
     if (prop.type === 'boolean') {
@@ -1167,12 +1263,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const label = normalizeLabel(prop.title) ?? key;
     const fieldId = `${this.baseId}-f${index}`;
     const descId = prop.description ? `${fieldId}-desc` : '';
-    const fieldError = this._errors[key];
+    const fieldError = Object.hasOwn(this._errors, key) ? this._errors[key] : undefined;
     const errId = fieldError ? `${fieldId}-err` : '';
     const describedBy = [descId, this.touchedFields.has(key) ? errId : ''].filter(Boolean).join(' ');
     const hasError = this.touchedFields.has(key) && Boolean(fieldError);
     const errorMessage = hasError ? fieldError! : '';
-    const effective = this._effectiveValue[key];
+    const effective = Object.hasOwn(this._effectiveValue, key) ? this._effectiveValue[key] : undefined;
     const isBoolean = prop.type === 'boolean';
     const isComposedSelect = (prop.type === 'string' || prop.type === 'array') && Boolean(toolParamChoices(prop)?.length);
     // number/integer fields compose <lr-number-input>, which renders its own label/hint/error

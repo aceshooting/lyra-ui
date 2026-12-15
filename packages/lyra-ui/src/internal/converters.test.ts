@@ -3,6 +3,7 @@ import {
   autocorrectConverter,
   blankNumberConverter,
   declaredDefaultConverter,
+  falseDefaultSpellcheckConverter,
   lengthOrNumberConverter,
   literalSetConverter,
   optionalLiteralSetConverter,
@@ -122,6 +123,13 @@ it('parses spellcheck using the browser-compatible false vocabulary', () => {
   expect(trueDefaultSpellcheckConverter.toAttribute?.(false, undefined)).to.equal('false');
   expect(spellcheckFromAttributeConverter.fromAttribute?.('false', undefined)).to.equal(false);
   expect(spellcheckFromAttributeConverter.toAttribute).to.equal(undefined);
+  expect(falseDefaultSpellcheckConverter.fromAttribute?.(null, undefined)).to.equal(false);
+  expect(falseDefaultSpellcheckConverter.fromAttribute?.('false', undefined)).to.equal(false);
+  expect(falseDefaultSpellcheckConverter.fromAttribute?.('FALSE', undefined)).to.equal(false);
+  expect(falseDefaultSpellcheckConverter.fromAttribute?.('', undefined)).to.equal(true);
+  expect(falseDefaultSpellcheckConverter.fromAttribute?.('true', undefined)).to.equal(true);
+  expect(falseDefaultSpellcheckConverter.toAttribute?.(false, undefined)).to.equal(null);
+  expect(falseDefaultSpellcheckConverter.toAttribute?.(true, undefined)).to.equal('true');
 });
 
 it('serializes autocorrect through its enumerated on/off vocabulary', () => {

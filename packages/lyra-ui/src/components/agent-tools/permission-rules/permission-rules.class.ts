@@ -134,6 +134,14 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
   /** The decision select focused before an update, with its rule id and row position. */
   private focusedDecision?: { control: HTMLElement; ruleId: string; index: number };
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated && !this.isUpdatePending) {
+      const limited = this.renderRoot.querySelector('[part="limit"]') !== null;
+      this.announcements.transition('limit', limited ? 'limited' : 'complete', '', 'polite', true);
+    }
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.focusedDecision = undefined;

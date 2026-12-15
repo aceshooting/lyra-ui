@@ -13,6 +13,8 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { leaseTabIndex } from '../../../internal/roving-toolbar.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_branchNext, LYRA_DEFAULT_branchPickerLabel, LYRA_DEFAULT_branchPosition, LYRA_DEFAULT_branchPrevious } from '../../../internal/default-strings/conversation.generated.js';
@@ -96,6 +98,8 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
    *  announcements. */
   private isMounting = true;
   private lastNormalizedIndex?: number;
+  private mountedLiveRegion?: LyraLiveRegion;
+  private readonly deferredAnnouncement = new OwnedTimeout(this);
 
   constructor() {
     super();
@@ -112,7 +116,8 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     return {
       id: direction,
       get disabled() {
-        return host.disabled || !button() || button()!.disabled;
+        const btn = button();
+        return host.disabled || !btn || !isComposedFocusAvailable(btn);
       },
       focus(options) {
         button()?.focus(options);
@@ -160,6 +165,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
    *  own `focus()`-delegation-to-the-internal-control pattern, so this component composes cleanly
    *  as one stop inside a parent toolbar. */
   override focus(options?: FocusOptions): void {
+    if (this.disabled) return;
     if (this.deferFocusUntilRendered(options)) return;
     const target = this.normalizedIndex > 0 ? this.previousButtonEl : this.nextButtonEl;
     (target ?? this.previousButtonEl ?? this.nextButtonEl)?.focus(options);
@@ -172,6 +178,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
 
   /** Activates the currently enabled chevron, matching a click on the shadow control. */
   override click(): void {
+    if (this.disabled) return;
     const target = this.normalizedIndex > 0 ? this.previousButtonEl : this.nextButtonEl;
     (target ?? this.previousButtonEl ?? this.nextButtonEl)?.click();
   }
@@ -183,18 +190,32 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     const normalizedIndex = this.normalizedIndex;
     const previousNormalizedIndex = this.lastNormalizedIndex;
     this.lastNormalizedIndex = normalizedIndex;
+    const liveRegion = this.liveRegion ?? undefined;
+    const newlyMounted = liveRegion !== undefined && liveRegion !== this.mountedLiveRegion;
+    this.mountedLiveRegion = liveRegion;
+    if (!liveRegion) this.deferredAnnouncement.cancel();
     if (
       changed.has('index') &&
       !wasMounting &&
       previousNormalizedIndex !== undefined &&
-      normalizedIndex !== previousNormalizedIndex
+      normalizedIndex !== previousNormalizedIndex &&
+      liveRegion
     ) {
       // `force: true` bypasses the live region's default 500ms coalescing window -- a discrete
       // navigation like this one is a single, deliberate event, not a burst of streaming updates
       // to throttle, and a delayed/dropped announcement here would read as the control silently
       // failing. Same reasoning as `<lr-chat-message>`'s own forced status-change announcements.
       const formatter = getNumberFormat(this.effectiveLocale);
-      this.liveRegion?.announce(this.formatPosition(formatter), { force: true });
+      const message = this.formatPosition(formatter);
+      const defer = newlyMounted || this.deferredAnnouncement.pending;
+      this.deferredAnnouncement.cancel();
+      if (defer) {
+        this.deferredAnnouncement.schedule(0, () => {
+          if (this.liveRegion === liveRegion) liveRegion.announce(message, { force: true });
+        });
+      } else {
+        liveRegion.announce(message, { force: true });
+      }
     }
     if (changed.has('index') || changed.has('count') || changed.has('disabled')) {
       if (this.normalizedCount < 2) this.releaseToolbarActions();
@@ -217,12 +238,16 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
   override disconnectedCallback(): void {
     this.indexAtDisconnect = this.hasUpdated ? this.index : undefined;
     this.isMounting = true;
+    this.mountedLiveRegion = undefined;
+    this.deferredAnnouncement.cancel();
     this.releaseToolbarActions();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.mountedLiveRegion = undefined;
+    this.deferredAnnouncement.cancel();
     this.releaseToolbarActions();
   }
 

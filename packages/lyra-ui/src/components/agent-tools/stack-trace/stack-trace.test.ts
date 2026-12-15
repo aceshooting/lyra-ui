@@ -858,3 +858,44 @@ it('keeps the copy button at xs font size and wraps long frame function names', 
   expect(parseFloat(getComputedStyle(copy).fontSize)).to.be.lessThan(parseFloat(getComputedStyle(el).fontSize));
   expect(getComputedStyle(fn).overflowWrap).to.equal('anywhere');
 });
+
+it('highlights bare V8 frame locations on hover and keeps frame buttons and internal toggles at least 24px tall', async () => {
+  const bareTrace = [
+    'Error: bare frame',
+    '    at /app/src/index.js:3:1',
+    '    at named (/app/src/named.js:4:2)',
+    '    at first (node:internal/a.js:1:1)',
+    '    at second (node:internal/b.js:2:1)',
+  ].join('\n');
+  const el = await fixture<LyraStackTrace>(html`
+    <lr-stack-trace
+      style="--lr-transition-fast: 0s; --lr-stack-trace-interactive-color: rgb(1, 2, 3)"
+      .trace=${bareTrace}
+    ></lr-stack-trace>
+  `);
+  const frames = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part="frame"]')];
+  const bareFrame = frames[0]!;
+  const namedFrame = frames[1]!;
+  const bareLocation = bareFrame.querySelector<HTMLElement>('[part="frame-location"]')!;
+  const namedLocation = namedFrame.querySelector<HTMLElement>('[part="frame-location"]')!;
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="internal-toggle"]')!;
+
+  expect(bareFrame.getBoundingClientRect().height).to.be.at.least(24);
+  expect(toggle.getBoundingClientRect().height).to.be.at.least(24);
+  expect(getComputedStyle(toggle).textAlign).to.equal('start');
+  expect(parseFloat(getComputedStyle(bareLocation).marginInlineStart)).to.equal(0);
+  expect(parseFloat(getComputedStyle(namedLocation).marginInlineStart)).to.be.greaterThan(0);
+
+  const restColor = getComputedStyle(bareLocation).color;
+  expect(restColor).to.not.equal('rgb(1, 2, 3)');
+  try {
+    await hoverUntilMatched(bareFrame, 'bare frame receives hover');
+    await waitUntil(
+      () => getComputedStyle(bareLocation).color === 'rgb(1, 2, 3)',
+      'bare frame location adopts interactive color on hover',
+    );
+    expect(getComputedStyle(bareLocation).color).to.equal('rgb(1, 2, 3)');
+  } finally {
+    await resetMouse();
+  }
+});

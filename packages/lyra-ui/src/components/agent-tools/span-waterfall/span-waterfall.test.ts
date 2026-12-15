@@ -1,11 +1,13 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-span-waterfall.js';
-import type { LyraSpanWaterfall } from '../../lr-span-waterfall.js';
+import type { LyraSpanWaterfall, TraceTreeSource } from '../../lr-span-waterfall.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { MAX_RENDERED_LYRA_SPANS, type LyraSpan } from '../trace-tree/span.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import type { LyraHierarchyRow } from '../../../data-sources.js';
 
 const SPANS: LyraSpan[] = [
   { id: 'root', name: 'Plan trip', kind: 'agent', startMs: 0, endMs: 400, status: 'success' },
@@ -1189,4 +1191,140 @@ describe('lr-span-waterfall style-src CSP', () => {
     expect(ticks.length).to.be.greaterThan(0);
     expect(ticks.every((tick) => tick.style.getPropertyValue('inset-inline-start').endsWith('%'))).to.equal(true);
   });
+});
+
+it('keeps legacy bar click and focus handlers active after assigning undefined to treeSource', async () => {
+  const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${SPANS}></lr-span-waterfall>`);
+  await el.updateComplete;
+  el.treeSource = undefined;
+  await el.updateComplete;
+
+  const llmBar = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="llm"]')!;
+  const searchBar = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="search"]')!;
+  const selected = oneEvent(el, 'lr-span-select');
+  llmBar.click();
+  expect((await selected).detail).to.deep.equal({ spanId: 'llm' });
+  expect(llmBar.getAttribute('tabindex')).to.equal('0');
+
+  await focusByKeyboard(searchBar);
+  expect(searchBar.getAttribute('tabindex')).to.equal('0');
+  expect(llmBar.getAttribute('tabindex')).to.equal('-1');
+});
+
+it('sets aria-current and data-active declaratively on newly mounted provider rows', async () => {
+  const total = 40;
+  let projects = 0;
+  const makeRow = (index: number): LyraHierarchyRow<LyraSpan> => {
+    const key = `span${index}`;
+    return {
+      key,
+      value: { id: key, name: key, kind: 'tool', status: 'success', startMs: index * 2, endMs: index * 2 + 1 },
+      parentKey: null,
+      level: 1,
+      position: index + 1,
+      setSize: total,
+      childCount: 0,
+      expanded: false,
+      selected: false,
+    };
+  };
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project() {
+      projects += 1;
+      return {
+        state: String(projects),
+        total,
+        summary: { startMs: 0, endMs: 100 },
+        rows: {
+          count: total,
+          keyAt: (index: number) => `span${index}`,
+          indexOfKey: (key: string | number) => (/^span\d+$/.test(String(key)) ? Number(String(key).slice(4)) : -1),
+          itemAt: (index: number) => makeRow(index),
+        },
+      };
+    },
+  };
+  const el = await fixture<LyraSpanWaterfall>(
+    html`<lr-span-waterfall active-span-id="span30" .treeSource=${source}></lr-span-waterfall>`,
+  );
+  await waitUntil(
+    () => projects >= 2
+      && el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-busy') === 'false'
+      && Boolean(el.shadowRoot!.querySelector('[data-source-key="span0"]')),
+    'initial provider window mounts and initial reveal settles',
+  );
+  const firstRow = el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="span0"]')!;
+  expect(firstRow.getAttribute('aria-current')).to.equal('false');
+  expect(firstRow.hasAttribute('data-active')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[data-source-key="span30"]') === null).to.equal(true);
+
+  el.style.blockSize = '2400px';
+  el.shadowRoot!.querySelector<HTMLElement>('[role="tree"]')!.style.blockSize = '2400px';
+  await waitUntil(
+    () => Boolean(el.shadowRoot!.querySelector('[data-source-key="span30"]'))
+      && Boolean(el.shadowRoot!.querySelector('[data-source-key="span31"]')),
+    'newly mounted provider rows appear after growing the viewport',
+  );
+
+  const activeRow = el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="span30"]')!;
+  const inactiveRow = el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="span31"]')!;
+  expect(activeRow.getAttribute('aria-current')).to.equal('true');
+  expect(activeRow.hasAttribute('data-active')).to.equal(true);
+  expect(inactiveRow.getAttribute('aria-current')).to.equal('false');
+  expect(inactiveRow.hasAttribute('data-active')).to.equal(false);
+
+  el.activeSpanId = 'span31';
+  await el.updateComplete;
+  await waitUntil(
+    () => el.shadowRoot!.querySelector('[data-source-key="span31"]')?.getAttribute('aria-current') === 'true'
+      && el.shadowRoot!.querySelector('[role="tree"]')?.getAttribute('aria-busy') === 'false',
+    'updating activeSpanId refreshes declarative current state on mounted rows',
+  );
+  expect(el.shadowRoot!.querySelector('[data-source-key="span31"]')!.hasAttribute('data-active')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-source-key="span30"]')!.getAttribute('aria-current')).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[data-source-key="span30"]')!.hasAttribute('data-active')).to.equal(false);
+});
+
+it('filters axis ticks to the active view window and positions each tick at its true offset', async () => {
+  const parseLabelMs = (label: string): number => {
+    const normalized = label.replace(/,/g, '').trim();
+    if (normalized.endsWith('ms')) return Number(normalized.slice(0, -2));
+    if (normalized.endsWith('s')) return Number(normalized.slice(0, -1)) * 1000;
+    return Number.NaN;
+  };
+
+  for (const [endMs, expectedTicks] of [
+    [560, [0, 100, 200, 300, 400, 500]],
+    [1_330_000, [0, 200_000, 400_000, 600_000, 800_000, 1_000_000, 1_200_000]],
+  ] as const) {
+    const el = await fixture<LyraSpanWaterfall>(html`
+      <lr-span-waterfall
+        lang="en"
+        .spans=${[{ id: 'run', name: 'Run', kind: 'agent', startMs: 0, endMs, status: 'success' } satisfies LyraSpan]}
+      ></lr-span-waterfall>
+    `);
+    await el.updateComplete;
+    const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="tick"]')];
+    const values = ticks.map((tick) => parseLabelMs(tick.querySelector('[part="tick-label"]')!.textContent ?? ''));
+    expect(values, `ticks for [0, ${endMs}]`).to.deep.equal([...expectedTicks]);
+    ticks.forEach((tick, index) => {
+      const t = values[index]!;
+      expect(t).to.be.at.least(0);
+      expect(t).to.be.at.most(endMs);
+      const offset = tick.style.getPropertyValue('inset-inline-start');
+      expect(offset.endsWith('%'), offset).to.equal(true);
+      expect(Number.parseFloat(offset)).to.be.closeTo((t / endMs) * 100, 1e-4);
+    });
+  }
+});
+
+it('suppresses the native button outline on keyboard focus so only the ::before focus ring paints', async () => {
+  const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall .spans=${SPANS}></lr-span-waterfall>`);
+  await el.updateComplete;
+  const bar = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="search"]')!;
+  await focusByKeyboard(bar);
+  expect(bar.matches(':focus-visible')).to.equal(true);
+  expect(getComputedStyle(bar).outlineStyle).to.equal('none');
+  expect(getComputedStyle(bar, '::before').outlineStyle).to.equal('solid');
 });

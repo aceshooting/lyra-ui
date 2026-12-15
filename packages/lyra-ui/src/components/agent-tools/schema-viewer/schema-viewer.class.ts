@@ -1,5 +1,8 @@
 import { snapshotStructuredData, isSnapshotArrayIndex as isArrayIndex, type SnapshotStructure } from '../../../internal/structured-snapshot.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -68,6 +71,37 @@ const MAX_CONSTRAINT_VALUES = 50;
 const MAX_CONSTRAINT_VALUE_CHARACTERS = 1_000;
 const MAX_CONSTRAINT_OBJECT_NODES = 50;
 
+const requiredMembershipCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
+
+function requiredSetFor(requiredKeys: readonly unknown[]): ReadonlySet<string> {
+  let cached = requiredMembershipCache.get(requiredKeys);
+  if (!cached) {
+    const membership = new Set<string>();
+    for (const key of Object.keys(requiredKeys)) {
+      if (!isArrayIndex(key)) continue;
+      const entry = requiredKeys[Number(key)];
+      if (typeof entry === 'string') membership.add(entry);
+    }
+    cached = membership;
+    requiredMembershipCache.set(requiredKeys, cached);
+  }
+  return cached;
+}
+
+function formatConstraintList(items: readonly unknown[]): string {
+  const values: string[] = [];
+  let truncated = false;
+  for (const key of Object.keys(items)) {
+    if (!isArrayIndex(key)) continue;
+    if (values.length >= MAX_CONSTRAINT_VALUES) {
+      truncated = true;
+      break;
+    }
+    values.push(constraintValue(items[Number(key)]));
+  }
+  return `[${values.join(', ')}${truncated ? ', …' : ''}]`;
+}
+
 function constraintValue(value: unknown): string {
   const seen = new Set<object>();
   let remaining = MAX_CONSTRAINT_OBJECT_NODES;
@@ -88,20 +122,33 @@ function constraintValue(value: unknown): string {
     seen.add(candidate);
     let result: string;
     if (Array.isArray(candidate)) {
-      const values = candidate
-        .slice(0, MAX_CONSTRAINT_VALUES)
-        .map((item) => visit(item, depth + 1));
+      const values: string[] = [];
+      let truncated = false;
+      for (const key of Object.keys(candidate)) {
+        if (!isArrayIndex(key)) continue;
+        if (values.length >= MAX_CONSTRAINT_VALUES || remaining <= 0) {
+          truncated = true;
+          break;
+        }
+        values.push(visit(candidate[Number(key)], depth + 1));
+      }
       result = `[${values.join(', ')}${
-        candidate.length > values.length ? ', …' : ''
+        truncated ? (values.length > 0 ? ', …' : '…') : ''
       }]`;
     } else {
-      const entries = Object.entries(candidate).slice(0, MAX_CONSTRAINT_VALUES);
-      result = `{${entries
-        .map(
-          ([key, item]) => `${JSON.stringify(key)}: ${visit(item, depth + 1)}`
-        )
-        .join(', ')}${
-        Object.keys(candidate).length > entries.length ? ', …' : ''
+      const record = candidate as Record<string, unknown>;
+      const entries: string[] = [];
+      let truncated = false;
+      for (const key in record) {
+        if (!Object.hasOwn(record, key)) continue;
+        if (entries.length >= MAX_CONSTRAINT_VALUES || remaining <= 0) {
+          truncated = true;
+          break;
+        }
+        entries.push(`${JSON.stringify(key)}: ${visit(record[key], depth + 1)}`);
+      }
+      result = `{${entries.join(', ')}${
+        truncated ? (entries.length > 0 ? ', …' : '…') : ''
       }}`;
     }
     seen.delete(candidate);
@@ -254,6 +301,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   private previousNodeLimitText = '';
   private previousIssueLimitText = '';
   private suppressNextLimitAnnouncement = true;
+  private focusWasInside = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -267,6 +315,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.focusWasInside = false;
     this.suppressNextLimitAnnouncement = true;
   }
 
@@ -275,9 +324,21 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     this.announcements.adopted();
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.focusWasInside = captureComposedFocusRepair(this, this) !== null;
+  }
+
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
     this.syncFocusStop();
+    if (this.focusWasInside) {
+      restoreComposedFocus(
+        this,
+        true,
+        this.renderRoot.querySelector<HTMLElement>('[part~="node-trigger"][tabindex="0"]')
+      );
+    }
     const nodeText =
       this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ??
       '';
@@ -437,28 +498,14 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       schema[key] == null ? [] : [`${key}: ${constraintValue(schema[key])}`]
     );
     if (Array.isArray(schema.enum)) {
-      const values = schema.enum
-        .slice(0, MAX_CONSTRAINT_VALUES)
-        .map(constraintValue);
-      rows.push(
-        `enum: [${values.join(', ')}${
-          schema.enum.length > values.length ? ', …' : ''
-        }]`
-      );
+      rows.push(`enum: ${formatConstraintList(schema.enum)}`);
     }
     if (Object.prototype.hasOwnProperty.call(schema, 'const'))
       rows.push(`const: ${constraintValue(schema.const)}`);
     if (Object.prototype.hasOwnProperty.call(schema, 'default'))
       rows.push(`default: ${constraintValue(schema.default)}`);
     if (Array.isArray(schema.examples)) {
-      const examples = schema.examples
-        .slice(0, MAX_CONSTRAINT_VALUES)
-        .map(constraintValue);
-      rows.push(
-        `examples: [${examples.join(', ')}${
-          schema.examples.length > examples.length ? ', …' : ''
-        }]`
-      );
+      rows.push(`examples: ${formatConstraintList(schema.examples)}`);
     }
     if (typeof schema.$ref === 'string' && schema.$ref)
       rows.push(
@@ -510,7 +557,6 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     let pendingReservedChild = budget.reservedPaths.has(path) && path !== this.selectedPath;
     let unreservedChildren = 0;
     const requiredKeys = Array.isArray(schema.required) ? schema.required : undefined;
-    let requiredLookups = 0;
     let requiredMembership: ReadonlySet<string> | undefined;
     const addChild = (child: {
       name: string;
@@ -526,12 +572,9 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       } else {
         unreservedChildren += 1;
       }
-      // Resolve membership only for admitted properties; a lone child needs no full index.
+      // Resolve membership only for admitted properties; index each frozen required array lazily once.
       if (requiredKey !== undefined && requiredKeys) {
-        requiredLookups += 1;
-        child.required = requiredLookups === 1
-          ? requiredKeys.includes(requiredKey)
-          : (requiredMembership ??= new Set(requiredKeys)).has(requiredKey);
+        child.required = (requiredMembership ??= requiredSetFor(requiredKeys)).has(requiredKey);
       }
       children.push(child);
       return true;
@@ -659,7 +702,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   override render(): TemplateResult {
     const label = overallSemanticLabel(
       this,
-      this.label || this.localize('schemaViewerLabel')
+      normalizeLabel(this.label) ?? this.localize('schemaViewerLabel')
     );
     if (!this.schema || typeof this.schema !== 'object') {
       return html`<section part="base" aria-label=${label ?? nothing}>
@@ -675,14 +718,15 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
       truncated: false,
       reservedPaths,
     };
+    const issueList = Array.isArray(this.issues) ? this.issues : [];
     const issuesByPath = new Map<string, SchemaValidationIssue[]>();
     const visibleIssueCount = Math.min(
-      this.issues.length,
+      issueList.length,
       MAX_RENDERED_SCHEMA_ISSUES
     );
     for (let index = 0; index < visibleIssueCount; index++) {
-      const issue = this.issues[index];
-      if (!issue) continue;
+      const issue = issueList[index];
+      if (!issue || typeof issue !== 'object') continue;
       const pathIssues = issuesByPath.get(issue.path) ?? [];
       pathIssues.push(issue);
       issuesByPath.set(issue.path, pathIssues);
@@ -705,7 +749,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
                 count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_NODES),
               })}</p>`
           : nothing}
-        ${this.issues.length > MAX_RENDERED_SCHEMA_ISSUES
+        ${issueList.length > MAX_RENDERED_SCHEMA_ISSUES
           ? html`<p part="issue-limit" role="note">${this.localize('schemaViewerIssueLimit', undefined, {
                 count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_SCHEMA_ISSUES),
               })}</p>`

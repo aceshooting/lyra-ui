@@ -1,8 +1,10 @@
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-task-list.js';
 import type { LyraTaskList, TaskItem } from '../../lr-task-list.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { contrastRatio, effectiveBackground, resolvedColorToken } from '../../../../test/color-contrast.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -506,15 +508,16 @@ it('renders an incomplete step with its own glyph, localized text and neutral co
 });
 
 describe('status-change announcements', () => {
-  async function getLiveRegionText(el: LyraTaskList): Promise<string> {
+  async function getLiveRegionText(el: LyraTaskList, mode: 'polite' | 'assertive' = 'polite'): Promise<string> {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    return el.shadowRoot!.querySelector('lr-live-region')!.shadowRoot!.querySelector('[part="region"]')!
+    return el.shadowRoot!.querySelector(`lr-live-region[mode="${mode}"]`)!.shadowRoot!.querySelector('[part="region"]')!
       .textContent!;
   }
 
   it('never announces on first sight (mount)', async () => {
     const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
-    expect(await getLiveRegionText(el)).to.equal('');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('');
+    expect(await getLiveRegionText(el, 'assertive')).to.equal('');
   });
 
   it('treats reconnect data as a new baseline and does not expose detached status history', async () => {
@@ -531,11 +534,12 @@ describe('status-change announcements', () => {
     document.body.append(el);
     try {
       await el.updateComplete;
-      expect(await getLiveRegionText(el)).to.equal('');
+      expect(await getLiveRegionText(el, 'polite')).to.equal('');
+      expect(await getLiveRegionText(el, 'assertive')).to.equal('');
 
       el.items = [{ id: 'step', label: 'Fetch data', status: 'error' }];
       await el.updateComplete;
-      expect(await getLiveRegionText(el)).to.equal('Step failed: Fetch data');
+      expect(await getLiveRegionText(el, 'assertive')).to.equal('Step failed: Fetch data');
     } finally {
       el.remove();
     }
@@ -545,23 +549,23 @@ describe('status-change announcements', () => {
     const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
     el.items = items.map((it) => (it.id === 'step-3' ? { ...it, status: 'running' } : it));
     await el.updateComplete;
-    expect(await getLiveRegionText(el)).to.equal('Step started: Write summary');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Step started: Write summary');
   });
 
   it('announces a step completing (running -> success)', async () => {
     const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
     el.items = items.map((it) => (it.id === 'step-2' ? { ...it, status: 'success' } : it));
     await el.updateComplete;
-    expect(await getLiveRegionText(el)).to.equal('Step completed: Search the web');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Step completed: Search the web');
   });
 
   it('announces a step stopped mid-run (running -> incomplete) politely, as Incomplete', async () => {
     const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
     el.items = items.map((it) => (it.id === 'step-2' ? { ...it, status: 'incomplete' } : it));
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
+    const region = el.shadowRoot!.querySelector<HTMLElementTagNameMap['lr-live-region']>('lr-live-region[mode="polite"]')!;
     expect(region.mode).to.equal('polite');
-    expect(await getLiveRegionText(el)).to.equal('Search the web: Incomplete');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Search the web: Incomplete');
     el.items = items;
     el.strings = {
       statusIncomplete: 'Inachevé',
@@ -570,16 +574,31 @@ describe('status-change announcements', () => {
     await el.updateComplete;
     el.items = items.map((it) => (it.id === 'step-2' ? { ...it, status: 'incomplete' } : it));
     await el.updateComplete;
-    expect(await getLiveRegionText(el)).to.equal('Inachevé : Search the web');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Inachevé : Search the web');
   });
 
   it('announces a step failing (running -> error), assertively', async () => {
     const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
     el.items = items.map((it) => (it.id === 'step-2' ? { ...it, status: 'error' } : it));
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
+    const region = el.shadowRoot!.querySelector<HTMLElementTagNameMap['lr-live-region']>('lr-live-region[mode="assertive"]')!;
     expect(region.mode).to.equal('assertive');
-    expect(await getLiveRegionText(el)).to.equal('Step failed: Search the web');
+    expect(await getLiveRegionText(el, 'assertive')).to.equal('Step failed: Search the web');
+  });
+
+  it('retains both assertive and polite announcements when two steps transition in one batch', async () => {
+    const el = (await fixture(html`<lr-task-list .items=${items}></lr-task-list>`)) as LyraTaskList;
+    el.items = items.map((it) => {
+      if (it.id === 'step-2') return { ...it, status: 'error' };
+      if (it.id === 'step-3') return { ...it, status: 'running' };
+      return it;
+    });
+    await el.updateComplete;
+
+    expect(await getLiveRegionText(el, 'assertive')).to.equal('Step failed: Search the web');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Step started: Write summary');
+    expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`)?.textContent ?? '').to.include('Step failed: Search the web');
+    expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent ?? '').to.include('Step started: Write summary');
   });
 
   it('announces one-level-deep child status changes too', async () => {
@@ -591,7 +610,7 @@ describe('status-change announcements', () => {
       { id: 'parent', label: 'Parent', status: 'running', children: [{ id: 'child', label: 'Child', status: 'success' }] },
     ];
     await el.updateComplete;
-    expect(await getLiveRegionText(el)).to.equal('Step completed: Child');
+    expect(await getLiveRegionText(el, 'polite')).to.equal('Step completed: Child');
   });
 });
 
@@ -1083,15 +1102,17 @@ it('re-seeds legacy status tracking silently when treeSource is cleared', async 
       .treeSource=${source}
     ></lr-task-list>
   `);
-  const region = el.shadowRoot!.querySelector('lr-live-region') as HTMLElement & {
+  const regions = [...el.shadowRoot!.querySelectorAll('lr-live-region')] as Array<HTMLElement & {
     announce(text: string, options?: unknown): void;
-  };
+  }>;
   const announced: string[] = [];
-  const originalAnnounce = region.announce.bind(region);
-  region.announce = (message: string, options?: unknown) => {
-    announced.push(message);
-    originalAnnounce(message, options);
-  };
+  const originals = regions.map((region) => region.announce.bind(region));
+  regions.forEach((region, index) => {
+    region.announce = (message: string, options?: unknown) => {
+      announced.push(message);
+      originals[index]!(message, options);
+    };
+  });
   try {
     el.treeSource = undefined;
     await el.updateComplete;
@@ -1102,6 +1123,25 @@ it('re-seeds legacy status tracking silently when treeSource is cleared', async 
     expect(announced.length).to.equal(1);
     expect(announced[0]).to.include('Build');
   } finally {
-    region.announce = originalAnnounce;
+    regions.forEach((region, index) => {
+      region.announce = originals[index]!;
+    });
+  }
+});
+
+it('transitions the interactive header and focusable items and disables transitions under reduced motion', async () => {
+  const el = await fixture<LyraTaskList>(html`<lr-task-list reorderable .items=${items}></lr-task-list>`);
+  const header = el.shadowRoot!.querySelector<HTMLButtonElement>('button[part="header"]')!;
+  const item = el.shadowRoot!.querySelector<HTMLElement>('[part="item"][tabindex]')!;
+
+  expect(getComputedStyle(header).transitionProperty).to.include('background-color');
+  expect(getComputedStyle(item).transitionProperty).to.include('background-color');
+
+  try {
+    await setReducedMotion('reduce');
+    expect(getComputedStyle(header).transitionProperty).to.equal('none');
+    expect(getComputedStyle(item).transitionProperty).to.equal('none');
+  } finally {
+    await setReducedMotion('no-preference');
   }
 });

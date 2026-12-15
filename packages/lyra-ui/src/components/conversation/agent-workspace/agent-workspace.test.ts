@@ -1329,9 +1329,63 @@ it("gives an overflowing text-only details pane a tab stop and keeps its landmar
 });
 
 it('keeps the declared default for a blank numeric attribute instead of coercing it to 0', async () => {
-  const el = await fixture(html`<lr-agent-workspace unread-start-index=""></lr-agent-workspace>`);
+  const el = await fixture(
+    html`<lr-agent-workspace
+      unread-start-index=""
+      composer-min-rows=""
+      composer-max-rows=""
+      context-total=""
+    ></lr-agent-workspace>`,
+  );
   const props = el as unknown as Record<string, unknown>;
-  expect(['unreadStartIndex'].map((key) => props[key])).to.deep.equal([null]);
+  expect(
+    ['unreadStartIndex', 'composerMinRows', 'composerMaxRows', 'contextTotal'].map((key) => props[key]),
+  ).to.deep.equal([null, 1, 8, 0]);
+});
+
+it('omits unread boundaries when messages are empty even with unread-start-index set', async () => {
+  for (const unreadAttr of ['0', '5']) {
+    const el = await fixture<LyraAgentWorkspace>(
+      html`<lr-agent-workspace unread-start-index=${unreadAttr} follow="false"></lr-agent-workspace>`,
+    );
+    await el.updateComplete;
+    const viewport = el.shadowRoot!.querySelector('lr-chat-viewport') as HTMLElement & {
+      unreadStartIndex: number | null;
+      updateComplete: Promise<unknown>;
+    };
+    await viewport.updateComplete;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    expect(viewport.unreadStartIndex).to.equal(null);
+    expect(viewport.shadowRoot!.querySelector('[part="unread-divider"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[data-lr-chat-viewport-unread-boundary]') === null).to.equal(true);
+  }
+});
+
+it('forwards composer-autocorrect attribute presence and removal onto the built-in textarea', async () => {
+  const explicitOn = await fixture<LyraAgentWorkspace>(
+    html`<lr-agent-workspace composer-autocorrect="on"></lr-agent-workspace>`,
+  );
+  const onComposer = explicitOn.shadowRoot!.querySelector<LyraChatComposer>('lr-chat-composer')!;
+  await onComposer.updateComplete;
+  expect(onComposer.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!.getAttribute('autocorrect')).to.equal('on');
+
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace></lr-agent-workspace>`);
+  const composer = el.shadowRoot!.querySelector<LyraChatComposer>('lr-chat-composer')!;
+  await composer.updateComplete;
+  const textarea = composer.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
+  expect(textarea.hasAttribute('autocorrect')).to.equal(false);
+
+  el.setAttribute('composer-autocorrect', '');
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect(textarea.getAttribute('autocorrect')).to.equal('on');
+
+  el.removeAttribute('composer-autocorrect');
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect(textarea.hasAttribute('autocorrect')).to.equal(false);
 });
 
 describe("lr-agent-workspace header region", () => {
