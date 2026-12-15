@@ -1,7 +1,11 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
-import type { LyraBarList, LyraBarListItem } from './bar-list.class.js';
+import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { BarListHints } from './bar-list-hints.js';
+import type { LyraBarList, LyraBarListItem, LyraBarListSort } from './bar-list.class.js';
 import '../../lr-bar-list.js';
 
 const PAGES: LyraBarListItem[] = [
@@ -195,4 +199,168 @@ it('keeps one settled updateComplete promise while idle in tooltip mode', async 
   const el = await fixture<LyraBarList>(html`<lr-bar-list hint-mode="tooltip" .items=${[{ label: 'Alpha', value: 1, hint: 'Note' }]}></lr-bar-list>`);
   await el.updateComplete;
   expect(el.updateComplete === el.updateComplete).to.equal(true);
+});
+
+it('normalizes reflected sort and restores sort, hintMode, and selected defaults on attribute removal', async () => {
+  const items: LyraBarListItem[] = [
+    { key: 'a', label: 'Alpha', value: 10, hint: 'Note' },
+    { key: 'b', label: 'Beta', value: 20 },
+  ];
+  const el = await fixture<LyraBarList>(html`
+    <lr-bar-list selectable sort="bogus" hint-mode="tooltip" selected="a" .items=${items}></lr-bar-list>
+  `);
+  expect(el.sort).to.equal('descending');
+  expect(el.getAttribute('sort')).to.equal('descending');
+  expect(parts(el, 'label').map(text)).to.deep.equal(['Beta', 'Alpha']);
+  expect(el.hintMode).to.equal('tooltip');
+  expect(el.selected).to.equal('a');
+
+  el.setAttribute('sort', 'ascending');
+  await el.updateComplete;
+  expect(el.sort).to.equal('ascending');
+  expect(parts(el, 'label').map(text)).to.deep.equal(['Alpha', 'Beta']);
+
+  el.sort = 'invalid' as LyraBarListSort;
+  await el.updateComplete;
+  expect(el.sort).to.equal('descending');
+  expect(el.getAttribute('sort')).to.equal('descending');
+
+  el.setAttribute('sort', 'none');
+  await el.updateComplete;
+  el.removeAttribute('sort');
+  await el.updateComplete;
+  expect(el.sort).to.equal('descending');
+  expect(parts(el, 'label').map(text)).to.deep.equal(['Beta', 'Alpha']);
+
+  el.setAttribute('hint-mode', 'bogus');
+  await el.updateComplete;
+  expect(el.hintMode).to.equal('disclosure');
+  expect(part(el, 'hint-trigger') !== null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[role="tooltip"]') === null).to.equal(true);
+
+  el.setAttribute('hint-mode', 'tooltip');
+  await el.updateComplete;
+  expect(el.hintMode).to.equal('tooltip');
+  el.removeAttribute('hint-mode');
+  await el.updateComplete;
+  expect(el.hintMode).to.equal('disclosure');
+  expect(part(el, 'hint-trigger') !== null).to.equal(true);
+
+  el.removeAttribute('selected');
+  await el.updateComplete;
+  expect(el.selected).to.equal('');
+  expect(parts(el, 'toggle').every((button) => button.getAttribute('aria-pressed') === 'false')).to.equal(true);
+});
+
+it('keeps tooltip hints scoped inside a closed shadow root without mutating the outer host', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div></div>`);
+  const closed = host.attachShadow({ mode: 'closed' });
+  const el = document.createElement('lr-bar-list') as LyraBarList;
+  el.setAttribute('hint-mode', 'tooltip');
+  el.items = [
+    { key: 'a', label: 'Alpha', value: 10, hint: 'Closed slotted hint' },
+    { label: 'Beta', value: 5, hint: 'Closed plain hint' },
+  ];
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.slot = 'label-a';
+  button.textContent = 'Alpha control';
+  el.append(button);
+  closed.append(el);
+  await el.updateComplete;
+
+  const tooltips = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="tooltip"]')];
+  await focusByKeyboard(button);
+  await waitUntil(() => !tooltips[0]!.hidden, 'slotted control tooltip did not open inside closed shadow root');
+  expect(host.hasAttribute('aria-describedby')).to.equal(false);
+  const described = (button.ariaDescribedByElements ?? []).map((node) => node.textContent).join(' ');
+  const describedById = button.getAttribute('aria-describedby');
+  const resolvedText = described || (describedById ? closed.getElementById(describedById)?.textContent ?? '' : '');
+  expect(resolvedText).to.include('Closed slotted hint');
+
+  const staticLabel = document.createElement('em');
+  staticLabel.slot = 'label-a';
+  staticLabel.textContent = 'Alpha static';
+  button.replaceWith(staticLabel);
+  await waitUntil(() => tooltips[0]!.hidden, 'removing slotted control inside closed root did not hide tooltip');
+  await waitUntil(() => el.querySelectorAll(':scope > span[hidden]').length === 0, 'description proxy was not removed');
+
+  const plainLabel = parts(el, 'label')[1]!;
+  await focusByKeyboard(plainLabel);
+  await waitUntil(() => !tooltips[1]!.hidden, 'plain label tooltip did not open inside closed shadow root');
+  expect(host.hasAttribute('aria-describedby')).to.equal(false);
+});
+
+it('does not open tooltip hints on pointer-focused inputs during initial sync or describe targets outside the anchor', async () => {
+  const scope = await fixture<HTMLDivElement>(html`<div>
+    <button type="button" id="outside">Outside</button>
+    <lr-bar-list hint-mode="tooltip" .items=${[{ key: 'a', label: 'Alpha', value: 10, hint: 'Pointer note' }]}>
+      <input slot="label-a" aria-label="Filter">
+    </lr-bar-list>
+  </div>`);
+  const outside = scope.querySelector<HTMLButtonElement>('#outside')!;
+  const el = scope.querySelector<LyraBarList>('lr-bar-list')!;
+  await el.updateComplete;
+  const input = el.querySelector<HTMLInputElement>('input')!;
+  const anchor = el.shadowRoot!.querySelector<HTMLElement>('.hint-anchor')!;
+  const tooltip = el.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
+
+  const fresh = new BarListHints(el);
+  try {
+    fresh.focus(anchor, outside, false);
+    expect(outside.hasAttribute('aria-describedby')).to.equal(false);
+    expect((outside.ariaDescribedByElements ?? []).length).to.equal(0);
+
+    await focusAfterPointer(input);
+    expect(input.matches(':focus-visible')).to.equal(true);
+    fresh.sync(el.shadowRoot!, true);
+    expect(tooltip.hidden).to.equal(true);
+
+    await focusByKeyboard(input);
+    await waitUntil(() => !tooltip.hidden, 'keyboard focus did not open tooltip');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => tooltip.hidden, 'Escape did not hide tooltip');
+    fresh.sync(el.shadowRoot!, true);
+    expect(tooltip.hidden).to.equal(false);
+  } finally {
+    fresh.disconnect();
+    await resetMouse();
+  }
+});
+
+it('shows hover and active feedback on hint-trigger under forced colors without clobbering focus-visible', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraBarList>(html`
+      <lr-bar-list style="--lr-transition-interactive: none"
+        .items=${[{ label: 'Alpha', value: 10, hint: 'Details text' }]}></lr-bar-list>
+    `);
+    const trigger = part(el, 'hint-trigger')!;
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('none');
+
+    await hoverUntilMatched(trigger, 'hint-trigger did not receive hover');
+    const hoveredWidth = Number.parseFloat(getComputedStyle(trigger).outlineWidth);
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('solid');
+    expect(hoveredWidth).to.be.greaterThan(0);
+
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => trigger.matches(':active'), 'hint-trigger did not enter active state');
+    const activeWidth = Number.parseFloat(getComputedStyle(trigger).outlineWidth);
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('solid');
+    expect(activeWidth).to.be.greaterThan(hoveredWidth);
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+
+    await focusByKeyboard(trigger);
+    const focusWidth = Number.parseFloat(getComputedStyle(trigger).outlineWidth);
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('solid');
+    expect(focusWidth).to.be.greaterThan(hoveredWidth);
+    await hoverUntilMatched(trigger, 'focused hint-trigger did not receive hover');
+    expect(getComputedStyle(trigger).outlineStyle).to.equal('solid');
+    expect(Number.parseFloat(getComputedStyle(trigger).outlineWidth)).to.equal(focusWidth);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

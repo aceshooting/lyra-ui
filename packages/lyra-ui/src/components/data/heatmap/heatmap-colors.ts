@@ -14,7 +14,7 @@ const RGB_RE =
  * `Number.parseInt(..., 16)` returning `NaN`).
  */
 export function hexToRgb(hex: string): [number, number, number, number] | null {
-  const clean = hex.trim().replace('#', '');
+  const clean = hex.trim().replace(/^#/, '');
   if (!HEX_RE.test(clean)) return null;
   const hasAlpha = clean.length === 4 || clean.length === 8;
   const full =
@@ -80,7 +80,9 @@ export function resolveRgb(
   ownerDocument?: Document
 ): [number, number, number, number] {
   const fallback = hexToRgb(fallbackHex) ?? [0, 0, 0, 1];
-  const direct = hexToRgb(color);
+  // CSS hex colours always carry the hash: a bare hex-like word ('facade', 'dead') is not a
+  // colour, so only a hash-prefixed value takes the direct parse.
+  const direct = color.trim().startsWith('#') ? hexToRgb(color) : null;
   if (direct) return direct;
 
   const ctx = getScratchCtx(ownerDocument);

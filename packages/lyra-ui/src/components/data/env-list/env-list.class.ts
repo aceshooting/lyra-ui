@@ -5,7 +5,7 @@ import {
   getOwnDataDescriptor,
   readOwnArrayLength,
 } from '../../../internal/data-descriptors.js';
-import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
+import { SnapshotProperty, type SnapshotPropertyHost } from '../../../internal/collection-source-tracker.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -19,7 +19,7 @@ import { bdi } from '../../../internal/bidi.js';
 import { KeyedCopyFeedback, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import {
-  writeClipboardText,
+  writeAcceptedClipboardText,
   type LyraClipboardWriteFailure,
   type LyraClipboardWriteSuccess,
 } from '../../../internal/clipboard.js';
@@ -37,7 +37,63 @@ const MAX_RENDERED_ENV_ENTRIES = 500;
 export interface EnvEntry {
   readonly name: string;
   readonly value: string;
+  /** Whether the value is masked; defaults to `true`. Only an explicit boolean is honored: a
+   *  missing or non-boolean value (`null`, `0`, `''`, `NaN`) keeps the entry masked. */
   readonly secret?: boolean;
+}
+
+interface EnvEntriesSnapshot {
+  readonly entries: readonly EnvEntry[];
+  readonly omitted: number;
+}
+
+const EMPTY_ENV_SNAPSHOT: EnvEntriesSnapshot = Object.freeze({
+  entries: Object.freeze([]),
+  omitted: 0,
+});
+
+function snapshotEntries(value: unknown): EnvEntriesSnapshot {
+  if (!isRuntimeArray(value)) return EMPTY_ENV_SNAPSHOT;
+  const next: EnvEntry[] = [];
+  const seen = new Set<string>();
+  // Read once and bounded: a hostile array (a throwing length trap, a huge sparse length) is
+  // empty or scanned only up to the ceiling, never copied whole.
+  const length = readOwnArrayLength(value) ?? 0;
+  const limit = Math.min(length, MAX_ENV_ENTRIES);
+  for (let index = 0; index < limit; index += 1) {
+    const entryDescriptor = getOwnDataDescriptor(value, String(index));
+    if (entryDescriptor === MISSING_OWN_DATA_DESCRIPTOR || entryDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const candidate = entryDescriptor.value;
+    if (!isSafeNonArrayObject(candidate)) continue;
+    const nameDescriptor = getOwnDataDescriptor(candidate, 'name');
+    const valueDescriptor = getOwnDataDescriptor(candidate, 'value');
+    const secretDescriptor = getOwnDataDescriptor(candidate, 'secret');
+    if (
+      nameDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      nameDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      valueDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      valueDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      secretDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+    ) {
+      continue;
+    }
+    const name = nameDescriptor.value;
+    const entryValue = valueDescriptor.value;
+    if (typeof name !== 'string' || typeof entryValue !== 'string') continue;
+    if (name.trim().length === 0 || seen.has(name)) continue;
+    next.push(Object.freeze({
+      name,
+      value: entryValue,
+      ...(secretDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && typeof secretDescriptor.value === 'boolean'
+        ? { secret: secretDescriptor.value }
+        : {}),
+    }));
+    seen.add(name);
+  }
+  return Object.freeze({
+    entries: Object.freeze(next),
+    omitted: Math.max(0, length - MAX_ENV_ENTRIES),
+  });
 }
 
 export interface LyraEnvListEventMap {
@@ -102,65 +158,29 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  private readonly entriesSnapshot = new SnapshotProperty<readonly EnvEntry[]>([], value => this.snapshotEntries(value));
-  private omittedEntryCount = 0;
+  private readonly entriesSnapshot = new SnapshotProperty<EnvEntriesSnapshot>(EMPTY_ENV_SNAPSHOT, snapshotEntries);
+  private readonly entriesHost: SnapshotPropertyHost = {
+    requestUpdate: (name, oldValue) => {
+      this.requestUpdate(name, (oldValue as EnvEntriesSnapshot | undefined)?.entries);
+    },
+  };
 
   /** Clone-owned readonly name/value entries, in order, bounded to the first 10,000 source entries;
    * the first 500 render as rows and a localized `limit` note counts the rest. Malformed records, blank names, and later duplicate names are skipped; the
    * first valid occurrence owns render, reveal, copy, and event identity. Reassign to update. */
   @property({ attribute: false })
-  get entries(): readonly EnvEntry[] { return this.entriesSnapshot.read(); }
+  get entries(): readonly EnvEntry[] { return this.entriesSnapshot.read().entries; }
   set entries(value: readonly EnvEntry[]) {
-    this.entriesSnapshot.assign(this, 'entries', value);
-  }
-
-  private snapshotEntries(value: unknown): readonly EnvEntry[] {
-    const next: EnvEntry[] = [];
-    const seen = new Set<string>();
-    this.omittedEntryCount = 0;
-    // Read once and bounded: a hostile array (a throwing length trap, a huge sparse length) is
-    // empty or scanned only up to the ceiling, never copied whole.
-    const length = isRuntimeArray(value) ? (readOwnArrayLength(value) ?? 0) : 0;
-    const limit = Math.min(length, MAX_ENV_ENTRIES);
-    for (let index = 0; index < limit; index += 1) {
-      const entryDescriptor = getOwnDataDescriptor(value as object, String(index));
-      if (entryDescriptor === MISSING_OWN_DATA_DESCRIPTOR || entryDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      const candidate = entryDescriptor.value;
-      if (!isSafeNonArrayObject(candidate)) continue;
-      const nameDescriptor = getOwnDataDescriptor(candidate, 'name');
-      const valueDescriptor = getOwnDataDescriptor(candidate, 'value');
-      const secretDescriptor = getOwnDataDescriptor(candidate, 'secret');
-      if (
-        nameDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        nameDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        valueDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        valueDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-        secretDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-      ) {
-        continue;
-      }
-      const name = nameDescriptor.value;
-      const entryValue = valueDescriptor.value;
-      if (typeof name !== 'string' || typeof entryValue !== 'string') continue;
-      if (name.trim().length === 0 || seen.has(name)) continue;
-      next.push(Object.freeze({
-        name,
-        value: entryValue,
-        ...(secretDescriptor === MISSING_OWN_DATA_DESCRIPTOR || secretDescriptor.value === undefined
-          ? {}
-          : { secret: Boolean(secretDescriptor.value) }),
-      }));
-      seen.add(name);
-    }
-    this.omittedEntryCount = Math.max(0, length - MAX_ENV_ENTRIES);
-    return Object.freeze(next);
+    const current = this.entriesSnapshot.read();
+    this.entriesSnapshot.assign(this.entriesHost, 'entries', Object.is(value, current.entries) ? current : value);
   }
 
   /** Omits every secret entry's reveal/hide toggle, so secrets stay masked. Turning it on also
    *  re-masks any entry that was revealed. */
   @property({ type: Boolean, reflect: true, attribute: 'without-reveal' }) withoutReveal = false;
 
-  /** Omits every entry's copy-to-clipboard button. */
+  /** Omits every entry's copy-to-clipboard button. Turning it on also clears copy feedback and
+   *  abandons a copy whose clipboard write has not started. */
   @property({ type: Boolean, reflect: true, attribute: 'without-copy-button' })
   withoutCopyButton = false;
 
@@ -189,6 +209,10 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
     super.willUpdate(changed);
     if (changed.has('withoutReveal') && this.withoutReveal && this.revealed.size > 0) {
       this.dropReveals(new Map());
+    }
+    if (changed.has('withoutCopyButton') && this.withoutCopyButton) {
+      this.copyGeneration += 1;
+      this.copyFeedback.clear();
     }
     if (changed.has('entries')) {
       // Carry a row's reveal state forward only when that row's position still holds
@@ -240,6 +264,9 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   }
 
   private toggleReveal(envName: string): void {
+    if (!this.isConnected || this.withoutReveal) return;
+    const entry = this.entries.find((candidate) => candidate.name === envName);
+    if (!entry || !(entry.secret ?? true)) return;
     const isRevealed = !(this.revealed.get(envName) ?? false);
     const next = new Map(this.revealed);
     next.set(envName, isRevealed);
@@ -249,15 +276,21 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
 
   private async copy(entry: EnvEntry): Promise<void> {
     const text = entry.value;
-    const owner = this.isConnected ? this.ownerDocument.defaultView : null;
+    const ownerDocument = this.ownerDocument;
+    const owner = this.isConnected ? ownerDocument.defaultView : null;
+    const matchesEntry = (): boolean =>
+      this.entries.some((candidate) => candidate.name === entry.name && candidate.value === text);
+    if (!this.isConnected || this.withoutCopyButton || !matchesEntry()) return;
     const generation = ++this.copyGeneration;
-    const outcome = await writeClipboardText(owner, text);
     const current = (): boolean =>
       this.isConnected &&
+      !this.withoutCopyButton &&
+      this.ownerDocument === ownerDocument &&
       this.ownerDocument.defaultView === owner &&
       generation === this.copyGeneration &&
-      this.entries.some((candidate) => candidate.name === entry.name && candidate.value === text);
-    if (!current()) return;
+      matchesEntry();
+    const outcome = await writeAcceptedClipboardText(owner, text, current);
+    if (!outcome || !current()) return;
     this.copyFeedback.show(entry.name, outcome.ok);
     reportCopyOutcome(
       {
@@ -280,8 +313,9 @@ export class LyraEnvList extends LyraElement<LyraEnvListEventMap> {
   }
 
   private renderLimit(): TemplateResult | typeof nothing {
-    const shown = Math.min(this.entries.length, MAX_RENDERED_ENV_ENTRIES);
-    const omitted = this.entries.length - shown + this.omittedEntryCount;
+    const { entries, omitted: omittedBeyondLimit } = this.entriesSnapshot.read();
+    const shown = Math.min(entries.length, MAX_RENDERED_ENV_ENTRIES);
+    const omitted = entries.length - shown + omittedBeyondLimit;
     return omitted > 0
       ? html`<p part="limit" role="note">${this.localize('envListLimit', undefined, {
           count: this.formatLocaleNumber(shown),

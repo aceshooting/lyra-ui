@@ -290,3 +290,55 @@ it('rebinds its source announcer to the target document when adopted into anothe
     iframe.remove();
   }
 });
+
+it('isolates file names, directory names, and diff summaries with bdi under RTL in treeSource mode', async () => {
+  const entries: readonly FileTreeNode[] = [
+    { path: '.github', name: '.github', kind: 'directory' },
+    { path: '.gitignore', name: '.gitignore', kind: 'file', additions: 4, deletions: 1, gitStatus: 'modified' },
+  ];
+  const rtlProvider: LyraHierarchySource<FileTreeNode, LyraHierarchyQuery> = {
+    revision: 1,
+    async project() {
+      return {
+        state: 'rtl',
+        total: entries.length,
+        rows: {
+          count: entries.length,
+          keyAt: (index: number) => entries[index]!.path,
+          indexOfKey: (key: string | number) => entries.findIndex((entry) => entry.path === key),
+          itemAt: (index: number) => {
+            const value = entries[index]!;
+            return {
+              key: value.path,
+              value,
+              parentKey: null,
+              level: 1,
+              position: index + 1,
+              setSize: entries.length,
+              childCount: value.kind === 'directory' ? 1 : 0,
+              expanded: false,
+              selected: false,
+            };
+          },
+        },
+      };
+    },
+  };
+  const el = await fixture<LyraFileTree>(
+    html`<lr-file-tree dir="rtl" label="Files" .treeSource=${rtlProvider}></lr-file-tree>`,
+  );
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[data-source-key=".gitignore"]')));
+
+  const dirBdis = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-source-key=".github"] [part~="source-label"] bdi')];
+  expect(dirBdis.map((node) => `${node.getAttribute('dir')}:${node.textContent}`)).to.deep.equal(['auto:.github']);
+  expect(getComputedStyle(dirBdis[0]!).unicodeBidi).to.equal('isolate');
+
+  const fileBdis = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-source-key=".gitignore"] [part~="source-label"] bdi')];
+  expect(fileBdis.map((node) => `${node.getAttribute('dir')}:${node.textContent}`)).to.deep.equal([
+    'auto:.gitignore',
+    'auto:+4 -1',
+  ]);
+  for (const node of fileBdis) {
+    expect(getComputedStyle(node).unicodeBidi).to.equal('isolate');
+  }
+});

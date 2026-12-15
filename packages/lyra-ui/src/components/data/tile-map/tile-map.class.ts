@@ -1,6 +1,7 @@
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
@@ -30,13 +31,21 @@ const LIMIT = 256;
 /** Custom positions span a 64 by 64 grid, so no more squares than that can ever be placed. */
 const GRID_CELLS = 64 * 64;
 
-/** Own keys of a caller's custom tile record, bounded and fail-closed for hostile objects. */
+/** Keys of a caller's custom tile record, fail-closed for hostile objects. Enumeration stops after
+ * as many keys as the grid has cells, so a huge record or proxy never has every key inspected.
+ * Placement then reads only own data positions, so inherited keys place nothing. */
 function customTileCodes(tiles: object): readonly string[] {
+  const codes: string[] = [];
+  let visited = 0;
   try {
-    return Object.keys(tiles).slice(0, GRID_CELLS).filter((code) => CODE.test(code));
+    for (const code in tiles) {
+      if (++visited > GRID_CELLS) break;
+      if (CODE.test(code)) codes.push(code);
+    }
   } catch {
-    return [];
+    return codes;
   }
+  return codes;
 }
 
 function regionRow(entry: unknown): TileMapRegion | undefined {
@@ -148,12 +157,17 @@ export class LyraTileMap extends LyraElement {
   /** Built-in schematic arrangement. */
   @property() layout: TileMapLayout = 'europe';
   /** Custom positions keyed by uppercase code. Each zero-based coordinate must be an integer from 0 to 63.
+   *  At most 4,096 keys are enumerated. Reassign, or call `requestUpdate()` with no arguments
+   *  after changing `regions` or `tiles` in place.
    *  Every placed code draws a square, valued or not, and names follow the locale rather than the
    *  built-in US state names. */
   @property({ attribute: false }) tiles?: Readonly<Record<string, TileMapPosition>>;
-  /** Accessible map name, also visible as the figure caption. */
+  /** Accessible map name, also visible as the figure caption. Blank text falls back to the
+   *  localized name and hides the caption. An authored empty host `aria-label` marks the plot
+   *  decorative while the ranked table keeps a caption. */
   @property() label = '';
-  /** Heading for the formatted values in the legend and table. */
+  /** Heading for the formatted values in the legend and table. Blank text uses the localized
+   *  heading. */
   @property({ attribute: 'value-label' }) valueLabel = '';
   /** Display the ranked table visually. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
@@ -167,15 +181,27 @@ export class LyraTileMap extends LyraElement {
     super.disconnectedCallback();
   }
 
+  /** A keyless call re-reads `regions` and `tiles` after the caller mutated them in place. */
+  override requestUpdate(name?: PropertyKey, oldValue?: unknown, options?: Parameters<LyraElement['requestUpdate']>[2]): void {
+    if (name === undefined) this.projection = undefined;
+    super.requestUpdate(name, oldValue, options);
+  }
+
   override render(): TemplateResult {
     this.projection ??= createInputMemo(projectTileMap);
     const { values, cells, ranked, plotted, min, max, minText, maxText, resolved, cellNames, width, height } =
       this.projection(this.regions, this.tiles, this.layout, this.valueFormatter, this.effectiveLocale);
-    const name = hostAriaLabel(this) ?? (this.label || this.localize('map'));
-    const heading = this.valueLabel || this.localize('chartTableValue');
+    // Blank text never names anything. An authored empty host aria-label marks the plot
+    // decorative; the ranked table, which carries the same values, keeps a real caption.
+    const authored = hostAriaLabel(this);
+    const caption = normalizeLabel(this.label);
+    const name = normalizeLabel(authored) ?? caption ?? this.localize('map');
+    const plotName = authored === '' ? undefined : name;
+    const heading = normalizeLabel(this.valueLabel) ?? this.localize('chartTableValue');
     return html`<figure part="base">
-      <figcaption>${this.label}</figcaption>
-      ${plotted.length ? html`<svg part="plot" role="img" aria-label=${name} viewBox=${`0 0 ${width * 24} ${height * 24}`}>
+      <figcaption>${caption ?? ''}</figcaption>
+      ${plotted.length ? html`<svg part="plot" role=${plotName ? 'img' : nothing} aria-label=${plotName ?? nothing}
+        aria-hidden=${plotName ? nothing : 'true'} viewBox=${`0 0 ${width * 24} ${height * 24}`}>
         ${[...cells].map(([code, [col, row]]) => {
           const region = values.get(code);
           const text = resolved.get(code);

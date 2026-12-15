@@ -403,16 +403,24 @@ export const styles = css`
       stroke-dasharray: var(--_lr-context-meter-forced-dash);
     }
     /* Selection has to survive forced colours too. The bands keep the inset ring because the rule
-       at the top of this block opts them out of forced-colour adjustment; a legend row does not,
-       and box-shadow is dropped there, so it carries an outline, which forced-colour mode paints
-       itself. A selected arc restates itself in the system highlight -- its tone is already
-       carried by the dash pattern, not by its stroke colour, in this mode. */
+       at the top of this block opts them out of forced-colour adjustment; a legend row paints the
+       system highlight fill and scopes its inset edge to :not(:focus-visible) so the keyboard
+       focus ring stays intact. A selected arc restates itself in the system highlight -- its tone
+       is already carried by the dash pattern, not by its stroke colour, in this mode. */
     button[part~='segment-selected'] {
       box-shadow: inset 0 0 0 var(--lr-border-width-thick) Highlight;
     }
     button[part~='legend-item-selected'] {
-      outline: var(--lr-border-width-thick) solid Highlight;
-      outline-offset: calc(var(--lr-border-width-thick) * -1);
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    button[part~='legend-item-selected']:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    button[part~='legend-item-selected'] [part='legend-swatch'] {
+      background: HighlightText;
+      border-color: Highlight;
     }
     :host([shape='ring']) [part~='segment-selected'] {
       stroke: Highlight;

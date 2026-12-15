@@ -6,6 +6,8 @@ import { csvLines, csvRow, type LyraResolvedCsvTextOptions } from '../../../inte
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { mayRestoreHostFocus } from '../../../internal/active-element.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { sqrtStep } from './heatmap-scale.js';
 import { MAX_HEATMAP_CELLS } from './heatmap-limits.js';
@@ -38,7 +40,9 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   readonly cellText: CellCallback<string> | undefined;
   readonly cellColor: CellCallback<string | undefined> | undefined;
   readonly scale: string;
-  readonly valueLabel: string | undefined;
+  readonly valueLabel: string | null | undefined;
+  readonly valueFormatter: ((value: number) => string) | undefined;
+  readonly strings: unknown;
   readonly withoutLegend: boolean;
   readonly updateComplete: Promise<boolean>;
   readonly announcements: { announcePolite(text: string): void };
@@ -82,6 +86,9 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   /** The source-mode share of the heatmap's `willUpdate()`. */
 export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, isMounting: boolean): void {
   const controller = h.matrixController!;
+  // A moving hover tooltip changes nothing the source configuration, selection or decorations
+  // read, so it skips the layout read and rebuild below.
+  if (!isMounting && tooltipOnly(changed)) return;
   if (!isMounting && (changed.has('locale') || changed.has('strings'))) { h.sourceRevealIntent++; h.sourceNavigationIntent++; controller.cancelExact(); }
   if (changed.has('data') || changed.has('maxCells')) h.sourceNeedsConfigure = true;
   if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { controller.fail(); return; }
@@ -90,10 +97,7 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
   if (h.sourceSelectedCellsInput !== h.selectedCells || h.sourceSelectedCellsEpoch !== controller.requests.epoch) {
     h.sourceSelectedCellsInput = h.selectedCells; h.sourceSelectedCellsEpoch = controller.requests.epoch;
     h.sourceSelectedKeys.clear();
-    for (let index = 0; index < Math.min(h.selectedCells.length, MAX_HEATMAP_CELLS); index++) {
-      const cell = h.selectedCells[index];
-      if (cell?.row !== undefined && cell.col !== undefined && controller.valid(cell.row, cell.col)) h.sourceSelectedKeys.add(`${cell.row}:${cell.col}`);
-    }
+    for (const cell of normalizeSourceSelectedCells(h)) h.sourceSelectedKeys.add(`${cell.row}:${cell.col}`);
   }
   const domain = controller.domain;
   h.cachedValueRange = h.domain && h.domain.length === 2 && h.domain.every(Number.isFinite) && h.domain[0]! <= h.domain[1]! ? [h.domain[0]!, h.domain[1]!] : domain ? [domain.min, domain.max] : null;
@@ -104,22 +108,78 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
     try { h.shadowRoot?.querySelector<HTMLElement>('[part="source-exact-window"]')?.focus(); }
     finally { h.sourceRestoringFocus = false; }
   }
+  // Whatever still holds focus inside the exact window may be removed (accessibleCells turned
+  // off) or disabled (cellInteractive changed) by this render; sourceUpdated() rescues it.
+  const owner = shadowFocusTarget(h) as HTMLElement | null;
+  if (owner?.closest('[part="source-exact-window"]')) sourceFocusOrigins.set(h, owner);
+}
+
+/** The exact-window control that held focus when the current update began. */
+const sourceFocusOrigins = new WeakMap<HeatmapSourceHost, HTMLElement>();
+
+function tooltipOnly(changed: PropertyValues): boolean {
+  return changed.size > 0 && [...changed.keys()].every(key => key === 'sourceTooltip' || key === 'tooltipSize');
+}
+
+/** `selectedCells` as canonical, de-duplicated `{ row, col }` records inside the current source,
+ *  bounded like the plain selection. A non-array, a malformed entry or a fractional or
+ *  out-of-range coordinate is ignored, and caller-owned extra fields never reach an event. */
+function normalizeSourceSelectedCells(h: HeatmapSourceHost): { row: number; col: number }[] {
+  const controller = h.matrixController!;
+  const input: unknown = h.selectedCells;
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const cells: { row: number; col: number }[] = [];
+  for (let index = 0; index < Math.min(input.length, MAX_HEATMAP_CELLS); index++) {
+    const cell: unknown = input[index];
+    if (!cell || typeof cell !== 'object') continue;
+    const row = readOwnDataValue(cell, 'row'), col = readOwnDataValue(cell, 'col');
+    if (typeof row !== 'number' || typeof col !== 'number' || !controller.valid(row, col)) continue;
+    const key = `${row}:${col}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cells.push({ row, col });
+  }
+  return cells;
+}
+
+/** Moves focus off an exact-window control this update removed or disabled, to the exact
+ *  window's current tab stop, the window itself, or (with accessibleCells off) the overview. */
+function rescueSourceFocus(h: HeatmapSourceHost): void {
+  const origin = sourceFocusOrigins.get(h);
+  sourceFocusOrigins.delete(h);
+  if (!origin || (origin.isConnected && !origin.hasAttribute('disabled'))) return;
+  h.scheduleAfterUpdate(() => {
+    if (!h.isConnected || !mayRestoreHostFocus(h, origin)) return;
+    const root = h.shadowRoot;
+    const target = root?.querySelector<HTMLElement>('[part="source-exact-window"] [part="cell"][tabindex="0"]:enabled') ??
+      root?.querySelector<HTMLElement>('[data-source-entry]') ??
+      root?.querySelector<HTMLElement>('[part="base"]');
+    h.sourceRestoringFocus = true;
+    try { target?.focus(); } finally { h.sourceRestoringFocus = false; }
+  }, 'heatmap-source-focus');
 }
 
 /** The source-mode share of the heatmap's `updated()`. */
-export function sourceUpdated(h: HeatmapSourceHost): void {
+export function sourceUpdated(h: HeatmapSourceHost, changed?: PropertyValues): void {
   const controller = h.matrixController!;
+  if (changed && tooltipOnly(changed)) {
+    if (h.sourceTooltip) h.scheduleAfterUpdate(() => h.measureTooltip(), 'heatmap-tooltip-metrics');
+    return;
+  }
+  rescueSourceFocus(h);
   if (controller.error) {
     if (h.sourceHasSucceeded && !h.sourceFailureAnnounced) h.announcements.announcePolite(h.localize('heatmapSourceError'));
     h.sourceFailureAnnounced = true;
   } else if (!controller.loading) { h.sourceHasSucceeded = true; h.sourceFailureAnnounced = false; }
   paintSource(h);
   const selected = h.selectedCell;
-  const selectionKey = `${controller.requests.epoch}:${selected?.row}:${selected?.col}`;
+  const selectionKey = `${controller.requests.epoch}:${h.multiple}:${selected?.row}:${selected?.col}`;
   if (selectionKey !== h.sourceSelectionKey) {
     h.sourceSelectionKey = selectionKey;
     controller.selected = null;
-    if (selected?.row !== undefined && selected.col !== undefined && controller.valid(selected.row, selected.col)) {
+    // Multiple mode paints selectedCells; the single selectedCell needs no exact record there.
+    if (!h.multiple && selected?.row !== undefined && selected.col !== undefined && controller.valid(selected.row, selected.col)) {
       const epoch = controller.requests.epoch, source = h.matrixSource;
       void controller.exact(selected.row, selected.col).then(cell => {
         if (cell && sourceCurrent(h, source, epoch) && h.sourceSelectionKey === selectionKey) {
@@ -199,7 +259,9 @@ function configureSource(h: HeatmapSourceHost): void {
   if (!h.sourceNeedsConfigure && width === h.sourceWidth) return;
   h.sourceWidth = width; h.sourceNeedsConfigure = false;
   h.sourceTooltip = null;
-  if (h.sourceViewportInvalid || h.data.kind !== 'matrix' || !['mean', 'min', 'max'].includes(h.matrixReducer)) { controller.fail(); return; }
+  const data: unknown = h.data;
+  const kind = data !== null && typeof data === 'object' ? readOwnDataValue(data, 'kind') : undefined;
+  if (h.sourceViewportInvalid || kind !== 'matrix' || !['mean', 'min', 'max'].includes(h.matrixReducer)) { controller.fail(); return; }
   controller.configure(h.matrixSource, h.matrixViewport, h.sourceViewportExplicit,
     Math.min(h.cellBudget, Math.max(1, width * width)));
   h.sourceViewportExplicit = false;
@@ -255,11 +317,16 @@ function sourceHover(h: HeatmapSourceHost, event: MouseEvent): void {
   const canvas = event.currentTarget as HTMLCanvasElement;
   const point = sourcePointerCell(viewport, canvas, event);
   const tile = point ? sourceTileAt(h, point.row, point.col) : undefined;
-  h.sourceTooltip = point && tile ? {
-    tile,
-    x: canvas.offsetLeft + point.fx * canvas.offsetWidth,
-    y: canvas.offsetTop + point.fy * canvas.offsetHeight,
-  } : null;
+  if (!point || !tile) {
+    if (h.sourceTooltip) h.sourceTooltip = null;
+    return;
+  }
+  // Whole CSS pixels: a sub-pixel move re-renders nothing visible, so it schedules no update.
+  const x = Math.round(canvas.offsetLeft + point.fx * canvas.offsetWidth);
+  const y = Math.round(canvas.offsetTop + point.fy * canvas.offsetHeight);
+  const current = h.sourceTooltip;
+  if (current && current.tile === tile && current.x === x && current.y === y) return;
+  h.sourceTooltip = { tile, x, y };
 }
 function sourceTileValue(h: HeatmapSourceHost, tile: LyraHeatmapTile): number | null {
   return tile.validCount === 0 ? null : h.matrixReducer === 'mean' ? tile.sum / tile.validCount : tile[h.matrixReducer];
@@ -281,7 +348,7 @@ async function sourceActivate(h: HeatmapSourceHost, row: number, col: number, or
   if (!interactive || !sourceCurrent(h, source, epoch)) return;
   controller.cursor = cell; h.sourceResult++;
   if (h.multiple) {
-    const cells = h.selectedCells.slice(0, MAX_HEATMAP_CELLS).filter(cell => cell.row !== undefined && cell.col !== undefined && controller.valid(cell.row, cell.col));
+    const cells = normalizeSourceSelectedCells(h);
     const found = cells.some(cell => cell.row === row && cell.col === col);
     const next = found ? cells.filter(cell => cell.row !== row || cell.col !== col) : [...cells.slice(0, MAX_HEATMAP_CELLS - 1), { row, col }];
     if (!sourceCurrent(h, source, epoch)) return;
@@ -303,8 +370,11 @@ function sourceClick(h: HeatmapSourceHost, event: MouseEvent): void {
   if (tile?.count === 1) void sourceActivate(h, row, col, 'pointer');
   else if (tile) sourceRange(h, tile);
 }
+const SOURCE_KEYS = new Set(['Enter', ' ', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', 'Home', 'End']);
+
 async function sourceKeydown(h: HeatmapSourceHost, event: KeyboardEvent): Promise<void> {
-  if (ignoresGridKey(event)) return;
+  // An unrelated key (a lone modifier, Tab, Escape) must not supersede a navigation in flight.
+  if (!SOURCE_KEYS.has(event.key) || ignoresGridKey(event)) return;
   const controller = h.matrixController!, viewport = controller.viewport;
   const source = h.matrixSource, epoch = controller.requests.epoch, navigation = ++h.sourceNavigationIntent;
   if (!source || !viewport || controller.error) return;
@@ -324,8 +394,10 @@ async function sourceKeydown(h: HeatmapSourceHost, event: KeyboardEvent): Promis
   else if (event.key === 'ArrowLeft') dc = -1;
   else if (event.key === 'PageDown') dr = Math.min(20, controller.rows);
   else if (event.key === 'PageUp') dr = -Math.min(20, controller.rows);
-  else if (event.key === 'Home') { col = 0; if (event.ctrlKey) row = 0; }
-  else if (event.key === 'End') { col = controller.cols - 1; if (event.ctrlKey) row = controller.rows - 1; }
+  // Home/End start one step outside the edge and scan inward, so a non-interactive edge cell
+  // yields the nearest interactive one. Control or Meta (macOS) widens them to the whole matrix.
+  else if (event.key === 'Home') { col = -1; dc = 1; if (event.ctrlKey || event.metaKey) row = 0; }
+  else if (event.key === 'End') { col = controller.cols; dc = -1; if (event.ctrlKey || event.metaKey) row = controller.rows - 1; }
   else return;
   event.preventDefault();
   for (let attempt = 0; attempt < 32; attempt++) {
@@ -392,12 +464,24 @@ export function paintSource(h: HeatmapSourceHost): void {
       (cursor.row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
       Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
   }
-  const selected = h.selectedCell;
-  if (selected?.row !== undefined && selected.col !== undefined && controller.valid(selected.row, selected.col) &&
-      selected.row >= viewport.rowStart && selected.row < viewport.rowEnd && selected.col >= viewport.columnStart && selected.col < viewport.columnEnd) {
-    ctx.strokeStyle = h.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
-    ctx.strokeRect((selected.col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
-      (selected.row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
+  // Multiple mode marks every normalized selectedCells entry (bounded like the selection itself);
+  // single mode marks selectedCell.
+  const selection: { row: number; col: number }[] = [];
+  if (h.multiple) {
+    for (const key of h.sourceSelectedKeys) {
+      const [row, col] = key.split(':').map(Number);
+      selection.push({ row: row!, col: col! });
+    }
+  } else {
+    const selected = h.selectedCell;
+    if (selected?.row !== undefined && selected.col !== undefined && controller.valid(selected.row, selected.col)) selection.push({ row: selected.row, col: selected.col });
+  }
+  let selectedColor: string | undefined;
+  for (const { row, col } of selection) {
+    if (row < viewport.rowStart || row >= viewport.rowEnd || col < viewport.columnStart || col >= viewport.columnEnd) continue;
+    ctx.strokeStyle = selectedColor ??= h.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR);
+    ctx.strokeRect((col - viewport.columnStart) / (viewport.columnEnd - viewport.columnStart) * width,
+      (row - viewport.rowStart) / (viewport.rowEnd - viewport.rowStart) * width,
       Math.max(1, width / (viewport.columnEnd - viewport.columnStart)), Math.max(1, width / (viewport.rowEnd - viewport.rowStart)));
   }
   if (!sourceCurrent(h, source, epoch)) return;
@@ -423,21 +507,16 @@ function sourceTooltipAnchor(
   };
 }
 export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessages): TemplateResult {
-  const controller = h.matrixController!, viewport = controller.viewport;
-  const number = (value: number) => getNumberFormat(h.effectiveLocale).format(value);
-  const summary = viewport ? messages.summary({ rows: number(controller.rows), cols: number(controller.cols), rowStart: number(viewport.rowStart + 1), rowEnd: number(viewport.rowEnd), columnStart: number(viewport.columnStart + 1), columnEnd: number(viewport.columnEnd), tiles: number(controller.tiles.length) }) : h.localize('noData');
-  const completeSummary = h.localize('heatmapMatrixLabel', undefined, { rows: number(controller.rows), cols: number(controller.cols), label: h.valueLabel || h.localize('heatmapValueLabel'), range: controller.domain ? `${number(controller.domain.min)}–${number(controller.domain.max)}` : h.localize('heatmapNoDataValue') });
+  const controller = h.matrixController!;
   const cells = controller.cells;
-  // Grouped in one pass: the exact window is row-major sorted, so each row is one contiguous run.
-  const rows = new Map<number, MatrixExactRecord[]>();
-  for (const cell of cells) {
-    const row = rows.get(cell.row);
-    if (row) row.push(cell);
-    else rows.set(cell.row, [cell]);
-  }
-  const cursor = controller.cursor;
   const source = h.matrixSource!, epoch = controller.requests.epoch;
-  const presentation = new Map<MatrixExactRecord, { label: string; interactive: boolean; color: string | undefined }>();
+  // The exact window's caller callbacks run once per window and presentation inputs, not on every
+  // render: a hover tooltip or a status change re-renders without re-invoking them.
+  const deps = [cells, source, epoch, h.cellInteractive, h.cellText, h.cellColor, h.effectiveLocale, h.valueFormatter, h.strings,
+    h.valueLabel];
+  const memo = sourcePresentationMemo.get(h);
+  if (memo && memo.deps.length === deps.length && memo.deps.every((dep, index) => dep === deps[index])) return renderSourceView(h, messages, memo.presentation);
+  const presentation: SourcePresentation = new Map();
   const current = () => sourceCurrent(h, source, epoch);
   for (const cell of cells) {
     const cellInteractive = h.cellInteractive;
@@ -452,13 +531,35 @@ export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessag
     if (!sourceCurrent(h, source, epoch)) return html``;
     presentation.set(cell, { label, interactive, color: color ? sanitizeCssColor(color) ?? undefined : undefined });
   }
+  sourcePresentationMemo.set(h, { deps, presentation });
+  return renderSourceView(h, messages, presentation);
+}
+
+type SourcePresentation = Map<MatrixExactRecord, { label: string; interactive: boolean; color: string | undefined }>;
+const sourcePresentationMemo = new WeakMap<HeatmapSourceHost, { deps: readonly unknown[]; presentation: SourcePresentation }>();
+
+function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages, presentation: SourcePresentation): TemplateResult {
+  const controller = h.matrixController!, viewport = controller.viewport;
+  const number = (value: number) => getNumberFormat(h.effectiveLocale).format(value);
+  const summary = viewport ? messages.summary({ rows: number(controller.rows), cols: number(controller.cols), rowStart: number(viewport.rowStart + 1), rowEnd: number(viewport.rowEnd), columnStart: number(viewport.columnStart + 1), columnEnd: number(viewport.columnEnd), tiles: number(controller.tiles.length) }) : h.localize('noData');
+  const valueLabel = h.valueLabel == null ? h.localize('heatmapValueLabel') : h.valueLabel;
+  const completeSummary = h.localize('heatmapMatrixLabel', undefined, { rows: number(controller.rows), cols: number(controller.cols), label: valueLabel, range: controller.domain ? `${h.formatNumericValue(controller.domain.min)}–${h.formatNumericValue(controller.domain.max)}` : h.localize('heatmapNoDataValue') });
+  const cells = controller.cells;
+  // Grouped in one pass: the exact window is row-major sorted, so each row is one contiguous run.
+  const rows = new Map<number, MatrixExactRecord[]>();
+  for (const cell of cells) {
+    const row = rows.get(cell.row);
+    if (row) row.push(cell);
+    else rows.set(cell.row, [cell]);
+  }
+  const cursor = controller.cursor;
+  const source = h.matrixSource!, epoch = controller.requests.epoch;
   const entry = cells.find(cell => presentation.get(cell)?.interactive && cell.row === cursor?.row && cell.col === cursor.col) ?? cells.find(cell => presentation.get(cell)?.interactive);
   // An empty window is only "loading" while a request is in flight; a failed or empty source has
   // no window to describe.
   const windowLabel = cells.length ? messages.exactWindow({ rowStart: number(cells[0]!.row + 1), rowEnd: number(cells[cells.length - 1]!.row + 1), columnStart: number(Math.min(...cells.map(cell => cell.col)) + 1), columnEnd: number(Math.max(...cells.map(cell => cell.col)) + 1) }) : h.localize(controller.loading ? 'loading' : 'noData');
   const authoredName = normalizeLabel(h.getAttribute('aria-label')) ?? normalizeLabel(h.label);
   const description = normalizeLabel(h.description);
-  const describedBy = description ? 'source-help description' : 'source-help';
   const tooltipAnchor = h.sourceTooltip ? sourceTooltipAnchor(h, h.sourceTooltip) : null;
   return html`<div part="base" aria-busy=${String(controller.loading)} @focusin=${() => { if (!h.sourceRestoringFocus) h.sourceFocusVersion++; }}>
     <p part="source-summary">${summary} ${completeSummary}</p>
@@ -466,16 +567,22 @@ export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessag
     ${description ? html`<p id="description" part="description" class="sr-only">${description}</p>` : nothing}
     ${controller.error ? html`<p part="source-error">${h.localize('heatmapSourceError')}</p>` : nothing}
     ${viewport ? html`<div class="source-axes" aria-hidden="true"><span>${number(viewport.columnStart + 1)}</span><span>${number(viewport.columnStart + Math.floor((viewport.columnEnd - viewport.columnStart - 1) / 2) + 1)}</span><span>${number(viewport.columnEnd)}</span></div>` : nothing}
-    <canvas part="canvas" data-source-entry tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
-      aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary} aria-describedby=${describedBy}
+    <canvas part="canvas" ?data-source-entry=${!h.accessibleCells} tabindex=${h.accessibleCells ? '-1' : '0'} role=${h.accessibleCells ? nothing : 'application'}
+      aria-hidden=${h.accessibleCells ? 'true' : nothing} aria-label=${h.accessibleCells ? nothing : authoredName ?? summary}
       @click=${(e: MouseEvent) => sourceClick(h, e)} @mousemove=${(e: MouseEvent) => sourceHover(h, e)} @mouseleave=${() => { h.sourceTooltip = null; }} @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}></canvas>
     ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, messages, h.sourceTooltip.tile)}</div>` : nothing}
-    ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel} aria-describedby=${description ? 'description' : nothing}
-      aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>
+    ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel}
+      aria-multiselectable=${h.multiple ? 'true' : 'false'} aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>
       ${[...rows].map(([row, rowCells]) => html`<div role="row" aria-rowindex=${row + 1}>${rowCells.map(cell => html`<div role="gridcell" aria-colindex=${cell.col + 1} aria-selected=${String(h.multiple ? h.sourceSelectedKeys.has(`${cell.row}:${cell.col}`) : h.selectedCell?.row === cell.row && h.selectedCell.col === cell.col)}><button part="cell" data-source-row=${cell.row} data-source-col=${cell.col}
         ?disabled=${!presentation.get(cell)?.interactive} style=${styleMap({ backgroundColor: presentation.get(cell)?.color })}
         tabindex=${entry?.row === cell.row && entry?.col === cell.col ? '0' : '-1'}
-        @focus=${() => { if (sourceCurrent(h, source, epoch) && controller.cells === cells) { controller.cursor = cell; controller.retainWindowFor(cell.row, cell.col); h.sourceResult++; } }}
+        @focus=${() => {
+          if (!sourceCurrent(h, source, epoch) || controller.cells !== cells) return;
+          controller.retainWindowFor(cell.row, cell.col);
+          // A restore or a focus on the cursor already in place changes nothing to re-render.
+          if (h.sourceRestoringFocus || (controller.cursor?.row === cell.row && controller.cursor.col === cell.col)) return;
+          controller.cursor = cell; h.sourceResult++;
+        }}
         @click=${() => { if (sourceCurrent(h, source, epoch) && controller.cells === cells) void sourceActivate(h, cell.row, cell.col, 'pointer'); }}>${presentation.get(cell)?.label}</button></div>`)}</div>`)}
     </div>` : nothing}
     ${h.withoutLegend ? nothing : h.renderLegend(h.cachedValueRange)}

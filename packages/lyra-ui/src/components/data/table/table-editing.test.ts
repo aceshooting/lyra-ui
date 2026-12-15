@@ -1234,6 +1234,8 @@ describe("editType: 'select'", () => {
   // [part='cell'] instead, scoped with :has() to exactly the cell currently rendering a select
   // editor. Same mask + `background: currentColor` technique already shipped (and
   // forced-colors-verified) for the map attribution-toggle glyph in map.styles.ts.
+  // The glyph is painted on the select editor's wrapper; a cell without one paints nothing.
+  const glyphHost = (cell: HTMLElement): HTMLElement => cell.querySelector<HTMLElement>('.cell-editor-select') ?? cell;
   const withScoreColumn = (): TableColumn<Row>[] => [
     selectEditableColumns[0]!,
     {
@@ -1252,11 +1254,11 @@ describe("editType: 'select'", () => {
     const nameCell = cells[0]!;
     const scoreCell = cells[1]!;
 
-    expect(getComputedStyle(nameCell, '::after').maskImage, 'a resting cell paints no chevron').to.equal('none');
+    expect(getComputedStyle(glyphHost(nameCell), '::after').maskImage, 'a resting cell paints no chevron').to.equal('none');
 
     nameCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
     await el.updateComplete;
-    const glyph = getComputedStyle(nameCell, '::after');
+    const glyph = getComputedStyle(glyphHost(nameCell), '::after');
     expect(glyph.maskImage, 'the open select editor cell paints a masked chevron').to.not.equal('none');
     expect(parseFloat(glyph.width), 'the chevron has a real rendered size').to.be.greaterThan(0);
     expect(glyph.backgroundColor, 'the glyph fill tracks its own token-driven color via currentColor').to.equal(
@@ -1267,10 +1269,10 @@ describe("editType: 'select'", () => {
     // never paint the same glyph on a plain numeric field.
     scoreCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(getComputedStyle(nameCell, '::after').maskImage, 'the now-resting name cell paints no chevron').to.equal(
+    expect(getComputedStyle(glyphHost(nameCell), '::after').maskImage, 'the now-resting name cell paints no chevron').to.equal(
       'none'
     );
-    expect(getComputedStyle(scoreCell, '::after').maskImage, 'a number editor cell paints no chevron').to.equal(
+    expect(getComputedStyle(glyphHost(scoreCell), '::after').maskImage, 'a number editor cell paints no chevron').to.equal(
       'none'
     );
   });
@@ -1300,7 +1302,7 @@ describe("editType: 'select'", () => {
     const ltrCell = ltr.shadowRoot!.querySelector('[part="row"] [part="cell"]') as HTMLElement;
     ltrCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
     await ltr.updateComplete;
-    const ltrGlyph = getComputedStyle(ltrCell, '::after');
+    const ltrGlyph = getComputedStyle(glyphHost(ltrCell), '::after');
 
     const rtlEl = (await fixture(html`<lr-table dir="rtl" aria-label="People"></lr-table>`)) as LyraTable<Row>;
     rtlEl.columns = selectEditableColumns;
@@ -1310,7 +1312,7 @@ describe("editType: 'select'", () => {
     const rtlCell = rtlEl.shadowRoot!.querySelector('[part="row"] [part="cell"]') as HTMLElement;
     rtlCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
     await rtlEl.updateComplete;
-    const rtlGlyph = getComputedStyle(rtlCell, '::after');
+    const rtlGlyph = getComputedStyle(glyphHost(rtlCell), '::after');
 
     // The authored offset is a logical property, so its own resolved value never changes with
     // direction...
@@ -1338,7 +1340,7 @@ describe("editType: 'select'", () => {
         const cell = el.shadowRoot!.querySelector('[part="row"] [part="cell"]') as HTMLElement;
         cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
         await el.updateComplete;
-        const glyph = getComputedStyle(cell, '::after');
+        const glyph = getComputedStyle(glyphHost(cell), '::after');
         expect(glyph.maskImage, 'forced-colors must not strip the mask entirely').to.not.equal('none');
         expect(
           glyph.forcedColorAdjust,

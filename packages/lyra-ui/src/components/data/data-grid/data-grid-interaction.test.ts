@@ -1453,3 +1453,268 @@ it('keeps the focus destination chosen by a search-clear listener', async () => 
     other.remove();
   }
 });
+
+describe('data-grid header pointer origins and internal events', () => {
+  const sortableColumns: DataGridColumn<Person>[] = [
+    { field: 'name', label: 'Name', sortable: true },
+    { field: 'team', label: 'Team', filterable: true, sortable: true },
+    { field: 'score', label: 'Score', sortable: true },
+  ];
+
+  it('emits no resize events for a stationary or non-primary press on the resize handle', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const handle = header(element, 'name').querySelector<HTMLElement>('[part="resize-handle"]')!;
+    const seen: string[] = [];
+    for (const type of ['lr-column-resize-request', 'lr-column-resize'])
+      element.addEventListener(type, () => seen.push(type));
+    handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 901, clientX: 100, bubbles: true, composed: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 901, clientX: 100 }));
+    handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    const secondary = new PointerEvent('pointerdown', { pointerId: 902, button: 2, clientX: 100, bubbles: true, composed: true, cancelable: true });
+    handle.dispatchEvent(secondary);
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 902, clientX: 160 }));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 902, clientX: 160 }));
+    await element.updateComplete;
+    expect(seen).to.deep.equal([]);
+    expect(secondary.defaultPrevented).to.equal(false);
+  });
+
+  it('does not sort from clicks inside the open filter panel and refuses drags that start in it', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" reorderable .columns=${sortableColumns} .data=${rows}></lr-data-grid>
+    `);
+    header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    const panel = header(element, 'team').querySelector<HTMLElement>('[part="filter-panel"]')!;
+    let sortRequests = 0;
+    element.addEventListener('lr-sort-request', () => { sortRequests += 1; });
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    expect(sortRequests).to.equal(0);
+    expect(element.sort.length).to.equal(0);
+    const input = panel.querySelector('input')!;
+    const drag = new DragEvent('dragstart', { bubbles: true, composed: true, cancelable: true, dataTransfer: new DataTransfer() });
+    input.dispatchEvent(drag);
+    expect(drag.defaultPrevented).to.equal(true);
+    // The header itself still sorts on a plain click.
+    header(element, 'team').querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    expect(sortRequests).to.equal(1);
+  });
+
+  it('keeps the search, filter, and editor input events inside the grid', async () => {
+    const editColumns: DataGridColumn<Person>[] = [
+      { field: 'name', label: 'Name' },
+      { field: 'team', label: 'Team', filterable: true },
+    ];
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" with-search editable .columns=${editColumns} .data=${rows}></lr-data-grid>
+    `);
+    let leaked = 0;
+    const count = (): void => { leaked += 1; };
+    element.addEventListener('input', count);
+    try {
+      const search = element.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
+      search.value = 'a';
+      search.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+      await element.updateComplete;
+      const filter = element.shadowRoot!.querySelector<HTMLInputElement>('[part="filter-panel"] input')!;
+      filter.value = 'R';
+      filter.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      element.searchTerm = '';
+      element.filters = [];
+      await element.updateComplete;
+      expect(element.startEditing(1, 'name')).to.equal(true);
+      await element.updateComplete;
+      const editor = element.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+      editor.value = 'Ana';
+      editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await element.updateComplete;
+      expect(leaked).to.equal(0);
+      expect(element.searchTerm).to.equal('');
+    } finally {
+      element.removeEventListener('input', count);
+    }
+  });
+
+  it('keeps the open filter panel mounted when a wide grid scrolls its column away', async () => {
+    const wide: DataGridColumn<Record<string, number>>[] = Array.from({ length: 60 }, (_, index) => ({
+      field: `c${index}`,
+      label: `C${index}`,
+      filterable: index === 5,
+      width: 100,
+    }));
+    const data = [Object.fromEntries(wide.map((column, index) => [column.field as string, index]))];
+    const element = await dataGrid<Record<string, number>>(html`
+      <lr-data-grid label="Wide" .columns=${wide} .data=${data}></lr-data-grid>
+    `);
+    header(element, 'c5').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    (element as unknown as { bodyScrollInlineOffset: number }).bodyScrollInlineOffset = 4000;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[role="columnheader"][data-column-id="c5"] [part="filter-panel"]').length).to.equal(1);
+  });
+
+  it('leaves focus where a filter-change listener moved it when the filter is cleared', async () => {
+    const wrapper = (await fixture(html`
+      <div>
+        <lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>
+        <button type="button">Outside</button>
+      </div>
+    `)) as HTMLElement;
+    const element = wrapper.querySelector('lr-data-grid') as unknown as LyraDataGrid<Person>;
+    const outside = wrapper.querySelector('button')!;
+    await element.updateComplete;
+    header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    const filter = element.shadowRoot!.querySelector<HTMLInputElement>('[part="filter-panel"] input')!;
+    filter.value = 'R';
+    filter.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    element.addEventListener('lr-filter-change', () => outside.focus());
+    const clear = element.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-panel-clear"]')!;
+    clear.focus();
+    clear.click();
+    await element.updateComplete;
+    expect(element.filters.length).to.equal(0);
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
+  it('ignores cell events raised inside a nested grid', async () => {
+    const inner = document.createElement('lr-data-grid') as unknown as LyraDataGrid<Person>;
+    inner.label = 'Inner';
+    inner.columns = columns;
+    inner.data = rows;
+    const nestedColumns: DataGridColumn<Person>[] = [
+      { field: 'name', label: 'Name', formatter: (_value, row) => (row.id === 1 ? inner : row.name) },
+      { field: 'team', label: 'Team' },
+    ];
+    const element = await dataGrid(html`
+      <lr-data-grid label="Outer" row-key="id" .columns=${nestedColumns} .data=${rows}></lr-data-grid>
+    `);
+    await inner.updateComplete;
+    let outerClicks = 0;
+    let outerMenus = 0;
+    // The inner grid's own events retarget to the outer host too; only those dispatched on it count.
+    element.addEventListener('lr-cell-click', (event) => { if (event.composedPath()[0] === element) outerClicks += 1; });
+    element.addEventListener('lr-cell-contextmenu', (event) => { if (event.composedPath()[0] === element) outerMenus += 1; });
+    const innerCell = inner.shadowRoot!.querySelector<HTMLElement>('[role="gridcell"][data-row-position="1"][data-column-position="1"]')!;
+    innerCell.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    innerCell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }));
+    innerCell.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    await element.updateComplete;
+    expect(outerClicks).to.equal(0);
+    expect(outerMenus).to.equal(0);
+    const roving = element.shadowRoot!.querySelectorAll('[role="gridcell"][tabindex="0"][data-row-position="1"]');
+    expect(roving.length).to.equal(0);
+  });
+
+  it('clears filter and column-menu panels whose column is hidden or whose menu is turned off', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" with-column-menu .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    element.toggleColumn('team', false);
+    await element.updateComplete;
+    element.toggleColumn('team', true);
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[part="filter-panel"]').length, 'filter panel stays dismissed').to.equal(0);
+
+    header(element, 'name').querySelector<HTMLButtonElement>('[part="column-menu-button"]')!.click();
+    await element.updateComplete;
+    element.withColumnMenu = false;
+    await element.updateComplete;
+    element.withColumnMenu = true;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[part="column-menu"] [role="group"]').length, 'column menu stays dismissed').to.equal(0);
+
+    header(element, 'score').querySelector<HTMLButtonElement>('[part="column-menu-button"]')!.click();
+    await element.updateComplete;
+    const visibility = header(element, 'score').querySelector<HTMLInputElement>('[data-column-visibility] input')!;
+    visibility.focus();
+    visibility.click();
+    await element.updateComplete;
+    await element.updateComplete;
+    const active = element.shadowRoot!.activeElement;
+    expect(active?.getAttribute('role')).to.equal('columnheader');
+  });
+
+  it('positions the columns menu with the fixed strategy so the grid frame cannot clip it', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" with-columns-menu .columns=${columns} .data=${[]}></lr-data-grid>
+    `);
+    const menu = element.shadowRoot!.querySelector('[part="columns-menu"]') as HTMLElement & { positioningStrategy?: string };
+    expect(menu.positioningStrategy).to.equal('fixed');
+  });
+});
+
+describe('data-grid control styling and sizing cost', () => {
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  it('keeps the retry button on its own hover fill and the grid on the reduced-motion duration', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="--_lr-motion-duration: 0.001ms">
+        <lr-data-grid label="People"
+          style="--transition-duration: 500ms; --lr-color-brand-quiet: rgb(1, 2, 3); --lr-data-grid-control-hover-bg: rgb(7, 8, 9)"
+          .columns=${columns} .data=${rows}></lr-data-grid>
+      </div>
+    `);
+    const element = wrapper.querySelector('lr-data-grid') as unknown as LyraDataGrid<Person>;
+    await element.updateComplete;
+    const row = element.shadowRoot!.querySelector<HTMLElement>('[part~="row"]')!;
+    expect(parseFloat(getComputedStyle(row).transitionDuration.split(',')[0]!)).to.be.below(0.001);
+    element.error = true;
+    await element.updateComplete;
+    const retry = element.shadowRoot!.querySelector<HTMLElement>('[part="retry-button"]')!;
+    await hoverUntilMatched(retry, 'the retry button never registered :hover');
+    await waitUntil(() => getComputedStyle(retry).backgroundColor === 'rgb(1, 2, 3)', 'retry hover keeps its own fill');
+  });
+
+  it('styles the column filter input like the search field, with a hit-area floor and hover fill', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People"
+        style="--transition-duration: 0s; --lr-icon-button-size: 44px; --lr-data-grid-control-hover-bg: rgb(7, 8, 9)"
+        .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    header(element, 'team').querySelector<HTMLButtonElement>('[part="filter-button"]')!.click();
+    await element.updateComplete;
+    const input = element.shadowRoot!.querySelector<HTMLInputElement>('[part="filter-panel"] input')!;
+    expect(input.getBoundingClientRect().height).to.be.at.least(43.5);
+    await hoverUntilMatched(input, 'the filter input never registered :hover');
+    await waitUntil(() => getComputedStyle(input).backgroundColor === 'rgb(7, 8, 9)', 'filter input hover fill');
+  });
+
+  it('auto-sizes every column from one scan and one width commit', async () => {
+    const element = await dataGrid(html`<lr-data-grid label="People" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    const root = element.shadowRoot!;
+    const original = root.querySelectorAll;
+    let scans = 0;
+    root.querySelectorAll = function (this: ShadowRoot, selector: string) {
+      scans += 1;
+      return original.call(this, selector);
+    } as typeof root.querySelectorAll;
+    let commits = 0;
+    try {
+      const updates = element.requestUpdate.bind(element);
+      element.requestUpdate = ((name?: PropertyKey, old?: unknown) => {
+        if (name === 'columnWidths') commits += 1;
+        updates(name, old);
+      }) as typeof element.requestUpdate;
+      element.autoSizeColumns();
+      expect(scans).to.equal(1);
+      expect(commits).to.be.at.most(1);
+      expect(Object.keys(element.getState().widths ?? {}).sort()).to.deep.equal(['name', 'score', 'team']);
+      scans = 0;
+      element.autoSizeColumn('missing');
+      expect(scans).to.equal(1);
+    } finally {
+      Reflect.deleteProperty(root, 'querySelectorAll');
+      Reflect.deleteProperty(element, 'requestUpdate');
+    }
+  });
+});

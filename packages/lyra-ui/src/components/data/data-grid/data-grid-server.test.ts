@@ -591,3 +591,27 @@ it('re-emits lr-request when a listener-driven server grid is moved after its re
   await waitUntil(() => signals.length > before);
   expect(signals[signals.length - 1]?.aborted).to.equal(false);
 });
+
+it('replays a pending debounced lr-request after disconnect and reconnect', async () => {
+  const element = await dataGrid(html`
+    <lr-data-grid
+      label="Debounced server"
+      server
+      filter-debounce="250"
+      .columns=${columns}
+      .data=${rows}
+    ></lr-data-grid>
+  `);
+  const searches: string[] = [];
+  element.addEventListener('lr-request', (event) => {
+    searches.push(event.detail.search);
+  });
+  element.searchTerm = 'ada';
+  await element.updateComplete;
+  expect(searches).to.deep.equal([]);
+  const parent = element.parentElement!;
+  element.remove();
+  parent.append(element);
+  await waitUntil(() => searches.includes('ada'), 'pending debounced request should replay on reconnect');
+  expect(searches.at(-1)).to.equal('ada');
+});

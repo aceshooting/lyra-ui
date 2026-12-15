@@ -9,7 +9,8 @@ import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -182,6 +183,11 @@ function paginationItems(
  *   `detail: { page, pageSize, offset }`, where `offset` is `(page - 1) * pageSize`. Cancelable;
  *   vetoing it suppresses `lr-page-change`. Link-mode
  *   anchors navigate without emitting.
+ *   The page field's own editing events (`beforeinput`, `input`, `change` and the localized
+ *   field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay inside the pager, so an
+ *   ancestor listener can neither observe nor veto a typed draft. A draft past the last
+ *   requestable page (the current page in indeterminate mode once `has-next` is false) or text
+ *   the field cannot parse marks the field `aria-invalid="true"` while typed.
  * @event lr-page-change - Fired when a button or compact field requests a valid page.
  *   `detail: { page, pageSize, offset }`. The component remains controlled and never mutates `page`
  *   itself; link-mode anchors navigate without emitting.
@@ -319,7 +325,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  set to a finite non-negative number it derives `page` as `floor(offset / pageSize) + 1` (a
    *  non-multiple floors to the page containing it) whenever it changes, and again on a `pageSize`
    *  change until `page` is written on its own; `page` wins when both are set in the same update,
-   *  and a `page` written without `offset` leaves the stale offset inert. Negative and non-finite values normalize to
+   *  and a `page` written without `offset` leaves the stale offset inert until `offset` is written
+   *  again (even with the same value). Negative and non-finite values normalize to
    *  `undefined`, which leaves `page` alone. Change events report the matching `offset`. */
   @property({ converter: blankNumberConverter(undefined) })
   get offset(): number | undefined {
@@ -328,7 +335,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   set offset(value: number | undefined) {
     const old = this._offset;
     this._offset = typeof value === 'number' && Number.isFinite(value) && value >= 0 ? finiteCount(value) : undefined;
-    this.requestUpdate('offset', old);
+    // After a `page` write left the offset inert, writing the same offset again is still a request
+    // to page by it: report a change so `applyOffset()` re-engages it.
+    const reengage = this._offset !== undefined && old === this._offset && !this.offsetDrivesPage;
+    this.requestUpdate('offset', reengage ? undefined : old);
   }
   /** Total item count. `-1` enables indeterminate mode. Other non-positive values render the empty state. */
   @property({ converter: blankNumberConverter(0) }) total = 0;
@@ -452,10 +462,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     this.pendingFocusOrigin = null;
   }
 
-  private focusTargetIsInside(target: EventTarget): boolean {
-    if (typeof target !== 'object' || !('nodeType' in target)) return false;
-    const node = target as Node;
-    return this.contains(node) || this.renderRoot.contains(node);
+  /** Whether `target` sits in this pager along the flattened tree, crossing nested shadow roots
+   *  and constructor realms. */
+  private focusTargetIsInside(target: Element): boolean {
+    return composedContains(this, target);
   }
 
   override disconnectedCallback(): void {
@@ -524,10 +534,11 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return (this.indeterminate && this.normalizedPageSize > 0) || this.calculatedTotalPages > 0;
   }
 
-  /** The highest page a request may target: unbounded (subject to `hasNext`, checked separately)
-   *  in indeterminate mode, the derived page count otherwise. */
+  /** The highest page a request may target: unbounded in indeterminate mode while `hasNext` holds
+   *  and the current page once it does not, the derived page count otherwise. */
   private get maxRequestablePage(): number {
-    return this.indeterminate ? Number.MAX_SAFE_INTEGER : this.calculatedTotalPages;
+    if (!this.indeterminate) return this.calculatedTotalPages;
+    return this.hasNext ? Number.MAX_SAFE_INTEGER : Math.max(1, this.currentPage);
   }
 
   /** Read-time-safe view of the controlled `page` property, clamped to `[1, totalPages]` (the
@@ -668,11 +679,16 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (this.indeterminate || this.format === 'compact') ensureLazyChildren(this, 'pagination');
     if (!changed.has('page') || this.pendingFocusPage === undefined) return;
     const requestedPage = this.pendingFocusPage;
-    const active = deepActiveElementIn(this.ownerDocument);
+    // Read from the host's own tree (closed application roots included) and treat any focus inside
+    // this pager -- nested shadow roots such as the localized page field's included -- or fallen
+    // back to the document root as still ours to place.
+    const active = activeFocusFromHost(this);
+    const doc = this.ownerDocument;
     const focusMovedOutside =
       active !== this.pendingFocusOrigin &&
       active !== null &&
-      active !== this.ownerDocument.body &&
+      active !== doc.body &&
+      active !== doc.documentElement &&
       !this.focusTargetIsInside(active);
     this.clearPendingFocus();
     if (this.currentPage !== requestedPage || focusMovedOutside) return;
@@ -701,7 +717,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     }
     if (page !== this.currentPage) {
       const previousPage = this.page;
-      const focusOrigin = deepActiveElementIn(this.ownerDocument);
+      const focusOrigin = activeFocusFromHost(this);
       const pageSize = this.normalizedPageSize;
       const detail = (): LyraPaginationChangeDetail => changeDetail(page, pageSize);
       const vetoed = this.emit('lr-before-page-change', detail(), { cancelable: true }).defaultPrevented;
@@ -728,9 +744,14 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   private onPageInput = (event: Event): void => {
+    // The page field's own editing events are internal to the pager; its public contract is the
+    // page-change event pair.
+    event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     this.draftPage = input.value;
-    this.invalidDraft = input.value !== '' && this.validRequestedPage(input.value) == null;
+    // Text the field could not parse leaves `value` empty but is still an invalid entry.
+    const badInput = input.validity?.badInput === true;
+    this.invalidDraft = badInput || (input.value !== '' && this.validRequestedPage(input.value) == null);
     this.announcedInvalidDraft = null;
   };
 
@@ -741,6 +762,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   }
 
   private commitPage = (event: Event): void => {
+    event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     const page = this.validRequestedPage(input.value);
     if (page == null) {
@@ -1016,7 +1038,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     // it; that copy stays visually hidden (see the styles) behind the shared page-error message.
     const browserDocument = this.browserNumberLocale ? this.ownerDocument : undefined;
     const pageField = needsLocalizedNumberField(this.effectiveLocale, browserDocument)
-      ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent} part="page-input" .strings=${this.strings}
+      ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent}
+          @lr-change-request=${stopChildEvent} @lr-invalid=${stopChildEvent} @beforeinput=${stopChildEvent} part="page-input" .strings=${this.strings}
           style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
           inputmode="numeric" min="1" max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)} step="1"
           required aria-label=${pageLabel} error-text=${this.invalidDraft ? this.invalidPageText() : nothing}
@@ -1037,6 +1060,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         aria-describedby=${this.invalidDraft ? 'page-error' : nothing}
         .value=${live(this.draftPage)}
         ?disabled=${this.controlsDisabled}
+        @beforeinput=${stopChildEvent}
         @input=${this.onPageInput}
         @change=${this.commitPage}
         @keydown=${this.onPageKeyDown}

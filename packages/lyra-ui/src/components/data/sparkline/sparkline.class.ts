@@ -12,6 +12,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { chartValueFractionDigits, formatChartValue } from '../../../internal/chart-number-format.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, readOwnArrayLength, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { styles } from './sparkline.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -24,6 +26,39 @@ import { LYRA_DEFAULT_chartPreparedSummary, LYRA_DEFAULT_chartPreparedUnavailabl
 
 const VIEW = 100;
 const MAX_POINTS = 500;
+/** Longest `values` length scanned index by index; longer (typically sparse) arrays are scanned by
+ * their present index keys instead, so a huge declared length never drives the loop. */
+const MAX_DENSE_SCAN = 1_000_000;
+/** Upper bound on present index keys visited when scanning an array longer than the dense limit. */
+const MAX_KEY_SCAN = 1_000_000;
+
+/** An own data element of a caller array, without invoking accessors or inherited values. */
+function ownSample(values: object, key: string): number {
+  const descriptor = getOwnDataDescriptor(values, key);
+  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR || typeof descriptor.value !== 'number'
+    ? Number.NaN
+    : descriptor.value;
+}
+
+/** Visits own finite-candidate samples of caller data in ascending index order with bounded work.
+ * Revoked proxies, throwing traps, accessors, holes and inherited elements are skipped. */
+function scanValues(values: object, length: number, visit: (value: number, index: number) => void): void {
+  if (length <= MAX_DENSE_SCAN) {
+    for (let index = 0; index < length; index++) visit(ownSample(values, String(index)), index);
+    return;
+  }
+  let previous = -1;
+  let visited = 0;
+  try {
+    for (const key in values) {
+      if (++visited > MAX_KEY_SCAN) break;
+      const index = Number(key);
+      if (!Number.isInteger(index) || index <= previous || index >= length || String(index) !== key) continue;
+      previous = index;
+      visit(ownSample(values, key), index);
+    }
+  } catch { /* A hostile enumeration trap ends the scan with the samples already admitted. */ }
+}
 
 export type LyraSparklineAppearance = 'gradient' | 'line' | 'solid';
 export type LyraSparklineCurve = 'linear' | 'natural' | 'step';
@@ -38,9 +73,10 @@ interface SparklineSample {
 }
 
 /** Keeps endpoints and each source bucket's extrema, with no full filtered input copy. */
-function sampleValues(data: string, values: readonly number[]): SparklineSample {
+function sampleValues(data: string, values: unknown): SparklineSample {
   const text = data.trim();
-  const length = text ? text.length : Array.isArray(values) ? values.length : 0;
+  const array = !text && isRuntimeArray(values) ? values : undefined;
+  const length = text ? text.length : array ? readOwnArrayLength(array) ?? 0 : 0;
   const bucketCount = (MAX_POINTS - 2) / 2;
   type Sample = { value: number; index: number };
   const buckets: { min: Sample; max: Sample }[] = [];
@@ -69,8 +105,8 @@ function sampleValues(data: string, values: readonly number[]): SparklineSample 
     for (let token = tokens.exec(text); token; token = tokens.exec(text))
       accept(Number(token[0]), token.index);
     if (count < 2) return { values: [], positions: [], count: 0 };
-  } else {
-    for (let index = 0; index < length; index++) accept(values[index]!, index);
+  } else if (array) {
+    scanValues(array, length, accept);
   }
   const retained = count <= MAX_POINTS ? small : [first!, last!, ...buckets.flatMap(bucket => bucket ? [bucket.min, bucket.max] : [])];
   retained.sort((a, b) => a.index - b.index);
@@ -158,7 +194,9 @@ export class LyraSparkline extends LyraElement {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Additive programmatic data source used when `data` is empty. Property-only.
-   * Reassign after changes, or call `requestUpdate()` after mutating the existing array. */
+   * Reassign after changes, or call `requestUpdate()` after mutating the existing array. Only own
+   * numeric data elements are read: holes, accessors and inherited values are skipped, and an
+   * array longer than 1,000,000 is scanned through at most 1,000,000 present index keys. */
   @property({ attribute: false }) values: readonly number[] = [];
 
   private _mark: LyraSparklineMark = 'line';
@@ -379,18 +417,21 @@ export class LyraSparkline extends LyraElement {
       });
       return [domain, summary].join(this.localize('chartSummarySeparator'));
     }
-    const last = values.at(-1);
-    if (last === undefined) return this.localize('noData');
-    // Two fraction digits, widened below one so a small value keeps two significant digits
-    // instead of reading "0".
-    const digits = chartValueFractionDigits(last, 2, 2);
+    const sample = values.at(-1);
+    if (sample === undefined) return this.localize('noData');
+    // Negative zero reads as zero, never "-0".
+    const last = sample === 0 ? 0 : sample;
+    const magnitude = Math.abs(last);
     const count = this.valuesMemo?.result === values ? this.valuesMemo.count : values.length;
     return this.localize('trendOf', undefined, {
       count: getNumberFormat(locale).format(count),
       pluralCount: count,
-      value: getNumberFormat(locale, {
-        maximumFractionDigits: digits,
-      }).format(last),
+      // Two fraction digits, widened below one so a small value keeps two significant digits
+      // instead of reading "0"; beyond the 20-digit cap the shared chart format switches to
+      // scientific notation.
+      value: magnitude > 0 && magnitude < 1e-18
+        ? formatChartValue(last, locale)
+        : getNumberFormat(locale, { maximumFractionDigits: chartValueFractionDigits(last, 2, 2) }).format(last),
     });
   }
 

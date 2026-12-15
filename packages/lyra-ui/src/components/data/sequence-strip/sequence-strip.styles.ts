@@ -21,11 +21,16 @@ export const styles = css`
     cursor: pointer;
     transition: var(--lr-transition-interactive);
   }
-  [part='source-retry']:hover, [part='source-exact']:hover {
+  [part='source-retry']:hover, [part='source-exact']:where(:not([aria-disabled='true'])):hover {
     background: ${hoverFill('var(--lr-color-surface)')};
   }
-  [part='source-retry']:active, [part='source-exact']:active {
+  [part='source-retry']:active, [part='source-exact']:where(:not([aria-disabled='true'])):active {
     background: ${activeFill('var(--lr-color-surface)')};
+  }
+  /* An unavailable or disabled exact item stays focusable for inspection but cannot be activated. */
+  [part='source-exact'][aria-disabled='true'] {
+    cursor: default;
+    color: var(--lr-color-text-quiet);
   }
   [part='source-retry']:focus-visible, [part='source-exact']:focus-visible { ${focusRing} }
   /* Browsers show no title tooltip on keyboard focus, so the exact-item keys are spelled out
@@ -205,6 +210,18 @@ export const styles = css`
     [part='legend-swatch'],
     [part='legend-marker-swatch'] {
       border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    /* Forced colors drop the hover and press fills of the source buttons; an outline replaces them. */
+    :is([part='source-retry'], [part='source-exact']:where(:not([aria-disabled='true']))):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :is([part='source-retry'], [part='source-exact']:where(:not([aria-disabled='true']))):active:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='source-exact'][aria-disabled='true'] {
+      color: GrayText;
     }
     /* Forced colors drop the shadow that lifts the tooltip off the strip. */
     [part='tooltip'] {

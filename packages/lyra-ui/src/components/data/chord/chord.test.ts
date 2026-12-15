@@ -3,7 +3,8 @@ import { sendKeys } from '@web/test-runner-commands';
 import { svgChartColor } from '../../../internal/svg-chart.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraChord, LyraChordEntity } from './chord.class.js';
 import '../../lr-chord.js';
 
@@ -496,5 +497,70 @@ it('sizes entity label boxes to the rendered line under an enlarged root font si
       'entity labels stay clipped by their boxes');
   } finally {
     root.style.fontSize = previous;
+  }
+});
+
+it('ignores touch pointerenter and keeps the active hovered entity when another mark leaves', async () => {
+  const el = await fixture<LyraChord>(html`
+    <lr-chord .entities=${ENTITIES} .matrix=${MATRIX} .valueFormatter=${formatValue}></lr-chord>
+  `);
+  const sales = entity(el, 'Sales');
+  const design = entity(el, 'Design');
+
+  sales.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'touch' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.equal('');
+  expect(marks(el, 'ribbon').some((mark) => mark.hasAttribute('data-muted'))).to.equal(false);
+
+  sales.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Sales');
+
+  design.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Design');
+
+  sales.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Design');
+
+  design.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.equal('');
+});
+
+it('shows hover and active feedback on data-table-toggle under forced colors without clobbering focus-visible', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraChord>(html`
+      <lr-chord data-table-toggle style="--lr-transition-interactive: none" .entities=${ENTITIES} .matrix=${MATRIX}></lr-chord>
+    `);
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('none');
+
+    await hoverUntilMatched(toggle, 'data-table-toggle did not receive hover');
+    const hoveredWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(hoveredWidth).to.be.greaterThan(0);
+
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => toggle.matches(':active'), 'data-table-toggle did not enter active state');
+    const activeWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(activeWidth).to.be.greaterThan(hoveredWidth);
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+
+    await focusByKeyboard(toggle);
+    const focusWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(focusWidth).to.be.greaterThan(hoveredWidth);
+    await hoverUntilMatched(toggle, 'focused data-table-toggle did not receive hover');
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(Number.parseFloat(getComputedStyle(toggle).outlineWidth)).to.equal(focusWidth);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
   }
 });

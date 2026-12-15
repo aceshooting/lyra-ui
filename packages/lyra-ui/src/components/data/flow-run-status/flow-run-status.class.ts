@@ -1,4 +1,4 @@
-import { html, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
@@ -9,9 +9,11 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import type { FlowRunDecorations } from '../flow-canvas/flow-types.js';
-import { snapshotFlowDecorations } from '../../../internal/flow-model.js';
+import type { FlowRunDecoration, FlowRunDecorations } from '../flow-canvas/flow-types.js';
+import { flowStatusVariantPaint, snapshotFlowDecorations } from '../../../internal/flow-model.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { styles } from './flow-run-status.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -25,6 +27,14 @@ const MAX_LISTED_TRANSITIONS = 5;
 const DECORATIONS_OWNERSHIP_WARNING_KEY = 'lyra-flow-run-status-decoration-ownership-conflict';
 const DECORATIONS_OWNERSHIP_WARNING =
   '<lr-flow-run-status>: direct and companion decorations writes conflict; the companion decorations take precedence.';
+
+/** One `[part="count"]` chip: a built-in status, or a host-defined `statusVariant`. */
+interface StatusGroup {
+  readonly status: LyraToolStatus;
+  readonly variant?: string;
+  readonly label: string;
+  count: number;
+}
 
 interface FlowCanvasLike extends HTMLElement {
   decorations: FlowRunDecorations | null;
@@ -50,7 +60,9 @@ function isFlowCanvasLike(element: HTMLElement): element is FlowCanvasLike {
  * @slot - Extra host chrome appended to the strip (e.g. a cancel button or a usage badge).
  * @csspart base - The root wrapper. Drops its floating-surface chrome under `frame="plain"`.
  * @csspart summary - The "{done} of {total} steps complete" line.
- * @csspart count - One per status present (text + tone dot, never color-only).
+ * @csspart count - One per status present (text + tone dot, never color-only). A decoration with a
+ *   `statusVariant` counts under its own chip, named by its first `statusLabel` (else the built-in
+ *   status name) and painted from `--lr-flow-status-<variant>-color`; built-in chips come first.
  * @csspart live-region - The visually-hidden, `aria-hidden` mirror of the last step-transition
  *   announcement. The announcement itself lands in the shared light-DOM polite region
  *   (`acquireAnnouncementSink()` in `internal/announcer.ts`), because a live region inside a shadow
@@ -90,7 +102,9 @@ export class LyraFlowRunStatus extends LyraElement {
   private _decorations: FlowRunDecorations = Object.freeze({});
   private decorationsSource?: FlowRunDecorations;
   /** Detached, deeply frozen decoration snapshot, bounded to 10,000 keys and a finite nested-data
-   * budget. Invalid status entries are omitted; assign a new record to update. */
+   * budget. Invalid status entries are omitted; assign a new record to update. An entry's optional
+   * host-defined `statusVariant`/`statusLabel` refine its built-in `status` (an invalid key or a
+   * blank label is dropped, keeping the entry). */
   @property({ attribute: false })
   get decorations(): FlowRunDecorations {
     return this._decorations;
@@ -120,10 +134,11 @@ export class LyraFlowRunStatus extends LyraElement {
    *  outright), so `[part="live-region"]` is only an `aria-hidden` mirror. */
   private readonly announcementController = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly slots = new SlotPresenceController(this);
-  /** The `for` value the companion controller last resolved against. A `for` written before the
-   *  first update (pre-upgrade property, or a synchronous write right after `append()`) differs
-   *  from the value `connectedCallback()` resolved, so the first update re-targets only then. */
-  private resolvedFor: string | null = null;
+  /** A host `aria-describedby` cannot cross the shadow boundary; project it onto the group. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot?.querySelector<HTMLElement>('[part~="base"]') ?? null,
+  );
   private canvasEl?: FlowCanvasLike;
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
@@ -137,7 +152,6 @@ export class LyraFlowRunStatus extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.resolvedFor = this.for;
     this.companionController.connect();
   }
 
@@ -149,7 +163,7 @@ export class LyraFlowRunStatus extends LyraElement {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcementController.adopted();
-    this.resolvedFor = this.for;
+    this.hostDescription.adopted();
     this.companionController.adopt();
   }
 
@@ -167,10 +181,9 @@ export class LyraFlowRunStatus extends LyraElement {
   // update completed" warning.
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('for') && this.for !== this.resolvedFor) {
-      this.resolvedFor = this.for;
-      this.companionController.targetIdChanged();
-    }
+    // A `for` written before the first update (pre-upgrade property, or a synchronous write right
+    // after `append()`) differs from the value `connectedCallback()` resolved, so it retargets too.
+    if (changed.has('for')) this.companionController.syncTargetId();
     if (changed.has('decorations')) {
       this.announceTransitions(changed.get('decorations') as FlowRunDecorations | undefined);
     }
@@ -204,6 +217,11 @@ export class LyraFlowRunStatus extends LyraElement {
     this.lastWrittenDecorations = this.canvasEl.decorations;
   }
 
+  /** A decoration's spoken and visible state name: its host `statusLabel`, else the built-in one. */
+  private decorationLabel(decoration: Readonly<FlowRunDecoration>): string {
+    return decoration.statusLabel ?? this.statusLabel(decoration.status);
+  }
+
   private statusLabel(status: LyraToolStatus): string {
     if (status === 'pending') return this.localize('statusPending');
     if (status === 'running') return this.localize('statusRunning');
@@ -224,11 +242,17 @@ export class LyraFlowRunStatus extends LyraElement {
     if (!previous) return; // first assignment -- nothing to compare against, no spam on mount
     const decorations = this.decorations;
     // Stops one past the listing ceiling: a larger batch is summarized, never enumerated.
-    const changed: [string, LyraToolStatus][] = [];
+    const changed: [string, Readonly<FlowRunDecoration>][] = [];
     for (const id of Object.keys(decorations)) {
-      const status = decorations[id]!.status;
-      if (Object.hasOwn(previous, id) && previous[id]!.status === status) continue;
-      changed.push([id, status]);
+      const decoration = decorations[id]!;
+      const before = Object.hasOwn(previous, id) ? previous[id] : undefined;
+      // A host-defined state change (variant or label) is a transition even under one status.
+      if (
+        before?.status === decoration.status &&
+        before.statusVariant === decoration.statusVariant &&
+        before.statusLabel === decoration.statusLabel
+      ) continue;
+      changed.push([id, decoration]);
       if (changed.length > MAX_LISTED_TRANSITIONS) break;
     }
     if (changed.length === 0) return;
@@ -241,8 +265,8 @@ export class LyraFlowRunStatus extends LyraElement {
       return;
     }
     const labels = this.stepLabels(changed.map(([id]) => id));
-    const messages = changed.map(([id, status]) =>
-      this.localize('flowRunStepStatus', undefined, { label: labels.get(id) ?? id, status: this.statusLabel(status) }),
+    const messages = changed.map(([id, decoration]) =>
+      this.localize('flowRunStepStatus', undefined, { label: labels.get(id) ?? id, status: this.decorationLabel(decoration) }),
     );
     this.announce(getListFormat(this.effectiveLocale, { type: 'conjunction', style: 'long' }).format(messages));
   }
@@ -273,16 +297,29 @@ export class LyraFlowRunStatus extends LyraElement {
   // `canvasEl.nodes` for its node-label lookup, which is safe because that one is read live at the
   // moment of an actual `decorations` change on *this* element (this element's own update cycle),
   // not cached from a possibly-long-past render.
-  private summary(): { done: number; total: number; counts: Record<LyraToolStatus, number> } {
-    const counts: Record<LyraToolStatus, number> = { pending: 0, running: 0, success: 0, error: 0, denied: 0 };
+  private summary(): { done: number; total: number; groups: StatusGroup[] } {
+    const builtIn = new Map<string, StatusGroup>();
+    const variants = new Map<string, StatusGroup>();
     let total = 0;
     let done = 0;
     for (const decoration of Object.values(this.decorations)) {
       total++;
-      counts[decoration.status]++;
+      // Done-ness always follows the built-in status, whatever variant refines it.
       if (DONE_STATUSES.has(decoration.status)) done++;
+      const variant = decoration.statusVariant;
+      const groups = variant ? variants : builtIn;
+      const key = variant ?? decoration.status;
+      const group = groups.get(key);
+      if (group) group.count++;
+      else groups.set(key, {
+        status: decoration.status,
+        ...(variant ? { variant } : {}),
+        label: this.decorationLabel(decoration),
+        count: 1,
+      });
     }
-    return { done, total, counts };
+    const ordered = ALL_STATUSES.flatMap((status) => builtIn.get(status) ?? []);
+    return { done, total, groups: [...ordered, ...variants.values()] };
   }
 
   override render(): TemplateResult {
@@ -299,7 +336,7 @@ export class LyraFlowRunStatus extends LyraElement {
   }
 
   private renderSummary(): TemplateResult {
-    const { done, total, counts } = this.summary();
+    const { done, total, groups } = this.summary();
     const number = getNumberFormat(this.effectiveLocale);
     return html`
       <div part="summary">${this.localize('flowRunSummary', undefined, {
@@ -307,11 +344,16 @@ export class LyraFlowRunStatus extends LyraElement {
         total: number.format(total),
         pluralCount: total,
       })}</div>
-      ${ALL_STATUSES.filter((s) => counts[s] > 0).map(
-        (s) => html`<span part="count" data-status=${s}><span class="tone-dot"></span>${this.localize(
+      ${groups.map(
+        (group) => html`<span
+          part="count"
+          data-status=${group.status}
+          data-status-variant=${group.variant ?? nothing}
+          style=${styleMap(flowStatusVariantPaint(group.variant))}
+        ><span class="tone-dot"></span>${this.localize(
           'flowRunStatusCount',
           undefined,
-          { status: this.statusLabel(s), count: number.format(counts[s]) },
+          { status: group.label, count: number.format(group.count) },
         )}</span>`,
       )}
     `;

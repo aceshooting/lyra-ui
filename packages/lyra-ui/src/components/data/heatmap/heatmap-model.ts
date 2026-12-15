@@ -61,7 +61,9 @@ export interface HeatmapCalendarData {
    * weekday label. Auto never shrinks below the built-in 28px gutter and is capped at 40% of the
    * host width. Unset preserves the original 28px geometry. */
   readonly weekdayLabelWidth?: number | 'auto';
+  /** Weekday-axis label override; a throw or a non-string result keeps the built-in label. */
   readonly weekdayLabelText?: (jsWeekday: number) => string | undefined;
+  /** Month-axis label override; a throw or a non-string result keeps the built-in label. */
   readonly monthLabelText?: (
     jsMonth: number,
     year: number

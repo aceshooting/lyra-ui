@@ -341,4 +341,33 @@ describe('<lr-gantt>', () => {
     el.remove();
     await new Promise(resolve => setTimeout(resolve, 0));
   });
+
+  it('draws labelled ticks with a real position and length at both ends of the date range', async () => {
+    const max = 8_640_000_000_000_000;
+    const day = 86_400_000;
+    const el = await mountGantt(html`<lr-gantt time-zone="UTC"></lr-gantt>`);
+    for (const [edge, start] of [['earliest', -max], ['latest', max - day]] as const) {
+      el.tasks = [{ id: 'edge', title: 'Edge', start, end: start + day }];
+      for (const scale of ['hour', 'day', 'week', 'month', 'quarter', 'year'] as const) {
+        el.scale = scale;
+        await el.updateComplete;
+        const tiers = [...root(el).querySelectorAll<HTMLElement>('[part="timescale-major"], [part="timescale-minor"]')];
+        expect(tiers).to.have.length(2);
+        for (const tier of tiers) {
+          const label = `${edge} ${scale} ${tier.getAttribute('part')}`;
+          const ticks = [...tier.querySelectorAll<HTMLElement>('[part="tick"]')];
+          expect(ticks.length, label).to.be.greaterThan(0);
+          // The tiers cover the range from its start, without gaps.
+          let at = 0;
+          for (const tick of ticks) {
+            expect(Number(tick.style.getPropertyValue('--_lr-gantt-at')), label).to.be.closeTo(at, 1e-6);
+            const length = Number(tick.style.getPropertyValue('--_lr-gantt-length'));
+            expect(length, label).to.be.greaterThan(0);
+            expect(tick.textContent!.trim(), label).to.not.equal('');
+            at += length;
+          }
+        }
+      }
+    }
+  });
 });

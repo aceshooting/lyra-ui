@@ -1092,3 +1092,83 @@ describe('bidi isolation of formatted captions', () => {
     });
   }
 });
+
+describe('hidden SVG part getBBox resilience', () => {
+  const flushFit = async (el: LyraGauge): Promise<void> => {
+    await el.updateComplete;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+  };
+
+  for (const throwOnHidden of [false, true] as const) {
+    for (const shape of ['radial', 'ring', 'linear'] as const) {
+      it(`tolerates hidden base and label parts in ${shape} mode${throwOnHidden ? ' when getBBox throws on hidden SVG' : ''}`, async () => {
+        const sheet = new CSSStyleSheet();
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+        const errors: unknown[] = [];
+        const onError = (event: ErrorEvent): void => {
+          errors.push(event.error ?? event.message);
+        };
+        window.addEventListener('error', onError);
+        const bboxDescriptor = Object.getOwnPropertyDescriptor(SVGGraphicsElement.prototype, 'getBBox')!;
+        if (throwOnHidden) {
+          const originalGetBBox = bboxDescriptor.value as (this: SVGGraphicsElement) => DOMRect;
+          Object.defineProperty(SVGGraphicsElement.prototype, 'getBBox', {
+            ...bboxDescriptor,
+            value(this: SVGGraphicsElement): DOMRect {
+              for (let node: Element | null = this; node; node = node.parentElement) {
+                if (getComputedStyle(node).display === 'none') {
+                  throw new DOMException('NS_ERROR_FAILURE');
+                }
+              }
+              return originalGetBBox.call(this);
+            },
+          });
+        }
+        try {
+          sheet.replaceSync('lr-gauge::part(base) { display: none; }');
+          const hiddenBase = await fixture<LyraGauge>(
+            html`<lr-gauge shape=${shape} value="72" label="CPU" value-text="72.4567890123456"></lr-gauge>`,
+          );
+          hiddenBase.style.inlineSize = '160px';
+          hiddenBase.style.blockSize = '160px';
+          hiddenBase.requestUpdate();
+          await flushFit(hiddenBase);
+          expect(errors).to.deep.equal([]);
+          expect(hiddenBase.shadowRoot!.querySelectorAll('text[visibility="hidden"]').length).to.equal(0);
+          hiddenBase.remove();
+
+          sheet.replaceSync('lr-gauge::part(label) { display: none; }');
+          const hiddenLabel = await fixture<LyraGauge>(
+            html`<lr-gauge shape=${shape} value="72" label="CPU" value-text="72.4567890123456"></lr-gauge>`,
+          );
+          hiddenLabel.style.inlineSize = shape === 'linear' ? '240px' : '160px';
+          hiddenLabel.requestUpdate();
+          await flushFit(hiddenLabel);
+          const valueEl = hiddenLabel.shadowRoot!.querySelector<SVGTextElement>('[part="value"]')!;
+          if (shape === 'linear') {
+            await waitUntil(
+              () => valueEl.textContent === '72.4567890123456',
+              'linear value caption did not fit across the available width when label is hidden',
+            );
+          } else {
+            await waitUntil(() => {
+              const box = valueEl.getBBox();
+              const dx = Math.max(Math.abs(box.x - 50), Math.abs(box.x + box.width - 50));
+              const dy = Math.max(Math.abs(box.y - 50), Math.abs(box.y + box.height - 50));
+              return Math.hypot(dx, dy) <= 35;
+            }, `${shape} value caption did not fit when label is hidden`);
+          }
+          expect(errors).to.deep.equal([]);
+          expect(hiddenLabel.shadowRoot!.querySelectorAll('text[visibility="hidden"]').length).to.equal(0);
+        } finally {
+          if (throwOnHidden) {
+            Object.defineProperty(SVGGraphicsElement.prototype, 'getBBox', bboxDescriptor);
+          }
+          window.removeEventListener('error', onError);
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
+        }
+      });
+    }
+  }
+});

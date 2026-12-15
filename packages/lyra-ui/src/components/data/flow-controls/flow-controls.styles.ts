@@ -50,8 +50,9 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
   /* The pressed lock paints from its own token, so a resting --lr-icon-button-color never hides
-     the locked state; the pointer tokens still apply on top of it. */
-  [part='lock'][aria-pressed='true'] {
+     the locked state; the pressed qualifier stays in :where() so the shared hover and press rules
+     still outrank it and the pointer tokens apply on top of it. */
+  [part='lock']:where([aria-pressed='true']) {
     --_lr-flow-controls-lock-color: var(--lr-flow-controls-lock-active-color, var(--lr-color-brand));
     --_lr-icon-button-color-hover-default: var(--_lr-flow-controls-lock-color);
     --_lr-icon-button-color-active-default: var(--_lr-flow-controls-lock-color);

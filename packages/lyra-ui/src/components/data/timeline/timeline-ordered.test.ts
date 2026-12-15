@@ -166,3 +166,47 @@ describe('lr-timeline ordered', () => {
     expect(moved.shadowRoot!.querySelector('[part="marker-number"]') === null).to.equal(true);
   });
 });
+
+describe('items moving between timelines', () => {
+  it('keeps the number a later timeline\'s stale slot change would otherwise clear', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-timeline id="first" ordered><lr-timeline-item>A1</lr-timeline-item></lr-timeline>
+      <lr-timeline id="second" ordered><lr-timeline-item>B1</lr-timeline-item><lr-timeline-item id="moved">B2</lr-timeline-item></lr-timeline>
+    </div>`);
+    const first = wrapper.querySelector<LyraTimeline>('#first')!;
+    const second = wrapper.querySelector<LyraTimeline>('#second')!;
+    await settle(first);
+    await settle(second);
+    const added = document.createElement('lr-timeline-item');
+    added.textContent = 'A2';
+    // The first timeline's slot change is signalled before the second's removal.
+    first.append(added);
+    first.append(wrapper.querySelector('#moved')!);
+    await settle(first);
+    await settle(second);
+    expect(numbers(first)).to.deep.equal(['1', '2', '3']);
+    expect(numbers(second)).to.deep.equal(['1']);
+  });
+
+  it('keeps the time-scale offset a later timeline\'s stale slot change would otherwise clear', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-timeline id="first" scale="time"><lr-timeline-item .timestamp=${0}>A1</lr-timeline-item></lr-timeline>
+      <lr-timeline id="second" scale="time"
+        ><lr-timeline-item .timestamp=${0}>B1</lr-timeline-item
+        ><lr-timeline-item id="moved" .timestamp=${1000}>B2</lr-timeline-item></lr-timeline
+      >
+    </div>`);
+    const first = wrapper.querySelector<LyraTimeline>('#first')!;
+    const second = wrapper.querySelector<LyraTimeline>('#second')!;
+    await settle(first);
+    await settle(second);
+    const added = document.createElement('lr-timeline-item') as LyraTimelineItem;
+    added.timestamp = 500;
+    first.append(added);
+    const moved = wrapper.querySelector<HTMLElement>('#moved')!;
+    first.append(moved);
+    await settle(first);
+    await settle(second);
+    expect(moved.style.getPropertyValue('--_lr-timeline-item-offset')).to.equal('100%');
+  });
+});

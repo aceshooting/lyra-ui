@@ -25,7 +25,7 @@ import {
   weekdayLabels,
 } from '../../../internal/calendar-core.js';
 import type { LyraDatePickerFirstDayOfWeek } from '../../forms/date-picker/date-picker.class.js';
-import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { eventLocalIsoDay } from '../../../internal/calendar-event-time.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './calendar.styles.js';
@@ -155,6 +155,7 @@ const canonicalEventSnapshots = new WeakMap<
   readonly unknown[],
   readonly CanonicalCalendarEvent[]
 >();
+const EMPTY_EVENTS: readonly CanonicalCalendarEvent[] = Object.freeze([]);
 
 /** Copies only fields rendered by the calendar; the original event stays opaque and is emitted by identity. */
 /** A `repeat()` identity for a rendered event from its projected fields (the source stays opaque). */
@@ -199,8 +200,9 @@ function projectCalendarEvent(value: unknown): CanonicalCalendarEvent | undefine
 }
 
 function canonicalCalendarEvents(
-  values: readonly unknown[]
+  values: unknown
 ): readonly CanonicalCalendarEvent[] {
+  if (!isRuntimeArray(values)) return EMPTY_EVENTS;
   const cached = canonicalEventSnapshots.get(values);
   if (cached) return cached;
   const projected: CanonicalCalendarEvent[] = [];
@@ -666,14 +668,19 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   }
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.view === 'year' && (changed.has('view') || changed.has('viewDate')) &&
+    if ((changed.has('view') || changed.has('viewDate')) &&
       shadowFocusTarget(this)?.matches('[data-date]')) {
       const retainsFocus = captureFocusContinuity(this);
       this.scheduleAfterUpdate(() => {
-        if (retainsFocus() && this.view === 'year') {
-          this.renderRoot.querySelector<HTMLElement>('[data-date][tabindex="0"]')?.focus();
-        }
-      }, 'calendar-year-focus');
+        if (!retainsFocus()) return;
+        const tabStop = this.renderRoot.querySelector<HTMLElement>('[data-date][tabindex="0"]');
+        const active = shadowFocusTarget(this);
+        if (tabStop && active === tabStop) return;
+        const target = tabStop ??
+          this.renderRoot.querySelector<HTMLElement>('[part="agenda-event"], [part="month-select"]') ??
+          this.renderRoot.querySelector<HTMLElement>('[part="title"]');
+        target?.focus();
+      }, 'calendar-day-focus');
     }
     if (changed.has('withoutHeader') && this.withoutHeader && shadowFocusTarget(this)?.closest('[part~="header"]')) {
       // The focused header control is about to unmount; keep focus inside the calendar.
@@ -812,7 +819,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
       const { background, foreground } = this.eventPaint(item);
       return html`<button part="event" type="button"
         style=${styleMap({ backgroundColor: background, color: foreground })}
-        @click=${(event: Event) => { event.stopPropagation(); this.emit('lr-event-select', { event: item.source }); }}
+        @click=${() => this.emit('lr-event-select', { event: item.source })}
       >${bdi(item.title)}</button> `;
     })}${events.length > MAX_DAY_CELL_EVENTS ? html`<span part="event-limit">${this.localize('calendarEventsOverflow',
       undefined, { n: getNumberFormat(this.effectiveLocale).format(events.length - MAX_DAY_CELL_EVENTS) })}</span>` : nothing}`;

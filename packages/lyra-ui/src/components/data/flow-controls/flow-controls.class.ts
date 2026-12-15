@@ -9,6 +9,7 @@ import type { LyraFrame } from '../../../internal/variants.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { styles } from './flow-controls.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -132,6 +133,11 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
     isFlowCanvasLike,
     (next) => this.attachCanvas(next),
   );
+  /** A host `aria-describedby` cannot cross the shadow boundary; project it onto the group. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot?.querySelector<HTMLElement>('[part~="base"]') ?? null,
+  );
 
   constructor() {
     super();
@@ -152,18 +158,27 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription.adopted();
     this.companionController.adopt();
   }
 
-  // Guarded by `hasUpdated` -- `connectedCallback()` already ran the initial `resolveAndAttach()`
-  // before the first render, so only a genuine runtime `for` change (never the first update, where
-  // `for` always appears in `changed` alongside every other reactive property) should redo it.
-  // Runs from `willUpdate()`, not `updated()`, so the reset lands in the render this same cycle
-  // produces instead of synchronously scheduling a second cycle from within `updated()`.
+  // Compares against the `for` the controller last resolved rather than gating on `hasUpdated`: a
+  // `for` written after connection but before the first update is a real retarget too. Runs from
+  // `willUpdate()`, not `updated()`, so the reset lands in the render this same cycle produces.
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.hasUpdated && changed.has('for')) {
-      this.companionController.targetIdChanged();
+    if (changed.has('for')) this.companionController.syncTargetId();
+  }
+
+  /** The resolved canvas only while it is not locked. The companion snapshot that disables these
+   *  buttons arrives a frame later, so each viewport action re-reads the live lock first. */
+  private unlockedCanvas(): FlowCanvasLike | undefined {
+    const canvas = this.canvasEl;
+    if (!canvas || this.canvasReadonly) return undefined;
+    try {
+      return canvas.readonly === false ? canvas : undefined;
+    } catch {
+      return undefined;
     }
   }
 
@@ -209,7 +224,7 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
         ?disabled=${disabled || this.canvasReadonly || this.atMaxZoom}
         aria-label=${this.localize('zoomIn')}
         title=${this.localize('zoomIn')}
-        @click=${() => this.canvasEl?.zoomIn()}
+        @click=${() => this.unlockedCanvas()?.zoomIn()}
       >${plusIcon()}</button>
       <button
         part="zoom-out"
@@ -217,7 +232,7 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
         ?disabled=${disabled || this.canvasReadonly || this.atMinZoom}
         aria-label=${this.localize('zoomOut')}
         title=${this.localize('zoomOut')}
-        @click=${() => this.canvasEl?.zoomOut()}
+        @click=${() => this.unlockedCanvas()?.zoomOut()}
       >${minusIcon()}</button>
       <button
         part="fit"
@@ -225,7 +240,7 @@ export class LyraFlowControls extends LyraElement<LyraFlowControlsEventMap> {
         ?disabled=${disabled || this.canvasReadonly}
         aria-label=${this.localize('zoomToFit')}
         title=${this.localize('zoomToFit')}
-        @click=${() => this.canvasEl?.fit()}
+        @click=${() => this.unlockedCanvas()?.fit()}
       >${fitIcon()}</button>
       ${this.withoutLock
         ? nothing

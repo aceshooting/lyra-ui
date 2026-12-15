@@ -5,7 +5,7 @@ import type { LyraTimelineItem } from '../../lr-timeline-item.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 
-type Probe = { timelineItems(): LyraTimelineItem[]; applyTimeScale(): void; timeRange(values: (number | null)[]): [number, number] | null; scrollOverflow: { observeExtra(items: Iterable<Element>): void } };
+type Probe = { timelineItems(): LyraTimelineItem[]; applyTimeScale(): void; timeRange(values: (number | null)[]): [number, number] | null; scrollOverflow: { replaceExtras(items: Iterable<Element>): void } };
 it('does no per-item style reset for a 10000-item flow projection', () => {
   const el = document.createElement('lr-timeline') as LyraTimeline;
   const probe = el as unknown as Probe;
@@ -21,11 +21,11 @@ it('does not re-observe every item on an unrelated update', async () => {
   const el = await fixture<LyraTimeline>(html`<lr-timeline><lr-timeline-item></lr-timeline-item></lr-timeline>`);
   await twoFrames();
   const probe = el as unknown as Probe;
-  const original = probe.scrollOverflow.observeExtra;
+  const original = probe.scrollOverflow.replaceExtras;
   let observations = 0;
-  probe.scrollOverflow.observeExtra = items => { observations += [...items].length; };
+  probe.scrollOverflow.replaceExtras = items => { observations += [...items].length; };
   try { el.accessibleLabel = 'Changed'; await el.updateComplete; expect(observations).to.equal(0); }
-  finally { probe.scrollOverflow.observeExtra = original; }
+  finally { probe.scrollOverflow.replaceExtras = original; }
 });
 it('reduces large timestamp ranges without spreading argument lists', () => {
   const el = document.createElement('lr-timeline') as LyraTimeline;

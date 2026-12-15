@@ -213,4 +213,30 @@ describe('lr-calendar year-view month content and header removal', () => {
     await calendar.updateComplete;
     expect(root.querySelector('[part="title"]')?.textContent).to.equal('March 2024');
   });
+
+  it('preserves keyboard focus when leaving year view from a focused day cell', async () => {
+    const calendar = await fixture<LyraCalendar>(html`
+      <lr-calendar view="year" view-date="2024-03-01" value="2024-03-15"
+        .events=${[{ date: '2024-03-15', title: 'Summit' }]}></lr-calendar>
+    `);
+    const root = calendar.shadowRoot!;
+    await focusByKeyboard(day(calendar, '2024-03-15'));
+
+    calendar.view = 'month';
+    await calendar.updateComplete;
+    await waitUntil(() => root.activeElement?.getAttribute('data-date') === '2024-03-15',
+      'focus did not land on the month view day tab stop');
+    expect(root.activeElement?.getAttribute('tabindex')).to.equal('0');
+
+    calendar.view = 'year';
+    await calendar.updateComplete;
+    await waitUntil(() => root.activeElement?.getAttribute('data-date') === '2024-03-15',
+      'focus did not land on the year view day tab stop');
+
+    calendar.view = 'agenda';
+    await calendar.updateComplete;
+    await waitUntil(() => root.activeElement?.getAttribute('part') === 'agenda-event',
+      'focus did not land on the agenda event when leaving year view');
+    expect(root.activeElement?.textContent).to.include('Summit');
+  });
 });

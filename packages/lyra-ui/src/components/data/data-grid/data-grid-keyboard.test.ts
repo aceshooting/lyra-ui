@@ -2,6 +2,7 @@ import { expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
+import type { DataGridColumn } from './data-grid-types.js';
 import { type Person, columns, dataGrid, rows } from '../../../../test/data-grid.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
@@ -397,5 +398,85 @@ describe('data-grid column resize parity with lr-table', () => {
     expect(requests).to.deep.equal([210]);
     expect(commits).to.equal(0);
     expect(element.getState().widths?.['name']).to.equal(undefined);
+  });
+
+  it('ignores keys from open-shadow nested controls, non-selectable Space, and Shift/Alt Ctrl+A/C', async () => {
+    const shadowCols: DataGridColumn<Person>[] = [
+      {
+        field: 'name',
+        label: 'Name',
+        formatter: (value) => {
+          const host = document.createElement('div');
+          const root = host.attachShadow({ mode: 'open' });
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = String(value);
+          root.append(button);
+          return host;
+        },
+      },
+      { field: 'team', label: 'Team' },
+    ];
+    const element = await dataGrid(html`
+      <lr-data-grid
+        label="People"
+        row-key="id"
+        selectable="multiple"
+        .selectableRows=${(row: Person) => row.id !== 1}
+        .columns=${shadowCols}
+        .data=${rows}
+      ></lr-data-grid>
+    `);
+
+    const nestedHost = cell(element, 0, 0).querySelector('div')!;
+    const nestedButton = nestedHost.shadowRoot!.querySelector('button')!;
+    const nestedArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    nestedButton.dispatchEvent(nestedArrow);
+    expect(nestedArrow.defaultPrevented).to.equal(false);
+
+    const nonSelectableSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    cell(element, 0, 1).dispatchEvent(nonSelectableSpace);
+    expect(nonSelectableSpace.defaultPrevented).to.equal(false);
+    expect(element.selectedKeys).to.deep.equal([]);
+
+    const selectableSpace = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    cell(element, 1, 1).dispatchEvent(selectableSpace);
+    expect(selectableSpace.defaultPrevented).to.equal(true);
+    expect(element.selectedKeys).to.deep.equal([2]);
+
+    let copied = 0;
+    element.addEventListener('lr-copy', () => { copied += 1; });
+    for (const init of [
+      { key: 'a', ctrlKey: true, shiftKey: true },
+      { key: 'a', ctrlKey: true, altKey: true },
+      { key: 'c', ctrlKey: true, shiftKey: true },
+      { key: 'c', ctrlKey: true, altKey: true },
+    ] satisfies Array<KeyboardEventInit & { key: string }>) {
+      const event = new KeyboardEvent('keydown', {
+        ...init,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      cell(element, 1, 1).dispatchEvent(event);
+      expect(event.defaultPrevented, `${init.key} ${JSON.stringify(init)}`).to.equal(false);
+    }
+    expect(element.selectedKeys).to.deep.equal([2]);
+    expect(copied).to.equal(0);
   });
 });

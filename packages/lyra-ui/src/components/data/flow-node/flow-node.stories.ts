@@ -40,6 +40,26 @@ export const RunStates: Story = {
   `,
 };
 
+export const HostDefinedStates: Story = {
+  name: 'Host-defined run states',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`status-variant` refines the built-in `status` with a host state painted from `--lr-flow-status-<variant>-color`; `status-label` names it. An unset variant color keeps the built-in status color.',
+      },
+    },
+  },
+  render: () => html`
+    <div
+      style="display:flex;flex-direction:column;gap:1rem;align-items:flex-start;--lr-flow-status-skipped-color:var(--lr-color-neutral-fill-loud)"
+    >
+      <lr-flow-node heading="Fetch data" status="success" status-variant="skipped" status-label="Skipped"></lr-flow-node>
+      <lr-flow-node heading="Approve" status="pending" status-variant="waiting" status-label="Waiting for approval"></lr-flow-node>
+    </div>
+  `,
+};
+
 export const RetintedRunStates: Story = {
   name: 'Retinted run states',
   parameters: {

@@ -3,11 +3,14 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import "../../lr-document-library.js";
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import '../../lr-document-library.js';
 import type {
+  DocumentLibraryCursorSource,
   LyraDocumentLibrary,
   LibraryDocument,
-} from "../../lr-document-library.js";
+} from '../../lr-document-library.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 
 const docs: LibraryDocument[] = [
@@ -1506,4 +1509,268 @@ it('reports malformed tag arrays and tolerates an unreadable inventory length', 
   library.documents = unreadable([{ id: 'bad', name: 'Unknown inventory' }]);
   expect(library.documents.length).to.equal(0);
   expect(library.documentsTruncated).to.equal(0);
+});
+
+describe('document-library containment, cursor recovery, rollback sync, descriptors, focus ring, and whitespace', () => {
+  const createCursorSource = (scope = 'scope-a'): DocumentLibraryCursorSource => ({
+    revision: 'r1',
+    scope,
+    query: async () => ({
+      rows: [{ key: 'd1', value: { id: 'd1', name: 'Alpha Overview.docx', tags: ['ops'] } }],
+      nextCursor: null,
+    }),
+  });
+
+  it('contains lr-change-request on the composed search input and prevents ancestor vetoes from reverting it', async () => {
+    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
+    const search = el.shadowRoot!.querySelector<HTMLElement & { value: string; updateComplete: Promise<boolean> }>('[part="search"]')!;
+    await search.updateComplete;
+    const childRequests: string[] = [];
+    const leaked: string[] = [];
+    const onChildRequest = (event: Event): void => {
+      childRequests.push((event as CustomEvent<{ value: string }>).detail.value);
+    };
+    const onAncestorVeto = (event: Event): void => {
+      leaked.push(event.type);
+      event.preventDefault();
+    };
+    search.addEventListener('lr-change-request', onChildRequest);
+    el.addEventListener('lr-change-request', onAncestorVeto);
+    document.addEventListener('lr-change-request', onAncestorVeto);
+    try {
+      search.focus();
+      await sendKeys({ type: 'Alpha' });
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      await search.updateComplete;
+      expect(childRequests).to.include('Alpha');
+      expect(leaked).to.deep.equal([]);
+      expect(el.searchTerm).to.equal('Alpha');
+      expect(search.value).to.equal('Alpha');
+
+      await sendKeys({ type: '!' });
+      search.shadowRoot!.querySelector('input')!.blur();
+      await el.updateComplete;
+      await search.updateComplete;
+      expect(childRequests).to.include('Alpha!');
+      expect(leaked).to.deep.equal([]);
+      expect(el.searchTerm).to.equal('Alpha!');
+      expect(search.value).to.equal('Alpha!');
+    } finally {
+      search.removeEventListener('lr-change-request', onChildRequest);
+      el.removeEventListener('lr-change-request', onAncestorVeto);
+      document.removeEventListener('lr-change-request', onAncestorVeto);
+    }
+  });
+
+  it('prunes off-inventory selection and tags on cursorSource exit and clears invalid cursor flags on exit and same-ref recovery', async () => {
+    const el = await fixture<LyraDocumentLibrary>(
+      html`<lr-document-library .documents=${docs} .cursorSource=${createCursorSource('scope-a')}></lr-document-library>`,
+    );
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'initial cursor load');
+    el.selectedDocumentIds = ['d1', 'off-inventory'];
+    el.tagFilter = ['ops', 'off-tag'];
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'cursor query with selection and tags');
+
+    el.cursorSource = undefined;
+    await el.updateComplete;
+    expect(el.selectedDocumentIds).to.deep.equal(['d1']);
+    expect(el.tagFilter).to.deep.equal(['ops']);
+
+    el.cursorSource = createCursorSource('scope-b');
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 're-entered cursor mode');
+    el.selectedDocumentIds = ['d1'];
+    el.tagFilter = ['ops'];
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'cursor valid inputs');
+    const validSelection = el.selectedDocumentIds;
+    const validTags = el.tagFilter;
+
+    el.selectedDocumentIds = [''];
+    await waitUntil(() => el.cursorNavigation.status === 'error', 'invalid cursor selection');
+    el.selectedDocumentIds = validSelection;
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'same-ref selection recovery');
+
+    el.tagFilter = [''];
+    await waitUntil(() => el.cursorNavigation.status === 'error', 'invalid cursor tagFilter');
+    el.tagFilter = validTags;
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'same-ref tagFilter recovery');
+
+    el.selectedDocumentIds = [''];
+    el.tagFilter = [''];
+    await waitUntil(() => el.cursorNavigation.status === 'error', 'both cursor inputs invalid');
+    el.cursorSource = undefined;
+    await el.updateComplete;
+    el.cursorSource = createCursorSource('scope-c');
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'flags cleared on cursor exit');
+
+    el.tagFilter = [''];
+    await waitUntil(() => el.cursorNavigation.status === 'error', 'invalid cursor tag before disconnect');
+    const parent = el.parentElement!;
+    el.remove();
+    el.cursorSource = undefined;
+    parent.append(el);
+    await el.updateComplete;
+    el.cursorSource = createCursorSource('scope-d');
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'flags cleared on disconnected cursor exit');
+  });
+
+  it('re-syncs controlled search, checkbox, and tag-filter children on rollback and ignores non-target or malformed child events', async () => {
+    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
+    const table = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-table')!;
+    const search = el.shadowRoot!.querySelector<HTMLElement & { value: string; updateComplete: Promise<boolean> }>('[part="search"]')!;
+    const combobox = el.shadowRoot!.querySelector<HTMLElement & { value: string[]; updateComplete: Promise<boolean> }>('[part="tag-filter"]')!;
+    await Promise.all([table.updateComplete, search.updateComplete, combobox.updateComplete]);
+
+    const rollbackFilter = (): void => {
+      el.searchTerm = '';
+      el.tagFilter = [];
+    };
+    const rollbackSelection = (): void => {
+      el.selectedDocumentIds = [];
+    };
+    el.addEventListener('lr-filter-change', rollbackFilter);
+    el.addEventListener('lr-selection-change', rollbackSelection);
+    try {
+      search.value = 'Alpha';
+      search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'Alpha' }, bubbles: true, composed: true }));
+      await el.updateComplete;
+      await search.updateComplete;
+      expect(el.searchTerm).to.equal('');
+      expect(search.value).to.equal('');
+
+      combobox.value = ['ops'];
+      combobox.dispatchEvent(new Event('change', { bubbles: true }));
+      await el.updateComplete;
+      await combobox.updateComplete;
+      expect(el.tagFilter).to.deep.equal([]);
+      expect(combobox.value).to.deep.equal([]);
+
+      const rowCheckbox = table.shadowRoot!.querySelector<HTMLElement & { checked: boolean; updateComplete: Promise<boolean> }>('tbody lr-checkbox')!;
+      const headerCheckbox = table.shadowRoot!.querySelector<HTMLElement & { checked: boolean; indeterminate: boolean; updateComplete: Promise<boolean> }>('thead lr-checkbox')!;
+      await Promise.all([rowCheckbox.updateComplete, headerCheckbox.updateComplete]);
+
+      rowCheckbox.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.click();
+      await el.updateComplete;
+      await table.updateComplete;
+      await Promise.all([rowCheckbox.updateComplete, headerCheckbox.updateComplete]);
+      expect(el.selectedDocumentIds).to.deep.equal([]);
+      expect(rowCheckbox.checked).to.equal(false);
+      expect(headerCheckbox.checked).to.equal(false);
+      expect(headerCheckbox.indeterminate).to.equal(false);
+
+      headerCheckbox.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.click();
+      await el.updateComplete;
+      await table.updateComplete;
+      await Promise.all([rowCheckbox.updateComplete, headerCheckbox.updateComplete]);
+      expect(el.selectedDocumentIds).to.deep.equal([]);
+      expect(headerCheckbox.checked).to.equal(false);
+      expect(headerCheckbox.indeterminate).to.equal(false);
+    } finally {
+      el.removeEventListener('lr-filter-change', rollbackFilter);
+      el.removeEventListener('lr-selection-change', rollbackSelection);
+    }
+
+    let filterEvents = 0;
+    const countFilters = (): void => { filterEvents += 1; };
+    el.addEventListener('lr-filter-change', countFilters);
+    try {
+      const searchChild = document.createElement('span');
+      search.append(searchChild);
+      searchChild.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'spoof' }, bubbles: true }));
+      searchChild.remove();
+      search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 42 } }));
+      const option = combobox.querySelector('lr-option')!;
+      option.dispatchEvent(new Event('change', { bubbles: true }));
+      await el.updateComplete;
+      expect(filterEvents).to.equal(0);
+      expect(el.searchTerm).to.equal('');
+      expect(el.tagFilter).to.deep.equal([]);
+    } finally {
+      el.removeEventListener('lr-filter-change', countFilters);
+    }
+  });
+
+  it('snapshots selectedDocumentIds and tagFilter via own data descriptors and lets newer reentrant writes win', async () => {
+    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
+    let getterCalls = 0;
+    let iteratorCalls = 0;
+    const makeGuarded = (validValue: string): string[] => {
+      const list = new Array<string>(3);
+      Object.defineProperty(list, '0', {
+        enumerable: true,
+        get(): string {
+          getterCalls += 1;
+          return 'd1';
+        },
+      });
+      list[2] = validValue;
+      list[Symbol.iterator] = () => {
+        iteratorCalls += 1;
+        return [validValue].values();
+      };
+      return list;
+    };
+
+    el.selectedDocumentIds = makeGuarded('d2');
+    el.tagFilter = makeGuarded('ops');
+    await el.updateComplete;
+    expect(getterCalls).to.equal(0);
+    expect(iteratorCalls).to.equal(0);
+    expect(el.selectedDocumentIds).to.deep.equal(['d2']);
+    expect(el.tagFilter).to.deep.equal(['ops']);
+
+    const reentrantSelection = new Proxy(['d1'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.selectedDocumentIds = ['d3'];
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.selectedDocumentIds = reentrantSelection;
+    expect(el.selectedDocumentIds).to.deep.equal(['d3']);
+
+    const reentrantTags = new Proxy(['ops'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.tagFilter = ['onboarding'];
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.tagFilter = reentrantTags;
+    expect(el.tagFilter).to.deep.equal(['onboarding']);
+  });
+
+  it('renders the token focus ring on cursor-navigation when focused via keyboard modality', async () => {
+    const el = await fixture<LyraDocumentLibrary>(
+      html`<lr-document-library .cursorSource=${createCursorSource()}></lr-document-library>`,
+    );
+    await waitUntil(() => el.cursorNavigation.status === 'ready', 'cursor navigation rendered');
+    el.style.setProperty('--lr-focus-ring-width', '3px');
+    el.style.setProperty('--lr-focus-ring-color', 'rgb(1, 2, 3)');
+    const nav = el.shadowRoot!.querySelector<HTMLElement>('[part="cursor-navigation"]')!;
+    await focusByKeyboard(nav);
+    expect(nav.matches(':focus-visible')).to.equal(true);
+    const style = getComputedStyle(nav);
+    expect(style.outlineStyle).to.equal('solid');
+    expect(style.outlineWidth).to.equal('3px');
+    expect(style.outlineColor).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('renders no template whitespace inside document-library or its button parts under white-space: pre', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div><lr-document-library .documents=${docs} .selectedDocumentIds=${['d1']}></lr-document-library></div>`,
+    );
+    wrapper.style.whiteSpace = 'pre';
+    const el = wrapper.querySelector<LyraDocumentLibrary>('lr-document-library')!;
+    await el.updateComplete;
+    const table = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-table')!;
+    await table.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="clear-selection"]') !== null).to.equal(true);
+    expect(
+      renderedTemplateWhitespace(el.shadowRoot!, { allow: (text) => text.getRootNode() !== el.shadowRoot }),
+    ).to.deep.equal([]);
+    const nameButtons = [...table.shadowRoot!.querySelectorAll('[part="document-name"]')];
+    expect(nameButtons.length).to.equal(3);
+    for (const button of nameButtons) {
+      expect(renderedTemplateWhitespace(button)).to.deep.equal([]);
+    }
+  });
 });

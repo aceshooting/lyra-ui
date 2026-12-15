@@ -1,9 +1,18 @@
 import { compareNullable } from '../../../internal/sort-compare.js';
 import { foldSearchText } from '../../../internal/search-haystack.js';
 import { parseIsoDate, localDate } from '../../../internal/calendar-date.js';
+import {
+  getOwnDataDescriptor,
+  ownDataDescriptorValue,
+  readOwnArrayLength,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getCollator, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { escapeDelimitedField, type LyraCsvDecimal } from '../../../internal/csv.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { formatSafeText, MAX_DATA_GRID_COLUMN_ENTRIES } from './data-grid-support.js';
 import type {
   DataGridAggregation,
   DataGridColumn,
@@ -35,23 +44,14 @@ export function columnValue<Row>(column: DataGridColumn<Row>, row: Row): unknown
 }
 
 function comparableText(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (isDateObject(value)) return Number.isFinite(value.getTime()) ? value.toISOString() : '';
-  if (Array.isArray(value)) return value.map(comparableText).join(' ');
-  if (typeof value === 'object') {
-    try {
-      return JSON.stringify(value, (_key, nested) =>
-        typeof nested === 'bigint' ? nested.toString() : nested,
-      ) ?? '';
-    } catch {
-      return '';
-    }
-  }
-  return String(value);
+  return formatSafeText(value, ' ');
 }
 
 function numericDate(value: unknown): number | undefined {
-  if (isDateObject(value)) return Number.isFinite(value.getTime()) ? value.getTime() : undefined;
+  if (isDateObject(value)) {
+    const timestamp = Date.prototype.getTime.call(value);
+    return Number.isFinite(timestamp) ? timestamp : undefined;
+  }
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   if (typeof value === 'string') {
     const parsed = Date.parse(value);
@@ -60,17 +60,63 @@ function numericDate(value: unknown): number | undefined {
   return undefined;
 }
 
-function finiteValue(value: unknown): number | undefined {
-  if (typeof value === 'string' && value.trim() === '') return undefined;
-  const number = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(number) ? number : undefined;
+export function finiteValue(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : undefined;
+  }
+  return undefined;
 }
 
 export function filterList(value: unknown): readonly unknown[] | undefined {
-  if (Array.isArray(value)) return value;
+  if (isRuntimeArray(value)) {
+    // An own iterator is the caller's chosen enumeration: read through it, bounded, keeping the
+    // admitted prefix when it throws.
+    const iterator = getOwnDataDescriptor(value, Symbol.iterator);
+    if (
+      iterator !== MISSING_OWN_DATA_DESCRIPTOR &&
+      iterator !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+      typeof iterator.value === 'function'
+    ) {
+      const items: unknown[] = [];
+      try {
+        for (const entry of value) {
+          if (items.length >= MAX_DATA_GRID_COLUMN_ENTRIES) break;
+          items.push(entry);
+        }
+      } catch {
+        // Keep the admitted prefix.
+      }
+      return items;
+    }
+    const rawLength = readOwnArrayLength(value);
+    if (rawLength === undefined) return [];
+    const length = Math.min(rawLength, MAX_DATA_GRID_COLUMN_ENTRIES);
+    // Positions are kept (a hole stays a hole) so a range's `[start, end]` slots never shift.
+    const items: unknown[] = [];
+    let end = length;
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = getOwnDataDescriptor(value, String(index));
+      if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) {
+        end = index;
+        break;
+      }
+      if (descriptor !== MISSING_OWN_DATA_DESCRIPTOR) items[index] = descriptor.value;
+    }
+    items.length = end;
+    return items;
+  }
   if (value === null || typeof value !== 'object') return undefined;
   try {
-    return Array.from(Set.prototype.values.call(value) as IterableIterator<unknown>);
+    const iterator = Set.prototype.values.call(value) as IterableIterator<unknown>;
+    const items: unknown[] = [];
+    for (let count = 0; count < MAX_DATA_GRID_COLUMN_ENTRIES; count += 1) {
+      const step = iterator.next();
+      if (step.done) break;
+      items.push(step.value);
+    }
+    return items;
   } catch {
     return undefined;
   }
@@ -98,8 +144,9 @@ function localCalendarDay(value: unknown): number | undefined {
 }
 
 function matchesRange(value: unknown, filter: unknown, date: boolean): boolean {
-  if (!Array.isArray(filter)) return true;
-  const [rawStart, rawEnd] = filter;
+  if (!isRuntimeArray(filter)) return true;
+  const rawStart = ownDataDescriptorValue(getOwnDataDescriptor(filter, '0'));
+  const rawEnd = ownDataDescriptorValue(getOwnDataDescriptor(filter, '1'));
   const read = date
     ? (candidate: unknown) => localCalendarDay(candidate) ?? numericDate(candidate)
     : finiteValue;
@@ -207,11 +254,11 @@ export function filterRows<Row>(
       const needle = foldSearchText(comparableText(filter.value), intlLocale);
       return [(row: Row) => (textFor ? textFor(column, row) : foldSearchText(comparableText(columnValue(column, row)), intlLocale)).includes(needle)];
     }
-    if (!column.filterFn && (column.filterType === 'number-range' || column.filterType === 'date-range') && Array.isArray(filter.value)) {
+    if (!column.filterFn && (column.filterType === 'number-range' || column.filterType === 'date-range') && isRuntimeArray(filter.value)) {
       const date = column.filterType === 'date-range';
       const read = date ? (value: unknown) => localCalendarDay(value) ?? numericDate(value) : finiteValue;
-      const start = read(filter.value[0]);
-      let end = read(filter.value[1]);
+      const start = read(ownDataDescriptorValue(getOwnDataDescriptor(filter.value, '0')));
+      let end = read(ownDataDescriptorValue(getOwnDataDescriptor(filter.value, '1')));
       if (date && end !== undefined) {
         const dayEnd = new Date(end); dayEnd.setHours(23, 59, 59, 999); end = dayEnd.getTime();
       }
@@ -257,15 +304,22 @@ export function searchRows<Row>(
   );
 }
 
+function isMissingSortValue(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'number' && !Number.isFinite(value)) ||
+    (isDateObject(value) && !Number.isFinite(Date.prototype.getTime.call(value)))
+  );
+}
+
 function undefinedRank<Row>(
   column: DataGridColumn<Row>,
   left: unknown,
   right: unknown,
 ): number | undefined {
-  const leftMissing = left === null || left === undefined ||
-    (typeof left === 'number' && !Number.isFinite(left));
-  const rightMissing = right === null || right === undefined ||
-    (typeof right === 'number' && !Number.isFinite(right));
+  const leftMissing = isMissingSortValue(left);
+  const rightMissing = isMissingSortValue(right);
   if (leftMissing === rightMissing) return undefined;
   const policy = column.sortUndefined ?? 'last';
   const missingFirst = policy === 'first' || policy === -1;
@@ -418,8 +472,11 @@ export function rowsAsDelimited<Row>(
 ): string {
   const delimiter = options.delimiter || ',';
   const includeHeaders = options.includeHeaders ?? true;
-  const bodyOptions = { delimiter, escapeFormulas: options.escapeFormulas ?? true };
-  const textOptions = { delimiter, escapeFormulas: false, decimal: options.decimal };
+  const fieldOptions = {
+    delimiter,
+    escapeFormulas: options.escapeFormulas ?? true,
+    decimal: options.decimal,
+  };
   const requested = options.columnIds ? new Set(options.columnIds) : undefined;
   const visible = columns.filter(
     (column, index) => column.hidden !== true && (!requested || requested.has(columnId(column, index))),
@@ -427,15 +484,15 @@ export function rowsAsDelimited<Row>(
   const lines: string[] = [];
   if (includeHeaders) {
     lines.push(visible.map((column, index) =>
-      escapeDelimitedField(column.label ?? columnId(column, index), textOptions)).join(delimiter));
+      escapeDelimitedField(column.label ?? columnId(column, index), fieldOptions)).join(delimiter));
   }
   for (const row of rows) {
     lines.push(visible.map((column) => {
       const value = columnValue(column, row);
       // A finite number stays an unguarded numeric cell in the requested decimal mark; it is still
       // quoted when its text contains the separator.
-      if (typeof value === 'number' && Number.isFinite(value)) return escapeDelimitedField(value, textOptions);
-      return escapeDelimitedField(comparableText(value), bodyOptions);
+      if (typeof value === 'number' && Number.isFinite(value)) return escapeDelimitedField(value, fieldOptions);
+      return escapeDelimitedField(comparableText(value), fieldOptions);
     }).join(delimiter));
   }
   return lines.join('\r\n');

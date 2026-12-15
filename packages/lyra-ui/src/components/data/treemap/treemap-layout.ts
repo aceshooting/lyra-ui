@@ -5,6 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 /** Branches derive their weight from descendants. Leaves use a positive finite value. */
 export interface LyraTreemapNode {
   readonly id: string;
+  /** Display name. A blank or whitespace-only label falls back to `id`. */
   readonly label: string;
   readonly value?: number;
   readonly children?: readonly LyraTreemapNode[];
@@ -44,7 +45,8 @@ function collect(roots: readonly LyraTreemapNode[], onOmit?: (reason: 'input' | 
 
   function accept(node: object, id: string, depth: number): WeightedNode | undefined {
     const name = readOwnDataValue(node, 'label');
-    const label = typeof name === 'string' ? name : id;
+    // A blank label would leave an unnamed tile, legend entry and table row; the id names it instead.
+    const label = typeof name === 'string' && name.trim() ? name : id;
     const descendants = readOwnDataValue(node, 'children');
     const value = readOwnDataValue(node, 'value');
     const branch = isRuntimeArray(descendants);

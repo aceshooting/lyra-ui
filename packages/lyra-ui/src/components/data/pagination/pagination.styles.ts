@@ -1,5 +1,5 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
@@ -133,9 +133,8 @@ export const styles = css`
     font: inherit;
     text-decoration: none;
     cursor: pointer;
-    /* Hover/active below repaint both background and border-color, so both channels need to
-       ease; without this these controls' paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    /* Hover/active below repaint fill and border, so they ease like lr-button/lr-icon-button. */
+    ${interactiveTransition}
   }
   /* A numbered page grows with its digits instead of clipping a four-digit page number; icon-only
      controls keep their square footprint. */
@@ -149,9 +148,6 @@ export const styles = css`
     background: var(--lr-pagination-current-bg, var(--lr-color-brand));
     color: var(--lr-pagination-current-color, var(--lr-color-on-brand));
     font-weight: var(--lr-font-weight-bold);
-    /* Hover/active below repaint both background and border-color, so both channels need to
-       ease; without this this chip's paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
   }
   [part~="ellipsis"] {
     color: var(--lr-color-text-quiet);
@@ -218,7 +214,9 @@ export const styles = css`
   /* Without its own :hover arm the current page's brand chip falls back to the rule above and
      lightens under the pointer, reading as not selected. Unset hooks start from the current-page
      tokens, so a themed current chip keeps its paint under the pointer. */
-  [part~="page-current"]:where(:hover) {
+  [part~="page-current"]:where(:hover):where(:not(:disabled)):where(
+      :not([aria-disabled="true"])
+    ) {
     background: var(
       --lr-pagination-current-hover-bg,
       var(--lr-pagination-current-bg, var(--lr-color-brand))
@@ -231,7 +229,9 @@ export const styles = css`
   /* Pressing the page you are on is a no-op but must still acknowledge the click: the chip deepens
      rather than lightening, so it never reads as deselected. MUST stay after the generic :active
      rule above -- both are (0,1,0) after :where(), so source order decides. */
-  [part~="page-current"]:where(:active) {
+  [part~="page-current"]:where(:active):where(:not(:disabled)):where(
+      :not([aria-disabled="true"])
+    ) {
     background: var(
       --lr-pagination-current-active-bg,
       ${activeFill('var(--lr-pagination-current-bg, var(--lr-color-brand))')}
@@ -341,9 +341,7 @@ export const styles = css`
     color: var(--lr-pagination-control-color, var(--lr-color-text));
     font: inherit;
     text-align: center;
-    /* Hover/active below repaint both background and border-color, so both channels need to
-       ease; without this this field's paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   input[part="page-input"] {
     appearance: textfield;
@@ -473,7 +471,7 @@ export const styles = css`
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="page-size"] option {
     background: var(--lr-color-surface);

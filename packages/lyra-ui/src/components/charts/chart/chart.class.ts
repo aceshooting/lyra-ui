@@ -80,7 +80,7 @@ import {
 import { styles } from './chart.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
+import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -1832,13 +1832,15 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       const result = this.spatial.result;
       const selected = this.spatial.selected;
       const revealed = this.spatial.revealed;
+      const cached = this.spatialEffective;
       if (
-        this.spatialEffective?.binding === binding &&
-        this.spatialEffective.result === result &&
-        this.spatialEffective.selected === selected &&
-        this.spatialEffective.revealed === revealed
+        cached &&
+        cached.binding === binding &&
+        cached.result === result &&
+        cached.selected === selected &&
+        cached.revealed === revealed
       ) {
-        return this.spatialEffective.data;
+        return cached.data;
       }
       const groups = this.spatialSeriesPoints();
       const datasets = (binding?.chart?.series ?? []).map((series, index) => {
@@ -1858,7 +1860,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       Object.freeze(datasets);
       const data: EffectiveChartData = { labels, datasets };
       Object.freeze(data);
-      this.spatialEffective = { binding, result, selected, revealed, data };
+      // A render still queued when teardown cleared the cache must not re-retain the point snapshot
+      // on a detached chart; reconnecting recomputes it.
+      if (this.isConnected) this.spatialEffective = { binding, result, selected, revealed, data };
       return data;
     }
     if (this.preparedActive) {
@@ -4414,9 +4418,13 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   ): unknown {
     const numeric = chartDatumNumericValue(value);
     if (numeric === undefined) return value;
+    // A returned number stays numeric (callers format it as a summary value); anything else is
+    // converted to text inside the guard, so a result whose `String()` conversion throws (a
+    // prototype-less object) falls through to the next formatter or the default instead of
+    // breaking the legend, tooltip or tick render.
     return (
-      callerFormatterResult(this.formatter, { value: numeric, surface: context, ...metadata }) ??
-      callerFormatterResult(this.valueFormatter, numeric, context) ??
+      callerFormatterCell(this.formatter, { value: numeric, surface: context, ...metadata }) ??
+      callerFormatterCell(this.valueFormatter, numeric, context) ??
       value
     );
   }

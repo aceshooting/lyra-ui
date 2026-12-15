@@ -186,9 +186,9 @@ function projectContextMeterSegments(value: unknown): readonly Readonly<ContextM
         disabled === UNSAFE_OWN_DATA_DESCRIPTOR ||
         typeof label.value !== 'string' ||
         typeof segmentValue.value !== 'number' ||
-        (tone !== MISSING_OWN_DATA_DESCRIPTOR && typeof tone.value !== 'string') ||
-        (color !== MISSING_OWN_DATA_DESCRIPTOR && typeof color.value !== 'string') ||
-        (disabled !== MISSING_OWN_DATA_DESCRIPTOR && typeof disabled.value !== 'boolean')
+        (tone !== MISSING_OWN_DATA_DESCRIPTOR && tone.value !== undefined && typeof tone.value !== 'string') ||
+        (color !== MISSING_OWN_DATA_DESCRIPTOR && color.value !== undefined && typeof color.value !== 'string') ||
+        (disabled !== MISSING_OWN_DATA_DESCRIPTOR && disabled.value !== undefined && typeof disabled.value !== 'boolean')
       )
         continue;
       const toneValue = tone === MISSING_OWN_DATA_DESCRIPTOR ? undefined : tone.value;

@@ -10,6 +10,7 @@ import type { LyraTimelineItem } from '../../lr-timeline-item.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 /** Two animation frames, long enough for the overflow controller's `ResizeObserver` callback to
  *  have landed on top of the synchronous measurement it already does in `hostUpdated()`. */
@@ -1485,4 +1486,186 @@ describe('scale="time" timestamps that are not instants', () => {
     expect(unparseable, 'an unparseable string keeps its position').to.equal(25);
     expect(invalid, 'an invalid Date keeps its position').to.equal(75);
   });
+});
+
+describe('hardened time-scale input', () => {
+  const offsetOf = (item: Element) => (item as HTMLElement).style.getPropertyValue('--_lr-timeline-item-offset');
+
+  it('never runs a timestamp object conversion hook', async () => {
+    let conversions = 0;
+    const hostile = {
+      toString() { conversions++; return '2000-01-01T00:00:00Z'; },
+      valueOf() { conversions++; return 0; },
+      [Symbol.toPrimitive]() { conversions++; return '2000-01-01T00:00:00Z'; },
+    };
+    const el = await fixture<LyraTimeline>(html`
+      <lr-timeline scale="time">
+        <lr-timeline-item .timestamp=${hostile as never}>Hostile</lr-timeline-item>
+        <lr-timeline-item .timestamp=${0}>Epoch</lr-timeline-item>
+        <lr-timeline-item .timestamp=${1000}>Later</lr-timeline-item>
+      </lr-timeline>`);
+    await el.updateComplete;
+    await nextFrames();
+    expect(conversions).to.equal(0);
+  });
+
+  it('places an item whose timestamp getter throws like an untimed one', async () => {
+    const el = await fixture<LyraTimeline>(html`
+      <lr-timeline scale="time">
+        <lr-timeline-item .timestamp=${0}>Early</lr-timeline-item>
+        <lr-timeline-item .timestamp=${500}>Hostile</lr-timeline-item>
+        <lr-timeline-item .timestamp=${1000}>Late</lr-timeline-item>
+      </lr-timeline>`);
+    await nextFrames();
+    const items = [...el.querySelectorAll<LyraTimelineItem>('lr-timeline-item')];
+    // Armed after the item rendered, so only the timeline's own read meets the throwing getter.
+    Object.defineProperty(items[1]!, 'timestamp', { configurable: true, get() { throw new Error('hostile'); } });
+    try {
+      el.rangeStart = 0;
+      el.rangeEnd = 2000;
+      await el.updateComplete;
+      expect(items.map(offsetOf)).to.deep.equal(['0%', '50%', '50%']);
+    } finally {
+      delete (items[1] as unknown as Record<string, unknown>)['timestamp'];
+    }
+  });
+
+  it('keeps offsets finite across a range spanning the whole number line', async () => {
+    const el = await fixture<LyraTimeline>(html`
+      <lr-timeline scale="time">
+        <lr-timeline-item .timestamp=${-1e308}>Min</lr-timeline-item>
+        <lr-timeline-item .timestamp=${0}>Zero</lr-timeline-item>
+        <lr-timeline-item .timestamp=${1e308}>Max</lr-timeline-item>
+      </lr-timeline>`);
+    await el.updateComplete;
+    expect([...el.querySelectorAll('lr-timeline-item')].map(offsetOf)).to.deep.equal(['0%', '50%', '100%']);
+  });
+});
+
+describe('cluster focus inside a slotted custom element', () => {
+  const tagName = 'timeline-test-shadow-action';
+  if (!customElements.get(tagName)) {
+    customElements.define(tagName, class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML = '<button type="button">Inner</button>';
+      }
+    });
+  }
+
+  it('moves focus from a shadow-rooted slotted control into the new cluster action', async () => {
+    const el = await fixture<LyraTimeline>(html`
+      <lr-timeline scale="time" collision="overlap">
+        <lr-timeline-item id="shadow-a" .timestamp=${new Date('2000-01-01T00:00:00Z')}
+          ><timeline-test-shadow-action></timeline-test-shadow-action></lr-timeline-item
+        >
+        <lr-timeline-item .timestamp=${new Date('2000-01-02T00:00:00Z')}>B</lr-timeline-item>
+        <lr-timeline-item .timestamp=${new Date('2100-01-01T00:00:00Z')}>C</lr-timeline-item>
+      </lr-timeline>`);
+    const inner = el.querySelector(tagName)!.shadowRoot!.querySelector('button')!;
+    await focusByKeyboard(inner);
+    el.collision = 'cluster';
+    const item = el.querySelector<LyraTimelineItem>('#shadow-a')!;
+    await waitUntil(
+      () => item.shadowRoot!.activeElement === item.shadowRoot!.querySelector('[part="cluster"]'),
+      'focus did not move into the new cluster action'
+    );
+  });
+});
+
+describe('overflow observation of items', () => {
+  /** Counts, per observed element, the live ResizeObserver instances watching it. */
+  function trackResizeObservers(): { watchers(target: Element): number; restore(): void } {
+    const Native = window.ResizeObserver;
+    const live = new Set<Set<Element>>();
+    window.ResizeObserver = class extends Native {
+      private readonly targets = new Set<Element>();
+      constructor(callback: ResizeObserverCallback) { super(callback); live.add(this.targets); }
+      override observe(target: Element, options?: ResizeObserverOptions): void { this.targets.add(target); super.observe(target, options); }
+      override unobserve(target: Element): void { this.targets.delete(target); super.unobserve(target); }
+      override disconnect(): void { this.targets.clear(); super.disconnect(); }
+    };
+    return {
+      watchers: (target) => [...live].filter((targets) => targets.has(target)).length,
+      restore: () => { window.ResizeObserver = Native; },
+    };
+  }
+
+  it('stops observing an item that moved into another connected timeline', async () => {
+    const tracker = trackResizeObservers();
+    try {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-timeline id="source"><lr-timeline-item id="moved">Moved</lr-timeline-item></lr-timeline>
+        <lr-timeline id="destination"><lr-timeline-item>Kept</lr-timeline-item></lr-timeline>
+      </div>`);
+      const [source, destination] = [...wrapper.querySelectorAll<LyraTimeline>('lr-timeline')];
+      await Promise.all([source!.updateComplete, destination!.updateComplete]);
+      await nextFrames();
+      const moved = wrapper.querySelector('#moved')!;
+      expect(tracker.watchers(moved)).to.equal(1);
+      destination!.append(moved);
+      await nextFrames();
+      await Promise.all([source!.updateComplete, destination!.updateComplete]);
+      expect(tracker.watchers(moved)).to.equal(1);
+    } finally {
+      tracker.restore();
+    }
+  });
+
+  it('stops observing items for overflow once the timeline switches to the time scale', async () => {
+    const tracker = trackResizeObservers();
+    try {
+      const el = await fixture<LyraTimeline>(html`<lr-timeline><lr-timeline-item id="only">Only</lr-timeline-item></lr-timeline>`);
+      await nextFrames();
+      const item = el.querySelector('#only')!;
+      expect(tracker.watchers(item)).to.equal(1);
+      el.scale = 'time';
+      await el.updateComplete;
+      await nextFrames();
+      // Only the time-scale geometry observer still watches it.
+      expect(tracker.watchers(item)).to.equal(1);
+    } finally {
+      tracker.restore();
+    }
+  });
+});
+
+it('clears its time-scale position styles when disconnected', async () => {
+  const el = await fixture<LyraTimeline>(html`
+    <lr-timeline scale="time" collision="stack">
+      <lr-timeline-item .timestamp=${0}>A</lr-timeline-item>
+      <lr-timeline-item .timestamp=${1000}>B</lr-timeline-item>
+    </lr-timeline>`);
+  await el.updateComplete;
+  await nextFrames();
+  const items = [...el.querySelectorAll<HTMLElement>('lr-timeline-item')];
+  expect(items[1]!.style.getPropertyValue('--_lr-timeline-item-offset')).to.equal('100%');
+  el.remove();
+  expect(items.map((item) => item.style.getPropertyValue('--_lr-timeline-item-offset'))).to.deep.equal(['', '']);
+  expect(items.map((item) => item.style.getPropertyValue('--_lr-timeline-item-lane'))).to.deep.equal(['', '']);
+});
+
+describe('blank list names', () => {
+  for (const [name, markup] of [
+    ['aria-label', html`<lr-timeline aria-label="   " label="History"><lr-timeline-item>A</lr-timeline-item></lr-timeline>`],
+    ['label', html`<lr-timeline label="   "><lr-timeline-item>A</lr-timeline-item></lr-timeline>`],
+  ] as const) {
+    it(`never names the list with a whitespace-only ${name}`, async () => {
+      const el = await fixture<LyraTimeline>(markup);
+      const expected = name === 'aria-label' ? 'History' : 'Timeline';
+      expect(el.shadowRoot!.querySelector('[part~="base"]')!.getAttribute('aria-label')).to.equal(expected);
+    });
+  }
+});
+
+it('adds no template whitespace to the frame and item parts under white-space: pre', async () => {
+  const el = await fixture<LyraTimeline>(html`<lr-timeline style="white-space: pre"
+    ><lr-timeline-item with-opposite .timestamp=${new Date('2000-01-01T00:00:00Z')}
+      >Title<span slot="opposite">Opposite</span><span slot="description">Description</span></lr-timeline-item
+    ></lr-timeline
+  >`);
+  const item = el.querySelector<LyraTimelineItem>('lr-timeline-item')!;
+  await item.updateComplete;
+  const owned = new Set<Node>([el.shadowRoot!, item.shadowRoot!]);
+  expect(renderedTemplateWhitespace(el, { allow: (text) => !owned.has(text.getRootNode()) })).to.deep.equal([]);
 });

@@ -3,6 +3,9 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
+import { activeElementIn, mayRestoreHostFocus } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -119,7 +122,10 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * picks the focused card up; arrow keys then move it (up and down within a column and across
  * lanes, left and right across columns), Space or Enter drops it, Escape on any card, focusing
  * another card, or leaving the board returns it. A disabled card announces that it cannot move. Every step is announced through the shared polite live region. Pointer: drag a card
- * with the primary button; releasing drops it, and an interrupted gesture returns it. Touch input
+ * with the primary button; releasing drops it, and an interrupted gesture returns it. A moving card
+ * also returns when the host disables it or the board, or truncates `cards`; its preview index
+ * follows a target cell that shrinks, and a move into a column or lane the host removed is never
+ * committed. Touch input
  * scrolls by default; set `touch-action: none` on `::part(card)` to drag by touch instead.
  *
  * A column whose `limit` is a whole number at or above zero shows its count against that limit;
@@ -306,21 +312,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (changed.has('renderCard')) this.stride = 0;
     const model = this.model;
     const dataChanged = changed.has('cards') || changed.has('columns') || changed.has('lanes');
-    const grab = this.grab;
-    if (grab) {
-      const placed = model.placements.get(grab.id);
-      if (!placed || !model.cells.has(cellKey(grab.to.column, grab.to.lane))) {
-        this.endPress();
-        this.grab = null;
-      } else if (this.disabled) {
-        // Disabling the board mid-move returns the card, and says so.
-        this.endPress();
-        this.cancelGrab(true, grab.mode === 'keyboard');
-      } else if (dataChanged) {
-        // The host changed the data mid-move: the origin is where the card now sits.
-        this.grab = { ...grab, from: { column: placed.column, lane: placed.lane, index: placed.index } };
-      }
-    }
+    this.reconcileGrab();
     const focused = this.focusedCardId();
     if (this.activeId !== null && !model.placements.has(this.activeId)) {
       // The focused card left the board: hand the tab stop to the card now nearest its old spot.
@@ -341,10 +333,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     this.pendingFocusId = null;
     const card = this.cardElement(id);
     if (!card) return;
-    // Focus the user already moved outside the board is left alone.
-    const outside = (this.getRootNode() as Document | ShadowRoot).activeElement;
-    if (outside && outside !== this && outside !== this.ownerDocument.body) return;
-    const active = this.shadowRoot?.activeElement;
+    // Focus the user already moved outside the board, in any tree, is left alone.
+    if (!mayRestoreHostFocus(this)) return;
+    const active = activeElementIn(this.shadowRoot);
     // Focus inside the card's own content stays where it is.
     if (active && active !== card && card.contains(active)) return;
     if (active !== card) card.focus({ preventScroll: true });
@@ -362,8 +353,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     return first.done ? null : first.value;
   }
 
+  /** The card holding focus, itself or through a control inside its rendered content. */
   private focusedCardId(): string | null {
-    return this.shadowRoot?.activeElement?.getAttribute('data-card-id') ?? null;
+    const active = activeElementIn(this.shadowRoot);
+    return active?.closest('[data-card-id]')?.getAttribute('data-card-id') ?? null;
   }
 
   private cardElement(id: string): HTMLElement | null {
@@ -431,6 +424,39 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       !publicCollectionTruncation(this, 'cards');
   }
 
+  /**
+   * Brings a held card in line with the current properties, which a host may change at any time,
+   * even between a key press and the next render. A card that left the board, or whose preview cell
+   * is gone, is dropped from the hand silently; a card that can no longer be picked up (it or the
+   * board became disabled, or `cards` is now truncated) returns to its origin with an announcement.
+   * Otherwise the origin follows the card's committed spot and the preview index is clamped to the
+   * target cell. Returns the grab still in progress, or `null`.
+   */
+  private reconcileGrab(): Grab | null {
+    const grab = this.grab;
+    if (!grab) return null;
+    const model = this.model;
+    const placed = model.placements.get(grab.id);
+    const target = model.cells.get(cellKey(grab.to.column, grab.to.lane));
+    if (!placed || !target) {
+      this.endPress();
+      this.grab = null;
+      return null;
+    }
+    if (!this.canGrab(grab.id)) {
+      this.endPress();
+      this.cancelGrab(true, grab.mode === 'keyboard');
+      return null;
+    }
+    const inTarget = placed.column === grab.to.column && placed.lane === grab.to.lane;
+    const index = Math.min(grab.to.index, target.length - (inTarget ? 1 : 0));
+    const from: LyraKanbanPlacement = { column: placed.column, lane: placed.lane, index: placed.index };
+    if (index === grab.to.index && samePlacement(from, grab.from)) return grab;
+    const next: Grab = { ...grab, from, to: index === grab.to.index ? grab.to : { ...grab.to, index } };
+    this.grab = next;
+    return next;
+  }
+
   private startGrab(id: string, mode: GrabMode): void {
     const placed = this.model.placements.get(id)!;
     const from: LyraKanbanPlacement = { column: placed.column, lane: placed.lane, index: placed.index };
@@ -470,7 +496,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   /** Proposes the moving card's preview spot as a move: request, then (unless vetoed) commit. */
   private drop(): void {
-    const grab = this.grab;
+    const grab = this.reconcileGrab();
     if (!grab) return;
     const { id, from, to } = grab;
     if (samePlacement(from, to)) {
@@ -478,10 +504,10 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       return;
     }
     if (this.enforceLimits && this.exceedsLimit(to.column, id)) {
-      const column = this.model.columns.find((entry) => entry.id === to.column)!;
+      const column = this.model.columns.find((entry) => entry.id === to.column);
       this.announce(this.localize('kanbanLimitReached', undefined, {
-        column: column.label,
-        limit: this.formatLocaleNumber(column.limit ?? 0),
+        column: column?.label ?? to.column,
+        limit: this.formatLocaleNumber(column?.limit ?? 0),
       }));
       // A keyboard user stays holding the card to choose another spot; a pointer drop returns it.
       if (grab.mode === 'pointer') this.cancelGrab(false);
@@ -598,7 +624,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private cardIdFromEvent(event: Event): { id: string; element: HTMLElement } | null {
     for (const target of event.composedPath()) {
       if (target === this) return null;
-      if (target instanceof HTMLElement && target.dataset['cardId'] !== undefined && target.getRootNode() === this.shadowRoot) {
+      if (isHtmlElement(target) && target.dataset['cardId'] !== undefined && target.getRootNode() === this.shadowRoot) {
         return { id: target.dataset['cardId'], element: target };
       }
     }
@@ -611,8 +637,15 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (!hit) return;
     // Keys pressed inside a card's own controls belong to them.
     if (keyEventOwnedByInnerControl(event, { container: hit.element, ownsButtons: true, ownsCustomElements: true })) return;
-    const grab = this.grab;
+    const held = this.grab !== null;
+    // The host may have changed the data since the last render: reconcile before acting on it.
+    const grab = this.reconcileGrab();
     const key = event.key;
+    if (held && !grab) {
+      // That change ended the move; the key that would have acted on it does nothing more.
+      if (key === ' ' || key === 'Enter' || key === 'Escape') event.preventDefault();
+      return;
+    }
     if (grab && key === 'Escape') {
       // Escape on any card returns the moving card.
       event.preventDefault();
@@ -676,7 +709,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   private onFocusOut = (event: FocusEvent): void => {
     const next = event.relatedTarget;
     // Focus leaving the board ends a keyboard move: the card returns.
-    if (this.grab?.mode === 'keyboard' && !(next instanceof Node && (this.shadowRoot?.contains(next) || this.contains(next)))) {
+    if (this.grab?.mode === 'keyboard' && !(isElementNode(next) && composedContains(this, next))) {
       if (next !== null) {
         this.cancelGrab(true, false);
         return;
@@ -720,6 +753,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       this.startGrab(press.id, 'pointer');
     }
     event.preventDefault();
+    if (!this.reconcileGrab()) return;
     const to = this.hitTest(event.clientX, event.clientY);
     if (to) this.previewTo(to, false);
   };
@@ -754,23 +788,33 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
     if (press.captured) releasePointer(this, press.pointerId);
   }
 
-  /** The cell and index under a viewport point, or `null` outside every cell. */
+  /** The cell and index under a viewport point, or `null` outside every cell. Indices come from the
+   *  committed placements in O(1) per rendered card; a rendered card or cell the data no longer has
+   *  (a host change not yet rendered) is skipped, so the index is never negative. */
   private hitTest(x: number, y: number): LyraKanbanPlacement | null {
     const grab = this.grab;
     const root = this.shadowRoot;
-    if (!grab || !root) return null;
+    if (!grab || !root || typeof root.elementFromPoint !== 'function') return null;
     const hit = root.elementFromPoint(x, y);
     const cell = hit?.closest<HTMLElement>('[data-cell]');
-    if (!cell) return null;
-    const column = cell.dataset['column']!;
-    const lane = this.model.hasLanes ? (cell.dataset['lane'] ?? null) : null;
-    const others = (this.model.cells.get(cellKey(column, lane)) ?? []).filter((card) => card.id !== grab.id);
-    let index = others.length;
+    const column = cell?.dataset['column'];
+    if (!cell || column === undefined) return null;
+    const model = this.model;
+    const lane = model.hasLanes ? (cell.dataset['lane'] ?? null) : null;
+    const committed = model.cells.get(cellKey(column, lane));
+    if (!committed) return null;
+    const held = model.placements.get(grab.id);
+    const heldIndex = held !== undefined && held.column === column && held.lane === lane ? held.index : -1;
+    // The cell's size and positions counted without the moving card.
+    const size = committed.length - (heldIndex >= 0 ? 1 : 0);
+    let index = size;
     let lastRendered = -1;
     for (const element of cell.querySelectorAll<HTMLElement>('[data-card-id]')) {
       const id = element.dataset['cardId']!;
       if (id === grab.id) continue;
-      const position = others.findIndex((card) => card.id === id);
+      const placed = model.placements.get(id);
+      if (!placed || placed.column !== column || placed.lane !== lane) continue;
+      const position = heldIndex >= 0 && heldIndex < placed.index ? placed.index - 1 : placed.index;
       const rect = element.getBoundingClientRect();
       if (y < rect.top + rect.height / 2) {
         index = position;
@@ -779,7 +823,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       lastRendered = position;
       index = position + 1;
     }
-    if (lastRendered < 0 && index === others.length && others.length > 0 && cell.querySelector('[data-card-id]') === null) index = 0;
+    if (lastRendered < 0 && index === size && size > 0 && cell.querySelector('[data-card-id]') === null) index = 0;
     return { column, lane, index };
   }
 

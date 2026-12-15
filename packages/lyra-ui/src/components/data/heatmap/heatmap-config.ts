@@ -34,7 +34,10 @@ export const labelExtentConverter: ComplexAttributeConverter<number | 'auto' | u
     const parsed = Number.parseFloat(trimmed);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
   },
-  toAttribute: (value) => (value === undefined ? null : String(value)),
+  // Reflect only a value the attribute itself would accept, so an invalid property assignment
+  // never writes markup such as `row-label-width="NaN"`.
+  toAttribute: (value: unknown) =>
+    value === 'auto' ? 'auto' : typeof value === 'number' && Number.isFinite(value) && value >= 0 ? String(value) : null,
 };
 
 export const STICKY_LABELS = literalSetConverter<LyraHeatmapStickyLabels>(

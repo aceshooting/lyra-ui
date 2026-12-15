@@ -9,9 +9,9 @@ import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  :where([part="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: var(--lr-transition-interactive); }
+  :where([part="search"], [part="filter-panel"] input[type="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: var(--lr-transition-interactive); }
   @media (prefers-reduced-motion: reduce) {
-    :where([part="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: none; }
+    :where([part="search"], [part="filter-panel"] input[type="search"], [part~="header-cell"][data-sortable]:not([data-pin]), [part="resize-handle"], [part="page-size"]) { transition: none; }
   }
   :host {
     --_lr-data-grid-accent-color: var(--lr-color-brand);
@@ -50,7 +50,7 @@ export const styles = css`
     );
     --_lr-data-grid-stripe-background: var(--lr-color-surface-raised);
     --_lr-data-grid-text-color: var(--lr-color-text);
-    --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--lr-duration-fast));
+    --_lr-data-grid-transition-duration: var(--_lr-motion-duration, var(--transition-duration, var(--lr-duration-fast)));
     display: block;
     min-inline-size: 0;
     color: var(--text-color, var(--_lr-data-grid-text-color));
@@ -126,7 +126,8 @@ export const styles = css`
     gap: var(--lr-space-2xs);
   }
 
-  [part="search"] {
+  [part="search"],
+  [part="filter-panel"] input[type="search"] {
     box-sizing: border-box;
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -140,7 +141,8 @@ export const styles = css`
     font: inherit;
   }
 
-  [part="search"]::placeholder {
+  [part="search"]::placeholder,
+  [part="filter-panel"] input[type="search"]::placeholder {
     color: var(--lr-color-text-quiet);
   }
 
@@ -187,17 +189,20 @@ export const styles = css`
     ${focusRingInset}
   }
 
-  [part="search"]:hover {
+  [part="search"]:hover,
+  [part="filter-panel"] input[type="search"]:hover {
     border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
     background: var(--_lr-data-grid-control-hover-fill);
   }
 
-  [part="search"]:active {
+  [part="search"]:active,
+  [part="filter-panel"] input[type="search"]:active {
     border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
     background: var(--_lr-data-grid-control-active-fill);
   }
 
   [part="search"]:focus-visible,
+  [part="filter-panel"] input[type="search"]:focus-visible,
   button:focus-visible,
   [part="resize-handle"]:focus-visible,
   [role="gridcell"]:focus-visible,
@@ -225,19 +230,19 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     transition: background-color
-        var(--transition-duration, var(--_lr-data-grid-transition-duration))
+        var(--_lr-data-grid-transition-duration)
         var(--lr-easing-standard),
       border-color
-        var(--transition-duration, var(--_lr-data-grid-transition-duration))
+        var(--_lr-data-grid-transition-duration)
         var(--lr-easing-standard);
   }
 
-  button:hover:not(:disabled):where(:not([part~="page-current"])) {
+  :where(button:not(:disabled):not([part="retry-button"])):hover {
     border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
     background: var(--_lr-data-grid-control-hover-fill);
   }
 
-  button:active:not(:disabled):where(:not([part~="page-current"])) {
+  :where(button:not(:disabled):not([part="retry-button"])):active {
     border-color: var(--accent-color, var(--_lr-data-grid-accent-color));
     background: var(--_lr-data-grid-control-active-fill);
   }
@@ -264,8 +269,7 @@ export const styles = css`
   }
 
   [part~="column-menu-button"],
-  [part~="filter-button"],
-  [part~="pager-button"] {
+  [part~="filter-button"] {
     ${iconHitTarget}
   }
 
@@ -394,7 +398,7 @@ export const styles = css`
       solid var(--lr-data-grid-line-color, var(--border-color, var(--_lr-data-grid-line-color)));
     background: var(--background-color, var(--_lr-data-grid-background-color));
     transition: background-color
-      var(--transition-duration, var(--_lr-data-grid-transition-duration))
+      var(--_lr-data-grid-transition-duration)
       var(--lr-easing-standard);
   }
 
@@ -567,7 +571,6 @@ export const styles = css`
 
   [part="sort-indicator"],
   [part="sort-number"],
-  [part="ellipsis"],
   [part="group-count"] {
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-sm);
@@ -576,7 +579,7 @@ export const styles = css`
   [part="sort-indicator"] {
     display: inline-flex;
     transition: transform
-      var(--transition-duration, var(--_lr-data-grid-transition-duration))
+      var(--_lr-data-grid-transition-duration)
       var(--lr-easing-standard);
   }
 
@@ -600,7 +603,7 @@ export const styles = css`
     display: inline-flex;
     transform: rotate(0deg);
     transition: transform
-      var(--transition-duration, var(--_lr-data-grid-transition-duration))
+      var(--_lr-data-grid-transition-duration)
       var(--lr-easing-standard);
   }
 
@@ -780,6 +783,8 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     button,
     [part~="row"],
+    [part="group-row"],
+    [part="footer-row"],
     [part="sort-indicator"],
     [part="expand-button"] > span {
       transition: none !important;

@@ -4,12 +4,20 @@ import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+} from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { exportDelimiterConverter } from '../../../internal/export-text-converters.js';
 import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
 import { callerFormatterText } from '../../../internal/chart-number-format.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -85,17 +93,30 @@ export interface LyraDataViewEventMap {
 
 const VIEW_CONVERTER = literalSetConverter<LyraDataViewKind>(['table', 'bar', 'pie'], 'table');
 
-const VIEWS_CONVERTER = {
-  fromAttribute: (value: string | null): readonly LyraDataViewKind[] => value === null ? DATA_VIEW_KINDS : parseDataViewKinds(value),
-  toAttribute: (value: readonly LyraDataViewKind[]): string => (isRuntimeArray(value) ? value.join(' ') : ''),
-};
+const MAX_DATA_VIEW_KINDS = 64;
 
-const DELIMITER_CONVERTER = {
-  fromAttribute: (value: string | null): LyraDataViewDelimiter => {
-    const v = (value ?? '').trim().toLowerCase();
-    if (v === 'tab' || v === '\t') return '\t';
-    return v === ';' || v === 'auto' ? v : ',';
-  },
+function normalizeViews(value: unknown): readonly LyraDataViewKind[] {
+  if (!isRuntimeArray(value)) return DATA_VIEW_KINDS;
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return DATA_VIEW_KINDS;
+  const tokens = new Set<LyraDataViewKind>();
+  const limit = Math.min(length, MAX_DATA_VIEW_KINDS);
+  for (let index = 0; index < limit; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const candidate = descriptor.value;
+    if (candidate === 'table' || candidate === 'bar' || candidate === 'pie') {
+      tokens.add(candidate);
+      if (tokens.size === DATA_VIEW_KINDS.length) return DATA_VIEW_KINDS;
+    }
+  }
+  return Object.freeze(DATA_VIEW_KINDS.filter((kind) => tokens.has(kind)));
+}
+
+const VIEWS_CONVERTER = {
+  fromAttribute: (value: string | null): readonly LyraDataViewKind[] =>
+    value === null ? DATA_VIEW_KINDS : Object.freeze(parseDataViewKinds(value)),
+  toAttribute: (value: readonly LyraDataViewKind[]): string => (isRuntimeArray(value) ? value.join(' ') : ''),
 };
 
 /** Events of the composed widget, picker, table, chart and export button that stay internal. */
@@ -231,11 +252,21 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
    *  are skipped (first wins). Assign a new array to publish a change. */
   @property({ attribute: false }) columns: readonly LyraDataViewColumn[] = [];
 
+  private readonly viewsSnapshot = new SnapshotProperty<readonly LyraDataViewKind[]>(DATA_VIEW_KINDS, normalizeViews);
+
   /** Views offered by the header toggles: any of `table`, `bar` and `pie` (attribute: a
    *  space-separated list). Always shown in table, bar, pie order; the table remains the fallback
-   *  even when omitted.
+   *  even when omitted. An assigned array is snapshotted once from its own data entries into a
+   *  frozen, deduplicated subset (unknown entries skipped; a non-array offers every view), so later
+   *  in-place mutation has no effect: assign a new array to change it.
    * @default ['table', 'bar', 'pie'] */
-  @property({ converter: VIEWS_CONVERTER }) views: readonly LyraDataViewKind[] = ['table', 'bar', 'pie'];
+  @property({ converter: VIEWS_CONVERTER })
+  get views(): readonly LyraDataViewKind[] {
+    return this.viewsSnapshot.read();
+  }
+  set views(value: readonly LyraDataViewKind[]) {
+    this.viewsSnapshot.assign(this, 'views', value);
+  }
 
   private readonly viewGuard = new VetoWriteGuard();
   private readonly columnGuard = new VetoWriteGuard();
@@ -243,7 +274,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   private requestedColumn: string | null = null;
 
   /** The requested view. While the data does not suit it, or `views` omits it, the table shows;
-   *  see `activeView`. A listener that assigns it during `lr-data-view-change-request` decides the
+   *  see `activeView`. An unknown value becomes `'table'` and the reflected attribute is repaired. A listener that assigns it during `lr-data-view-change-request` decides the
    *  outcome itself. */
   @property({ reflect: true, converter: VIEW_CONVERTER })
   get view(): LyraDataViewKind {
@@ -251,7 +282,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
   set view(value: LyraDataViewKind) {
     const previous = this.requestedView;
-    this.requestedView = VIEW_CONVERTER.normalize(value);
+    this.requestedView = VIEW_CONVERTER.normalizeReflected(this, 'view', value);
     markVetoGuardWrite(this.viewGuard);
     this.requestUpdate('view', previous);
   }
@@ -297,7 +328,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
 
   /** Field separator of the CSV download: `','` (default), `';'`, `'\t'` (attribute `tab`) or
    *  `'auto'` (`';'` where the effective locale writes a decimal comma). */
-  @property({ converter: DELIMITER_CONVERTER }) delimiter: LyraDataViewDelimiter = ',';
+  @property({ converter: exportDelimiterConverter }) delimiter: LyraDataViewDelimiter = ',';
 
   /** Prepends a UTF-8 byte-order mark to the CSV download so spreadsheet apps read UTF-8. */
   @property({ type: Boolean }) bom = false;
@@ -326,7 +357,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   /** Views both offered by `views` and suited to the data, in table, bar, pie order. Always
    *  includes `table`. */
   get availableViews(): readonly LyraDataViewKind[] {
-    const offered = isRuntimeArray(this.views) ? this.views : DATA_VIEW_KINDS;
+    const offered = this.views;
     return this.model.applicableViews.filter((kind) => kind === 'table' || offered.includes(kind));
   }
 
@@ -439,6 +470,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
 
   private onWidgetViewRequest(event: CustomEvent<{ viewId: string }>): void {
+    if (event.target !== event.currentTarget) return;
     // The widget's own active view is controlled from `activeView`; this component decides.
     event.preventDefault();
     event.stopPropagation();
@@ -463,6 +495,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
 
   private onColumnRequest(event: CustomEvent<{ value: unknown }>): void {
+    if (event.target !== event.currentTarget) return;
     event.stopPropagation();
     const column = event.detail.value;
     const view = this.activeView;
@@ -513,6 +546,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
 
   private onExportRequest(event: CustomEvent<{ format: string }>): void {
+    if (event.target !== event.currentTarget) return;
     event.stopPropagation();
     const format = event.detail.format;
     const view = this.activeView;
@@ -541,11 +575,13 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   }
 
   private onExportComplete(event: Event): void {
+    if (event.target !== event.currentTarget) return;
     event.stopPropagation();
     this.emit('lr-export-complete', Object.freeze({ format: 'csv' as const }));
   }
 
   private onExportError(event: CustomEvent<{ error: unknown }>): void {
+    if (event.target !== event.currentTarget) return;
     event.stopPropagation();
     this.emit('lr-export-error', Object.freeze({ format: 'csv' as const, error: event.detail.error }));
   }
@@ -553,7 +589,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   private async exportFile(format: 'xlsx' | 'svg' | 'png', generation: number): Promise<void> {
     const model = this.model;
     const view = this.activeView;
-    const current = () => !this.withoutExport && generation === this.exportGeneration && this.model === model && this.activeView === view;
+    const current = () => this.isConnected && !this.withoutExport && generation === this.exportGeneration && this.model === model && this.activeView === view;
     const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'data';
     try {
       if (format === 'xlsx') {
@@ -566,6 +602,10 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         if (!current()) return;
         downloadBlob(bytes, `${filename}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', this.ownerDocument);
       } else {
+        if (this.isUpdatePending) {
+          await this.updateComplete;
+          if (!current()) return;
+        }
         const chart = this.chartElement();
         if (!chart) throw new Error('No chart is shown.');
         await chart.updateComplete;
@@ -578,6 +618,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
           downloadBlob(result, `${filename}.svg`, 'image/svg+xml;charset=utf-8', this.ownerDocument);
         } else {
           if (typeof result !== 'string' || !PNG_DATA_URL.test(result)) throw new Error('The chart produced no PNG.');
+          if (!this.ownerDocument.defaultView) throw new Error('Cannot start a download without a browsing context.');
           const anchor = this.ownerDocument.createElement('a');
           anchor.href = result;
           anchor.download = `${filename}.png`;
@@ -631,17 +672,20 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   private tableColumns(model: DataViewModel): readonly TableColumn<LyraDataViewRow>[] {
     const locale = this.effectiveLocale;
     if (this.tableColumnsFor?.model !== model || this.tableColumnsFor.locale !== locale) {
-      const numeric = new Set(model.numericColumns);
+      const numeric = new Set(model.allNumericColumns);
       this.tableColumnsFor = {
         model,
         locale,
-        columns: model.columns.map((column) => ({
-          key: column.id,
-          label: column.label ?? column.id,
-          ...(numeric.has(column) ? { align: 'end' as const } : {}),
-          ...(column === model.labelColumn ? { rowHeader: true } : {}),
-          cell: (row: LyraDataViewRow) => this.cellText(column, dataViewValue(row, column.id), numeric.has(column)),
-        })),
+        columns: model.columns.map((column) => {
+          const isNumeric = numeric.has(column) && column !== model.labelColumn;
+          return {
+            key: column.id,
+            label: column.label ?? column.id,
+            ...(isNumeric ? { align: 'end' as const } : {}),
+            ...(column === model.labelColumn ? { rowHeader: true } : {}),
+            cell: (row: LyraDataViewRow) => this.cellText(column, dataViewValue(row, column.id), isNumeric),
+          };
+        }),
       };
     }
     return this.tableColumnsFor.columns;
@@ -691,6 +735,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         part="column-picker"
         size="s"
         label-placement="start"
+        .strings=${this.strings}
         .label=${this.localize('dataViewValueColumn')}
         .value=${live(this.chartColumn(view)?.id ?? '')}
         @lr-change-request=${this.onColumnRequest}
@@ -705,6 +750,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       return html`<lr-table
         part="table"
         aria-label=${resolveAccessibleName(this, this.label, this.viewName('table'))}
+        .strings=${this.strings}
         .columns=${this.tableColumns(model)}
         .rows=${model.rows}
       ></lr-table>`;
@@ -716,6 +762,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
       part="chart"
       type=${view}
       aria-label=${name}
+      .strings=${this.strings}
       .height=${this.chartHeight || 'var(--lr-data-view-chart-height, var(--lr-size-16rem, 16rem))'}
       .labels=${input.labels}
       .datasets=${input.datasets}
@@ -730,6 +777,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     const views = this.widgetViews(available);
     return html`<lr-widget
       part="base"
+      .strings=${this.strings}
       .label=${this.label}
       .sublabel=${this.sublabel}
       .headingLevel=${this.headingLevel}
@@ -747,6 +795,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
             slot="actions"
             icon-only
             size="s"
+            .strings=${this.strings}
             .label=${this.localize('download')}
             .filename=${typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'data'}
             .delimiter=${this.delimiter}

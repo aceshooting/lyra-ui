@@ -209,6 +209,30 @@ describe('--lr-flow-controls-lock-active-color', () => {
     await waitUntil(() => color('lock') === 'rgb(10, 20, 30)' && color('zoom-in') === 'rgb(1, 2, 3)',
       'the pressed lock keeps its own color while the resting token recolors the other buttons');
   });
+
+  it('lets the pointer tokens and the private pressed defaults recolor the pressed lock on hover', async function () {
+    if (window.matchMedia('(hover: none), (pointer: coarse)').matches) this.skip();
+    const tokened = await lockedControls('--lr-icon-button-hover-color: rgb(40, 50, 60); --lr-flow-controls-lock-active-color: rgb(10, 20, 30)');
+    const lock = tokened.shadowRoot!.querySelector<HTMLButtonElement>('[part="lock"]')!;
+    try {
+      await waitUntil(() => getComputedStyle(lock).color === 'rgb(10, 20, 30)', 'the pressed lock rests on its own token');
+      await hoverUntilMatched(lock, 'the pressed lock never entered :hover');
+      await waitUntil(() => getComputedStyle(lock).color === 'rgb(40, 50, 60)', 'the hover token recolors the pressed lock');
+    } finally {
+      await resetMouse();
+    }
+    const untokened = await lockedControls('--lr-icon-button-color: rgb(1, 2, 3); --lr-flow-controls-lock-active-color: rgb(10, 20, 30)');
+    const plainLock = untokened.shadowRoot!.querySelector<HTMLButtonElement>('[part="lock"]')!;
+    try {
+      await waitUntil(() => getComputedStyle(plainLock).color === 'rgb(10, 20, 30)', 'the pressed lock rests on its own token');
+      await hoverUntilMatched(plainLock, 'the pressed lock never entered :hover');
+      // Color eases through the shared transition, so poll for the settled hover paint.
+      await waitUntil(() => getComputedStyle(plainLock).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+        getComputedStyle(plainLock).color === 'rgb(10, 20, 30)', 'hover keeps the pressed lock color, not the resting token');
+    } finally {
+      await resetMouse();
+    }
+  });
 });
 
 it('reflects a lock change a readonly-change listener reverts', async () => {

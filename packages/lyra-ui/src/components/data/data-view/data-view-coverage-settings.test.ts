@@ -61,13 +61,13 @@ describe('lr-data-view settings', () => {
   it('reads the delimiter attribute case-insensitively and falls back to a comma', async () => {
     const el = await fixture<LyraDataView>(html`<lr-data-view .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
     const parsed: string[] = [];
-    for (const value of [' ; ', 'AUTO', 'Tab', 'pipe']) {
+    for (const value of [' ; ', 'AUTO', 'Tab', 'pipe', '\t']) {
       el.setAttribute('delimiter', value);
       parsed.push(el.delimiter);
     }
     el.removeAttribute('delimiter');
     parsed.push(el.delimiter);
-    expect(parsed).to.deep.equal([';', 'auto', '\t', ',', ',']);
+    expect(parsed, 'a literal tab character is a tab delimiter').to.deep.equal([';', 'auto', '\t', ',', '\t', ',']);
   });
 
   it('names downloads "data" when the filename is blank, including a CSV clicked before its render', async () => {

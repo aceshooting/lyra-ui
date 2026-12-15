@@ -1,11 +1,28 @@
 import { nextId } from '../../../internal/a11y.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { acquireAriaDescription, type AriaDescriptionLease } from '../../../internal/aria-controls.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
+import { isKeyboardFocusEvent, lastInputModality } from '../../../internal/focus-modality.js';
 import { collectComposedFocusTargets } from '../../../internal/focus-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+
+function isKeyboardFocusedElement(target: Element, doc: Document): boolean {
+  if (lastInputModality(doc) === 'pointer') return false;
+  let visible: boolean;
+  try {
+    visible = target.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+  if (visible) return true;
+  return (
+    target.localName.includes('-') &&
+    target.shadowRoot === null &&
+    !target.hasAttribute('tabindex') &&
+    !(target as HTMLElement).isContentEditable
+  );
+}
 
 /** Interaction and description ownership for rows with tooltip hints. */
 export class BarListHints {
@@ -63,7 +80,7 @@ export class BarListHints {
 
   focus(anchor: HTMLElement, target: Element | null, keyboard: boolean): void {
     this.clearDescription();
-    if (isHtmlElement(target) && target !== anchor.firstElementChild) {
+    if (isHtmlElement(target) && target !== anchor.firstElementChild && composedContains(anchor, target)) {
       // The focused slotted control cannot resolve the panel's shadow-private ID.
       const proxy = this.host.ownerDocument.createElement('span');
       proxy.hidden = true;
@@ -77,7 +94,7 @@ export class BarListHints {
   }
 
   focusIn(anchor: HTMLElement, event: FocusEvent): void {
-    this.focus(anchor, deepActiveElementIn(this.host.ownerDocument), isKeyboardFocusEvent(event));
+    this.focus(anchor, activeFocusFromHost(this.host), isKeyboardFocusEvent(event));
   }
 
   blur(): void {
@@ -96,7 +113,7 @@ export class BarListHints {
     const anchor = label.parentNode;
     if (
       isHtmlElement(anchor) && (this.description?.anchor === anchor || this.keyboard === anchor) &&
-      !composedContains(anchor, deepActiveElementIn(this.host.ownerDocument))
+      !composedContains(anchor, activeFocusFromHost(this.host))
     ) {
       this.clearDescription();
       if (this.keyboard === anchor) this.keyboard = undefined;
@@ -116,9 +133,11 @@ export class BarListHints {
     for (const slot of root.querySelectorAll<HTMLSlotElement>('[data-tooltip] slot')) this.syncSlot(slot);
     if (initial) {
       this.hovered = root.querySelector<HTMLElement>('.hint-anchor:hover') ?? undefined;
-      const active = deepActiveElementIn(this.host.ownerDocument);
+      const active = activeFocusFromHost(this.host);
       const anchor = root.querySelector<HTMLElement>('.hint-anchor:focus-within');
-      if (active && anchor) this.focus(anchor, active, active.matches(':focus-visible'));
+      if (active && anchor && composedContains(anchor, active)) {
+        this.focus(anchor, active, isKeyboardFocusedElement(active, this.host.ownerDocument));
+      }
     }
     this.paint();
   }

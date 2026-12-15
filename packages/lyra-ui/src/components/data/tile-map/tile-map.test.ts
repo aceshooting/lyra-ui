@@ -175,3 +175,60 @@ it('renders subtle cell rules and keeps narrow 320px tables free of horizontal o
   expect(root.querySelector('table')!.getBoundingClientRect().width).to.be.at.most(320);
   expect(wrapper.scrollWidth).to.be.at.most(320);
 });
+
+describe('bounded custom tile enumeration', () => {
+  it('inspects no more keys than the grid has cells for a huge custom record', async () => {
+    const record: Record<string, unknown> = {};
+    for (let index = 0; index < 20_000; index++) record[`K${index}`] = [index % 64, Math.floor(index / 64) % 64];
+    let inspected = 0;
+    const tiles = new Proxy(record, {
+      getOwnPropertyDescriptor(target, key) { inspected++; return Reflect.getOwnPropertyDescriptor(target, key); },
+    });
+    const map = await fixture<LyraTileMap>(html`<lr-tile-map .tiles=${tiles as never} .regions=${[{ code: 'K0', value: 1 }]}></lr-tile-map>`);
+    expect(map.shadowRoot!.querySelectorAll('[part="tile"]').length).to.equal(64 * 64);
+    // Engines whose for-in reads proxy descriptors lazily stop at the cap: each admitted code is
+    // then checked once while enumerating and once while placing. An eager engine has already
+    // inspected every key the proxy listed before the first iteration, and the component adds
+    // only the bounded placement reads.
+    let probed = 0;
+    const probe = new Proxy({ a: 1, b: 2, c: 3 }, {
+      getOwnPropertyDescriptor(target, key) { probed++; return Reflect.getOwnPropertyDescriptor(target, key); },
+    });
+    for (const key in probe) { void key; break; }
+    const lazy = probed < 3;
+    expect(inspected).to.be.at.most((lazy ? 64 * 64 : 20_000) + 64 * 64 + 8);
+  });
+});
+
+describe('blank names', () => {
+  const plot = (map: LyraTileMap) => map.shadowRoot!.querySelector('svg[part="plot"]')!;
+  const regions = [{ code: 'FR', value: 3 }];
+
+  it('falls back to a real map name for a whitespace-only label and hides the blank caption', async () => {
+    const map = await fixture<LyraTileMap>(html`<lr-tile-map label="   " value-label="  " .regions=${regions}></lr-tile-map>`);
+    const root = map.shadowRoot!;
+    expect(plot(map).getAttribute('aria-label')).to.equal('Map');
+    expect(root.querySelector('caption')!.textContent).to.equal('Map');
+    expect(getComputedStyle(root.querySelector('figcaption')!).display).to.equal('none');
+    expect(root.querySelector('thead th:last-child')!.textContent).to.equal('Value');
+    await expect(map).to.be.accessible();
+  });
+
+  it('treats an authored empty aria-label as a decorative plot while the table keeps a caption', async () => {
+    const map = await fixture<LyraTileMap>(html`<lr-tile-map aria-label="" label="Orders" .regions=${regions}></lr-tile-map>`);
+    expect(plot(map).hasAttribute('role')).to.equal(false);
+    expect(plot(map).hasAttribute('aria-label')).to.equal(false);
+    expect(plot(map).getAttribute('aria-hidden')).to.equal('true');
+    expect(map.shadowRoot!.querySelector('caption')!.textContent).to.equal('Orders');
+    await expect(map).to.be.accessible();
+  });
+});
+
+it('re-reads in-place region changes after a keyless requestUpdate()', async () => {
+  const regions = [{ code: 'FR', value: 3 }];
+  const map = await fixture<LyraTileMap>(html`<lr-tile-map with-data-table .regions=${regions}></lr-tile-map>`);
+  regions.push({ code: 'DE', value: 5 });
+  map.requestUpdate();
+  await map.updateComplete;
+  expect(map.shadowRoot!.querySelectorAll('tbody tr').length).to.equal(2);
+});

@@ -9,7 +9,7 @@ import type { LyraHierarchyQuery, LyraHierarchySource } from '../../../data-sour
 
 describe('lr-tree coverage backfill', () => {
   it('handles duplicate IDs, cyclic/sparse data, template icons, leaf-multiple lazy branches, and walk limits', async () => {
-    // Cyclic object + sparse undefined entry + duplicate ID exercises rebuildDataIdentity, isDuplicateDataPath, findItem, isEnabledId (L1117, L1131, L1157-1159, L1202).
+    // Cyclic object + sparse undefined entry + duplicate ID exercise normalization, findItem and the reachable-id check.
     const shared: LyraTreeNodeData = { id: 'shared', label: 'Shared', children: [] };
     const cyclic: LyraTreeNodeData = { id: 'cyc', label: 'Cycle', children: [shared] };
     (shared.children as LyraTreeNodeData[]).push(cyclic);

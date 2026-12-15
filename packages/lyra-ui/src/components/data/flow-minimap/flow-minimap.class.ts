@@ -7,13 +7,15 @@ import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { FlowStructureSnapshot } from '../flow-canvas/flow-types.js';
 import { FlowCanvasCompanionController } from '../../../internal/flow-companion-controller.js';
+import { flowStatusVariantPaint, normalizeFlowStatusVariant } from '../../../internal/flow-model.js';
+import { styleMap } from '../../../internal/style-map.js';
 import { styles } from './flow-minimap.styles.js';
 import { WHEEL_NOTCH_PX, wheelZoomDelta } from '../../../internal/wheel-zoom.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -187,7 +189,19 @@ export class LyraFlowMinimap extends LyraElement {
   private invalidateDragGeometry = (): void => {
     if (this.dragState) this.dragState.geometryDirty = true;
   };
-  private readonly geometryObserver = new OwnedResizeObserver(this, () => this.invalidateDragGeometry());
+  /** Host box last seen by the geometry observer, so a resize or a hidden-to-visible reveal
+   *  re-floors the viewport hit area without waiting for an unrelated canvas snapshot. */
+  private observedClientSize = '';
+  private readonly geometryObserver = new OwnedResizeObserver(this, () => this.onGeometryResize());
+  private onGeometryResize(): void {
+    this.invalidateDragGeometry();
+    const size = `${this.clientWidth}x${this.clientHeight}`;
+    if (size === this.observedClientSize) return;
+    this.observedClientSize = size;
+    if (this.snapshot === null) return;
+    this.refreshViewportMetrics();
+    this.requestUpdate();
+  }
   /** Set once an in-progress viewport drag actually moves. A completed pointer drag makes the
    *  browser synthesize a `click` on the captured element afterward, which bubbles up into the
    *  map's own `@click` (click-to-center) handler -- without this, releasing the viewport rect
@@ -202,6 +216,12 @@ export class LyraFlowMinimap extends LyraElement {
    *  from the SVG's rendered box. */
   private baseBorderPx = 0;
   private readonly instructionsId = nextId('flow-minimap-instructions');
+  /** ARIA idrefs do not cross the shadow boundary: a host `aria-describedby` is projected onto the
+   *  `role="region"` base, tracking late-mounting references and releasing them on disconnect. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot?.querySelector<HTMLElement>('[part~="base"][role]') ?? null,
+  );
   private readonly companionController = new FlowCanvasCompanionController<FlowCanvasLike>(
     this,
     isFlowCanvasLike,
@@ -253,11 +273,13 @@ export class LyraFlowMinimap extends LyraElement {
     this.clearClickSuppression();
     this.companionController.disconnect();
     this.geometryObserver.disconnect();
+    this.observedClientSize = '';
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.hostDescription.adopted();
     this.companionController.adopt();
   }
 
@@ -273,11 +295,9 @@ export class LyraFlowMinimap extends LyraElement {
     this.announcements.announcePolite(text);
   }
 
-  // Guarded by `hasUpdated` -- `connectedCallback()` already ran the initial `resolveAndAttach()`
-  // before the first render, so only a genuine runtime `for` change (never the first update, where
-  // `for` always appears in `changed` alongside every other reactive property) should redo it.
-  // Runs from `willUpdate()`, not `updated()`, so `snapshot`'s reset lands in the render this same
-  // cycle produces instead of synchronously scheduling a second cycle from within `updated()`.
+  // A `for` change retargets whenever it differs from the value the controller last resolved,
+  // including a write made after connection but before the first update. Runs from `willUpdate()`,
+  // not `updated()`, so `snapshot`'s reset lands in the render this same cycle produces.
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     // Ahead of render(), so the geometry it computes stays pure. Both lengths are live theme
@@ -292,18 +312,7 @@ export class LyraFlowMinimap extends LyraElement {
       this.refreshViewportMetrics();
       this.invalidateDragGeometry();
     }
-    if (this.hasUpdated && changed.has('for')) {
-      this.companionController.targetIdChanged();
-    }
-  }
-
-  // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
-  // `[part="base"]`'s own `role="region"` (which owns the accessible description) unless it is
-  // explicitly reflected there. Mirrors lr-checkbox's identical `syncAriaDescribedByElements` use.
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    const base = this.renderRoot.querySelector<HTMLElement>('[part~="base"]') ?? undefined;
-    syncAriaDescribedByElements(this, base, this.getAttribute('aria-describedby'));
+    if (changed.has('for')) this.companionController.syncTargetId();
   }
 
   private attachCanvas(canvas: FlowCanvasLike | null): void {
@@ -497,6 +506,8 @@ export class LyraFlowMinimap extends LyraElement {
   };
 
   private onViewportPointerDown = (e: PointerEvent): void => {
+    // Only the primary button drags; a secondary or middle press keeps its own meaning.
+    if (e.button !== 0) return;
     const action = this.captureInteraction(e);
     if (!action) return;
     const dragEventWindow = this.ownerDocument.defaultView;
@@ -642,7 +653,10 @@ export class LyraFlowMinimap extends LyraElement {
       (bin) => svg`<rect part="aggregate-bin" x=${bin.bounds.x} y=${bin.bounds.y} width=${bin.bounds.width} height=${bin.bounds.height}></rect>`,
     )}`;
     return svg`${(this.snapshot?.nodes ?? []).map(
-      (n) => svg`<rect part="node" data-status=${n.status ?? nothing} x=${n.x} y=${n.y} width=${n.width} height=${n.height} rx="2"></rect>`,
+      (n) => {
+        const variant = n.status ? normalizeFlowStatusVariant(n.statusVariant) : undefined;
+        return svg`<rect part="node" data-status=${n.status ?? nothing} data-status-variant=${variant ?? nothing} style=${styleMap(flowStatusVariantPaint(variant))} x=${n.x} y=${n.y} width=${n.width} height=${n.height} rx="2"></rect>`;
+      },
     )}`;
   }
 

@@ -13,7 +13,7 @@ describe('lr-tree-item toggle pointer capture', () => {
     const item = el.querySelector('lr-tree-item') as LyraTreeItem;
     await item.updateComplete;
     const toggle = item.shadowRoot!.querySelector('[part="toggle"]') as HTMLElement;
-    toggle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 987654, bubbles: true }));
+    toggle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 987654, isPrimary: true, bubbles: true }));
     expect(toggle.hasAttribute('data-pressed')).to.equal(true);
     toggle.dispatchEvent(new PointerEvent('pointerup', { pointerId: 987654, bubbles: true }));
     expect(toggle.hasAttribute('data-pressed')).to.equal(false);

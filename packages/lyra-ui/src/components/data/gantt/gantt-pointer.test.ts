@@ -277,4 +277,166 @@ describe('<lr-gantt> pointer', () => {
       window.requestAnimationFrame = origRaf;
     }
   });
+
+  it('drags after adoption into an iframe and re-derives bar foregrounds in the new document', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.inlineSize = '64rem';
+    frame.style.blockSize = '40rem';
+    document.body.append(frame);
+    const rootStyle = document.documentElement.style;
+    const previousOnBrand = rootStyle.getPropertyValue('--lr-color-on-brand');
+    // A light on-brand token cannot reach 4.5:1 on a white fill here; the frame's dark one can.
+    rootStyle.setProperty('--lr-color-on-brand', '#ffffff');
+    try {
+      const colored = TASKS.map(task => task.id === 'review' ? { ...task, color: '#ffffff' } : task);
+      const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+        .tasks=${colored} .resources=${RESOURCES}></lr-gantt>`);
+      const ink = () => bar(el, 'review')!.style.getPropertyValue('--_lr-gantt-ink');
+      expect(ink()).to.not.equal('var(--lr-color-on-brand)');
+
+      const frameDocument = frame.contentDocument!;
+      frameDocument.documentElement.style.setProperty('--lr-color-on-brand', '#000000');
+      frameDocument.body.style.margin = '0';
+      frameDocument.body.append(el);
+      await el.updateComplete;
+      await new Promise(resolve => frame.contentWindow!.requestAnimationFrame(resolve));
+      await el.updateComplete;
+      expect(ink()).to.equal('var(--lr-color-on-brand)');
+
+      const handle = bar(el, 'review')!.querySelector('[part="resize-handle-end"]')!;
+      const at = center(handle);
+      const step = Math.round(parseFloat(frame.contentWindow!.getComputedStyle(el).fontSize) * 2.5);
+      const fire = (type: string, x: number) => handle.dispatchEvent(new frame.contentWindow!.PointerEvent(type, {
+        bubbles: true, composed: true, cancelable: true, pointerId: 7, button: 0, clientX: x, clientY: at.y, isPrimary: true, pointerType: 'mouse',
+      }));
+      const grown = oneEvent(el, 'lr-task-resize');
+      fire('pointerdown', at.x);
+      fire('pointermove', at.x + step);
+      fire('pointerup', at.x + step);
+      expect(((await grown).detail as GanttResizeDetail).endDay).to.equal('2026-03-08');
+      el.remove();
+    } finally {
+      if (previousOnBrand) rootStyle.setProperty('--lr-color-on-brand', previousOnBrand);
+      else rootStyle.removeProperty('--lr-color-on-brand');
+      frame.remove();
+    }
+  });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`leaves every drag handle a 24px target at 0%, 50% and 100% (${dir})`, async () => {
+      const el = await mountGantt(html`<lr-gantt dir=${dir} editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-10" .tasks=${[
+        { id: 'zero', title: 'Zero', start: '2026-03-03', end: '2026-03-04', progress: 0 },
+        { id: 'half', title: 'Half', start: '2026-03-03', end: '2026-03-04', progress: 0.5 },
+        { id: 'full', title: 'Full', start: '2026-03-03', end: '2026-03-04', progress: 1 },
+        { id: 'wide', title: 'Wide', start: '2026-03-04', end: '2026-03-07', progress: 1 },
+        { id: 'last', title: 'Last', start: '2026-03-03', end: '2026-03-06', progress: 0 },
+      ]}></lr-gantt>`);
+      const step = 2;
+      for (const id of ['zero', 'half', 'full', 'wide', 'last']) {
+        const target = bar(el, id)!;
+        const box = target.getBoundingClientRect();
+        const hits = new Map<string, { count: number; left: number; right: number; top: number; bottom: number }>();
+        for (let x = box.left - 31; x < box.right + 32; x += step) {
+          for (let y = box.top - 15; y < box.bottom + 32; y += step) {
+            const hit = root(el).elementFromPoint(x, y) as HTMLElement | null;
+            const name = hit?.dataset['handle'];
+            if (!hit || !name || hit.parentElement?.dataset['bar'] !== id) continue;
+            const seen = hits.get(name) ?? { count: 0, left: x, right: x, top: y, bottom: y };
+            hits.set(name, {
+              count: seen.count + 1, left: Math.min(seen.left, x), right: Math.max(seen.right, x), top: Math.min(seen.top, y), bottom: Math.max(seen.bottom, y),
+            });
+          }
+        }
+        for (const name of ['start', 'end', 'progress']) {
+          const area = hits.get(name);
+          const label = `${name} handle of ${id}`;
+          expect(area !== undefined, label).to.equal(true);
+          // Sampled every 2px, so a full 24px span holds at least eleven samples.
+          expect(area!.right - area!.left, `${label} inline`).to.be.at.least(24 - 2 * step);
+          expect(area!.bottom - area!.top, `${label} block`).to.be.at.least(24 - 2 * step);
+          expect(area!.count, `${label} unobstructed samples`).to.be.at.least(11 * 11);
+        }
+        const mid = center(target);
+        expect((root(el).elementFromPoint(mid.x, mid.y) as HTMLElement | null)?.dataset['bar'], `center of ${id}`).to.equal(id);
+      }
+      // The last row's handles do not make a fitting chart scroll.
+      const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+      expect(body.scrollHeight).to.be.at.most(body.clientHeight);
+    });
+
+    it(`drags progress from 0% and from 100% with a real pointer (${dir})`, async () => {
+      const el = await mountGantt(html`<lr-gantt dir=${dir} editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-10" .tasks=${[
+        { id: 'zero', title: 'Zero', start: '2026-03-03', end: '2026-03-06', progress: 0 },
+        { id: 'full', title: 'Full', start: '2026-03-03', end: '2026-03-06', progress: 1 },
+      ]}></lr-gantt>`);
+      const requests: string[] = [];
+      for (const name of ['lr-task-move', 'lr-task-resize', 'lr-task-progress']) el.addEventListener(name, () => requests.push(name));
+      for (const [id, from, sign] of [['zero', 0, 1], ['full', 1, -1]] as const) {
+        const at = center(bar(el, id)!.querySelector('[part="progress-handle"]')!);
+        const dx = Math.round(unitPx(el)) * sign * (dir === 'rtl' ? -1 : 1);
+        await sendMouse({ type: 'move', position: [at.x, at.y] });
+        await sendMouse({ type: 'down' });
+        await sendMouse({ type: 'move', position: [at.x + dx, at.y] });
+        await waitUntil(() => bar(el, id)!.dataset['preview'] === 'true');
+        await sendMouse({ type: 'up' });
+        await el.updateComplete;
+        const progress = Number(bar(el, id)!.style.getPropertyValue('--_lr-gantt-progress'));
+        expect(progress, id).to.be.closeTo(from + sign / 3, 0.03);
+      }
+      expect(requests).to.deep.equal(['lr-task-progress', 'lr-task-progress']);
+    });
+  }
+
+  it('re-derives bar foregrounds after a move into another theme, also when it rendered while detached', async () => {
+    const scope = document.createElement('div');
+    const colored = [{ id: 'review', title: 'Review', start: '2026-03-05', end: '2026-03-07', color: '#ffffff' }];
+    const el = await mountGantt(html`<div style="--lr-theme-color-on-brand: #ffffff; --lr-color-on-brand: #ffffff"><lr-gantt time-zone="UTC"
+      range-start="2026-03-01" range-end="2026-03-15" .tasks=${colored}></lr-gantt></div>`);
+    const home = el.parentElement!;
+    scope.style.setProperty('--lr-theme-color-on-brand', '#000000');
+    scope.style.setProperty('--lr-color-on-brand', '#000000');
+    home.parentElement!.append(scope);
+    const ink = () => bar(el, 'review')!.style.getPropertyValue('--_lr-gantt-ink');
+    expect(ink()).to.not.equal('var(--lr-color-on-brand)');
+    scope.append(el);
+    await el.updateComplete;
+    expect(ink(), 'moved in one step').to.equal('var(--lr-color-on-brand)');
+
+    el.remove();
+    await el.updateComplete;
+    home.append(el);
+    await el.updateComplete;
+    expect(ink(), 'detached, rendered, then attached').to.not.equal('var(--lr-color-on-brand)');
+
+    // Colors first rendered while detached have nothing to resolve against until the move.
+    el.remove();
+    el.tasks = [{ ...colored[0]!, color: '#fefefe' }];
+    await el.updateComplete;
+    scope.append(el);
+    await el.updateComplete;
+    expect(ink(), 'new color while detached').to.equal('var(--lr-color-on-brand)');
+  });
+
+  it('re-derives bar foregrounds when a detached chart is adopted into another document', async () => {
+    const frame = document.createElement('iframe');
+    frame.style.inlineSize = '64rem';
+    document.body.append(frame);
+    try {
+      const el = await mountGantt(html`<div style="--lr-theme-color-on-brand: #ffffff; --lr-color-on-brand: #ffffff"><lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+        .tasks=${[{ id: 'review', title: 'Review', start: '2026-03-05', end: '2026-03-07', color: '#ffffff' }]}></lr-gantt></div>`);
+      const ink = () => bar(el, 'review')!.style.getPropertyValue('--_lr-gantt-ink');
+      expect(ink()).to.not.equal('var(--lr-color-on-brand)');
+      el.remove();
+      await el.updateComplete;
+      const target = frame.contentDocument!;
+      target.documentElement.style.setProperty('--lr-theme-color-on-brand', '#000000');
+      target.documentElement.style.setProperty('--lr-color-on-brand', '#000000');
+      target.body.append(el);
+      await el.updateComplete;
+      expect(ink()).to.equal('var(--lr-color-on-brand)');
+      el.remove();
+    } finally {
+      frame.remove();
+    }
+  });
 });

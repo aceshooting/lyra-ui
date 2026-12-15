@@ -248,9 +248,11 @@ it('keeps physical left/right navigation under RTL and bounds excluded candidate
   el.cellInteractive = () => false; await el.updateComplete;
   const before = source.cells.length;
   await sendKeys({ press: 'ArrowRight' });
-  await waitUntil(() => source.cells.length - before === 32);
+  // 32 candidates (columns 2-33) are examined; column 2 was read moments ago and is reused from
+  // the recent-read cache, so 31 provider reads remain.
+  await waitUntil(() => source.cells.length - before === 31);
   await el.updateComplete;
-  expect(source.cells.length - before).equal(32);
+  expect(source.cells.length - before).equal(31);
   const after = source.cells.length;
   for (const [row, col] of [[-1, 0], [2, 0], [0, 100], [NaN, 0], [0, 0.5]]) expect(await el.revealSourceCell(row!, col!)).equal(false);
   expect(source.cells.length).equal(after);

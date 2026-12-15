@@ -10,6 +10,9 @@ import {
   DEFAULT_FLOW_INPUTS,
   DEFAULT_FLOW_OUTPUTS,
   normalizeFlowStatus,
+  normalizeFlowStatusLabel,
+  normalizeFlowStatusVariant,
+  flowStatusVariantPaint,
   snapshotFlowHandles,
 } from '../../../internal/flow-model.js';
 import { omittedEmptyStringConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -43,6 +46,10 @@ function normalizeHandles(value: unknown): readonly FlowHandle[] {
  * `lr-flow-canvas`'s default card and as a slotted override; also renders standalone (palette
  * previews, docs). Purely presentational — activation, selection, movement, and connection are all
  * `lr-flow-canvas` events; this component owns none of that.
+ *
+ * Beyond the five built-in statuses, `status-variant` names a host-defined state (for example
+ * `skipped` or `waiting`) painted from the consumer's `--lr-flow-status-<variant>-color`, and
+ * `status-label` gives it a localized name; `status` still decides the fallback color and name.
  *
  * @customElement lr-flow-node
  * @slot - Body content.
@@ -152,6 +159,14 @@ export class LyraFlowNode extends LyraElement {
   @property({ converter: blankNumberConverter(null) }) progress: number | null = null;
   /** Text appended to the status line. */
   @property({ attribute: 'status-detail' }) statusDetail = '';
+  /** Host-defined state refining `status` (for example `skipped`), painted from
+   *  `--lr-flow-status-<variant>-color` with the `status` color as fallback. Only a lowercase key
+   *  of 1-64 characters (`a-z`, `0-9`, `-`, starting with a letter) applies; anything else, or no
+   *  `status`, renders the built-in status alone. */
+  @property({ attribute: 'status-variant' }) statusVariant = '';
+  /** Localized name that replaces the built-in status name in the status chip; whitespace-only
+   *  text keeps the built-in name. Shown only while `status` is set. */
+  @property({ attribute: 'status-label' }) statusLabel = '';
   /** Elapsed run time in milliseconds, formatted into the status line. */
   // numeric-guard-exempt: safeDurationMs() in internal/duration.ts rejects non-finite values and clamps negatives.
   @property({ converter: blankNumberConverter(null), attribute: 'duration-ms' }) durationMs: number | null = null;
@@ -274,7 +289,7 @@ export class LyraFlowNode extends LyraElement {
     return this.progress != null && Number.isFinite(this.progress) ? finiteRange(this.progress, 0, 0, 100) : null;
   }
 
-  private statusLabel(): string {
+  private builtInStatusName(): string {
     switch (this.status) {
       case 'pending':
         return this.localize('statusPending');
@@ -332,7 +347,12 @@ export class LyraFlowNode extends LyraElement {
           >${bdi(this.heading)}</span>
         </div>
         ${this.status
-          ? html`<div part="status" data-status=${this.status}>
+          ? html`<div
+              part="status"
+              data-status=${this.status}
+              data-status-variant=${normalizeFlowStatusVariant(this.statusVariant) ?? nothing}
+              style=${styleMap(flowStatusVariantPaint(this.statusVariant))}
+            >
               <span class="status-dot"></span>${this.statusText()}
             </div>`
           : nothing}
@@ -371,7 +391,7 @@ export class LyraFlowNode extends LyraElement {
   }
 
   private statusText(): string {
-    const label = this.statusLabel();
+    const label = normalizeFlowStatusLabel(this.statusLabel) ?? this.builtInStatusName();
     const duration = this.formattedDuration();
     const withDuration = duration
       ? this.localize('flowStatusWithDuration', undefined, {

@@ -151,3 +151,43 @@ it('gives a late-defined cluster representative its count action', async () => {
     frame.remove();
   }
 });
+
+it('numbers late-defined items a wrapper forwards into its timeline through a slot', async () => {
+  const frame = document.createElement('iframe');
+  frame.title = 'Forwarded timeline registration fixture';
+  frame.style.cssText = 'display:block;width:640px;height:400px;border:0';
+  const loaded = new Promise<void>(resolve => frame.addEventListener('load', () => resolve(), { once: true }));
+  document.body.append(frame);
+  try {
+    await loaded;
+    const realm = frame.contentWindow!;
+    const importModule = realm.Function('specifier', 'return import(specifier);') as RealmImport;
+    const { LyraTimeline: Timeline } = await importModule<typeof import('./timeline.class.js')>(
+      new URL('./timeline.class.ts', import.meta.url).href,
+    );
+    realm.customElements.define('lr-timeline', Timeline);
+    const Wrapper = realm.Function(`return class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).innerHTML =
+          '<lr-timeline lang="en" ordered start="5"><slot></slot></lr-timeline>';
+      }
+    };`)() as CustomElementConstructor;
+    realm.customElements.define('timeline-forwarding-wrapper', Wrapper);
+    const wrapper = realm.document.createElement('timeline-forwarding-wrapper');
+    wrapper.innerHTML = '<lr-timeline-item>First</lr-timeline-item><lr-timeline-item>Second</lr-timeline-item>';
+    realm.document.body.append(wrapper);
+    const timeline = wrapper.shadowRoot!.querySelector('lr-timeline') as LyraTimeline;
+    await timeline.updateComplete;
+    await twoFrames(realm.document);
+    expect(timeline.itemCount).to.equal(2);
+    await importModule<unknown>(new URL('../../lr-timeline-item.ts', import.meta.url).href);
+    await realm.customElements.whenDefined('lr-timeline-item');
+    const items = [...wrapper.querySelectorAll<LyraTimelineItem>('lr-timeline-item')];
+    await Promise.all(items.map(item => item.updateComplete));
+    await twoFrames(realm.document);
+    expect(markerNumbers(items)).to.deep.equal(['5', '6']);
+  } finally {
+    frame.remove();
+  }
+});

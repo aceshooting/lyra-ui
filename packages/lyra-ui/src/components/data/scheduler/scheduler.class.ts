@@ -233,7 +233,7 @@ function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
  * skipped by a daylight-saving change resolves to the change itself (the first later instant) and
  * a repeated one to its earlier instant, so a later wall time never maps to an earlier instant; the
  * slot grid marks skipped slots `aria-disabled` and steps over them, and every request ends at least
- * one slot after it starts. Parts of an event outside the visible hours are not drawn.
+ * one slot after it starts; the grid's tab stop moves to the nearest slot that was not skipped. Parts of an event outside the visible hours are not drawn.
  *
  * Overlapping timed events sit side by side: each overlap cluster is split into as many columns
  * as it has concurrent events, and an event widens into following columns no overlapping event
@@ -259,9 +259,10 @@ function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
  * Keyboard: events form one tab stop. ArrowUp/ArrowDown move to the previous/next event in time,
  * ArrowLeft/ArrowRight to the nearest event on an earlier/later day (mirrored under RTL),
  * Home/End to the first/last event, Enter or Space selects (`lr-event-select`). With `editable`,
- * Space picks a focused event up instead: arrows then move it by one slot or day,
- * Shift+ArrowUp/ArrowDown change a timed event's end, Space or Enter drops it (requesting the
- * change) and Escape cancels. The slot grid is a second tab stop when `editable`: arrows move
+ * Space picks a focused event up instead (a requested new event still drawn as pending cannot be
+ * picked up): arrows then move it by one slot or day, never past the visible hours or days (a timed
+ * move across midnight shows the next day in the collapsed layout), Shift+ArrowUp/ArrowDown change a
+ * timed event's end, Space or Enter drops it (requesting the change) and Escape cancels. The slot grid is a second tab stop when `editable`: arrows move
  * between slots and days, Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request
  * the selected range, Escape collapses it (and otherwise passes through). Grid rows are never shorter
  * than 15 minutes, keeping the accessibility tree at 96 rows a day for 5- and 10-minute slots.
@@ -404,7 +405,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   @property({ attribute: 'without-navigation', type: Boolean, reflect: true }) withoutNavigation = false;
   /** Hide the current-time line. */
   @property({ attribute: 'without-now-indicator', type: Boolean, reflect: true }) withoutNowIndicator = false;
-  /** Accessible name (attribute `aria-label`). A host `aria-label` wins; when absent, the localized default is used. */
+  /** Accessible name (attribute `aria-label`). A host `aria-label` wins; when absent or blank, the localized default is used. */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
 
   /** Day shown by the collapsed layout and holding the day header toggle. */
@@ -590,7 +591,10 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   private layoutMemo?: { key: readonly unknown[]; result: LayoutResult };
   /** The layout of `days`, recomputed only when its inputs change (render and key handlers share it). */
   private layout(days: readonly number[]): LayoutResult {
-    const key = [this.items, this.pending, this.preview, days.join(), ...this.range, this.slotMinutes, this.timeZone, this.effectiveLocale];
+    // A requested new event is titled with the localized default, which `.strings` or a catalog
+    // registration can change without any other input changing.
+    const key = [this.items, this.pending, this.preview, days.join(), ...this.range, this.slotMinutes, this.timeZone, this.effectiveLocale,
+      this.localize('schedulerNewEvent')];
     const memo = this.layoutMemo;
     if (memo && memo.key.length === key.length && memo.key.every((value, index) => value === key[index])) return memo.result;
     const result = this.computeLayout(days);
@@ -793,8 +797,13 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
 
   private selectDay(day: number): void {
     this.activeDay = day;
-    // The slot grid's tab stop follows the shown day (the collapsed layout shows only that day).
-    if (this.cursor) this.cursor = { ...this.cursor, day };
+    // The slot grid's tab stop follows the shown day (the collapsed layout shows only that day),
+    // moving off a slot that day skipped for daylight saving.
+    if (this.cursor) {
+      const [rangeStart, rangeEnd] = this.range;
+      const slot = this.nearestOpenRow(day, this.cursor.slot, Math.ceil((rangeEnd - rangeStart) / this.gridMinutes));
+      this.cursor = slot === this.cursor.slot ? { ...this.cursor, day } : { day, slot, anchor: slot };
+    }
     this.emit('lr-date-select', { date: dayToIso(day) });
   }
 
@@ -844,6 +853,19 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     this.preview = undefined;
     this.gesture = undefined;
     if (announce) this.announcements.announcePolite(this.localize('schedulerCancelled'));
+  }
+
+  /** Indexes of `days` on which a timed wall-clock span `[start, end)` draws a segment within the
+   *  visible hours, as `computeLayout()` places it. */
+  private timedDayIndexes(start: number, end: number, days: readonly number[]): number[] {
+    const [rangeStart, rangeEnd] = this.range;
+    const wallEnd = Math.max(end, start + this.slotMinutes * MINUTE_MS);
+    const indexes: number[] = [];
+    days.forEach((day, index) => {
+      const base = day * DAY_MS;
+      if (Math.min((wallEnd - base) / MINUTE_MS, rangeEnd) > Math.max((start - base) / MINUTE_MS, rangeStart)) indexes.push(index);
+    });
+    return indexes;
   }
 
   /** Proposal of `item` at its current placement, in the proposal's units. */
@@ -924,7 +946,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         this.navigate(event.key === 'PageUp' ? -1 : 1);
         return;
       case ' ':
-        if (!this.editable) return;
+        // A requested new event is not a caller record yet: there is nothing to move.
+        if (!this.editable || item.key.startsWith('new:')) return;
         event.preventDefault();
         if (isRepeatedActivationKey(event)) return;
         {
@@ -974,6 +997,17 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         const delta = event.key === 'ArrowUp' ? -slot : slot;
         if (event.shiftKey) end = Math.max(end + delta, start + slot);
         else { start += delta; end += delta; }
+        // The held event must stay drawn: a step past the visible hours or days would unmount the
+        // focused segment and drop the pick-up, so the boundary holds it in place instead.
+        const shownOn = this.timedDayIndexes(start, end, days);
+        if (!shownOn.length) { event.preventDefault(); return; }
+        // Focus follows the moved event onto another day (across midnight), which the collapsed
+        // layout then shows.
+        if (focusDay === undefined || !shownOn.includes(focusDay)) {
+          const startDay = days.indexOf(wallDay(start));
+          focusDay = shownOn.includes(startDay) ? startDay : shownOn[0]!;
+          this.activeDay = days[focusDay];
+        }
         break;
       }
       case 'ArrowLeft':
@@ -1046,12 +1080,33 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     return gaps;
   }
 
+  /** The row nearest `row` on `day` that a daylight-saving change did not skip, later rows first;
+   *  `row` itself when the whole visible range was skipped (the grid keeps one tab stop). */
+  private nearestOpenRow(day: number, row: number, rows: number): number {
+    const gaps = this.gapRows(day, rows);
+    if (!gaps.has(row)) return row;
+    for (let distance = 1; distance < rows; distance += 1) {
+      if (row + distance < rows && !gaps.has(row + distance)) return row + distance;
+      if (row - distance >= 0 && !gaps.has(row - distance)) return row - distance;
+    }
+    return row;
+  }
+
+  /** The slot grid's cursor on the visible days. Without one (or with one on a day no longer
+   *  shown) it starts on the shown day's first slot that a daylight-saving change did not skip. A
+   *  stored cursor is kept as is: it is the cell focus is on. */
+  private slotCursor(days: readonly number[], shown: number, rows: number): { day: number; slot: number; anchor: number } {
+    if (this.cursor && days.includes(this.cursor.day)) return this.cursor;
+    const slot = this.nearestOpenRow(shown, 0, rows);
+    return { day: shown, slot, anchor: slot };
+  }
+
   private onSlotKeyDown(event: KeyboardEvent, days: readonly number[]): void {
     if (shouldIgnoreNavigationKey(event)) return;
     const [rangeStart, rangeEnd] = this.range;
     const grid = this.gridMinutes;
     const rows = Math.ceil((rangeEnd - rangeStart) / grid);
-    const current = this.cursor && days.includes(this.cursor.day) ? this.cursor : { day: this.shownDay(days), slot: 0, anchor: 0 };
+    const current = this.slotCursor(days, this.shownDay(days), rows);
     const rtl = this.effectiveDirection === 'rtl';
     let { day, slot, anchor } = current;
     /** The nearest available row from `from` in direction `step`, or `fallback` when none. */
@@ -1073,12 +1128,12 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         const step = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
         const next = days[days.indexOf(day) + step];
         if (next !== undefined) day = next;
-        slot = available(slot, slot, 1, slot);
+        slot = this.nearestOpenRow(day, slot, rows);
         anchor = slot;
         break;
       }
-      case 'Home': day = days[0]!; slot = available(slot, slot, 1, slot); anchor = slot; break;
-      case 'End': day = days[days.length - 1]!; slot = available(slot, slot, 1, slot); anchor = slot; break;
+      case 'Home': day = days[0]!; slot = this.nearestOpenRow(day, slot, rows); anchor = slot; break;
+      case 'End': day = days[days.length - 1]!; slot = this.nearestOpenRow(day, slot, rows); anchor = slot; break;
       case 'Escape':
         // Escape belongs to the page unless there is a selection to collapse.
         if (anchor === slot) return;
@@ -1307,7 +1362,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   override render(): TemplateResult {
-    const label = hostAriaLabel(this) ?? (this.accessibleLabel || this.localize('schedulerLabel'));
+    // hostAriaLabel() already reads a non-blank accessibleLabel; a blank one keeps the default.
+    const label = hostAriaLabel(this) ?? this.localize('schedulerLabel');
     const days = this.visibleDays();
     const shown = this.shownDay(days);
     const today = this.today();
@@ -1336,8 +1392,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const nowWall = wallOf(Date.now(), this.offset);
     const nowMinute = (nowWall - today * DAY_MS) / MINUTE_MS;
     const showNow = !this.withoutNowIndicator && days.includes(today) && nowMinute >= rangeStart && nowMinute < rangeEnd;
-    const cursor = this.editable ? (this.cursor && days.includes(this.cursor.day) ? this.cursor : { day: shown, slot: 0, anchor: 0 }) : undefined;
     const grid = this.gridMinutes;
+    const cursor = this.editable ? this.slotCursor(days, shown, Math.ceil((rangeEnd - rangeStart) / grid)) : undefined;
     const isTabStop = (key: string, dayIndex: number) => tabStop?.key === key && tabStop.dayIndex === dayIndex;
     const hours = Array.from({ length: Math.ceil((rangeEnd - rangeStart) / 60) }, (_, index) => rangeStart + index * 60);
 

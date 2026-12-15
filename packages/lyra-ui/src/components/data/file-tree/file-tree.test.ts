@@ -7,6 +7,8 @@ import type { LyraHierarchyQuery, LyraHierarchySource } from '../../../data-sour
 import type { LyraTree } from '../../lr-tree.js';
 import type { LyraTreeItem } from '../../lr-tree-item.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { registerLyraLocale } from '../../../internal/localization.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 
 expectDevWarning('lyra-tree-missing-accessible-name');
@@ -765,4 +767,145 @@ it('renders dotfile and directory names in a bidi-isolated label under RTL', asy
   const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
   expect(label.textContent).to.equal('.gitignore');
   expect(getComputedStyle(label).unicodeBidi).to.equal('plaintext');
+});
+
+describe('file-tree catalog invalidation, bulk toggle guards, reentrancy, setChildren truncation, and whitespace', () => {
+  it('refreshes memoized treeItems when a locale catalog is registered after mount', async () => {
+    expectLocaleFallback('x-test-ft', [
+      'fileTreeDiffSummary',
+      'fileTreeLabel',
+      'fileTypeCode',
+      'fileTypeFile',
+      'gitStatusModified',
+      'noData',
+    ]);
+    const el = await fixture<LyraFileTree>(
+      html`<lr-file-tree
+        lang="x-test-ft"
+        .nodes=${[{ path: 'changed.ts', gitStatus: 'modified', additions: 4, deletions: 1 }]}
+      ></lr-file-tree>`,
+    );
+    const tree = el.shadowRoot!.querySelector<LyraTree>('lr-tree')!;
+    await tree.updateComplete;
+    expect(tree.data[0]?.description).to.equal('+4 -1');
+    expect(tree.data[0]?.badges?.[0]?.label).to.equal('Modified');
+
+    registerLyraLocale('x-test-ft', {
+      fileTreeDiffSummary: 'FT +{additions}/-{deletions}',
+      gitStatusModified: 'FT-MODIFIED',
+    });
+    await waitUntil(
+      () => tree.data[0]?.description === 'FT +4/-1',
+      'memoized treeItems did not refresh after locale registration',
+    );
+    await tree.updateComplete;
+    expect(tree.data[0]?.badges?.[0]?.label).to.equal('FT-MODIFIED');
+  });
+
+  it('invalidates an over-budget expandAll() on nodes replacement, treeSource switch, disconnect, and adoption', async () => {
+    const overBudget = (): FileTreeNode[] => [
+      { path: 'dir', kind: 'directory', children: [{ path: 'dir/a.ts' }, { path: 'dir/b.ts' }] },
+    ];
+    const settleTree = async (el: LyraFileTree): Promise<LyraTree> => {
+      await el.updateComplete;
+      const tree = el.shadowRoot!.querySelector<LyraTree>('lr-tree')!;
+      await tree.updateComplete;
+      return tree;
+    };
+
+    const replaced = await fixture<LyraFileTree>(
+      html`<lr-file-tree max-nodes="2" .nodes=${overBudget()}></lr-file-tree>`,
+    );
+    const pendingReplace = replaced.expandAll();
+    replaced.nodes = [{ path: 'next', kind: 'directory', children: [{ path: 'next/c.ts' }] }];
+    await pendingReplace;
+    const replacedTree = await settleTree(replaced);
+    expect(replacedTree.querySelector<LyraTreeItem>('lr-tree-item')!.expanded).to.equal(false);
+
+    const switched = await fixture<LyraFileTree>(
+      html`<lr-file-tree max-nodes="2" .nodes=${overBudget()}></lr-file-tree>`,
+    );
+    const pendingSwitch = switched.expandAll();
+    switched.treeSource = { revision: 1, project: () => new Promise(() => undefined) };
+    switched.treeSource = undefined;
+    await pendingSwitch;
+    const switchedTree = await settleTree(switched);
+    expect(switchedTree.querySelector<LyraTreeItem>('lr-tree-item')!.expanded).to.equal(false);
+
+    const detached = await fixture<LyraFileTree>(
+      html`<lr-file-tree max-nodes="2" .nodes=${overBudget()}></lr-file-tree>`,
+    );
+    const hostParent = detached.parentElement!;
+    const pendingDetach = detached.expandAll();
+    detached.remove();
+    hostParent.append(detached);
+    await pendingDetach;
+    const detachedTree = await settleTree(detached);
+    expect(detachedTree.querySelector<LyraTreeItem>('lr-tree-item')!.expanded).to.equal(false);
+
+    const adopted = await fixture<LyraFileTree>(
+      html`<lr-file-tree max-nodes="2" .nodes=${overBudget()}></lr-file-tree>`,
+    );
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const pendingAdopt = adopted.expandAll();
+      iframe.contentDocument!.body.append(iframe.contentDocument!.adoptNode(adopted));
+      await pendingAdopt;
+      const adoptedTree = await settleTree(adopted);
+      expect(adoptedTree.querySelector<LyraTreeItem>('lr-tree-item')!.expanded).to.equal(false);
+    } finally {
+      adopted.remove();
+      iframe.remove();
+    }
+  });
+
+  it('lets a newer reentrant nodes assignment win and preserves malformed truncation in setChildren()', async () => {
+    const el = await fixture<LyraFileTree>(html`<lr-file-tree></lr-file-tree>`);
+    const reentrant = new Proxy([{ path: 'old.ts' }], {
+      getOwnPropertyDescriptor(target, property) {
+        if (property === '0') el.nodes = [{ path: 'new.ts' }];
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+    });
+    el.nodes = reentrant;
+    expect(el.nodes.map((node) => node.path)).to.deep.equal(['new.ts']);
+
+    el.nodes = [{ path: 'dir', kind: 'directory', hasChildren: true }];
+    await el.updateComplete;
+    el.setChildren('dir', []);
+    await el.updateComplete;
+    expect(el.dataTruncated).to.equal(false);
+
+    el.setChildren('dir', null as unknown as FileTreeNode[]);
+    await el.updateComplete;
+    expect(el.nodes[0]!.children).to.deep.equal([]);
+    expect(el.dataTruncated).to.equal(true);
+
+    el.nodes = [{ path: 'dir', kind: 'directory', hasChildren: true }];
+    await el.updateComplete;
+    expect(el.dataTruncated).to.equal(false);
+    const hostileLength = new Proxy([] as FileTreeNode[], {
+      getOwnPropertyDescriptor(target, property) {
+        if (property === 'length') throw new Error('hostile children length');
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+    });
+    el.setChildren('dir', hostileLength);
+    await el.updateComplete;
+    expect(el.nodes[0]!.children).to.deep.equal([]);
+    expect(el.dataTruncated).to.equal(true);
+  });
+
+  it('renders no template whitespace inside file-tree base under white-space: pre', async () => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div><lr-file-tree .nodes=${nodes}></lr-file-tree></div>`,
+    );
+    wrapper.style.whiteSpace = 'pre';
+    const el = wrapper.querySelector<LyraFileTree>('lr-file-tree')!;
+    await el.updateComplete;
+    expect(
+      renderedTemplateWhitespace(el.shadowRoot!, { allow: (text) => text.getRootNode() !== el.shadowRoot }),
+    ).to.deep.equal([]);
+  });
 });

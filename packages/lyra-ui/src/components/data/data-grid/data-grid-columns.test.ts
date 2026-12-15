@@ -1222,6 +1222,7 @@ it("falls back to the estimated width and ignores stray pointer moves without an
     resizeSession?: { columnId: string; startWidth: number; pointerId: number };
   };
   const startEvent = {
+    button: 0,
     clientX: 0,
     pointerId: 5,
     currentTarget: element.ownerDocument.createElement('span'),

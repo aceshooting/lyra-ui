@@ -54,28 +54,30 @@ export const styles = css`
     background: var(--_lr-tree-selected-fill);
     ${tintedQuietText}
   }
-  [part~='item']:hover {
+  /* Pointer feedback is for enabled rows only, so a disabled row keeps its resting fill and text.
+     The enabled qualifier sits in :where() so it adds no specificity over the resting state rules. */
+  :host(:where(:not([aria-disabled='true']))) [part~='item']:hover {
     background: var(
       --lr-tree-hover-bg,
       ${hoverFill('var(--lr-color-brand-quiet)')}
     );
     ${tintedQuietText}
   }
-  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:hover {
+  :host(:where(:not([aria-disabled='true'])):where([aria-selected='true'], [aria-checked='true'])) [part~='item']:hover {
     background: var(
       --lr-tree-selected-hover-bg,
       ${hoverFill('var(--_lr-tree-selected-fill)')}
     );
     ${tintedQuietText}
   }
-  [part~='item']:active,
-  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:active {
+  :host(:where(:not([aria-disabled='true']))) [part~='item']:active,
+  :host(:where(:not([aria-disabled='true'])):where([aria-selected='true'], [aria-checked='true'])) [part~='item']:active {
     background: ${activeFill('var(--_lr-tree-selected-fill, var(--lr-color-brand-quiet))')};
     ${tintedQuietText}
   }
   /* The quiet fill moves toward body text under the pointer. Its on-quiet foreground
      retains contrast; an explicit selected colour continues to own every selected state. */
-  :host(:where([aria-selected='true'], [aria-checked='true'])) [part~='item']:is(:hover, :active) {
+  :host(:where(:not([aria-disabled='true'])):where([aria-selected='true'], [aria-checked='true'])) [part~='item']:is(:hover, :active) {
     color: var(--lr-tree-selected-color, var(--lr-color-brand-on-quiet));
   }
   :host([aria-disabled='true']) [part~='item'] {
@@ -83,15 +85,6 @@ export const styles = css`
   }
   :host([aria-disabled='true']) [part='row'] {
     cursor: default;
-  }
-  :host([aria-disabled='true']) [part~='item']:hover {
-    background: transparent;
-  }
-  :host([aria-disabled='true']) [part~='item']:active {
-    background: transparent;
-  }
-  :host([aria-disabled='true']:is([aria-selected='true'], [aria-checked='true'])) [part~='item']:is(:hover, :active) {
-    background: var(--_lr-tree-selected-fill);
   }
   [part='toggle'],
   [part='checkbox'] {
@@ -373,6 +366,14 @@ export const styles = css`
 
   ${forcedColorsPart(':host(:is([aria-selected="true"], [aria-checked="true"])) [part~="item"]')}
   @media (forced-colors: active) {
+    /* A selected row paints Highlight, so its secondary text, glyphs and focus ring switch to
+       HighlightText; quiet text (CanvasText) and the Highlight focus ring would vanish into it. */
+    :host(:is([aria-selected='true'], [aria-checked='true'])) :is([part='description'], [part='icon'], [part='toggle'], [part='reorder-handle']) {
+      color: HighlightText;
+    }
+    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true'])) [part='row'] {
+      outline-color: HighlightText;
+    }
     /* A CanvasText edge keeps the box visible inside a highlighted row. */
     [part~='checkbox__control--checked'],
     [part~='checkbox__control--indeterminate'] {

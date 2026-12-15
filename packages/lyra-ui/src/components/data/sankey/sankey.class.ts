@@ -4,6 +4,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { ChartLabelHeight } from '../../../internal/chart-label-height.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -40,6 +41,7 @@ export interface LyraSankeyEventMap {
 
 /** Plot size in CSS pixels until the rendered plot is measured. */
 const FALLBACK_SIZE = { width: 320, height: 200 } as const;
+/** Label box height at the default type scale; the rendered line box replaces it when taller. */
 const LABEL_HEIGHT = 18;
 const LABEL_GAP = 3;
 const MIN_LABEL_WIDTH = 28;
@@ -58,7 +60,8 @@ function plotX(x: number, width: number, plotWidth: number, rtl: boolean): numbe
  * A later change into the cycle state is announced.
  *
  * The plot fills the host's inline size, and its coordinate system follows the rendered size, so
- * labels keep their token font size at any width.
+ * labels keep their token font size at any width. Label boxes grow to the rendered line height (an
+ * enlarged root font size, for example), and a node or ribbon too thin for that line shows no label.
  *
  * @customElement lr-sankey
  * @renderController SvgChartInteraction
@@ -145,6 +148,7 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     measure: FALLBACK_SIZE,
     announcer: new AnnouncementSinkController(this, { eager: ['assertive'] }),
   });
+  private readonly labelHeight = new ChartLabelHeight(this, '[part="node-label"], [part="link-label"]', LABEL_HEIGHT);
   private memo?: {
     nodes: readonly LyraSankeyNode[];
     links: readonly LyraSankeyLink[];
@@ -177,14 +181,15 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
       : stageGap / (shared ? 2 : 1) - LABEL_GAP;
     const labelX = before ? x - labelWidth - LABEL_GAP : x + width + LABEL_GAP;
     const align = before ? 'end' : 'start';
-    const labelY = Math.max(0, Math.min(plot.height - LABEL_HEIGHT, y + (height - LABEL_HEIGHT) / 2));
+    const labelHeight = this.labelHeight.value;
+    const labelY = Math.max(0, Math.min(plot.height - labelHeight, y + (height - labelHeight) / 2));
     return svg`<rect
       class="node-shape" x=${plotX(x, width, plot.width, rtl)} y=${y} width=${width} height=${height}
       style=${styleMap({ '--_lr-sankey-mark-color': color })} aria-hidden="true"
-    ></rect>${label && labelWidth >= MIN_LABEL_WIDTH && height >= LABEL_HEIGHT
+    ></rect>${label && labelWidth >= MIN_LABEL_WIDTH && height >= labelHeight
       ? svg`<foreignObject
           class="mark-label-box" x=${plotX(labelX, labelWidth, plot.width, rtl)} y=${labelY}
-          width=${labelWidth} height=${LABEL_HEIGHT} aria-hidden="true"
+          width=${labelWidth} height=${labelHeight} aria-hidden="true"
         ><div part="node-label" data-align=${align}><bdi>${label}</bdi></div></foreignObject>`
       : nothing}`;
   }
@@ -199,13 +204,14 @@ export class LyraSankey extends LyraElement<LyraSankeyEventMap> {
     const path = `M ${fromX} ${y1 - half} C ${midX} ${y1 - half} ${midX} ${y2 - half} ${toX} ${y2 - half}
       L ${toX} ${y2 + half} C ${midX} ${y2 + half} ${midX} ${y1 + half} ${fromX} ${y1 + half} Z`;
     const labelWidth = Math.abs(toX - fromX) - LABEL_GAP * 2;
+    const labelHeight = this.labelHeight.value;
     return svg`<path
       class="link-shape" d=${path}
       style=${styleMap({ '--_lr-sankey-mark-color': color })} aria-hidden="true"
-    ></path>${link.label && labelWidth >= MIN_LABEL_WIDTH && thickness >= LABEL_HEIGHT
+    ></path>${link.label && labelWidth >= MIN_LABEL_WIDTH && thickness >= labelHeight
       ? svg`<foreignObject
-          class="mark-label-box" x=${midX - labelWidth / 2} y=${(y1 + y2 - LABEL_HEIGHT) / 2}
-          width=${labelWidth} height=${LABEL_HEIGHT} aria-hidden="true"
+          class="mark-label-box" x=${midX - labelWidth / 2} y=${(y1 + y2 - labelHeight) / 2}
+          width=${labelWidth} height=${labelHeight} aria-hidden="true"
         ><div part="link-label">${link.label}</div></foreignObject>`
       : nothing}`;
   }

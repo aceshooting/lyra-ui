@@ -90,6 +90,7 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * A branch's value is the sum of its children and its header remains interactive above them.
  * Each top-level tile and its descendants share a legend color.
  *
+ * A node whose label is missing, blank or not a string is named by its `id`.
  * Nodes with invalid values or repeated IDs are omitted with a localized `valueInvalid` notice
  * (an error status when no node remains); a zero-valued leaf is omitted silently. At most 1,000
  * tiles and table rows render, chosen level by level and largest first so every top-level
@@ -103,7 +104,8 @@ function capFairly(rects: readonly TreemapRect[], limit: number): readonly Treem
  * @customElement lr-treemap
  * @renderController SvgChartInteraction
  * @event lr-datum-activate - A tile was clicked or activated with Enter or Space. Detail contains
- *   the node's `id`, `label`, and numeric `value` (the sum of the children for a branch).
+ *   the node's `id`, `label`, and numeric `value` (the sum of the children for a branch). A chart
+ *   removed from the document does not emit it.
  * @csspart base - The chart container.
  * @csspart plot - The SVG chart.
  * @csspart description - The accessible chart description.

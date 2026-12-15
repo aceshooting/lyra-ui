@@ -66,9 +66,11 @@ function midpointRatio(
   if (!(midpoint > lo) || !(midpoint < hi)) return finiteRatio(value, lo, hi);
   if (value <= lo) return 0;
   if (value >= hi) return 1;
+  // Each half goes through finiteRatio(), which rescales a span that overflows to Infinity
+  // (opposite-signed bounds near Number.MAX_VALUE), so a finite input never yields NaN.
   return value <= midpoint
-    ? 0.5 * ((value - lo) / (midpoint - lo))
-    : 0.5 + 0.5 * ((value - midpoint) / (hi - midpoint));
+    ? 0.5 * finiteRatio(value, lo, midpoint)
+    : 0.5 + 0.5 * finiteRatio(value, midpoint, hi);
 }
 
 /** `linearAlpha`'s midpoint-anchored twin, keeping the same 0.1-1.0 floor. */

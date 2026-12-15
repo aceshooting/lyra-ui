@@ -7,6 +7,7 @@ import type { LyraMessageKey } from '../../../internal/localization-types.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveDateSource } from '../../../internal/locale-date.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { assignedSlotOf } from '../../../internal/composed-tree.js';
 import type { LyraVariant } from '../../../internal/variants.js';
 import {
   OBSERVE_TIMELINE_ITEM_TIMESTAMP,
@@ -15,6 +16,7 @@ import {
   TIMELINE_ITEM_ORDINAL_OF,
   isTimelineOrdinalOwner,
   type TimelineClusterPresentation,
+  type TimelineOrdinalOwnerContract,
   type TimelineTimestampObserver,
   timeValueChanged,
 } from './timeline-cluster.js';
@@ -41,6 +43,22 @@ const normalizeTimelineItemVariant = (value: unknown): LyraVariant =>
   value === 'danger'
     ? value
     : 'neutral';
+
+/** Forwarding-slot depth searched for the owning timeline; real compositions nest a few levels. */
+const MAX_FORWARDING_DEPTH = 32;
+
+/** The timeline this item is a list item of: its parent, or the host whose slot it reaches through
+ *  a chain of forwarding slots in wrapper components. */
+function owningTimeline(item: Element): (Element & TimelineOrdinalOwnerContract) | null {
+  if (isTimelineOrdinalOwner(item.parentElement)) return item.parentElement;
+  let slot = assignedSlotOf(item);
+  for (let depth = 0; slot && depth < MAX_FORWARDING_DEPTH; depth++) {
+    const host = (slot.getRootNode() as Partial<ShadowRoot>).host ?? null;
+    if (isTimelineOrdinalOwner(host)) return host;
+    slot = assignedSlotOf(slot);
+  }
+  return null;
+}
 
 const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
   brand: 'timelineItemVariantBrand',
@@ -286,8 +304,9 @@ export class LyraTimelineItem extends LyraElement {
     this.setAttribute('role', 'listitem');
     // An item that connects or upgrades after its ordered timeline last numbered its children
     // syncs its ordinal immediately; the timeline pushes every later change.
-    const owner = this.parentElement;
-    this.ordinal = isTimelineOrdinalOwner(owner) ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
+    // A wrapper component may forward the item into its timeline through slots.
+    const owner = owningTimeline(this);
+    this.ordinal = owner ? owner[TIMELINE_ITEM_ORDINAL_OF](this) : undefined;
   }
 
   override disconnectedCallback(): void {
@@ -330,18 +349,14 @@ export class LyraTimelineItem extends LyraElement {
 
   override render(): TemplateResult {
     if (this.clusterPresentation) {
-      return html`
-        <button
+      return html`<button
           part="cluster"
           type="button"
           aria-label=${this.clusterPresentation.accessibleLabel}
           @click=${this.clusterPresentation.activate}
-        >
-          <span part="cluster-count" aria-hidden="true"
+        ><span part="cluster-count" aria-hidden="true"
             >${this.clusterPresentation.countText}</span
-          >
-        </button>
-      `;
+          ></button>`;
     }
     const ts = this.normalizedTimestamp;
     // `has()` keeps authored slot content visible before the browser resolves it; fallback markup
@@ -361,11 +376,11 @@ export class LyraTimelineItem extends LyraElement {
       this.slotPresence.hasResolved('marker-icon') || this.slotPresence.hasResolved('icon') || this.withIcon;
     const hasOpposite = this.slotPresence.hasResolved('opposite') || this.withOpposite;
     const variantKey = VARIANT_NAME_KEYS[this._variant];
-    return html`
-      <div part="base timeline-item">
-        <span part="opposite" ?hidden=${!hasOpposite}>
-          <slot name="opposite"></slot>
-        </span>
+    // Bound flush, so no template whitespace renders under an inherited white-space: pre*.
+    return html`<div part="base timeline-item">
+        <span part="opposite" ?hidden=${!hasOpposite}
+          ><slot name="opposite"></slot
+        ></span>
         <div part="track" ?data-has-icon=${hasIcon && this.ordinal === undefined}>
           ${this.ordinal !== undefined
             ? html`<span part="marker" data-ordered
@@ -392,29 +407,24 @@ export class LyraTimelineItem extends LyraElement {
                 ? html`<span class="sr-only" data-variant-name>${this.localize(variantKey)}: </span>`
                 : nothing}<slot></slot
             ></span>
-            <span part="timestamp" ?hidden=${!showTimestamp}>
-              <slot
-                name="timestamp"
-              ></slot>
-              ${showTimestampFallback
-                ? html`<time datetime=${ts!.toISOString()} title=${absolute}>
-                    <lr-relative-time
+            <span part="timestamp" ?hidden=${!showTimestamp}
+              ><slot name="timestamp"></slot
+              >${showTimestampFallback
+                ? html`<time datetime=${ts!.toISOString()} title=${absolute}
+                    ><lr-relative-time
                       .date=${ts!}
                       .sync=${this.sync}
                       .locale=${this.renderMessageLocale}
-                    ></lr-relative-time>
-                  </time>`
-                : nothing}
-            </span>
+                    ></lr-relative-time
+                  ></time>`
+                : nothing}</span
+            >
           </div>
-          <span part="description" ?hidden=${!this.slotPresence.has('description')}>
-            <slot
-              name="description"
-            ></slot>
-          </span>
+          <span part="description" ?hidden=${!this.slotPresence.has('description')}
+            ><slot name="description"></slot
+          ></span>
         </div>
-      </div>
-    `;
+      </div>`;
   }
 }
 

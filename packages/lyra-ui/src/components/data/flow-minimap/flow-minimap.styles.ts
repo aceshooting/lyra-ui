@@ -1,5 +1,5 @@
 import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { flowStatusPaint } from '../../../internal/flow-status.styles.js';
 
@@ -140,8 +140,10 @@ export const styles = css`
   [part='viewport-hit-area']:active {
     cursor: grabbing;
   }
+  /* Inset: [part='base'] clips with overflow: hidden, so an outward ring vanishes wherever the
+     viewport rectangle meets or overflows the map edge. */
   [part='viewport-hit-area']:focus-visible {
-    ${focusRing}
+    ${focusRingInset}
   }
   [part='base'][data-locked] [part='viewport-hit-area'] {
     cursor: default;

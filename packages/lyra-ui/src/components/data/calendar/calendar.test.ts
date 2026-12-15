@@ -8,6 +8,7 @@ import { formatISO } from '../../../internal/calendar-core.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 /**
  * Resolve a design token in the same scope `calendar.styles.ts` reads it from -- the calendar host,
@@ -1311,4 +1312,151 @@ it('reports adjacent months to the external control while its navigation buttons
   await el.updateComplete;
   expect(root.activeElement?.getAttribute('data-date')).to.equal('2026-08-14');
   expect(root.querySelectorAll('[part~="nav"]').length).to.equal(0);
+});
+
+it('handles non-array events inputs safely across month, agenda, and year views', async () => {
+  const el = await fixture<LyraCalendar>(html`<lr-calendar view-date="2026-07-01"></lr-calendar>`);
+  const root = el.shadowRoot!;
+  for (const view of ['month', 'agenda', 'year'] as const) {
+    el.view = view;
+    for (const invalid of [null, undefined, 42, 'abc']) {
+      el.events = invalid as unknown as typeof el.events;
+      await el.updateComplete;
+      if (view === 'month') {
+        expect(root.querySelectorAll('[part~="day"]').length).to.equal(42);
+        expect(root.querySelectorAll('[part="event"]').length).to.equal(0);
+      } else if (view === 'agenda') {
+        expect(root.querySelectorAll('[part="agenda-event"]').length).to.equal(0);
+        expect(root.querySelector('[part="empty"]')?.textContent?.trim()).to.equal('No events this month.');
+      } else {
+        expect(root.querySelectorAll('[part="year-month"]').length).to.equal(12);
+        expect(root.querySelectorAll('[part="year-event-count"]').length).to.equal(0);
+      }
+    }
+  }
+  el.view = 'month';
+  el.events = [{ date: '2026-07-15', title: 'Recovered' }];
+  await el.updateComplete;
+  expect(root.querySelectorAll('[part="event"]').length).to.equal(1);
+  expect(root.querySelector('[part="event"]')?.textContent?.trim()).to.equal('Recovered');
+});
+
+it('preserves keyboard focus from a focused day cell across viewDate and view transitions', async () => {
+  const events = [{ date: '2024-07-15', title: 'Release review' }];
+  const el = await fixture<LyraCalendar>(html`
+    <lr-calendar view-date="2024-07-01" value="2024-07-15" .events=${events}></lr-calendar>
+  `);
+  const root = el.shadowRoot!;
+
+  // Changing viewDate in month view moves focus onto the new month's roving tab stop.
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-date="2024-07-15"]')!);
+  el.viewDate = '2024-09-01';
+  await el.updateComplete;
+  await waitUntil(() => root.activeElement?.getAttribute('tabindex') === '0', 'focus did not move to new month tab stop');
+  expect(root.activeElement?.getAttribute('data-date')).to.equal('2024-09-01');
+
+  // Switching to agenda view with events focuses the first agenda event.
+  el.viewDate = '2024-07-01';
+  await el.updateComplete;
+  await waitUntil(() => root.activeElement?.getAttribute('data-date') === '2024-07-15');
+  el.view = 'agenda';
+  await el.updateComplete;
+  await waitUntil(() => root.activeElement?.getAttribute('part') === 'agenda-event', 'focus did not move to agenda event');
+  expect(root.activeElement?.textContent).to.include('Release review');
+
+  // Switching to an empty agenda falls back to the header title.
+  el.view = 'month';
+  el.viewDate = '2024-08-01';
+  await el.updateComplete;
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-date="2024-08-01"]')!);
+  el.view = 'agenda';
+  await el.updateComplete;
+  await waitUntil(() => root.activeElement?.getAttribute('part') === 'title', 'focus did not fall back to title');
+
+  // Switching from month to year keeps focus on a day tab stop.
+  el.view = 'month';
+  await el.updateComplete;
+  await focusByKeyboard(root.querySelector<HTMLElement>('[data-date="2024-08-01"]')!);
+  el.view = 'year';
+  await el.updateComplete;
+  await waitUntil(() => root.activeElement?.getAttribute('tabindex') === '0', 'focus did not reach year tab stop');
+  expect(root.activeElement?.hasAttribute('data-date')).to.equal(true);
+});
+
+it('lets month-view event clicks bubble to host and ancestors without selecting the day', async () => {
+  const item = { id: 'ev-1', date: '2026-07-15', title: 'Launch' };
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-calendar view-date="2026-07-01" .events=${[item]}></lr-calendar></div>
+  `);
+  const el = wrapper.querySelector<LyraCalendar>('lr-calendar')!;
+  let hostClicks = 0;
+  let ancestorClicks = 0;
+  let dateSelects = 0;
+  let selectedEvent: unknown;
+  wrapper.addEventListener('click', () => { ancestorClicks += 1; });
+  el.addEventListener('click', () => { hostClicks += 1; });
+  el.addEventListener('lr-date-select', () => { dateSelects += 1; });
+  el.addEventListener('lr-event-select', (event) => { selectedEvent = event.detail.event; });
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="event"]')!.click();
+  expect(selectedEvent === item).to.equal(true);
+  expect(dateSelects).to.equal(0);
+  expect(hostClicks).to.equal(1);
+  expect(ancestorClicks).to.equal(1);
+});
+
+it('preserves the focus-visible ring on selected and hovered calendar controls under forced colors', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraCalendar>(html`
+      <lr-calendar view-date="2024-07-01" value="2024-07-15"
+        .events=${[{ date: '2024-07-15', title: 'Meeting' }]}></lr-calendar>
+    `);
+    const root = el.shadowRoot!;
+    const unselectedDay = root.querySelector<HTMLElement>('[data-date="2024-07-10"]')!;
+    const selectedDay = root.querySelector<HTMLElement>('[data-date="2024-07-15"]')!;
+    const eventButton = root.querySelector<HTMLButtonElement>('[part="event"]')!;
+    const nextButton = root.querySelector<HTMLButtonElement>('[part~="next-button"]')!;
+
+    // Capture the canonical forced-colors focus ring from an unselected, unhovered day.
+    await focusByKeyboard(unselectedDay);
+    const focusRingStyle = getComputedStyle(unselectedDay);
+    const ringStyle = focusRingStyle.outlineStyle;
+    const ringWidth = focusRingStyle.outlineWidth;
+    const ringOffset = focusRingStyle.outlineOffset;
+    expect(ringStyle).to.equal('solid');
+    expect(Number.parseFloat(ringWidth)).to.be.greaterThan(0);
+
+    // Unfocused selected day keeps its forced-colors selection outline.
+    expect(getComputedStyle(selectedDay).outlineStyle).to.equal('solid');
+
+    // Focusing the selected day must keep the full focus-visible ring instead of the selection outline.
+    await focusByKeyboard(selectedDay);
+    expect(getComputedStyle(selectedDay).outlineStyle).to.equal(ringStyle);
+    expect(getComputedStyle(selectedDay).outlineWidth).to.equal(ringWidth);
+    expect(getComputedStyle(selectedDay).outlineOffset).to.equal(ringOffset);
+
+    // Hovering the focused selected day must not replace the solid focus ring with a dashed hover outline.
+    await hoverUntilMatched(selectedDay, 'focused selected day did not receive hover', (rect) => [
+      rect.left + rect.width / 2,
+      rect.top + 4,
+    ]);
+    expect(getComputedStyle(selectedDay).outlineStyle).to.equal(ringStyle);
+    expect(getComputedStyle(selectedDay).outlineWidth).to.equal(ringWidth);
+
+    // Hovering a focused event button or nav button must also keep the solid focus ring.
+    await focusByKeyboard(eventButton);
+    await hoverUntilMatched(eventButton, 'focused event button did not receive hover');
+    expect(getComputedStyle(eventButton).outlineStyle).to.equal(ringStyle);
+    expect(getComputedStyle(eventButton).outlineWidth).to.equal(ringWidth);
+
+    await focusByKeyboard(nextButton);
+    await hoverUntilMatched(nextButton, 'focused next button did not receive hover');
+    expect(getComputedStyle(nextButton).outlineStyle).to.equal(ringStyle);
+    expect(getComputedStyle(nextButton).outlineWidth).to.equal(ringWidth);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

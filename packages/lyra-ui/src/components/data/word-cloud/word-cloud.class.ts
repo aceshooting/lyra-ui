@@ -3,13 +3,13 @@ import type { LyraPreparedWordCloud, LyraWeightedWord } from '../../../utilities
 import type { LyraSourceRevision } from '../../../data-sources.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { resolveIdReferencesIn, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -160,6 +160,17 @@ interface NormalizedCollection<T> {
   readonly inputCount: number;
 }
 
+/** A collection's length, or `undefined` when reading it throws or a proxy reports anything other
+ *  than a nonnegative safe integer (a fractional, negative, non-finite or non-numeric count). */
+function collectionLength(input: readonly unknown[]): number | undefined {
+  try {
+    const length: unknown = input.length;
+    return typeof length === 'number' && Number.isSafeInteger(length) && length >= 0 ? length : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
   let input: readonly unknown[];
   try {
@@ -167,8 +178,7 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
   } catch {
     input = [];
   }
-  let inputCount = 0;
-  try { inputCount = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, input.length)); } catch { inputCount = 0; }
+  const inputCount = collectionLength(input) ?? 0;
   const scanCount = Math.min(inputCount, MAX_INPUT_WORDS);
   const words: WordCloudWord[] = [];
   let dropped = Math.max(0, inputCount - scanCount);
@@ -236,8 +246,7 @@ function normalizeWords(value: unknown): NormalizedCollection<WordCloudWord> {
 function normalizeLegend(value: unknown): NormalizedCollection<WordCloudLegendItem> {
   let input: readonly unknown[];
   try { input = Array.isArray(value) ? value : []; } catch { input = []; }
-  let inputCount = 0;
-  try { inputCount = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, input.length)); } catch { inputCount = 0; }
+  const inputCount = collectionLength(input) ?? 0;
   const length = Math.min(inputCount, MAX_LEGEND_ITEMS);
   const legend: WordCloudLegendItem[] = [];
   let dropped = Math.max(0, inputCount - length);
@@ -287,8 +296,9 @@ function normalizeLegend(value: unknown): NormalizedCollection<WordCloudLegendIt
 function normalizePalette(value: unknown): readonly string[] | undefined {
   let input: readonly unknown[];
   try { input = Array.isArray(value) ? value : []; } catch { return undefined; }
-  let length = 0;
-  try { length = Math.min(input.length, MAX_PALETTE_ITEMS); } catch { return undefined; }
+  const inputLength = collectionLength(input);
+  if (inputLength === undefined) return undefined;
+  const length = Math.min(inputLength, MAX_PALETTE_ITEMS);
   const palette: string[] = [];
   for (let index = 0; index < length; index++) {
     try {
@@ -319,6 +329,9 @@ function normalizePalette(value: unknown): readonly string[] | undefined {
  * `aria-label` is forwarded to that semantic owner and takes precedence over
  * the localized generated name; any authored host role remains on the host.
  * `[part="live-region"]` is an aria-hidden mirror of the most recent announcement. Mount is silent. Keyboard focus and identical edge movements append separate announcements.
+ * An auto-repeated Enter/Space is consumed without activating again. A host `aria-describedby` or
+ * `ariaDescribedByElements` describes the focusable SVG. Moving or adopting the cloud re-reads its
+ * palette and typography tokens.
  *
  * The eight default palette custom properties inherit from theme ancestors; setting one directly
  * on the word cloud still wins through the normal cascade.
@@ -384,8 +397,6 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private preparedInvalid = false;
   private preparedSnapshot?: PreparedWordSnapshot;
   private committedPrepared?: PreparedWordSnapshot;
-  private preparedAnnouncementMounted = false;
-  private previousPreparedMessage = '';
 
   /** Whole-source weighted summary with at most 150 unique-ID words and exact bounded labels.
    * Takes precedence over words. Reassign (including the same identity) or explicitly requestUpdate
@@ -438,19 +449,27 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   private _words: readonly WordCloudWord[] = [];
   private readonly assignedSources = new CollectionSourceTracker();
+  /** Bumped by each snapshotting collection write, so an assignment made from inside a caller
+   *  getter is not overwritten when the outer snapshot finishes. */
+  private readonly collectionWrites = { words: 0, palette: 0, legend: 0 };
   private inputDroppedCount = 0;
   private inputTruncatedCount = 0;
   private inputWordCount = 0;
 
   /** Normalized frozen word snapshot. At most 10,000 source records and a bounded aggregate text
    * budget are scanned; invalid records are skipped, and every accepted weight is the finite
-   * nonnegative value used by layout/events/announcements. Assign a new array to update. */
+   * nonnegative value used by layout/events/announcements. An assignment made from inside a record
+   * getter wins over the outer array; a length that is not a nonnegative safe integer reads as
+   * empty. Assign a new array to update. */
   @property({ attribute: false })
   get words(): readonly WordCloudWord[] { return this._words; }
   set words(value: readonly WordCloudWord[]) {
     if (this.assignedSources.isRebind('words', value, this._words)) return;
+    const write = ++this.collectionWrites.words;
     const previous = this._words;
     const normalized = normalizeWords(value);
+    // A record getter may assign a newer collection; that assignment already published and wins.
+    if (write !== this.collectionWrites.words) return;
     this._words = normalized.items;
     this.inputDroppedCount = normalized.dropped;
     this.inputTruncatedCount = normalized.truncated;
@@ -514,8 +533,11 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   get palette(): readonly string[] | undefined { return this._palette; }
   set palette(value: readonly string[] | undefined) {
     if (this.assignedSources.isRebind('palette', value, this._palette)) return;
+    const write = ++this.collectionWrites.palette;
     const previous = this._palette;
-    this._palette = normalizePalette(value);
+    const palette = normalizePalette(value);
+    if (write !== this.collectionWrites.palette) return;
+    this._palette = palette;
     this.paint = undefined;
     this.requestUpdate('palette', previous);
   }
@@ -532,8 +554,10 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   get legend(): readonly WordCloudLegendItem[] { return this._legend; }
   set legend(value: readonly WordCloudLegendItem[]) {
     if (this.assignedSources.isRebind('legend', value, this._legend)) return;
+    const write = ++this.collectionWrites.legend;
     const previous = this._legend;
     const normalized = normalizeLegend(value);
+    if (write !== this.collectionWrites.legend) return;
     this._legend = normalized.items;
     this.legendDroppedCount = normalized.dropped;
     this.legendTruncatedCount = normalized.truncated;
@@ -566,9 +590,16 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private readonly warnedSkipCounts = new Set<number>();
   private typographyThemeSignature = '';
   private paletteThemeSignature = '';
-  /** Whether a host `aria-describedby` was last reflected onto `[part="svg"]` -- see
-   *  `checkbox.class.ts`'s identically-named field for why the sync call must stay guarded. */
-  private hasSyncedDescribedByElements = false;
+  /** Projects host `aria-describedby`/`ariaDescribedByElements` (including targets added later)
+   *  onto the focusable `[part="svg"]`, followed by the rendered summary and limit rows. */
+  private readonly descriptions = new HostDescriptionController(
+    this,
+    () => (this.svgEl ?? null) as unknown as HTMLElement | null,
+    () => ['prepared-summary', 'word-limit'].flatMap(id => {
+      const own = this.svgEl ? this.shadowRoot?.getElementById(id) : null;
+      return own ? [own] : [];
+    }),
+  );
 
   constructor() {
     super();
@@ -577,7 +608,9 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.preparedAnnouncementMounted = false;
+    // A moved or adopted cloud may now inherit different palette or typography tokens, and the
+    // theme watcher reports only changes made while connected.
+    if (this.hasUpdated) this.onThemeInvalidated();
     if (this._preparedWords !== null) {
       this.preparedDirty = true;
       this.requestUpdate('preparedReconnect', null);
@@ -591,14 +624,17 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.liveText = '';
     this.pressedOriginalIndex = null;
     this.hoveredOriginalIndex = null;
-    this.preparedAnnouncementMounted = false;
-    this.previousPreparedMessage = '';
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
-    this.preparedAnnouncementMounted = false;
+    this.descriptions.adopted();
+    // Another document can resolve the same font tokens to different faces, so the next connect
+    // remeasures and repaints instead of comparing against signatures from the former document.
+    this.typographyThemeSignature = '';
+    this.paletteThemeSignature = '';
+    this.paint = undefined;
     if (this._preparedWords !== null) {
       this.preparedDirty = true;
       this.requestUpdate('preparedAdoption', null);
@@ -610,10 +646,6 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     super.firstUpdated(changed);
   }
 
-  // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
-  // `[part="svg"]`'s own `role="application"` (which owns the accessible description) unless it is
-  // explicitly reflected there. Mirrors `flow-minimap.class.ts`'s identical
-  // `syncAriaDescribedByElements` use.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Writes during capture join the current update; defer one coalesced capture until it ends.
@@ -624,34 +656,12 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
         if (this.preparedDirty && this.isConnected) this.requestUpdate('preparedContinuation', null);
       });
     }
-    const message = this.preparedMessage();
-    if (this.preparedAnnouncementMounted && message && message !== this.previousPreparedMessage) {
-      if (this.preparedInvalid) this.announcements.announceAssertive(message);
-      else this.announcements.announcePolite(message);
-    }
-    this.previousPreparedMessage = message;
-    this.preparedAnnouncementMounted = true;
-    const describedBy = this.getAttribute('aria-describedby');
-    if (!describedBy && !this.hasSyncedDescribedByElements && !this.preparedSnapshot) return;
-    const control = this.svgEl;
-    if (!control || !('ariaDescribedByElements' in control)) {
-      this.hasSyncedDescribedByElements = false;
-      return;
-    }
-    // Host references resolve in the host's own tree, then the rendered summary/limit rows join
-    // them, in one write. `null` (never an empty array, which leaves an empty attribute behind)
-    // clears the relationship once nothing remains.
-    const references = resolveIdReferencesIn(this.getRootNode(), describedBy);
-    for (const id of ['prepared-summary', 'word-limit']) {
-      const own = this.shadowRoot?.getElementById(id);
-      if (own && !references.includes(own)) references.push(own);
-    }
-    // `ariaDescribedByElements` is part of `ARIAMixin`, which every `Element` (SVG included)
-    // implements at runtime; the cast only satisfies the helper's `HTMLElement`-shaped parameter.
-    updateDescriptionBaseline(control as unknown as HTMLElement, () => {
-      control.ariaDescribedByElements = references.length > 0 ? references : null;
-    });
-    this.hasSyncedDescribedByElements = references.length > 0;
+    // Keyed on the summarized data, not its localized wording, so a locale or string change alone
+    // stays silent. The first observation after each connect is silent too.
+    const model = this.preparedSnapshot;
+    const state = this.preparedInvalid ? 'invalid' : model ? [model.words.length, model.counts.validCount,
+      model.counts.invalidCount, model.retainedWeight, model.totalWeight].join(':') : '';
+    this.announcements.transition('prepared', state, this.preparedMessage(), this.preparedInvalid ? 'assertive' : 'polite', true);
   }
 
   private fontFamily(cs = this.ownerDocument.defaultView?.getComputedStyle(this)): string {
@@ -954,8 +964,9 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     this.ringHidden = false;
 
     if (e.key === 'Enter' || e.key === ' ') {
-      if (e.repeat) return;
+      // A held Space must not scroll the page between auto-repeated keydowns either.
       e.preventDefault();
+      if (e.repeat) return;
       if (this.focusedIndex !== null) this.activate(order[this.focusedIndex]!);
       return;
     }
@@ -1091,9 +1102,6 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
           part="svg"
           role="application"
           aria-label=${accessibleLabel}
-          aria-describedby=${[this.getAttribute('aria-describedby') ?? '', this.preparedSnapshot ? 'prepared-summary' : '', hasWordLimit ? 'word-limit' : '']
-            .filter(Boolean)
-            .join(' ') || nothing}
           tabindex="0"
           viewBox="0 0 ${layout.width} ${layout.height}"
           style=${styleMap(floorStyle)}

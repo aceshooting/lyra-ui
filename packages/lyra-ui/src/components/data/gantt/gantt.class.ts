@@ -304,7 +304,7 @@ function normalizeColumns(value: unknown): GanttColumn[] {
  * @csspart bar - A task bar (`bar-summary`, `bar-critical`, `bar-pending` and `bar-selected` are added by state).
  * @csspart bar-label - The title inside or beside a bar.
  * @csspart progress - The completed share of a bar.
- * @csspart progress-handle - The handle dragging a bar's progress (editable).
+ * @csspart progress-handle - The handle dragging a bar's progress (editable). It follows the progress along the bar's lower edge, stopping short of the resize handles at either end.
  * @csspart resize-handle-start - The handle dragging a bar's earlier edge (editable).
  * @csspart resize-handle-end - The handle dragging a bar's later edge (editable).
  * @csspart milestone - A milestone diamond.
@@ -465,6 +465,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private gesture?: Gesture;
   private suppressClick = false;
   private resizeObserver?: ResizeObserver;
+  /** The host's content inline size as last reported by the observer. */
+  private observedInline?: number;
   private wheelAccumulator = 0;
   private didInitialScroll = false;
   private scrollTaskToken = 0;
@@ -486,6 +488,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // The theme watcher reports changes around a chart that stays put. A move (in this document or
+    // to another) can land in another theme, and colors rendered while detached have no foreground.
+    this.foregrounds.clear();
+    if (this.hasUpdated) this.requestUpdate();
     this.observeSize();
   }
 
@@ -493,6 +499,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     super.disconnectedCallback();
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
+    this.observedInline = undefined;
     this.endGesture();
     this.preview = undefined;
     this.scrollFrame.cancel();
@@ -514,7 +521,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
-    this.foregrounds.clear();
   }
 
   // ---- public methods ------------------------------------------------------------------------
@@ -751,19 +757,39 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const view = this.ownerDocument.defaultView;
     if (isServer || this.resizeObserver || !view?.ResizeObserver) return;
     this.resizeObserver = new view.ResizeObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      const box = entry?.contentBoxSize?.[0];
-      const inlineSize = box ? box.inlineSize : entry?.contentRect.width;
-      this.measureFrame.schedule(() => this.measure(inlineSize));
+      for (const entry of entries) {
+        if (entry.target === this) this.observedInline = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
+      }
+      this.measureFrame.schedule(() => this.measure());
     });
     this.resizeObserver.observe(this);
+    this.observeRem();
+  }
+
+  /** Root type-size changes move the container thresholds without resizing a fixed-size host. */
+  private observeRem(): void {
+    const probe = this.renderRoot?.querySelector('[data-probe="rem"]');
+    if (probe) this.resizeObserver?.observe(probe);
+  }
+
+  /** The untransformed content inline size, the box the container queries respond to. */
+  private contentInlineSize(): number {
+    const style = (this.ownerDocument.defaultView ?? globalThis).getComputedStyle(this);
+    const size = parseFloat(style.inlineSize);
+    if (!Number.isFinite(size)) return this.getBoundingClientRect().width;
+    if (style.boxSizing !== 'border-box') return size;
+    const edges = [style.paddingInlineStart, style.paddingInlineEnd, style.borderInlineStartWidth, style.borderInlineEndWidth];
+    return Math.max(0, edges.reduce((rest, edge) => rest - (parseFloat(edge) || 0), size));
   }
 
   /** Reads the allocation and resolves the live unit, row and table sizes (resize, scale or token changes). */
-  private measure(observedInline?: number): void {
+  private measure(): void {
+    // Before the first update a server-rendered shadow root already holds a body; measuring it
+    // then would make the hydrating render differ from the server output. updated() measures next.
+    if (!this.hasUpdated) return;
     const body = this.body;
     if (!body) return;
-    const hostInline = observedInline !== undefined && Number.isFinite(observedInline) ? observedInline : this.getBoundingClientRect().width;
+    const hostInline = this.observedInline ?? this.contentInlineSize();
     const remPx = this.rootFontSize();
     const probe = (name: string) => this.renderRoot.querySelector<HTMLElement>(`[data-probe="${name}"]`)?.getBoundingClientRect().width ?? 0;
     const next = { block: body.clientHeight, inline: body.clientWidth, hostInline, remPx, unitPx: probe('unit'), rowPx: probe('row'), tablePx: probe('table') };
@@ -910,6 +936,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (isServer) return;
+    this.observeRem();
     // After the first update, so a hydrating render matches the server output.
     queueMicrotask(() => { if (this.isConnected) this.now = Date.now(); });
   }
@@ -1324,7 +1351,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       const progressChanged = placement.progress !== base.progress;
       if (!spatialKind && !progressChanged) { this.cancelPreview(false); return; }
       if (spatialKind) this.requestChange({ ...preview, kind: spatialKind, edge: 'end' });
-      if (progressChanged) this.requestChange({ ...preview, kind: 'progress' });
+      // A listener of the first request may have removed the chart or ended editing.
+      if (progressChanged && this.isConnected && this.editable) this.requestChange({ ...preview, kind: 'progress' });
       return;
     }
     const rtl = this.effectiveDirection === 'rtl';
@@ -1741,13 +1769,12 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const result: TemplateResult[] = [];
     for (const tick of wallTicks(span.from, span.to, unit, this.firstDay, 400)) {
       const tickStart = Math.max(tick.start, origin);
-      const rawEnd = isValidWall(tick.end) ? tick.end : end;
-      const tickEnd = Math.min(rawEnd, end);
+      const tickEnd = Math.min(tick.end, end);
       if (tickEnd <= tickStart) continue;
       result.push(html`<span part="tick" style=${styleMap({
         '--_lr-gantt-at': String(unitOffset(tickStart, origin, this.scale)),
         '--_lr-gantt-length': String(unitOffset(tickEnd, tickStart, this.scale)),
-      })}>${this.tickLabel(tick.start, rawEnd, unit, major)}</span>`);
+      })}>${this.tickLabel(tick.start, tick.end, unit, major)}</span>`);
     }
     return result;
   }
@@ -1937,6 +1964,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;
     const timescaleLabel = this.safeFormatRange(this.format({ year: 'numeric', month: 'short', day: 'numeric' }), origin, Math.max(origin, end - 1));
     return html`<div part="base" @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
+      <span class="probe" data-probe="rem" aria-hidden="true"></span>
       ${limit ? html`<p part="limit">${this.limitText(limit.retained, limit.source)}</p>` : nothing}
       ${this.renderHeader()}
       ${empty ? html`<div part="empty"><slot name="empty">${this.localize('noData')}</slot></div>` : html`<div class="frame"

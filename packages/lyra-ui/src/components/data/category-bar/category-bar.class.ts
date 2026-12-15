@@ -41,6 +41,18 @@ function categoryColor(variant: unknown, index: number): string {
     : chartPaletteColor(index);
 }
 
+/** Accepts only finite numbers or trimmed non-empty numeric strings, normalizing `-0` to `0`. */
+function parseMarkerValue(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value + 0 : null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed + 0 : null;
+  }
+  return null;
+}
+
 interface ResolvedRange {
   readonly index: number;
   readonly offset: number;
@@ -123,7 +135,10 @@ export class LyraCategoryBar extends LyraElement {
    *  and finite absolute value. Unknown variants use the categorical palette. */
   @property({ attribute: false }) markers: readonly LyraCategoryBarMarker[] = [];
 
-  /** A value on the bar's scale to point at. Unset or non-finite draws no marker. */
+  /** A value on the bar's scale to point at. Unset or non-finite draws no marker; a programmatic
+   *  blank string, boolean or other non-numeric write is unset too, and a numeric string reads as
+   *  its number. `-0` reads as `0`. */
+  // numeric-guard-exempt: parseMarkerValue() maps every non-finite or non-numeric value to no marker.
   @property({ converter: blankNumberConverter(undefined) }) marker?: number;
 
   /** Accessible name for the group. A host `aria-label` wins over it; blank falls back to a
@@ -219,9 +234,8 @@ export class LyraCategoryBar extends LyraElement {
       return html`<div part="base" role="group" aria-label=${name}><p part="empty">${this.localize('noData')}</p></div>`;
     }
     const drawn = ranges.filter((range) => range.width > 0);
-    // Unset stays unset; any other value must be finite to draw a marker.
-    const markerInput = this.marker == null ? Number.NaN : Number(this.marker);
-    const marker = Number.isFinite(markerInput) ? finiteNumber(markerInput, 0) : null;
+    // Unset stays unset; only finite numbers and trimmed non-empty numeric strings draw a marker.
+    const marker = parseMarkerValue(this.marker);
     const comparisons = this.comparisonMarkers(drawn);
     const descriptions = comparisons.map(point => point.description);
     if (marker !== null) descriptions.unshift(this.markerDescription(drawn, marker, this.formatValue(marker, 'marker')));

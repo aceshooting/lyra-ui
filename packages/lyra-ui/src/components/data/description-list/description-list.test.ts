@@ -222,3 +222,30 @@ describe('lr-description-list value hint and value tokens', () => {
     expect(getComputedStyle(slotted.querySelector('dd')!).color).to.equal('rgb(9, 8, 7)');
   });
 });
+
+it('normalizes negative zero numeric values to zero', async () => {
+  const list = await fixture<LyraDescriptionList>(html`
+    <lr-description-list lang="en" .items=${[
+      { label: 'Delta', value: -0 },
+      { label: 'Loss', value: -1.5 },
+    ]}></lr-description-list>
+  `);
+  const values = [...list.shadowRoot!.querySelectorAll<HTMLElement>('dd[part="value"]')].map((dd) => dd.textContent);
+  expect(values).to.deep.equal(['0', '-1.5']);
+});
+
+it('keeps the replacement items when a proxy replaces items reentrantly during assignment', async () => {
+  const list = await fixture<LyraDescriptionList>(html`<lr-description-list></lr-description-list>`);
+  const replacement = [{ label: 'Fresh', value: 'current' }];
+  const reentrant = new Proxy([{ label: 'Stale', value: 'old' }], {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '0') list.items = replacement;
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  list.items = reentrant;
+  await list.updateComplete;
+  expect(list.items).to.deep.equal([{ label: 'Fresh', value: 'current' }]);
+  const terms = [...list.shadowRoot!.querySelectorAll('dt[part="label"]')].map((dt) => dt.textContent);
+  expect(terms).to.deep.equal(['Fresh']);
+});

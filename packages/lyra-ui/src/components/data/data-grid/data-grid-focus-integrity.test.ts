@@ -178,3 +178,107 @@ describe('data-grid clipboard fallback', () => {
     expect(texts[0]!.startsWith('Team')).to.equal(true);
   });
 });
+
+describe('data-grid roving focus after structural and lifecycle changes', () => {
+  it('keeps arrow navigation for a key raised by a non-interactive tabindex="-1" child of the active cell', async () => {
+    const spanColumns = [
+      {
+        field: 'name',
+        label: 'Name',
+        formatter: (value: unknown) => {
+          const span = document.createElement('span');
+          span.tabIndex = -1;
+          span.textContent = String(value);
+          return span;
+        },
+      },
+      ...columns.slice(1),
+    ] as typeof columns;
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" .columns=${spanColumns} .data=${rows}></lr-data-grid>
+    `);
+    await focusByKeyboard(cell(element, 0, 0));
+    const span = cell(element, 0, 0).querySelector('span')!;
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true });
+    span.dispatchEvent(event);
+    await element.updateComplete;
+    expect(event.defaultPrevented).to.equal(true);
+    expect(focusedCell(element)).to.equal('1:0');
+  });
+
+  it('does not let a pending focusCell steal focus after the grid is moved or an editor opens', async () => {
+    const wrapper = document.createElement('div');
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    document.body.append(wrapper, outside);
+    try {
+      const element = await dataGrid(html`
+        <lr-data-grid label="People" row-key="id" editable .columns=${columns} .data=${rows}></lr-data-grid>
+      `);
+      wrapper.append(element);
+      await element.updateComplete;
+      await focusByKeyboard(cell(element, 0, 0));
+      const arrow = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true });
+      cell(element, 0, 0).dispatchEvent(arrow);
+      outside.focus();
+      element.remove();
+      wrapper.append(element);
+      await element.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(document.activeElement === outside, 'the reattached grid keeps its hands off focus').to.equal(true);
+
+      await focusByKeyboard(cell(element, 0, 0));
+      expect(element.startEditing(1, 'name')).to.equal(true);
+      (element as unknown as { focusCell(row: number, column: number): void }).focusCell(2, 0);
+      await element.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(element.editingCell?.rowKey).to.equal(1);
+      expect(element.shadowRoot!.activeElement?.getAttribute('part')).to.equal('cell-editor');
+    } finally {
+      wrapper.remove();
+      outside.remove();
+    }
+  });
+
+  it('moves focus to the surviving last cell when the focused last column is removed', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    await focusByKeyboard(cell(element, 1, 2));
+    element.columns = columns.slice(0, 2);
+    await element.updateComplete;
+    await element.updateComplete;
+    expect(focusedCell(element)).to.equal('1:1');
+    expect(tabStops(element)).to.equal(1);
+
+    element.columns = columns;
+    await element.updateComplete;
+    await focusByKeyboard(element.shadowRoot!.querySelector<HTMLElement>('[role="columnheader"][data-column-position="2"]')!);
+    element.columns = columns.slice(0, 2);
+    await element.updateComplete;
+    await element.updateComplete;
+    const active = element.shadowRoot!.activeElement;
+    expect(active?.getAttribute('role')).to.equal('columnheader');
+    expect(active?.getAttribute('data-column-position')).to.equal('1');
+  });
+
+  it('keeps DOM focus on the moved header so repeated Shift+Arrow keeps moving the same column', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" reorderable .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    const first = element.shadowRoot!.querySelector<HTMLElement>('[role="columnheader"][data-column-position="0"]')!;
+    await focusByKeyboard(first);
+    await sendKeys({ press: 'Shift+ArrowRight' });
+    await element.updateComplete;
+    await element.updateComplete;
+    const active = element.shadowRoot!.activeElement;
+    expect(active?.getAttribute('data-column-id')).to.equal('name');
+    expect(active?.getAttribute('data-column-position')).to.equal('1');
+    expect(active?.getAttribute('tabindex')).to.equal('0');
+    await sendKeys({ press: 'Shift+ArrowRight' });
+    await element.updateComplete;
+    await element.updateComplete;
+    expect(element.columnOrder).to.deep.equal(['team', 'score', 'name']);
+    expect(element.shadowRoot!.activeElement?.getAttribute('data-column-id')).to.equal('name');
+  });
+});

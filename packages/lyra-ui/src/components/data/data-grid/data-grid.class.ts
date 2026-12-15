@@ -2,7 +2,7 @@ import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-g
 import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
-import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
+import { containsNestedInteractive, NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import { downloadBlob, formatCsvNumber, localeDecimalMark, resolveCsvTextOptions, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
@@ -49,7 +49,7 @@ import {
 } from '../../../internal/clipboard.js';
 import type { DataGridEditingAccess, DataGridEditingController } from './data-grid-editing.js';
 import type { DataGridEditingKit } from './data-grid-editing-kit.js';
-import { activeTint, focusRingOffset } from '../../../internal/interactive-control.styles.js';
+import { activeTint, focusRingOffsetInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import {
   activateNonmodalOverlay,
@@ -61,6 +61,7 @@ import {
   columnValue,
   filterList,
   filterRows,
+  finiteValue,
   textFilterCorpus,
   pathValue,
   rowsAsDelimited,
@@ -79,7 +80,7 @@ import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { captureFocusContinuity, safeDeepActiveElement, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 export * from './data-grid-types.js';
-import { selectableConverter, boundedEntries, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, snapshotCellRange, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
+import { selectableConverter, boundedEntries, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, MAX_DATA_GRID_KEY_ENTRIES, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, snapshotCellRange, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -96,8 +97,8 @@ const DATA_GRID_CHILDREN = {
 
 /** Helpers this module already loads, handed to the lazy editing chunk instead of imported by it. */
 const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
-  html, nothing, live, css, activeTint, focusRingOffset, formControlTouchFontFloor, requestThenCommit,
-  shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
+  html, nothing, live, liveBooleanProperty, css, activeTint, focusRingOffsetInsetOffset, formControlTouchFontFloor, requestThenCommit,
+  captureFocusContinuity, shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
   formatCsvNumber, localeDecimalMark, keysEqual, safeText, typedKey, nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR, unsafeLeading: UNSAFE_LEADING,
 });
 
@@ -603,7 +604,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private filterAssignment = 0;
   /** Clone-owned controlled per-column filters. Re-binding an equal value is not a change: the
    *  held value and its reference survive, nothing re-renders, and no server request is
-   *  rescheduled, so a host that re-binds on every render cannot postpone the request forever. */
+   *  rescheduled, so a host that re-binds on every render cannot postpone the request forever.
+   *  An array or `Set` value is copied as a frozen array of at most its first 10,000 positions. */
   @property({ attribute: false })
   get filters(): readonly DataGridFilter[] {
     return this._filters;
@@ -615,9 +617,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     for (const filter of boundedEntries(value, (entry) => entry as DataGridFilter | undefined)) {
       try {
         if (!filter || typeof filter.id !== 'string') continue;
-        const value = filter.value;
-        const list = filterList(value);
-        const filterValue = list ? freezeSnapshot(list) : value;
+        const filterRaw = filter.value;
+        const list = filterList(filterRaw);
+        const filterValue = list ? Object.freeze(list) : filterRaw;
         next.push(Object.freeze({ id: filter.id, value: filterValue }));
       } catch {
         // Keep later valid filters when a hostile record/getter fails.
@@ -822,7 +824,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
   );
 
-  /** Selected rows, derived from `selectedRowKeys`. Assigning current source rows updates those keys. */
+  /** Selected rows, derived from `selectedRowKeys`. Assigning current source rows updates those keys;
+   *  at most the first 100,000 own positions of the assigned array are read. */
   get selectedRows(): readonly Row[] {
     return this.selectedRowsFor(this.allSourceRows, this.selectedKeys);
   }
@@ -854,13 +857,27 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const source = this.allSourceRows;
     const sourceSet = new Set(source);
     const seen = new Set<Row>();
-    const rows = candidates.filter((row) => {
-      if (!sourceSet.has(row) || seen.has(row)) return false;
-      seen.add(row);
-      return true;
-    });
-    const limited = this.selectionMode === 'single' ? rows.slice(0, 1) : rows;
-    const keys = limited.map((row) => this.keyForRow(row));
+    const rows: Row[] = [];
+    const single = this.selectionMode === 'single';
+    try {
+      if (isRuntimeArray(candidates)) {
+        const rawLength = readOwnArrayLength(candidates);
+        const length = Math.min(rawLength ?? 0, MAX_DATA_GRID_KEY_ENTRIES);
+        for (let index = 0; index < length; index += 1) {
+          if (!Object.hasOwn(candidates, index)) continue;
+          // An element getter may reassign the selection; the newer assignment then wins.
+          const row = candidates[index] as Row;
+          if (assignment !== this.selectionAssignment) return;
+          if (!sourceSet.has(row) || seen.has(row)) continue;
+          seen.add(row);
+          rows.push(row);
+          if (single) break;
+        }
+      }
+    } catch {
+      // Keep the admitted prefix when a hostile array or element throws.
+    }
+    const keys = rows.map((row) => this.keyForRow(row));
     if (assignment !== this.selectionAssignment) return;
     this.assignSelectedRowKeys(keys, assignment);
   }
@@ -1057,11 +1074,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (this.hasUpdated && this.editingEnabled) super.requestUpdate();
   }
 
-  /** A listener-driven server request was handed an abort signal that disconnect then fired. */
+  /** A listener-driven server request was aborted or still debouncing when the grid disconnected. */
   private replayServerRequest = false;
 
   override disconnectedCallback(): void {
-    this.replayServerRequest = this.server && !this.dataSource && this.requestController !== undefined;
+    this.replayServerRequest =
+      this.server &&
+      !this.dataSource &&
+      (this.requestController !== undefined || this.requestDebounce.pending);
+    this.focusCellGeneration += 1;
     this.copyGeneration += 1;
     this.managedOverlay?.deactivate({ restoreFocus: false });
     this.managedOverlay = undefined;
@@ -1168,6 +1189,43 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       this.dragGhost = '';
     }
     if (changed.has('columns')) this.handleColumnsChange();
+    const currentVisibleColumns = this.visibleColumns;
+    const activeFilterEntry =
+      this.activeFilterColumn !== null
+        ? currentVisibleColumns.find((entry) => entry.id === this.activeFilterColumn)
+        : undefined;
+    const dismissedFilter =
+      this.activeFilterColumn !== null &&
+      (!activeFilterEntry || activeFilterEntry.column.filterable !== true)
+        ? this.activeFilterColumn
+        : null;
+    const dismissedColumnMenu =
+      this.activeColumnMenu !== null &&
+      (!this.withColumnMenu || !currentVisibleColumns.some((entry) => entry.id === this.activeColumnMenu))
+        ? this.activeColumnMenu
+        : null;
+    if (dismissedFilter !== null || dismissedColumnMenu !== null) {
+      const active = shadowFocusTarget(this);
+      let focusInDismissed = false;
+      if (active) {
+        const owners: string[] = [];
+        if (dismissedFilter !== null) owners.push(`filter:${dismissedFilter}`);
+        if (dismissedColumnMenu !== null) owners.push(`column:${dismissedColumnMenu}`);
+        for (const owner of owners) {
+          const { panel, trigger } = this.managedOverlayElements(owner);
+          if ((panel && panel.contains(active)) || (trigger && trigger.contains(active))) {
+            focusInDismissed = true;
+            break;
+          }
+        }
+      }
+      if (dismissedFilter !== null) this.activeFilterColumn = null;
+      if (dismissedColumnMenu !== null) this.activeColumnMenu = null;
+      if (focusInDismissed) {
+        this.focusedRow = -1;
+        this.restoreCellFocus = true;
+      }
+    }
     this.reconcileRowMeasurementCache(changed, contentRefresh);
 
     // Re-resolve a `selectedRows` assignment that landed before this first update against the now-
@@ -1270,26 +1328,58 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const previousItems = this.renderedDisplayItems;
     const items = this.displayItems;
     if (previousItems && previousItems !== items && this.focusedRow >= 0) {
-      const previous = previousItems[this.focusedRow];
-      const current = items[this.focusedRow];
-      const key = previous ? displayItemKey(previous) : undefined;
-      if (key !== undefined && (!current || displayItemKey(current) !== key)) {
-        const index = (this.displayIndexes.get(key) ?? -1);
-        if (index >= 0) this.focusedRow = index;
+      // A roving row placed against the current display items (a focus or edit move made after the
+      // data changed) is already in current coordinates; only a stale rendered position is remapped.
+      if (this.focusedRowItems !== items) {
+        const previous = previousItems[this.focusedRow];
+        const current = items[this.focusedRow];
+        const key = previous ? displayItemKey(previous) : undefined;
+        if (key !== undefined && (!current || displayItemKey(current) !== key)) {
+          const index = (this.displayIndexes.get(key) ?? -1);
+          if (index >= 0) this.focusedRow = index;
+        }
       }
       const active = shadowFocusTarget(this);
-      this.restoreCellFocus =
-        active?.getAttribute('role') === 'gridcell' && active.hasAttribute('data-focus-cell');
+      if (active?.getAttribute('role') === 'gridcell' && active.hasAttribute('data-focus-cell')) {
+        this.restoreCellFocus = true;
+      }
     }
     const previousColumns = this.renderedColumns;
     const columns = this.visibleColumns;
     if (previousColumns && previousColumns !== columns) {
-      const id = previousColumns[this.focusedColumn]?.id;
-      if (id !== undefined && columns[this.focusedColumn]?.id !== id) {
+      const previousIndex = this.focusedColumn;
+      const id = previousColumns[previousIndex]?.id;
+      const columnChanged = id !== undefined && columns[previousIndex]?.id !== id;
+      if (columnChanged) {
         const index = columns.findIndex((entry) => entry.id === id);
         if (index >= 0) this.focusedColumn = index;
       }
+      const active = shadowFocusTarget(this);
+      const role = active?.getAttribute('role');
+      const focusCellActive =
+        active?.hasAttribute('data-focus-cell') === true &&
+        (role === 'columnheader' || role === 'gridcell');
+      if (focusCellActive && (columnChanged || previousIndex >= columns.length)) {
+        this.restoreCellFocus = true;
+      }
     }
+  }
+
+  private focusedCellMatchesRoving(active: Element): boolean {
+    if (!active.hasAttribute('data-focus-cell')) return false;
+    const role = active.getAttribute('role');
+    if (this.focusedRow < 0) {
+      return (
+        role === 'columnheader' &&
+        active.getAttribute('data-column-position') === String(this.focusedColumn)
+      );
+    }
+    const expectedColumn = this.displayItems[this.focusedRow]?.kind === 'group' ? 0 : this.focusedColumn;
+    return (
+      role === 'gridcell' &&
+      active.getAttribute('data-row-position') === String(this.focusedRow) &&
+      active.getAttribute('data-column-position') === String(expectedColumn)
+    );
   }
 
   protected override firstUpdated(changed: PropertyValues<this>): void {
@@ -1322,11 +1412,13 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (this.editingEnabled) this.editingController?.hostUpdated();
     else this.editingController?.release();
     this.ensureEditing();
+    this.syncManagedOverlay();
     if (this.restoreCellFocus) {
       this.restoreCellFocus = false;
-      // Only when the re-render dropped focus: a cell that kept it (the row stayed in place) is
-      // already the roving cell.
-      if (!shadowFocusTarget(this) && this.focusedRow >= 0) {
+      const active = shadowFocusTarget(this);
+      // Restore when focus was dropped by the re-render, or when an unkeyed header/body cell kept
+      // DOM focus at its old slot after a reorder or column/row removal.
+      if (!active || (active.hasAttribute('data-focus-cell') && !this.focusedCellMatchesRoving(active))) {
         this.focusCell(this.focusedRow, this.focusedColumn);
       }
     }
@@ -1343,7 +1435,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       const delayed = changed.has('filters') || changed.has('searchTerm');
       this.scheduleServerRequest(delayed);
     }
-    this.syncManagedOverlay();
     this.syncMeasuredBodyWidth();
     this.syncResolvedColumnWidths();
     this.syncResizeHandleValues();
@@ -1787,12 +1878,11 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const escape = ownerCss?.escape;
     if (typeof escape === 'function') {
       try {
-        const matches = [
+        return [
           ...this.renderRoot.querySelectorAll<HTMLElement>(
             `${prefix}[data-column-id="${escape.call(ownerCss, columnId)}"]`
           ),
         ];
-        if (matches.length > 0) return matches;
       } catch {
         // A partial DOM may omit CSS.escape or expose an unusable implementation. The exact scan
         // below keeps public sizing methods usable there and cannot turn a caller-supplied id into
@@ -1840,7 +1930,23 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   /** Sizes every visible column to its rendered contents. */
   autoSizeColumns(): void {
-    for (const { id } of this.visibleColumns) this.autoSizeColumn(id);
+    const widths = new Map<string, number>();
+    for (const cell of this.renderRoot.querySelectorAll<HTMLElement>('[data-column-id]')) {
+      const id = cell.getAttribute('data-column-id');
+      if (id === null) continue;
+      const previous = widths.get(id);
+      widths.set(id, previous === undefined ? cell.scrollWidth : Math.max(previous, cell.scrollWidth));
+    }
+    if (widths.size === 0) return;
+    let next: Map<string, number> | undefined;
+    for (const { column, id } of this.visibleColumns) {
+      const width = widths.get(id);
+      if (width === undefined) continue;
+      const { minimum, maximum } = this.columnBounds(column);
+      next ??= new Map(this.columnWidths);
+      next.set(id, finiteRange(width, minimum, minimum, maximum));
+    }
+    if (next) this.columnWidths = next;
   }
 
   /** Collapses every tree, detail, and group row without emitting user events. */
@@ -1938,8 +2044,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     for (const row of rows) {
       const value = columnValue(entry.column, row);
       uniqueValues.set(value, (uniqueValues.get(value) ?? 0) + 1);
-      const number = typeof value === 'number' ? value : Number(value);
-      if (Number.isFinite(number)) {
+      const number = finiteValue(value);
+      if (number !== undefined) {
         minimum = Math.min(minimum, number);
         maximum = Math.max(maximum, number);
       }
@@ -2133,6 +2239,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** A user edit of the built-in search box: apply it, then report it like the column filters'
    *  `lr-filter-change`. */
   private onSearchInput = (event: Event): void => {
+    event.stopPropagation();
     const before = this.searchTerm;
     const previousPage = this.page;
     this.applySearchTermChange(event);
@@ -2256,7 +2363,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     body.scrollTo({ top });
   }
 
-  /** Applies known fields from a partial serialized view state. */
+  /** Applies known fields from a partial serialized view state. A field of the wrong shape is
+   *  ignored (a non-array key list keeps the current selection or expansion), and column maps are
+   *  read only as own enumerable data properties named by known column ids. */
   setState(state: DataGridState): void {
     // Persisted state arrives from storage or the network, so every field's shape is checked: a
     // malformed field is ignored rather than throwing or clearing the current value.
@@ -2295,8 +2404,16 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (isList(state.filters))
       this.filters = boundedEntries(state.filters, knownRecord<DataGridFilter>);
     if (typeof state.search === 'string') this.searchTerm = state.search;
-    const selectedRowKeys = state.selectedRowKeys ?? state.selectedKeys;
-    const expandedRowKeys = state.expandedRowKeys ?? state.expandedKeys;
+    const selectedRowKeys = isList(state.selectedRowKeys)
+      ? state.selectedRowKeys
+      : isList(state.selectedKeys)
+        ? state.selectedKeys
+        : undefined;
+    const expandedRowKeys = isList(state.expandedRowKeys)
+      ? state.expandedRowKeys
+      : isList(state.expandedKeys)
+        ? state.expandedKeys
+        : undefined;
     if (selectedRowKeys) this.selectedRowKeys = selectedRowKeys;
     if (expandedRowKeys) this.expandedRowKeys = expandedRowKeys;
     if (state.page !== undefined) this.page = finiteCount(state.page);
@@ -2378,11 +2495,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     convert: (value: Input) => Value
   ): Map<string, Value> {
     const result = new Map<string, Value>();
-    try {
-      for (const [id, value] of Object.entries(record))
-        if (known.has(id)) result.set(id, convert(value));
-    } catch {
-      // A record whose reflection throws contributes the entries read before the failure.
+    for (const id of known) {
+      const descriptor = getOwnDataDescriptor(record, id);
+      if (
+        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        !descriptor.enumerable
+      )
+        continue;
+      result.set(id, convert(descriptor.value as Input));
     }
     return result;
   }
@@ -3813,6 +3934,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const positions = new Set(layout.pinned);
     positions.add(this.focusedColumn);
     if (this.selectionEnabled || this.childRows || this.rowDetail) positions.add(0);
+    for (const activeId of [this.activeFilterColumn, this.activeColumnMenu, this.activeResizeColumn]) {
+      const activePosition = activeId ? layout.positions.get(activeId) : undefined;
+      if (activePosition !== undefined) positions.add(activePosition);
+    }
     for (let index = start; index < end; index += 1) positions.add(index);
     return [...positions].sort((a, b) => a - b).flatMap(position => {
       const entry = columns[position];
@@ -3964,16 +4089,26 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.emit('lr-page-change', pageDetail(0, this.safePageSize));
   }
 
+  private static readonly HEADER_CONTROL_SELECTOR =
+    '[part="filter-panel"], [part="column-menu"], [part="resize-handle"]';
+
+  private isHeaderControlEvent(event: Event): boolean {
+    const header = event.currentTarget;
+    if (containsNestedInteractive(event, header)) return true;
+    for (const target of event.composedPath()) {
+      if (target === header) return false;
+      if (isElementValue(target) && target.matches(LyraDataGrid.HEADER_CONTROL_SELECTOR)) return true;
+    }
+    return false;
+  }
+
   private onHeaderClick(event: MouseEvent, id: string): void {
-    const target = event.target;
-    const interactive = isElementValue(target)
-      ? target.closest(NESTED_INTERACTIVE_SELECTOR)
-      : null;
-    if (interactive && interactive !== event.currentTarget) return;
+    if (this.isHeaderControlEvent(event)) return;
     this.activateSort(id, event.shiftKey);
   }
 
   private onFilterInput(event: Event, id: string): void {
+    event.stopPropagation();
     const control = valueControl(event.currentTarget);
     if (!control) return;
     this.commitFilterValue(id, control.value);
@@ -4001,10 +4136,13 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   // button, and the filter input's refocus afterward, restore a real one-click way to reset it.
   private onClearFilterInput(id: string): void {
     if (!this.filtersById.has(id)) return;
+    const retainsFocus = captureFocusContinuity(this);
     this.commitFilterValue(id, '');
-    this.renderRoot
-      .querySelector<HTMLInputElement>(`[part="filter-panel"] input[type="search"]`)
-      ?.focus();
+    if (retainsFocus()) {
+      this.renderRoot
+        .querySelector<HTMLInputElement>('[part="filter-panel"] input[type="search"]')
+        ?.focus();
+    }
   }
 
   /** Reads the authoritative body position after native scrolling or a layout-driven clamp. */
@@ -4080,8 +4218,17 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   private onBodyCellEvent(event: Event): void {
-    const cell = event.composedPath().find((node): node is HTMLElement =>
-      isElementValue(node) && node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id'));
+    let cell: HTMLElement | undefined;
+    for (const node of event.composedPath()) {
+      if (node === this.bodyElement) break;
+      if (!isElementValue(node)) continue;
+      if (node.localName === this.localName && node !== this) return;
+      if (node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id')) {
+        if (node.getRootNode() !== this.renderRoot) return;
+        cell = node as HTMLElement;
+        break;
+      }
+    }
     if (!cell) return;
     const rowPosition = Number(cell.dataset['rowPosition']);
     const columnPosition = Number(cell.dataset['columnPosition']);
@@ -4119,10 +4266,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     index: number,
     cell: EventTarget | null = event.currentTarget
   ): void {
-    for (const target of event.composedPath()) {
-      if (target === cell) break;
-      if (isElementValue(target) && target.matches(NESTED_INTERACTIVE_SELECTOR)) return;
-    }
+    if (containsNestedInteractive(event, cell)) return;
     this.emit(
       'lr-cell-click',
       Object.freeze({
@@ -4398,6 +4542,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   private onDragStart(event: DragEvent, id: string): void {
+    if (this.isHeaderControlEvent(event)) {
+      event.preventDefault();
+      return;
+    }
     const entry = this.columnIndex.get(id);
     if (!entry || !this.columnCanMove(id) || !event.dataTransfer) {
       event.preventDefault();
@@ -4461,6 +4609,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   private onResizeStart(event: PointerEvent, id: string): void {
+    if (event.button !== 0) return;
     const entry = this.columnIndex.get(id);
     if (!entry || !this.columnCanResize(id)) return;
     this.resizePointer.stop();
@@ -4531,7 +4680,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   private onResizeEnd(event: PointerEvent): void {
     const session = this.takeResizeSession(event);
-    if (!session) return;
+    if (!session || !session.moved) return;
     if (!this.columnCanResize(session.columnId)) {
       if (session.moved) this.restoreResizeSession(session, true);
       return;
@@ -4657,7 +4806,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     );
   }
 
+  private focusCellGeneration = 0;
+  /** The display items the roving row was last placed against by `focusCell()` or the editor. */
+  private focusedRowItems?: readonly unknown[];
+
   private focusCell(row: number, column: number): void {
+    const generation = ++this.focusCellGeneration;
+    this.focusedRowItems = this.displayItems;
+    const previousRow = this.focusedRow;
+    const previousColumn = this.focusedColumn;
     const rowLimit = Math.max(-1, this.displayItems.length - 1);
     const columnLimit = Math.max(0, this.visibleColumns.length - 1);
     this.focusedRow = finiteInteger(row, this.focusedRow, -1, rowLimit);
@@ -4680,7 +4837,33 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         if (this.bodyElement) this.bodyElement.scrollTop = top;
       }
     }
+    if (
+      pendingScrollTop === undefined &&
+      this.focusedRow === previousRow &&
+      this.focusedColumn === previousColumn &&
+      this.isConnected &&
+      this.editingCell === null &&
+      this.hasUpdated
+    ) {
+      const targetColumn =
+        this.displayItems[this.focusedRow]?.kind === 'group' ? 0 : this.focusedColumn;
+      const selector =
+        this.focusedRow < 0
+          ? `[role="columnheader"][data-column-position="${this.focusedColumn}"][tabindex="0"]`
+          : `[role="gridcell"][data-row-position="${this.focusedRow}"][data-column-position="${targetColumn}"][tabindex="0"]`;
+      const target = this.renderRoot?.querySelector<HTMLElement>(selector);
+      if (target) {
+        target.focus();
+        return;
+      }
+    }
     void this.updateComplete.then(() => {
+      if (
+        generation !== this.focusCellGeneration ||
+        !this.isConnected ||
+        this.editingCell !== null
+      )
+        return;
       // WebKit clamps a pre-render write to zero when the virtual spacer has not established its
       // final scroll range yet. Restore the requested offset once that render is committed, then
       // focus the newly materialized cell.
@@ -4753,14 +4936,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     columnIdValue?: string,
     cell: EventTarget | null = event.currentTarget
   ): void {
-    const target = event.target;
-    if (
-      isElementValue(target) &&
-      target !== cell &&
-      target.closest(NESTED_INTERACTIVE_SELECTOR)
-    ) {
-      return;
-    }
+    if (containsNestedInteractive(event, cell)) return;
     // An earlier listener's claim and an IME composition own their keys; a held Enter/Space
     // activates once.
     if (isHandledOrComposingKey(event)) return;
@@ -4772,6 +4948,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const rtlMultiplier = this.effectiveDirection === 'rtl' ? -1 : 1;
     if (
       (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
       event.key.toLowerCase() === 'a' &&
       this.selectionMode === 'multiple'
     ) {
@@ -4783,6 +4961,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     // selection at all) keeps the native copy.
     if (
       (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
       event.key.toLowerCase() === 'c' &&
       this.selectedRows.length > 0 &&
       !this.hasTextSelection()
@@ -4881,23 +5061,25 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         );
       event.preventDefault();
     } else if (event.key === ' ' && item) {
-      const selected = !arrayHasKey(this.selectedKeys, item.key);
-      this.setRowSelected(item, selected, event as unknown as MouseEvent);
-      event.preventDefault();
+      if (this.rowIsSelectable(item.row)) {
+        const selected = !arrayHasKey(this.selectedKeys, item.key);
+        this.setRowSelected(item, selected, event as unknown as MouseEvent);
+        event.preventDefault();
+      }
     } else if (event.key === ' ' && rowPosition >= 0) {
       const group = this.displayItems[rowPosition];
       if (group?.kind === 'group' && this.selectionMode === 'multiple') {
         const eligible = group.rows.filter((row) => this.rowIsSelectable(row));
-        const allSelected =
-          eligible.length > 0 &&
-          eligible.every((row) =>
+        if (eligible.length > 0) {
+          const allSelected = eligible.every((row) =>
             arrayHasKey(
               this.selectedKeys,
               this.keyForRow(row)
             )
           );
-        this.setGroupSelected(group, !allSelected);
-        event.preventDefault();
+          this.setGroupSelected(group, !allSelected);
+          event.preventDefault();
+        }
       }
     }
   }
@@ -4965,18 +5147,19 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
     if (this.editingController || this.editingAttempted || !this.isConnected) return;
     this.editingAttempted = true;
-    this.editingLoad = this.loadEditing().then(
+    const load = this.loadEditing().then(
       ({ DataGridEditingController }) => {
         this.editingController ??= this.createEditing(DataGridEditingController);
-        super.requestUpdate();
+        if (this.isConnected && this.editingEnabled) super.requestUpdate();
       },
       () => {
         // Report without the raw import error; the grid stays read-only.
-        this.emit('lr-error', null);
+        if (this.isConnected && this.editingEnabled) this.emit('lr-error', null);
       },
     ).finally(() => {
-      this.editingLoad = undefined;
+      if (this.editingLoad === load) this.editingLoad = undefined;
     });
+    this.editingLoad = load;
   }
 
   /** Closures over private grid state; public state is read from the grid directly. */
@@ -4999,6 +5182,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       focusedRow: () => this.focusedRow,
       focusedColumn: () => this.focusedColumn,
       setFocusedCell: (row, column) => {
+        this.focusCellGeneration += 1;
+        this.focusedRowItems = this.displayItems;
         this.focusedRow = row;
         this.focusedColumn = column;
       },
@@ -5145,6 +5330,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     return html`
       <lr-dropdown without-arrow
         part="columns-menu"
+        positioning-strategy="fixed"
         aria-label=${label}
         stay-open-on-select
         .open=${this.columnsMenuOpen}

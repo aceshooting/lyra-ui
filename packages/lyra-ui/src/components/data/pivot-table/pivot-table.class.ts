@@ -3,6 +3,8 @@ import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -39,7 +41,9 @@ import {
   buildPivotGrid,
   buildPivotModel,
   columnHeaderText,
+  pivotArrayEntries,
   pivotMatrix,
+  PIVOT_MAX_CONFIG_ENTRIES,
   PIVOT_MAX_RECORDS,
   type LyraPivotAggregation,
   type LyraPivotAxis,
@@ -190,6 +194,25 @@ interface Layout {
 const sameStrings = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((value, index) => value === right[index]);
 
+/** Reads `key` of a caller object once; a throwing getter or proxy trap reads as missing. */
+const readKey = (entry: unknown, key: string): unknown => {
+  try {
+    return (entry as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+};
+
+/** The member keys of a row path key (a JSON array of strings), or `[]` when it is not one. */
+const pathOf = (key: string): string[] => {
+  try {
+    const path: unknown = JSON.parse(key);
+    return Array.isArray(path) && path.every((part) => typeof part === 'string') ? path as string[] : [];
+  } catch {
+    return [];
+  }
+};
+
 /**
  * `<lr-pivot-table>` — a read-only cross-tab that aggregates host records into row and column
  * dimensions and measures, with subtotals, grand totals, collapsible row groups, sorting by a
@@ -201,7 +224,12 @@ const sameStrings = (left: readonly string[], right: readonly string[]): boolean
  * by assigning a new array. `fields` describes each field (`id`, `label`, `type`, `accessor`,
  * `format`, `order`); `rows` and `columns` list field ids from the outermost level in; `measures`
  * lists the aggregated values (`sum`, `count`, `avg`, `min`, `max`, `distinct`). Invalid, unknown
- * or repeated entries are skipped; with no valid measure the table counts records.
+ * or repeated entries are skipped; with no valid measure the table counts records. Each axis nests
+ * at most 32 fields (later ids are ignored), and at most 10,000 entries of `fields`, `measures`,
+ * `rows`, `columns` and `collapsedKeys` are read. Arrays are read through their own data properties
+ * only: an accessor-backed entry is skipped, and a revoked proxy or an unreadable array counts as
+ * empty; each property of a field, measure or sort object is read once, and one that throws reads
+ * as missing.
  *
  * Missing values (`null`, `undefined`, `NaN` and the empty string) are skipped by every
  * aggregation and grouped into one localized `(blank)` member, ordered last, also under a measure
@@ -210,7 +238,9 @@ const sameStrings = (left: readonly string[], right: readonly string[]): boolean
  * only (numeric strings are not converted) and leave a cell empty when nothing qualifies, rather
  * than showing a zero. Totals and subtotals aggregate the underlying records, so an average total
  * is the average of the records, not of the averages. Only a sum whose
- * true total lies beyond the number range saturates, in whatever order the records come. At most 100,000 records are aggregated, with a localized note.
+ * true total lies beyond the number range saturates, in whatever order the records come. A zero
+ * result is always `0`, never `-0`, so `min` and `max` do not depend on which zero came first. At
+ * most 100,000 records are aggregated, with a localized note.
  *
  * The table is a native `<table>`: multi-level column headers, one row-header column indented by
  * depth, and a `headers` list on every data cell naming its row, ancestor rows, every column level
@@ -234,7 +264,11 @@ const sameStrings = (left: readonly string[], right: readonly string[]): boolean
  * right-to-left layout); Delete or Backspace removes it. A field moved into Values becomes a sum
  * (numbers) or count measure, with an aggregation select beside the area. Removing the measure
  * `sort` refers to also clears `sort` and fires `lr-pivot-sort-change`. Chips also drag by mouse,
- * pen or touch, so a touch that starts on a chip moves it instead of scrolling the page; Escape, a cancelled pointer or a lost capture abandons the drag. Each change is
+ * pen or touch, so a touch that starts on a chip moves it instead of scrolling the page; Escape, a
+ * cancelled pointer, a lost capture, turning `with-builder` off, or a change that removes the
+ * dragged chip abandons the drag. When a change removes the focused chip or disclosure button,
+ * focus moves to the same field's chip (else a neighbour) or to the nearest visible parent group,
+ * unless focus has already moved to another control. Each change is
  * announced through the shared polite live region, and a prevented one is announced as not applied.
  *
  * `exportData('csv' | 'tsv')` serializes the rendered grid (raw numbers, one header row per column
@@ -370,10 +404,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   /** The fields records are read through. */
   @property({ attribute: false }) fields: readonly LyraPivotField[] = [];
 
-  /** Row field ids, outermost first. */
+  /** Row field ids, outermost first; at most 32 are nested. */
   @property({ attribute: false }) rows: readonly string[] = [];
 
-  /** Column field ids, outermost first. */
+  /** Column field ids, outermost first; at most 32 are nested. */
   @property({ attribute: false }) columns: readonly string[] = [];
 
   /** The aggregated values. Empty (the default) counts records. */
@@ -408,7 +442,9 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private modelMemo?: { inputs: readonly unknown[]; model: PivotModel };
   private gridMemo?: { inputs: readonly unknown[]; grid: PivotGrid };
   private collapsedMemo?: { source: unknown; set: ReadonlySet<string> };
-  private layoutMemo?: { grid: PivotGrid; model: PivotModel; locale: string; catalog: string; strings: unknown; layout: Layout };
+  private layoutMemo?: {
+    grid: PivotGrid; model: PivotModel; locale: string; messageLocale: string; catalog: string; strings: unknown; layout: Layout;
+  };
   private pendingFocus: { kind: 'toggle' | 'chip'; id: string } | null = null;
   private press: Press | null = null;
   private disarmClick?: () => void;
@@ -431,7 +467,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private get collapsed(): ReadonlySet<string> {
     const source = this.collapsedKeys;
     if (this.collapsedMemo?.source === source) return this.collapsedMemo.set;
-    const set = new Set(Array.isArray(source) ? source.filter((key): key is string => typeof key === 'string') : []);
+    const set = new Set(pivotArrayEntries(source, PIVOT_MAX_CONFIG_ENTRIES).filter((key): key is string => typeof key === 'string'));
     this.collapsedMemo = { source, set };
     return set;
   }
@@ -471,6 +507,54 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     this.announcements.adopted();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    const previous = this.modelMemo?.model;
+    super.willUpdate(changed);
+    // A drag never outlives the builder or the chip it carries, so a hidden builder cannot drop.
+    const press = this.press;
+    if (press && (!this.withBuilder || !this.chipAt(this.model, press.chip))) this.cancelDrag();
+    this.rescueFocus(previous);
+  }
+
+  /** Hands focus on from a focused toggle or chip this update removes: a toggle to its nearest
+   *  visible ancestor group (else the first), a chip to the same field elsewhere (else a neighbour). */
+  private rescueFocus(previous: PivotModel | undefined): void {
+    if (this.pendingFocus) return;
+    const active = shadowFocusTarget(this);
+    if (!active) return;
+    const model = this.model;
+    const key = active.getAttribute('data-key');
+    if (key !== null) {
+      const groups = new Set(model.recordCount === 0 ? [] :
+        this.gridFor(model).rows.filter((row) => row.children.length > 0).map((row) => row.key));
+      if (groups.has(key)) return;
+      const path = pathOf(key);
+      let target: string | undefined;
+      for (let depth = path.length - 1; depth > 0 && target === undefined; depth -= 1) {
+        const ancestor = JSON.stringify(path.slice(0, depth));
+        if (groups.has(ancestor)) target = ancestor;
+      }
+      target ??= groups.values().next().value;
+      if (target === undefined) return;
+      this.focusedToggle = target;
+      this.pendingFocus = { kind: 'toggle', id: target };
+      return;
+    }
+    const id = active.getAttribute('data-chip');
+    if (id === null || !this.withBuilder) return;
+    const chips = this.chips(model);
+    const all = ZONES.flatMap((zone) => chips.get(zone)!);
+    if (all.some((chip) => chip.id === id)) return;
+    const old = previous ? this.chipAt(previous, id) : undefined;
+    const position = old && previous ? this.chips(previous).get(old.zone)!.findIndex((chip) => chip.id === id) : -1;
+    const neighbours = old ? chips.get(old.zone)! : [];
+    const target = (old?.field !== undefined ? all.find((chip) => chip.field === old.field && !chip.measure) : undefined) ??
+      neighbours[Math.min(Math.max(position, 0), neighbours.length - 1)] ?? all[0];
+    if (!target) return;
+    this.activeChip = target.id;
+    this.pendingFocus = { kind: 'chip', id: target.id };
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const pending = this.pendingFocus;
@@ -480,10 +564,9 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     const attribute = pending.kind === 'toggle' ? 'data-key' : 'data-chip';
     const target = [...this.renderRoot.querySelectorAll<HTMLElement>(selector)]
       .find((element) => element.getAttribute(attribute) === pending.id);
-    // Focus the user already moved outside the table is left alone.
-    const outside = (this.getRootNode() as Document | ShadowRoot).activeElement;
-    if (!target || (outside && outside !== this && outside !== this.ownerDocument.body)) return;
-    if ((this.renderRoot as ShadowRoot).activeElement !== target) target.focus();
+    // Focus the user already moved to another control, in any tree, is left alone.
+    if (!target || !mayRestoreHostFocus(this)) return;
+    if (activeElementIn(this.renderRoot as ShadowRoot) !== target) target.focus();
   }
 
   /** Serializes the rendered grid: raw numbers, labelled header rows, guarded formulas. */
@@ -567,11 +650,14 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   /** Column header cells per level and the header ids covering each column group. */
   private layout(model: PivotModel, grid: PivotGrid): Layout {
     const memo = this.layoutMemo;
+    // Header text resolves through the message locale; a private-use tag resolves its Intl locale
+    // to another tag, so both key the memo.
     const locale = this.effectiveLocale;
+    const messageLocale = this.renderMessageLocale;
     // Registering a catalog changes header text without changing any other input.
-    const catalog = lyraLocaleCatalogVersion(locale);
-    if (memo && memo.grid === grid && memo.model === model && memo.locale === locale && memo.catalog === catalog &&
-      memo.strings === this.strings) {
+    const catalog = lyraLocaleCatalogVersion(messageLocale);
+    if (memo && memo.grid === grid && memo.model === model && memo.locale === locale && memo.messageLocale === messageLocale &&
+      memo.catalog === catalog && memo.strings === this.strings) {
       return memo.layout;
     }
     const C = model.columnFields.length;
@@ -613,7 +699,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       levels.push(cells);
     }
     const layout = { levels, columnHeaders };
-    this.layoutMemo = { grid, model, locale, catalog, strings: this.strings, layout };
+    this.layoutMemo = { grid, model, locale, messageLocale, catalog, strings: this.strings, layout };
     return layout;
   }
 
@@ -638,7 +724,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
           if (!sortable(column, measure)) {
             return html`<th scope="col" id=${`pt-m-${index}-${m}`} part="measure-header">${label}</th>`;
           }
-          const direction = this.sort?.measure === measure.id ? this.sort.direction : null;
+          const direction = model.sort?.measure === measure.id ? model.sort.direction : null;
           return html`<th scope="col" id=${`pt-m-${index}-${m}`}
             part=${statePart('measure-header', { sorted: direction !== null })}
             aria-sort=${direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}
@@ -752,7 +838,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   private requestSort(measure: PivotMeasureInfo): void {
     const before = this.sort;
-    const current = before?.measure === measure.id ? before.direction : null;
+    const admitted = this.model.sort;
+    const current = admitted?.measure === measure.id ? admitted.direction : null;
     const sort: LyraPivotSort | null = current === null
       ? Object.freeze({ measure: measure.id, direction: 'asc' })
       : current === 'asc' ? Object.freeze({ measure: measure.id, direction: 'desc' }) : null;
@@ -831,7 +918,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   }
 
   private onBuilderFocusIn = (event: FocusEvent): void => {
-    const chip = (event.target as HTMLElement).closest?.('[data-chip]');
+    if (!isHtmlElement(event.target)) return;
+    const chip = event.target.closest('[data-chip]');
     if (chip && event.target === chip) this.activeChip = chip.getAttribute('data-chip');
   };
 
@@ -921,8 +1009,9 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     target?.focus();
   }
 
-  private uniqueMeasureId(measures: readonly LyraPivotMeasure[], base: string): string {
-    const ids = new Set(measures.map((measure) => measure.id));
+  private uniqueMeasureId(model: PivotModel, base: string): string {
+    // The admitted ids, so no caller getter runs again.
+    const ids = new Set(model.measures.map((measure) => measure.id));
     if (!ids.has(base)) return base;
     let n = 2;
     while (ids.has(`${base}-${n}`)) n += 1;
@@ -965,7 +1054,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       } else if (zone === 'values') {
         const info = model.fields.get(field)!;
         const aggregation: LyraPivotAggregation = info.type === 'number' ? 'sum' : 'count';
-        const measure: LyraPivotMeasure = Object.freeze({ id: this.uniqueMeasureId(measures, `${field}:${aggregation}`), field, aggregation });
+        const measure: LyraPivotMeasure = Object.freeze({ id: this.uniqueMeasureId(model, `${field}:${aggregation}`), field, aggregation });
         insert(measures, measure);
         moved = { zone, id: `v:${measure.id}` };
       } else if (chip.zone === 'fields') return;
@@ -983,9 +1072,18 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   private changeAggregation(measure: PivotMeasureInfo, value: string): void {
     const source = measure.source;
-    if (!source || !Object.hasOwn(AGGREGATION_LABEL_KEYS, value) || value === source.aggregation) return;
+    if (!source || !Object.hasOwn(AGGREGATION_LABEL_KEYS, value) || value === measure.aggregation) return;
     const model = this.model;
-    const updated: LyraPivotMeasure = Object.freeze({ ...source, aggregation: value as LyraPivotAggregation });
+    const aggregation = value as LyraPivotAggregation;
+    let updated: LyraPivotMeasure;
+    try {
+      updated = Object.freeze({ ...source, aggregation });
+    } catch {
+      // A measure whose own properties cannot be copied keeps only what the table admitted.
+      updated = Object.freeze({
+        id: measure.id, aggregation, field: measure.field?.id, label: measure.label, format: measure.format,
+      });
+    }
     const measures = model.measures.flatMap((entry) => (entry.source ? [entry.source === source ? updated : entry.source] : []));
     const chip = this.chipAt(model, `v:${source.id}`);
     if (!chip) return;
@@ -1015,19 +1113,30 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
         this.columns = detail.columns;
         this.measures = detail.measures;
         committed = true;
-        // A sort on a measure this change removed has nothing left to order by.
-        const unsorted = previous.sort !== null && !detail.measures.some((measure) => measure.id === previous.sort!.measure);
+        // A sort on a measure this change removed has nothing left to order by. Ids are the admitted
+        // ones where the table knows the measure, so a caller getter is not read again.
+        const idOf = (entry: LyraPivotMeasure): unknown =>
+          previous.measures.find((info) => info.source === entry)?.id ?? readKey(entry, 'id');
+        const unsorted = previous.sort !== null && !detail.measures.some((entry) => idOf(entry) === previous.sort!.measure);
         if (unsorted) this.sort = null;
         this.emit('lr-pivot-config-change', detail);
         if (unsorted && this.isConnected && this.sort === null) this.emit('lr-pivot-sort-change', Object.freeze({ sort: null }));
       },
     });
     if (!this.isConnected) return;
-    const applied = committed || (sameStrings(this.rows, detail.rows) && sameStrings(this.columns, detail.columns) &&
-      this.measures.length === detail.measures.length && this.measures.every((measure, index) => {
-        const proposed = detail.measures[index]!;
-        return measure === proposed || (measure?.id === proposed.id && measure.aggregation === proposed.aggregation && measure.field === proposed.field);
-      }));
+    // A host-applied layout reads the host's arrays, through snapshots so a hostile one reads as not applied.
+    const hostApplied = (): boolean => {
+      const rows = pivotArrayEntries(this.rows, PIVOT_MAX_CONFIG_ENTRIES);
+      const columns = pivotArrayEntries(this.columns, PIVOT_MAX_CONFIG_ENTRIES);
+      const measures = pivotArrayEntries(this.measures, PIVOT_MAX_CONFIG_ENTRIES);
+      return sameStrings(rows as string[], detail.rows) && sameStrings(columns as string[], detail.columns) &&
+        measures.length === detail.measures.length && measures.every((entry, index) => {
+          const proposed = detail.measures[index]!;
+          return entry === proposed || (readKey(entry, 'id') === readKey(proposed, 'id') &&
+            readKey(entry, 'aggregation') === readKey(proposed, 'aggregation') && readKey(entry, 'field') === readKey(proposed, 'field'));
+        });
+    };
+    const applied = committed || hostApplied();
     if (!applied) {
       this.announcements.announcePolite(this.localize('pivotTableChangeNotApplied', undefined, { field: chip.label }));
       return;
@@ -1060,7 +1169,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   private queueChipFocus(id: string): void {
     // Only a chip that held focus hands it on; a pointer drop from elsewhere leaves focus alone.
-    const active = (this.renderRoot as ShadowRoot).activeElement;
+    const active = activeElementIn(this.renderRoot as ShadowRoot);
     if (!active?.hasAttribute('data-chip')) return;
     this.activeChip = id;
     this.pendingFocus = { kind: 'chip', id };
@@ -1073,7 +1182,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
     if (event.button !== 0 || !event.isPrimary || this.press) return;
     let chip: HTMLElement | null = null;
     for (const target of event.composedPath()) {
-      if (!(target instanceof HTMLElement)) continue;
+      // A brand check, not instanceof, so an element of another realm still starts a drag.
+      if (!isHtmlElement(target)) continue;
       if (target.hasAttribute('data-chip')) { chip = target; break; }
     }
     if (!chip) return;
@@ -1101,6 +1211,10 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   private onPointerUp = (event: PointerEvent): void => {
     const press = this.press;
     if (!press || event.pointerId !== press.pointerId) return;
+    if (!this.withBuilder) {
+      this.cancelDrag();
+      return;
+    }
     const started = press.started;
     const target = started ? this.hitTest(event.clientX, event.clientY, press.chip) ?? this.dropTarget : null;
     this.endPress();

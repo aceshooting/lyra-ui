@@ -63,4 +63,11 @@ export const styles = css`
     background: var(--_lr-flow-status-paint, var(--lr-flow-status-color, var(--lr-color-border-strong)));
     flex: 0 0 auto;
   }
+  /* Forced colors flatten an author background to Canvas, which would erase the dot; the count
+     text still names the status, the dot keeps its shape in a system color. */
+  @media (forced-colors: active) {
+    .tone-dot {
+      background: CanvasText;
+    }
+  }
 `;

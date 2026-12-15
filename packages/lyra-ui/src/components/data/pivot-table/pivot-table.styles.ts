@@ -248,7 +248,8 @@ export const styles = css`
     ${interactiveTransition}
   }
   /* no-pressed-state: a press on a chip starts a drag, which the dragging paint already shows. */
-  [part~='chip']:hover {
+  /* A dragged chip keeps its dragging fill under the pointer. */
+  [part~='chip']:not([part~='chip-dragging']):hover {
     --_lr-pivot-chip-fill: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
   }
   [part~='chip']:focus-visible {

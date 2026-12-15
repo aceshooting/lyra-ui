@@ -33,6 +33,9 @@ export class HeatmapMatrixSourceController {
   private tileIntent?: { lease: SourceRequestLease; source: LyraHeatmapMatrixSource; viewport: LyraHeatmapMatrixViewport; budget: number; domain: LyraNumericDomain | null };
   private exactBusy = 0;
   private readonly pendingCoordinates = new Set<string>();
+  /** The most recent completed exact reads of this epoch, so a window step that waited on a
+   *  focus read of the same coordinate reuses its result instead of reading it twice. */
+  private readonly recent = new Map<string, MatrixExactRecord>();
   private focusIntent?: ExactIntent;
   private window?: { lease: SourceRequestLease; rectangle: LyraHeatmapMatrixViewport; next: number; results: MatrixExactRecord[]; index: Map<string, MatrixExactRecord>; pending: number; done: Promise<boolean>; finish(value: boolean): void };
   private acceptedInput: LyraHeatmapMatrixViewport | null = null;
@@ -72,6 +75,7 @@ export class HeatmapMatrixSourceController {
     if (this.window) { this.window.results.length = 0; this.window.finish(false); }
     this.window = undefined;
     this.tiles = []; this.cells = []; this.cursor = null; this.selected = null;
+    this.recent.clear();
     this.loading = false;
   }
   configure(source: LyraHeatmapMatrixSource, input: LyraHeatmapMatrixViewport | null, explicit: boolean, budget: number): void {
@@ -104,22 +108,41 @@ export class HeatmapMatrixSourceController {
         } else if (explicit) throw new RangeError('Invalid empty matrix viewport');
       } else if (rows && cols) viewport = Object.freeze({ rowStart: 0, rowEnd: rows, columnStart: 0, columnEnd: cols });
       this.acceptedInput = input; this.previousViewport = viewport; this.viewport = viewport;
-      this.error = false;
-      if (!viewport) { this.tiles = []; this.loading = false; return; }
+      if (!viewport) { this.tiles = []; this.loading = false; this.error = false; this.repaintSoon(); return; }
       const key = `${this.requests.epoch}:${viewport.rowStart}:${viewport.rowEnd}:${viewport.columnStart}:${viewport.columnEnd}:${budget}`;
+      // The same request again (a resize, a reveal) keeps its outcome, including a failure; only
+      // a request that differs retries and clears the error.
       if (key === this.key) return;
       this.key = key;
+      this.error = false;
       const configuredEpoch = this.requests.epoch;
       this.cancelExact();
       if (configuredEpoch !== this.requests.epoch || this.source !== source) return;
       const lease = this.requests.begin('tiles', this.locale());
       if (!lease) return;
       this.loading = true;
+      this.repaintSoon();
       this.tileIntent = { lease, source, viewport, budget, domain };
       this.pumpTiles();
     } catch { if (this.requests.epoch === epoch || this.source === source) this.fail(); }
   }
+  /** Re-renders the host after the current task. `configure()` also runs from a host paint that
+   *  can happen inside an update, where a synchronous host update would cascade. */
+  private repaintSoon(): void {
+    if (this.repaintQueued) return;
+    this.repaintQueued = true;
+    queueMicrotask(() => { this.repaintQueued = false; this.repaint(); });
+  }
+  private repaintQueued = false;
   fail(): void { if (this.error) return; this.invalidate(); this.error = true; this.repaint(); }
+  /** A failed query or read: every published record of the failed request goes with it, so the
+   *  error state never renders beside stale tiles, a stale exact window or a busy indicator. */
+  private failRequest(): void {
+    this.cancelExact();
+    this.tiles = []; this.cells = []; this.cursor = null; this.selected = null;
+    this.loading = false; this.error = true;
+    this.repaint();
+  }
   private pumpTiles(): void {
     if (this.tileBusy || !this.tileIntent) return;
     const intent = this.tileIntent; this.tileIntent = undefined;
@@ -135,7 +158,7 @@ export class HeatmapMatrixSourceController {
         const tiles = matrixTiles(reply, intent.viewport, intent.budget, intent.domain);
         if (!intent.lease.isCurrent()) return;
         this.tiles = tiles; this.loading = false; this.error = false; this.repaint();
-      } catch { if (intent.lease.isCurrent()) { this.tiles = []; this.loading = false; this.error = true; this.repaint(); } }
+      } catch { if (intent.lease.isCurrent()) this.failRequest(); }
       finally { this.tileBusy = false; this.pumpTiles(); }
     })();
   }
@@ -145,7 +168,8 @@ export class HeatmapMatrixSourceController {
   cached(row: number, col: number): MatrixExactRecord | undefined {
     if (this.cursor?.row === row && this.cursor.col === col) return this.cursor;
     const key = `${row}:${col}`;
-    return this.cellIndex.get(key) ?? this.window?.index.get(key) ?? (this.selected?.row === row && this.selected.col === col ? this.selected : undefined);
+    return this.cellIndex.get(key) ?? this.window?.index.get(key) ?? (this.selected?.row === row && this.selected.col === col ? this.selected : undefined) ??
+      this.recent.get(`${this.requests.epoch}:${key}`);
   }
   exact(row: number, col: number): Promise<MatrixExactRecord | null> {
     const version = ++this.exactVersion, epoch = this.requests.epoch;
@@ -191,9 +215,11 @@ export class HeatmapMatrixSourceController {
   }
   private pumpExact(): void {
     while (this.exactBusy < 2) {
-      if (this.focusIntent) {
+      // A focus read whose coordinate is already being read waits for that read (its result lands
+      // in `recent`) without stalling the window behind it.
+      const pendingFocus = this.focusIntent && this.pendingCoordinates.has(`${this.requests.epoch}:${this.focusIntent.row}:${this.focusIntent.col}`);
+      if (this.focusIntent && !pendingFocus) {
         const intent = this.focusIntent;
-        if (this.pendingCoordinates.has(`${this.requests.epoch}:${intent.row}:${intent.col}`)) return;
         this.focusIntent = undefined;
         if (!intent.lease.isCurrent()) { intent.resolve(null); continue; }
         const cached = this.cached(intent.row, intent.col);
@@ -209,21 +235,24 @@ export class HeatmapMatrixSourceController {
         if (window.pending === 0) { this.cells = Object.freeze(window.results.sort((a, b) => a.row - b.row || a.col - b.col)); this.window = undefined; window.finish(true); this.repaint(); }
         return;
       }
-      const index = window.next++;
+      const index = window.next;
       const row = window.rectangle.rowStart + Math.floor(index / width), col = window.rectangle.columnStart + index % width;
+      const cachedStep = this.cached(row, col);
+      // A step whose coordinate is in flight waits for it; the completion re-pumps.
+      if (!cachedStep && this.pendingCoordinates.has(`${this.requests.epoch}:${row}:${col}`)) return;
+      window.next++;
       const record = (cell: MatrixExactRecord): void => {
         window.results.push(cell);
         const key = `${cell.row}:${cell.col}`;
         if (!window.index.has(key)) window.index.set(key, cell);
       };
-      const cached = this.cached(row, col);
-      if (cached) { record(cached); continue; }
+      if (cachedStep) { record(cachedStep); continue; }
       window.pending++;
       this.read(row, col, window.lease, value => {
         window.pending--;
         if (window !== this.window || !window.lease.isCurrent()) return;
         if (value) record(value);
-        else { window.results.length = 0; window.finish(false); this.window = undefined; this.error = true; this.repaint(); }
+        else this.failRequest();
       });
     }
   }
@@ -240,8 +269,13 @@ export class HeatmapMatrixSourceController {
         const reply = await raw;
         if (!lease.isCurrent()) { complete(null); return; }
         const cell = matrixExactCell(reply, domain);
-        complete(lease.isCurrent() ? Object.freeze({ row, col, ...cell }) : null);
-      } catch { if (lease.isCurrent()) { this.error = true; this.repaint(); } complete(null); }
+        if (!lease.isCurrent()) { complete(null); return; }
+        const record = Object.freeze({ row, col, ...cell });
+        this.recent.delete(coordinate);
+        this.recent.set(coordinate, record);
+        if (this.recent.size > 64) this.recent.delete(this.recent.keys().next().value!);
+        complete(record);
+      } catch { if (lease.isCurrent()) this.failRequest(); complete(null); }
       finally { this.pendingCoordinates.delete(coordinate); this.exactBusy--; this.pumpExact(); }
     })();
   }

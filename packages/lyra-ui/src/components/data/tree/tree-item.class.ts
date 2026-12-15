@@ -151,6 +151,7 @@ export interface LyraTreeItemEventMap {
  * @csspart row - The tree row.
  * @csspart reorder-handle - Touch drag grip for pointer-reorderable trees.
  * @csspart toggle - The expand/collapse button, with pointer hover/pressed feedback while enabled.
+ *   Only a primary-button press paints the pressed state or focuses the row.
  * @csspart icon - The optional decorative leading icon.
  * @csspart content - The primary and secondary text wrapper.
  * @csspart label - The node label.
@@ -158,7 +159,8 @@ export interface LyraTreeItemEventMap {
  * @csspart badge - One optional chip per `item.badges` entry, tone-mapped via `data-tone`.
  * @csspart group - The wrapper around a node's expanded child items.
  * @csspart item - The painted row container, excluding nested children; state backgrounds and
- *   opacity applied through the mirrored item parts reach the visible row.
+ *   opacity applied through the mirrored item parts reach the visible row. Hover and pressed paint
+ *   apply to enabled rows only.
  * @csspart item--disabled - The item container while disabled.
  * @csspart item--expanded - The item container while expanded.
  * @csspart item--indeterminate - The item container while partially selected.
@@ -314,15 +316,28 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   @property({ type: Boolean, reflect: true }) selected = false;
   private _expanded = false;
   /** Whether this branch is open. A data tree remembers direct writes to its branch rows by id.
+   * A direct write is a state change, not a user toggle: it emits no motion events and ends any
+   * expand or collapse motion still in progress, whose pending after-event is then never emitted.
    * @default false */
   @property({ type: Boolean, reflect: true })
   get expanded(): boolean {
     return this._expanded;
   }
   set expanded(value: boolean) {
-    if (this.setExpanded(value) && this.isConnected && this.item) {
-      treeItemDataExpansion(this)?.write(this.item, value);
-    }
+    if (!this.setExpanded(value)) return;
+    this.endLifecycle();
+    this.rememberExpansion(value);
+  }
+
+  /** Supersedes the in-flight expand/collapse motion, so its after-event and collapsing paint end. */
+  private endLifecycle(): void {
+    this.lifecycleGeneration++;
+    this.cancelLifecycleTimer();
+    this._collapsing = false;
+  }
+
+  private rememberExpansion(value: boolean): void {
+    if (this.isConnected && this.item) treeItemDataExpansion(this)?.write(this.item, value);
   }
 
   private setExpanded(value: boolean): boolean {
@@ -332,7 +347,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     this.requestUpdate('expanded', previous);
     return true;
   }
-  /** Enables asynchronous child loading. Expanding emits `lr-lazy-load` and waits for children. */
+  /** Enables asynchronous child loading. Expanding emits `lr-lazy-load` and waits for children,
+   * unless loaded child items (in either model) are already present. */
   @property({ type: Boolean, reflect: true }) lazy = false;
   @state() private _loading = false;
   /** Whether a lazy expansion is waiting for children. */
@@ -349,6 +365,8 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     return treeItemOwnerContext(this);
   }
   private lifecycleGeneration = 0;
+  /** Bumped per committed toggle only, so a listener's nested toggle supersedes this report. */
+  private commitGeneration = 0;
   private lazyGeneration = 0;
   private expansionOwner?: TreeDataExpansion;
   private readonly lifecycleTimer = new OwnedTimeout(this);
@@ -370,20 +388,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   /** Whether this item is disabled, in whichever child model is in use. */
   get isDisabled(): boolean {
-    return this.item ? Boolean(this.item.disabled || this.hasDuplicateDataId) : this.disabled;
-  }
-
-  /** Whether this rendered occurrence conflicts with an earlier data item that owns the same
-   * public id. The owner is deterministic depth-first order; later occurrences fail closed. */
-  private get hasDuplicateDataId(): boolean {
-    const context = this.ownerContext.identity;
-    const item = this.item;
-    return Boolean(
-      context &&
-        item &&
-        context.collisionIds.has(item.id) &&
-        context.ownerPaths.get(item.id) !== context.path
-    );
+    return this.item ? Boolean(this.item.disabled) : this.disabled;
   }
 
   /**
@@ -702,9 +707,7 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
     const state = owner.read(item);
     if (state !== undefined && this.setExpanded(state === 'open')) {
       // Author changes and remounts are state restoration, with no user action or motion event.
-      this.lifecycleGeneration++;
-      this.cancelLifecycleTimer();
-      this._collapsing = false;
+      this.endLifecycle();
       if (!this.expanded) this.ownerContext.syncOwner?.(this);
     }
   }
@@ -712,7 +715,9 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
   /** Expand this node (no-op if already expanded, disabled, loading, or a leaf). */
   expand(): void {
     if (this.isDisabled || this._loading || this.expanded || !this.hasChildren) return;
-    if (this.lazy && !this.item?.children?.length) {
+    // Loaded children in either model satisfy a lazy branch; only an empty one requests more.
+    const hasLoadedChildren = this.item ? Boolean(this.item.children?.length) : this.actualChildItems().length > 0;
+    if (this.lazy && !hasLoadedChildren) {
       this.beginLazyLoad();
       return;
     }
@@ -721,12 +726,17 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
 
   private commitExpanded(expanded: boolean): void {
     if (this.expanded === expanded) return;
+    const commit = ++this.commitGeneration;
     const generation = ++this.lifecycleGeneration;
     this.cancelLifecycleTimer();
     this._collapsing = !expanded;
-    this.expanded = expanded;
+    // Not through the public setter, which would end the lifecycle this toggle is starting.
+    this.setExpanded(expanded);
+    this.rememberExpansion(expanded);
     this.emit(expanded ? 'lr-expand' : 'lr-collapse', { item: this });
-    if (generation !== this.lifecycleGeneration) return;
+    // A nested toggle from a listener reports itself; a direct write still gets this report, but
+    // it has ended the motion, so no after-event follows (the lifecycle generation moved on).
+    if (commit !== this.commitGeneration) return;
     this.emit('lr-node-toggle', { nodeId: this.nodeId, expanded: this.expanded });
     if (generation === this.lifecycleGeneration && this.expanded === expanded) this.scheduleAfterEvent(expanded, generation);
   }
@@ -888,14 +898,16 @@ export class LyraTreeItem extends LyraElement<LyraTreeItemEventMap> {  protected
    */
   private onToggleMouseDown = (e: MouseEvent): void => {
     e.preventDefault();
-    if (this.isDisabled) return;
+    // Only the primary button activates the toggle, so only it moves focus to this row.
+    if (e.button !== 0 || this.isDisabled) return;
     this.focus();
   };
 
-  /** Firefox suppresses native `:active` when the mousedown default is prevented above. */
+  /** Firefox suppresses native `:active` when the mousedown default is prevented above. Only a
+   *  primary press that can toggle paints the pressed state or captures the pointer. */
   private onTogglePointerDown = (event: PointerEvent): void => {
     const toggle = event.currentTarget as HTMLElement | null;
-    if (toggle?.nodeType !== 1) return;
+    if (toggle?.nodeType !== 1 || !event.isPrimary || event.button !== 0 || this.isDisabled || this._loading) return;
     toggle.setAttribute('data-pressed', '');
     capturePointer(toggle, event.pointerId);
   };

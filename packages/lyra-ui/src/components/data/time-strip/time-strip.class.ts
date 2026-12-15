@@ -152,7 +152,8 @@ function segmentAppearance(kind: TimeStripKind, palette: TimeStripPalette | unde
  * @csspart mark - A named line across the primary track at an axis position.
  * @csspart mark-label-lane - The row group containing visible mark labels.
  * @csspart mark-label - The text labeling an axis mark.
- * @csspart tooltip - The detail for the hovered or keyboard-focused interval.
+ * @csspart tooltip - The detail for the mouse- or pen-hovered, or keyboard-focused, interval. Keyboard
+ *   focus replaces details left by a stationary pointer; a touch contact opens none.
  * @csspart edge - An annotation below its interval.
  * @csspart tick - A labeled axis position. Long labels use an ellipsis where ticks are crowded.
  * @csspart legend - Counts grouped by kind.
@@ -211,7 +212,8 @@ export class LyraTimeStrip extends LyraElement {
   @property({ type: Boolean, attribute: 'with-empty-axis' }) withEmptyAxis = false;
   /**
    * Formats positions using the role of each value. Interval endpoints (including clips) use
-   * `start` or `end`, ticks and summary bounds use `tick`, and point marks use `mark`.
+   * `start` or `end`, ticks and summary bounds use `tick`, and point marks use `mark`. Negative
+   * zero is passed, and displayed, as `0`.
    */
   @property({ attribute: false }) positionFormatter?: TimeStripPositionFormatter;
   /** Shows the data table in a disclosure, keeps it visually hidden, or omits it for a caller-provided equivalent. */
@@ -316,15 +318,17 @@ export class LyraTimeStrip extends LyraElement {
   }
 
   private formatPosition(value: number, role: TimeStripPositionRole, fallback?: string): string {
+    // IEEE negative zero is the same axis position as zero; never print or hand out "-0".
+    const position = finiteNumber(value, 0) + 0;
     if (typeof this.positionFormatter === 'function') {
       try {
-        const label = normalizeLabel(this.positionFormatter(value, role));
+        const label = normalizeLabel(this.positionFormatter(position, role));
         if (label) return label;
       } catch {
         // Keep this position readable if the caller cannot format it.
       }
     }
-    return fallback ?? getNumberFormat(this.effectiveLocale).format(value);
+    return fallback ?? this.formatLocaleNumber(position);
   }
 
   private renderSwatch(appearance: ReturnType<typeof segmentAppearance>): TemplateResult {
@@ -516,8 +520,16 @@ export class LyraTimeStrip extends LyraElement {
             @pointerleave=${(event: PointerEvent) => {
               if (!event.relatedTarget || event.relatedTarget !== this.renderRoot.querySelector('[role="tooltip"]')) this.hovered = null;
             }}
-            @pointerenter=${() => { this.hovered = i; }}
-            @focus=${(event: FocusEvent) => { this.current = i; this.keyboard = isKeyboardFocusEvent(event) ? i : null; }}
+            @pointerenter=${(event: PointerEvent) => {
+              // A touch contact has no hover; its details come from focus like any other activation.
+              if (event.pointerType !== 'touch') this.hovered = i;
+            }}
+            @focus=${(event: FocusEvent) => {
+              this.current = i;
+              this.keyboard = isKeyboardFocusEvent(event) ? i : null;
+              // Keyboard inspection replaces details left by a stationary pointer elsewhere.
+              if (this.keyboard !== null) this.hovered = null;
+            }}
             @blur=${() => queueMicrotask(() => {
               if (shadowFocusTarget(this)?.getAttribute('part') !== 'segment') this.keyboard = null;
             })}

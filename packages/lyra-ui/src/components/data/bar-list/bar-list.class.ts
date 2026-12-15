@@ -8,7 +8,7 @@ import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
 import { callerFormatterString, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import type { BarListHints } from './bar-list-hints.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -58,6 +58,7 @@ export interface LyraBarListEventMap {
 }
 
 const SORT_VALUES: readonly LyraBarListSort[] = ['descending', 'ascending', 'none'];
+const BAR_LIST_SORT = literalSetConverter(SORT_VALUES, 'descending');
 
 interface ResolvedRow {
   readonly label: string;
@@ -194,9 +195,21 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
    *  value in `items`. */
   @property({ converter: blankNumberConverter(undefined) }) max?: number;
 
+  private _sort: LyraBarListSort = 'descending';
   /** Row order: `descending` (largest first, the default), `ascending`, or `none` to keep the order
-   *  of `items`. Rows without a value always come last when sorting. */
-  @property({ reflect: true }) sort: LyraBarListSort = 'descending';
+   *  of `items`. Rows without a value always come last when sorting. An unsupported value or a
+   *  removed attribute reads as `descending`, repairing a present reflected attribute. */
+  @property({ reflect: true, converter: BAR_LIST_SORT })
+  get sort(): LyraBarListSort {
+    return this._sort;
+  }
+  set sort(value: LyraBarListSort) {
+    const normalized = BAR_LIST_SORT.normalizeReflected(this, 'sort', value);
+    const previous = this._sort;
+    if (previous === normalized) return;
+    this._sort = normalized;
+    this.requestUpdate('sort', previous);
+  }
 
   /** Enable native toggle buttons for rows with a nonblank, unique key. */
   @property({ type: Boolean, reflect: true }) selectable = false;
@@ -205,18 +218,15 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   @property({ type: Boolean, reflect: true, attribute: 'label-wrap' }) labelWrap = false;
 
   /** Present row hints in a disclosure (default) or in a hover- and keyboard-focus tooltip on the label. */
-  @property({ attribute: 'hint-mode' }) hintMode: LyraBarListHintMode = 'disclosure';
+  @property({ attribute: 'hint-mode', converter: literalSetConverter(['disclosure', 'tooltip'], 'disclosure') })
+  hintMode: LyraBarListHintMode = 'disclosure';
 
   /** Selected key, or an empty string for no selection. Programmatic writes emit no event. */
-  @property({ reflect: true }) selected = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) selected = '';
 
   /** Optional display formatter for row values. Host-only (no attribute); unset uses the locale's
    *  number format. */
   @property({ attribute: false }) valueFormatter?: LyraBarListValueFormatter;
-
-  private get effectiveSort(): LyraBarListSort {
-    return SORT_VALUES.includes(this.sort) ? this.sort : 'descending';
-  }
 
   private formatValue(value: number): string {
     return callerFormatterString(this.valueFormatter, value) ??
@@ -358,7 +368,7 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   };
 
   private resolvedRows(): ReturnType<typeof sortRows> {
-    const sort = this.effectiveSort;
+    const sort = this.sort;
     const memo = this.sortedRowsMemo;
     if (memo && memo.items === this.items && memo.sort === sort) return memo.rows;
     const rows = sortRows(validRows(this.items), sort);

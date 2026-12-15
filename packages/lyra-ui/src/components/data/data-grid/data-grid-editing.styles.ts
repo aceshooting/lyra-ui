@@ -9,7 +9,7 @@ let cached: CSSResult | undefined;
  * grid's own stylesheet declares on its host, and take `css` and the shared fragments from the grid
  * so this chunk imports nothing the grid already loaded.
  */
-export function editingStyles({ css, activeTint, focusRingOffset, formControlTouchFontFloor }: DataGridEditingKit): CSSResult {
+export function editingStyles({ css, activeTint, focusRingOffsetInsetOffset, formControlTouchFontFloor }: DataGridEditingKit): CSSResult {
   cached ??= css`
     /* Cell ranges paint as an inset layer over whatever fill the cell already has (stripe, selected
        row, the opaque base of a pinned cell), so the range never hides row state or lets scrolled
@@ -27,11 +27,15 @@ export function editingStyles({ css, activeTint, focusRingOffset, formControlTou
     }
 
     [part~="cell-editing"] {
-      padding-block: 0;
+      flex-wrap: wrap;
+      align-content: center;
+      row-gap: var(--lr-space-2xs);
+      padding-block: var(--lr-space-2xs);
     }
 
     [part="cell-editor"] {
       box-sizing: border-box;
+      flex: 1 1 0;
       inline-size: 100%;
       min-inline-size: 0;
       min-block-size: calc(var(--row-height, var(--_lr-data-grid-row-height)) - var(--lr-space-xs));
@@ -43,6 +47,11 @@ export function editingStyles({ css, activeTint, focusRingOffset, formControlTou
       color: inherit;
       font: inherit;
       transition: var(--lr-transition-interactive);
+    }
+
+    select[part="cell-editor"] option {
+      background: var(--background-color, var(--_lr-data-grid-background-color));
+      color: var(--text-color, var(--_lr-data-grid-text-color));
     }
 
     [part="cell-editor"]:hover {
@@ -57,7 +66,7 @@ export function editingStyles({ css, activeTint, focusRingOffset, formControlTou
 
     [part="cell-editor"]:focus-visible {
       outline: var(--focus-ring, var(--_lr-data-grid-focus-ring));
-      ${focusRingOffset}
+      ${focusRingOffsetInsetOffset}
     }
 
     [part="cell-editor"][aria-invalid="true"] {
@@ -66,6 +75,7 @@ export function editingStyles({ css, activeTint, focusRingOffset, formControlTou
 
     [part="cell-editor-error"] {
       display: block;
+      flex: 1 0 100%;
       color: var(--lr-data-grid-cell-invalid-color, var(--lr-color-danger));
       font-size: var(--lr-font-size-sm);
       white-space: normal;

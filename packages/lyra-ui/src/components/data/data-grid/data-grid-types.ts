@@ -169,7 +169,9 @@ export interface DataGridColumn<Row = Record<string, unknown>> {
   readonly editable?: boolean | ((row: Row) => boolean) | undefined;
   /** The native editor this column opens. Defaults to `'text'`. */
   readonly editor?: DataGridEditorType | undefined;
-  /** Choices of a `select` editor; pasted text matches an option's value text or label. */
+  /** Choices of a `select` editor; pasted text matches an option's value text or label. The grid
+   *  keeps a frozen copy of at most 10,000 well-formed `{ value, label }` records. An option whose
+   *  value is `''` or `null` replaces the generic "No value" choice. */
   readonly editorOptions?: readonly DataGridEditorOption[] | undefined;
   /** Converts editor or pasted text to the cell value, replacing the editor type's conversion. */
   readonly parseValue?: ((text: string, row: Row) => unknown) | undefined;

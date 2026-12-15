@@ -107,13 +107,22 @@ it('rejects revoked records and tag arrays and invalid date objects without rese
   expect(names(element)).to.deep.equal([]);
 });
 
-it('retains the safe selection prefix when an assigned array iterator fails', async () => {
+it('ignores array iterators and retains safe own selection entries when descriptor inspection fails', async () => {
+  let iteratorCalls = 0;
   const selected = ['fresh', 'stale'];
   selected[Symbol.iterator] = function* () {
+    iteratorCalls += 1;
     yield 'fresh';
     throw new Error('remaining selection unavailable');
   };
-  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${documents} .selectedDocumentIds=${selected}></lr-document-library>`);
+  const guarded = new Proxy(selected, {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === '1') throw new Error('remaining selection unavailable');
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  const element = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${documents} .selectedDocumentIds=${guarded}></lr-document-library>`);
+  expect(iteratorCalls).to.equal(0);
   expect(element.selectedDocumentIds).to.deep.equal(['fresh']);
   expect(element.shadowRoot!.querySelector('[part="selection-count"]')?.textContent).to.contain('1');
 });

@@ -184,7 +184,10 @@ export function previewCells(
 /**
  * The caller's `cards` array with `cardId` moved to `to`: a new array whose moved entry is a shallow
  * copy carrying the new column (and lane), every other entry, including skipped invalid records,
- * kept by reference and in order. The source array is never mutated.
+ * kept by reference and in order. The source array is never mutated. Only the admitted entry is
+ * replaced, so a repeated reference to the same object stays in the array; a skipped record
+ * carrying the moved card's id is kept after the moved entry, so the moved card stays the one
+ * admitted when the result is assigned back.
  */
 export function applyKanbanMove(
   source: readonly unknown[],
@@ -200,13 +203,24 @@ export function applyKanbanMove(
   const moved: LyraKanbanCard = model.hasLanes && to.lane !== null
     ? { ...from.card, column: to.column, lane: to.lane }
     : { ...from.card, column: to.column };
-  const result = source.filter((entry) => entry !== from.card);
+  const result = source.slice();
+  const admitted = result.indexOf(from.card);
+  if (admitted >= 0) result.splice(admitted, 1);
   const after = position > 0 ? targetCell[position - 1] : undefined;
   const before = targetCell[position + 1];
   let at: number;
   if (before !== undefined) at = result.indexOf(before);
   else if (after !== undefined) at = result.indexOf(after) + 1;
   else at = result.length;
-  result.splice(at < 0 ? result.length : at, 0, moved);
-  return result;
+  const insertAt = at < 0 ? result.length : at;
+  // Skipped records with the moved card's id that would now precede it move to just after it, in
+  // their order; every admitted entry keeps its place.
+  const shadowed: unknown[] = [];
+  const kept: unknown[] = [];
+  for (let index = 0; index < insertAt; index += 1) {
+    const entry = result[index];
+    if (isRecord(entry) && readString(entry, 'id') === cardId) shadowed.push(entry);
+    else kept.push(entry);
+  }
+  return [...kept, moved, ...shadowed, ...result.slice(insertAt)];
 }

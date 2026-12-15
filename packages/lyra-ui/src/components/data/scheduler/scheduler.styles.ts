@@ -119,8 +119,10 @@ export const styles = css`
   [part='slots'] { position: relative; grid-auto-rows: calc(var(--_lr-scheduler-slot) * var(--_lr-scheduler-grid-rows-per-slot)); }
   [part='slots'] > [role='row']:not(.sr-only) { display: contents; }
   [part~='slot'] { min-inline-size: 0; cursor: cell; ${interactiveTransition} }
-  [part~='slot']:hover { background: var(--lr-scheduler-slot-hover-bg, var(--lr-color-brand-quiet)); }
-  [part~='slot']:active { background: ${activeFill('var(--lr-scheduler-slot-hover-bg, var(--lr-color-brand-quiet))')}; }
+  [part~='slot']:where(:not([aria-disabled='true'])):hover { background: var(--lr-scheduler-slot-hover-bg, var(--lr-color-brand-quiet)); }
+  [part~='slot']:where(:not([aria-disabled='true'])):active { background: ${activeFill('var(--lr-scheduler-slot-hover-bg, var(--lr-color-brand-quiet))')}; }
+  /* A wall time skipped by a daylight-saving change cannot be requested. */
+  [part~='slot'][aria-disabled='true'] { cursor: default; }
   [part~='slot-selected'] { background: var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet)); }
   [part~='slot-selected']:hover { background: ${hoverFill('var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet))')}; }
   [part~='slot-selected']:active { background: ${activeFill('var(--lr-scheduler-selection-bg, var(--lr-color-brand-quiet))')}; }
@@ -203,10 +205,25 @@ export const styles = css`
     :is([part~='all-day-event'], [part~='event']):hover { border-color: Highlight; }
     :is([part~='all-day-event'], [part~='event']):active { border-color: CanvasText; }
     [part~='slot-selected'] { forced-color-adjust: none; background: Highlight; }
-    [part~='slot']:hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
-    [part~='slot']:active { outline-color: CanvasText; }
+    [part~='slot']:where(:not([aria-disabled='true'])):hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part~='slot']:where(:not([aria-disabled='true'])):active { outline-color: CanvasText; }
+    /* Fills are dropped, so the header buttons show hover and press as an outline too. */
+    :is(button[part~='nav'], [part~='day-header'], [part~='all-day-limit']):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) dashed Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1);
+    }
+    :is(button[part~='nav'], [part~='day-header'], [part~='all-day-limit']):active:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText; outline-offset: calc(var(--lr-border-width-thin) * -1);
+    }
     [part='off-hours'] { border-block: var(--lr-border-width-thin) dashed GrayText; }
     [part='now-indicator'] { border-block-start-color: Highlight; }
-    [part~='day-header-active'] { outline: var(--lr-border-width-thin) solid Highlight; }
+  }
+  /* Only the collapsed layout's day strip is a set of toggles; the wide layout's shown day is not
+     marked. Hover, press and keyboard focus keep their own outline. */
+  @container ${mediumContainerQuery} {
+    @media (forced-colors: active) {
+      [data-collapsible='true'] [part~='day-header-active']:not(:hover, :active, :focus-visible) {
+        outline: var(--lr-border-width-thin) solid Highlight;
+      }
+    }
   }
 `;

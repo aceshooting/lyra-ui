@@ -121,7 +121,7 @@ export const styles = css`
     ${interactiveTransition}
   }
   /* no-pressed-state: a press on a card starts a drag, which the grabbed paint already shows. */
-  [part~='card']:hover {
+  [part~='card']:not([part~='card-disabled']):hover {
     --_lr-kanban-card-fill: var(--lr-kanban-card-hover-bg, var(--lr-color-surface-raised));
   }
   [part~='card']:focus-visible {

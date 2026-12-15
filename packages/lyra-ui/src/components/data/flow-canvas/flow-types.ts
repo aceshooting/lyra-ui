@@ -52,10 +52,20 @@ export interface FlowEdge {
 
 /** Execution decoration for a node or edge. Invalid statuses are omitted at the input boundary. */
 export interface FlowRunDecoration {
+  /** Built-in lifecycle status. Always required: it decides done-ness, the edge tone and the
+   *  fallback paint and label of a host-defined `statusVariant`. */
   readonly status: LyraToolStatus;
   readonly progress?: number;
   readonly durationMs?: number;
   readonly detail?: string;
+  /** Optional host-defined state that refines `status` (for example `skipped`, `waiting` or
+   *  `uncertain`): a lowercase key of 1-64 characters (`a-z`, `0-9`, `-`, starting with a letter).
+   *  Surfaces paint it from `--lr-flow-status-<variant>-color`, falling back to the `status`
+   *  color, and the run-status summary counts it as its own group. An invalid key is dropped. */
+  readonly statusVariant?: string;
+  /** Localized, caller-supplied name for the state; replaces the built-in status name in the node
+   *  chip, the summary strip and announcements. Whitespace-only text is dropped. */
+  readonly statusLabel?: string;
 }
 
 export type FlowRunDecorations = Readonly<Record<string, Readonly<FlowRunDecoration>>>;
@@ -67,6 +77,8 @@ export interface FlowStructureNodeSnapshot {
   readonly width: number;
   readonly height: number;
   readonly status?: LyraToolStatus;
+  /** The decoration's host-defined `statusVariant`, when it has one. */
+  readonly statusVariant?: string;
 }
 
 export interface FlowStructureEdgeSnapshot {

@@ -734,3 +734,172 @@ describe('.strings overrides (every localize() key)', () => {
     });
   }
 });
+
+describe('lr-env-list fail-closed secret, action guards, and atomic snapshots', () => {
+  it('fails closed to masked for non-boolean secret values while keeping explicit false unmasked', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list></lr-env-list>`);
+    el.entries = [
+      { name: 'NULL_SECRET', value: 's1', secret: null },
+      { name: 'EMPTY_SECRET', value: 's2', secret: '' },
+      { name: 'ZERO_SECRET', value: 's3', secret: 0 },
+      { name: 'NAN_SECRET', value: 's4', secret: Number.NaN },
+      { name: 'PLAIN_VAR', value: 'visible', secret: false },
+    ] as unknown as LyraEnvList['entries'];
+    await el.updateComplete;
+
+    expect(el.entries).to.deep.equal([
+      { name: 'NULL_SECRET', value: 's1' },
+      { name: 'EMPTY_SECRET', value: 's2' },
+      { name: 'ZERO_SECRET', value: 's3' },
+      { name: 'NAN_SECRET', value: 's4' },
+      { name: 'PLAIN_VAR', value: 'visible', secret: false },
+    ]);
+    const values = Array.from(el.shadowRoot!.querySelectorAll<HTMLElement>('[part="value"]'));
+    expect(values.map((node) => node.dataset['masked'])).to.deep.equal(['true', 'true', 'true', 'true', 'false']);
+    expect(el.shadowRoot!.querySelectorAll('[part="reveal-button"]').length).to.equal(4);
+    expect(values[4]!.textContent!.trim()).to.equal('visible');
+  });
+
+  it('guards reveal toggles against withoutReveal, disconnect, and stale entries', async () => {
+    const el = await fixture<LyraEnvList>(
+      html`<lr-env-list .entries=${[{ name: 'API_KEY', value: 'secret1', secret: true }]}></lr-env-list>`,
+    );
+    await el.updateComplete;
+    const events: Array<{ envName: string; revealed: boolean }> = [];
+    el.addEventListener('lr-reveal-change', (event) => {
+      events.push((event as CustomEvent<{ envName: string; revealed: boolean }>).detail);
+    });
+
+    const revealButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-button"]')!;
+    el.withoutReveal = true;
+    revealButton.click();
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect(el.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!.dataset['masked']).to.equal('true');
+
+    el.withoutReveal = false;
+    await el.updateComplete;
+    const staleButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-button"]')!;
+    el.entries = [{ name: 'API_KEY', value: 'secret1', secret: false }];
+    staleButton.click();
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+
+    el.entries = [{ name: 'API_KEY', value: 'secret1', secret: true }];
+    await el.updateComplete;
+    const detachedButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="reveal-button"]')!;
+    el.remove();
+    detachedButton.click();
+    expect(events).to.deep.equal([]);
+  });
+
+  it('guards copy actions against withoutCopyButton, stale entries, capability-read mutations, and clears feedback', async () => {
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writes: string[] = [];
+    let mutateOnRead: (() => void) | undefined;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      get() {
+        mutateOnRead?.();
+        return {
+          writeText: async (text: string) => {
+            writes.push(text);
+          },
+        };
+      },
+    });
+    try {
+      const el = await fixture<LyraEnvList>(
+        html`<lr-env-list .entries=${[{ name: 'TOKEN', value: 'v1', secret: true }]}></lr-env-list>`,
+      );
+      await el.updateComplete;
+      const outcomes: string[] = [];
+      for (const type of ['lr-copy', 'lr-copy-error']) el.addEventListener(type, () => outcomes.push(type));
+
+      const copyButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      el.withoutCopyButton = true;
+      copyButton.click();
+      await Promise.resolve();
+      await el.updateComplete;
+      expect(writes).to.deep.equal([]);
+      expect(outcomes).to.deep.equal([]);
+
+      el.withoutCopyButton = false;
+      await el.updateComplete;
+      const staleCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      el.entries = [{ name: 'TOKEN', value: 'v2', secret: true }];
+      staleCopy.click();
+      await Promise.resolve();
+      await el.updateComplete;
+      expect(writes).to.deep.equal([]);
+      expect(outcomes).to.deep.equal([]);
+
+      const activeCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      mutateOnRead = () => {
+        el.withoutCopyButton = true;
+      };
+      activeCopy.click();
+      await Promise.resolve();
+      await el.updateComplete;
+      mutateOnRead = undefined;
+      expect(writes).to.deep.equal([]);
+      expect(outcomes).to.deep.equal([]);
+
+      el.withoutCopyButton = false;
+      await el.updateComplete;
+      const liveCopy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+      const copied = oneEvent(el, 'lr-copy');
+      liveCopy.click();
+      await copied;
+      await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('[part="copy-button"]')?.dataset['copyState'] === 'copied');
+      el.withoutCopyButton = true;
+      await el.updateComplete;
+      el.withoutCopyButton = false;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector<HTMLElement>('[part="copy-button"]')!.dataset['copyState']).to.equal(undefined);
+    } finally {
+      if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('reports unsupported copy failure in an ownerless connected document', async () => {
+    const inertDocument = document.implementation.createHTMLDocument('ownerless');
+    const el = await fixture<LyraEnvList>(
+      html`<lr-env-list .entries=${[{ name: 'TOKEN', value: 'v1', secret: true }]}></lr-env-list>`,
+    );
+    await el.updateComplete;
+    try {
+      inertDocument.body.append(inertDocument.adoptNode(el));
+      const failure = oneEvent(el, 'lr-copy-error');
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!.click();
+      const event = (await failure) as CustomEvent<{ readonly ok: false; readonly reason: string }>;
+      expect(event.detail.ok).to.equal(false);
+      expect(event.detail.reason).to.equal('unsupported');
+    } finally {
+      if (el.ownerDocument !== document) document.adoptNode(el);
+      el.remove();
+    }
+  });
+
+  it('keeps entries and omitted limit notice atomic when a proxy replaces entries reentrantly', async () => {
+    const el = await fixture<LyraEnvList>(html`<lr-env-list></lr-env-list>`);
+    const replacement = [{ name: 'FRESH', value: 'live', secret: false }];
+    const oversized = new Array<unknown>(10_005);
+    oversized[0] = { name: 'STALE', value: 'old', secret: false };
+    const reentrant = new Proxy(oversized, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.entries = replacement;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+
+    el.entries = reentrant as unknown as LyraEnvList['entries'];
+    await el.updateComplete;
+
+    expect(el.entries).to.deep.equal([{ name: 'FRESH', value: 'live', secret: false }]);
+    expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+    el.entries = el.entries;
+    expect(el.isUpdatePending).to.equal(false);
+  });
+});

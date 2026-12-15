@@ -50,3 +50,136 @@ describe('lr-data-grid selected key snapshots', () => {
     }
   });
 });
+
+describe('lr-data-grid bounded, descriptor-safe input copies', () => {
+  it('snapshots select editor options as a bounded, frozen, descriptor-safe copy', async () => {
+    const option = { value: 's', label: 'Small' };
+    let reads = 0;
+    const huge = new Proxy(new Array<unknown>(200_000), {
+      get(target, key, receiver) {
+        reads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        reads += 1;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const revoked = Proxy.revocable([option], {});
+    revoked.revoke();
+    const grid = await dataGrid(html`<lr-data-grid label="People" .data=${rows}></lr-data-grid>`);
+    grid.columns = [
+      { field: 'name', editor: 'select', editorOptions: [option] },
+      { field: 'team', editor: 'select', editorOptions: huge as never },
+      { field: 'score', editor: 'select', editorOptions: revoked.proxy },
+    ];
+    expect(grid.columns.map((column) => column.field)).to.deep.equal(['name', 'team', 'score']);
+    const kept = grid.columns[0]!.editorOptions!;
+    option.label = 'Mutated';
+    expect(kept[0]!.label).to.equal('Small');
+    expect(Object.isFrozen(kept[0])).to.equal(true);
+    expect(reads).to.be.at.most(10_010);
+    expect(grid.columns[1]!.editorOptions!.length).to.equal(0);
+  });
+
+  it('keeps open-ended number ranges, ignores non-numeric facets, and tolerates Symbol cells', async () => {
+    const scoreRange: DataGridColumn<Person>[] = [
+      { field: 'name', label: 'Name' },
+      { field: 'score', label: 'Score', filterType: 'number-range' },
+    ];
+    const grid = await dataGrid(html`<lr-data-grid label="People" .columns=${scoreRange} .data=${rows}></lr-data-grid>`);
+    grid.filters = [{ id: 'score', value: [8, undefined] }];
+    await grid.updateComplete;
+    expect(grid.filteredCount).to.equal(2);
+    grid.setState(grid.getState());
+    await grid.updateComplete;
+    expect(grid.filteredCount, 'a persisted open upper bound stays open').to.equal(2);
+
+    type Loose = { id: number; v: unknown };
+    const looseColumns: DataGridColumn<Loose>[] = [{ field: 'v', label: 'V' }];
+    const loose = await dataGrid<Loose>(html`<lr-data-grid label="Loose" .columns=${looseColumns}
+      .data=${[{ id: 1, v: '' }, { id: 2, v: null }, { id: 3, v: 5 }, { id: 4, v: '9' }, { id: 5, v: true }, { id: 6, v: Symbol('s') }]}></lr-data-grid>`);
+    const facets = loose.getColumnFacets('v');
+    expect(facets.minMax).to.deep.equal([5, 9]);
+    expect(facets.uniqueValues.size).to.equal(6);
+  });
+
+  it('ignores malformed persisted key lists and reads only known own data fields of state maps', async () => {
+    const grid = await dataGrid(html`<lr-data-grid label="People" row-key="id" selectable="multiple"
+      child-rows="children" .columns=${columns} .data=${rows}></lr-data-grid>`);
+    grid.selectedRowKeys = [2];
+    grid.expandedRowKeys = [1];
+    await grid.updateComplete;
+    grid.setState({ selectedRowKeys: 'bad' as never, expandedRowKeys: { 0: 3 } as never });
+    expect(grid.selectedRowKeys).to.deep.equal([2]);
+    expect(grid.expandedRowKeys).to.deep.equal([1]);
+
+    let getterCalls = 0;
+    const widths = { team: 140, ['__proto__']: 1 } as Record<string, number>;
+    Object.defineProperty(widths, 'name', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        throw new Error('hostile width');
+      },
+    });
+    grid.setState({ widths });
+    expect(getterCalls).to.equal(0);
+    expect(grid.getState().widths).to.deep.equal({ team: 140 });
+  });
+
+  it('bounds selectedRows and filter-list copies and survives revoked proxies', async () => {
+    const grid = await dataGrid(html`<lr-data-grid label="People" row-key="id" selectable="multiple"
+      .columns=${columns} .data=${rows}></lr-data-grid>`);
+    let reads = 0;
+    const backing = new Array<unknown>(250_000);
+    backing[0] = rows[1];
+    const counted = new Proxy(backing, {
+      get(target, key, receiver) {
+        reads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        reads += 1;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+      has(target, key) {
+        reads += 1;
+        return Reflect.has(target, key);
+      },
+    });
+    grid.selectedRows = counted as never;
+    expect(grid.selectedRowKeys).to.deep.equal([2]);
+    expect(reads).to.be.at.most(200_010);
+
+    const revoked = Proxy.revocable([rows[0]], {});
+    revoked.revoke();
+    expect(() => { grid.selectedRows = revoked.proxy as never; }).not.to.throw();
+
+    reads = 0;
+    const values = new Array<unknown>(50_000);
+    values[0] = 'Runtime';
+    const countedValues = new Proxy(values, {
+      get(target, key, receiver) {
+        reads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+      getOwnPropertyDescriptor(target, key) {
+        reads += 1;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+      has(target, key) {
+        reads += 1;
+        return Reflect.has(target, key);
+      },
+    });
+    grid.filters = [{ id: 'team', value: countedValues }];
+    expect(reads).to.be.at.most(10_010);
+    const kept = grid.filters[0]!.value as readonly unknown[];
+    expect(kept.length).to.equal(10_000);
+    expect(kept[0]).to.equal('Runtime');
+    expect(Object.isFrozen(kept)).to.equal(true);
+    await grid.updateComplete;
+    expect(grid.filteredCount).to.equal(1);
+  });
+});

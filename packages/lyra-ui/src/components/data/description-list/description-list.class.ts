@@ -3,7 +3,6 @@ import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { bdi } from '../../../internal/bidi.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { literalSetConverter } from '../../../internal/converters.js';
@@ -150,7 +149,7 @@ export class LyraDescriptionList extends LyraElement {
   private renderItem({ label, value, align, icon, swatch, hint }: LyraDescriptionListItem, index: number): TemplateResult {
     const numeric = typeof value === 'number';
     const endAligned = align === 'end' || (align !== 'start' && numeric);
-    const text = numeric ? getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(value) : value;
+    const text = numeric ? this.formatLocaleNumber(value, { maximumSignificantDigits: 21 }) : value;
     if (!swatch && icon) this.rendersIcon = true;
     const chip = swatch
       ? html`<span part="lead swatch" data-fill aria-hidden="true" style=${styleMap({ '--_lr-description-list-swatch': swatch })}></span>`

@@ -60,14 +60,16 @@ export function hitTestMatrix(
   isInteractive: (position: MatrixGridPosition) => boolean,
 ): MatrixGridPosition | null {
   const { rows, cols, cellSize, padLeft, padTop } = geometry;
-  if (rows === 0 || cols === 0) return null;
+  const rowPitch = geometry.rowHeight ?? cellSize;
+  if (rows === 0 || cols === 0 || !(cellSize > 0) || !(rowPitch > 0)) return null;
   const col = Math.floor((x - padLeft) / cellSize);
-  const row = Math.floor((y - padTop) / (geometry.rowHeight ?? cellSize));
-  if (row < 0 || row >= rows || col < 0 || col >= cols) return null;
+  const row = Math.floor((y - padTop) / rowPitch);
+  // Written so NaN (a non-finite pointer coordinate) fails every comparison and is rejected.
+  if (!(row >= 0 && row < rows && col >= 0 && col < cols)) return null;
   if (
     geometry.customShape &&
     (x - padLeft - col * cellSize >= geometry.cellWidth ||
-      y - padTop - row * (geometry.rowHeight ?? cellSize) >= geometry.cellHeight)
+      y - padTop - row * rowPitch >= geometry.cellHeight)
   ) {
     return null;
   }

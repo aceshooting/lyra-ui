@@ -302,3 +302,85 @@ describe('<lr-gantt> keyboard', () => {
     expect(bar(el, 'spec')!.style.getPropertyValue('--_lr-gantt-at')).to.equal('2');
   });
 });
+
+describe('<lr-gantt> keyboard below the 40rem column breakpoint', () => {
+  const shown = (element: Element | null) => Boolean(element && element.getClientRects().length && getComputedStyle(element).display !== 'none');
+  const narrowable = (width: string) => mountGantt(html`<lr-gantt time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+    .tasks=${TASKS} .columns=${[{ field: 'title' }, { field: 'start' }, { field: 'progress' }]}></lr-gantt>`, width);
+  const stops = (el: Gantt) => [...root(el).querySelectorAll<HTMLElement>('[data-grid] [tabindex="0"]')];
+  const afterResize = async (el: Gantt) => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await el.updateComplete;
+  };
+
+  it('skips the hidden table columns with the arrow keys, Home and End', async () => {
+    const el = await narrowable('35rem');
+    expect(root(el).querySelectorAll('[data-row="1"] [part="cell"]').length).to.equal(0);
+    await focusByKeyboard(firstStop(el));
+    await press(el, 'ArrowDown');
+    expect([activeRow(el), activeCol(el)]).to.deep.equal(['1', '0']);
+    for (const key of ['ArrowRight', 'ArrowLeft', 'End', 'Home', 'ArrowRight']) {
+      await press(el, key);
+      expect(shown(active(el)), key).to.equal(true);
+      expect(activeRow(el)).to.equal('1');
+    }
+    expect(stops(el)).to.have.length(1);
+    expect(stops(el).every(shown)).to.equal(true);
+  });
+
+  it('moves the tab stop and focus out of a column the allocation hides', async () => {
+    const el = await narrowable('60rem');
+    const wrapper = el.parentElement!;
+    await focusByKeyboard(firstStop(el));
+    await press(el, 'ArrowDown');
+    await press(el, 'ArrowRight');
+    await press(el, 'ArrowRight');
+    expect([activeRow(el), activeCol(el)]).to.deep.equal(['1', '2']);
+    wrapper.style.inlineSize = '35rem';
+    await waitUntil(() => shown(active(el)) && activeRow(el) === '1', 'focus leaves the hidden column', { timeout: 3000 });
+    expect(stops(el)).to.have.length(1);
+    expect(stops(el).every(shown)).to.equal(true);
+    wrapper.style.inlineSize = '60rem';
+    await afterResize(el);
+    expect(stops(el)).to.have.length(1);
+    expect(stops(el).every(shown)).to.equal(true);
+  });
+
+  it('keeps the tab stop visible when an unfocused grid narrows', async () => {
+    const el = await narrowable('60rem');
+    await focusByKeyboard(firstStop(el));
+    await press(el, 'ArrowDown');
+    await press(el, 'ArrowRight');
+    expect(activeCol(el)).to.equal('1');
+    active(el)!.blur();
+    el.parentElement!.style.inlineSize = '35rem';
+    await afterResize(el);
+    await afterResize(el);
+    expect(stops(el)).to.have.length(1);
+    expect(stops(el).every(shown)).to.equal(true);
+    expect(root(el).activeElement === null).to.equal(true);
+  });
+
+  for (const [name, stop] of [
+    ['disconnects', (el: Gantt) => el.remove()],
+    ['turns editing off on', (el: Gantt) => { el.editable = false; }],
+  ] as const) {
+    it(`requests no progress change when a listener ${name} the chart during a combined drop`, async () => {
+      for (const [key, type] of [['ArrowRight', 'lr-task-move'], ['Shift+ArrowRight', 'lr-task-resize']] as const) {
+        const el = await mountGantt(html`<lr-gantt editable time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15" .tasks=${TASKS}></lr-gantt>`);
+        const emitted: string[] = [];
+        for (const event of ['lr-task-move', 'lr-task-resize', 'lr-task-progress']) el.addEventListener(event, () => emitted.push(event));
+        el.addEventListener(type, () => stop(el));
+        await focusByKeyboard(firstStop(el));
+        await press(el, 'ArrowDown');
+        await press(el, 'ArrowDown');
+        await press(el, 'End');
+        await press(el, ' ');
+        await press(el, key);
+        await press(el, 'Shift+ArrowUp');
+        await press(el, 'Enter');
+        expect(emitted, type).to.deep.equal([type]);
+      }
+    });
+  }
+});

@@ -1,7 +1,9 @@
 import { expect } from '@open-wc/testing';
 import '../../lr-data-grid.js';
 import type { DataGridColumn, DataGridFilterType } from './data-grid-types.js';
+import * as processing from './data-grid-processing.js';
 import { aggregateValues, columnId, columnValue, filterRows, matchesFilter, pathValue, rowsAsDelimited, searchRows, sortRows } from './data-grid-processing.js';
+import { safeText } from './data-grid-support.js';
 import { type Person, columns, rows } from '../../../../test/data-grid.js';
 
 
@@ -696,4 +698,164 @@ it("falls back to the column id for an unlabeled CSV header", () => {
     [{ field: "code" }, { id: "size-col", field: "size", label: "Size" }],
   );
   expect(csv.split(/\r?\n/u)[0]).to.equal("code,Size");
+});
+
+it('escapes formula-leading CSV and TSV column headers unless escapeFormulas is false', () => {
+  const formulaCols: DataGridColumn<{ formula: string; amount: number }>[] = [
+    { field: 'formula', label: '=SUM(A1:A2)' },
+    { field: 'amount', label: '+cmd|calc' },
+  ];
+  const sample = [{ formula: '@cell', amount: -12.5 }];
+  const csv = rowsAsDelimited(sample, formulaCols);
+  expect(csv.split('\r\n')).to.deep.equal([
+    "'=SUM(A1:A2),'+cmd|calc",
+    "'@cell,-12.5",
+  ]);
+  const tsv = rowsAsDelimited(sample, formulaCols, { delimiter: '\t', decimal: ',' });
+  expect(tsv.split('\r\n')).to.deep.equal([
+    "'=SUM(A1:A2)\t'+cmd|calc",
+    "'@cell\t-12,5",
+  ]);
+  const unescaped = rowsAsDelimited(sample, formulaCols, { escapeFormulas: false });
+  expect(unescaped.split('\r\n')).to.deep.equal([
+    '=SUM(A1:A2),+cmd|calc',
+    '@cell,-12.5',
+  ]);
+});
+
+it('strictly validates numeric values in finiteValue, number-range filters, and aggregates', () => {
+  const finiteValue = (processing as unknown as { finiteValue: (value: unknown) => number | undefined }).finiteValue;
+  expect(finiteValue(0)).to.equal(0);
+  expect(finiteValue(-4.5)).to.equal(-4.5);
+  expect(finiteValue(' 42.5 ')).to.equal(42.5);
+  for (const nonNumeric of [
+    null,
+    undefined,
+    '',
+    '   ',
+    true,
+    false,
+    [],
+    [5],
+    new Date(1000),
+    Symbol('s'),
+    Object.create(null),
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+  ]) {
+    expect(finiteValue(nonNumeric)).to.equal(undefined);
+  }
+
+  const col: DataGridColumn<{ v: unknown }> = { field: 'v', filterType: 'number-range' };
+  const mixed = [
+    { v: -20 },
+    { v: 0 },
+    { v: 15 },
+    { v: '50' },
+    { v: 200 },
+    { v: null },
+    { v: '' },
+    { v: false },
+    { v: true },
+    { v: [] },
+    { v: new Date(50) },
+    { v: Symbol('n') },
+    { v: Object.create(null) },
+  ];
+  expect(filterRows(mixed, [col], [{ id: 'v', value: [10, null] }], 'en').map((r) => r.v)).to.deep.equal([
+    15,
+    '50',
+    200,
+  ]);
+  expect(filterRows(mixed, [col], [{ id: 'v', value: [null, 100] }], 'en').map((r) => r.v)).to.deep.equal([
+    -20,
+    0,
+    15,
+    '50',
+  ]);
+  expect(matchesFilter({ v: null }, col, [0, 10], 'en')).to.equal(false);
+  expect(matchesFilter({ v: false }, col, [0, 10], 'en')).to.equal(false);
+  expect(matchesFilter({ v: [] }, col, [0, 10], 'en')).to.equal(false);
+  expect(matchesFilter({ v: Symbol('s') }, col, [0, 10], 'en')).to.equal(false);
+  expect(matchesFilter({ v: Object.create(null) }, col, [0, 10], 'en')).to.equal(false);
+
+  const values = mixed.map((r) => r.v);
+  expect(aggregateValues('sum', mixed, values)).to.be.closeTo(245, 1e-9);
+  expect(aggregateValues('min', mixed, values)).to.equal(-20);
+  expect(aggregateValues('max', mixed, values)).to.equal(200);
+  expect(aggregateValues('extent', mixed, values)).to.deep.equal([-20, 200]);
+  expect(aggregateValues('sum', [{ v: false }, { v: null }, { v: [] }], [false, null, []])).to.equal(undefined);
+});
+
+it('handles cyclic, huge sparse, hostile-getter, and revoked-proxy arrays in text conversion without throwing', () => {
+  const cyclic: unknown[] = ['alpha'];
+  cyclic.push(cyclic);
+  const sparse = new Array<unknown>(1_000_000);
+  sparse[0] = 'first';
+  const getterArray: unknown[] = ['ok'];
+  Object.defineProperty(getterArray, '1', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      throw new Error('hostile index');
+    },
+  });
+  const revoked = Proxy.revocable(['gone'], {});
+  revoked.revoke();
+
+  expect(safeText(cyclic)).to.equal('alpha, ');
+  expect(safeText(sparse)).to.equal('first');
+  expect(safeText(getterArray)).to.equal('ok');
+  expect(safeText(revoked.proxy)).to.equal('');
+
+  const trickyRows = [
+    { v: cyclic },
+    { v: sparse },
+    { v: getterArray },
+    { v: revoked.proxy },
+  ];
+  const cols: DataGridColumn<{ v: unknown }>[] = [{ field: 'v', label: 'V' }];
+  expect(rowsAsDelimited(trickyRows, cols, { includeHeaders: false }).split('\r\n')).to.deep.equal([
+    'alpha ',
+    'first',
+    'ok',
+    '',
+  ]);
+  expect(searchRows(trickyRows, cols, 'alpha', 'en', null).length).to.equal(1);
+  expect(searchRows(trickyRows, cols, 'first', 'en', null).length).to.equal(1);
+});
+
+it('ranks invalid Date values as missing according to sortUndefined', () => {
+  interface DatedRow {
+    id: string;
+    at: Date | null;
+  }
+  const datedRows: DatedRow[] = [
+    { id: 'late', at: new Date(Date.UTC(2024, 5, 1)) },
+    { id: 'invalid', at: new Date(Number.NaN) },
+    { id: 'early', at: new Date(Date.UTC(2024, 0, 1)) },
+  ];
+  const lastCol: DataGridColumn<DatedRow> = { field: 'at', sortFn: 'datetime', sortUndefined: 'last' };
+  const firstCol: DataGridColumn<DatedRow> = { field: 'at', sortFn: 'datetime', sortUndefined: 'first' };
+
+  expect(sortRows(datedRows, [lastCol], [{ id: 'at', desc: false }], 'en').map((r) => r.id)).to.deep.equal([
+    'early',
+    'late',
+    'invalid',
+  ]);
+  expect(sortRows(datedRows, [lastCol], [{ id: 'at', desc: true }], 'en').map((r) => r.id)).to.deep.equal([
+    'late',
+    'early',
+    'invalid',
+  ]);
+  expect(sortRows(datedRows, [firstCol], [{ id: 'at', desc: false }], 'en').map((r) => r.id)).to.deep.equal([
+    'invalid',
+    'early',
+    'late',
+  ]);
+  expect(sortRows(datedRows, [firstCol], [{ id: 'at', desc: true }], 'en').map((r) => r.id)).to.deep.equal([
+    'invalid',
+    'late',
+    'early',
+  ]);
 });

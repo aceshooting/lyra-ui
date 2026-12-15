@@ -99,6 +99,8 @@ export interface DataViewModel {
   readonly rows: readonly LyraDataViewRow[];
   readonly columns: readonly LyraDataViewColumn[];
   readonly labelColumn: LyraDataViewColumn | undefined;
+  /** Every column detected or declared as numeric, including when no label column exists. */
+  readonly allNumericColumns: readonly LyraDataViewColumn[];
   /** Numeric columns other than the label column: the value-column choices. */
   readonly numericColumns: readonly LyraDataViewColumn[];
   /** The requested value column when it is a choice, else the first choice. */
@@ -153,10 +155,11 @@ export function resolveDataViewModel(
 ): DataViewModel {
   const rows = rowsOf(rowsInput);
   const columns = normalizeDataViewColumns(columnsInput);
-  const numeric = new Set(columns.filter((column) => isNumericColumn(column, rows)));
+  const allNumericColumns = columns.filter((column) => isNumericColumn(column, rows));
+  const numeric = new Set(allNumericColumns);
   const labelColumn = columns.find((column) => column.id === options.labelColumn) ??
     columns.find((column) => !numeric.has(column));
-  const numericColumns = labelColumn ? columns.filter((column) => numeric.has(column) && column !== labelColumn) : [];
+  const numericColumns = labelColumn ? allNumericColumns.filter((column) => column !== labelColumn) : [];
   const pick = (choices: readonly LyraDataViewColumn[]) =>
     choices.find((column) => column.id === options.valueColumn) ?? choices[0];
   const fits = new Map(numericColumns.map((column) => [column, chartFit(column, rows)]));
@@ -169,6 +172,7 @@ export function resolveDataViewModel(
     rows,
     columns,
     labelColumn,
+    allNumericColumns: Object.freeze(allNumericColumns),
     numericColumns: Object.freeze(numericColumns),
     valueColumn: pick(numericColumns),
     barColumns: Object.freeze(barColumns),

@@ -7,7 +7,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { DataGridCellAddress, DataGridCellRange, DataGridColumn, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
+import type { DataGridCellAddress, DataGridCellRange, DataGridColumn, DataGridEditorOption, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
 
 export * from './data-grid-types.js';
 
@@ -185,7 +185,7 @@ function isSafeColumnPropertyValue(
     case 'editor':
       return typeof value === 'string' && DATA_GRID_EDITOR_TYPES.has(value);
     case 'editorOptions':
-      return Array.isArray(value);
+      return isRuntimeArray(value);
     case 'align':
       return (
         value === 'left' ||
@@ -220,6 +220,45 @@ function isSafeColumnPropertyValue(
         (typeof value === 'string' && DATA_GRID_AGGREGATIONS.has(value))
       );
   }
+}
+
+function isEditorOptionValue(value: unknown): value is DataGridEditorOption['value'] {
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+/** Bounded, descriptor-safe, deeply frozen snapshot of a select column's option records. */
+function snapshotEditorOptions(value: readonly unknown[]): readonly DataGridEditorOption[] {
+  const options: DataGridEditorOption[] = [];
+  const rawLength = readOwnArrayLength(value);
+  if (rawLength === undefined) return Object.freeze(options);
+  const length = Math.min(rawLength, MAX_DATA_GRID_COLUMN_ENTRIES);
+  for (let index = 0; index < length; index += 1) {
+    const entryDescriptor = getOwnDataDescriptor(value, String(index));
+    if (entryDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) break;
+    if (entryDescriptor === MISSING_OWN_DATA_DESCRIPTOR) continue;
+    const entry = entryDescriptor.value;
+    if (entry === null || typeof entry !== 'object') continue;
+    const valueDescriptor = getOwnDataDescriptor(entry, 'value');
+    if (valueDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) break;
+    const labelDescriptor = getOwnDataDescriptor(entry, 'label');
+    if (labelDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) break;
+    if (
+      valueDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      labelDescriptor === MISSING_OWN_DATA_DESCRIPTOR
+    )
+      continue;
+    const optionValue = valueDescriptor.value;
+    const optionLabel = labelDescriptor.value;
+    if (isEditorOptionValue(optionValue) && typeof optionLabel === 'string') {
+      options.push(Object.freeze({ value: optionValue, label: optionLabel }));
+    }
+  }
+  return Object.freeze(options);
 }
 
 export function snapshotColumns<Row>(
@@ -299,8 +338,11 @@ export function snapshotColumns<Row>(
           continue;
         if (property === 'field' && !hasSafeField) continue;
         if (!isSafeColumnPropertyValue(property, descriptor.value)) continue;
-        // A frozen copy, so a column record handed to listeners owns its option list.
-        snapshot[property] = property === 'editorOptions' ? Object.freeze([...(descriptor.value as readonly unknown[])]) : descriptor.value;
+        // A bounded frozen copy, so a column record handed to listeners owns its option list.
+        snapshot[property] =
+          property === 'editorOptions'
+            ? snapshotEditorOptions(descriptor.value as readonly unknown[])
+            : descriptor.value;
       }
       if (authoredId === undefined && authoredField === undefined)
         snapshot['id'] = identity;
@@ -331,8 +373,8 @@ export const VIRTUALIZATION_THRESHOLD = 80;
 export const VIRTUAL_OVERSCAN = 5;
 export const DATA_GRID_TREE_NODE_LIMIT = 10_000;
 export const DATA_GRID_TREE_DEPTH_LIMIT = 64;
-const MAX_DATA_GRID_KEY_ENTRIES = 100_000;
-const MAX_DATA_GRID_COLUMN_ENTRIES = 10_000;
+export const MAX_DATA_GRID_KEY_ENTRIES = 100_000;
+export const MAX_DATA_GRID_COLUMN_ENTRIES = 10_000;
 export const DATA_GRID_DRAG_TYPE = 'application/x-lyra-data-grid-column';
 /** Sentinel for `isRebind()` when a property has no stored snapshot to compare against. */
 export const REBIND_NO_SNAPSHOT = Symbol('no snapshot');
@@ -398,8 +440,8 @@ export function sameFilterState(
     if (!other || filter.id !== other.id) return false;
     const value = filter.value;
     const otherValue = other.value;
-    if (Array.isArray(value) || Array.isArray(otherValue)) {
-      if (!Array.isArray(value) || !Array.isArray(otherValue)) return false;
+    if (isRuntimeArray(value) || isRuntimeArray(otherValue)) {
+      if (!isRuntimeArray(value) || !isRuntimeArray(otherValue)) return false;
       return (
         value.length === otherValue.length &&
         value.every((entry, position) => Object.is(entry, otherValue[position]))
@@ -565,25 +607,79 @@ export function humanizeIdentifier(value: string, locale: string): string {
     .replace(/^./u, (first) => first.toLocaleUpperCase(intlLocale));
 }
 
-export function safeText(value: unknown): string {
+const MAX_SAFE_TEXT_ARRAY_ELEMENTS = 1_000;
+const MAX_SAFE_TEXT_ARRAY_DEPTH = 16;
+
+function formatSafeTextInternal(
+  value: unknown,
+  separator: string,
+  visited: Set<object>,
+  budget: { remaining: number },
+  depth: number,
+): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') {
     const serializedDate = dateText(value);
     if (serializedDate !== undefined) return serializedDate;
-  }
-  if (Array.isArray(value)) return value.map(safeText).join(', ');
-  if (typeof value === 'object') {
+    if (isRuntimeArray(value)) {
+      if (visited.has(value) || depth >= MAX_SAFE_TEXT_ARRAY_DEPTH || budget.remaining <= 0)
+        return '';
+      const rawLength = readOwnArrayLength(value);
+      if (rawLength === undefined) return '';
+      visited.add(value);
+      try {
+        const parts: string[] = [];
+        for (let index = 0; index < rawLength && budget.remaining > 0; index += 1) {
+          budget.remaining -= 1;
+          const descriptor = getOwnDataDescriptor(value, String(index));
+          if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) break;
+          if (descriptor === MISSING_OWN_DATA_DESCRIPTOR) continue;
+          parts.push(
+            formatSafeTextInternal(descriptor.value, separator, visited, budget, depth + 1),
+          );
+        }
+        return parts.join(separator);
+      } finally {
+        visited.delete(value);
+      }
+    }
     try {
       return (
         JSON.stringify(value, (_key, nested) =>
-          typeof nested === 'bigint' ? nested.toString() : nested
+          typeof nested === 'bigint' ? nested.toString() : nested,
         ) ?? ''
       );
     } catch {
       return '';
     }
   }
-  return String(value);
+  try {
+    return String(value);
+  } catch {
+    return '';
+  }
+}
+
+export function formatSafeText(value: unknown, separator: string): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'object') {
+    try {
+      return String(value);
+    } catch {
+      return '';
+    }
+  }
+  return formatSafeTextInternal(
+    value,
+    separator,
+    new Set<object>(),
+    { remaining: MAX_SAFE_TEXT_ARRAY_ELEMENTS },
+    0,
+  );
+}
+
+export function safeText(value: unknown): string {
+  return formatSafeText(value, ', ');
 }
 
 /** Normalizes `DataGridPinSide`'s `'start'`/`'end'` spelling to the `'left'`/`'right'` values the

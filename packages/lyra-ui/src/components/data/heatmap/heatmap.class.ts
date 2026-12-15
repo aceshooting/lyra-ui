@@ -5,7 +5,7 @@ import type { HeatmapMatrixSourceController, HeatmapSourceHost, HeatmapSourceMes
 import type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile } from './heatmap-matrix-source.js';
 export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile, LyraHeatmapMatrixRangeSelectDetail } from './heatmap-matrix-source.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { getOwnDataDescriptor } from '../../../internal/data-descriptors.js';
+import { getOwnDataDescriptor, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -13,7 +13,7 @@ import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteCount, finiteInteger, finiteNumber, finiteRange, minMax } from '../../../internal/numbers.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
@@ -42,6 +42,7 @@ import { DEFAULT_BUCKET_COUNT, MAX_HEATMAP_CELLS, MAX_HEATMAP_DECORATIONS, MAX_A
 export { MAX_BUCKET_COUNT, MAX_HEATMAP_CELLS, MAX_HEATMAP_DECORATIONS, MAX_ACCESSIBLE_HEATMAP_CELLS, normalizeBucketCount } from './heatmap-limits.js';
 import {
   buildCalendarGrid,
+  callerLabel,
   parseIsoDate,
   quartileBucket,
   recentCalendarWeeks,
@@ -88,6 +89,9 @@ export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapDa
 
 /** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
  *  rebuilds the host summary semantics. Axis-label focus only moves the axis buttons' tab stop. */
+type AxisTargetTemplates = { readonly rows: TemplateResult | typeof nothing; readonly cols: TemplateResult | typeof nothing };
+/** 2024-01-07, a Sunday: weekday `n` is named from this date plus `n` days. */
+const WEEKDAY_NAME_ANCHOR = Date.UTC(2024, 0, 7);
 const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCell', 'liveText', 'axisFocus', 'tooltipSize']);
 
 /**
@@ -523,7 +527,22 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private get cellBudget(): number { return Math.max(1, Math.min(100_000, finiteCount(this.maxCells, MAX_HEATMAP_CELLS))); }
 
   private get effectiveMode(): HeatmapMode {
-    return this.data.kind;
+    return this.dataField('kind') === 'calendar' ? 'calendar' : 'matrix';
+  }
+
+  /** An own data field of the caller's `data` record. `data` is identity-owned rather than
+   *  snapshotted, so a null record, a revoked proxy or a throwing accessor must read as absent
+   *  instead of throwing out of an update or a paint. */
+  private dataField(key: PropertyKey): unknown {
+    const data: unknown = this.data;
+    return data !== null && typeof data === 'object' ? readOwnDataValue(data, key) : undefined;
+  }
+
+  /** A calendar-mode callback from `data`, or `undefined` when absent or not a function. */
+  private calendarCallback<T extends (...args: never[]) => unknown>(key: keyof HeatmapCalendarData): T | undefined {
+    if (this.effectiveMode !== 'calendar') return undefined;
+    const value = this.dataField(key);
+    return typeof value === 'function' ? (value as T) : undefined;
   }
 
   /**
@@ -780,9 +799,21 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const descriptor = getOwnDataDescriptor(value, key);
       return typeof descriptor === 'object' ? descriptor.value : undefined;
     };
-    const length = (value: unknown): number => {
+    // The populated indices below `length`, ascending. Enumerating own keys keeps the work
+    // proportional to the entries that exist, so a sparse array or a hostile `length` cannot turn
+    // the export into a loop over billions of holes.
+    const indices = (value: unknown): number[] => {
+      if (!value || typeof value !== 'object') return [];
       const count = own(value, 'length');
-      return finiteCount(typeof count === 'number' ? count : 0, 0);
+      const length = finiteCount(typeof count === 'number' ? count : 0, 0);
+      let keys: string[];
+      try { keys = Object.keys(value); } catch { return []; }
+      const result: number[] = [];
+      for (const key of keys) {
+        const index = Number(key);
+        if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) result.push(index);
+      }
+      return result.sort((a, b) => a - b);
     };
     const text = (value: unknown): string =>
       value != null && typeof value !== 'object' && typeof value !== 'function' ? String(value) : '';
@@ -793,7 +824,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       // First numeric record per date owns it, as in the painted calendar; a later duplicate is
       // not exported a second time.
       const seen = new Set<string>();
-      for (let index = 0, count = length(days); index < count; index++) {
+      for (const index of indices(days)) {
         const day = own(days, String(index));
         const date = own(day, 'date');
         const value = own(day, 'value');
@@ -809,10 +840,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const rowLabels = own(data, 'rowLabels');
     const colLabels = own(data, 'colLabels');
     const values = own(data, 'values');
-    for (let rowIndex = 0, rowCount = length(values); rowIndex < rowCount; rowIndex++) {
+    for (const rowIndex of indices(values)) {
       const rowValues = own(values, String(rowIndex));
       const rowLabel = text(own(rowLabels, String(rowIndex)));
-      for (let colIndex = 0, colCount = length(rowValues); colIndex < colCount; colIndex++) {
+      for (const colIndex of indices(rowValues)) {
         const value = own(rowValues, String(colIndex));
         if (typeof value !== 'number' || this.isNoData(value)) continue;
         rows.push(csvRow([rowLabel, text(own(colLabels, String(colIndex))), value], options));
@@ -868,7 +899,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     let widest = 0;
     for (const label of labels) widest = Math.max(widest, this.labelWidth(ctx, label ?? ''));
     const hostWidth = this.clientWidth;
-    const cap = hostWidth > 0 ? hostWidth * MAX_ROW_LABEL_FRACTION : Number.POSITIVE_INFINITY;
+    // The host-fraction ceiling never undercuts the built-in gutter on a narrow host.
+    const cap = hostWidth > 0 ? Math.max(PAD_LEFT, hostWidth * MAX_ROW_LABEL_FRACTION) : Number.POSITIVE_INFINITY;
     return Math.min(Math.max(PAD_LEFT, Math.ceil(widest) + ROW_LABEL_INSET * 2), cap);
   }
 
@@ -919,15 +951,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** Widest rendered weekday label plus insets, with the same non-shrinking and host-fraction
    * safety bounds as the matrix row-label gutter. */
-  private measureCalendarWeekdayLabelWidth(
-    cs: CSSStyleDeclaration,
-    firstWeekStart: Date
-  ): number {
+  private measureCalendarWeekdayLabelWidth(cs: CSSStyleDeclaration): number {
     const ctx = getScratchCtx(this.ownerDocument);
     if (!ctx) return CAL_PAD_LEFT;
     ctx.font = this.readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     let widest = 0;
-    for (const label of this.weekdayLabels(firstWeekStart)) {
+    for (const label of this.weekdayLabels()) {
       if (label) widest = Math.max(widest, this.labelWidth(ctx, label));
     }
     const hostWidth = this.clientWidth || 0;
@@ -957,11 +986,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private get calendarDays(): readonly CalendarDay[] {
-    return this.data.kind === 'calendar' ? this.data.days : [];
-  }
-
-  private get calendarData(): HeatmapCalendarData | undefined {
-    return this.data.kind === 'calendar' ? this.data : undefined;
+    // buildCalendarGrid() reads the days through guarded own-data descriptors itself.
+    return this.effectiveMode === 'calendar' ? ((this.dataField('days') ?? []) as readonly CalendarDay[]) : [];
   }
   private _cellSize?: number;
 
@@ -1178,14 +1204,31 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * Live domain or midpoint changes refresh this sentinel without requiring replacement data.
    */
   private get signedDomain(): boolean {
-    return this.domain !== undefined || this.midpoint !== undefined;
+    return this.resolvedDomain() !== null || this.effectiveMidpoint !== undefined;
+  }
+
+  /** The pinned `domain` as an ascending pair, or `null` when it is unset or unusable: not a
+   *  two-entry array, a non-finite bound, or a degenerate pair. Only a usable domain pins the
+   *  ramp, and only a usable domain declares signed data. */
+  private resolvedDomain(): [number, number] | null {
+    const pinned: unknown = this.domain;
+    if (!Array.isArray(pinned) || pinned.length !== 2) return null;
+    const [lo, hi] = pinned as unknown[];
+    if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isFinite(lo) || !Number.isFinite(hi) || lo === hi) return null;
+    return lo < hi ? [lo, hi] : [hi, lo];
+  }
+
+  /** `midpoint` when it is a finite number; anything else leaves plain normalization. */
+  private get effectiveMidpoint(): number | undefined {
+    const anchor = this.midpoint;
+    return typeof anchor === 'number' && Number.isFinite(anchor) ? anchor : undefined;
   }
 
   /** Ramp position in `[0, 1]` for `value`, midpoint-anchored when `midpoint` is set. Every fill
    *  path goes through this pair so the diverging anchor can never apply to some cells and not
    *  others. */
   private rampAlpha(value: number, lo: number, hi: number): number {
-    const anchor = this.midpoint;
+    const anchor = this.effectiveMidpoint;
     return anchor === undefined
       ? linearAlpha(value, lo, hi)
       : midpointAlpha(value, lo, hi, anchor);
@@ -1193,7 +1236,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** `rampAlpha`'s discrete twin, for a `colorSteps` ramp. */
   private rampBucket(value: number, lo: number, hi: number, steps: number): number {
-    const anchor = this.midpoint;
+    const anchor = this.effectiveMidpoint;
     return anchor === undefined
       ? linearBucket(value, lo, hi, steps)
       : midpointBucket(value, lo, hi, anchor, steps);
@@ -1292,7 +1335,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    */
   private get normalizedFirstDayOfWeek(): number {
     return (
-      ((finiteInteger(this.calendarData?.firstDayOfWeek ?? 0, 0) % 7) + 7) % 7
+      ((finiteInteger(this.effectiveMode === 'calendar' ? (this.dataField('firstDayOfWeek') as number | undefined) ?? 0 : 0, 0) % 7) + 7) % 7
     );
   }
   private _bucketCount = DEFAULT_BUCKET_COUNT;
@@ -1360,8 +1403,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   @property() label: string | null = null;
   /**
    * Accessible chart description, which REPLACES the generated summary rather than adding to it,
-   * as on `lr-chart`. Wired to the focusable canvas (or the `accessibleCells` grid) through
-   * `aria-describedby`. Without a `label` the generated summary still names the chart, so this
+   * as on `lr-chart`. Wired to the focusable canvas (or the `accessibleCells` grid, or the
+   * `matrixSource` canvas or exact window) through `aria-describedby`, alongside any host
+   * `aria-describedby`, which is projected onto the same element. Without a `label` the generated summary still names the chart, so this
    * text is announced after it; with a `label` it replaces the summary entirely. Blank text is
    * ignored. Prefer visible text beside the chart for a caveat every reader should see.
    */
@@ -1450,13 +1494,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private get calendarWeekdayLabelText():
     | ((jsWeekday: number) => string | undefined)
     | undefined {
-    return this.calendarData?.weekdayLabelText;
+    return this.calendarCallback('weekdayLabelText');
   }
   /** Calendar weekday-gutter override, normalized at the runtime data boundary. The discriminated
    * record is a property-only API, so malformed JS still needs the same fail-safe behavior the
    * matrix gutter's attribute converter provides. */
   private get calendarWeekdayLabelWidth(): number | 'auto' | undefined {
-    const value = this.calendarData?.weekdayLabelWidth;
+    const value = this.effectiveMode === 'calendar' ? this.dataField('weekdayLabelWidth') : undefined;
     if (value === 'auto') return value;
     if (typeof value !== 'number') return undefined;
     const resolved = finiteNumber(value, CAL_PAD_LEFT);
@@ -1470,7 +1514,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private get calendarMonthLabelText():
     | ((jsMonth: number, year: number) => string | undefined)
     | undefined {
-    return this.calendarData?.monthLabelText;
+    return this.calendarCallback('monthLabelText');
   }
   /** A discrete array (≥2) of CSS colors used as exact ramp steps instead of linearly
    *  interpolating between the two `--lr-heatmap-scale-lo`/`-hi` endpoints — lets a consumer
@@ -1494,7 +1538,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * default `calendarPadLeft` remains the original 28px. Ignored in matrix mode.
    */
   private get calendarColumnX(): ((index: number) => number) | undefined {
-    return this.calendarData?.columnX;
+    return this.calendarCallback('columnX');
   }
   /**
    * Calendar mode only: overrides the y-origin (canvas-local CSS px) of
@@ -1513,7 +1557,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * explicitly. Ignored in matrix mode.
    */
   private get calendarRowY(): ((weekday: number) => number) | undefined {
-    return this.calendarData?.rowY;
+    return this.calendarCallback('rowY');
   }
 
   // Selects the CELL canvas specifically, not merely the first canvas in the shadow root: a
@@ -1561,7 +1605,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // `changed.has()` in willUpdate() also reports the first update's declared defaults, so it
     // cannot tell an explicit assignment apart from the default; the setter call can.
     if (this.calendarSpacingTrackingArmed && name !== undefined && CALENDAR_SPACING_PROPERTIES.has(name)) {
-      (this.explicitCalendarSpacingProperties ??= new Set()).add(name);
+      const explicit = (this.explicitCalendarSpacingProperties ??= new Set());
+      // Becoming explicit changes calendar geometry even when the value equals the declared
+      // default (an explicit 1px gap replaces the calendar's own 2px), so it always updates.
+      if (!explicit.has(name)) {
+        explicit.add(name);
+        options = { ...options, hasChanged: () => true };
+      }
     }
     if (name === undefined) {
       this.sourceBindingGeneration = (this.sourceBindingGeneration ?? 0) + 1;
@@ -1696,6 +1746,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private pendingAccessibleFocusOrigin: Element | undefined;
   private restoringAccessibleFocus = false;
   private accessibleFocusGeneration = 0;
+  /** The accessible-focus restore waiting for its after-update turn (see `updated()`). */
+  private queuedAccessibleFocus?: { pending: CellPos | 'base' | 'canvas'; origin: Element | undefined; generation: number };
   /** The name copied onto the internal grid/application role owner: an authored host label, or the
    *  generated summary when none was authored or the authored one is only whitespace. An explicit
    *  empty `aria-label=""` stays the author's deliberate opt-out. */
@@ -1710,9 +1762,34 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private generatedAriaLabel = '';
   private accessibleDescription = '';
   private syncingGeneratedSemantics = false;
-  /** Whether a host `aria-describedby` was last reflected onto the active role owner -- see
-   *  `checkbox.class.ts`'s identically-named field for why the sync call must stay guarded. */
-  private hasSyncedDescribedByElements = false;
+  /** Projects a host `aria-describedby` (IDREFs or `ariaDescribedByElements`) onto whichever
+   *  internal element owns the role -- the canvas, the `accessibleCells` grid, or in source mode
+   *  the overview canvas or exact window -- alongside this component's own descriptions, and
+   *  follows later host mutations and role-owner replacement. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.describedRoleOwner(),
+    () => this.internalDescriptions(),
+  );
+
+  private describedRoleOwner(): HTMLElement | null {
+    const root = this.shadowRoot;
+    if (!root) return null;
+    if (this.matrixSource) {
+      return root.querySelector<HTMLElement>(this.accessibleCells ? '[part="source-exact-window"]' : '[part="canvas"][role="application"]');
+    }
+    return root.querySelector<HTMLElement>(this.accessibleCells ? '[part="cells"]' : '[part="canvas"]');
+  }
+
+  /** The rendered internal descriptions, in reading order: source keyboard help, the authored or
+   *  generated description, then the bounded-projection notice. */
+  private internalDescriptions(): Element[] {
+    const root = this.shadowRoot;
+    if (!root) return [];
+    return ['source-help', 'description', 'projection-limit']
+      .map((id) => root.getElementById(id))
+      .filter((element): element is HTMLElement => element !== null);
+  }
 
   override attributeChangedCallback(
     name: string,
@@ -1733,7 +1810,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       if (this.authorRole === this.getAttribute('data-generated-role')) this.authorRole = null;
       if (this.authorAriaLabel === this.getAttribute('data-generated-aria-label')) this.authorAriaLabel = null;
     }
-    if (this.matrixSource && !this.matrixController) this.requestUpdate('matrixSource');
+    // Disconnecting resets the source controller; a reconnected source must configure (and show
+    // its busy state) again even when no property changes.
+    if (this.matrixSource) this.matrixController ? this.requestUpdate() : this.requestUpdate('matrixSource');
     this.sourceNeedsConfigure = true;
     this.refreshAccessibleTargetSize();
     this.resizeObserver.observe(this);
@@ -1762,6 +1841,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.accessibleFocusGeneration++;
     this.pendingAccessibleFocus = undefined;
     this.pendingAccessibleFocusOrigin = undefined;
+    this.queuedAccessibleFocus = undefined;
     this.restoringAccessibleFocus = false;
     this.hoverCell = null;
     this.focusedCell = null;
@@ -1782,6 +1862,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     super.adoptedCallback();
     this.matrixController?.requests.adopted(); this.sourceNeedsConfigure = true;
     this.announcements.adopted();
+    this.hostDescription.adopted();
   }
 
   private watchDpr(): void {
@@ -1791,10 +1872,18 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.selectionContext = this.captureSelectionContext();
+    // An axis label button can be removed (data shrink, axisSelection/multiple/mode change) or
+    // disabled by this update; remember it so updated() can keep focus inside the heatmap.
+    const focused = shadowFocusTarget(this);
+    if (isElementNode(focused) && focused.classList.contains('axis-target')) this.axisFocusOrigin = focused as HTMLElement;
     if (changed.has('matrixSource') && !this.matrixSource) changed.set('data', undefined);
     if (this.matrixSource) {
       this.clearGeneratedSemantics();
-      if (this.matrixController && this.sourceView) this.sourceView.sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
+      if (this.matrixController && this.sourceView) {
+        this.sourceView.sourceWillUpdate(this as unknown as HeatmapSourceHost, changed, !this.hasUpdated);
+        if (changed.has('colorSteps') || changed.has('withoutLegend') || changed.has('matrixSource') || !this.hasUpdated)
+          this.syncColorStepsGradient();
+      }
       return;
     }
     if (changed.size === 0 || [...changed.keys()].some(key => !OVERLAY_STATE_KEYS.has(String(key)))) this.overlayRevision++;
@@ -1848,18 +1937,21 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     const activeAccessibleCell = activeRenderedControl?.matches('[part="cell"]')
       ? activeRenderedControl
       : null;
-    const renderedAccessibleCells = activeAccessibleCell?.matches(
-      '[part="cell"]'
-    )
-      ? [...this.renderRoot.querySelectorAll<HTMLElement>('[part="cell"]')]
-      : [];
-    const accessibleFocusSnapshot = activeAccessibleCell?.matches(
-      '[part="cell"]'
-    )
-      ? {
-          identity: activeAccessibleCell.dataset['cellIdentity'],
-          index: renderedAccessibleCells.indexOf(activeAccessibleCell),
-        }
+    // A restore still waiting for its after-update turn names the cell focus belongs to: the
+    // focused button may already have been re-rendered for a different cell (the overlay reuses
+    // its buttons by position), so its own dataset is stale until that restore runs.
+    const queuedTarget = this.queuedAccessibleFocus?.pending;
+    const queuedCell = typeof queuedTarget === 'object' ? queuedTarget : undefined;
+    // Positions are resolved against the full grid index the overlay was rendered from, never the
+    // button's index inside the bounded rendered window.
+    const fullIndex = (key: string | undefined): number =>
+      (key === undefined ? undefined : this.accessibleIndex?.byKey.get(key)) ?? 0;
+    const accessibleFocusSnapshot = collectionChanged || accessibleModeChanged
+      ? queuedCell && (activeAccessibleCell || !activeRenderedControl)
+        ? { identity: this.accessibleCellIdentity(queuedCell), index: fullIndex(this.accessibleCellKey(queuedCell)) }
+        : activeAccessibleCell
+          ? { identity: activeAccessibleCell.dataset['cellIdentity'], index: fullIndex(activeAccessibleCell.dataset['cellKey']) }
+          : undefined
       : undefined;
     if (collectionChanged) {
       // The previous focus/hover cursor may no longer address a real cell
@@ -1912,22 +2004,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
     // The gradient is read by `[part="legend"]`'s bar and by nothing else, so a hidden legend
     // skips the write entirely (and clears a previous one when it is turned off at runtime).
-    if (changed.has('colorSteps') || changed.has('withoutLegend') || !this.hasUpdated) {
-      const colorSteps = this.withoutLegend
-        ? []
-        : this.cachedColorSteps.map(sanitizeCssColor);
-      if (
-        colorSteps.length >= 2 &&
-        colorSteps.every((color): color is string => color !== undefined)
-      ) {
-        this.style.setProperty(
-          '--lr-heatmap-color-steps-gradient',
-          `linear-gradient(to right, ${colorSteps.join(', ')})`
-        );
-      } else {
-        this.style.removeProperty('--lr-heatmap-color-steps-gradient');
-      }
-    }
+    if (changed.has('colorSteps') || changed.has('withoutLegend') || !this.hasUpdated) this.syncColorStepsGradient();
     // A hover/keyboard-focus @state() change (hoverCell/focusedCell/liveText)
     // triggers this same willUpdate() but never touches values/days/mode, so
     // gating the O(rows*cols) rescan the same way the focus/hover reset above
@@ -1941,7 +2018,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ) {
       this.cachedValueRange = this.computeValueRange();
     }
-    if (collectionChanged || !this.hasUpdated)
+    // `domain`/`midpoint` flip the no-data sentinel, which changes the value cellInteractive sees.
+    if (collectionChanged || changed.has('domain') || changed.has('midpoint') || !this.hasUpdated)
       this.accessibleIndex = undefined;
     if (collectionChanged || accessibleModeChanged || changed.has('multiple')) {
       this.cancelSelectionGesture();
@@ -1988,7 +2066,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       this.focusedCell = target;
       this.liveText = target ? this.resolveCellText(target) : '';
       this.pendingAccessibleFocus = target ?? 'base';
-      this.pendingAccessibleFocusOrigin = activeAccessibleCell ?? undefined;
+      this.pendingAccessibleFocusOrigin = activeAccessibleCell ?? this.queuedAccessibleFocus?.origin;
       this.restoringAccessibleFocus = true;
       this.accessibleFocusGeneration++;
     }
@@ -2093,6 +2171,25 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
   }
 
+  /** Writes (or removes) the legend bar's `--lr-heatmap-color-steps-gradient` from the bounded
+   *  `colorSteps` snapshot. Shared by plain and matrix-source updates, whose legends are the same. */
+  private syncColorStepsGradient(): void {
+    const colorSteps = this.withoutLegend
+      ? []
+      : this.cachedColorSteps.map(sanitizeCssColor);
+    if (
+      colorSteps.length >= 2 &&
+      colorSteps.every((color): color is string => color !== undefined)
+    ) {
+      this.style.setProperty(
+        '--lr-heatmap-color-steps-gradient',
+        `linear-gradient(to right, ${colorSteps.join(', ')})`
+      );
+    } else {
+      this.style.removeProperty('--lr-heatmap-color-steps-gradient');
+    }
+  }
+
   /** Drops the host role/label this component generated for plain data, so source mode never
    *  keeps a stale one (an author's own values are never touched). */
   private clearGeneratedSemantics(): void {
@@ -2109,18 +2206,22 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private rebuildBoundedDecorations(): void {
-    this.cachedAnnotations = this.annotations
-      .slice(0, MAX_HEATMAP_DECORATIONS).map(entry => entry ?? {});
+    // Decorations are typed arrays, but a JS caller can assign anything: a non-array reads as empty.
+    const list = <T>(value: unknown): readonly T[] => (Array.isArray(value) ? (value as T[]) : []);
+    const annotations = list<HeatmapAnnotation>(this.annotations);
+    const legendStops = list<HeatmapLegendStop>(this.legendStops);
+    const colorSteps = list<unknown>(this.colorSteps);
+    this.cachedAnnotations = annotations
+      .slice(0, MAX_HEATMAP_DECORATIONS).map(entry => (entry && typeof entry === 'object' ? entry : {}));
     // A stop with neither a finite value nor its own label has nothing to print; drop it rather
     // than render "NaN".
-    this.cachedLegendStops = (this.legendStops ?? [])
+    this.cachedLegendStops = legendStops
       .slice(0, MAX_HEATMAP_DECORATIONS)
       .filter((entry): entry is HeatmapLegendStop => entry != null &&
         (typeof entry.label === 'string' || (typeof entry.value === 'number' && Number.isFinite(entry.value))));
-    this.cachedColorSteps = (this.colorSteps ?? []).slice(
-      0,
-      MAX_HEATMAP_DECORATIONS
-    );
+    // A non-string step is no colour at all; it keeps its slot and paints the fallback colour.
+    this.cachedColorSteps = colorSteps.slice(0, MAX_HEATMAP_DECORATIONS)
+      .map((step) => (typeof step === 'string' ? step : ''));
     this.warnOnLegendRampMismatch();
     this.cachedCalendarAnnotationDates = new Set(
       this.cachedAnnotations.flatMap((annotation) =>
@@ -2135,9 +2236,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       )
     );
     this.decorationProjectionTruncated =
-      this.annotations.length > MAX_HEATMAP_DECORATIONS ||
-      (this.legendStops?.length ?? 0) > MAX_HEATMAP_DECORATIONS ||
-      (this.colorSteps?.length ?? 0) > MAX_HEATMAP_DECORATIONS;
+      annotations.length > MAX_HEATMAP_DECORATIONS ||
+      legendStops.length > MAX_HEATMAP_DECORATIONS ||
+      colorSteps.length > MAX_HEATMAP_DECORATIONS;
   }
 
   private get ownedInputTruncated(): boolean {
@@ -2188,7 +2289,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   /** Snapshots one bounded rectangular matrix projection. Invisible ragged outliers never reach
    * scale/rank/count semantics, and later caller mutation cannot split paint from accessibility. */
   private rebuildCanonicalMatrixData(): void {
-    if (this.data.kind !== 'matrix') {
+    if (this.dataField('kind') !== 'matrix') {
       this.cachedMatrixData = {
         rowLabels: [],
         colLabels: [],
@@ -2238,6 +2339,17 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.cachedMatrixData = { rowLabels, colLabels, values, truncated };
   }
 
+  /** `selectedCell` as a real matrix cell: integer coordinates inside the current grid, else null. */
+  private selectedMatrixPosition(): MatrixCellPos | null {
+    const selected = this.selectedCell;
+    if (!selected || typeof selected !== 'object') return null;
+    const { row, col } = selected;
+    return Number.isInteger(row) && Number.isInteger(col) &&
+      row! >= 0 && row! < this.matrixRowLabels.length && col! >= 0 && col! < this.matrixColLabels.length
+      ? { row: row!, col: col! }
+      : null;
+  }
+
   /** The localized "Selected: <cell>." description appended to the host `aria-label`, or `''` when
    *  `selectedCell` is unset or doesn't resolve to a real cell in the current grid. */
   private selectedCellDescription(): string {
@@ -2258,17 +2370,10 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         }),
       });
     }
-    const { row, col } = this.selectedCell;
-    if (row == null || col == null) return '';
-    if (
-      row < 0 ||
-      row >= this.matrixRowLabels.length ||
-      col < 0 ||
-      col >= this.matrixColLabels.length
-    )
-      return '';
+    const position = this.selectedMatrixPosition();
+    if (!position) return '';
     return this.localize('heatmapSelectedCellLabel', undefined, {
-      cell: this.matrixCellText({ row, col }),
+      cell: this.matrixCellText(position),
     });
   }
 
@@ -2284,13 +2389,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private computeValueRange(): [number, number] | null {
     // An explicit domain wins outright -- that is the point of pinning it, and it is what lets two
     // comparable heatmaps share a scale instead of each normalizing to its own extremes.
-    const pinned = this.domain;
-    if (pinned) {
-      const [lo, hi] = pinned;
-      if (Number.isFinite(lo) && Number.isFinite(hi) && lo !== hi) {
-        return lo < hi ? [lo, hi] : [hi, lo];
-      }
-    }
+    const pinned = this.resolvedDomain();
+    if (pinned) return pinned;
     const source =
       this.effectiveMode === 'calendar'
         ? this.fullCalendarGrid.cells.map((cell) => cell.value)
@@ -2299,7 +2399,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private localizedValueLabel(): string {
-    return this.valueLabel === undefined
+    // A removed `value-label` attribute arrives as null; only a supplied string is literal.
+    return this.valueLabel == null
       ? this.localize('heatmapValueLabel')
       : this.valueLabel;
   }
@@ -2323,33 +2424,20 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     keyboardHelp: () => this.localize('heatmapSourceKeyboardHelp'),
   };
 
-  // ARIA idrefs do not cross a shadow boundary -- a host-authored `aria-describedby` never reaches
-  // whichever internal element currently owns the role (`[part="canvas"]`'s `role="application"`,
-  // or `[part="cells"]`'s `role="grid"` under `accessibleCells`) unless it is explicitly reflected
-  // there. Mirrors `flow-minimap.class.ts`'s identical `syncAriaDescribedByElements` use.
-  private syncExternalDescription(): void {
-    const describedBy = this.getAttribute('aria-describedby');
-    if (!describedBy && !this.hasSyncedDescribedByElements) return;
-    const control = this.accessibleCells
-      ? this.renderRoot.querySelector<HTMLElement>('[part="cells"]')
-      : this.canvas;
-    this.hasSyncedDescribedByElements = syncAriaDescribedByElements(this, control ?? undefined, describedBy);
-  }
-
   private initialLimitUpdate = true;
   private lastLimitNotice = '';
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncTooltipOverlay();
+    this.rescueAxisFocus();
     const locale = this.effectiveLocale;
     const localeChanged = this.lastUpdatedLocale !== locale;
     this.lastUpdatedLocale = locale;
     if (this.matrixSource) {
-      if (this.matrixController && this.sourceView) this.sourceView.sourceUpdated(this as unknown as HeatmapSourceHost);
+      if (this.matrixController && this.sourceView) this.sourceView.sourceUpdated(this as unknown as HeatmapSourceHost, changed);
       return;
     }
-    this.syncExternalDescription();
     this.syncAccessibleTabStop();
     const notice = this.projectionDescription();
     if (!this.initialLimitUpdate && notice && notice !== this.lastLimitNotice) this.announcements.announcePolite(notice);
@@ -2429,8 +2517,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.pendingAccessibleFocus = undefined;
     const origin = this.pendingAccessibleFocusOrigin;
     this.pendingAccessibleFocusOrigin = undefined;
-    const generation = this.accessibleFocusGeneration;
+    // The newest restore replaces a queued one: the keyed after-update slot below runs once per
+    // drain, so it reads the latest target rather than one captured by an older update.
+    this.queuedAccessibleFocus = { pending, origin, generation: this.accessibleFocusGeneration };
     this.scheduleAfterUpdate(() => {
+      const queued = this.queuedAccessibleFocus;
+      this.queuedAccessibleFocus = undefined;
+      if (!queued) return;
+      const { pending, origin, generation } = queued;
       try {
         if (generation !== this.accessibleFocusGeneration || !this.isConnected)
           return;
@@ -2485,6 +2579,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       this.readToken(cs, 'selected-color', FALLBACK_SELECTED_COLOR),
       this.stickyLabelBg(cs),
       ...this.resolvedColorSteps(),
+      // currentColor and light-dark() tokens resolve against these, without their text changing.
+      cs.color,
+      cs.getPropertyValue('color-scheme'),
     ].join('\u0000');
   }
 
@@ -2528,7 +2625,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private stickyLabelBg(cs: CSSStyleDeclaration): string {
-    const color = this.readToken(cs, 'sticky-label-bg', FALLBACK_STICKY_LABEL_BG);
+    const token = this.readToken(cs, 'sticky-label-bg', FALLBACK_STICKY_LABEL_BG);
+    const color = SCOPED_COLOR.test(token) ? this.resolveScopedColor(token, FALLBACK_STICKY_LABEL_BG) : token;
     return formatRgb(resolveRgb(color, FALLBACK_STICKY_LABEL_BG, this.ownerDocument));
   }
 
@@ -2702,9 +2800,23 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private resolveColorStep(color: string, fallback: string): string {
     const safe = sanitizeCssColor(color);
     if (!safe) return fallback;
-    const ctx = SCOPED_COLOR.test(safe) ? null : getScratchCtx(this.ownerDocument);
-    if (ctx) { ctx.fillStyle = safe; return ctx.fillStyle; }
-    return resolveCanvasColor(this, safe, fallback);
+    return this.resolveScopedColor(safe, fallback);
+  }
+
+  /** A CSS colour as a canvas fill. Plain literals normalize on the shared scratch context; a
+   *  value the canvas rejects (a CSS-wide keyword, a system colour some engines refuse) or one that
+   *  depends on this element's scope (`var()`, `currentColor`, `light-dark()`) resolves through a
+   *  probe in this element's theme scope instead. The sentinel check is what keeps a rejected value
+   *  from silently returning whatever colour the shared scratch context held before. */
+  private resolveScopedColor(color: string, fallback: string): string {
+    const ctx = SCOPED_COLOR.test(color) ? null : getScratchCtx(this.ownerDocument);
+    if (ctx) {
+      ctx.fillStyle = 'rgb(1, 2, 3)';
+      const rejected = ctx.fillStyle;
+      ctx.fillStyle = color;
+      if (ctx.fillStyle !== rejected) return ctx.fillStyle;
+    }
+    return resolveCanvasColor(this, color, fallback);
   }
 
   private resolvedStepsMemo?: { source: readonly string[]; document: Document; colors: readonly string[] };
@@ -2726,7 +2838,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   } {
     const steps = this.cachedColorSteps;
     if (steps && steps.length >= 2) {
-      const key = `steps ${steps.join(' ')}`;
+      const key = `steps\u0000${steps.join('\u0000')}`;
       if (this.cachedRamp?.key === key) return this.cachedRamp;
       const resolved = this.resolvedColorSteps().map((color, index) => color ||
         (index === steps.length - 1 ? FALLBACK_SCALE_HI : FALLBACK_SCALE_LO));
@@ -2746,7 +2858,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       this.cachedRamp = { key, colors, loRgb, hiRgb };
       return this.cachedRamp;
     }
-    const [scaleLo, scaleHi] = this.scaleEndpoints(cs);
+    // Scope-dependent tokens resolve in this element's own theme scope; the shared scratch canvas
+    // used below has no `color` or `color-scheme` of its own.
+    const scoped = (token: string, fallback: string): string =>
+      SCOPED_COLOR.test(token) ? this.resolveScopedColor(token, fallback) : token;
+    const [loToken, hiToken] = this.scaleEndpoints(cs);
+    const scaleLo = scoped(loToken, FALLBACK_SCALE_LO), scaleHi = scoped(hiToken, FALLBACK_SCALE_HI);
     const normalizedBucketCount = normalizeBucketCount(bucketCount);
     const key = `${scaleLo}\u0000${scaleHi}\u0000${normalizedBucketCount}`;
     if (this.cachedRamp?.key === key) return this.cachedRamp;
@@ -2818,9 +2935,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         this.clientWidth ||
         this.calendarPadLeft + weekCount * (this.cellSize + fitGap);
       const pitch = (hostWidth - this.calendarPadLeft) / weekCount;
-      // The window counts each column using its resolved gap. Invert that same pitch
-      // when the gap can grow with the size, so the resulting columns still fit.
-      const fittedSize = this.calendarWindowEnabled && rawGapX !== undefined
+      // An explicit gap is clamped against the size it sits beside, so it can grow with the fitted
+      // size; invert that same clamp (gap = min(raw, size - 1)) so the columns still fit the host.
+      const fittedSize = rawGapX !== undefined
         ? Math.max(pitch - finiteRange(rawGapX, CAL_GAP, 0), (pitch + 1) / 2)
         : pitch - fitGap;
       size = this.clampFitCellSize(fittedSize);
@@ -2978,21 +3095,24 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * Wednesday=3, Friday=5), the row is `(weekday - firstDayOfWeek + 7) % 7`;
    * with the default `firstDayOfWeek` of 0 this reduces to rows 1/3/5,
    * unchanged. The label *text* for each computed row is derived via
-   * `Intl.DateTimeFormat` on a real UTC date that actually falls on that row,
+   * `Intl.DateTimeFormat` on a fixed UTC date that falls on that weekday,
    * so it follows the runtime locale instead of a hardcoded English array
-   * (see `calendarCellText()`'s tooltip text for the same pattern).
+   * and stays correct for an empty grid, which has no real first week.
    */
-  private weekdayLabels(firstWeekStart: Date): string[] {
+  private weekdayLabels(): string[] {
     const formatter = getDateTimeFormat(this.effectiveLocale || undefined, {
       weekday: 'short',
       timeZone: 'UTC',
     });
     const labels = ['', '', '', '', '', '', ''];
+    const labelText = this.calendarWeekdayLabelText;
     for (const weekday of [1, 3, 5]) {
       const row = (weekday - this.normalizedFirstDayOfWeek + 7) % 7;
+      // Named from a fixed Sunday-anchored week, never from the grid's own dates: an empty grid has
+      // no real first week to count from.
       labels[row] =
-        this.calendarWeekdayLabelText?.(weekday) ??
-        formatter.format(new Date(firstWeekStart.getTime() + row * MS_PER_DAY));
+        callerLabel(() => labelText?.(weekday)) ??
+        formatter.format(new Date(WEEKDAY_NAME_ANCHOR + weekday * MS_PER_DAY));
     }
     return labels;
   }
@@ -3004,7 +3124,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ctx: CanvasRenderingContext2D,
     cellSize: number,
     cs: CSSStyleDeclaration,
-    firstWeekStart: Date,
     monthLabels: readonly { week: number; label: string }[],
     months = true,
     weekdays = true
@@ -3036,7 +3155,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
     if (weekdays) {
       const available = this.calendarPadLeft - CAL_WEEKDAY_LABEL_INSET * 2;
-      this.weekdayLabels(firstWeekStart).forEach((label, weekday) => {
+      this.weekdayLabels().forEach((label, weekday) => {
         const shown = label ? this.ellipsize(ctx, label, available) : '';
         if (shown) {
           ctx.fillText(
@@ -3056,14 +3175,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   private paintCalendar(): void {
     if (!this.canvas) return;
-    const { weekCount, firstWeekStart, monthLabels } = this.cachedCalendarGrid;
+    const { weekCount, monthLabels } = this.cachedCalendarGrid;
     // Resolve the same label font before geometry: an auto gutter changes the first cell's x-origin,
     // which feeds cell size, canvas size, hit testing and every focus/overlay coordinate below.
     const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
     if (!cs) return;
     if (this.calendarWeekdayLabelWidth === 'auto') {
       this.resolvedCalendarWeekdayLabelWidth =
-        this.measureCalendarWeekdayLabelWidth(cs, firstWeekStart);
+        this.measureCalendarWeekdayLabelWidth(cs);
     }
     if (this.calendarWindowEnabled && weekCount !== this.visibleCalendarWeeks()) {
       this.scheduleAfterUpdate(() => this.requestUpdate(), 'heatmap-calendar-window-measure');
@@ -3146,7 +3265,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       }
     }
 
-    this.paintCalendarAxisLabels(ctx, cellSize, cs, firstWeekStart, monthLabels);
+    this.paintCalendarAxisLabels(ctx, cellSize, cs, monthLabels);
     this.canvasHasContent = true;
     if (this.recordCalendarGeometry(spacing, weekCount) && this.accessibleCells) {
       this.scheduleAfterUpdate(
@@ -3572,7 +3691,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   private paintCalendarFocusCell(pos: CalendarCellPos | null): void {
     if (!pos || !this.canvas) return;
-    const { weekCount, firstWeekStart } = this.cachedCalendarGrid;
+    const { weekCount } = this.cachedCalendarGrid;
     if (
       pos.week < 0 ||
       pos.week >= weekCount ||
@@ -3615,7 +3734,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         }
       }
       // Restore the axis pixels the dirty rectangle intersects: months above the first row, weekdays beside the first week.
-      this.paintCalendarAxisLabels(ctx, cellSize, cs, firstWeekStart, this.cachedCalendarGrid.monthLabels,
+      this.paintCalendarAxisLabels(ctx, cellSize, cs, this.cachedCalendarGrid.monthLabels,
         top < CAL_LABEL_H, left < this.calendarPadLeft);
     } finally {
       ctx.restore();
@@ -4318,7 +4437,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       const match = selected.date ? this.cachedCalendarCellsByDate.get(selected.date) : undefined;
       return match ? [match] : [];
     }
-    return selected.row != null && selected.col != null ? [{ row: selected.row, col: selected.col }] : [];
+    const position = this.selectedMatrixPosition();
+    return position ? [position] : [];
   }
 
   private rebuildSelectedPositions(): void {
@@ -4439,7 +4559,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   private selectionPointerPosition(event: PointerEvent): CellPos | null {
-    if (!this.canvas) return null;
+    if (!this.canvas || !this.pointerOnVisibleCells(event)) return null;
     // hitTest works in the canvas's CSS (layout) pixels; divide out any ancestor scale or zoom.
     const rect = this.canvas.getBoundingClientRect();
     const scale = layoutScale(this.canvas);
@@ -4736,8 +4856,27 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return false;
   }
 
+  /**
+   * Whether a pointer lands on cells the grid actually shows. Inside the `[part="grid"]`
+   * scrollport that excludes its scrollbars and, once scrolled, the frozen label bands: the bands
+   * do not take the pointer (hit-testing reads the cell canvas), so without this a press on a
+   * frozen header or a scrollbar would act on a data cell hidden underneath it.
+   */
+  private pointerOnVisibleCells(event: MouseEvent): boolean {
+    const port = this.gridScrollportRendered ? this.gridScrollport : null;
+    if (!port) return true;
+    const rect = port.getBoundingClientRect();
+    const scale = layoutScale(port);
+    const x = (event.clientX - rect.left) / scale.x - port.clientLeft;
+    const y = (event.clientY - rect.top) / scale.y - port.clientTop;
+    if (!(x >= 0 && y >= 0 && x < port.clientWidth && y < port.clientHeight)) return false;
+    const geometry = this.lastPaintedMatrixGeometry;
+    if (!geometry) return true;
+    return !(this.freezesRowLabels && x < geometry.padLeft) && !(this.freezesColLabels && y < geometry.padTop);
+  }
+
   private onPointerMove = (e: PointerEvent): void => {
-    const next = this.hitTest(e.offsetX, e.offsetY);
+    const next = this.pointerOnVisibleCells(e) ? this.hitTest(e.offsetX, e.offsetY) : null;
     if (!this.samePos(this.hoverCell, next)) this.hoverCell = next;
   };
 
@@ -4751,7 +4890,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // outside the grid (e.g. on the canvas's own padding) is a genuine
     // out-of-grid click and should do nothing, not fall back to whatever
     // cell happens to still be keyboard-focused from an earlier interaction.
-    const pos = this.hitTest(e.offsetX, e.offsetY);
+    const pos = this.pointerOnVisibleCells(e) ? this.hitTest(e.offsetX, e.offsetY) : null;
     if (!pos) return;
     this.focusedCell = pos;
     this.announce(pos);
@@ -4887,14 +5026,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private resolveCellColor(value: string, cs: CSSStyleDeclaration): string {
     let color = this.canvasColorCache.get(value);
     if (color === undefined) {
-      const ctx = SCOPED_COLOR.test(value) ? null : getScratchCtx(this.ownerDocument);
-      if (ctx) {
-        ctx.fillStyle = 'rgb(1, 2, 3)';
-        const rejected = ctx.fillStyle;
-        ctx.fillStyle = value;
-        if (ctx.fillStyle !== rejected) color = ctx.fillStyle;
-      }
-      color ??= resolveCanvasColor(this, value, this.readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL));
+      color = this.resolveScopedColor(value, this.readToken(cs, 'no-data-fill', FALLBACK_NO_DATA_FILL));
       this.canvasColorCache.set(value, color);
     }
     return color;
@@ -5050,13 +5182,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         aria-rowcount=${rowCount}
         aria-colcount=${colCount}
         aria-multiselectable=${this.multiple ? 'true' : nothing}
-        aria-describedby=${[
-          this.getAttribute('aria-describedby') ?? '',
-          this.accessibleDescription ? 'description' : '',
-          this.projectionTruncated ? 'projection-limit' : '',
-        ]
-          .filter(Boolean)
-          .join(' ') || nothing}
       >
         ${[...renderedRows].map(
           ([rowIndex, rowPositions]) => html`
@@ -5154,8 +5279,15 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * `[part="cells"]` grid under `accessibleCells` — which moves inside the scrollport so the cells
    * scroll with the canvas they overlay.
    */
-  private renderGridSurface(projectionDescription: string): TemplateResult {
+  private renderGridSurface(): TemplateResult {
     const accessibleStart = this.accessibleWindowStart();
+    // Each axis's buttons paint just above its own frozen band, and the row buttons below the
+    // column band, mirroring how the bands themselves layer: the opaque bands never cover the
+    // buttons' hover, press or focus feedback, and a scrolled row button slides under the frozen
+    // column header like the row label it overlays. The selection scan behind the buttons reruns
+    // only when the overlay, the painted geometry or a roving tab stop changed, never for a
+    // hover-only update.
+    const axisTargets = this.memoizedAxisTargets();
     const surface = html`
       <canvas
         part="canvas"
@@ -5165,15 +5297,6 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         aria-label=${this.accessibleCells
           ? nothing
           : this.internalAriaLabel}
-        aria-describedby=${!this.accessibleCells
-          ? [
-              this.getAttribute('aria-describedby') ?? '',
-              this.accessibleDescription ? 'description' : '',
-              projectionDescription ? 'projection-limit' : '',
-            ]
-              .filter(Boolean)
-              .join(' ') || nothing
-          : nothing}
         @pointermove=${this.onPointerMove}
         @pointerleave=${this.onPointerLeave}
         @click=${this.onCanvasClick}
@@ -5182,13 +5305,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         @blur=${this.onCanvasFocusChange}
       ></canvas>
       ${guard([this.overlayRevision, accessibleStart], () => this.renderAccessibleCells(accessibleStart))}
-      ${this.renderAxisTargets()}
       ${this.freezesRowLabels
         ? html`<canvas part="row-labels" aria-hidden="true"></canvas>`
         : nothing}
+      ${axisTargets.rows}
       ${this.freezesColLabels
         ? html`<canvas part="col-labels" aria-hidden="true"></canvas>`
         : nothing}
+      ${axisTargets.cols}
     `;
     // A top legend precedes the surface inside the base, so the overlay, axis buttons and tooltip,
     // which are placed in canvas-local coordinates, need a frame that starts at the canvas origin.
@@ -5265,11 +5389,24 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return counts;
   }
 
+  private axisTargetsMemo?: { deps: readonly unknown[]; value: AxisTargetTemplates };
+
+  /** `renderAxisTargets()`, reused while nothing it reads has changed. */
+  private memoizedAxisTargets(): AxisTargetTemplates {
+    const deps = [this.overlayRevision, this.lastPaintedMatrixGeometry, this.axisFocus, this.effectiveAxisSelection,
+      this.freezesRowLabels, this.freezesColLabels, this.effectiveLocale, this.strings];
+    const memo = this.axisTargetsMemo;
+    if (memo && memo.deps.every((dep, index) => dep === deps[index])) return memo.value;
+    const value = this.renderAxisTargets();
+    this.axisTargetsMemo = { deps, value };
+    return value;
+  }
+
   /** The `axisSelection` label buttons, placed over the labels the last draw painted. */
-  private renderAxisTargets(): TemplateResult | typeof nothing {
+  private renderAxisTargets(): AxisTargetTemplates {
     const mode = this.effectiveAxisSelection;
     const geometry = this.lastPaintedMatrixGeometry;
-    if (mode === 'none' || !geometry) return nothing;
+    if (mode === 'none' || !geometry) return { rows: nothing, cols: nothing };
     const { padLeft, padTop, cellSize } = geometry;
     const rowHeight = geometry.rowHeight ?? cellSize;
     const rowCount = Math.min(this.matrixRowLabels.length, MAX_ACCESSIBLE_HEATMAP_CELLS);
@@ -5308,19 +5445,49 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     };
     const rows = mode === 'rows' || mode === 'both';
     const cols = mode === 'cols' || mode === 'both';
-    return html`${rows
+    return {
+      rows: rows
       ? html`<div class="axis-targets" ?data-frozen-rows=${this.freezesRowLabels}
           style=${styleMap({ inlineSize: `${padLeft}px`, blockSize: `${padTop + rowCount * rowHeight}px` })}
           >${Array.from({ length: rowCount }, (_v, i) => button('row', i, {
             insetInlineStart: '0px', insetBlockStart: `${padTop + i * rowHeight}px`, inlineSize: `${padLeft}px`, blockSize: `${rowHeight}px`,
           }))}</div>`
-      : nothing}${cols
+      : nothing,
+      cols: cols
       ? html`<div class="axis-targets" ?data-frozen-cols=${this.freezesColLabels}
           style=${styleMap({ inlineSize: `${padLeft + colCount * cellSize}px`, blockSize: `${padTop}px` })}
           >${Array.from({ length: colCount }, (_v, i) => button('col', i, {
             insetInlineStart: `${padLeft + i * cellSize}px`, insetBlockStart: '0px', inlineSize: `${cellSize}px`, blockSize: `${padTop}px`,
           }))}</div>`
-      : nothing}`;
+      : nothing,
+    };
+  }
+
+  /** The axis label button that held focus when the current update began. */
+  private axisFocusOrigin?: HTMLElement;
+
+  /** Moves focus off an axis button this update removed or disabled: to the same axis's tab stop,
+   *  then the other axis's, then the grid's own focus target, then `[part="base"]`. Focus that
+   *  already moved somewhere else on purpose is left alone. */
+  private rescueAxisFocus(): void {
+    const origin = this.axisFocusOrigin;
+    this.axisFocusOrigin = undefined;
+    if (!origin || (origin.isConnected && !origin.hasAttribute('disabled'))) return;
+    this.scheduleAfterUpdate(() => {
+      if (!this.isConnected || !mayRestoreHostFocus(this, origin)) return;
+      const root = this.shadowRoot;
+      if (!root) return;
+      const axis = origin.dataset['axis'];
+      const target = root.querySelector<HTMLElement>(`.axis-target[data-axis="${axis}"][tabindex="0"]:enabled`) ??
+        root.querySelector<HTMLElement>('.axis-target[tabindex="0"]:enabled') ??
+        (this.matrixSource
+          ? root.querySelector<HTMLElement>('[data-source-entry]')
+          : this.accessibleCells
+            ? root.querySelector<HTMLElement>('[part="cell"][tabindex="0"]')
+            : root.querySelector<HTMLElement>('[part="canvas"]')) ??
+        root.querySelector<HTMLElement>('[part="base"]');
+      target?.focus();
+    }, 'heatmap-axis-focus');
   }
 
   private onAxisTargetClick = (event: MouseEvent): void => {
@@ -5415,7 +5582,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
         data-projection-truncated=${this.projectionTruncated ? 'true' : 'false'}
       >
         ${legendFirst ? legend : nothing}
-        ${this.renderGridSurface(projectionDescription)}
+        ${this.renderGridSurface()}
         ${this.accessibleDescription
           ? html`<p id="description" part="description" class="sr-only">${this.accessibleDescription}</p>`
           : nothing}

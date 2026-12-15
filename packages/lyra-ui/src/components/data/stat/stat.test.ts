@@ -7,6 +7,7 @@ import '../../lr-stat.js';
 import type { LyraStat } from '../../lr-stat.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { sendKeys } from '@web/test-runner-commands';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 expectLocaleFallback('de-DE', ['statTrendAnnouncement', 'statTrendGood', 'statTrendIncreased']);
 
@@ -1633,4 +1634,138 @@ it('aligns the value row and sets the value line height and margin from tokens, 
   const tuned = await fixture<LyraStat>(html`<lr-stat label="A" value="1" unit="ms"
     style="--lr-stat-value-row-align: center; --lr-stat-value-margin: 0 4px; --lr-stat-value-line-height: 30px"></lr-stat>`);
   expect(read(tuned)).to.deep.equal(['center', '4px', '30px']);
+});
+
+describe('closed-set normalization', () => {
+  it('keeps a positive trend good when good-direction is removed or set to an unsupported value', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="12" delta-percent="12" good-direction="down"></lr-stat>`);
+    const trend = () => el.shadowRoot!.querySelector('[part="trend"]')!;
+    expect(trend().getAttribute('data-polarity')).to.equal('bad');
+    el.removeAttribute('good-direction');
+    await el.updateComplete;
+    expect(el.goodDirection).to.equal('up');
+    expect(trend().getAttribute('data-polarity')).to.equal('good');
+    el.goodDirection = 'sideways' as never;
+    await el.updateComplete;
+    expect(el.goodDirection).to.equal('up');
+    expect(trend().getAttribute('data-polarity')).to.equal('good');
+  });
+
+  it('normalizes null and unsupported variant, frame and orientation writes to their defaults', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1" variant="danger" frame="plain" orientation="horizontal"></lr-stat>`);
+    el.variant = null as never;
+    el.frame = 'boxed' as never;
+    el.orientation = undefined as never;
+    await el.updateComplete;
+    expect([el.variant, el.frame, el.orientation]).to.deep.equal(['neutral', 'card', 'vertical']);
+    expect([el.getAttribute('variant'), el.getAttribute('frame'), el.getAttribute('orientation')])
+      .to.deep.equal(['neutral', 'card', 'vertical']);
+  });
+
+  it('keeps the emphasis tint when the variant attribute is removed', async () => {
+    const reference = await fixture<LyraStat>(html`<lr-stat emphasis value="1"></lr-stat>`);
+    const el = await fixture<LyraStat>(html`<lr-stat emphasis variant="danger" value="1"></lr-stat>`);
+    const color = (stat: LyraStat) => getComputedStyle(stat.shadowRoot!.querySelector('[part="value"]')!).color;
+    el.removeAttribute('variant');
+    await el.updateComplete;
+    expect(el.variant).to.equal('neutral');
+    expect(color(el)).to.equal(color(reference));
+  });
+});
+
+describe('prose unit exposure', () => {
+  it('does not expose the hidden unit in the value relationship or role', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat prose value="Awaiting data" unit="%"></lr-stat>`);
+    const value = el.shadowRoot!.querySelector('[part="value"]')!;
+    expect(value.hasAttribute('role')).to.equal(false);
+    expect(value.hasAttribute('aria-labelledby')).to.equal(false);
+  });
+
+  it('omits the hidden unit from the linked anchor name', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat href="#stat" prose label="Rate" value="Awaiting data" unit="%"></lr-stat>`);
+    expect(el.shadowRoot!.querySelector('[part="base"] .sr-only')!.textContent).to.equal('Rate Awaiting data');
+  });
+});
+
+describe('linked anchor naming', () => {
+  for (const blank of ['', '   ']) {
+    it(`keeps the natural anchor name for a ${blank ? 'whitespace-only' : 'empty'} aria-label`, async () => {
+      const el = await fixture<LyraStat>(html`<lr-stat href="#stat" label="Revenue" value="1" aria-label=${blank}></lr-stat>`);
+      expect(el.shadowRoot!.querySelector('a[part="base"]')!.hasAttribute('aria-label')).to.equal(false);
+    });
+  }
+});
+
+describe('rows admission', () => {
+  const rowLabels = (el: LyraStat) => [...el.shadowRoot!.querySelectorAll('[part="row-label"]')].map(node => node.textContent);
+
+  it('starts with a frozen empty rows collection', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    expect(Object.isFrozen(el.rows)).to.equal(true);
+  });
+
+  it('never reads an inherited prototype value through a hole', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    // A scoped prototype, so no other array on the page sees the inherited index.
+    // eslint-disable-next-line no-sparse-arrays
+    const rows = [{ label: 'A', value: '1' }, , { label: 'B', value: '2' }];
+    Object.setPrototypeOf(rows, Object.create(Array.prototype, { 1: { value: { label: 'Inherited', value: 'x' } } }));
+    el.rows = rows as never;
+    await el.updateComplete;
+    expect(rowLabels(el)).to.not.include('Inherited');
+  });
+
+  it('never invokes row accessors and skips a record that has one', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    let reads = 0;
+    const row = { value: '1' } as Record<string, unknown>;
+    Object.defineProperty(row, 'label', { enumerable: true, get() { reads++; return 'Accessor'; } });
+    el.rows = [{ label: 'A', value: '0' }, row as never];
+    await el.updateComplete;
+    expect(reads).to.equal(0);
+    expect(rowLabels(el)).to.deep.equal(['A']);
+  });
+
+  it('keeps a newer rows assignment made while an earlier one is read', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    let fired = false;
+    const reenter = () => {
+      if (fired) return;
+      fired = true;
+      el.rows = [{ label: 'Newer', value: '9' }];
+    };
+    const hostile = new Proxy({ label: 'Older', value: '1' }, {
+      get(target, key, receiver) { reenter(); return Reflect.get(target, key, receiver) as unknown; },
+      getOwnPropertyDescriptor(target, key) { reenter(); return Reflect.getOwnPropertyDescriptor(target, key); },
+    });
+    el.rows = [hostile];
+    await el.updateComplete;
+    expect(rowLabels(el)).to.deep.equal(['Newer']);
+  });
+});
+
+it('keeps modifier intent for a click created in another window', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const el = await fixture<LyraStat>(html`<lr-stat href="#stat-target" value="1"><span slot="caption">Caption</span></lr-stat>`);
+    const anchor = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="base"]')!;
+    const seen: { shiftKey: boolean; target: string }[] = [];
+    anchor.addEventListener('click', (event) => { event.preventDefault(); seen.push({ shiftKey: event.shiftKey, target: anchor.target }); });
+    const ForeignMouseEvent = frame.contentWindow!.MouseEvent;
+    el.querySelector('span')!.dispatchEvent(new ForeignMouseEvent('click', {
+      bubbles: true, composed: true, cancelable: true, shiftKey: true, view: frame.contentWindow,
+    }));
+    expect(seen).to.deep.equal([{ shiftKey: true, target: '_blank' }]);
+    expect(anchor.hasAttribute('target')).to.equal(false);
+  } finally {
+    frame.remove();
+  }
+});
+
+it('adds no template whitespace to the sub, spark and caption parts under white-space: pre', async () => {
+  const el = await fixture<LyraStat>(html`<lr-stat style="white-space: pre" value="1" sub="Sub" caption="Caption"
+    ><span slot="spark">Spark</span></lr-stat
+  >`);
+  expect(renderedTemplateWhitespace(el, { allow: (text) => text.getRootNode() !== el.shadowRoot })).to.deep.equal([]);
 });

@@ -16,7 +16,7 @@ describe('word-cloud remediation', () => {
     el.addEventListener('lr-word-activate', () => { activations += 1; });
     const events = [
       { key: 'ArrowRight', altKey: true }, { key: 'Enter', ctrlKey: true },
-      { key: 'ArrowRight', isComposing: true }, { key: 'Enter', repeat: true },
+      { key: 'ArrowRight', isComposing: true },
     ]
       .map((init) => {
         const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init });
@@ -25,6 +25,10 @@ describe('word-cloud remediation', () => {
       });
     expect(events.every((prevented) => prevented === false)).to.equal(true);
     expect(activations).to.equal(0);
+    // An auto-repeat is consumed (no page scroll) but never re-activates.
+    const repeat = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true, composed: true });
+    svgOf(el).dispatchEvent(repeat);
+    expect([repeat.defaultPrevented, activations]).to.deep.equal([true, 0]);
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true });
     svgOf(el).dispatchEvent(enter);
     expect(enter.defaultPrevented).to.equal(true);

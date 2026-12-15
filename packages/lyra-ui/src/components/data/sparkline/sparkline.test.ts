@@ -654,3 +654,4 @@ it('renders the gradient fill without inline style attribute writes (style-src C
   const fill = el.shadowRoot!.querySelector<SVGPathElement>('[part~="fill"]')!;
   expect(fill.style.getPropertyValue('fill')).to.match(/^url\(/);
 });
+

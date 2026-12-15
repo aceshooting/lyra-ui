@@ -135,3 +135,47 @@ describe('lr-timeline orientation="auto"', () => {
     expect(timeline.getAttribute('data-effective-orientation')).to.equal('vertical');
   });
 });
+
+describe('lr-timeline orientation="auto" first render', () => {
+  /** Builds and connects a timeline synchronously so its first update reads only the seed, before
+   *  any resize observation can land. */
+  async function firstRender(wrapperStyle: string, hostStyle = ''): Promise<{ wrapper: HTMLElement; timeline: LyraTimeline }> {
+    const wrapper = document.createElement('div');
+    wrapper.style.cssText = wrapperStyle;
+    const timeline = document.createElement('lr-timeline') as LyraTimeline;
+    timeline.orientation = 'auto';
+    timeline.style.cssText = hostStyle;
+    for (const text of ['Queued', 'Built', 'Released']) {
+      const item = document.createElement('lr-timeline-item');
+      item.textContent = text;
+      timeline.append(item);
+    }
+    wrapper.append(timeline);
+    document.body.append(wrapper);
+    await timeline.updateComplete;
+    return { wrapper, timeline };
+  }
+
+  it('measures the untransformed width under an ancestor scale transform', async () => {
+    const { wrapper, timeline } = await firstRender('transform: scale(0.5); transform-origin: 0 0; inline-size: 600px; font-size: 16px');
+    try {
+      // The seed reads the same untransformed content-box width the resize observer reports.
+      const seam = timeline as unknown as { layoutContentInlineSize(): number };
+      expect(seam.layoutContentInlineSize()).to.be.closeTo(600, 0.5);
+    } finally {
+      wrapper.remove();
+    }
+  });
+
+  it('seeds from the content box, excluding host padding and borders', async () => {
+    const { wrapper, timeline } = await firstRender(
+      'inline-size: 560px; font-size: 16px',
+      'padding-inline: 50px; border-inline: 10px solid'
+    );
+    try {
+      expect(timeline.effectiveOrientation).to.equal('vertical');
+    } finally {
+      wrapper.remove();
+    }
+  });
+});

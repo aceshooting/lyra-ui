@@ -78,6 +78,40 @@ export const RetintedRunStates: Story = {
   `,
 };
 
+export const HostDefinedStates: Story = {
+  name: 'Host-defined run states',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A decoration can refine its built-in `status` with a `statusVariant` key and a localized `statusLabel`. Each variant counts as its own chip, names the node chip and announcements, and paints from `--lr-flow-status-<variant>-color`, falling back to the built-in status color while unset.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-flow-canvas
+      style="
+        width:100%;
+        height:20rem;
+        --lr-flow-status-skipped-color: var(--lr-color-neutral-fill-loud);
+        --lr-flow-status-waiting-color: var(--lr-color-warning);
+      "
+      .nodes=${nodes}
+      .edges=${edges}
+    >
+      <lr-flow-run-status
+        slot="top-end"
+        .decorations=${{
+          fetch: { status: 'success', statusVariant: 'skipped', statusLabel: 'Skipped' },
+          summarize: { status: 'running' },
+          notify: { status: 'pending', statusVariant: 'waiting', statusLabel: 'Waiting for approval' },
+        } as FlowRunDecorations}
+      ></lr-flow-run-status>
+      <lr-flow-minimap slot="bottom-end"></lr-flow-minimap>
+    </lr-flow-canvas>
+  `,
+};
+
 export const NarrowAllocation: Story = {
   name: 'Narrow allocation (320px)',
   parameters: { docs: { description: { story: 'The strip wraps onto one extra row at a 320px allocation.' } } },

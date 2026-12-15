@@ -170,7 +170,7 @@ export function decodeChoroplethGeometry(
       const label = properties ? text(read(properties, labelField)) : undefined;
       const value = properties ? read(properties, field) : undefined;
       if (id !== undefined) ids.add(id);
-      pending.push({ id, label, value: typeof value === 'number' && Number.isFinite(value) ? value : null, polygons });
+      pending.push({ id, label, value: typeof value === 'number' && Number.isFinite(value) ? value + 0 : null, polygons });
     }
     function visit(value: unknown, topology: boolean, depth: number): void {
       within(depth, MAX_DEPTH);

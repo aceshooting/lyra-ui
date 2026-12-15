@@ -7,6 +7,7 @@ import { LyraChart, type LyraChartConfiguration, type LyraChartDatasetConfigurat
 import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
 import { styles as scatterStyles } from './scatter-chart.styles.js';
+import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
@@ -111,6 +112,8 @@ export class LyraScatterChart extends LyraChart {
 
   // Explicit, mirroring `LyraChart.styles`, plus the color bar and ring tokens.
   static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, chartStyles, srOnly, bidiStyles, scatterStyles];
+
+  protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze([
     ...LyraChart.ownedCollectionProperties,

@@ -73,7 +73,7 @@ it('refreshes guarded node labels when the same locale catalog is replaced', asy
 
 it('keeps a physically visible RTL card after its selection reservation is removed', async () => {
   const canvas = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas dir="rtl" style="width:400px;height:300px"
-    .nodes=${[{ id: 'first', position: { x: -1000, y: 0 } }, { id: 'visible', position: { x: -250, y: 0 } }]}
+    .nodes=${[{ id: 'first', position: { x: -1000, y: 0 } }, { id: 'visible', position: { x: 100, y: 0 } }]}
     .selectedNodeIds=${['visible']}></lr-flow-canvas>`);
   for (let i = 0; i < 5; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   canvas.setViewport({ x: 0, y: 0, zoom: 1 }); await canvas.updateComplete;

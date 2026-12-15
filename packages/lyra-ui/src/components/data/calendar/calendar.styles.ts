@@ -186,19 +186,19 @@ export const styles = css`
   :host(:dir(rtl)) [part='nav-glyph'] { transform: scaleX(-1); }
 
   @media (forced-colors: active) {
-    [part~='day'][data-selected='true'] {
+    [part~='day'][data-selected='true']:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(var(--lr-border-width-medium) * -1);
     }
     [part~='day'][data-today='true'] {
       border-style: double;
     }
-    [part~='day']:hover,
-    button[part~='nav']:hover,
-    [part='month-select']:hover,
-    [part='week-number']:hover,
-    [part='event']:hover,
-    [part='agenda-event']:hover {
+    [part~='day']:hover:not(:focus-visible),
+    button[part~='nav']:hover:not(:focus-visible),
+    [part='month-select']:hover:not(:focus-visible),
+    [part='week-number']:hover:not(:focus-visible),
+    [part='event']:hover:not(:focus-visible),
+    [part='agenda-event']:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(var(--lr-border-width-thin) * -1);
     }

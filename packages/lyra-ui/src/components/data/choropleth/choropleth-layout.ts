@@ -245,7 +245,7 @@ export function fitChoroplethGeometry(
     const path = parts.flatMap(p => p.rings.map(ring =>
       ring.map(([x, y], i) => `${i ? 'L' : 'M'}${px(x)},${py(y)}`).join('') + 'Z'
     )).join('');
-    const value = region.value !== null && Number.isFinite(region.value) ? region.value : null;
+    const value = region.value !== null && Number.isFinite(region.value) ? region.value + 0 : null;
     if (value !== null) values.push(value);
     regions.push({
       id: region.id,

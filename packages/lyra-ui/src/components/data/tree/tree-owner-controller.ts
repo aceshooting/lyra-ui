@@ -2,7 +2,7 @@ import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js
 import { tag } from '../../../internal/prefix.js';
 import type { TreeDataExpansion } from './tree-data-expansion.js';
 import { finiteInteger } from '../../../internal/numbers.js';
-import type { LyraTreeNodeData, TreeIdentityContext, TreeSelection } from './tree-types.js';
+import type { LyraTreeNodeData, TreeSelection } from './tree-types.js';
 
 /**
  * Owner-only state pushed from `<lr-tree>` through its item hierarchy. Keeping it in a WeakMap
@@ -23,7 +23,6 @@ export interface TreeItemOwnerContext {
   readonly dataExpansion?: TreeDataExpansion;
   /** Whether the row is exposed by its ancestors. Lazy seeds wait for the real owner context. */
   readonly expansionVisible?: boolean;
-  readonly identity?: TreeIdentityContext;
   readonly expandIcon: Element | null;
   readonly collapseIcon: Element | null;
   readonly indeterminate: boolean;
@@ -77,18 +76,6 @@ function sameAncestry(
   return left.length === right.length && left.every((item, index) => item === right[index]);
 }
 
-function sameIdentity(
-  left: TreeIdentityContext | undefined,
-  right: TreeIdentityContext | undefined,
-): boolean {
-  return (
-    left?.path === right?.path &&
-    left?.ownerPaths === right?.ownerPaths &&
-    left?.collisionIds === right?.collisionIds &&
-    left?.declaredChildrenAtPath === right?.declaredChildrenAtPath
-  );
-}
-
 /**
  * Installs a complete owner snapshot. Numeric ARIA inputs are normalized at this private boundary,
  * and the item is only invalidated when a value it consumes actually changes.
@@ -124,7 +111,6 @@ export function configureTreeItemOwner(
     previous.ownsSelection === normalized.ownsSelection &&
     previous.dataExpansion === normalized.dataExpansion &&
     previous.expansionVisible === normalized.expansionVisible &&
-    sameIdentity(previous.identity, normalized.identity) &&
     previous.expandIcon === normalized.expandIcon &&
     previous.collapseIcon === normalized.collapseIcon &&
     previous.indeterminate === normalized.indeterminate &&

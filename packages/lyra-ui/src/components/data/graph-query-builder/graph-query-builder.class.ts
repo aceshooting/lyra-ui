@@ -1,18 +1,19 @@
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { projectFrozenRows, projectStringList, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { BUILDER_CHILD_EVENTS, containShadowChildEvent } from '../../../internal/child-event-containment.js';
+import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { property, state } from 'lit/decorators.js';
@@ -45,11 +46,6 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_neighborDirectionBoth, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_noData, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-/** Events the owned pickers raise beyond the shared list; none is part of this component's contract. */
-const OWNED_CONTROL_EVENTS = Object.freeze([
-  'lr-change-request', 'lr-create', 'lr-retry-request', 'lr-source-error', 'lr-chip-change', 'lr-overflow-toggle',
-]);
 
 installFormControlLabelSupport();
 
@@ -150,17 +146,23 @@ function boundedString(value: unknown): string {
   return boundedRecordString(value, MAX_TEXT);
 }
 
+/** Reads at most `MAX_TYPES` own data entries without running accessors, proxy `get` traps or a
+ *  species constructor; whitespace-only entries would render blank chips, so they are dropped. */
 function stringArray(value: unknown): readonly string[] {
-  if (!isRuntimeArray(value)) return EMPTY_STRINGS;
-  return Object.freeze([
-    ...new Set(
-      value
-        .slice(0, MAX_TYPES)
-        .filter((entry): entry is string => typeof entry === 'string')
-        .map((entry) => boundedString(entry))
-        .filter(Boolean)
-    ),
-  ]);
+  const entries = projectStringList(value, MAX_TYPES);
+  if (!entries) return EMPTY_STRINGS;
+  const result = new Set<string>();
+  for (const entry of entries) {
+    const bounded = boundedString(entry);
+    if (bounded.trim()) result.add(bounded);
+  }
+  return Object.freeze([...result]);
+}
+
+/** One descriptor read per hop field, so a reflective record cannot answer two different values. */
+function hopCount(record: object, key: 'minHops' | 'maxHops'): number {
+  const raw = readOwnDataValue(record, key);
+  return finiteInteger(typeof raw === 'number' ? raw : EMPTY_VALUE[key], EMPTY_VALUE[key], 1, 20);
 }
 
 function normalizeGraphQuery(value: unknown): GraphQuery {
@@ -173,20 +175,8 @@ function normalizeGraphQuery(value: unknown): GraphQuery {
     relationshipTypes: stringArray(readOwnDataValue(record, 'relationshipTypes')),
     nodeTypes: stringArray(readOwnDataValue(record, 'nodeTypes')),
     direction: direction === 'out' || direction === 'in' || direction === 'both' ? direction : 'both',
-    minHops: finiteInteger(
-      typeof readOwnDataValue(record, 'minHops') === 'number' ? (readOwnDataValue(record, 'minHops') as number)
-        : EMPTY_VALUE.minHops,
-      EMPTY_VALUE.minHops,
-      1,
-      20
-    ),
-    maxHops: finiteInteger(
-      typeof readOwnDataValue(record, 'maxHops') === 'number' ? (readOwnDataValue(record, 'maxHops') as number)
-        : EMPTY_VALUE.maxHops,
-      EMPTY_VALUE.maxHops,
-      1,
-      20
-    ),
+    minHops: hopCount(record, 'minHops'),
+    maxHops: hopCount(record, 'maxHops'),
   });
 }
 
@@ -203,22 +193,24 @@ function sameMessages(a: Readonly<Record<string, string>>, b: Readonly<Record<st
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
 }
 
+/** Descriptor-only, bounded projection: the first `MAX_SAVED_QUERIES` entries, first id wins. */
 function normalizeSavedQueries(value: unknown): readonly GraphQuerySavedItem[] {
-  if (!isRuntimeArray(value)) return EMPTY_SAVED;
-  const ids = new Set<string>();
-  const result: GraphQuerySavedItem[] = [];
-  for (const candidate of value.slice(0, MAX_SAVED_QUERIES)) {
-    if (!isSafeNonArrayObject(candidate)) continue;
-    const id = boundedString(readOwnDataValue(candidate, 'id'));
-    if (id.trim().length === 0 || ids.has(id)) continue;
-    ids.add(id);
-    result.push(Object.freeze({
-      id,
-      name: boundedString(readOwnDataValue(candidate, 'name')),
-      query: normalizeGraphQuery(readOwnDataValue(candidate, 'query')),
-    }));
-  }
-  return Object.freeze(result);
+  return projectFrozenRows<GraphQuerySavedItem>(
+    value,
+    (candidate) => {
+      if (!isSafeNonArrayObject(candidate)) return undefined;
+      const id = boundedString(readOwnDataValue(candidate, 'id'));
+      if (id.trim().length === 0) return undefined;
+      return Object.freeze({
+        id,
+        name: boundedString(readOwnDataValue(candidate, 'name')),
+        query: normalizeGraphQuery(readOwnDataValue(candidate, 'query')),
+      });
+    },
+    MAX_SAVED_QUERIES,
+    EMPTY_SAVED,
+    (item) => item.id
+  );
 }
 
 export interface LyraGraphQueryBuilderEventMap {
@@ -283,8 +275,11 @@ export interface LyraGraphQueryBuilderEventMap {
  * follows that same established convention: `value` round-trips through `JSON.stringify()` as the
  * submitted form value, and a consumer that never places this inside a `<form>` loses nothing.
  * The normalized initial `value` is captured as the reset default; `form.reset()` restores that
- * model, clears interaction/touched state and the save-name draft, and preserves a caller-set
- * custom validity message like a native control.
+ * model, clears interaction/touched state and the save-name draft, resets every nested field's own
+ * interaction and user-invalid state, and preserves a caller-set custom validity message like a
+ * native control. While disabled (including a disabling `<fieldset>` that has not yet reached
+ * `formDisabledCallback()`), `errors` is empty, field blurs are not interaction, and edits,
+ * including the save-name draft, are ignored.
  * The start-entity input carries native `required`, matching the aggregate builder's
  * `valueMissing` rule. Host `focus()`/`click()` reach the first rendered field, and `blur()`
  * releases whichever nested field owns deep focus.
@@ -296,9 +291,11 @@ export interface LyraGraphQueryBuilderEventMap {
  * `lr-query-*` accepted notification. Vetoing a request suppresses its accepted notification; for
  * save it also preserves the draft name, and for load it preserves the current `value`.
  *
- * **Accessible name:** a host-level `aria-label` wins. Otherwise the region (`role="group"`) is
- * labelled by the same visible label element that renders the `label` slot/property/localized
- * default, so visible and announced names cannot diverge. The same region carries explicit
+ * **Accessible name:** a host-level `aria-label` wins. Otherwise an authored `label` slot or
+ * property names the region (`role="group"`) through the same visible label element that renders
+ * it, so visible and announced names cannot diverge. Without an authored label, the region carries
+ * the localized default as its `aria-label`, so an associated external `<label for>` names it
+ * instead of being shadowed by that fallback. The same region carries explicit
  * `aria-invalid="true"|"false"` from the complete builder's effective intrinsic/custom validity.
  *
  * @customElement lr-graph-query-builder
@@ -548,6 +545,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       if (Object.keys(this._errors).length) this.touchedFields = new Set([...this.touchedFields, ...Object.keys(this._errors)]);
     },
     emit: snapshot => this.emit('lr-validity-change', snapshot),
+    barred: () => this.barredFromValidation,
   });
   private pendingRemovalFocus?:
     | {
@@ -594,7 +592,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   /** The complete controlled query model, detached and deeply frozen with at most 500 relationship
-   *  and node type entries. Reassign a new model after changes. Its normalized value at the first
+   *  and node type entries, read from own data properties only; whitespace-only type entries are
+   *  dropped. Reassign a new model after changes. Its normalized value at the first
    *  update is the form reset default; later property writes and user edits change only the live
    *  value. */
   get value(): GraphQuery {
@@ -766,11 +765,27 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     // explicitly: a repeat reset reassigns the same default source, which the value setter treats
     // as no change and would otherwise leave the previous interaction states in place.
     this.hasInteracted = false;
+    this.resetNestedControls();
     this.captureDefaultValue();
     this.value = this.defaultValue;
     this.syncFormState();
     this.touchedFields = new Set();
     this.saveName = '';
+    // The nested fields now hold their own defaults; the `live()` bindings write the builder's
+    // restored model back into them on this render.
+    this.requestUpdate();
+  }
+
+  /** Shadow fields have no form owner, so a form reset never reaches them: cascade it, clearing
+   *  their own interaction and user-invalid state. */
+  private resetNestedControls(): void {
+    if (!this.renderRoot) return;
+    const controls = this.renderRoot.querySelectorAll<HTMLElement & { formResetCallback?: () => void }>(
+      `${tag('input')}, ${tag('select')}`,
+    );
+    for (const control of controls) {
+      if (typeof control.formResetCallback === 'function') control.formResetCallback();
+    }
   }
 
   private captureDefaultValue(): void {
@@ -835,7 +850,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   private setValue(next: GraphQuery, committed = true): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     // Set before the `value` assignment, whose setter republishes the custom states.
     this.hasInteracted = true;
     this.value = next;
@@ -846,7 +861,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   private onValueCommit = (event: Event): void => {
     event.stopPropagation();
-    if (!this.effectiveDisabled) emitValueEvents(this, 'change', Object.freeze({ value: this._value }), detail => this.emit('lr-change', detail));
+    if (!isLiveDisabled(this)) emitValueEvents(this, 'change', Object.freeze({ value: this._value }), detail => this.emit('lr-change', detail));
   };
 
   private addRelationshipType(type: string): void {
@@ -857,7 +872,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     });
   }
   private removeRelationshipType(type: string): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     this.captureChipRemovalFocus('relationship', type, this._value.relationshipTypes);
     this.setValue({
       ...this._value,
@@ -872,7 +887,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     });
   }
   private removeNodeType(type: string): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     this.captureChipRemovalFocus('node-type', type, this._value.nodeTypes);
     this.setValue({
       ...this._value,
@@ -897,6 +912,9 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   private markTouched(part: string): void {
+    // A disabling `<fieldset>` blurs the focused field before `formDisabledCallback()` can run;
+    // that blur is not user interaction and must not reveal errors once the builder is re-enabled.
+    if (isLiveDisabled(this)) return;
     // Leaving a field is interaction even if the user changed nothing, so this runs before the
     // early return below — and republishes explicitly, since nothing here touches validity.
     this.hasInteracted = true;
@@ -906,28 +924,28 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   private runQuery(): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (!this.reportValidity()) return;
     const detail = Object.freeze({ query: this._value });
     const request = this.emit('lr-query-run-request', detail, { cancelable: true });
-    if (request.defaultPrevented || this.effectiveDisabled || !this.isConnected) return;
+    if (request.defaultPrevented || isLiveDisabled(this) || !this.isConnected) return;
     this.emit('lr-query-run', detail);
   }
 
   private saveQuery(): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     const draft = this.saveName;
     const name = draft.trim();
     if (!name) return;
     const detail = Object.freeze({ name, query: this._value });
     const request = this.emit('lr-query-save-request', detail, { cancelable: true });
-    if (request.defaultPrevented || this.effectiveDisabled || !this.isConnected) return;
+    if (request.defaultPrevented || isLiveDisabled(this) || !this.isConnected) return;
     if (this.saveName === draft) this.saveName = '';
     this.emit('lr-query-save', detail);
   }
 
   private loadQuery(item: GraphQuerySavedItem): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     // `savedQueries` already holds each query as a normalized, frozen snapshot, so the request and
     // its accepted notification share one frozen payload.
     const detail: GraphQueryLoadDetail = Object.freeze({ queryId: item.id, query: item.query });
@@ -936,7 +954,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       emitRequest: (requestDetail, init: { cancelable: true }) => this.emit('lr-query-load-request', requestDetail, init),
       guard: this.valueGuard,
       commit: () => {
-        if (this.effectiveDisabled || !this.isConnected || !this.savedQueries.includes(item)) return;
+        if (isLiveDisabled(this) || !this.isConnected || !this.savedQueries.includes(item)) return;
         this.setValue({ ...EMPTY_VALUE, ...item.query });
         this.emit('lr-query-load', detail);
       },
@@ -944,10 +962,10 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
   }
 
   private deleteQuery(item: GraphQuerySavedItem): void {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     const detail = (): GraphQueryDeleteDetail => Object.freeze({ queryId: item.id });
     const request = this.emit('lr-query-delete-request', detail(), { cancelable: true });
-    if (request.defaultPrevented || this.effectiveDisabled || !this.isConnected) return;
+    if (request.defaultPrevented || isLiveDisabled(this) || !this.isConnected) return;
     this.emit('lr-query-delete', detail());
   }
 
@@ -1026,7 +1044,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    for (const type of [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]) root.addEventListener(type, containShadowChildEvent);
+    containShadowChildEvents(root, [...BUILDER_CHILD_EVENTS, ...OWNED_CONTROL_EVENTS]);
     return root;
   }
 
@@ -1076,7 +1094,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           part=${pickerPart}
           label=${pickerLabel}
           placeholder=${this.localize('select')}
-          .value=${''}
+          .value=${live('')}
           ?disabled=${disabled}
           @change=${(e: Event) => {
             e.stopPropagation();
@@ -1119,7 +1137,14 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     const hasHopError = !barred && this.touchedFields.has('max-hops') && Boolean(this._errors['max-hops']);
     const rawHostLabel = this.getAttribute('aria-label');
     const hostLabel = rawHostLabel === '' ? '' : normalizeLabel(rawHostLabel) ?? null;
-    const supporting = { idPrefix: this.supportingId, presence: this.slotPresence, hint: this.hint, errorText: this.errorText };
+    const authoredLabel = normalizeLabel(this.label);
+    // An authored label (property or slot) names the region through the visible label element. The
+    // localized default is a plain `aria-label` instead, so an external `<label for>` (which the
+    // shared label bridge applies as `aria-label`) is not shadowed by an `aria-labelledby` fallback.
+    const labelledByVisible = hostLabel === null && (authoredLabel !== undefined || this.slotPresence.has('label'));
+    const fallbackLabel = this.localize('graphQueryBuilderLabel');
+    // No `help-text` compatibility slot is rendered, so content assigned to it must not reveal an empty hint.
+    const supporting = { idPrefix: this.supportingId, presence: this.slotPresence, hint: this.hint, errorText: this.errorText, helpTextSlot: false };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
     const hopNumber = getNumberFormat(this.effectiveLocale);
     const savedHeadingLevel = resolveHeadingLevel(this.headingLevel);
@@ -1128,14 +1153,14 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       <div
         part="base"
         role="group"
-        aria-label=${hostLabel ?? nothing}
-        aria-labelledby=${hostLabel === null ? this.labelId : nothing}
+        aria-label=${hostLabel ?? (labelledByVisible ? nothing : fallbackLabel)}
+        aria-labelledby=${labelledByVisible ? this.labelId : nothing}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${barred || this.internals.validity.valid ? 'false' : 'true'}
       >
         <div part="form-control-label label" id=${this.labelId}>
           <slot name="label"
-            >${normalizeLabel(this.label) ?? this.localize('graphQueryBuilderLabel')}</slot
+            >${authoredLabel ?? fallbackLabel}</slot
           >
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError })}
@@ -1144,7 +1169,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .strings=${this.strings}
             part="start-input"
             label=${this.localize('graphQueryStartLabel')}
-            .value=${value.startId}
+            .value=${live(value.startId)}
             .required=${true}
             error-text=${hasStartError ? this._errors['start-input'] : ''}
             ?disabled=${disabled}
@@ -1159,7 +1184,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .strings=${this.strings}
             part="end-input"
             label=${this.localize('graphQueryEndLabel')}
-            .value=${value.endId}
+            .value=${live(value.endId)}
             ?disabled=${disabled}
             @lr-change=${this.onValueCommit}
             @lr-input=${(e: CustomEvent<{ value: string }>) => {
@@ -1171,7 +1196,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .strings=${this.strings}
             part="min-hops"
             label=${this.localize('graphQueryMinHopsLabel')}
-            .value=${String(value.minHops)}
+            .value=${live(String(value.minHops))}
             ?disabled=${disabled}
             @change=${(e: Event) => {
               e.stopPropagation();
@@ -1189,7 +1214,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
             .strings=${this.strings}
             part="max-hops"
             label=${this.localize('graphQueryMaxHopsLabel')}
-            .value=${String(value.maxHops)}
+            .value=${live(String(value.maxHops))}
             error-text=${hasHopError ? this._errors['max-hops'] : ''}
             ?disabled=${disabled}
             @change=${(e: Event) => {
@@ -1227,7 +1252,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
           .strings=${this.strings}
           part="direction"
           label=${this.localize('graphQueryDirectionLabel')}
-          .value=${value.direction}
+          .value=${live(value.direction)}
           ?disabled=${disabled}
           @change=${(e: Event) => {
             e.stopPropagation();
@@ -1260,11 +1285,12 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
               .strings=${this.strings}
               part="save-name-input"
               label=${this.localize('graphQuerySaveNameLabel')}
-              .value=${this.saveName}
+              .value=${live(this.saveName)}
               ?disabled=${disabled}
               @lr-input=${(e: CustomEvent<{ value: string }>) => {
                 e.stopPropagation();
-                this.saveName = e.detail.value;
+                if (isLiveDisabled(this)) return;
+                this.saveName = boundedString(e.detail.value);
               }}
             ></lr-input>
             <button

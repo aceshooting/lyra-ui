@@ -1492,14 +1492,15 @@ describe('lr-graph-query-builder', () => {
     });
   }
 
-  it('names the role="group" region from its visible localized label when unset', async () => {
+  it('names the role="group" region with the same localized default its visible label shows when unset', async () => {
     const el = (await fixture(html`<lr-graph-query-builder></lr-graph-query-builder>`)) as LyraGraphQueryBuilder;
     await el.updateComplete;
     const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
     const label = el.shadowRoot!.querySelector('[part~="label"]') as HTMLElement;
     expect(base.getAttribute('role')).to.equal('group');
-    expect(base.hasAttribute('aria-label')).to.equal(false);
-    expect(base.getAttribute('aria-labelledby')).to.equal(label.id);
+    // A plain aria-label, not aria-labelledby, so an external <label for> can still name the region.
+    expect(base.getAttribute('aria-label')).to.equal('Graph query builder');
+    expect(base.hasAttribute('aria-labelledby')).to.equal(false);
     expect(label.textContent!.trim()).to.equal('Graph query builder');
   });
 

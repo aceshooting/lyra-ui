@@ -194,11 +194,12 @@ export class LyraFunnel extends LyraElement {
     const percent = Math.abs(ratio) * 100;
     // A non-zero share that would round to 0 keeps its first significant digit.
     const digits = percent > 0 && percent < 0.5 * 10 ** -precision ? significantFractionDigits(percent, 1) : precision;
+    const normalized = ratio === 0 || (ratio < 0 && percent < 0.5 * 10 ** -digits) ? 0 : ratio;
     return getNumberFormat(this.effectiveLocale, {
       style: 'percent',
       minimumFractionDigits: precision,
       maximumFractionDigits: digits,
-    }).format(ratio);
+    }).format(normalized);
   }
 
   private stagesMemo?: { stages: unknown; comparison: unknown; result: ResolvedStage[] };
@@ -289,23 +290,20 @@ export class LyraFunnel extends LyraElement {
               >${this.renderComparisonText(comparisonName, comparisonShare)}</span
             >`}
       </span>
-      <span part="track">
-        ${comparisonShare === null
-          ? nothing
-          : html`<span
-              part="comparison-bar"
-              style=${styleMap({ inlineSize: this.barLength(comparisonShare) })}
-            ></span>`}
-        <span
-          part=${barPart}
-          style=${styleMap({
-            inlineSize: this.barLength(share),
-            // A private custom property rather than an inline background, so the forced-colors
-            // rule can still replace the author color with a system color.
-            ...(barColor === undefined ? {} : { '--_lr-funnel-stage-color': barColor }),
-          })}
-        ></span>
-      </span>
+      <span part="track">${comparisonShare === null
+        ? nothing
+        : html`<span
+            part="comparison-bar"
+            style=${styleMap({ inlineSize: this.barLength(comparisonShare) })}
+          ></span>`}<span
+        part=${barPart}
+        style=${styleMap({
+          inlineSize: this.barLength(share),
+          // A private custom property rather than an inline background, so the forced-colors
+          // rule can still replace the author color with a system color.
+          ...(barColor === undefined ? {} : { '--_lr-funnel-stage-color': barColor }),
+        })}
+      ></span></span>
     </li>`;
   }
 
@@ -323,21 +321,18 @@ export class LyraFunnel extends LyraElement {
     const comparisonName = renderedStages.some((entry) => entry.comparisonShare !== null)
       ? normalizeLabel(this.comparisonLabel) ?? this.localize('comparePanel')
       : '';
-    return html`<div part="base">
-      <ol part="stages" aria-label=${name}>
-        ${renderedStages.map((entry) => this.renderStage(entry, comparisonName))}
-      </ol>
-      ${truncated
-        ? html`<p part="limit" role="note">${this.localize('funnelStagesLimit', undefined, {
-            count: this.formatLocaleNumber(MAX_RENDERED_STAGES),
-          })}</p>`
-        : admission
-        ? html`<p part="limit" role="note">${this.localize('funnelStagesInputLimit', undefined, {
-            count: this.formatLocaleNumber(admission.retained),
-            total: this.formatLocaleNumber(admission.source),
-          })}</p>`
-        : nothing}
-    </div>`;
+    return html`<div part="base"><ol part="stages" aria-label=${name}>${renderedStages.map((entry) =>
+      this.renderStage(entry, comparisonName),
+    )}</ol>${truncated
+      ? html`<p part="limit" role="note">${this.localize('funnelStagesLimit', undefined, {
+          count: this.formatLocaleNumber(MAX_RENDERED_STAGES),
+        })}</p>`
+      : admission
+      ? html`<p part="limit" role="note">${this.localize('funnelStagesInputLimit', undefined, {
+          count: this.formatLocaleNumber(admission.retained),
+          total: this.formatLocaleNumber(admission.source),
+        })}</p>`
+      : nothing}</div>`;
   }
 }
 

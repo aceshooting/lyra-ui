@@ -35,6 +35,18 @@ import type {
 /** Marks editor or pasted text that its column's editor type cannot convert. */
 const INVALID_CELL_VALUE: unique symbol = Symbol('invalid cell value');
 
+const CANONICAL_EXPONENT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/;
+const COMMA_EXPONENT = /^[+-]?(?:\d+(?:,\d*)?|,\d+)[eE][+-]?\d+$/;
+
+function parseExponentNumber(text: string, decimal: LyraCsvDecimal | undefined): number | undefined {
+  let normalized: string | undefined;
+  if (CANONICAL_EXPONENT.test(text)) normalized = text;
+  else if (decimal === ',' && COMMA_EXPONENT.test(text)) normalized = text.replace(',', '.');
+  if (normalized === undefined) return undefined;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? (value === 0 ? 0 : value) : undefined;
+}
+
 /** Distance from the body edge, in CSS pixels, inside which a cell drag scrolls the body. */
 const DRAG_SCROLL_EDGE = 24;
 /** Largest scroll step, in CSS pixels per frame, of a cell drag held past the body edge. */
@@ -300,7 +312,7 @@ export class DataGridEditingController<Row> {
   }
 
   /** Converts editor or pasted text to a cell value, or `INVALID_CELL_VALUE`. */
-  private textToValue(column: DataGridColumn<Row>, text: string, row: Row, previous: unknown, locale: string, clipboardDecimal?: LyraCsvDecimal): unknown {
+  private textToValue(column: DataGridColumn<Row>, text: string, row: Row, previous: unknown, locale: string, localeDecimal?: LyraCsvDecimal): unknown {
     if (typeof column.parseValue === 'function') {
       try {
         return column.parseValue(text, row);
@@ -313,13 +325,20 @@ export class DataGridEditingController<Row> {
       case 'number': {
         const parsed = parseLocaleNumber(trimmed, locale);
         if (parsed === '') return null;
-        if (parsed === null && clipboardDecimal) {
-          // A copied number may use an ASCII decimal or exponent outside the native editor grammar.
-          const value = Number(trimmed.replace(clipboardDecimal, '.'));
-          if (Number.isFinite(value) && this.kit.formatCsvNumber(value, clipboardDecimal) === trimmed) return value;
+        if (parsed === null) {
+          const exponent = parseExponentNumber(trimmed, localeDecimal);
+          if (exponent !== undefined) return exponent;
+          if (localeDecimal) {
+            // A copied or typed number may use an ASCII decimal outside the locale's numbering system.
+            const value = Number(trimmed.replace(localeDecimal, '.'));
+            if (Number.isFinite(value) && this.kit.formatCsvNumber(value, localeDecimal) === trimmed) {
+              return value === 0 ? 0 : value;
+            }
+          }
+          return INVALID_CELL_VALUE;
         }
-        const number = parsed === null ? Number.NaN : Number(parsed);
-        return Number.isFinite(number) ? number : INVALID_CELL_VALUE;
+        const number = Number(parsed);
+        return Number.isFinite(number) ? (number === 0 ? 0 : number) : INVALID_CELL_VALUE;
       }
       case 'date': {
         if (trimmed === '') return null;
@@ -337,15 +356,16 @@ export class DataGridEditingController<Row> {
         return INVALID_CELL_VALUE;
       }
       case 'select': {
-        // An empty value is "no choice", never an unknown option.
-        if (trimmed === '') return null;
         const { byText } = this.editorChoices(column);
+        if (trimmed === '') return byText.has('') ? byText.get('')!.value : null;
         const match = byText.get(trimmed);
         if (match) return match.value;
-        if (clipboardDecimal === ',') {
+        if (localeDecimal === ',') {
           const numeric = byText.get(trimmed.replace(',', '.'))?.value;
-          if (typeof numeric === 'number' && this.kit.formatCsvNumber(numeric, clipboardDecimal) === trimmed) return numeric;
+          if (typeof numeric === 'number' && this.kit.formatCsvNumber(numeric, localeDecimal) === trimmed) return numeric;
         }
+        // The cell's own unlisted value, left as it was, stays unchanged rather than invalid.
+        if (previous !== null && previous !== undefined && trimmed === this.kit.safeText(previous).trim()) return previous;
         return INVALID_CELL_VALUE;
       }
       default:
@@ -424,9 +444,15 @@ export class DataGridEditingController<Row> {
         reverse: proposal.history ? proposal.history.reverse : previousValue });
     }
     if (changes.length === 0 || isCutCurrent?.() === false) return { outcome: 'empty', count: 0 };
-    const { editable, rowKey } = this.host;
-    const isCurrent = () => this.host.isConnected && this.host.data === data && this.host.editable === editable &&
-      this.host.rowKey === rowKey && isCutCurrent?.() !== false;
+    const { editable, rowKey, columns, ownerDocument } = this.host;
+    const isCurrent = () =>
+      this.host.isConnected &&
+      this.host.data === data &&
+      this.host.columns === columns &&
+      this.host.editable === editable &&
+      this.host.rowKey === rowKey &&
+      this.host.ownerDocument === ownerDocument &&
+      isCutCurrent?.() !== false;
     const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
       Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
     let committed: readonly DataGridCommittedCellChange<Row>[] = [];
@@ -511,7 +537,7 @@ export class DataGridEditingController<Row> {
     const proposals: Proposal[] = [];
     const rejected: DataGridRejectedCellValue[] = [];
     const locale = this.access.locale();
-    const decimal = source === 'paste' ? this.kit.localeDecimalMark(locale) : undefined;
+    const decimal = source === 'paste' || source === 'editor' ? this.kit.localeDecimalMark(locale) : undefined;
     for (const { item, id, column, text, value: given } of targets) {
       if (isCurrent?.() === false) return { count: 0, rejected: [] };
       if (!this.cellEditable(item.row, item.key, column)) continue;
@@ -542,6 +568,8 @@ export class DataGridEditingController<Row> {
   } | null = null;
   /** Whether the editor held focus at the last update, so its removal can hand focus back. */
   private editorHadFocus = false;
+  /** A started editor is waiting for its first focus. */
+  private editorFocusPending = false;
 
   private setEditing(next: DataGridEditingController<Row>['editing']): void {
     // Ending an edit while the editor holds focus hands focus back to the cell after the update.
@@ -560,33 +588,40 @@ export class DataGridEditingController<Row> {
   }
 
   startEditing(rowKey: DataGridKey, columnId: string, seed?: string): boolean {
-    if (!this.kit.isKey(rowKey)) return false;
+    if (!this.host.isConnected || !this.host.editable || !this.kit.isKey(rowKey)) return false;
+    if (this.editing) this.stopEditing();
+    if (!this.host.isConnected || !this.host.editable || this.editing !== null) return false;
     const position = this.access.displayRowPosition(rowKey);
     const item = this.access.displayItems()[position];
     const columnPosition = this.columnPosition(columnId);
     const column = this.access.visibleColumns()[columnPosition]?.column;
     if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) return false;
     if (this.editorType(column) === 'checkbox') return false;
-    if (this.editing) this.stopEditing();
     this.endDrag(false);
-    this.setEditing({
+    const session = {
       rowKey: item.key,
       columnId,
       draft: seed ?? this.valueToText(column, this.kit.columnValue(column, item.row)),
       error: '',
-    });
+    };
+    this.setEditing(session);
     this.access.setFocusedCell(position, columnPosition);
     const seeded = seed !== undefined;
+    // Until the new editor takes focus, a blur (a previous editor moved or removed by this render)
+    // is not the user leaving it.
+    this.editorFocusPending = true;
     void this.host.updateComplete.then(() => {
+      this.editorFocusPending = false;
+      if (!this.host.isConnected || this.editing !== session) return;
       const editor = this.editorElement();
-      if (!editor || !this.editing) return;
+      if (!editor) return;
       editor.focus();
       if (editor.localName === 'input' && (editor as HTMLInputElement).type === 'text') {
         const input = editor as HTMLInputElement;
         if (seeded) input.setSelectionRange(input.value.length, input.value.length);
         else input.select();
       }
-      this.editorHadFocus = true;
+      this.editorHadFocus = this.editorFocused();
     });
     return true;
   }
@@ -610,13 +645,16 @@ export class DataGridEditingController<Row> {
     if (!item || item.kind !== 'row' || !column) return true;
     const { rejected } = this.commitCellTexts([{ item, id: editing.columnId, column, text: editing.draft }], 'editor');
     if (rejected.length > 0) {
-      this.setEditing({ ...editing, error: rejected[0]!.message });
+      if (this.host.isConnected && this.host.editable && this.editing === null) {
+        this.setEditing({ ...editing, error: rejected[0]!.message });
+      }
       return false;
     }
     return true;
   }
 
   private onEditorInput = (event: Event): void => {
+    event.stopPropagation();
     const control = event.currentTarget as HTMLInputElement | HTMLSelectElement;
     if (this.editing) this.setEditing({ ...this.editing, draft: control.value, error: '' });
   };
@@ -630,21 +668,23 @@ export class DataGridEditingController<Row> {
       this.stopEditing(true);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (this.stopEditing()) this.moveAfterCommit(event.shiftKey ? -1 : 1, 0);
+      const retainsFocus = this.kit.captureFocusContinuity(this.host);
+      if (this.stopEditing()) this.moveAfterCommit(event.shiftKey ? -1 : 1, 0, retainsFocus);
     } else if (event.key === 'Tab') {
       // Tab always commits and stays in the grid: it moves to the next or previous cell, and at the
       // row edge returns to the edited cell, from where the next Tab leaves the grid.
       event.preventDefault();
+      const retainsFocus = this.kit.captureFocusContinuity(this.host);
       const delta = event.shiftKey ? -1 : 1;
       const target = column + delta;
-      if (this.stopEditing()) this.moveAfterCommit(0, target >= 0 && target < this.access.visibleColumns().length ? delta : 0);
+      if (this.stopEditing()) this.moveAfterCommit(0, target >= 0 && target < this.access.visibleColumns().length ? delta : 0, retainsFocus);
     }
   };
 
   private onEditorBlur = (event: FocusEvent): void => {
     const editing = this.editing;
     const control = event.currentTarget as HTMLElement;
-    if (!editing || control.dataset['editorFor'] !== `${typeof editing.rowKey}:${String(editing.rowKey)}:${editing.columnId}`) return;
+    if (this.editorFocusPending || !editing || control.dataset['editorFor'] !== `${typeof editing.rowKey}:${String(editing.rowKey)}:${editing.columnId}`) return;
     // Virtualization unmounting the editor (some engines report that as a blur) keeps the draft, as
     // does switching windows; focus moving elsewhere in the page commits it, and an invalid draft
     // cannot stay open without focus.
@@ -659,17 +699,21 @@ export class DataGridEditingController<Row> {
   };
 
   /** Moves the roving cell once the committed row has settled in its (possibly new) position. */
-  private moveAfterCommit(rowDelta: number, columnDelta: number): void {
+  private moveAfterCommit(
+    rowDelta: number,
+    columnDelta: number,
+    retainsFocus: () => boolean,
+  ): void {
     // This move places focus itself.
     this.editorHadFocus = false;
     void this.host.updateComplete.then(() => {
-      if (!this.host.isConnected) return;
+      if (!this.host.isConnected || this.editing || !retainsFocus()) return;
       this.access.focusCell(this.access.focusedRow() + rowDelta, this.access.focusedColumn() + columnDelta);
     });
   }
 
   private renderEditor(item: DataDisplayRow<Row>, column: DataGridColumn<Row>, id: string): TemplateResult {
-    const { html, nothing, live, safeText } = this.kit;
+    const { html, nothing, live, liveBooleanProperty, safeText } = this.kit;
     const editing = this.editing!;
     const label = this.access.columnLabel(column, id);
     const errorId = `cell-editor-error-${this.access.displayRowPosition(item.key)}`;
@@ -677,8 +721,13 @@ export class DataGridEditingController<Row> {
     const invalid = editing.error ? 'true' : 'false';
     const describedBy = editing.error ? errorId : nothing;
     const type = this.editorType(column);
-    const editor = type === 'select'
-      ? html`<select
+    let editor: TemplateResult;
+    if (type === 'select') {
+      const { options } = this.editorChoices(column);
+      const hasEmptyChoice = options.some((option) => safeText(option.value) === '');
+      const selectedIndex = options.findIndex((option) => safeText(option.value) === editing.draft);
+      const hasUnlisted = editing.draft !== '' && selectedIndex < 0;
+      editor = html`<select
           part="cell-editor"
           aria-label=${label}
           aria-invalid=${invalid}
@@ -689,13 +738,19 @@ export class DataGridEditingController<Row> {
           @keydown=${this.onEditorKeyDown}
           @blur=${this.onEditorBlur}
         >
-          <option value="" ?selected=${editing.draft === ''}>${this.access.emptyChoiceLabel()}</option>
-          ${this.editorChoices(column).options.map((option) => html`<option
+          ${hasUnlisted
+            ? html`<option value=${editing.draft} disabled .selected=${liveBooleanProperty(true)}>${editing.draft}</option>`
+            : nothing}
+          ${hasEmptyChoice
+            ? nothing
+            : html`<option value="" .selected=${liveBooleanProperty(editing.draft === '')}>${this.access.emptyChoiceLabel()}</option>`}
+          ${options.map((option, index) => html`<option
             value=${safeText(option.value)}
-            ?selected=${safeText(option.value) === editing.draft}
+            .selected=${liveBooleanProperty(index === selectedIndex)}
           >${option.label}</option>`)}
-        </select>`
-      : html`<input
+        </select>`;
+    } else {
+      editor = html`<input
           part="cell-editor"
           type=${type === 'date' ? 'date' : 'text'}
           inputmode=${type === 'number' ? 'decimal' : nothing}
@@ -711,6 +766,7 @@ export class DataGridEditingController<Row> {
           @keydown=${this.onEditorKeyDown}
           @blur=${this.onEditorBlur}
         />`;
+    }
     return html`${editor}${editing.error
       ? html`<span part="cell-editor-error" id=${errorId}>${editing.error}</span>`
       : nothing}`;
@@ -776,6 +832,7 @@ export class DataGridEditingController<Row> {
   release(): void {
     this.listenToDocument(undefined);
     this.endDrag(false);
+    this.clearClickSuppression();
   }
 
   private cutModelVersion = 0;
@@ -792,12 +849,45 @@ export class DataGridEditingController<Row> {
     this.editing = null;
     this.editorHadFocus = false;
     this.endDrag(false);
+    this.clearClickSuppression();
   }
 
   // ---- Cell ranges -----------------------------------------------------------------------------
 
+  private rangeRectangleCache?: { readonly inputs: readonly unknown[]; readonly value: Rectangle | undefined };
+
+  /** The explicit cell range resolved into display positions, or `undefined` when absent or unresolvable. */
+  private get resolvedRangeRectangle(): Rectangle | undefined {
+    const range = this.host.cellSelection ? this.host.cellRange : null;
+    if (!range) return undefined;
+    const items = this.access.displayItems();
+    const columns = this.access.visibleColumns();
+    const inputs = [range, items, columns];
+    if (
+      this.rangeRectangleCache &&
+      this.rangeRectangleCache.inputs.every((input, index) => input === inputs[index])
+    ) {
+      return this.rangeRectangleCache.value;
+    }
+    const anchorRow = this.access.displayRowPosition(range.anchor.rowKey);
+    const focusRow = this.access.displayRowPosition(range.focus.rowKey);
+    const anchorCol = this.columnPosition(range.anchor.columnId);
+    const focusCol = this.columnPosition(range.focus.columnId);
+    const value =
+      anchorRow >= 0 && focusRow >= 0 && anchorCol >= 0 && focusCol >= 0
+        ? {
+            top: Math.min(anchorRow, focusRow),
+            bottom: Math.max(anchorRow, focusRow),
+            start: Math.min(anchorCol, focusCol),
+            end: Math.max(anchorCol, focusCol),
+          }
+        : undefined;
+    this.rangeRectangleCache = { inputs, value };
+    return value;
+  }
+
   hasRange(): boolean {
-    return this.host.cellSelection && this.host.cellRange !== null;
+    return this.resolvedRangeRectangle !== undefined;
   }
 
   private activeCellAddress(): DataGridCellAddress | undefined {
@@ -806,35 +896,26 @@ export class DataGridEditingController<Row> {
     return item?.kind === 'row' && id !== undefined ? Object.freeze({ rowKey: item.key, columnId: id }) : undefined;
   }
 
-  private rectangleCache?: { readonly inputs: readonly unknown[]; readonly value: Rectangle | undefined };
-
-  /** The selected rectangle in display positions: the range when it resolves, else the active cell. */
+  /** The selected rectangle in display positions: the resolved range when present, else the active cell. */
   private get cellRectangle(): Rectangle | undefined {
+    const resolved = this.resolvedRangeRectangle;
+    if (resolved) return resolved;
     const items = this.access.displayItems();
-    const columns = this.access.visibleColumns();
-    const inputs = [this.host.cellRange, items, columns, this.access.focusedRow(), this.access.focusedColumn(), this.host.cellSelection];
-    if (this.rectangleCache && this.rectangleCache.inputs.every((input, index) => input === inputs[index]))
-      return this.rectangleCache.value;
-    let value: Rectangle | undefined;
-    const range = this.host.cellSelection ? this.host.cellRange : null;
-    const rows = range && [this.access.displayRowPosition(range.anchor.rowKey), this.access.displayRowPosition(range.focus.rowKey)];
-    const cols = range && [this.columnPosition(range.anchor.columnId), this.columnPosition(range.focus.columnId)];
-    if (rows && cols && [...rows, ...cols].every((position) => position >= 0)) {
-      value = { top: Math.min(...rows), bottom: Math.max(...rows), start: Math.min(...cols), end: Math.max(...cols) };
-    } else {
-      const row = this.access.focusedRow();
-      const column = this.access.focusedColumn();
-      if (row >= 0 && items[row]?.kind === 'row') value = { top: row, bottom: row, start: column, end: column };
+    const row = this.access.focusedRow();
+    const column = this.access.focusedColumn();
+    if (row >= 0 && items[row]?.kind === 'row' && column >= 0 && column < this.access.visibleColumns().length) {
+      return { top: row, bottom: row, start: column, end: column };
     }
-    this.rectangleCache = { inputs, value };
-    return value;
+    return undefined;
   }
 
   private cellInRange(rowPosition: number, columnPosition: number): boolean {
-    const rectangle = this.cellRectangle;
-    return Boolean(this.hasRange() && rectangle &&
+    const rectangle = this.resolvedRangeRectangle;
+    return Boolean(
+      rectangle &&
       rowPosition >= rectangle.top && rowPosition <= rectangle.bottom &&
-      columnPosition >= rectangle.start && columnPosition <= rectangle.end);
+      columnPosition >= rectangle.start && columnPosition <= rectangle.end
+    );
   }
 
   /** Data cells of the selected rectangle, row by row; group and detail rows are skipped. */
@@ -876,8 +957,28 @@ export class DataGridEditingController<Row> {
     return { row, column, address: Object.freeze({ rowKey: item.key, columnId: id }) };
   }
 
+  private addressResolves(address: DataGridCellAddress): boolean {
+    return (
+      this.access.displayRowPosition(address.rowKey) >= 0 &&
+      this.columnPosition(address.columnId) >= 0
+    );
+  }
+
+  /** Next display position holding a data row in `step` direction, skipping group rows. */
+  private nextDataRowPosition(from: number, step: -1 | 1): number {
+    const items = this.access.displayItems();
+    for (let position = from + step; position >= 0 && position < items.length; position += step) {
+      if (items[position]?.kind === 'row') return position;
+    }
+    return from;
+  }
+
   private extendCellRange(rowPosition: number, columnPosition: number): void {
-    const anchor = this.host.cellRange?.anchor ?? this.activeCellAddress();
+    const existingAnchor = this.host.cellRange?.anchor;
+    const anchor =
+      existingAnchor && this.addressResolves(existingAnchor)
+        ? existingAnchor
+        : this.activeCellAddress();
     const target = this.addressAt(rowPosition, columnPosition);
     if (!anchor || !target) return;
     this.access.focusCell(target.row, target.column);
@@ -944,15 +1045,13 @@ export class DataGridEditingController<Row> {
     if (event.altKey || command) return false;
     if (cellSelection && event.shiftKey) {
       const rtl = this.access.direction() === 'rtl' ? -1 : 1;
-      const moves: Record<string, [number, number]> = {
-        ArrowUp: [rowPosition - 1, columnPosition],
-        ArrowDown: [rowPosition + 1, columnPosition],
-        ArrowLeft: [rowPosition, columnPosition - rtl],
-        ArrowRight: [rowPosition, columnPosition + rtl],
-        Home: [rowPosition, 0],
-        End: [rowPosition, this.access.visibleColumns().length - 1],
-      };
-      const move = moves[event.key];
+      let move: [number, number] | undefined;
+      if (event.key === 'ArrowUp') move = [this.nextDataRowPosition(rowPosition, -1), columnPosition];
+      else if (event.key === 'ArrowDown') move = [this.nextDataRowPosition(rowPosition, 1), columnPosition];
+      else if (event.key === 'ArrowLeft') move = [rowPosition, columnPosition - rtl];
+      else if (event.key === 'ArrowRight') move = [rowPosition, columnPosition + rtl];
+      else if (event.key === 'Home') move = [rowPosition, 0];
+      else if (event.key === 'End') move = [rowPosition, this.access.visibleColumns().length - 1];
       if (move) {
         this.extendCellRange(move[0], move[1]);
         event.preventDefault();
@@ -1005,6 +1104,16 @@ export class DataGridEditingController<Row> {
   /** Set when a drag that selected cells ends, so its trailing click is not a cell click. */
   private suppressClick = false;
   private suppressedClick?: Event;
+  private suppressClickTimer?: { readonly view: Window; readonly id: number };
+
+  private clearClickSuppression(): void {
+    this.suppressClick = false;
+    this.suppressedClick = undefined;
+    if (this.suppressClickTimer) {
+      this.suppressClickTimer.view.clearTimeout(this.suppressClickTimer.id);
+      this.suppressClickTimer = undefined;
+    }
+  }
 
   /** Whether `event` is the click that ended a selecting drag; the grid asks before emitting
    *  `lr-cell-click`. The answer is remembered for this event and the flag is consumed. */
@@ -1018,11 +1127,18 @@ export class DataGridEditingController<Row> {
 
   private cellFromPath(event: Event): { cell: HTMLElement; nested: boolean } | undefined {
     const path = event.composedPath();
-    // Only this grid's own cells: another grid's cell on the same path is not ours to claim.
+    // Only this grid's own cells: if another grid or its cell appears earlier on the path, bail out.
     const root = this.host.renderRoot;
-    const cell = path.find((node): node is HTMLElement =>
-      this.kit.isElementValue(node) && node.getRootNode() === root &&
-      node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id'));
+    let cell: HTMLElement | undefined;
+    for (const node of path) {
+      if (!this.kit.isElementValue(node)) continue;
+      if (node.localName === this.host.localName && node !== this.host) return undefined;
+      if (node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id')) {
+        if (node.getRootNode() !== root) return undefined;
+        cell = node as HTMLElement;
+        break;
+      }
+    }
     if (!cell) return undefined;
     for (const target of path) {
       if (target === cell) break;
@@ -1087,7 +1203,7 @@ export class DataGridEditingController<Row> {
    * Touch is left alone so a finger keeps scrolling the body.
    */
   private onDragStart(event: PointerEvent, row: number, column: number): void {
-    this.suppressClick = false;
+    this.clearClickSuppression();
     if (!this.host.cellSelection || this.editing || event.button !== 0 || !event.isPrimary ||
       event.pointerType === 'touch' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     const start = this.addressAt(row, column);
@@ -1118,15 +1234,23 @@ export class DataGridEditingController<Row> {
     this.scheduleAutoScroll();
   }
 
-  /** Extends the range to the cell under the drag pointer, clamped inside the body viewport. */
+  /** Extends the range to the cell under the drag pointer, clamped inside the scrollbar-free client box. */
   private followPointer(): void {
     const drag = this.drag;
     const body = this.access.bodyElement();
     const root = this.host.renderRoot as ShadowRoot;
     if (!drag || !body || typeof root.elementFromPoint !== 'function') return;
     const rect = body.getBoundingClientRect();
-    const x = Math.min(Math.max(drag.clientX, rect.left + 1), rect.right - 1);
-    const y = Math.min(Math.max(drag.clientY, rect.top + 1), rect.bottom - 1);
+    const scaleX = body.offsetWidth > 0 && rect.width > 0 ? rect.width / body.offsetWidth : 1;
+    const scaleY = body.offsetHeight > 0 && rect.height > 0 ? rect.height / body.offsetHeight : 1;
+    const clientLeft = rect.left + body.clientLeft * scaleX;
+    const clientTop = rect.top + body.clientTop * scaleY;
+    const clientRight = body.clientWidth > 0 ? Math.min(rect.right, clientLeft + body.clientWidth * scaleX) : rect.right;
+    const clientBottom = body.clientHeight > 0 ? Math.min(rect.bottom, clientTop + body.clientHeight * scaleY) : rect.bottom;
+    const insetX = Math.min(1, Math.max(0, (clientRight - clientLeft) / 2));
+    const insetY = Math.min(1, Math.max(0, (clientBottom - clientTop) / 2));
+    const x = Math.min(Math.max(drag.clientX, clientLeft + insetX), clientRight - insetX);
+    const y = Math.min(Math.max(drag.clientY, clientTop + insetY), clientBottom - insetY);
     const cell = root.elementFromPoint(x, y)?.closest<HTMLElement>('[data-row-position][data-column-id]');
     if (!cell || !body.contains(cell)) return;
     const { row, column, item } = this.positionOf(cell);
@@ -1203,10 +1327,21 @@ export class DataGridEditingController<Row> {
     } catch {
       // Capture already ended with the pointer.
     }
+    this.clearClickSuppression();
     this.suppressClick = completed && drag.moved;
     // A drag whose release produces no click (the engine targets it elsewhere, or none at all) must
     // not leave the flag to swallow the next real click.
-    if (this.suppressClick) drag.ownerDocument.defaultView?.setTimeout(() => { this.suppressClick = false; }, 0);
+    if (this.suppressClick) {
+      const view = drag.ownerDocument.defaultView;
+      if (view) {
+        const id = view.setTimeout(() => {
+          this.suppressClickTimer = undefined;
+          this.suppressClick = false;
+          this.suppressedClick = undefined;
+        }, 0);
+        this.suppressClickTimer = { view, id };
+      }
+    }
     const range = this.host.cellRange;
     if (completed && drag.moved && range) {
       const row = this.access.displayRowPosition(range.focus.rowKey);

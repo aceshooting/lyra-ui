@@ -1497,3 +1497,303 @@ it('preserves a focused localized decimal draft in a numeric value control', asy
   expect(inner.value).to.equal('1,50');
   expect(el.value.conditions[0]?.value).to.equal(1.5);
 });
+
+describe('lr-condition-builder descriptor safety, live revert, constraints, and focus handoff', () => {
+  it('normalizes fields, operators, options, conditions, and array values without running index getters, slice/species, proxies, or prototype holes', async () => {
+    let traps = 0;
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+
+    const operatorsWithGetter: unknown[] = ['eq'];
+    Object.defineProperty(operatorsWithGetter, 1, {
+      enumerable: true,
+      get() {
+        traps += 1;
+        return 'neq';
+      },
+    });
+    Object.defineProperty(operatorsWithGetter, 'slice', {
+      value: () => {
+        traps += 1;
+        return ['eq', 'neq'];
+      },
+    });
+
+    const optionsWithGetter: unknown[] = [{ value: 'open', label: 'Open' }];
+    Object.defineProperty(optionsWithGetter, 1, {
+      enumerable: true,
+      get() {
+        traps += 1;
+        return { value: 'closed', label: 'Closed' };
+      },
+    });
+
+    const fieldsWithGetter: unknown[] = [
+      { name: 'status', type: 'enum', operators: operatorsWithGetter, options: optionsWithGetter },
+    ];
+    Object.defineProperty(fieldsWithGetter, 1, {
+      enumerable: true,
+      get() {
+        traps += 1;
+        return { name: 'hidden', type: 'string' };
+      },
+    });
+    Object.defineProperty(fieldsWithGetter, 'slice', {
+      value: () => {
+        traps += 1;
+        return [];
+      },
+    });
+
+    el.fields = fieldsWithGetter as unknown as ConditionBuilderField[];
+    await el.updateComplete;
+    expect(el.fields.map((f) => f.name)).to.deep.equal(['status']);
+    expect(el.fields[0]!.operators).to.deep.equal(['eq']);
+    expect(el.fields[0]!.options).to.deep.equal([{ value: 'open', label: 'Open' }]);
+
+    const throwingProxy = new Proxy([], {
+      get() { throw new Error('proxy get trap'); },
+      getOwnPropertyDescriptor() { throw new Error('proxy descriptor trap'); },
+    });
+    el.fields = throwingProxy as unknown as ConditionBuilderField[];
+    el.value = { combinator: 'and', conditions: throwingProxy as unknown as ConditionBuilderValue['conditions'] };
+    await el.updateComplete;
+    expect(el.fields).to.deep.equal([]);
+    expect(el.value.conditions).to.deep.equal([]);
+
+    const multiValue: unknown[] = ['open'];
+    Object.defineProperty(multiValue, 1, {
+      enumerable: true,
+      get() {
+        traps += 1;
+        return 'closed';
+      },
+    });
+    const sparseConditions = new Array<unknown>(2);
+    sparseConditions[1] = { id: 'c1', field: 'status', operator: 'in', value: multiValue };
+    Object.defineProperty(sparseConditions, 'slice', {
+      value: () => {
+        traps += 1;
+        return [];
+      },
+    });
+
+    const previousHole = Object.getOwnPropertyDescriptor(Array.prototype, 0);
+    Object.defineProperty(Array.prototype, 0, {
+      configurable: true,
+      writable: true,
+      value: { id: 'inherited', field: 'status', operator: 'eq', value: 'open' },
+    });
+    // Normalization runs synchronously in the setter; restore the prototype before yielding so no
+    // unrelated code (renderer, runner) ever observes the polluted index.
+    el.fields = FIELDS;
+    try {
+      el.value = { combinator: 'and', conditions: sparseConditions as unknown as ConditionBuilderValue['conditions'] };
+    } finally {
+      if (previousHole) Object.defineProperty(Array.prototype, 0, previousHole);
+      else Reflect.deleteProperty(Array.prototype, 0);
+    }
+    await el.updateComplete;
+    expect(el.value.conditions).to.deep.equal([{ id: 'c1', field: 'status', operator: 'in', value: ['open'] }]);
+
+    expect(traps).to.equal(0);
+  });
+
+  it('keeps the replacement snapshot when a proxy reentrantly replaces fields or value', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`<lr-condition-builder></lr-condition-builder>`);
+    const replacementFields: ConditionBuilderField[] = [{ name: 'fresh', type: 'string' }];
+    const reentrantFields = new Proxy<ConditionBuilderField[]>([{ name: 'stale', type: 'string' }], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.fields = replacementFields;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.fields = reentrantFields;
+    await el.updateComplete;
+    expect(el.fields.map((f) => f.name)).to.deep.equal(['fresh']);
+
+    const replacementValue: ConditionBuilderValue = {
+      combinator: 'or',
+      conditions: [{ id: 'fresh-row', field: 'fresh', operator: 'eq', value: 'yes' }],
+    };
+    const reentrantConditions = new Proxy<ConditionBuilderValue['conditions']>(
+      [{ id: 'stale-row', field: 'fresh', operator: 'eq', value: 'no' }],
+      {
+        getOwnPropertyDescriptor(target, key) {
+          if (key === '0') el.value = replacementValue;
+          return Reflect.getOwnPropertyDescriptor(target, key);
+        },
+      },
+    );
+    el.value = { combinator: 'and', conditions: reentrantConditions };
+    await el.updateComplete;
+    expect(el.value).to.deep.equal(replacementValue);
+  });
+
+  it('syncs all primitive child controls back when an lr-input listener synchronously reverts value', async () => {
+    const initial: ConditionBuilderValue = {
+      combinator: 'and',
+      conditions: [
+        { id: 'str', field: 'name', operator: 'eq', value: 'Ada' },
+        { id: 'bool', field: 'active', operator: 'eq', value: true },
+        { id: 'enum', field: 'status', operator: 'eq', value: 'open' },
+        { id: 'date', field: 'createdAt', operator: 'eq', value: '2025-01-01' },
+      ],
+    };
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder .fields=${FIELDS} .value=${initial}></lr-condition-builder>
+    `);
+    await el.updateComplete;
+
+    el.addEventListener('lr-input', () => {
+      el.value = initial;
+    });
+
+    const combinator = el.shadowRoot!.querySelector<LyraSelect>('[part="combinator"]')!;
+    setAndDispatch(combinator, 'value', 'or', 'change');
+    await el.updateComplete;
+    expect(combinator.value).to.equal('and');
+
+    const strRow = el.shadowRoot!.querySelector<HTMLElement>('[part="condition"][data-id="str"]')!;
+    const fieldSelect = strRow.querySelector<LyraSelect>('[part="field-select"]')!;
+    setAndDispatch(fieldSelect, 'value', 'age', 'change');
+    await el.updateComplete;
+    expect(fieldSelect.value).to.equal('name');
+
+    const operatorSelect = strRow.querySelector<LyraSelect>('[part="operator-select"]')!;
+    setAndDispatch(operatorSelect, 'value', 'neq', 'change');
+    await el.updateComplete;
+    expect(operatorSelect.value).to.equal('eq');
+
+    const textInput = strRow.querySelector<LyraInput>('[part="value"]')!;
+    await textInput.updateComplete;
+    setAndDispatch(textInput, 'value', 'Changed', 'lr-input');
+    await el.updateComplete;
+    expect(textInput.value).to.equal('Ada');
+
+    const boolSelect = el.shadowRoot!.querySelector<LyraSelect>('[part="condition"][data-id="bool"] [part="value"]')!;
+    setAndDispatch(boolSelect, 'value', 'false', 'change');
+    await el.updateComplete;
+    expect(boolSelect.value).to.equal('true');
+
+    const enumSelect = el.shadowRoot!.querySelector<LyraSelect>('[part="condition"][data-id="enum"] [part="value"]')!;
+    setAndDispatch(enumSelect, 'value', 'closed', 'change');
+    await el.updateComplete;
+    expect(enumSelect.value).to.equal('open');
+
+    const dateInput = el.shadowRoot!.querySelector<LyraDateInput>('[part="condition"][data-id="date"] [part="value"]')!;
+    await dateInput.updateComplete;
+    setAndDispatch(dateInput, 'value', '2025-12-31', 'change');
+    await el.updateComplete;
+    expect(dateInput.value).to.equal('2025-01-01');
+  });
+
+  it('forgets cached value source identity when maxConditions or fixedCombinator changes', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder fixed-combinator="and" max-conditions="1" .fields=${FIELDS}></lr-condition-builder>
+    `);
+    const source: ConditionBuilderValue = {
+      combinator: 'or',
+      conditions: [
+        { id: 'c1', field: 'name', operator: 'eq', value: 'one' },
+        { id: 'c2', field: 'name', operator: 'eq', value: 'two' },
+      ],
+    };
+    el.value = source;
+    await el.updateComplete;
+    expect(el.value.combinator).to.equal('and');
+    expect(el.value.conditions.map((c) => c.id)).to.deep.equal(['c1']);
+
+    el.maxConditions = 2;
+    el.value = source;
+    await el.updateComplete;
+    expect(el.value.conditions.map((c) => c.id)).to.deep.equal(['c1', 'c2']);
+    expect(el.value.combinator).to.equal('and');
+
+    el.fixedCombinator = undefined;
+    el.value = source;
+    await el.updateComplete;
+    expect(el.value.combinator).to.equal('or');
+
+    el.maxConditions = 2;
+    el.fixedCombinator = undefined;
+    el.value = source;
+    expect(el.isUpdatePending).to.equal(false);
+  });
+
+  it('rescues keyboard focus when row controls disconnect, disable, or rows vanish programmatically', async () => {
+    const el = await fixture<LyraConditionBuilder>(html`
+      <lr-condition-builder
+        .fields=${FIELDS}
+        .value=${{
+          combinator: 'and',
+          conditions: [
+            { id: 'a', field: 'name', operator: 'eq', value: 'alpha' },
+            { id: 'b', field: 'name', operator: 'eq', value: 'beta' },
+          ],
+        }}
+      ></lr-condition-builder>
+    `);
+    await el.updateComplete;
+
+    const valueInput = el.shadowRoot!.querySelector<LyraInput>('[data-id="a"] [part="value"]')!;
+    await valueInput.updateComplete;
+    await focusByKeyboard(valueInput.shadowRoot!.querySelector<HTMLInputElement>('input')!);
+    el.value = {
+      combinator: 'and',
+      conditions: [
+        { id: 'a', field: 'name', operator: 'isEmpty' },
+        { id: 'b', field: 'name', operator: 'eq', value: 'beta' },
+      ],
+    };
+    await el.updateComplete;
+    await waitUntil(() => {
+      const active = el.shadowRoot!.activeElement;
+      return active?.getAttribute('part') === 'operator-select' &&
+        active.closest('[part="condition"]')?.getAttribute('data-id') === 'a';
+    }, 'focus did not move to the surviving row operator-select');
+
+    const opSelect = el.shadowRoot!.querySelector<LyraSelect>('[data-id="a"] [part="operator-select"]')!;
+    await opSelect.updateComplete;
+    await focusByKeyboard(opSelect.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!);
+    el.fields = [{ name: 'age', label: 'Age', type: 'number' }];
+    await el.updateComplete;
+    await waitUntil(() => {
+      const active = el.shadowRoot!.activeElement;
+      return active?.getAttribute('part') === 'field-select' &&
+        active.closest('[part="condition"]')?.getAttribute('data-id') === 'a';
+    }, 'focus did not move to field-select when operator-select became disabled');
+
+    el.fields = FIELDS;
+    el.value = {
+      combinator: 'and',
+      conditions: [
+        { id: 'a', field: 'name', operator: 'eq', value: 'alpha' },
+        { id: 'b', field: 'name', operator: 'eq', value: 'beta' },
+      ],
+    };
+    await el.updateComplete;
+    const rowBInput = el.shadowRoot!.querySelector<LyraInput>('[data-id="b"] [part="value"]')!;
+    await rowBInput.updateComplete;
+    await focusByKeyboard(rowBInput.shadowRoot!.querySelector<HTMLInputElement>('input')!);
+    el.value = {
+      combinator: 'and',
+      conditions: [{ id: 'a', field: 'name', operator: 'eq', value: 'alpha' }],
+    };
+    await el.updateComplete;
+    await waitUntil(() => {
+      const active = el.shadowRoot!.activeElement;
+      return active?.getAttribute('part') === 'field-select' &&
+        active.closest('[part="condition"]')?.getAttribute('data-id') === 'a';
+    }, 'focus did not move to surviving row field-select when focused row vanished');
+
+    const rowAField = el.shadowRoot!.querySelector<LyraSelect>('[data-id="a"] [part="field-select"]')!;
+    await rowAField.updateComplete;
+    await focusByKeyboard(rowAField.shadowRoot!.querySelector<HTMLElement>('[role="combobox"]')!);
+    el.value = { combinator: 'and', conditions: [] };
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot!.activeElement?.getAttribute('part') === 'add-button',
+      'focus did not fall back to add-button when all rows vanished',
+    );
+  });
+});

@@ -8,7 +8,7 @@ import { CollectionSourceTracker, SnapshotProperty } from '../../../internal/col
 import { HostChildrenObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import type { LyraGraphSource, LyraGraphScene, LyraGraphSourceQuery, LyraGraphSourceSummary, LyraGraphOverview, LyraSourceRecord, LyraSourceBounds } from '../../../data-sources.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { SourcePageController } from '../../../internal/source-page-controller.js';
 import { SourceRequestController, sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { GraphSceneController, SceneReader } from '../../../internal/graph-scene-controller.js';
@@ -25,6 +25,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { fitTransform } from '../../../internal/fit-transform.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import {
   AnnouncementSinkController,
   Announcer,
@@ -37,7 +38,7 @@ import { clamp, finiteNumber, finiteRange, nearestEnabledIndex } from '../../../
 import { normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { isActionableElement, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { isNativeTopLayerElement } from '../../../internal/fixed-containing-block.js';
-import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement, isSvgElement } from '../../../internal/dom-guards.js';
 import { projectStringList } from '../../../internal/data-descriptors.js';
 import { isPlainRecord } from '../../../internal/object-guards.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
@@ -59,12 +60,13 @@ import {
   type FlowHandle,
   type FlowLayoutChangeDetail,
   type FlowNode,
+  type FlowRunDecoration,
   type FlowRunDecorations,
   type FlowStructureSnapshot,
 } from './flow-types.js';
 import { styles } from './flow-canvas.styles.js';
 import { FlowViewportIndex, type FlowViewportBounds } from './flow-viewport-index.js';
-import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';export * from './flow-types.js';
+import { composedParentElement, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';export * from './flow-types.js';
 import { wheelZoomDelta, wheelZoomFactor } from '../../../internal/wheel-zoom.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -126,10 +128,18 @@ function nodeTypePart(type: string | undefined): string | null {
 
 /** One incident edge of the node being dragged, with its records and SVG elements resolved
  *  up-front -- see `buildDragEdgeRefs()`. */
+/** Only a primary-button press (and only the first finger of a multi-touch) starts a canvas
+ *  gesture; a secondary or middle press keeps its own meaning, such as a context menu. */
+function isPrimaryPress(event: PointerEvent): boolean {
+  return event.button === 0 && !(event.pointerType === 'touch' && !event.isPrimary);
+}
+
 interface DragEdgeRef {
   edge: FlowEdge;
-  sourceNode: FlowNode;
-  targetNode: FlowNode;
+  /** Endpoint geometry resolved once when the drag starts: an unmeasured endpoint's fallback
+   *  size reads computed style, which must not repeat on every pointermove. */
+  sourceResolved: ResolvedFlowNode;
+  targetResolved: ResolvedFlowNode;
   pathEl: SVGPathElement | null;
   labelEl: Element | null;
 }
@@ -178,6 +188,8 @@ interface FlowNodeCardEl extends HTMLElement {
   progress: number | null;
   statusDetail: string;
   durationMs: number | null;
+  statusVariant: string;
+  statusLabel: string;
   selected: boolean;
   inputs: readonly FlowHandle[];
   outputs: readonly FlowHandle[];
@@ -261,7 +273,8 @@ interface ViewportMeasure { left: number; top: number; width: number; height: nu
  * @csspart source-status - Source loading, failure, and total status.
  * @csspart source-coverage - Exact scene coverage relative to complete source totals.
  * @csspart viewport - The focusable pan/zoom surface.
- * @csspart background - The dotted background grid.
+ * @csspart background - The dotted background grid. A viewport-sized layer behind the world that follows
+ *   pan and zoom, so it covers the viewport at any pan distance and zoom.
  * @csspart edges - The edges SVG.
  * @csspart edge - A single edge path.
  * @csspart edge-label - An edge's drawn label.
@@ -412,6 +425,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private sourceOverviewEpoch = -1;
   private sourceOverviewRunning = false;
   private sourceOverviewQueued?: () => Promise<void>;
+  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('sourceState').
   @state() private sourceState = 0;
   private readonly sourceOverviewRequests = new SourceRequestController(this, { channels: ['overview'] });
   private readonly sourcePages = new SourcePageController<FlowSourceValue, LyraGraphSourceQuery, LyraGraphSourceSummary>(this, {
@@ -737,11 +751,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           @change=${changePage} @keydown=${stepPage}>`
       : html`<input data-source-page type="number" lang=${locale} min="1" .value=${live(pageText)} @change=${changePage}>`;
     return html`<section part="source-navigator" aria-label=${this.localize('graphSourceRecords')} aria-busy=${String(state.pending)}>
-      <div part="source-controls"><label>${this.localize('graphSourceRecords')}<select data-source-kind .value=${query.kind} @change=${(event: Event) => { if (current()) this.setSourceQuery({ ...EMPTY_FLOW_QUERY, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' }); }}>
+      <div part="source-controls"><label>${this.localize('graphSourceRecords')}<select data-source-kind .value=${live(query.kind)} @change=${(event: Event) => { if (current()) this.setSourceQuery({ ...EMPTY_FLOW_QUERY, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' }); }}>
         <option value="nodes">${this.localize('graphSourceNodes')}</option><option value="edges">${this.localize('graphSourceEdges')}</option></select></label>
-        <label>${this.localize('search')}<input data-source-search type="search" maxlength="65536" .value=${query.search} @input=${(event: Event) => { if (current()) this.setSourceQuery({ ...query, search: (event.target as HTMLInputElement).value }); }}></label>
+        <label>${this.localize('search')}<input data-source-search type="search" maxlength="65536" .value=${live(query.search)} @input=${(event: Event) => { if (current()) this.setSourceQuery({ ...query, search: (event.target as HTMLInputElement).value }); }}></label>
         ${query.centerKey ? html`<button type="button" @click=${() => { if (current()) this.setSourceQuery({ ...EMPTY_FLOW_QUERY, kind: query.kind }); }}>${this.localize('graphSourceAllRecords')}</button>
-          <label>${this.localize('graphSourceDirection')}<select .value=${query.direction} @change=${(event: Event) => { if (current()) this.setSourceQuery({ ...query, direction: (event.target as HTMLSelectElement).value as 'in' | 'out' | 'both' }); }}><option value="both">${this.localize('graphSourceBothDirections')}</option><option value="in">${this.localize('neighborDirectionIn')}</option><option value="out">${this.localize('neighborDirectionOut')}</option></select></label>` : nothing}
+          <label>${this.localize('graphSourceDirection')}<select .value=${live(query.direction)} @change=${(event: Event) => { if (current()) this.setSourceQuery({ ...query, direction: (event.target as HTMLSelectElement).value as 'in' | 'out' | 'both' }); }}><option value="both">${this.localize('graphSourceBothDirections')}</option><option value="in">${this.localize('neighborDirectionIn')}</option><option value="out">${this.localize('neighborDirectionOut')}</option></select></label>` : nothing}
       </div>
       <p part="source-status">${this.recordStatus()}
         ${(state.error || error) && !state.pending ? html`<button type="button" @click=${() => { if (current() && (state.error || error)) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}</p>
@@ -969,6 +983,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   };
   private readonly liveRegionId = nextId('flow-canvas-live');
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  /** ARIA idrefs do not cross the shadow boundary: a host `aria-describedby` is projected onto
+   *  the focusable `role="group"` viewport, which owns the canvas's accessible name. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.renderRoot?.querySelector<HTMLElement>('[part="viewport"]') ?? null,
+  );
   private readonly announcer = new Announcer({
     onFlush: (text) => {
       this.mirrorAnnouncement(text);
@@ -983,7 +1003,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private renderResolved?: Map<string, ResolvedFlowNode>;
   private visibleGeometry?: Map<string, ResolvedFlowNode>;
   private visibleViewport = -1;
-  private geometryRtl = false;
   private hasUnpositionedNodes = false;
   private readonly nodeModelOrder = new Map<string, number>();
   private readonly edgeModelOrder = new Map<string, number>();
@@ -1140,6 +1159,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
    *  element refs resolved once at drag start, so the per-pointermove path rewrite does no
    *  per-edge array scans or shadow-root-wide `querySelector` calls. */
   private dragEdgeRefs?: DragEdgeRef[];
+  /** Per-instance key for the post-drag click suppression, and its disposer. */
+  private readonly dragClickKey = nextId('flow-canvas-node-drag');
+  private disarmDragClick?: () => void;
 
   private connectState?: {
     pointerId: number;
@@ -1193,6 +1215,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   override disconnectedCallback(): void {
     if (this.sourceMode) this.resetFlowSource();
     super.disconnectedCallback();
+    this.disarmDragClick?.();
+    this.disarmDragClick = undefined;
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
     this.authoredCardObserverGeneration++;
@@ -1222,6 +1246,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription.adopted();
     if (this.sourceMode) this.resetFlowSource();
     this.announcements.adopted();
     this.authoredCardObserverGeneration++;
@@ -1287,6 +1312,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    this.captureFocusBeforeUpdate();
     this.syncFlowSource();
     if (this.hasUpdated && ((changed.has('nodes') && this.nodesInputTruncated) ||
       (changed.has('edges') && this.edgesInputTruncated)))
@@ -1388,6 +1414,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       : item ? this.edgeWrappers.get(item.id)?.querySelector<SVGElement>('[part="edge"]') : undefined;
     if (this.activeControl !== next) this.activeControl?.setAttribute('tabindex', '-1');
     next?.setAttribute('tabindex', '0'); this.activeControl = next ?? undefined;
+    this.repairFocusAfterUpdate(next ?? null);
     if (changed.has('layoutTruncated') && this.layoutLimitAnnouncementPending) {
       this.layoutLimitAnnouncementPending = false;
       if (this.isConnected && this.layoutTruncated) {
@@ -1442,6 +1469,54 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       void this.requestSourceScene();
       this.requestSourceOverview();
     }
+  }
+
+  /** The shadow control that held focus when this update began, and its position among the
+   *  source navigator's controls, so a render that removes or disables it can hand focus on. */
+  private focusBeforeUpdate?: { element: HTMLElement | SVGElement; navigatorIndex: number };
+
+  private navigatorControls(): (HTMLElement | SVGElement)[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>('[part="source-navigator"] :is(button, input, select)')];
+  }
+
+  private captureFocusBeforeUpdate(): void {
+    const focused = shadowFocusTarget(this);
+    if (!isHtmlElement(focused) && !isSvgElement(focused)) {
+      this.focusBeforeUpdate = undefined;
+      return;
+    }
+    this.focusBeforeUpdate = { element: focused, navigatorIndex: this.navigatorControls().indexOf(focused) };
+  }
+
+  /** Focus that sat on a control this render removed or disabled moves to the nearest surviving
+   *  equivalent (the current roving item, or a neighbouring navigator control) and finally to the
+   *  viewport, instead of falling back to the document body. Focus that already moved elsewhere
+   *  is left alone. */
+  private repairFocusAfterUpdate(rovingControl: HTMLElement | SVGElement | null): void {
+    const before = this.focusBeforeUpdate;
+    this.focusBeforeUpdate = undefined;
+    if (!before) return;
+    const { element, navigatorIndex } = before;
+    if (element.isConnected && !element.matches(':disabled')) return;
+    // A record row's own keyboard navigation hands focus to the destination row once its page
+    // loads; repairing in between would take that focus away.
+    if (element.hasAttribute('data-source-key')) return;
+    const fallbacks: (HTMLElement | SVGElement | null | undefined)[] = [];
+    if (navigatorIndex >= 0) {
+      const controls = this.navigatorControls();
+      const from = Math.min(navigatorIndex, controls.length);
+      fallbacks.push(...controls.slice(from), ...controls.slice(0, from).reverse());
+    } else {
+      fallbacks.push(rovingControl);
+    }
+    fallbacks.push(this.viewportEl);
+    // After this update settles: focusing a roving control updates the active item, which must
+    // schedule its own update rather than one from inside updated().
+    const viewport = this.viewportEl;
+    queueMicrotask(() => {
+      if (!this.isConnected || this.viewportEl !== viewport) return;
+      repairUnavailableControlFocus(element as HTMLElement, fallbacks);
+    });
   }
 
   // ---------------------------------------------------------------------
@@ -1536,11 +1611,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       if (orientationChanged) this.setCardProperty(card, 'orientation', this.orientation);
       if (selectedNodeIds) this.setCardProperty(card, 'selected', selectedNodeIds.has(node.id));
       if (decorationsChanged) {
-        const decoration = this.decorations?.[node.id];
+        const decoration = this.decorationOf(node.id);
         this.setCardProperty(card, 'status', decoration?.status ?? null);
         this.setCardProperty(card, 'progress', decoration?.progress ?? null);
         this.setCardProperty(card, 'statusDetail', decoration?.detail ?? '');
         this.setCardProperty(card, 'durationMs', decoration?.durationMs ?? null);
+        this.setCardProperty(card, 'statusVariant', decoration?.statusVariant ?? '');
+        this.setCardProperty(card, 'statusLabel', decoration?.statusLabel ?? '');
       }
     }
   }
@@ -1556,7 +1633,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       | 'status'
       | 'progress'
       | 'statusDetail'
-      | 'durationMs',
+      | 'durationMs'
+      | 'statusVariant'
+      | 'statusLabel',
     value: unknown,
   ): void {
     try {
@@ -1663,8 +1742,19 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private nodeAccessibleText(node: FlowNode): string {
     const named = normalizeLabel(node.accessibleLabel);
     if (named !== undefined) return named;
-    const label = typeof node.data?.['label'] === 'string' ? node.data['label'] : node.id;
-    return this.localize('flowNode', undefined, { label });
+    return this.localize('flowNode', undefined, { label: this.nodeHeading(node) });
+  }
+
+  /** The visible and spoken node name: a blank or whitespace-only `data.label` falls back to the
+   *  id, so a node never renders an empty heading or an unnamed control. */
+  private nodeHeading(node: FlowNode): string {
+    const label = node.data?.['label'];
+    return (typeof label === 'string' ? normalizeLabel(label) : undefined) ?? node.id;
+  }
+
+  /** A drawn and spoken edge label, or `undefined` when absent or whitespace-only. */
+  private edgeLabel(edge: FlowEdge): string | undefined {
+    return typeof edge.label === 'string' ? normalizeLabel(edge.label) : undefined;
   }
 
   private edgeAccessibleText(edge: FlowEdge): string {
@@ -1673,8 +1763,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const targetNode = this.nodesById.get(edge.target);
     const source = sourceNode ? this.nodeAccessibleText(sourceNode) : edge.source;
     const target = targetNode ? this.nodeAccessibleText(targetNode) : edge.target;
-    return edge.label
-      ? this.localize('flowEdgeWithLabel', undefined, { label: edge.label, source, target })
+    const label = this.edgeLabel(edge);
+    return label !== undefined
+      ? this.localize('flowEdgeWithLabel', undefined, { label, source, target })
       : this.localize('flowEdge', undefined, { source, target });
   }
 
@@ -1856,7 +1947,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const size = this.nodeSize(n.id);
       const resolved = { x: center.x - size.width / 2, y: center.y - size.height / 2 };
       this.autoPositions.set(n.id, resolved);
-      positions[n.id] = Object.freeze(resolved);
+      // A defined own property, never assignment: a node id such as `__proto__` must land as a
+      // data entry instead of replacing the record's prototype.
+      Object.defineProperty(positions, n.id, {
+        value: Object.freeze(resolved), enumerable: true, configurable: true, writable: true,
+      });
     }
     this.rovingCache = undefined;
     this.setLayoutTruncated(result.truncated);
@@ -1987,7 +2082,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const zoom = options?.zoom != null ? this.clampZoom(options.zoom) : this.zoomLevel;
     // Under RTL a node is placed from the world's inline start (its right edge), the same
     // centre revealItem() uses.
-    const centerX = this.effectiveDirection === 'rtl' ? viewW + resolved.x - resolved.width / 2 : resolved.x + resolved.width / 2;
+    const centerX = resolved.x + resolved.width / 2;
     this.panX = viewW / 2 - centerX * zoom;
     this.panY = viewH / 2 - (resolved.y + resolved.height / 2) * zoom;
     this.zoomLevel = zoom;
@@ -1996,13 +2091,16 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.focusActiveItem(this.spatialItemIndex('node', id));
   }
 
-  /** Converts a viewport client coordinate into content (world) coordinates using the current pan and zoom; returns `{ x: 0, y: 0 }` before the viewport renders. */
+  /** Converts a viewport client coordinate into content (world) coordinates using the current pan and zoom; returns `{ x: 0, y: 0 }` before the viewport renders. Always finite: a non-finite input or a degenerate viewport yields `0` for that axis, and `-0` is normalized to `0`. */
   toContentPoint(clientX: number, clientY: number): { x: number; y: number } {
     const rect = this.measureViewport();
     if (!rect) return { x: 0, y: 0 };
     const localX = this.localWorldX(clientX, rect);
     const localY = (clientY - rect.top) / rect.scaleY;
-    return { x: (localX - this.panX) / this.zoomLevel, y: (localY - this.panY) / this.zoomLevel };
+    return {
+      x: finiteNumber((localX - this.panX) / this.zoomLevel, 0) + 0,
+      y: finiteNumber((localY - this.panY) / this.zoomLevel, 0) + 0,
+    };
   }
 
   /** Subscribes to rAF-coalesced structure/viewport snapshots. The viewport includes the finite,
@@ -2042,20 +2140,22 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.companionStructure ??= {
       nodes: Object.freeze(this.modelNodes.map((n) => {
         const resolved = this.renderResolved?.get(n.id) ?? this.resolvedNode(n);
+        const decoration = this.decorationOf(n.id);
         return Object.freeze({
           id: n.id,
           x: resolved.x,
           y: resolved.y,
           width: resolved.width,
           height: resolved.height,
-          status: this.decorations?.[n.id]?.status,
+          status: decoration?.status,
+          ...(decoration?.statusVariant ? { statusVariant: decoration.statusVariant } : {}),
         });
       })),
       edges: Object.freeze(this.modelEdges.map((e) => Object.freeze({
         id: e.id,
         source: e.source,
         target: e.target,
-        status: this.decorations?.[e.id]?.status,
+        status: this.decorationOf(e.id)?.status,
       }))),
     };
     return Object.freeze({
@@ -2090,6 +2190,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (this.worldEl) {
       this.worldEl.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoomLevel})`;
       this.worldEl.style.setProperty('--_lr-flow-zoom', String(this.zoomLevel));
+    }
+    // The dotted background is a viewport-sized sibling of the world, not a fixed-size child of
+    // it: it follows pan and zoom through these variables, so it covers the viewport at any pan
+    // distance and at the minimum zoom.
+    const viewport = this.viewportEl;
+    if (viewport) {
+      viewport.style.setProperty('--_lr-flow-pan-x', `${this.panX}px`);
+      viewport.style.setProperty('--_lr-flow-pan-y', `${this.panY}px`);
+      viewport.style.setProperty('--_lr-flow-background-zoom', String(this.zoomLevel));
     }
     this.scheduleCompanionNotify(false);
     if (invalidateViewport) this.viewportRevision++;
@@ -2195,7 +2304,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   };
 
   private onBackgroundPointerDown = (e: PointerEvent): void => {
-    if (this.readonly) return;
+    if (this.readonly || !isPrimaryPress(e)) return;
     if (this.isFromTopLayerSurface(e, this.viewportEl)) return;
     this.endBackgroundPan(false);
     const target = e.target as HTMLElement;
@@ -2308,8 +2417,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     this.viewportEl?.setAttribute('data-drop-active', '');
   };
 
-  private onViewportDragLeave = (): void => {
-    this.viewportEl?.removeAttribute('data-drop-active');
+  /** A dragleave fires on every crossing into a descendant (a node card, an edge); only leaving
+   *  the viewport itself clears the drop highlight. */
+  private onViewportDragLeave = (e: DragEvent): void => {
+    const viewport = this.viewportEl;
+    const next = e.relatedTarget;
+    if (viewport && next instanceof Node && this.containsComposed(viewport, next)) return;
+    viewport?.removeAttribute('data-drop-active');
   };
 
   private onViewportDrop = (e: DragEvent): void => {
@@ -2423,6 +2537,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
 
   private onItemFocus(index: number): void {
     if (this.normalizedItemIndex(index) < 0) return;
+    // Keyboard connect belongs to the source node's control: focusing any other item ends it, so
+    // a later Enter there activates that item instead of committing a hidden connection.
+    const sourceId = this.keyboardConnectSourceId;
+    if (sourceId) {
+      const item = this.rovingItems()[index];
+      if (item?.kind !== 'node' || item.id !== sourceId) this.cancelKeyboardConnect();
+    }
     this.activeItemIndex = index;
     this.announceItem(index);
   }
@@ -2475,8 +2596,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const box = this.resolvedNode(source);
     const target = edge && this.nodesById.get(edge.target);
     const targetBox = target ? this.resolvedNode(target) : box;
-    let x = (box.x + box.width / 2 + targetBox.x + targetBox.width / 2) / 2;
-    if (node && this.geometryRtl) x = this.viewportEl.clientWidth + box.x - box.width / 2;
+    const x = (box.x + box.width / 2 + targetBox.x + targetBox.width / 2) / 2;
     const y = (box.y + box.height / 2 + targetBox.y + targetBox.height / 2) / 2;
     const width = this.viewportEl.clientWidth, height = this.viewportEl.clientHeight;
     if (x * this.zoomLevel + this.panX < 0 || x * this.zoomLevel + this.panX > width ||
@@ -2565,6 +2685,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   private onNodeClick(event: MouseEvent, node: FlowNode): void {
+    // The click a browser synthesizes after a node drag is not an activation.
+    if (consumeSuppressedClick(event, this.dragClickKey)) return;
     if (this.startedOnAction(event, event.currentTarget)) {
       event.stopPropagation();
       return;
@@ -2589,7 +2711,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private onItemKeyDown(e: KeyboardEvent, index: number, activate: (additive: boolean) => void): void {
     if (e.altKey || isHandledOrComposingKey(e)) return;
     const arrowKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    if (!this.sourceMode && this.nodesDraggable && !this.readonly && (e.ctrlKey || e.metaKey) && arrowKeys.includes(e.key)) {
+    if (!this.sourceMode && !this.keyboardConnectSourceId && this.nodesDraggable && !this.readonly && (e.ctrlKey || e.metaKey) && arrowKeys.includes(e.key)) {
       const item = this.rovingItems()[index];
       if (item?.kind === 'node') {
         e.preventDefault();
@@ -2644,8 +2766,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (e.target !== e.currentTarget) (e.currentTarget as HTMLElement).focus();
-      else this.clearSelection();
+      this.clearSelection();
       return;
     }
     if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === e.currentTarget) {
@@ -2671,6 +2792,35 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (next !== null) this.focusActiveItem(next);
   }
 
+  /** Escape inside a node's card content (a slotted or default card's own control) returns focus
+   *  to that node's keyboard control, so the roving item is reachable again. */
+  private onNodeContentKeyDown(e: KeyboardEvent, nodeId: string): void {
+    if (e.key !== 'Escape' || isHandledOrComposingKey(e)) return;
+    const wrapper = e.currentTarget as HTMLElement;
+    const control = wrapper.querySelector<HTMLElement>(':scope > [part="node-control"]');
+    const origin = e.composedPath()[0];
+    if (!control || origin === control || origin === wrapper) return;
+    if (this.isFromTopLayerSurface(e, wrapper)) return;
+    if (this.nodeOf(nodeId)?.disabled) return;
+    e.preventDefault();
+    control.focus();
+  }
+
+  /** Focus leaving the canvas ends keyboard connect mode. */
+  private onViewportFocusOut = (e: FocusEvent): void => {
+    if (!this.keyboardConnectSourceId) return;
+    const next = e.relatedTarget;
+    if (next instanceof Node && this.viewportEl && this.containsComposed(this.viewportEl, next)) return;
+    this.cancelKeyboardConnect();
+  };
+
+  private containsComposed(root: Element, node: Node): boolean {
+    for (let current: Node | null = node; current; current = isElementNode(current) ? composedParentElement(current) : current.parentNode) {
+      if (current === root) return true;
+    }
+    return false;
+  }
+
   private setActiveItemQuiet(index: number): void {
     const normalized = this.normalizedItemIndex(index);
     if (normalized >= 0) this.activeItemIndex = normalized;
@@ -2693,9 +2843,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   // Node drag / keyboard nudge
   // ---------------------------------------------------------------------
 
+  /** Snaps to the grid; always finite, and `+ 0` turns a rounded `-0` into `0` so emitted and
+   *  serialized positions never carry a negative zero. */
   private snap(value: number): number {
     const grid = this.safeGrid;
-    return grid > 0 ? Math.round(value / grid) * grid : value;
+    const finite = finiteNumber(value, 0);
+    return (grid > 0 ? Math.round(finite / grid) * grid : finite) + 0;
   }
 
   private rebuildIncidentEdgesIndex(): void {
@@ -2715,21 +2868,23 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private buildDragEdgeRefs(nodeId: string): DragEdgeRef[] {
     const refs: DragEdgeRef[] = [];
     this.ensureModelIndexes();
-    for (const edgeId of this.nodeIncidentEdges.get(nodeId) ?? []) {
-      const edge = this.edgesById.get(edgeId);
-      const sourceNode = edge && this.nodesById.get(edge.source);
-      const targetNode = edge && this.nodesById.get(edge.target);
-      if (!edge || !sourceNode || !targetNode) continue;
-      const group = this.renderedEdgeById(edgeId);
-      refs.push({
-        edge,
-        sourceNode,
-        targetNode,
-        pathEl: (group?.querySelector('[part="edge"]') as SVGPathElement | null) ?? null,
-        labelEl: group?.querySelector('[part="edge-label"]') ?? null,
-      });
-    }
-    return refs;
+    return this.withFallbackSizes(() => {
+      for (const edgeId of this.nodeIncidentEdges.get(nodeId) ?? []) {
+        const edge = this.edgesById.get(edgeId);
+        const sourceNode = edge && this.nodesById.get(edge.source);
+        const targetNode = edge && this.nodesById.get(edge.target);
+        if (!edge || !sourceNode || !targetNode) continue;
+        const group = this.renderedEdgeById(edgeId);
+        refs.push({
+          edge,
+          sourceResolved: this.resolvedNode(sourceNode),
+          targetResolved: this.resolvedNode(targetNode),
+          pathEl: (group?.querySelector('[part="edge"]') as SVGPathElement | null) ?? null,
+          labelEl: group?.querySelector('[part="edge-label"]') ?? null,
+        });
+      }
+      return refs;
+    });
   }
 
   private edgeLabelWidth(x: number, y: number, source: ResolvedFlowNode, target: ResolvedFlowNode): number {
@@ -2743,9 +2898,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   private updateIncidentEdges(nodeId: string, x: number, y: number, rtlFlip = this.nodeDrag?.rtlFlip ?? 1): void {
-    for (const { edge, sourceNode, targetNode, pathEl, labelEl } of this.dragEdgeRefs ?? []) {
-      const sourceResolved = edge.source === nodeId ? { ...this.resolvedNode(sourceNode), x, y } : this.resolvedNode(sourceNode);
-      const targetResolved = edge.target === nodeId ? { ...this.resolvedNode(targetNode), x, y } : this.resolvedNode(targetNode);
+    for (const { edge, sourceResolved: sourceStart, targetResolved: targetStart, pathEl, labelEl } of this.dragEdgeRefs ?? []) {
+      const sourceResolved = edge.source === nodeId ? { ...sourceStart, x, y } : sourceStart;
+      const targetResolved = edge.target === nodeId ? { ...targetStart, x, y } : targetStart;
       const sourcePt = this.handlePoint(sourceResolved, 'output', edge.sourceHandle ?? 'out');
       const targetPt = this.handlePoint(targetResolved, 'input', edge.targetHandle ?? 'in');
       pathEl?.setAttribute('d', this.edgePathD(sourcePt, targetPt));
@@ -2768,9 +2923,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   private onNodePointerDown(e: PointerEvent, node: FlowNode): void {
-    if (this.sourceMode || !this.nodesDraggable || this.readonly || node.disabled) return;
+    if (this.sourceMode || !this.nodesDraggable || this.readonly || node.disabled || !isPrimaryPress(e)) return;
     const wrapper = e.currentTarget as HTMLElement;
     if (this.isFromTopLayerSurface(e, wrapper) || this.startedOnAction(e, wrapper)) return;
+    // A press on an output handle of a connectable canvas is a connect gesture, not a node drag:
+    // let it reach the world's connect handler instead of claiming it here.
+    if (this.connectable && this.outputHandleIn(e.composedPath())) return;
     e.stopPropagation();
     this.endNodeDrag(false);
     const start = this.nodePosition(node);
@@ -2834,6 +2992,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.nodeOf(drag.nodeId) !== undefined &&
       (position.x !== previous.x || position.y !== previous.y)
     ) {
+      if (this.connectedWindow) {
+        this.disarmDragClick?.();
+        this.disarmDragClick = armClickSuppression(this.connectedWindow, this.dragClickKey);
+      }
       this.emit(
         'lr-node-move',
         Object.freeze({
@@ -2910,13 +3072,15 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     return this.connectState ? this.isInvalidConnectTargetFor(this.connectState, hoveredId) : false;
   }
 
+  private outputHandleIn(path: readonly EventTarget[]): HTMLElement | undefined {
+    return path.find((el) => isHtmlElement(el) && el.dataset['handleKind'] === 'output') as HTMLElement | undefined;
+  }
+
   private onWorldPointerDown = (e: PointerEvent): void => {
-    if (this.sourceMode || !this.connectable || this.readonly || this.connectState) return;
+    if (this.sourceMode || !this.connectable || this.readonly || this.connectState || !isPrimaryPress(e)) return;
     if (this.isFromTopLayerSurface(e, this.viewportEl)) return;
     const path = e.composedPath();
-    const handleEl = path.find((el) => isHtmlElement(el) && el.dataset['handleKind'] === 'output') as
-      | HTMLElement
-      | undefined;
+    const handleEl = this.outputHandleIn(path);
     if (!handleEl) return;
     const nodeId = this.nodeIdFromComposedPath(path);
     const handleId = handleEl.dataset['handleId'];
@@ -2951,7 +3115,18 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         if (event.pointerId !== pointerId) return;
         if (event.type === 'pointerup') this.onConnectPointerUp(event);
         else this.onConnectPointerCancel();
-      }, { lostCapture: true, extra: { pointermove: this.onConnectPointerMove } });
+      }, {
+        lostCapture: true,
+        extra: {
+          pointermove: this.onConnectPointerMove,
+          // An uncaptured gesture never sees its pointerup once the window loses focus (or the
+          // user abandons it with Escape), so either one ends it instead of leaving a stuck line.
+          blur: (event) => { if (event.target === this.connectedWindow) this.onConnectPointerCancel(); },
+          keydown: (event) => {
+            if ((event as KeyboardEvent).key === 'Escape' && !event.defaultPrevented) this.onConnectPointerCancel();
+          },
+        },
+      });
     }
   }
 
@@ -3130,6 +3305,13 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   // Decoration paint
   // ---------------------------------------------------------------------
 
+  /** The decoration recorded for `id` as an own entry only: an id such as `toString` or
+   *  `constructor` never reads an inherited `Object.prototype` member as a decoration. */
+  private decorationOf(id: string): Readonly<FlowRunDecoration> | undefined {
+    const decorations = this.decorations;
+    return decorations && Object.hasOwn(decorations, id) ? decorations[id] : undefined;
+  }
+
   private statusTone(status: LyraToolStatus): LyraVariant {
     if (status === 'running') return 'brand';
     if (status === 'success') return 'success';
@@ -3139,12 +3321,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   private edgeTone(edge: FlowEdge): LyraVariant {
-    const decoration = this.decorations?.[edge.id];
+    const decoration = this.decorationOf(edge.id);
     return decoration ? this.statusTone(decoration.status) : edge.tone ?? 'neutral';
   }
 
   private edgeIsRunning(edge: FlowEdge): boolean {
-    return this.decorations?.[edge.id]?.status === 'running';
+    return this.decorationOf(edge.id)?.status === 'running';
   }
 
   // ---------------------------------------------------------------------
@@ -3164,11 +3346,11 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const reducedMotion = !ownerWindow || prefersReducedMotion(this);
     const counterMirrorLabels =
       this.orientation === 'horizontal' &&
-      this.renderedEdges.some((edge) => Boolean(edge.label)) &&
+      this.renderedEdges.some((edge) => this.edgeLabel(edge) !== undefined) &&
       this.effectiveDirection === 'rtl';
     return svg`${repeat(this.renderedEdges, edge => edge.id, edge => guard([
       edge, resolvedById.get(edge.source), resolvedById.get(edge.target), nodeIndex, edgeIndex,
-      selectedEdges.has(edge.id), this.decorations?.[edge.id], reducedMotion, counterMirrorLabels, this.renderEpoch,
+      selectedEdges.has(edge.id), this.decorationOf(edge.id), reducedMotion, counterMirrorLabels, this.renderEpoch,
     ], () => {
       const sourceResolved = resolvedById.get(edge.source);
       if (!sourceResolved) return nothing; // no position to draw from -- dropped entirely
@@ -3192,6 +3374,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const selected = selectedEdges.has(edge.id);
       const path = this.edgePathD(sourcePt, targetPt);
       const tone = this.edgeTone(edge);
+      const label = this.edgeLabel(edge);
 
       return svg`<g data-edge-id=${edge.id} ${ref(element => { if (element) this.edgeWrappers.set(edge.id, element as SVGElement); else this.edgeWrappers.delete(edge.id); })}>
         <path
@@ -3217,7 +3400,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           @keydown=${(e: KeyboardEvent) =>
             current() && this.onItemKeyDown(e, index, (additive) => { if (current()) this.onEdgeActivate(edge, additive); })}
         ></path>
-        ${edge.label
+        ${label !== undefined
           ? svg`<g
               aria-hidden="true"
               part="edge-label"
@@ -3226,7 +3409,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
               transform=${counterMirrorLabels
                 ? `translate(${2 * midX} 0) scale(-1 1)`
                 : nothing}
-            ><foreignObject x=${midX - labelWidth / 2} transform="translate(0 ${midY})" y="-1em" width=${labelWidth} height="1.25em">${html`<div class="edge-caption" title=${edge.label}>${edge.label}</div>`}</foreignObject></g>`
+            ><foreignObject x=${midX - labelWidth / 2} transform="translate(0 ${midY})" y="-1em" width=${labelWidth} height="1.25em">${html`<div class="edge-caption" title=${label}>${label}</div>`}</foreignObject></g>`
           : ''}
       </g>`;
     }))}`;
@@ -3256,10 +3439,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
         const index = nodeIndex.get(node.id) ?? 0;
         const active = activeIndex === index;
         const selected = selectedNodes.has(node.id);
-        const heading = typeof node.data?.['label'] === 'string' ? node.data['label'] : node.id;
+        const heading = this.nodeHeading(node);
         const description =
           typeof node.data?.['description'] === 'string' ? node.data['description'] : '';
-        const decoration = this.decorations?.[node.id];
+        const decoration = this.decorationOf(node.id);
         const typePart = nodeTypePart(node.type);
         // Keep the ref stable so presentation changes do not detach the wrapper's observer.
         return guard([node, resolved, index, selected, decoration, this.orientation, connectTargetId === node.id, this.renderEpoch], () => html`<div
@@ -3275,6 +3458,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           style=${styleMap({ transform: `translate(${resolved.x}px,${resolved.y}px)` })}
           @click=${(e: MouseEvent) => { if (current()) this.onNodeClick(e, node); }}
           @pointerdown=${(e: PointerEvent) => { if (current()) this.onNodePointerDown(e, node); }}
+          @keydown=${(e: KeyboardEvent) => { if (current()) this.onNodeContentKeyDown(e, node.id); }}
         >
           <button
             part="node-control"
@@ -3298,6 +3482,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
                   part=${typePart ? `node-card ${typePart}` : 'node-card'}
                   exportparts="base:node-card-base,card:node-card-surface,header:node-card-header,heading:node-card-heading,status:node-card-status,progress:node-card-progress,body:node-card-body,toolbar:node-card-toolbar,handle:node-card-handle,handle-input:node-card-handle-input,handle-output:node-card-handle-output"
                   data-flow-canvas-default-card
+                  .strings=${this.strings}
                   .nodeId=${node.id}
                   .flowType=${node.type ?? ''}
                   .heading=${heading}
@@ -3306,6 +3491,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
                   .progress=${decoration?.progress ?? null}
                   .statusDetail=${decoration?.detail ?? ''}
                   .durationMs=${decoration?.durationMs ?? null}
+                  .statusVariant=${decoration?.statusVariant ?? ''}
+                  .statusLabel=${decoration?.statusLabel ?? ''}
                   .selected=${selected}
                   .inputs=${node.inputs ?? DEFAULT_FLOW_INPUTS}
                   .outputs=${node.outputs ?? DEFAULT_FLOW_OUTPUTS}
@@ -3348,8 +3535,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   }
 
   private nodeViewportBounds(box: ResolvedFlowNode): FlowViewportBounds {
-    return { left: this.geometryRtl ? box.x - box.width : box.x, top: box.y,
-      right: this.geometryRtl ? box.x : box.x + box.width, bottom: box.y + box.height };
+    return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
   }
 
   private edgeViewportBounds(edge: FlowEdge, resolved: ReadonlyMap<string, ResolvedFlowNode>): FlowViewportBounds | undefined {
@@ -3378,7 +3564,6 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     if (this.visibleGeometry !== resolved) {
       this.visibleGeometry = resolved;
       this.visibleViewport = -1;
-      this.geometryRtl = this.effectiveDirection === 'rtl';
       this.nodeViewportIndex = new FlowViewportIndex(this.modelNodes.map(node => ({
         value: node, bounds: this.nodeViewportBounds(resolved.get(node.id)!),
       })));
@@ -3393,7 +3578,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       const height = this.viewportEl?.clientHeight || this.clientHeight;
       const left = -this.panX / this.zoomLevel, top = -this.panY / this.zoomLevel;
       const bounds = { left, top, right: left + width / this.zoomLevel, bottom: top + height / this.zoomLevel };
-      this.baseVisibleNodes = width && height ? this.nodeViewportIndex!.query(this.geometryRtl ? { ...bounds, left: bounds.left - width, right: bounds.right - width } : bounds) : [...this.modelNodes];
+      this.baseVisibleNodes = width && height ? this.nodeViewportIndex!.query(bounds) : [...this.modelNodes];
       this.baseVisibleEdges = width && height ? this.edgeViewportIndex!.query(bounds) : [...this.modelEdges];
     }
     const nodeIds = new Set(this.baseVisibleNodes.map(node => node.id));
@@ -3446,13 +3631,14 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           edgeCount: this.formatLocaleNumber(this.modelEdges.length),
         })}
         @pointerdown=${isEmpty ? this.onBackgroundPointerDown : undefined}
+        @focusout=${this.onViewportFocusOut}
       >
+        <div
+          part="background"
+          style=${styleMap({ '--_lr-flow-canvas-grid-size': `${this.safeGrid > 0 ? this.safeGrid : 8}px` })}
+          @pointerdown=${this.onBackgroundPointerDown}
+        ></div>
         <div class="world" @pointerdown=${this.onWorldPointerDown}>
-          <div
-            part="background"
-            style=${styleMap({ '--_lr-flow-canvas-grid-size': `${this.safeGrid > 0 ? this.safeGrid : 8}px` })}
-            @pointerdown=${this.onBackgroundPointerDown}
-          ></div>
           <svg part="edges">
             <defs>
               ${FLOW_EDGE_TONES.map((tone) => svg`

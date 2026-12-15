@@ -187,15 +187,16 @@ export const styles = css`
      -- not at any fixed container width. That measurement writes data-hide-priority-low/-medium onto
      [part='base'] itself, one tier at a time (low first). priorityColumnsVisible (from
      [part='reveal-columns-button']) must override the hide regardless of which tiers are marked, so it
-     surfaces as data-force-visible on [part='base'], which both rules' :not() excludes. Deliberately
+     surfaces as data-force-visible on [part='base'], which both rules' :not() excludes; a stacked card
+     (data-stacked) shows every field, so it is excluded the same way. Deliberately
      plain attribute selectors, not a @container query: a @container query can only ever read ancestor
      inline-size, never a measured overflow amount or component state, and per the responsive-priority
      decision behind this mechanism the two thresholds may not become themeable custom properties
      either (a @container query cannot read one). */
-  [part='base'][data-hide-priority-low]:not([data-force-visible]) [data-priority='low'] {
+  [part='base'][data-hide-priority-low]:not([data-force-visible], [data-stacked]) [data-priority='low'] {
     display: none;
   }
-  [part='base'][data-hide-priority-medium]:not([data-force-visible]) [data-priority='medium'] {
+  [part='base'][data-hide-priority-medium]:not([data-force-visible], [data-stacked]) [data-priority='medium'] {
     display: none;
   }
   [part='table'] {
@@ -293,6 +294,13 @@ export const styles = css`
   [part='resize-handle']:focus-visible {
     ${focusRingInsetOffset}
   }
+  /* Forced colors repaint the fill as a system color, so a translucent grip would read as a faded
+     Highlight bar; an engaged grip (hovered, focused, pressed or dragging) is drawn opaque. */
+  @media (forced-colors: active) {
+    [part='resize-handle']:is(:hover, :focus-visible, :active, [data-resizing]) {
+      opacity: 1;
+    }
+  }
   /* :where() zeroes the attribute qualifiers to (0,1,0), matching the :hover rule below -- at
      (0,3,0) a consumer's own ::part(header-cell) cursor override ((0,1,1)) would lose without
      !important. */
@@ -329,7 +337,10 @@ export const styles = css`
      before the rows move. Same specificity as the :hover arm above and written after it, one step
      further toward --lr-color-mix-partner. */
   [part='header-cell'][data-sortable]:active {
-    background: var(--lr-table-sortable-header-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(
+      --lr-table-sortable-header-active-bg,
+      ${activeFill('var(--lr-table-sortable-header-hover-bg, var(--lr-color-brand-quiet))')}
+    );
   }
   /* Not scoped to [data-sortable]: the roving-tabindex header stop (table.class.ts's focusedColKey()) can
      land on any column, so every header cell needs its own focus indicator. */
@@ -396,23 +407,27 @@ export const styles = css`
      and the selected row is the likeliest next hover. A distinct color-mix step rather than the
      plain brand-quiet fallback used elsewhere, because the selected row's resting fill already
      resolves to that token. */
-  [part='row']:hover {
+  /* Skeleton placeholders share the row part but are not rows a user can act on. */
+  [part='row']:hover:where(:not([data-skeleton-row])) {
     --_lr-table-row-bg: var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')});
     background: var(--_lr-table-row-bg);
     ${tintedQuietText}
   }
-  :host([row-activation]) [part='row'] {
+  :host([row-activation]) [part='row']:where(:not([data-skeleton-row])) {
     cursor: pointer;
   }
-  :host([row-activation]) [part='row']:where(:hover, :focus-visible):not(:where(:active)) {
+  :host([row-activation]) [part='row']:where(:hover, :focus-visible):not(:where(:active, [data-skeleton-row])) {
     --_lr-table-row-bg: var(--lr-table-row-activation-bg, var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')}));
     background: var(--_lr-table-row-bg);
     ${tintedQuietText}
   }
   /* MUST stay after the selected-row rule above -- both are (0,2,0), so source order alone decides,
      and the selected row is the one a user presses to DEselect. */
-  [part='row']:active {
-    --_lr-table-row-bg: var(--lr-table-row-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+  [part='row']:active:where(:not([data-skeleton-row])) {
+    --_lr-table-row-bg: var(
+      --lr-table-row-active-bg,
+      ${activeFill('var(--lr-table-row-hover-bg, var(--lr-color-brand-quiet))')}
+    );
     background: var(--_lr-table-row-bg);
     ${tintedQuietText}
   }
@@ -421,7 +436,7 @@ export const styles = css`
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    :where([part~='row']:hover:not([aria-selected='true'])) {
+    :where([part~='row']:hover:not([aria-selected='true'], [data-skeleton-row])) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -514,7 +529,10 @@ export const styles = css`
     );
     text-decoration-thickness: var(--lr-border-width-medium);
   }
-  [part='cell-editor'] {
+  /* The frame belongs to the native editors only. A localized numeric editor is an lr-number-input
+     that draws its own field frame, so a second border and padding on its host would double it;
+     it reads the same table editor tokens through its own field tokens below. */
+  :where(input, select)[part='cell-editor'] {
     box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
@@ -529,9 +547,29 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
   }
-  [part='cell-editor']:focus-visible {
+  :where(input, select)[part='cell-editor']:focus-visible {
     border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
     ${focusRing}
+  }
+  lr-number-input[part='cell-editor'] {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    --lr-input-border-color: var(--lr-table-cell-editor-border-color, var(--lr-color-border));
+    --lr-input-focus-border-color: var(--lr-table-cell-editor-focus-border-color, var(--lr-color-brand));
+    --lr-input-radius: var(--lr-table-cell-editor-radius, var(--lr-radius-xs));
+  }
+  /* editInvalid: the native editor's border and its described message read the danger tone, like
+     every other invalid field in the library. */
+  :where(input, select)[part='cell-editor'][aria-invalid='true'] {
+    border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
+  }
+  .cell-editor-error {
+    display: block;
+    margin-block-start: var(--lr-space-2xs);
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
   }
   :where([part='cell-editor']):hover {
     background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
@@ -580,22 +618,22 @@ export const styles = css`
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
   }
-  /* Painted on the cell, not the select: a <select> is a replaced form control, so it renders
-     neither ::before/::after, nor could a mask apply directly to it without clipping its own
-     text instead of merely decorating a corner of it. This reuses the mask + 'background:
-     currentColor' technique already shipped (and forced-colors-verified) for the map
-     attribution-toggle glyph in map.styles.ts, painting the same chevron shape lr-select draws
-     as a literal SVG child of its own [part='expand-icon'] (internal/icons.ts's chevronIcon()) --
-     rotated 90deg to point down exactly like that component's [part="expand-icon"] svg rule,
-     since a bare select cannot host that child directly. :has() scopes the rule to exactly the
-     cell currently rendering a select editor, so a resting cell or a text/number editor is
-     untouched. inset-inline-end is a real logical property (unlike background-position, which
-     this file's own row-expand-icon/sticky-cell rules mirror by hand under :host(:dir(rtl))), so
-     the glyph tracks the inline-end edge under RTL with no extra rule. */
-  [part='cell']:has(> select[part='cell-editor']) {
+  /* Painted on a wrapper around the select, not on the select itself: a <select> is a replaced form
+     control, so it renders neither ::before/::after, nor could a mask apply directly to it without
+     clipping its own text instead of merely decorating a corner of it. The wrapper, not the cell,
+     is the positioning box, so a sticky cell stays sticky and a stacked card's caption never moves
+     the glyph off the select. This reuses the mask + 'background: currentColor' technique already
+     shipped (and forced-colors-verified) for the map attribution-toggle glyph in map.styles.ts,
+     painting the same chevron shape lr-select draws as a literal SVG child of its own
+     [part='expand-icon'] (internal/icons.ts's chevronIcon()) -- rotated 90deg to point down exactly
+     like that component's [part="expand-icon"] svg rule. inset-inline-end is a real logical
+     property, so the glyph tracks the inline-end edge under RTL with no extra rule. */
+  .cell-editor-select {
     position: relative;
+    display: block;
+    min-inline-size: 0;
   }
-  [part='cell']:has(> select[part='cell-editor'])::after {
+  .cell-editor-select::after {
     content: '';
     position: absolute;
     inset-inline-end: var(--lr-space-s);
@@ -609,8 +647,11 @@ export const styles = css`
     transform: translateY(-50%) rotate(90deg);
     pointer-events: none;
   }
+  .cell-editor-select > select {
+    display: block;
+  }
   @media (forced-colors: active) {
-    [part='cell']:has(> select[part='cell-editor'])::after {
+    .cell-editor-select::after {
       forced-color-adjust: none;
       color: ButtonText;
     }
@@ -643,6 +684,14 @@ export const styles = css`
       var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) / 1);
     --lr-color-text-quiet: currentColor;
     background: var(--_lr-table-cell-bg);
+  }
+  /* An editable heat cell still shows its hover and press: the heat fill above out-ranks the
+     zero-specificity editable rules, so they are restated here. The heat ink follows the fill. */
+  [part='cell'][data-heat]:where([data-editable]):hover {
+    --_lr-table-cell-bg: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
+  }
+  [part='cell'][data-heat]:where([data-editable]):active {
+    --_lr-table-cell-bg: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part='bar-cell'] {
     display: flex;
@@ -863,9 +912,11 @@ export const styles = css`
   [part='reveal-columns-button']:active {
     background: var(--lr-table-control-active-bg, ${activeFill('var(--_lr-table-row-action-hover-bg)')});
   }
+  /* Inset: these full-width buttons sit flush against [part='base']'s clipping edge, where an
+     outset ring would be cut off. */
   [part='more-button']:focus-visible,
   [part='reveal-columns-button']:focus-visible {
-    ${focusRing}
+    ${focusRingInsetOffset}
   }
   [part='more-button']:where([aria-disabled='true']) {
     cursor: progress;

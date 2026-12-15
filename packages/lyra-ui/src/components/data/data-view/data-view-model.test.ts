@@ -80,9 +80,12 @@ describe('data-view model', () => {
       const rows = [{ year: 2024, sales: 5 }, { year: 2025, sales: 7 }];
       const columns = [{ id: 'year' }, { id: 'sales' }];
       expect(resolveDataViewModel(rows, columns, {}).labelColumn).to.equal(undefined);
+      expect(resolveDataViewModel(rows, columns, {}).numericColumns).to.deep.equal([]);
+      expect(resolveDataViewModel(rows, columns, {}).allNumericColumns.map((column) => column.id)).to.deep.equal(['year', 'sales']);
       const named = resolveDataViewModel(rows, columns, { labelColumn: 'year' });
       expect(named.labelColumn?.id).to.equal('year');
       expect(named.numericColumns.map((column) => column.id)).to.deep.equal(['sales']);
+      expect(named.allNumericColumns.map((column) => column.id)).to.deep.equal(['year', 'sales']);
       const typed = resolveDataViewModel(rows, [{ id: 'year', type: 'text' }, { id: 'sales' }], {});
       expect(typed.labelColumn?.id).to.equal('year');
     });

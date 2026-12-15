@@ -91,6 +91,10 @@ export const styles = css`
     gap: var(--lr-space-s);
     min-inline-size: 0;
   }
+  /* no-hover-state: programmatic focus container only, not a pointer target */
+  [part='cursor-navigation']:focus-visible {
+    ${focusRing}
+  }
   /* Each status message is its own element, so two never run together without a separator. */
   [part='cursor-status'] {
     display: inline-flex;

@@ -128,4 +128,53 @@ describe('<lr-gantt> responsive', () => {
     const stopAt300 = root(el).querySelector<HTMLElement>('[data-grid] [tabindex="0"]')!;
     expect(stopAt300.dataset['bar']).to.equal('spec');
   });
+
+  for (const [name, style] of [
+    ['padding', 'display: block; box-sizing: border-box; inline-size: 41rem; padding-inline: 1rem'],
+    ['a border', 'display: block; box-sizing: content-box; inline-size: 39rem; border-inline: 1rem solid'],
+    ['a transform', 'display: block; inline-size: 35rem; transform: scale(1.2); transform-origin: 0 0'],
+  ] as const) {
+    it(`keeps keyboard columns in step with the shown columns after a scale change on a host with ${name}`, async () => {
+      const el = await mountGantt(html`<lr-gantt style=${style} time-zone="UTC" range-start="2026-03-01" range-end="2026-03-15"
+        .tasks=${TASKS} .columns=${[{ field: 'title' }, { field: 'start' }, { field: 'progress' }]}></lr-gantt>`);
+      const grid = root(el).querySelector('[data-grid]')!;
+      await waitUntil(() => grid.getAttribute('aria-colcount') === '2');
+      el.scale = 'week';
+      await el.updateComplete;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await el.updateComplete;
+      expect([...root(el).querySelectorAll('[part="column-header"]')].filter(shown)).to.have.length(1);
+      expect(grid.getAttribute('aria-colcount')).to.equal('2');
+      await focusByKeyboard(root(el).querySelector<HTMLElement>('[data-grid] [tabindex="0"]')!);
+      await sendKeys({ press: 'ArrowDown' });
+      await sendKeys({ press: 'ArrowRight' });
+      await el.updateComplete;
+      const focused = root(el).activeElement as HTMLElement | null;
+      expect(focused?.dataset['bar']).to.equal('spec');
+      expect(shown(focused)).to.equal(true);
+    });
+  }
+
+  it('follows root font-size changes while the host keeps its size', async () => {
+    const rootStyle = document.documentElement.style;
+    const original = rootStyle.fontSize;
+    const base = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const el = await tasks(`${base * 50}px`);
+    // A fixed height too: otherwise the taller rows resize the host and hide a stale type size.
+    el.style.blockSize = '400px';
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const count = () => root(el).querySelector('[data-grid]')!.getAttribute('aria-colcount');
+    const headers = () => [...root(el).querySelectorAll('[part="column-header"]')].filter(shown).length;
+    expect([count(), headers()]).to.deep.equal(['4', 3]);
+    try {
+      rootStyle.fontSize = `${base * 1.5}px`;
+      await waitUntil(() => count() === '2', 'columns follow the larger type');
+      expect(headers()).to.equal(1);
+      rootStyle.fontSize = `${base}px`;
+      await waitUntil(() => count() === '4', 'columns return with the smaller type');
+      expect(headers()).to.equal(3);
+    } finally {
+      rootStyle.fontSize = original;
+    }
+  });
 });

@@ -7,6 +7,7 @@ import { ChartLabelHeight } from '../../../internal/chart-label-height.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { projectChoroplethNoData } from '../../../internal/choropleth-no-data.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SvgChartInteraction, svgChartColor, type SvgChartOptions } from '../../../internal/svg-chart.js';
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
@@ -130,24 +131,29 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
   /** Parsed geography object. Assign a new object to publish geometry changes. */
   @property({ attribute: false }) geography: unknown;
 
-  /** Feature property containing the numeric value. Changing it reads the current geography again. */
-  @property() field = 'value';
+  /** Feature property containing the numeric value. Changing it reads the current geography again.
+   *  Removing the attribute restores `value`. */
+  @property({ converter: declaredDefaultConverter('value') }) field = 'value';
 
-  /** Feature property containing the region label. Changing it reads the current geography again. */
-  @property({ attribute: 'label-field' }) labelField = 'name';
+  /** Feature property containing the region label. Changing it reads the current geography again.
+   *  Removing the attribute restores `name`. */
+  @property({ attribute: 'label-field', converter: declaredDefaultConverter('name') }) labelField = 'name';
 
   /**
    * Name of the one TopoJSON object to draw, such as `'countries'` when a topology also holds an
    * overlapping `'land'` object. The default empty string draws every object. An unknown name
    * shows the empty state. GeoJSON input ignores it.
    */
-  @property() object = '';
+  @property({ converter: declaredDefaultConverter('') }) object = '';
 
-  /** Projection used to fit the geography into the plot. */
-  @property() projection: LyraChoroplethProjection = 'equirectangular';
+  /** Projection used to fit the geography into the plot. An unsupported or removed attribute reads as `equirectangular`. */
+  @property({ converter: literalSetConverter(['equirectangular', 'mercator'], 'equirectangular') })
+  projection: LyraChoroplethProjection = 'equirectangular';
 
-  /** Numeric color scale. Use a diverging palette to center the scale on zero. */
-  @property() palette: LyraChoroplethPalette = 'sequential';
+  /** Numeric color scale. Use a diverging palette to center the scale on zero. An unsupported or
+   *  removed attribute reads as `sequential`. */
+  @property({ converter: literalSetConverter(['sequential', 'diverging'], 'sequential') })
+  palette: LyraChoroplethPalette = 'sequential';
 
   /** Optional paint and caption overrides for regions whose value is missing. */
   @property({ attribute: false }) noData?: LyraChoroplethNoData;
@@ -316,12 +322,16 @@ export class LyraChoropleth extends LyraElement<LyraChoroplethEventMap> {
     // Regions without drawable area keep their source-order row in the table.
     const omitted = new Set(layout?.omitted);
     const rows: string[][] = [];
-    let next = 0;
-    for (const region of layout && decoded ? decoded.regions : []) {
-      if (!omitted.has(region)) rows.push(plotted[next++]!.row);
-      else {
-        const value = region.value !== null && Number.isFinite(region.value) ? format(region.value) : missingText;
-        rows.push([region.label, value]);
+    if (!status && layout && decoded) {
+      let next = 0;
+      for (const region of decoded.regions) {
+        if (!omitted.has(region)) {
+          const entry = plotted[next++];
+          if (entry) rows.push(entry.row);
+        } else {
+          const value = region.value !== null && Number.isFinite(region.value) ? format(region.value) : missingText;
+          rows.push([region.label, value]);
+        }
       }
     }
     return {

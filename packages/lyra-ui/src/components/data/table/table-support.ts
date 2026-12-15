@@ -153,23 +153,45 @@ export function normalizeRowAttributes(value: unknown): { attributes: Map<string
   return { attributes, rejected };
 }
 
-export function frozenArray<Value>(values: Iterable<Value>, limit = MAX_TABLE_COLLECTION_ENTRIES): readonly Value[] {
+/** A bounded row snapshot plus whether admission stopped at `limit` (rather than at the end of the
+ *  source, or at a value the source failed to supply). Reads at most `limit` values, so a getter
+ *  past the limit is never invoked. */
+export function admitSnapshot<Value>(values: Iterable<Value>, limit: number): { rows: readonly Value[]; stoppedAtLimit: boolean } {
   const snapshot: Value[] = [];
+  let stoppedAtLimit = false;
+  let iterator: Iterator<Value> | undefined;
   try {
-    for (const value of values) {
-      snapshot.push(value);
-      if (snapshot.length >= limit) break;
+    iterator = values[Symbol.iterator]();
+    for (;;) {
+      if (snapshot.length >= limit) {
+        stoppedAtLimit = true;
+        break;
+      }
+      const step = iterator.next();
+      if (step.done) break;
+      snapshot.push(step.value);
     }
   } catch {
     // Retain the safe prefix when an untyped iterable throws.
   }
-  return Object.freeze(snapshot);
+  if (stoppedAtLimit) {
+    try {
+      iterator?.return?.();
+    } catch {
+      // A hostile iterator cannot fail admission while it is being closed.
+    }
+  }
+  return { rows: Object.freeze(snapshot), stoppedAtLimit };
 }
 
 export function keySet(values: Iterable<string | number>, limit = MAX_TABLE_COLLECTION_ENTRIES): Set<string | number> {
   const snapshot = new Set<string | number>();
+  // Duplicate, blank and non-finite entries never grow the snapshot, so the size limit alone would
+  // not stop an endless or enormous source of them.
+  let budget = Math.max(limit * 2, MAX_TABLE_COLLECTION_ENTRIES);
   try {
     for (const value of values) {
+      if (budget-- <= 0) break;
       if (typeof value === 'string') {
         if (value.trim().length === 0) continue;
       } else if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -236,11 +258,14 @@ export interface TableResizeState {
 }
 
 export interface TableRovingFocusSnapshot {
-  kind: 'header' | 'row';
+  /** `cell` is a row's own editable cell focus stop; `key` is then its row token. */
+  kind: 'header' | 'row' | 'cell';
   key: string;
   index: number;
   targetKey: string | null;
   element: HTMLElement;
+  /** The focused editable cell's column, for `kind: 'cell'`. */
+  columnKey?: string;
 }
 
 export interface TableRowEntry<T> {
@@ -304,6 +329,12 @@ export type TableSortIndicators = 'active' | 'all';
  * horizontally. */
 export type TableScrollMode = 'self' | 'page' | 'auto';
 
+export const TABLE_SELECTION_MODE = literalSetConverter<TableSelectionMode>(['none', 'single', 'multiple'], 'none');
+export const TABLE_EXPANSION_MODE = literalSetConverter<TableExpansionMode>(['none', 'single', 'multiple'], 'none');
+export const TABLE_SORT_MODE = literalSetConverter<TableSortMode>(['client', 'server'], 'client');
+export const TABLE_SCROLL_MODE = literalSetConverter<TableScrollMode>(['self', 'page', 'auto'], 'self');
+export const TABLE_PAGINATION_MODE = literalSetConverter<'client' | 'server'>(['client', 'server'], 'client');
+export const TABLE_LOADING_APPEARANCE = literalSetConverter<TableLoadingAppearance>(['spinner', 'skeleton', 'refresh'], 'spinner');
 export const TABLE_LAYOUT = literalSetConverter<'auto' | 'fixed'>(['auto', 'fixed'], 'auto');
 /** `never` keeps the grid, `always` stacks every row as a card, `auto` stacks below the
  *  `--lr-table-stack-breakpoint` allocation. */
@@ -329,6 +360,7 @@ export function columnWrap(wrap: unknown): TableColumnWrap | undefined {
 
 /** Canonical table sort direction. */
 export type TableSortDirection = 'asc' | 'desc';
+export const TABLE_SORT_DIRECTION = literalSetConverter<TableSortDirection>(['asc', 'desc'], 'asc');
 
 /** Cancelable sort proposal detail. */
 export interface TableSortRequestDetail {
@@ -403,7 +435,8 @@ interface TableColumnCommon<T> {
    *  without flipping the element-level default for all of them. Like `defaultSortDir`, this only
    *  decides the direction chosen the first time this column becomes active, or the first time
    *  *after* a different column was active — re-activating a column that is already `sortKey` still
-   *  only toggles between `'asc'` and `'desc'`. */
+   *  only toggles between `'asc'` and `'desc'`. Any other value falls back to the table's
+   *  `defaultSortDir`. */
   defaultSortDir?: TableSortDirection;
   /** Backs client-mode sorting (`sortMode: 'client'`, the default) for this column. Returns the
    *  comparable value for `row` — a finite number sorts numerically, a string sorts through a
@@ -421,7 +454,8 @@ interface TableColumnCommon<T> {
   /** Responsive priority — `undefined` (the default) means "always visible".
    *  `'low'` columns hide first (narrowest container), `'medium'` next, as
    *  `[part='base']`'s container-query width shrinks; both can be forced back
-   *  on via `[part='reveal-columns-button']`. */
+   *  on via `[part='reveal-columns-button']`. A stacked card shows every field, so nothing is
+   *  priority-hidden while stacked; replacing `columns` re-measures from scratch. */
   priority?: 'medium' | 'low';
   /** Pins this column's header/cell to one edge with `position: sticky` so it stays visible while
    *  the table scrolls horizontally. Both directions use CSS logical properties, so RTL flips
@@ -447,7 +481,11 @@ interface TableColumnCommon<T> {
    *
    *  For text layout -- `white-space`, line clamping, `text-overflow` -- prefer `cellPart` plus a
    *  `::part()` rule: that wrapper holds only the value, while this style lands on the whole cell,
-   *  which in stacked mode also holds the `cell-label` caption. */
+   *  which in stacked mode also holds the `cell-label` caption.
+   *
+   *  A callback that throws, returns a non-object, or returns a record whose keys cannot be read
+   *  styles that cell with nothing. camelCase vendor names (`webkitTextStroke`) gain their leading
+   *  dash, as with `styleMap()`. */
   cellStyle?(row: T): Record<string, string> | undefined;
   /** Applied as the generated `<td>`'s native `title`, symmetrical with `cellStyle` -- e.g. the
    *  untruncated text behind an ellipsized cell, or a formatted timestamp behind a relative one.
@@ -526,7 +564,8 @@ interface TableColumnCommon<T> {
   editMax?: number;
   /** Increment accepted by a numeric editor. Use 'any' for unrestricted decimals. */
   editStep?: number | 'any';
-  /** Application validation message describing this row's numeric editor. */
+  /** Application validation message describing this row's numeric editor. The editor is marked
+   *  invalid (danger border) and the message renders below it in the danger tone. */
   editInvalid?: (row: T) => string | null | undefined;
   /** Choices offered by an `editType: 'select'` column's editor. Ignored for every other
    *  `editType`. */
@@ -596,9 +635,18 @@ export function stickyDirection(sticky: TableEdgeAlign | undefined): TableEdgeAl
 const cellDeclarationVerdicts = new Map<string, string>();
 const CELL_DECLARATION_CACHE_LIMIT = 1_000;
 
-export function sanitizeCellStyle(cellStyle: Record<string, unknown> | undefined): Record<string, string> {
-  const safe: Record<string, string> = {};
-  for (const [rawProperty, value] of Object.entries(cellStyle ?? {})) {
+/** The validated declarations of a `cellStyle(row)` result, or `undefined` for no declarations. A
+ *  non-object result, or a record whose keys or values cannot be read, contributes nothing. */
+export function sanitizeCellStyle(cellStyle: unknown): Record<string, string> | undefined {
+  if (typeof cellStyle !== 'object' || cellStyle === null) return undefined;
+  let entries: [string, unknown][];
+  try {
+    entries = Object.entries(cellStyle);
+  } catch {
+    return undefined;
+  }
+  let safe: Record<string, string> | undefined;
+  for (const [rawProperty, value] of entries) {
     if (typeof value !== 'string') continue;
     const property = normalizeStyleProperty(rawProperty.trim());
     const key = `${property}\u0000${value}`;
@@ -608,14 +656,16 @@ export function sanitizeCellStyle(cellStyle: Record<string, unknown> | undefined
       if (cellDeclarationVerdicts.size >= CELL_DECLARATION_CACHE_LIMIT) cellDeclarationVerdicts.clear();
       cellDeclarationVerdicts.set(key, verdict);
     }
-    if (verdict) safe[property] = verdict;
+    if (verdict) (safe ??= Object.create(null) as Record<string, string>)[property] = verdict;
   }
   return safe;
 }
 
+/** camelCase to dash-case, giving a camelCase vendor prefix (`webkitTextStroke`) its leading dash
+ *  the same way `styleMap()` does. Dash-case and custom property names pass through. */
 function normalizeStyleProperty(property: string): string {
-  if (property.startsWith('--')) return property;
-  return property.replace(/[A-Z]/g, '-$&').toLowerCase();
+  if (property.includes('-')) return property;
+  return property.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, '-$&').toLowerCase();
 }
 
 /** Fails closed for untyped values outside the explicit editor-trigger vocabulary. */
@@ -705,7 +755,10 @@ export function eventInteractiveTarget(event: Event, boundary: HTMLElement): Ele
     const element = asElement(value);
     if (element === null) continue;
     if (element.matches('[data-table-interactive]')) return element;
-    if (element.matches(NESTED_INTERACTIVE_SELECTOR) && !element.matches('[data-row-key], th[data-col-key]')) {
+    // A nested grid (another table's or grid's own rows, cells and keys) handles its own events.
+    if (element.matches('[role="grid"], [role="treegrid"]')) return element;
+    if (element.matches(NESTED_INTERACTIVE_SELECTOR) &&
+      !(element.matches('[data-row-key], th[data-col-key]') && element.getRootNode() === boundary.getRootNode())) {
       return element;
     }
   }

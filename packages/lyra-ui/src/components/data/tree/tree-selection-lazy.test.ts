@@ -179,22 +179,29 @@ describe('tree upstream-compatible selection and lazy lifecycle', () => {
       'Enabled',
     ]);
 
-    lazy.expand();
-    await lazy.updateComplete;
-    lazy.disabled = true;
-    await lazy.updateComplete;
-    expect(lazy.loading).to.be.false;
-    expect(lazy.expanded).to.be.false;
+    // Loaded children satisfy a lazy branch, so pending work needs a lazy item without any.
+    const pending = document.createElement('lr-tree-item') as LyraTreeItem;
+    pending.label = 'Pending';
+    pending.lazy = true;
+    el.append(pending);
+    await el.updateComplete;
+    pending.expand();
+    await pending.updateComplete;
+    expect(pending.loading).to.be.true;
+    pending.disabled = true;
+    await pending.updateComplete;
+    expect(pending.loading).to.be.false;
+    expect(pending.expanded).to.be.false;
 
-    lazy.disabled = false;
-    lazy.expand();
-    await lazy.updateComplete;
+    pending.disabled = false;
+    pending.expand();
+    await pending.updateComplete;
     const parent = el.parentElement!;
     el.remove();
     parent.appendChild(el);
     await el.updateComplete;
-    expect(lazy.loading, 'transient loading state is reset across reconnect').to.be.false;
-    expect(lazy.expanded, 'a stale pre-disconnect request cannot expand after reconnect').to.be.false;
+    expect(pending.loading, 'transient loading state is reset across reconnect').to.be.false;
+    expect(pending.expanded, 'a stale pre-disconnect request cannot expand after reconnect').to.be.false;
   });
 
   it('emits expand/collapse lifecycle events in order and suppresses a stale after-expand', async () => {

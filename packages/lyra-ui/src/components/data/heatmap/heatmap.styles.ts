@@ -133,8 +133,9 @@ export const styles = css`
       var(--lr-heatmap-hover-ring-color, var(--lr-heatmap-focus-ring-color, var(--_lr-heatmap-focus-ring-color)));
     ${focusRingOffset}
   }
+  /* Drag-to-select surfaces only; the matrix-source exact window's cells keep touch scrolling. */
   :host([multiple]) [part='canvas'],
-  :host([multiple]) [part='cell'] {
+  :host([multiple]) [part='cells'] [part='cell'] {
     touch-action: none;
     user-select: none;
   }
@@ -215,6 +216,11 @@ export const styles = css`
   }
   .grid-stack > .axis-targets {
     position: relative;
+  }
+  /* Buttons that scroll with the grid join the cell layer, so they pass under a perpendicular
+     frozen band exactly like the labels they overlay. */
+  .grid-stack > .axis-targets:not([data-frozen-rows]):not([data-frozen-cols]) {
+    z-index: auto;
   }
   .grid-stack > .axis-targets[data-frozen-rows] {
     position: sticky;
@@ -444,8 +450,18 @@ export const styles = css`
     [part~="col-label"]:enabled:hover {
       border: var(--lr-border-width-thin) solid ButtonText;
     }
+    [part~="row-label"]:enabled:active,
+    [part~="col-label"]:enabled:active {
+      border: var(--lr-border-width-thick) solid ButtonText;
+    }
+    /* Listed after the hover and press borders and at least as specific, so a selected label
+       keeps its selection border while it is hovered or pressed. */
     [part~="row-label-pressed"],
-    [part~="col-label-pressed"] {
+    [part~="col-label-pressed"],
+    [part~="row-label-pressed"]:enabled:hover,
+    [part~="col-label-pressed"]:enabled:hover,
+    [part~="row-label-pressed"]:enabled:active,
+    [part~="col-label-pressed"]:enabled:active {
       border: var(--lr-border-width-thick) solid Highlight;
     }
     /* The tooltip's edge is otherwise only a shadow, which forced colors remove. */

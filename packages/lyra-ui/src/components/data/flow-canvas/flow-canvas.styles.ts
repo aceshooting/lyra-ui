@@ -108,8 +108,12 @@ export const styles = css`
     content-visibility: auto;
     contain-intrinsic-size: auto var(--lr-flow-canvas-node-fallback-inline-size, calc(var(--lr-size-10rem) + var(--lr-size-1rem))) auto var(--lr-flow-canvas-node-fallback-block-size, var(--lr-size-4rem));
     position: absolute;
+    pointer-events: auto;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    /* policy-allow(physical-css): node positions are physical world coordinates shared with the
+       SVG edges, fit() and drop points; direction mirroring is the viewport's scaleX(-1), never a
+       right-anchored node. */
+    left: 0;
     will-change: transform;
     /* A node is translated inside a scaled, clipped world, so an absolute overlay in its slotted
        content is always clipped: fixed (which escapes into the top layer) is the default. A private
@@ -230,21 +234,27 @@ export const styles = css`
   .world {
     position: absolute;
     inset-block-start: 0;
-    inset-inline-start: 0;
+    /* policy-allow(physical-css): the world's transform origin and its translate() pan are
+       physical; anchoring it inline-start would shift it under RTL. */
+    left: 0;
     inline-size: 100%;
     block-size: 100%;
     transform-origin: 0 0;
     will-change: transform;
+    /* The world only transforms its content; the viewport-sized background behind it receives
+       empty-space presses, while nodes and edge strokes re-enable their own hit testing. */
+    pointer-events: none;
   }
   [part='background'] {
-    position: absolute;
-    inset-block-start: -200%;
-    inset-inline-start: -200%;
-    inline-size: 500%;
-    block-size: 500%;
+    --_lr-flow-grid-cell: calc(var(--lr-flow-canvas-grid-size, var(--_lr-flow-canvas-grid-size, var(--lr-size-0-5rem))) * var(--_lr-flow-background-zoom, 1));
     background-image: radial-gradient(circle, var(--lr-color-border-subtle) var(--lr-size-1px), transparent var(--lr-size-1px));
-    background-size: var(--lr-flow-canvas-grid-size, var(--_lr-flow-canvas-grid-size, var(--lr-size-0-5rem))) var(--lr-flow-canvas-grid-size, var(--_lr-flow-canvas-grid-size, var(--lr-size-0-5rem)));
+    background-size: var(--_lr-flow-grid-cell) var(--_lr-flow-grid-cell);
+    /* policy-allow(physical-css): the pan offset is a physical translate of the world plane. */
+    background-position: var(--_lr-flow-pan-x, 0) var(--_lr-flow-pan-y, 0);
     cursor: grab;
+  }
+  [part='viewport'][data-empty] [part='background'] {
+    pointer-events: none;
   }
   [part='viewport'][data-panning] [part='background'] {
     cursor: grabbing;
@@ -353,6 +363,18 @@ export const styles = css`
      hidden. */
   [part='viewport'][data-drop-active]:focus-visible {
     box-shadow: inset 0 0 0 var(--lr-focus-ring-width) var(--lr-focus-ring-color);
+  }
+  /* Forced colors drop box-shadow, which would leave the focused drop target with no focus
+     indicator; an inset border on an overlay keeps a second, system-colored channel. */
+  @media (forced-colors: active) {
+    [part='viewport'][data-drop-active]:focus-visible::after {
+      content: '';
+      position: absolute;
+      inset: var(--lr-size-2px);
+      border: var(--lr-focus-ring-width) solid Highlight;
+      pointer-events: none;
+      z-index: var(--lr-layer-content);
+    }
   }
   [part='edge'][data-running] {
     stroke-dasharray: 6 4;

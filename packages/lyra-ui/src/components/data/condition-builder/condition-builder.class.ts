@@ -1,7 +1,13 @@
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
-import { readOwnDataValue } from '../../../internal/data-descriptors.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+  readOwnDataValue,
+} from '../../../internal/data-descriptors.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { BUILDER_CHILD_EVENTS, OWNED_CONTROL_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { boundedRecordString, normalizeLabeledOptions } from '../../../internal/record-normalize.js';
@@ -10,6 +16,7 @@ import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { ref } from 'lit/directives/ref.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
@@ -205,17 +212,35 @@ function normalizeOptions(value: unknown): readonly ConditionBuilderFieldOption[
 
 function normalizeOperators(value: unknown): readonly ConditionBuilderOperator[] | undefined {
   if (!isRuntimeArray(value)) return undefined;
-  const result = [...new Set(value
-    .slice(0, MAX_OPTIONS)
-    .filter((entry): entry is ConditionBuilderOperator => OPERATORS.has(entry as ConditionBuilderOperator)))];
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return undefined;
+  const seen = new Set<ConditionBuilderOperator>();
+  const result: ConditionBuilderOperator[] = [];
+  const limit = Math.min(length, MAX_OPTIONS);
+  for (let index = 0; index < limit; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const entry = descriptor.value;
+    if (typeof entry !== 'string' || !OPERATORS.has(entry as ConditionBuilderOperator)) continue;
+    const operator = entry as ConditionBuilderOperator;
+    if (seen.has(operator)) continue;
+    seen.add(operator);
+    result.push(operator);
+  }
   return result.length > 0 ? Object.freeze(result) : undefined;
 }
 
 function normalizeFields(value: unknown): readonly ConditionBuilderField[] {
   if (!isRuntimeArray(value)) return EMPTY_FIELDS;
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return EMPTY_FIELDS;
   const names = new Set<string>();
   const result: ConditionBuilderField[] = [];
-  for (const candidate of value.slice(0, MAX_FIELDS)) {
+  const limit = Math.min(length, MAX_FIELDS);
+  for (let index = 0; index < limit; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const candidate = descriptor.value;
     if (!isSafeNonArrayObject(candidate)) continue;
     const name = boundedString(readOwnDataValue(candidate, 'name'));
     const type = readOwnDataValue(candidate, 'type');
@@ -255,10 +280,16 @@ function normalizeConditionValue(value: unknown): ConditionBuilderCondition['val
   if (typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number') return value;
   if (!isRuntimeArray(value)) return undefined;
-  return Object.freeze(value
-    .slice(0, MAX_OPTIONS)
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => boundedString(entry)));
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return Object.freeze([]);
+  const result: string[] = [];
+  const limit = Math.min(length, MAX_OPTIONS);
+  for (let index = 0; index < limit; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    if (typeof descriptor.value === 'string') result.push(boundedString(descriptor.value));
+  }
+  return Object.freeze(result);
 }
 
 function normalizeConditionBuilderValue(value: unknown, limit: number, fixed: ConditionBuilderCombinator | undefined): ConditionBuilderValue {
@@ -268,7 +299,12 @@ function normalizeConditionBuilderValue(value: unknown, limit: number, fixed: Co
   const conditions: ConditionBuilderCondition[] = [];
   const ids = new Set<string>();
   if (isRuntimeArray(source)) {
-    for (const candidate of source.slice(0, limit)) {
+    const sourceLength = readOwnArrayLength(source) ?? 0;
+    const maxEntries = Math.min(sourceLength, limit);
+    for (let index = 0; index < maxEntries; index += 1) {
+      const descriptor = getOwnDataDescriptor(source, String(index));
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      const candidate = descriptor.value;
       if (!isSafeNonArrayObject(candidate)) continue;
       const id = boundedString(readOwnDataValue(candidate, 'id'));
       if (id.trim().length === 0 || ids.has(id)) continue;
@@ -429,23 +465,29 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   private _fixedCombinator?: ConditionBuilderCombinator;
   private _maxConditions?: number;
 
-  /** Fixes the query combinator to `and` or `or` and hides the combinator control. */
+  /** Fixes the query combinator to `and` or `or` and hides the combinator control. A change forgets
+   *  the remembered `value` source, so reassigning the same record is normalized again. */
   get fixedCombinator(): ConditionBuilderCombinator | undefined { return this._fixedCombinator; }
   set fixedCombinator(value: ConditionBuilderCombinator | undefined) {
     const previous = this._fixedCombinator;
-    this._fixedCombinator = value === 'and' || value === 'or' ? value : undefined;
+    const next = value === 'and' || value === 'or' ? value : undefined;
+    this._fixedCombinator = next;
+    if (next !== previous) this.valueSnapshot.forgetSource();
     if (this._fixedCombinator && this._value.combinator !== this._fixedCombinator) {
       this.value = { ...this._value, combinator: this._fixedCombinator };
     }
     this.requestUpdate('fixedCombinator', previous);
   }
 
-  /** Maximum admitted conditions, from zero to the 200-row safety ceiling. */
+  /** Maximum admitted conditions, from zero to the 200-row safety ceiling. A change forgets the
+   *  remembered `value` source, so reassigning the same record is normalized again. */
   get maxConditions(): number | undefined { return this._maxConditions; }
   set maxConditions(value: number | undefined) {
     const previous = this._maxConditions;
-    this._maxConditions = typeof value === 'number' && Number.isFinite(value) && value >= 0
+    const next = typeof value === 'number' && Number.isFinite(value) && value >= 0
       ? finiteCount(value, MAX_CONDITIONS, MAX_CONDITIONS) : undefined;
+    this._maxConditions = next;
+    if (next !== previous) this.valueSnapshot.forgetSource();
     if (this._value.conditions.length > this.conditionLimit) {
       this.value = { ...this._value, conditions: this._value.conditions.slice(0, this.conditionLimit) };
     }
@@ -461,8 +503,13 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   }
   private _disabled = false;
   private pendingFocusAdd?: () => boolean;
-  /** A focused add button or combinator that the current update may disable or remove. */
-  private focusHandoff?: { readonly part: string; readonly control: Element; readonly retains: () => boolean };
+  /** A focused builder control that the current update may disable or remove. */
+  private focusHandoff?: {
+    readonly part: string | null;
+    readonly control: Element;
+    readonly rowId: string | null;
+    readonly retains: () => boolean;
+  };
 
   private get _fields(): readonly ConditionBuilderField[] {
     return this.fieldsSnapshot.read();
@@ -747,9 +794,13 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     const active = shadowFocusTarget(this);
-    const part = active?.getAttribute('part');
-    this.focusHandoff = active && (part === 'add-button' || part === 'combinator')
-      ? { part, control: active, retains: captureFocusContinuity(this) }
+    this.focusHandoff = active
+      ? {
+          part: active.getAttribute('part'),
+          control: active,
+          rowId: active.closest('[part="condition"]')?.getAttribute('data-id') ?? null,
+          retains: captureFocusContinuity(this),
+        }
       : undefined;
   }
 
@@ -761,6 +812,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     const retainsFocus = this.pendingFocusAdd;
     this.pendingFocusAdd = undefined;
     if (retainsFocus?.()) {
+      this.focusHandoff = undefined;
       (
         this.renderRoot.querySelector<HTMLElement>('[part="add-button"]:not([disabled])') ??
         this.renderRoot.querySelector<HTMLElement>('[part="field-select"]')
@@ -769,18 +821,22 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     this.handOffUnavailableFocus();
   }
 
-  /** Keeps keyboard focus in the builder when the focused add button is disabled by reaching the
-   *  row limit (focus moves into the appended row) or the focused combinator unmounts (focus moves
-   *  to the first row). */
+  /** Keeps keyboard focus in the builder when the focused control disconnects or becomes disabled. */
   private handOffUnavailableFocus(): void {
     const handoff = this.focusHandoff;
     this.focusHandoff = undefined;
     if (!handoff || this.disabled || !handoff.retains()) return;
-    const { control } = handoff;
-    if (control.isConnected && !(control as Element & { disabled?: boolean }).disabled) return;
-    const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field-select"]');
-    const target = (handoff.part === 'combinator' ? fields[0] : fields[fields.length - 1]) ??
-      this.renderRoot.querySelector<HTMLElement & { disabled?: boolean }>('[part="add-button"]:not([disabled])');
+    const { control, part, rowId } = handoff;
+    if (control.isConnected && !(control as Element & { disabled?: boolean }).disabled && !control.hasAttribute('disabled')) return;
+    const row = rowId ? this.conditionElement(rowId) : null;
+    const rowTarget = row
+      ? (row.querySelector<HTMLElement>('[part="operator-select"]:not([disabled])') ??
+         row.querySelector<HTMLElement>('[part="field-select"]:not([disabled])'))
+      : null;
+    const fields = this.renderRoot.querySelectorAll<HTMLElement>('[part="field-select"]:not([disabled])');
+    const target = rowTarget ??
+      (part === 'combinator' ? fields[0] : fields[fields.length - 1]) ??
+      this.renderRoot.querySelector<HTMLElement>('[part="add-button"]:not([disabled])');
     target?.focus();
   }
 
@@ -795,7 +851,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         part="combinator"
         size="s"
         aria-label=${this.localize('queryBuilderCombinatorLabel')}
-        .value=${combinator}
+        .value=${live(combinator)}
         ?disabled=${this.disabled}
         @change=${(event: Event) =>
           this.consumeChildEvent(event, () =>
@@ -861,7 +917,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           aria-label=${valueLabel}
           error-text=${valueError}
           placeholder=${this.localize('queryBuilderValuePlaceholder')}
-          .value=${current}
+          .value=${live(current)}
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
@@ -882,7 +938,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           size="s"
           aria-label=${valueLabel}
           error-text=${valueError}
-          .value=${current}
+          .value=${live(current)}
           .min=${typeof field.min === 'string' ? field.min : ''}
           .max=${typeof field.max === 'string' ? field.max : ''}
           ?disabled=${this.disabled}
@@ -903,7 +959,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           aria-label=${valueLabel}
           error-text=${valueError}
           placeholder=${this.localize('queryBuilderValuePlaceholder')}
-          .value=${current}
+          .value=${live(current)}
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
@@ -958,7 +1014,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
         placeholder=${field.placeholder ?? ''}
         aria-label=${valueLabel}
           error-text=${valueError}
-        .value=${current}
+        .value=${live(current)}
         ?disabled=${this.disabled}
         @lr-input=${(event: Event) =>
           this.consumeChildEvent(event, () =>
@@ -989,7 +1045,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           aria-label=${this.rowControlName(this.localize('queryBuilderFieldLabel'), index)}
           error-text=${validationCode === 'field-unavailable' ? this.issueText(index) : nothing}
           placeholder=${this.localize('queryBuilderFieldPlaceholder')}
-          .value=${condition.field}
+          .value=${live(condition.field)}
           ?disabled=${this.disabled}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>
@@ -1008,7 +1064,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
             (validationCode === 'operator-arity' && (condition.operator === '' || isUnaryOperator(condition.operator)))
             ? this.issueText(index) : nothing}
           placeholder=${this.localize('queryBuilderOperatorPlaceholder')}
-          .value=${condition.operator}
+          .value=${live(condition.operator)}
           ?disabled=${this.disabled || !field}
           @change=${(event: Event) =>
             this.consumeChildEvent(event, () =>

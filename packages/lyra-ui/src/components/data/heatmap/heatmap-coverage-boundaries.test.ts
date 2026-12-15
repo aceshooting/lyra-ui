@@ -62,7 +62,7 @@ for (const direction of ['ltr', 'rtl']) {
   });
 }
 
-it('skips excluded exact cells and leaves focus in place when Home targets an excluded endpoint', async () => {
+it('skips excluded exact cells, and Home scans inward past an excluded endpoint', async () => {
   const input = provider(2, 4);
   const interactive: NonNullable<LyraHeatmap['cellInteractive']> = position =>
     !('row' in position) || position.col !== 1 && position.col !== 2;
@@ -80,8 +80,7 @@ it('skips excluded exact cells and leaves focus in place when Home targets an ex
   denied.length = 0;
   await sendKeys({ press: 'Home' });
   await waitUntil(() => denied.length > 0);
-  await el.updateComplete;
-  expect(focusedCoordinate(el)).to.equal('0:3');
+  await waitUntil(() => focusedCoordinate(el) === '0:1', 'Home reaches the first interactive cell of the row');
   expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-source-row="0"][data-source-col="0"]')?.disabled).to.equal(true);
 });
 

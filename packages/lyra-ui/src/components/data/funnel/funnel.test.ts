@@ -1,4 +1,5 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { expect, fixture, html } from '@open-wc/testing';
 import type { LyraFunnel, LyraFunnelStage } from './funnel.class.js';
 import '../../lr-funnel.js';
@@ -492,4 +493,31 @@ it('isolates caller stage labels under an RTL host', async () => {
   const el = (await fixture(html`<lr-funnel dir="rtl" label="Funnel" .stages=${[{ label: '(draft)', value: 10 }]}></lr-funnel>`)) as LyraFunnel;
   const node = el.shadowRoot!.querySelector('[part="stage-label"] > bdi');
   expect(node ? `${node.getAttribute('dir')}:${node.textContent}` : null).to.equal('auto:(draft)');
+});
+
+it('normalizes negative zero and sub-precision negative shares to unsigned zero in stages and comparison', async () => {
+  const series: LyraFunnelStage[] = [
+    { label: 'Start', value: 100 },
+    { label: 'Negative zero', value: -0 },
+    { label: 'Sub-precision negative', value: -1e-25 },
+  ];
+  const el = await fixture<LyraFunnel>(
+    html`<lr-funnel .stages=${series} .comparison=${series}></lr-funnel>`,
+  );
+  expect(parts(el, 'stage-share').map(text)).to.deep.equal(['100%', '0%', '0%']);
+  expect(parts(el, 'comparison-value').map(text)).to.deep.equal([
+    'Comparison: 100%',
+    'Comparison: 0%',
+    'Comparison: 0%',
+  ]);
+});
+
+it('renders no template whitespace inside funnel track or base under white-space: pre', async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div><lr-funnel .stages=${SIGNUP_FUNNEL} .comparison=${SIGNUP_FUNNEL}></lr-funnel></div>`,
+  );
+  wrapper.style.whiteSpace = 'pre';
+  const el = wrapper.querySelector<LyraFunnel>('lr-funnel')!;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
 });

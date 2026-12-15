@@ -218,6 +218,12 @@ export const styles = css`
       forced-color-adjust: none;
     }
     [part='toggle']:where([aria-pressed='true']) { border-color: Highlight; }
+    [part='hint-trigger']:hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='hint-trigger']:active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) solid Highlight;
+    }
     [part='bar'] {
       forced-color-adjust: none;
       background: Canvas;

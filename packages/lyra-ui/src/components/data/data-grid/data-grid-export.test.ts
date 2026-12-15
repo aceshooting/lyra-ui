@@ -869,3 +869,41 @@ it("writes the locale decimal comma into CSV on request and keeps the point by d
   expect(element.getDataAsCsv({ ...options, decimal: "," })).to.equal("'-1.5,\"1234,5\"\r\nx,\"-12,5\"");
   expect(rowsAsDelimited(amounts, columns, { ...options, delimiter: "\t", decimal: "," })).to.equal("'-1.5\t1234,5\r\nx\t-12,5");
 });
+
+it('escapes formula-leading headers in getDataAsCsv and copySelectedRows unless escapeFormulas is false', async () => {
+  const formulaColumns: DataGridColumn<Person>[] = [
+    { field: 'name', label: '=HYPERLINK("https://example.test")' },
+    { field: 'score', label: '-Score' },
+  ];
+  const element = await dataGrid(html`
+    <lr-data-grid label="Export" row-key="id" .columns=${formulaColumns} .data=${rows.slice(0, 1)}></lr-data-grid>
+  `);
+  expect(element.getDataAsCsv().split('\r\n')).to.deep.equal([
+    '"\'=HYPERLINK(""https://example.test"")",\'-Score',
+    'Ada,7',
+  ]);
+  expect(element.getDataAsCsv({ escapeFormulas: false }).split('\r\n')).to.deep.equal([
+    '"=HYPERLINK(""https://example.test"")",-Score',
+    'Ada,7',
+  ]);
+
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writes: string[] = [];
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (text: string) => {
+        writes.push(text);
+      },
+    },
+  });
+  try {
+    const copied = oneEvent(element, 'lr-copy');
+    element.copySelectedRows();
+    await copied;
+    expect(writes[0]?.split('\r\n')[0]).to.equal('"\'=HYPERLINK(""https://example.test"")"\t\'-Score');
+  } finally {
+    if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});

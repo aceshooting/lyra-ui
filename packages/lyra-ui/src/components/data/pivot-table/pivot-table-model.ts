@@ -5,6 +5,12 @@
  * colocated property test checks it against a naive oracle.
  */
 import { parseIsoDate, utcDate } from '../../../internal/calendar-date.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getCollator } from '../../../internal/intl-cache.js';
 import { compareNullable } from '../../../internal/sort-compare.js';
@@ -70,6 +76,12 @@ export interface LyraPivotSort {
 
 /** The most records one model aggregates. */
 export const PIVOT_MAX_RECORDS = 100_000;
+
+/** The most fields one axis (`rows` or `columns`) nests; later ids are ignored. */
+export const PIVOT_MAX_AXIS_FIELDS = 32;
+
+/** The most entries read from `fields`, `measures`, `rows`, `columns` or `collapsedKeys`. */
+export const PIVOT_MAX_CONFIG_ENTRIES = 10_000;
 
 const AGGREGATIONS: ReadonlySet<string> = new Set(['sum', 'count', 'avg', 'min', 'max', 'distinct']);
 const FIELD_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'date']);
@@ -142,7 +154,7 @@ export interface PivotInput {
   readonly measures: unknown;
   readonly sort: unknown;
   readonly locale: string;
-  /** Lowers {@link PIVOT_MAX_RECORDS}, for tests. */
+  /** Lowers {@link PIVOT_MAX_RECORDS}, for tests; a non-finite or negative limit is ignored. */
   readonly recordLimit?: number;
 }
 
@@ -185,6 +197,44 @@ function isMissing(value: unknown): boolean {
 
 function isRecord(value: unknown): value is object {
   return (typeof value === 'object' && value !== null) || typeof value === 'function';
+}
+
+/**
+ * The entries of a caller array, read through own data descriptors only: no iterator, `length`
+ * getter, index getter or `Symbol.species` runs. A revoked proxy, a non-array or an unreadable
+ * `length` yields no entries; an accessor-backed or missing index is skipped. At most `limit`
+ * indices are read.
+ */
+export function pivotArrayEntries(value: unknown, limit: number): unknown[] {
+  return pivotArraySnapshot(value, limit).entries;
+}
+
+/** {@link pivotArrayEntries} plus the array's own `length` (0 when unreadable), read once. */
+function pivotArraySnapshot(value: unknown, limit: number): { entries: unknown[]; length: number } {
+  const entries: unknown[] = [];
+  let length = 0;
+  try {
+    if (!Array.isArray(value)) return { entries, length };
+    length = readOwnArrayLength(value) ?? 0;
+    const end = Math.min(length, limit);
+    for (let index = 0; index < end; index += 1) {
+      const descriptor = getOwnDataDescriptor(value, String(index));
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      entries.push(descriptor.value);
+    }
+  } catch {
+    // A proxy trap that throws mid-read leaves the entries read so far.
+  }
+  return { entries, length };
+}
+
+/** Reads `key` of a caller config object once; a throwing getter or proxy trap reads as missing. */
+function readKey(entry: object, key: string): unknown {
+  try {
+    return (entry as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
 }
 
 /** A record's own value for `key`, or a class getter's, never an inherited method or prototype link. */
@@ -325,10 +375,12 @@ class Accumulator {
     this.present += 1;
     if (aggregation === 'count' || typeof value !== 'number' || !Number.isFinite(value)) return;
     this.finite += 1;
-    if (Math.abs(value) > LARGE) (this.large ??= new CompensatedSum()).add(value / SCALE);
-    else this.sum.add(value);
-    if (value < this.min) this.min = value;
-    if (value > this.max) this.max = value;
+    // -0 folds into 0, so min and max never depend on which zero came first.
+    const number = value === 0 ? 0 : value;
+    if (Math.abs(number) > LARGE) (this.large ??= new CompensatedSum()).add(number / SCALE);
+    else this.sum.add(number);
+    if (number < this.min) this.min = number;
+    if (number > this.max) this.max = number;
   }
 
   result(aggregation: LyraPivotAggregation): number | null {
@@ -345,8 +397,8 @@ class Accumulator {
     if (aggregation === 'max') return this.max;
     const divisor = aggregation === 'avg' ? this.finite : 1;
     const total = ((this.large?.value ?? 0) / divisor) * SCALE + this.sum.value / divisor;
-    // Only a true total beyond the number range saturates.
-    return Math.min(Number.MAX_VALUE, Math.max(-Number.MAX_VALUE, total));
+    // Only a true total beyond the number range saturates; a zero total is never -0.
+    return Math.min(Number.MAX_VALUE, Math.max(-Number.MAX_VALUE, total)) || 0;
   }
 }
 
@@ -369,21 +421,24 @@ export function aggregateValues(
 
 function admitFields(input: unknown): Map<string, PivotFieldInfo> {
   const fields = new Map<string, PivotFieldInfo>();
-  if (!Array.isArray(input)) return fields;
-  for (const entry of input as unknown[]) {
+  for (const entry of pivotArrayEntries(input, PIVOT_MAX_CONFIG_ENTRIES)) {
     if (!isRecord(entry)) continue;
-    const candidate = entry as Partial<LyraPivotField>;
-    const id = candidate.id;
+    // Each property is read once, so a getter cannot answer differently later.
+    const id = readKey(entry, 'id');
     if (typeof id !== 'string' || id.trim() === '' || fields.has(id)) continue;
-    const label = typeof candidate.label === 'string' && candidate.label.trim() !== '' ? candidate.label : undefined;
+    const label = readKey(entry, 'label');
+    const type = readKey(entry, 'type');
+    const order = readKey(entry, 'order');
+    const format = readKey(entry, 'format');
+    const accessor = readKey(entry, 'accessor');
     fields.set(id, Object.freeze({
       id,
-      label,
-      type: typeof candidate.type === 'string' && FIELD_TYPES.has(candidate.type) ? candidate.type : 'string',
-      order: typeof candidate.order === 'string' && ORDERS.has(candidate.order) ? candidate.order : 'asc',
-      zoneOffset: zoneOffsetOf(candidate.timeZone),
-      format: typeof candidate.format === 'function' ? candidate.format : undefined,
-      accessor: typeof candidate.accessor === 'function' ? candidate.accessor : undefined,
+      label: typeof label === 'string' && label.trim() !== '' ? label : undefined,
+      type: typeof type === 'string' && FIELD_TYPES.has(type) ? type as LyraPivotFieldType : 'string',
+      order: typeof order === 'string' && ORDERS.has(order) ? order as LyraPivotMemberOrder : 'asc',
+      zoneOffset: zoneOffsetOf(readKey(entry, 'timeZone')),
+      format: typeof format === 'function' ? format as (value: unknown) => string : undefined,
+      accessor: typeof accessor === 'function' ? accessor as (record: unknown) => unknown : undefined,
     }));
   }
   return fields;
@@ -391,8 +446,8 @@ function admitFields(input: unknown): Map<string, PivotFieldInfo> {
 
 function admitAxis(input: unknown, fields: ReadonlyMap<string, PivotFieldInfo>, used: Set<string>): PivotFieldInfo[] {
   const axis: PivotFieldInfo[] = [];
-  if (!Array.isArray(input)) return axis;
-  for (const id of input as unknown[]) {
+  for (const id of pivotArrayEntries(input, PIVOT_MAX_CONFIG_ENTRIES)) {
+    if (axis.length >= PIVOT_MAX_AXIS_FIELDS) break;
     if (typeof id !== 'string' || used.has(id)) continue;
     const field = fields.get(id);
     if (!field) continue;
@@ -408,26 +463,28 @@ const IMPLICIT_COUNT: PivotMeasureInfo = Object.freeze({
 
 function admitMeasures(input: unknown, fields: ReadonlyMap<string, PivotFieldInfo>): PivotMeasureInfo[] {
   const measures: PivotMeasureInfo[] = [];
-  if (!Array.isArray(input)) return measures;
   const ids = new Set<string>();
-  for (const entry of input as unknown[]) {
+  for (const entry of pivotArrayEntries(input, PIVOT_MAX_CONFIG_ENTRIES)) {
     if (!isRecord(entry)) continue;
-    const candidate = entry as Partial<LyraPivotMeasure>;
-    const { id, aggregation } = candidate;
+    const id = readKey(entry, 'id');
+    const aggregation = readKey(entry, 'aggregation');
     if (typeof id !== 'string' || id.trim() === '' || ids.has(id)) continue;
     if (typeof aggregation !== 'string' || !AGGREGATIONS.has(aggregation)) continue;
+    const fieldId = readKey(entry, 'field');
     let field: PivotFieldInfo | undefined;
-    if (candidate.field !== undefined) {
-      field = typeof candidate.field === 'string' ? fields.get(candidate.field) : undefined;
+    if (fieldId !== undefined) {
+      field = typeof fieldId === 'string' ? fields.get(fieldId) : undefined;
       if (!field) continue;
     } else if (aggregation !== 'count') continue;
+    const label = readKey(entry, 'label');
+    const format = readKey(entry, 'format');
     ids.add(id);
     measures.push(Object.freeze({
       id,
-      aggregation,
+      aggregation: aggregation as LyraPivotAggregation,
       field,
-      label: typeof candidate.label === 'string' && candidate.label.trim() !== '' ? candidate.label : undefined,
-      format: isRecord(candidate.format) ? candidate.format : undefined,
+      label: typeof label === 'string' && label.trim() !== '' ? label : undefined,
+      format: isRecord(format) ? format as Intl.NumberFormatOptions : undefined,
       source: entry as LyraPivotMeasure,
     }));
   }
@@ -436,7 +493,8 @@ function admitMeasures(input: unknown, fields: ReadonlyMap<string, PivotFieldInf
 
 function admitSort(input: unknown, measures: readonly PivotMeasureInfo[]): LyraPivotSort | null {
   if (!isRecord(input)) return null;
-  const { measure, direction } = input as Partial<LyraPivotSort>;
+  const measure = readKey(input, 'measure');
+  const direction = readKey(input, 'direction');
   if (direction !== 'asc' && direction !== 'desc') return null;
   if (typeof measure !== 'string' || !measures.some((entry) => entry.source !== null && entry.id === measure)) return null;
   return Object.freeze({ measure, direction });
@@ -474,9 +532,10 @@ export function buildPivotModel(input: PivotInput): PivotModel {
   const implicitCount = admitted.length === 0;
   const measures = implicitCount ? [IMPLICIT_COUNT] : admitted;
   const sort = admitSort(input.sort, measures);
-  const limit = typeof input.recordLimit === 'number' && input.recordLimit >= 0 ? input.recordLimit : PIVOT_MAX_RECORDS;
-  const data = Array.isArray(input.data) ? (input.data as readonly unknown[]) : [];
-  const scanned = Math.min(data.length, limit);
+  const limit = typeof input.recordLimit === 'number' && Number.isFinite(input.recordLimit) && input.recordLimit >= 0
+    ? Math.min(Math.floor(input.recordLimit), PIVOT_MAX_RECORDS) : PIVOT_MAX_RECORDS;
+  const { entries: data, length: sourceCount } = pivotArraySnapshot(input.data, limit);
+  const scanned = data.length;
 
   const rowRoot = createNode(0, 0, null, ROOT, 0);
   const colRoot = createNode(0, 0, null, ROOT, 0);
@@ -570,7 +629,7 @@ export function buildPivotModel(input: PivotInput): PivotModel {
 
   const model: ModelInternals = {
     fields, rowFields, columnFields, measures, implicitCount, sort, rowRoot, colRoot,
-    recordCount, sourceCount: data.length, recordLimited: data.length > limit, memberPath,
+    recordCount, sourceCount, recordLimited: sourceCount > limit, memberPath,
     rowNodes, colNodes, rowPaths: Int32Array.from(rowPaths), colPaths: Int32Array.from(colPaths),
     values, rowMargin, colMargin,
   };

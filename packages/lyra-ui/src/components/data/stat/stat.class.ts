@@ -25,7 +25,16 @@ import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './stat.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import { bdi } from '../../../internal/bidi.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  ownDataDescriptorValue,
+  readOwnArrayLength,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_statRowsInputLimit, LYRA_DEFAULT_statTrendAnnouncement, LYRA_DEFAULT_statTrendBad, LYRA_DEFAULT_statTrendDecreased, LYRA_DEFAULT_statTrendGood, LYRA_DEFAULT_statTrendIncreased, LYRA_DEFAULT_trendUnchanged } from '../../../internal/default-strings/data.generated.js';
@@ -33,6 +42,18 @@ import { LYRA_DEFAULT_statRowsInputLimit, LYRA_DEFAULT_statTrendAnnouncement, LY
 
 export type StatGoodDirection = 'up' | 'down';
 export type StatOrientation = LyraOrientation;
+const GOOD_DIRECTION = literalSetConverter<StatGoodDirection>(['up', 'down'], 'up');
+const VARIANT = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, 'neutral');
+const FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
+const ORIENTATION = literalSetConverter<StatOrientation>(['vertical', 'horizontal'], 'vertical');
+const EMPTY_ROWS: readonly StatRow[] = Object.freeze([]);
+const BLANK_ROW: StatRow = Object.freeze({ label: '', value: '' });
+
+/** Whether a click carries mouse fields, whichever window created it. */
+function isMouseEventLike(event: Event): event is MouseEvent {
+  return 'ctrlKey' in event && 'clientX' in event && 'button' in event;
+}
+
 export interface StatRow {
   readonly label: string;
   readonly value: string;
@@ -207,8 +228,9 @@ export class LyraStat extends LyraElement {
   @property() value = '';
   /** Optional unit displayed beside the headline value. */
   @property() unit = '';
-  /** Semantic color of the headline value. */
-  @property({ reflect: true }) variant: LyraVariant = 'neutral';
+  /** Semantic color of the headline value. Unsupported values, `null` and attribute removal
+   *  normalize to `neutral`. */
+  @property({ reflect: true, converter: VARIANT }) variant: LyraVariant = 'neutral';
   /** When set to a safe URL, renders the whole stat as a real anchor instead of a static div. */
   @property() href?: string;
   /** Native anchor target, used only while `href` resolves to a link. Any target adds
@@ -234,31 +256,41 @@ export class LyraStat extends LyraElement {
   /** Caption fallback. Removing the attribute omits it without hiding assigned caption content. */
   @property() caption = '';
   /** Which trend direction counts as "good" — inverts arrow/color polarity for
-   *  cost/latency/error-rate-style metrics where a decrease is the win. */
-  @property({ attribute: 'good-direction' }) goodDirection: StatGoodDirection = 'up';
-  private _rows: readonly StatRow[] = [];
+   *  cost/latency/error-rate-style metrics where a decrease is the win. Unsupported values, `null`
+   *  and attribute removal normalize to `up`. */
+  @property({ attribute: 'good-direction', converter: GOOD_DIRECTION }) goodDirection: StatGoodDirection = 'up';
+  private _rows: readonly StatRow[] = EMPTY_ROWS;
   /** Breakdown rows rendered as a simple label/value list beneath the caption. The first 10,000
    * rows are snapshotted and frozen so caller mutation cannot bypass the reactive boundary;
-   * reassign the collection to update. */
+   * reassign the collection to update. Only own data elements and fields are read: accessors are
+   * never invoked and a record with an accessor-backed field is skipped, while a hole or an entry
+   * that is not an object keeps its position as a blank row and never reads an inherited value. */
   @property({ attribute: false })
   get rows(): readonly StatRow[] { return this._rows; }
   set rows(value: readonly StatRow[]) {
     const previous = this._rows;
     const snapshot: StatRow[] = [];
-    if (isRuntimeArray(value)) {
-      for (const row of value) {
-        try {
-          snapshot.push(Object.freeze({
-            label: typeof row?.label === 'string' ? row.label : '',
-            value: typeof row?.value === 'string' ? row.value : '',
-            ...(typeof row?.exactValue === 'string' ? { exactValue: row.exactValue } : {}),
-          }));
-        } catch {
-          // Retain the safe prefix and later valid rows when an untyped record getter throws.
-        }
+    const length = isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+    for (let index = 0; index < length; index++) {
+      const entry = getOwnDataDescriptor(value, String(index));
+      if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      const row: unknown = entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value;
+      if (typeof row !== 'object' || row === null) {
+        snapshot.push(BLANK_ROW);
+        continue;
       }
+      const fields = (['label', 'value', 'exactValue'] as const).map(key => getOwnDataDescriptor(row, key));
+      if (fields.includes(UNSAFE_OWN_DATA_DESCRIPTOR)) continue;
+      const [label, text, exactValue] = fields.map(ownDataDescriptorValue);
+      snapshot.push(Object.freeze({
+        label: typeof label === 'string' ? label : '',
+        value: typeof text === 'string' ? text : '',
+        ...(typeof exactValue === 'string' ? { exactValue } : {}),
+      }));
     }
-    this._rows = Object.freeze(snapshot);
+    // A reflection trap may have assigned newer rows while this snapshot was taken; that write wins.
+    if (this._rows !== previous) return;
+    this._rows = snapshot.length ? Object.freeze(snapshot) : EMPTY_ROWS;
     this.requestUpdate('rows', previous);
   }
   /** Visual emphasis (e.g. for a "headline" stat in a group) — orthogonal to
@@ -295,13 +327,15 @@ export class LyraStat extends LyraElement {
    *  both are set (nothing left to tighten), and it also drops `emphasis`'s accent edge — that
    *  edge is card chrome — while `emphasis`'s brand value tint still applies. A `plain` stat with
    *  a safe `href` swaps the card's border-color/lift hover affordance (invisible with no border)
-   *  for an underline on `[part='value']`. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+   *  for an underline on `[part='value']`. Unsupported values, `null` and attribute removal
+   *  normalize to `card`. */
+  @property({ reflect: true, converter: FRAME }) frame: LyraFrame = 'card';
   /** Layout axis. `'vertical'` (the default) stacks label, value, trend, sub and caption.
    *  `'horizontal'` lays label, value+unit, trend, sub and caption out on a single wrapping
    *  baseline row; `[part='spark']` and `[part='rows']` have no sensible place on a text baseline
-   *  and stay stacked on their own full-width line beneath that row. */
-  @property({ reflect: true }) orientation: StatOrientation = 'vertical';
+   *  and stay stacked on their own full-width line beneath that row. Unsupported values, `null`
+   *  and attribute removal normalize to `vertical`. */
+  @property({ reflect: true, converter: ORIENTATION }) orientation: StatOrientation = 'vertical';
   /** Fills the parent's block size: the host and `[part='base']` take `block-size: 100%` and, in
    *  the vertical orientation, the caption (with the breakdown rows after it) is pushed to the
    *  block end, so tiles in a grid row share one height and one caption baseline. Also stretches a
@@ -337,6 +371,12 @@ export class LyraStat extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // Attribute reads normalize through the converters; direct writes normalize here, before
+    // reflection, so an unsupported or null value never reaches styling or trend polarity.
+    this.variant = VARIANT.normalize(this.variant);
+    this.frame = FRAME.normalize(this.frame);
+    this.orientation = ORIENTATION.normalize(this.orientation);
+    this.goodDirection = GOOD_DIRECTION.normalize(this.goodDirection);
     if (changed.has('rows')) {
       this.rowLabelIds = this.rows.map(() => nextId('stat-row-label'));
     }
@@ -346,10 +386,13 @@ export class LyraStat extends LyraElement {
     if (containsNestedInteractive(event, event.currentTarget)) return;
     if (event.defaultPrevented) return;
     const anchor = this.shadowRoot?.querySelector<HTMLAnchorElement>('[part="base"][href]');
-    const MouseEventConstructor = this.ownerDocument.defaultView?.MouseEvent;
+    const view = this.ownerDocument.defaultView;
+    const MouseEventConstructor = view?.MouseEvent;
     if (!anchor) return;
     event.stopPropagation();
-    if (MouseEventConstructor && event instanceof MouseEventConstructor) {
+    // A realm-neutral shape check: a click created in another window (a parent frame or iframe)
+    // fails `instanceof` against this document's constructor but still carries its modifiers.
+    if (MouseEventConstructor && isMouseEventLike(event)) {
       const platform = detectPlatform(this.ownerDocument.defaultView?.navigator);
       const newContext = event.shiftKey || (platform === 'mac' ? event.metaKey : event.ctrlKey);
       const previousTarget = anchor.getAttribute('target');
@@ -366,7 +409,8 @@ export class LyraStat extends LyraElement {
           bubbles: true,
           cancelable: true,
           composed: true,
-          view: event.view,
+          // A foreign window is not a valid view for this realm's event.
+          view: event.view === view ? event.view : null,
           detail: event.detail,
           button: event.button,
           buttons: event.buttons,
@@ -470,7 +514,8 @@ export class LyraStat extends LyraElement {
     const linked = Boolean(href);
     // While the skeleton stands in for the value, the unit and exact text describe a value that is
     // not shown: neither is exposed, focusable or revealed until the real value arrives.
-    const unit = this.loading ? '' : this.unit;
+    // `prose` hides the unit visually, so it is not exposed either.
+    const unit = this.loading || this.prose ? '' : this.unit;
     const exactValue = this.loading ? '' : this.exactValue;
     const exactId = exactValue ? `${this.valueId}-exact` : undefined;
     const hasTrend = this.deltaPercent !== null;
@@ -507,15 +552,15 @@ export class LyraStat extends LyraElement {
         ${exactId ? html`<span id=${exactId} class="exact-reveal" aria-hidden="true">${exactValue}</span>` : nothing}
       </div>
       ${trend}
-      <div part="sub" ?hidden=${!hasSub}>
-        <slot name="sub">${this.sub}</slot>
-      </div>
-      <div part="spark" ?hidden=${!this.slotPresence.has('spark')}>
-        <slot name="spark"></slot>
-      </div>
-      <div part="caption" ?hidden=${!hasCaption}>
-        <slot name="caption">${this.caption}</slot>
-      </div>
+      <div part="sub" ?hidden=${!hasSub}
+        ><slot name="sub">${this.sub}</slot></div
+      >
+      <div part="spark" ?hidden=${!this.slotPresence.has('spark')}
+        ><slot name="spark"></slot></div
+      >
+      <div part="caption" ?hidden=${!hasCaption}
+        ><slot name="caption">${this.caption}</slot></div
+      >
       ${notice ? html`<div part="limit">${notice}</div>` : nothing}
       <div part="rows" ?hidden=${this.rows.length === 0}>
         ${this.rows.map((row, i) => {
@@ -548,7 +593,7 @@ export class LyraStat extends LyraElement {
             href=${href}
             target=${this.target || nothing}
             rel=${resolveGuardedRel(this.rel, this.target) ?? nothing}
-            aria-label=${this.accessibleLabel ?? nothing}
+            aria-label=${normalizeLabel(this.accessibleLabel) ?? nothing}
             aria-describedby=${exactId ?? nothing}
             ><span class="sr-only">${[this.label, this.loading ? '' : this.value, unit].filter(Boolean).join(' ')}</span></a
           >

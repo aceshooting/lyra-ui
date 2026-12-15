@@ -815,4 +815,253 @@ describe('<lr-data-view>', () => {
     }
     expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
   });
+
+  it('ignores view requests from slotted lr-widget children in empty and actions slots', async () => {
+    const emptyHost = await mount(html`
+      <lr-data-view .columns=${COLUMNS} .rows=${[]}>
+        <lr-widget
+          slot="empty"
+          .activeViewId=${'bar'}
+          .views=${[{ viewId: 'bar', label: 'Inner bar' }, { viewId: 'pie', label: 'Inner pie' }]}
+        ></lr-widget>
+      </lr-data-view>
+    `);
+    const outerRequests: string[] = [];
+    emptyHost.addEventListener('lr-data-view-change-request', () => outerRequests.push('empty'));
+    const emptyWidget = emptyHost.querySelector<LyraWidget>('lr-widget[slot="empty"]')!;
+    await emptyWidget.updateComplete;
+    const emptyPie = Array.from(emptyWidget.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="view-toggle"]'))
+      .find((button) => button.dataset['viewId'] === 'pie')!;
+    emptyPie.click();
+    await emptyWidget.updateComplete;
+    await emptyHost.updateComplete;
+    expect(emptyWidget.activeViewId).to.equal('pie');
+    expect(emptyHost.view).to.equal('table');
+    expect(outerRequests).to.deep.equal([]);
+
+    const actionsHost = await mount(html`
+      <lr-data-view .columns=${COLUMNS} .rows=${ROWS}>
+        <lr-widget
+          slot="actions"
+          .activeViewId=${'table'}
+          .views=${[{ viewId: 'table', label: 'A' }, { viewId: 'bar', label: 'B' }]}
+        ></lr-widget>
+      </lr-data-view>
+    `);
+    actionsHost.addEventListener('lr-data-view-change-request', () => outerRequests.push('actions'));
+    const actionWidget = actionsHost.querySelector<LyraWidget>('lr-widget[slot="actions"]')!;
+    await actionWidget.updateComplete;
+    const actionBar = Array.from(actionWidget.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="view-toggle"]'))
+      .find((button) => button.dataset['viewId'] === 'bar')!;
+    actionBar.click();
+    await actionWidget.updateComplete;
+    await actionsHost.updateComplete;
+    expect(actionWidget.activeViewId).to.equal('bar');
+    expect(actionsHost.view).to.equal('table');
+    expect(outerRequests).to.deep.equal([]);
+  });
+
+  it('forwards default English strings and .strings overrides to all composed children', async () => {
+    const emptyEl = await mount(html`<lr-data-view .columns=${COLUMNS} .rows=${[]}></lr-data-view>`);
+    const emptyTable = () => emptyEl.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('[part="table"]')!;
+    await emptyTable().updateComplete;
+    expect(emptyTable().shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('No data');
+    expect(exporter(emptyEl)!.shadowRoot!.querySelector('[part="menu"]')!.getAttribute('aria-label')).to.equal('Download format');
+
+    emptyEl.strings = {
+      noData: 'CUSTOM-NO-DATA',
+      exportFormatMenuLabel: 'CUSTOM-MENU[{label}]',
+      widgetViewGroup: 'CUSTOM-VIEWS',
+      exportFailed: 'CUSTOM-EXPORT-FAILED',
+    };
+    await emptyEl.updateComplete;
+    await emptyTable().updateComplete;
+    await exporter(emptyEl)!.updateComplete;
+    expect(emptyTable().shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('CUSTOM-NO-DATA');
+    expect(exporter(emptyEl)!.shadowRoot!.querySelector('[part="menu"]')!.getAttribute('aria-label')).to.equal('CUSTOM-MENU[Download]');
+
+    const el = await mount();
+    await widget(el).updateComplete;
+    expect(widget(el).shadowRoot!.querySelector('[part="view-toggles"]')!.getAttribute('aria-label')).to.equal('Panel view');
+    el.strings = {
+      widgetViewGroup: 'CUSTOM-VIEWS',
+      exportFormatMenuLabel: 'CUSTOM-MENU[{label}]',
+      exportFailed: 'CUSTOM-EXPORT-FAILED',
+      noData: 'CUSTOM-NO-DATA',
+    };
+    await el.updateComplete;
+    await widget(el).updateComplete;
+    await exporter(el)!.updateComplete;
+    expect(widget(el).shadowRoot!.querySelector('[part="view-toggles"]')!.getAttribute('aria-label')).to.equal('CUSTOM-VIEWS');
+    expect(exporter(el)!.shadowRoot!.querySelector('[part="menu"]')!.getAttribute('aria-label')).to.equal('CUSTOM-MENU[Download]');
+
+    await showView(el, 'bar');
+    await picker(el)!.updateComplete;
+    await chart(el)!.updateComplete;
+    expect(picker(el)!.strings['noData']).to.equal('CUSTOM-NO-DATA');
+    expect(chart(el)!.strings['noData']).to.equal('CUSTOM-NO-DATA');
+
+    const target = chart(el)!;
+    const original = target.exportData;
+    try {
+      (target as unknown as { exportData: () => string }).exportData = () => 'not-a-png';
+      const failed = oneEvent(el, 'lr-export-error');
+      await chooseFormat(el, 'png');
+      await failed;
+      await el.updateComplete;
+      expect(widget(el).textContent).to.include('CUSTOM-EXPORT-FAILED');
+      await waitUntil(() => announced().includes('CUSTOM-EXPORT-FAILED'), 'custom export failure was not announced');
+    } finally {
+      target.exportData = original;
+    }
+  });
+
+  it('repairs invalid view attributes on mount and after mount while preserving same-value listener control', async () => {
+    const initial = await mount(html`<lr-data-view view="invalid" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
+    expect(initial.view).to.equal('table');
+    expect(initial.getAttribute('view')).to.equal('table');
+
+    initial.setAttribute('view', 'invalid');
+    await initial.updateComplete;
+    expect(initial.view).to.equal('table');
+    expect(initial.getAttribute('view')).to.equal('table');
+
+    initial.view = 'bar';
+    await initial.updateComplete;
+    initial.setAttribute('view', 'unknown');
+    await initial.updateComplete;
+    expect(initial.view).to.equal('table');
+    expect(initial.getAttribute('view')).to.equal('table');
+
+    initial.addEventListener('lr-data-view-change-request', () => {
+      initial.view = 'table';
+    }, { once: true });
+    toggle(initial, 'bar').click();
+    await initial.updateComplete;
+    expect(initial.view).to.equal('table');
+  });
+
+  it('snapshots and normalizes views safely from attributes, arrays, getters, and hostile proxies', async () => {
+    const el = await mount();
+    const raw = ['pie', 'bogus', 'bar', 'pie'];
+    el.views = raw as unknown as LyraDataView['views'];
+    raw.push('table');
+    await el.updateComplete;
+    expect(el.views).to.deep.equal(['bar', 'pie']);
+    expect(Object.isFrozen(el.views)).to.equal(true);
+    expect(el.availableViews).to.deep.equal(['table', 'bar', 'pie']);
+
+    const same = ['bar'] as const;
+    el.views = same;
+    await el.updateComplete;
+    el.views = same;
+    expect(el.isUpdatePending).to.equal(false);
+
+    let getterReads = 0;
+    const withGetter: unknown[] = ['pie'];
+    Object.defineProperty(withGetter, 1, {
+      enumerable: true,
+      get() {
+        getterReads += 1;
+        return 'bar';
+      },
+    });
+    el.views = withGetter as unknown as LyraDataView['views'];
+    await el.updateComplete;
+    expect(getterReads).to.equal(0);
+    expect(el.views).to.deep.equal(['pie']);
+
+    const hostile = new Proxy([], {
+      get() { throw new Error('proxy get'); },
+      getOwnPropertyDescriptor() { throw new Error('proxy descriptor'); },
+    });
+    el.views = hostile as unknown as LyraDataView['views'];
+    await el.updateComplete;
+    expect(el.views).to.deep.equal(['table', 'bar', 'pie']);
+
+    const replacement: LyraDataView['views'] = ['bar'];
+    const reentrant = new Proxy(['pie'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.views = replacement;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.views = reentrant as unknown as LyraDataView['views'];
+    await el.updateComplete;
+    expect(el.views).to.deep.equal(['bar']);
+  });
+
+  it('formats and end-aligns table numbers on all-numeric datasets without changing numericColumns', async () => {
+    const el = await mount(html`
+      <lr-data-view
+        lang="de"
+        .columns=${[{ id: 'year', label: 'Year' }, { id: 'sales', label: 'Sales' }]}
+        .rows=${[{ year: 2024, sales: 1234.5 }]}
+      ></lr-data-view>
+    `);
+    expect(el.numericColumns).to.deep.equal([]);
+    expect(el.availableViews).to.deep.equal(['table']);
+    const table = el.shadowRoot!.querySelector<HTMLElement>('[part="table"]')!;
+    await waitUntil(() => table.shadowRoot?.querySelector('[part~="row"]'), 'row rendered');
+    const cells = Array.from(table.shadowRoot!.querySelectorAll<HTMLElement>('[part~="row"] [part~="cell"]'));
+    expect(cells.map((cell) => cell.textContent?.trim())).to.deep.equal(['2.024', '1.234,5']);
+    expect(cells.map((cell) => cell.getAttribute('data-align'))).to.deep.equal(['end', 'end']);
+  });
+
+  it('awaits a pending host update before SVG and PNG export and fails PNG in an ownerless document', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    await waitUntil(() => chart(el)!.shadowRoot?.querySelector('[part="bar"]') != null, 'bars rendered');
+    await chart(el)!.updateComplete;
+
+    const svgDownload = await captureDownload(async () => {
+      const button = exporter(el)!;
+      button.open = true;
+      await button.updateComplete;
+      const svgItem = Array.from(button.shadowRoot!.querySelectorAll<HTMLElement>('[part~="menu-item"]'))
+        .find((candidate) => candidate.textContent?.includes('SVG'))!;
+      el.rows = [{ region: 'PendingUpdate', sales: 999, visits: 4 }];
+      expect(el.isUpdatePending).to.equal(true);
+      svgItem.click();
+    });
+    expect(svgDownload.name).to.equal('data.svg');
+    expect(svgDownload.text).to.include('PendingUpdate');
+
+    await showView(el, 'pie');
+    await waitUntil(() => chart(el) !== null, 'pie chart rendered');
+    const target = chart(el)!;
+    await target.updateComplete;
+    const originalExport = target.exportData;
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    try {
+      (target as unknown as { exportData: (format: string) => string }).exportData = (format) => (format === 'png' ? png : '');
+      const pngDownload = await captureDownload(async () => {
+        const button = exporter(el)!;
+        button.open = true;
+        await button.updateComplete;
+        const pngItem = Array.from(button.shadowRoot!.querySelectorAll<HTMLElement>('[part~="menu-item"]'))
+          .find((candidate) => candidate.textContent?.includes('PNG'))!;
+        el.rows = [{ region: 'PendingPng', sales: 42, visits: 1 }];
+        expect(el.isUpdatePending).to.equal(true);
+        pngItem.click();
+      });
+      expect(pngDownload).to.include({ name: 'data.png', href: png });
+
+      const inertDocument = document.implementation.createHTMLDocument('ownerless');
+      let completed = false;
+      el.addEventListener('lr-export-complete', () => { completed = true; });
+      inertDocument.body.append(inertDocument.adoptNode(el));
+      const failed = oneEvent(el, 'lr-export-error');
+      const pngItem = Array.from(exporter(el)!.shadowRoot!.querySelectorAll<HTMLElement>('[part~="menu-item"]'))
+        .find((candidate) => candidate.textContent?.includes('PNG'))!;
+      pngItem.click();
+      const errorEvent = (await failed) as CustomEvent<{ readonly format: string }>;
+      expect(errorEvent.detail.format).to.equal('png');
+      expect(completed).to.equal(false);
+    } finally {
+      target.exportData = originalExport;
+      if (el.ownerDocument !== document) document.adoptNode(el);
+      el.remove();
+    }
+  });
 });

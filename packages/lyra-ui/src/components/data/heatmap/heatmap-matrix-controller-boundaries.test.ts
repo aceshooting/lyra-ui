@@ -114,7 +114,7 @@ it('refuses an exact window for a coordinate outside the matrix', async () => {
   } finally { test.dispose(); }
 });
 
-it('holds an exact focus on a coordinate the window is already reading until that read settles', async () => {
+it('holds an exact focus on a coordinate the window is already reading until that read settles, without stalling the window', async () => {
   const test = setup(); const provider = source();
   const reads: { row: number; col: number; resolve(value: HeatmapSourceCell): void }[] = [];
   provider.getCell = (row, col) => new Promise(resolve => reads.push({ row, col, resolve }));
@@ -124,10 +124,10 @@ it('holds an exact focus on a coordinate the window is already reading until tha
     expect(reads.map(read => [read.row, read.col])).to.deep.equal([[0, 0], [0, 1]]);
     const focused = test.control.exact(0, 0);
     // A different coordinate settles first: the focus keeps waiting for the window's own read of
-    // (0, 0) instead of reading it again, and the window starts nothing new in the meantime.
+    // (0, 0) instead of reading it again, while the window uses the freed permit for its next cell.
     reads[1]!.resolve({ value: 1, rowLabel: 'Neighbor', columnLabel: 'One' });
     await aTimeout(0);
-    expect(reads.length).to.equal(2);
+    expect(reads.map(read => `${read.row}:${read.col}`)).to.deep.equal(['0:0', '0:1', '1:0']);
     reads[0]!.resolve({ value: 1, rowLabel: 'Shared', columnLabel: 'Zero' });
     expect(await focused).to.deep.equal({ row: 0, col: 0, value: 1, rowLabel: 'Shared', columnLabel: 'Zero' });
     // The window carries on with the rest of its rectangle once the shared read has settled.

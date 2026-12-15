@@ -87,6 +87,15 @@ function abbreviateSvgText(value: string, maxCharacters: number): string {
   return `${characters.slice(0, maxCharacters - 1).join('')}…`;
 }
 
+function measureBBox(el: SVGTextElement): DOMRect | null {
+  if (typeof el.getBBox !== 'function') return null;
+  try {
+    return el.getBBox();
+  } catch {
+    return null;
+  }
+}
+
 function polarToCartesian(angleDeg: number): [number, number] {
   const rad = (angleDeg * Math.PI) / 180;
   return [CENTER + RADIUS * Math.cos(rad), CENTER + RADIUS * Math.sin(rad)];
@@ -296,7 +305,10 @@ export class LyraGauge extends LyraElement {
       if (this.shape === 'linear' && this.observedCaptions.length > 1) {
         const other = this.observedCaptions.find(text => text !== caption)!;
         const otherSource = isValue ? normalizeLabel(this.label) ?? '' : this.displayText;
-        const reserved = other.textContent === otherSource ? Math.min(width / 2, other.getBBox().width) : width / 2;
+        const otherBox = measureBBox(other);
+        const reserved = otherBox === null
+          ? 0
+          : other.textContent === otherSource ? Math.min(width / 2, otherBox.width) : width / 2;
         available = Math.max(0, width - reserved - 2);
       }
       const probe = caption.cloneNode(false) as SVGTextElement;
@@ -304,26 +316,32 @@ export class LyraGauge extends LyraElement {
       caption.after(probe);
       let display = source;
       let compact = false;
+      let unmeasurable = false;
       probe.removeAttribute('data-compact');
       try {
-        const fits = (value: string): boolean => {
+        const fits = (value: string): boolean | null => {
           probe.textContent = value;
-          const box = probe.getBBox();
+          const box = measureBBox(probe);
+          if (box === null) {
+            unmeasurable = true;
+            return null;
+          }
           if (this.shape === 'linear') return box.width <= available;
           const dx = Math.max(Math.abs(box.x - CENTER), Math.abs(box.x + box.width - CENTER));
           const dy = Math.max(Math.abs(box.y - CENTER), Math.abs(box.y + box.height - CENTER));
           return Math.hypot(dx, dy) <= ARC_CAPTION_RADIUS;
         };
-        let fullFits = !source || fits(source);
-        if (!fullFits && isValue && this.shape !== 'linear') {
+        let fullFits: boolean | null = !source || fits(source);
+        if (fullFits === false && isValue && this.shape !== 'linear') {
           probe.setAttribute('data-compact', '');
           compact = true;
           fullFits = fits(source);
         }
-        if (!fullFits) {
-          display = fits('…') ? '…' : '';
+        if (fullFits === false) {
+          const ellipsisFits = fits('…');
+          if (ellipsisFits !== null) display = ellipsisFits ? '…' : '';
         }
-        if (!fullFits && display) {
+        if (fullFits === false && !unmeasurable && display) {
           const segments = typeof Intl.Segmenter === 'function'
             ? Array.from(getSegmenter(this.effectiveLocale, { granularity: 'grapheme' }).segment(source), entry => entry.segment)
             : Array.from(source);
@@ -333,13 +351,16 @@ export class LyraGauge extends LyraElement {
           while (low < high) {
             const mid = Math.floor((low + high) / 2);
             const candidate = segments.slice(0, mid).join('') + '…';
-            if (fits(candidate)) { display = candidate; low = mid + 1; }
+            const candidateFits = fits(candidate);
+            if (candidateFits === null) break;
+            if (candidateFits) { display = candidate; low = mid + 1; }
             else high = mid;
           }
         }
       } finally {
         probe.remove();
       }
+      if (unmeasurable) continue;
       const previous = isValue ? this.valueFit : this.labelFit;
       const shape = this.shape;
       if (

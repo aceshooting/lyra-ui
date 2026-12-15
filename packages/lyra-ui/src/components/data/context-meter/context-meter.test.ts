@@ -1,5 +1,7 @@
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { fixture, expect, html } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-context-meter.js';
@@ -1001,4 +1003,74 @@ it('renders segment bands without inline style attribute writes (style-src CSP)'
   const segment = el.shadowRoot!.querySelector<HTMLElement>('[part="segment"]')!;
   expect(Number.parseFloat(segment.style.flexBasis)).to.equal(25);
   expect(segment.style.getPropertyValue('--lr-context-meter-segment-color')).to.equal('#123456');
+});
+
+it('accepts explicit undefined on optional segment descriptors while rejecting wrong non-undefined types', async () => {
+  const el = await fixture<LyraContextMeter>(html`<lr-context-meter total="100" interactive with-legend></lr-context-meter>`);
+  el.segments = [
+    { label: 'Explicit undefined', value: 40, tone: undefined, color: undefined, disabled: undefined },
+    { label: 'Wrong tone', value: 10, tone: 123 as unknown as ContextMeterSegment['tone'] },
+    { label: 'Wrong color', value: 10, color: null as unknown as string },
+    { label: 'Wrong disabled', value: 10, disabled: 'yes' as unknown as boolean },
+  ];
+  await el.updateComplete;
+
+  const segments = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="segment"]');
+  expect(segments.length).to.equal(1);
+  expect(segments[0]!.getAttribute('data-tone')).to.equal('neutral');
+  expect(segments[0]!.disabled).to.equal(false);
+  expect(segments[0]!.style.getPropertyValue('--lr-context-meter-segment-color')).to.equal('');
+  expect(el.shadowRoot!.querySelector('[part="legend-label"]')?.textContent?.trim()).to.equal('Explicit undefined');
+});
+
+it('preserves the keyboard focus outline and swatch contrast on selected legend rows in forced colors', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraContextMeter>(html`
+      <lr-context-meter
+        interactive
+        with-legend
+        total="100"
+        .selectedIndices=${[0]}
+        .segments=${[
+          { label: 'Docs', value: 40, tone: 'success' },
+          { label: 'Chat', value: 20, tone: 'warning' },
+        ]}
+      ></lr-context-meter>
+    `);
+    await el.updateComplete;
+    const buttons = Array.from(el.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part~="legend-item"]'));
+    const selected = buttons[0]!;
+    const unselected = buttons[1]!;
+
+    const unfocusedSelected = getComputedStyle(selected);
+    const unselectedStyle = getComputedStyle(unselected);
+    expect(unfocusedSelected.backgroundColor).not.to.equal(unselectedStyle.backgroundColor);
+    expect(unfocusedSelected.outlineStyle).to.equal('solid');
+    expect(Number.parseFloat(unfocusedSelected.outlineOffset)).to.be.lessThan(0);
+
+    const selectedSwatch = selected.querySelector<HTMLElement>('[part="legend-swatch"]')!;
+    const selectedLabel = selected.querySelector<HTMLElement>('[part="legend-label"]')!;
+    expect(getComputedStyle(selectedLabel).color).to.equal(unfocusedSelected.color);
+    expect(getComputedStyle(selectedSwatch).backgroundColor).to.equal(unfocusedSelected.color);
+
+    await focusByKeyboard(unselected);
+    const focusedUnselected = getComputedStyle(unselected);
+    const expectedOutlineWidth = focusedUnselected.outlineWidth;
+    const expectedOutlineOffset = focusedUnselected.outlineOffset;
+
+    await focusByKeyboard(selected);
+    const focusedSelected = getComputedStyle(selected);
+    expect(focusedSelected.outlineStyle).to.equal('solid');
+    expect(focusedSelected.outlineWidth).to.equal(expectedOutlineWidth);
+    expect(focusedSelected.outlineOffset).to.equal(expectedOutlineOffset);
+    expect(focusedSelected.backgroundColor).not.to.equal(unselectedStyle.backgroundColor);
+  } finally {
+    await setForcedColors('none');
+  }
 });

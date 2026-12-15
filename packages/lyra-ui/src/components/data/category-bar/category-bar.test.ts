@@ -377,3 +377,36 @@ it('keeps the comparison marker legend swatch visible under forced colors', asyn
     await setForcedColors('none');
   }
 });
+
+it('treats blank strings and booleans assigned to marker as unset, accepts numeric strings, and normalizes negative zero', async () => {
+  const el = await fixture<LyraCategoryBar>(html`<lr-category-bar .values=${[40, 30, 30]}></lr-category-bar>`);
+  for (const unset of ['', '   ', false, true, null, undefined, 'abc', Number.NaN, Number.POSITIVE_INFINITY]) {
+    el.marker = unset as unknown as number;
+    await el.updateComplete;
+    expect(part(el, 'marker') === null, `unset marker for ${String(unset)}`).to.equal(true);
+    expect(text(part(el, 'description'))).to.equal('0 to 40, 40 to 70, 70 to 100');
+  }
+
+  el.marker = ' 62 ' as unknown as number;
+  await el.updateComplete;
+  expect(part(el, 'marker')!.style.insetInlineStart).to.equal('62%');
+  expect(text(part(el, 'description'))).to.equal('Marker: 62, range 40 to 70');
+
+  for (const zero of [-0, '-0', '  -0  ']) {
+    const markerArgs: number[] = [];
+    el.valueFormatter = (value, role) => {
+      if (role === 'marker') markerArgs.push(value);
+      return Object.is(value, -0) ? 'negative-zero' : String(value);
+    };
+    el.marker = zero as unknown as number;
+    await el.updateComplete;
+    expect(part(el, 'marker')!.style.insetInlineStart).to.equal('0%');
+    expect(markerArgs.length).to.be.greaterThan(0);
+    expect(markerArgs.every((value) => Object.is(value, 0))).to.equal(true);
+    expect(text(part(el, 'description'))).to.equal('Marker: 0, range 0 to 40');
+
+    el.valueFormatter = undefined;
+    await el.updateComplete;
+    expect(text(part(el, 'description'))).to.equal('Marker: 0, range 0 to 40');
+  }
+});

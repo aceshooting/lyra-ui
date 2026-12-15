@@ -51,7 +51,7 @@ describe('treemap layout', () => {
     const root = { id: 'root', label: '', children };
     children.push(root, { id: 'leaf', label: 'First', value: 2 }, { id: 'leaf', label: 'Second', value: 3 });
     const tiles = layoutTreemap([root]);
-    expect(tiles.map(t => [t.id, t.value, t.label])).to.deep.equal([['root', 2, ''], ['leaf', 2, 'First']]);
+    expect(tiles.map(t => [t.id, t.value, t.label])).to.deep.equal([['root', 2, 'root'], ['leaf', 2, 'First']]);
   });
 
   it('reports truncated deep branches once and preserves their siblings', () => {

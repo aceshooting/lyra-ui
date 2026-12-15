@@ -1,5 +1,5 @@
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import type { LyraTreeNodeData, LyraTreePointerReorderDetail } from './tree-types.js';
 import type { LyraTreeItem } from './tree-item.class.js';
 import { composedContains, flattenedParentElement } from '../../../internal/composed-tree.js';
@@ -102,17 +102,24 @@ function scrollContainer(tree: PointerTree, source: LyraTreeItem): Element | nul
   return tree.ownerDocument.scrollingElement;
 }
 
+let clickKeySequence = 0;
+
 /** A live pointer gesture for the displayed tree. The host decides whether to apply a request. */
 export class TreePointerReorder {
   private gesture?: Gesture;
   private animation?: number;
+  private disarmClick?: () => void;
+  private readonly clickKey = `lr-tree-pointer-reorder-${++clickKeySequence}`;
 
   constructor(
     private readonly tree: PointerTree,
     private readonly locate: (node: LyraTreeItem) => Location | undefined,
     private readonly uniqueIds: (ids: ReadonlySet<string>) => boolean,
     private readonly request: (detail: LyraTreePointerReorderDetail) => void,
-  ) {}
+  ) {
+    // Consumes only a suppression a finished drag armed; otherwise every click passes untouched.
+    tree.addEventListener('click', this.onClick, true);
+  }
 
   start = (event: PointerEvent): void => {
     if (this.gesture || !this.tree.pointerReorderable || this.tree.treeSource !== undefined ||
@@ -283,9 +290,11 @@ export class TreePointerReorder {
     gesture.y = event.clientY;
     const candidate = gesture.dragging ? this.allowed(gesture) : undefined;
     this.cancel();
+    // The click a finished drag synthesizes follows in the same task; the suppression expires after
+    // it, so a drag released where no click follows never swallows a later, unrelated click.
     if (gesture.dragging && this.tree.isConnected) {
-      this.tree.addEventListener('click', this.onClick, true);
-      this.tree.addEventListener('pointerdown', this.clearClick, true);
+      this.clearClick();
+      this.disarmClick = armClickSuppression(gesture.view, this.clickKey);
     }
     if (candidate && sameCandidate(gesture.painted, candidate)) this.request(candidate.detail);
   };
@@ -294,8 +303,10 @@ export class TreePointerReorder {
     if (event.pointerId === this.gesture?.pointerId && (event.type !== 'lostpointercapture' || event.composedPath()[0] === this.tree)) this.cancel();
   };
 
+  /** Escape belongs to the drag only once it has started; a press that has not yet crossed the
+   *  drag threshold leaves it to the page (an enclosing dialog, for one). */
   private keyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || !this.gesture?.dragging) return;
     event.preventDefault();
     event.stopPropagation();
     this.cancel();
@@ -325,15 +336,12 @@ export class TreePointerReorder {
   };
 
   private onClick = (event: MouseEvent): void => {
-    if (event.detail > 0) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      this.clearClick();
-    }
+    if (event.detail > 0 && consumeSuppressedClick(event, this.clickKey)) this.disarmClick = undefined;
   };
 
+  /** Drops a pending post-drag click suppression (mode changes, detachment, a new gesture). */
   clearClick = (): void => {
-    this.tree.removeEventListener('click', this.onClick, true);
-    this.tree.removeEventListener('pointerdown', this.clearClick, true);
+    this.disarmClick?.();
+    this.disarmClick = undefined;
   };
 }

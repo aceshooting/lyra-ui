@@ -157,11 +157,22 @@ function calendarMonthLabels(
     monthLabels.push({
       week: cell.week,
       label:
-        monthLabelText?.(cellDate.getUTCMonth(), cellDate.getUTCFullYear()) ??
+        callerLabel(() => monthLabelText?.(cellDate.getUTCMonth(), cellDate.getUTCFullYear())) ??
         getDateTimeFormat(locale, { month: 'short', calendar: 'gregory', timeZone: 'UTC' }).format(cellDate),
     });
   }
   return monthLabels;
+}
+
+/** A caller label override: only a returned string replaces the built-in label. A throwing
+ *  callback or any other result falls back, so one bad label never aborts a whole render. */
+export function callerLabel(read: () => unknown): string | undefined {
+  try {
+    const label = read();
+    return typeof label === 'string' ? label : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Splits `value`'s rank within `sorted` (ascending, pre-sorted by the caller) into `bucketCount` quartile-style buckets. */

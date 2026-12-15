@@ -1144,8 +1144,10 @@ describe('direct authored-card leases', () => {
       el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }];
       ownerDocument.body.append(el);
       await el.updateComplete;
+      // The authored-card observer watches the host's children; other host observers (such as the
+      // host description projection) watch its attributes only.
       const firstFlowObserver = observers.find((observer) =>
-        observer.observations.some((observation) => observation.target === el),
+        observer.observations.some((observation) => observation.target === el && observation.options.childList === true),
       );
       expect(firstFlowObserver !== undefined).to.equal(true);
 
@@ -1179,7 +1181,7 @@ describe('direct authored-card leases', () => {
       const secondFlowObserver = observers.find(
         (observer) =>
           observer !== firstFlowObserver &&
-          observer.observations.some((observation) => observation.target === el),
+          observer.observations.some((observation) => observation.target === el && observation.options.childList === true),
       );
       expect(secondFlowObserver !== undefined).to.equal(true);
 
@@ -1501,7 +1503,7 @@ describe('pan & zoom', () => {
     expect(el.viewport.y).to.equal(-10);
   });
 
-  it('sizes the populated canvas background for rendered empty-space panning', async () => {
+  it('covers the populated viewport with the pannable background', async () => {
     const el = (await fixture(
       html`<lr-flow-canvas style="inline-size:400px;block-size:300px"></lr-flow-canvas>`,
     )) as LyraFlowCanvas;
@@ -1515,8 +1517,10 @@ describe('pan & zoom', () => {
     const background = el.shadowRoot!.querySelector('[part="background"]') as HTMLElement;
     const viewportRect = viewport.getBoundingClientRect();
     const backgroundRect = background.getBoundingClientRect();
-    expect(backgroundRect.width).to.be.at.least(viewportRect.width * 4);
-    expect(backgroundRect.height).to.be.at.least(viewportRect.height * 4);
+    // The background is a viewport-sized layer that follows pan and zoom by background offset,
+    // so it covers the viewport exactly however far the world has been panned.
+    expect(Math.round(backgroundRect.width)).to.equal(Math.round(viewportRect.width));
+    expect(Math.round(backgroundRect.height)).to.equal(Math.round(viewportRect.height));
 
     const clientX = Math.round(viewportRect.right - 12);
     const clientY = Math.round(viewportRect.bottom - 12);

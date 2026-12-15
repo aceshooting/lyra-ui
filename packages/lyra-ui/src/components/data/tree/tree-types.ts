@@ -4,7 +4,7 @@
 
 import type { LyraVariant } from '../../../internal/variants.js';
 
-/** Maximum rendered data-tree depth, shared with owner-side identity analysis. @internal */
+/** Maximum rendered data-tree depth, shared by the owner tree and its rendered items. @internal */
 export const TREE_MAX_RENDER_DEPTH = 64;
 
 /** Default normalized/projected node budget owned by one tree instance. @internal */
@@ -56,13 +56,4 @@ export interface LyraTreeNodeData {
   readonly description?: string;
   /** Spoken treeitem name when it needs more context than the visible row. */
   readonly accessibleLabel?: string;
-}
-
-/** Internal identity analysis shared by the owner tree and its recursively rendered items.
- * @internal */
-export interface TreeIdentityContext {
-  readonly path: string;
-  readonly ownerPaths: ReadonlyMap<string, string>;
-  readonly collisionIds: ReadonlySet<string>;
-  readonly declaredChildrenAtPath: ReadonlyMap<string, number>;
 }

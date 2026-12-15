@@ -146,7 +146,7 @@ export interface LyraSequenceStripEventMap {
  * canvas — sized/named consistently with the sparkline/heatmap family, but a glanceable aggregate
  * visualization. The strip is a labeled `role="list"` and each cell is a named list item.
  * Exactly one cell is tabbable; Left/Right and Home/End rove through the cells and show the same
- * detail tooltip as pointer hover. Clicking a cell, or pressing Enter/Space on the roving cell,
+ * detail tooltip as mouse or pen hover (a touch contact opens no hover tooltip). Clicking a cell, or pressing Enter/Space on the roving cell,
  * emits the controlled `lr-item-activate` event without moving selection. The list is named by a
  * host `aria-label`, then by `label`, and otherwise by its generated category summary.
  * A category whose label is omitted or blank uses the localized unnamed-category label for
@@ -255,7 +255,6 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private sourceSelection?: readonly unknown[];
   private sourceCursor?: number;
   private sourceFocusIntent = 0;
-  @state() private sourceVersion = 0;
   private sequenceController?: SequenceStripSourceController;
   private sourceAnnouncements?: AnnouncementSinkController;
   private sourceStatusInitialized = false;
@@ -270,7 +269,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
         const module = await import('./sequence-strip-source-controller.js');
         this.sourceModuleFailed = false;
         if (this.sourceMode && this.isConnected) {
-          this.sequenceController = new module.SequenceStripSourceController(this, () => { this.sourceVersion++; }, () => this.effectiveLocale);
+          this.sequenceController = new module.SequenceStripSourceController(this, () => { this.requestUpdate('sourceVersion', null); }, () => this.effectiveLocale);
         }
       } catch {
         this.sourceModuleFailed = true;
@@ -295,7 +294,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     } else {
       this.sourceAnnouncements?.setExclusiveChannel(undefined);
     }
-    this.invalidateSource(); this.sourceVersion += 1; this.requestUpdate('source', previous);
+    this.invalidateSource(); this.requestUpdate('sourceVersion', null); this.requestUpdate('source', previous);
   }
   private get sourceMode(): boolean { return this.source != null; }
   private invalidateSource(): void {
@@ -379,61 +378,79 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private _categories: readonly SequenceStripCategory[] = [];
   private itemsSource?: unknown;
   private categoriesSource?: unknown;
+  /** Bumped by every snapshotting write, so a write made from inside a record getter (a reentrant
+   *  assignment) is not overwritten when the outer snapshot finishes. */
+  private itemsWrite = 0;
+  private categoriesWrite = 0;
 
   /** Frozen snapshot of at most the first 10,000 items. Empty/blank ids are omitted and duplicate
-   * ids use the first entry. Reassign to update. */
+   * ids use the first entry. Each record field is read once; an assignment made from inside a
+   * record accessor wins over the one still being read. Reassign to update. */
   @property({ attribute: false })
   get items(): readonly SequenceStripItem[] { return this._items; }
   set items(value: readonly SequenceStripItem[]) {
     if (value === this.itemsSource || value === this._items) return;
     this.itemsSource = value;
+    const write = ++this.itemsWrite;
     const previous = this._items;
     const seen = new Set<string>();
     const next: SequenceStripItem[] = [];
     for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
       const item = entry as SequenceStripItem | null | undefined;
       try {
-        if (!item || typeof item.id !== 'string' || item.id.trim().length === 0 || seen.has(item.id)) continue;
-        seen.add(item.id);
+        if (!item) continue;
+        // Each field is read exactly once, so an accessor cannot pass a check and then change type.
+        const { id, categoryId, marker, label, disabled } = item as { [K in keyof SequenceStripItem]: unknown };
+        if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
+        seen.add(id);
         next.push(Object.freeze({
-          id: item.id,
-          categoryId: typeof item.categoryId === 'string' ? item.categoryId : '',
-          ...(item.marker === undefined ? {} : { marker: Boolean(item.marker) }),
-          ...(typeof item.label === 'string' ? { label: item.label } : {}),
-          ...(item.disabled === undefined ? {} : { disabled: Boolean(item.disabled) }),
+          id,
+          categoryId: typeof categoryId === 'string' ? categoryId : '',
+          ...(marker === undefined ? {} : { marker: Boolean(marker) }),
+          ...(typeof label === 'string' ? { label } : {}),
+          ...(disabled === undefined ? {} : { disabled: Boolean(disabled) }),
         }));
       } catch {
         // Retain later valid entries when an untyped record getter throws.
       }
+      if (write !== this.itemsWrite) return;
     }
+    if (write !== this.itemsWrite) return;
     this._items = Object.freeze(next);
     this.requestUpdate('items', previous);
   }
 
   /** Frozen snapshot of at most the first 10,000 categories. Empty/blank ids are omitted and
-   * duplicate ids use the first entry. Reassign to update. */
+   * duplicate ids use the first entry. Each record field is read once; an assignment made from
+   * inside a record accessor wins over the one still being read. Reassign to update. */
   @property({ attribute: false })
   get categories(): readonly SequenceStripCategory[] { return this._categories; }
   set categories(value: readonly SequenceStripCategory[]) {
     if (value === this.categoriesSource || value === this._categories) return;
     this.categoriesSource = value;
+    const write = ++this.categoriesWrite;
     const previous = this._categories;
     const seen = new Set<string>();
     const next: SequenceStripCategory[] = [];
     for (const entry of boundedEntries(value, MAX_SEQUENCE_COLLECTION_ENTRIES)) {
       const category = entry as SequenceStripCategory | null | undefined;
       try {
-        if (!category || typeof category.id !== 'string' || category.id.trim().length === 0 || seen.has(category.id)) continue;
-        seen.add(category.id);
+        if (!category) continue;
+        // Each field is read exactly once, so an accessor cannot pass a check and then change type.
+        const { id, color, label } = category as { [K in keyof SequenceStripCategory]: unknown };
+        if (typeof id !== 'string' || id.trim().length === 0 || seen.has(id)) continue;
+        seen.add(id);
         next.push(Object.freeze({
-          id: category.id,
-          color: typeof category.color === 'string' ? category.color : '',
-          ...(typeof category.label === 'string' ? { label: category.label } : {}),
+          id,
+          color: typeof color === 'string' ? color : '',
+          ...(typeof label === 'string' ? { label } : {}),
         }));
       } catch {
         // Retain later valid entries when an untyped record getter throws.
       }
+      if (write !== this.categoriesWrite) return;
     }
+    if (write !== this.categoriesWrite) return;
     this._categories = Object.freeze(next);
     this.requestUpdate('categories', previous);
   }
@@ -555,6 +572,10 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       const selection = [snapshot, this.selectedIndex];
       if (snapshot && (!this.sourceSelection || selection.some((value, index) => value !== this.sourceSelection![index]))) {
         this.sourceSelection = selection;
+        // Selecting the item already inspected (an activation listener writing the index it was
+        // given) keeps that settled record: no second fetch and no loading state. A pending
+        // inspection has no settled record yet, so a different request still supersedes it.
+        if (this.sourceController.exact?.index === this.selectedIndex && !this.sourceController.exactPending) return;
         if (Number.isSafeInteger(this.selectedIndex) && this.selectedIndex >= 0 && this.selectedIndex < this.sourceController.length) {
           void this.inspectSourceItem(this.selectedIndex, false, false);
         }
@@ -780,12 +801,15 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     return this.categoryLabel(item.categoryId, categories);
   }
 
-  private onCellEnter(index: number): void {
+  /** Hover detail follows a mouse or pen; a touch contact gets the focus and activation paths. */
+  private onCellEnter(index: number, event: PointerEvent): void {
+    if (event.pointerType === 'touch') return;
     this.hoverIndex = index;
   }
 
-  private onCellLeave(): void {
-    this.hoverIndex = null;
+  /** Only the hovered cell's own leave clears the hover detail. */
+  private onCellLeave(index: number): void {
+    if (this.hoverIndex === index) this.hoverIndex = null;
   }
 
   private onCellFocus(index: number, event: FocusEvent): void {
@@ -797,7 +821,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private onStripFocusOut(e: FocusEvent): void {
     if (this.restoringOwnedFocus) return;
     const next = e.relatedTarget;
-    if (!isElementNode(next) || next.getAttribute('part') !== 'cell') this.keyboardIndex = null;
+    if (!isElementNode(next) || !this.renderRoot.contains(next) || next.getAttribute('part') !== 'cell') this.keyboardIndex = null;
   }
 
   private tooltip(): HTMLElement | null {
@@ -995,7 +1019,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
             aria-describedby=${range.enabledCount ? 'sequence-strip-help' : nothing}
             aria-current=${selected === index ? 'true' : 'false'} ?data-selected=${selected === index} tabindex=${entry === index ? '0' : '-1'}
             style=${styleMap({ backgroundColor: this.categoryColor(category, categories), flexGrow: String((range.endIndex - range.startIndex) / controller.length) })}
-            @click=${activate} @pointerenter=${() => { if (current()) this.onCellEnter(index); }} @pointerleave=${() => { if (current()) this.onCellLeave(); }}
+            @click=${activate} @pointerenter=${(event: PointerEvent) => { if (current()) this.onCellEnter(index, event); }} @pointerleave=${() => { if (current()) this.onCellLeave(index); }}
             @focus=${(event: FocusEvent) => { if (current()) this.onCellFocus(index, event); }}
             @keydown=${(event: KeyboardEvent) => {
               if (!current()) return;
@@ -1079,8 +1103,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
               aria-describedby=${this.cellDisabled(cell) ? nothing : 'sequence-strip-help'}
               tabindex=${index === tabStop ? '0' : '-1'}
               style=${styleMap({ backgroundColor: view.colors[index] })}
-              @pointerenter=${() => this.onCellEnter(index)}
-              @pointerleave=${() => this.onCellLeave()}
+              @pointerenter=${(event: PointerEvent) => this.onCellEnter(index, event)}
+              @pointerleave=${() => this.onCellLeave(index)}
               @focus=${(e: FocusEvent) => this.onCellFocus(index, e)}
               @keydown=${(e: KeyboardEvent) => { if (current()) this.onCellKeyDown(e, index, cell); }}
               @click=${() => { if (current()) this.activateItem(cell.start); }}

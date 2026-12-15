@@ -369,8 +369,9 @@ export const styles = css`
   :host([emphasis]) [part='base'] {
     border-inline-start: var(--lr-border-width-thick) solid var(--lr-stat-emphasis-border-color, var(--lr-color-brand));
   }
-  /* Status semantics win over emphasis: tint the value brand only when no variant claims it. */
-  :host([emphasis][variant='neutral']) [part='value'] {
+  /* Status semantics win over emphasis: tint the value brand only when no variant claims it. A
+     removed or unsupported variant attribute reads as neutral, the property's normalized value. */
+  :host([emphasis]:not([variant='brand'], [variant='success'], [variant='warning'], [variant='danger'])) [part='value'] {
     color: var(--lr-stat-emphasis-value-color, var(--lr-color-brand));
   }
   :host([prose]) [part='value'] {

@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraChoropleth } from './choropleth.class.js';
 import '../../lr-choropleth.js';
@@ -587,4 +587,171 @@ it('reuses fitted SVG geometry when switching palette', async () => {
   const cachedFitAfter = (el as unknown as { fittedGeometry?: { value: unknown } }).fittedGeometry?.value;
   expect(pathsAfter).to.deep.equal(pathsBefore);
   expect(cachedFitAfter === cachedFitBefore).to.equal(true);
+});
+
+it('restores default field, labelField, object, projection and palette values when attributes are removed or invalid', async () => {
+  const topology = {
+    ...TOPOLOGY,
+    objects: {
+      ...TOPOLOGY.objects,
+      land: { type: 'Polygon', id: 'land', properties: { name: 'Land', district: 'Land district', value: 5, spending: 99 }, arcs: [[4]] },
+    },
+  };
+  const el = await fixture<LyraChoropleth>(html`
+    <lr-choropleth field="spending" label-field="district" object="land" projection="mercator" palette="diverging"
+      .geography=${topology} .valueFormatter=${formatValue}></lr-choropleth>
+  `);
+  expect([el.field, el.labelField, el.object, el.projection, el.palette]).to.deep.equal([
+    'spending', 'district', 'land', 'mercator', 'diverging',
+  ]);
+  expect(regions(el).map((mark) => mark.getAttribute('aria-label'))).to.deep.equal(['Land district: 99 credits']);
+
+  el.setAttribute('projection', 'bogus');
+  el.setAttribute('palette', 'bogus');
+  await el.updateComplete;
+  expect(el.projection).to.equal('equirectangular');
+  expect(el.palette).to.equal('sequential');
+
+  el.setAttribute('projection', 'mercator');
+  el.setAttribute('palette', 'diverging');
+  await el.updateComplete;
+
+  for (const attr of ['field', 'label-field', 'object', 'projection', 'palette']) {
+    el.removeAttribute(attr);
+  }
+  await el.updateComplete;
+  expect([el.field, el.labelField, el.object, el.projection, el.palette]).to.deep.equal([
+    'value', 'name', '', 'equirectangular', 'sequential',
+  ]);
+  expect(partText(el, 'error')).to.equal('');
+  expect(regions(el).length).to.equal(4);
+  expect(region(el, 'Central').getAttribute('aria-label')).to.equal('Central: -10 credits');
+
+  el.geography = GEOGRAPHY;
+  el.setAttribute('field', 'spending');
+  el.setAttribute('label-field', 'district');
+  await el.updateComplete;
+  expect(region(el, 'Central district').getAttribute('aria-label')).to.equal('Central district: 125 credits');
+
+  el.removeAttribute('field');
+  el.removeAttribute('label-field');
+  await el.updateComplete;
+  expect(partText(el, 'error')).to.equal('');
+  expect(region(el, 'Central').getAttribute('aria-label')).to.equal('Central: -10 credits');
+});
+
+it('renders the invalid-geometry error without throwing when seam alignment collapses a tiny polygon to zero bounds', async () => {
+  const tiny = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        id: 'tiny-seam',
+        properties: { name: 'Tiny seam', value: 5 },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[[-1e-13, 0], [-0.99e-13, 0], [-1e-13, 1e-13], [-1e-13, 0]]],
+        },
+      },
+    ],
+  };
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth .geography=${tiny}></lr-choropleth>`);
+  expect(regions(el).length).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+  expect(partText(el, 'error')).to.include('geometry is invalid');
+});
+
+it('normalizes negative zero values across display formatting, valueFormatter, legend stops, and activation events', async () => {
+  const zeroGeography = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', id: 'neg-zero', properties: { name: 'Baseline', value: -0 }, geometry: { type: 'Polygon', coordinates: [OUTER] } },
+    ],
+  };
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth with-data-table .geography=${zeroGeography}></lr-choropleth>`);
+  expect(region(el, 'Baseline').getAttribute('aria-label')).to.equal('Baseline: 0');
+  expect(partText(el, 'legend')).to.equal('0');
+  expect([...el.shadowRoot!.querySelectorAll('tbody :is(th, td)')].map((cell) => cell.textContent?.trim()))
+    .to.deep.equal(['Baseline', '0']);
+
+  const formattedArgs: number[] = [];
+  el.valueFormatter = (value: number) => {
+    formattedArgs.push(value);
+    return Object.is(value, -0) ? 'negative-zero' : `${value} units`;
+  };
+  await el.updateComplete;
+  expect(formattedArgs.length).to.be.greaterThan(0);
+  expect(formattedArgs.every((value) => Object.is(value, 0))).to.equal(true);
+  expect(region(el, 'Baseline').getAttribute('aria-label')).to.equal('Baseline: 0 units');
+  expect(partText(el, 'legend')).to.equal('0 units');
+
+  let emittedValue: number | null | undefined;
+  el.addEventListener('lr-datum-activate', (event) => {
+    emittedValue = event.detail.value;
+  });
+  await focusByKeyboard(region(el, 'Baseline'));
+  await sendKeys({ press: 'Enter' });
+  expect(Object.is(emittedValue, 0)).to.equal(true);
+});
+
+it('ignores touch pointerenter and keeps active hover details when another region leaves', async () => {
+  const el = await fixture<LyraChoropleth>(html`<lr-choropleth .geography=${GEOGRAPHY}></lr-choropleth>`);
+  const central = region(el, 'Central');
+  const islands = region(el, 'Islands');
+
+  central.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'touch' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.equal('');
+
+  central.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Central');
+
+  islands.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Islands');
+
+  central.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.include('Islands');
+
+  islands.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+  await el.updateComplete;
+  expect(partText(el, 'tooltip')).to.equal('');
+});
+
+it('shows hover and active feedback on data-table-toggle under forced colors without clobbering focus-visible', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraChoropleth>(html`
+      <lr-choropleth data-table-toggle style="--lr-transition-interactive: none" .geography=${GEOGRAPHY}></lr-choropleth>
+    `);
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table-toggle"]')!;
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('none');
+
+    await hoverUntilMatched(toggle, 'data-table-toggle did not receive hover');
+    const hoveredWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(hoveredWidth).to.be.greaterThan(0);
+
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => toggle.matches(':active'), 'data-table-toggle did not enter active state');
+    const activeWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(activeWidth).to.be.greaterThan(hoveredWidth);
+    await sendMouse({ type: 'up' });
+    await resetMouse();
+
+    await focusByKeyboard(toggle);
+    const focusWidth = Number.parseFloat(getComputedStyle(toggle).outlineWidth);
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(focusWidth).to.be.greaterThan(hoveredWidth);
+    await hoverUntilMatched(toggle, 'focused data-table-toggle did not receive hover');
+    expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
+    expect(Number.parseFloat(getComputedStyle(toggle).outlineWidth)).to.equal(focusWidth);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

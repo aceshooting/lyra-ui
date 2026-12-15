@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-chart.js';
 import '../../lr-lite-chart.js';
 import '../../lr-box-plot.js';
@@ -34,6 +34,30 @@ describe('caller formatter guards', () => {
     expect(el.exportData('csv').split('\r\n')[1]).to.equal('Q1,10');
     el.formatter = ((context: { value: number }) => context.value * 2) as unknown as LyraChartFormatter;
     expect(el.exportData('csv').split('\r\n')[1], 'a non-string result is converted to text').to.equal('Q1,20');
+  });
+
+  it('lr-chart: a formatter result that cannot become text falls back on legend, tooltip and ticks', async () => {
+    const el = await fixture<LyraChart>(html`<lr-chart type="doughnut" locale="en-US" legend-mode="datum"
+      legend-display="value-percentage" without-animation style="inline-size:320px;block-size:320px"
+      .labels=${['A', 'B']} .datasets=${[{ label: 'S', data: [1, 3] }]}></lr-chart>`);
+    el.formatter = (() => Object.create(null)) as unknown as LyraChartFormatter;
+    await el.updateComplete;
+    await waitUntil(
+      () => el.shadowRoot?.querySelectorAll('[part~="legend-item"]').length === 2,
+      'value-percentage legend entries never rendered',
+    );
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[part~="legend-item"]')].map((item) => item.textContent?.trim()),
+    ).to.deep.equal(['A: 1 (25%)', 'B: 3 (75%)']);
+    const tooltip = (el as unknown as { tooltipLabel(context: unknown): unknown }).tooltipLabel({
+      parsed: 3, raw: 3, datasetIndex: 0, dataIndex: 1, dataset: { label: 'S', data: [1, 3] },
+    });
+    expect(tooltip === undefined || typeof tooltip === 'string').to.equal(true);
+    const bar = chart();
+    bar.formatter = (() => Object.create(null)) as unknown as LyraChartFormatter;
+    const tick = (bar as unknown as { buildConfig(): TickConfig }).buildConfig().options.scales.y.ticks.callback(2);
+    expect(() => String(tick)).not.to.throw();
+    expect(tick).to.equal(2);
   });
 
   it('lr-lite-chart: a throwing formatter or tickFormat falls back to the default text', async () => {

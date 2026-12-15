@@ -48,6 +48,7 @@ export const styles = css`
   .probe { position: absolute; visibility: hidden; block-size: 0; pointer-events: none; }
   [data-probe='unit'] { inline-size: var(--_unit); }
   [data-probe='row'] { inline-size: var(--_row); }
+  [data-probe='rem'] { inline-size: var(--lr-size-1rem); }
   [part='body'] {
     position: relative;
     overflow: auto;
@@ -57,6 +58,10 @@ export const styles = css`
     border-radius: var(--lr-radius);
   }
   [data-grid] { position: relative; inline-size: max-content; min-inline-size: 100%; }
+  /* Room for the last row's progress handle, whose target ends below its row in a compact chart. */
+  :host([editable]) [data-grid] {
+    padding-block-end: max(var(--_row) * 0.2, var(--lr-size-24px) + var(--lr-size-2px) - var(--_row) * 0.5);
+  }
   .head {
     position: sticky; inset-block-start: 0; z-index: var(--lr-layer-sticky);
     display: flex; background: var(--lr-color-surface);
@@ -224,8 +229,11 @@ export const styles = css`
   :is([part='resize-handle-start'], [part='resize-handle-end'], [part='progress-handle']) {
     position: absolute; inset-block: 0; inline-size: var(--lr-space-xs); ${interactiveTransition}
   }
+  /* The handle targets never cover each other on a bar at least 40px long: the resize targets end
+     with the bar, and the progress target sits between them, from just below the bar's center (which
+     stays free for moving) to the next row's bar. */
   :is([part='resize-handle-start'], [part='resize-handle-end'])::before {
-    content: ''; position: absolute; inset-block: calc((var(--lr-icon-button-size) - 100%) / -2);
+    content: ''; position: absolute; inset-block-start: 0; block-size: max(100%, var(--lr-size-24px));
   }
   [part='resize-handle-start'] { inset-inline-start: 0; z-index: var(--lr-layer-content); cursor: ew-resize; }
   [part='resize-handle-start']::before {
@@ -238,17 +246,17 @@ export const styles = css`
     inset-inline-end: calc((var(--lr-size-24px) - var(--lr-space-s)) * -1);
   }
   [part='progress-handle'] {
-    inset-block-start: auto; inset-block-end: calc(var(--lr-space-2xs) * -1);
-    block-size: var(--lr-space-s);
-    inset-inline-start: calc(var(--_lr-gantt-progress) * 100% - var(--lr-space-2xs));
+    --_lr-gantt-handle-inset: min(50%, var(--lr-size-24px) / 2 + var(--lr-space-xs) * 2);
+    inset-block-start: max(var(--_row) * 0.3 + var(--lr-size-2px), var(--_row) - var(--lr-size-24px));
+    inset-block-end: calc(var(--lr-space-2xs) * -1);
+    inset-inline-start: calc(clamp(var(--_lr-gantt-handle-inset), var(--_lr-gantt-progress) * 100%, 100% - var(--_lr-gantt-handle-inset)) - var(--lr-space-2xs));
     z-index: var(--lr-layer-base);
     cursor: col-resize; border-radius: var(--lr-radius);
   }
   [part='progress-handle']::before {
     content: ''; position: absolute;
-    inset-block-start: 0;
-    inset-block-end: calc(var(--lr-space-xs) * -1);
-    inset-inline: calc(var(--lr-space-s) * -1);
+    inset-block-start: 0; block-size: var(--lr-size-24px);
+    inset-inline: calc((100% - var(--lr-size-24px)) / 2);
   }
   :is([part='resize-handle-start'], [part='resize-handle-end'], [part='progress-handle']):hover { background: ${hoverFill('transparent')}; }
   :is([part='resize-handle-start'], [part='resize-handle-end'], [part='progress-handle']):active { background: ${activeFill('transparent')}; }
