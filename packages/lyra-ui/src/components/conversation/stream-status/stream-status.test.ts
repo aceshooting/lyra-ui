@@ -955,7 +955,7 @@ it('prevents synchronous resume reentry while permitting later host retries', as
 
 it('moves focus from Resume to the status with the themed focus ring when the stream reconnects', async () => {
   const el = (await fixture(html`
-    <lr-stream-status
+    <lr-stream-status data-lr-theme-scope
       connection-state="interrupted"
       resumable
       style="--lr-focus-ring-width: 5px; --lr-focus-ring-color: rgb(4, 5, 6); --lr-focus-ring-offset: 2px;"

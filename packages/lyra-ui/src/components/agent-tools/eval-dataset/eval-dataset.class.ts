@@ -357,7 +357,6 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     'lr-import-request',
   ]);
 
-  @state() private sourceStateVersion = 0;
   private _dataSource?: EvalDatasetSource;
   private sourceEpoch = 0;
   private sourceSyncing = false;
@@ -378,7 +377,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       const missing = new Set(result.tags.unavailableSelected);
       if (query.tags.some(key => !available.has(key) && !missing.has(key))) throw new TypeError('Selected source facet is missing');
     },
-    onChange: () => { this.sourceStateVersion++; },
+    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
   /** Host-owned full-source pages; wins over examples even when invalid. Reassign the same
@@ -480,7 +479,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     }
     if (!this.sourceMode) return;
     this.sourceSortKey = event.detail.sortKey; this.sourceSortDir = event.detail.sortDir;
-    this.syncSource(); this.sourceStateVersion++;
+    this.syncSource(); this.requestUpdate('sourceStateVersion', null);
   };
   private onSourceRetry = (event: Event): void => {
     event.stopPropagation();

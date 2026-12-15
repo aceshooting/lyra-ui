@@ -214,6 +214,45 @@ describe('tool redaction', () => {
     expect(maskedDag['second'] === shared).to.equal(true);
   });
 
+  it('masks a redacted original reached again through an indirect cycle or an off-path alias', () => {
+    const root: Record<string, unknown> = { secret: 'top-secret', meta: {} };
+    (root['meta'] as Record<string, unknown>)['owner'] = root;
+    const masked = redactField(root, 'args', ['args.secret'], HIDDEN) as Record<string, unknown>;
+    const owner = (masked['meta'] as Record<string, unknown>)['owner'] as Record<string, unknown>;
+    expect(owner['secret']).to.equal(HIDDEN);
+    expect(owner === masked).to.equal(true);
+    expect(masked['meta'] === root['meta']).to.equal(false);
+
+    const leaf = { secret: 'top-secret', keep: 1 };
+    const aliased = { a: leaf, b: leaf };
+    const maskedAlias = redactField(aliased, 'args', ['args.a.secret'], HIDDEN) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(maskedAlias['a']!['secret']).to.equal(HIDDEN);
+    expect(maskedAlias['b']!['secret']).to.equal(HIDDEN);
+    expect(maskedAlias['b']!['keep']).to.equal(1);
+
+    const deepAlias = { a: leaf, list: [{ nested: { ref: leaf } }], untouched: { keep: 2 } };
+    const maskedDeep = redactField(deepAlias, 'args', ['args.a.secret'], HIDDEN) as Record<string, unknown>;
+    expect(JSON.stringify(maskedDeep)).to.not.contain('top-secret');
+    expect(maskedDeep['untouched'] === deepAlias.untouched).to.equal(true);
+
+    const accessorNeighbour: Record<string, unknown> = { secret: 'top-secret', meta: {} };
+    Object.defineProperty(accessorNeighbour['meta'], 'owner', { enumerable: true, get: () => accessorNeighbour });
+    const maskedAccessor = redactField(accessorNeighbour, 'args', ['args.secret'], HIDDEN) as Record<string, unknown>;
+    expect(maskedAccessor['meta']).to.equal(HIDDEN);
+
+    const wide: Record<string, unknown> = { secret: 'top-secret' };
+    const rows: unknown[] = [];
+    for (let index = 0; index < MAX_REDACTION_NODES + 1; index++) rows.push({ index });
+    rows.push({ owner: wide });
+    wide['rows'] = rows;
+    const maskedWide = redactField(wide, 'args', ['args.secret'], HIDDEN) as Record<string, unknown>;
+    expect(maskedWide['secret']).to.equal(HIDDEN);
+    expect(maskedWide['rows']).to.equal(HIDDEN);
+  });
+
   it('never invokes untrusted getters and fails closed on hostile lengths or prototypes', () => {
     let getterRan = false;
     const matchedObj: Record<string, unknown> = { ok: 1 };

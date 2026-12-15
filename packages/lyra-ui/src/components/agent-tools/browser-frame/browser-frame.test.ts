@@ -11,6 +11,10 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
+/** A decodable 1x1 GIF. A truncated one fires a native `error` at an arbitrary later point, which
+ *  correctly drops the image geometry and its viewport observer. */
+const LOADABLE_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 describe('lr-browser-frame', () => {
   it('defaults to phase=idle, controller=agent, withoutControls=false', async () => {
     const el = (await fixture(html`<lr-browser-frame></lr-browser-frame>`)) as LyraBrowserFrame;
@@ -419,20 +423,16 @@ describe('lr-browser-frame', () => {
       const wrapper = (await fixture(html`
         <div style="inline-size: 400px">
           <lr-browser-frame
-            frame-src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
+            frame-src=${LOADABLE_GIF}
             .pings=${[{ id: 'p1', x: 50, y: 50, kind: 'click' }]}
           ></lr-browser-frame>
         </div>
       `)) as HTMLDivElement;
       const el = wrapper.querySelector('lr-browser-frame') as LyraBrowserFrame;
       await el.updateComplete;
-      const img = el.shadowRoot!.querySelector('[part="frame"]') as HTMLImageElement;
-      Object.defineProperty(img, 'naturalWidth', { value: 800, configurable: true });
-      Object.defineProperty(img, 'naturalHeight', { value: 450, configurable: true });
-      img.dispatchEvent(new Event('load'));
-      await el.updateComplete;
       const pingLeft = () => (el.shadowRoot!.querySelector('[part="ping"]') as HTMLElement).style.left;
-      expect(pingLeft()).to.include('px');
+      // The native load event starts the observer; a decoded image can be measured just before it arrives.
+      await waitUntil(() => observers.length > 0 && pingLeft().includes('px'), 'the loaded screenshot places the ping in pixels');
       expect(observers).to.have.length(1);
 
       const disconnectedPing = pingLeft();

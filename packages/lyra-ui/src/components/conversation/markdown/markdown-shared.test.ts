@@ -34,6 +34,7 @@ import {
   type PendingHighlight,
 } from './markdown-shared.js';
 import type { MarkdownCodeBlockRecord } from './markdown-code-header.js';
+import { parseLinkSchemes } from '../../../internal/safe-url.js';
 
 // Shared fallback tests run without the optional DOMPurify peer and assert the rendered fallback.
 expectDevWarning('lyra-markdown-dompurify-unavailable');
@@ -1082,7 +1083,7 @@ describe('finishMarkdownHtml fail-closed guards', () => {
         markup,
         true,
         true,
-        new Set(['https']),
+        parseLinkSchemes('https'),
       );
     } finally {
       document.createElement = originalCreateElement;

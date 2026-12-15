@@ -762,21 +762,24 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     }
   }
 
-  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
+  private scrollRegionsTracked = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
     // Registered on first connection; the controller follows later disconnects, reconnects and
     // adoptions itself. The base only gains a tab stop when it overflows: its role and name stay
     // Lit-owned (the viewer region outside map ownership), so the helper never adds or strips them.
-    this.scrollRegions ??= trackScrollRegions(this, () => {
-      const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-      const metadata = this.renderRoot.querySelector<HTMLElement>('[part="metadata"]');
-      return [
-        base ? { el: base, role: false } : null,
-        metadata ? { el: metadata, name: this.localize('scrollerLabel') } : null,
-      ];
-    });
+    if (!this.scrollRegionsTracked) {
+      this.scrollRegionsTracked = true;
+      trackScrollRegions(this, () => {
+        const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+        const metadata = this.renderRoot.querySelector<HTMLElement>('[part="metadata"]');
+        return [
+          base ? { el: base, role: false } : null,
+          metadata ? { el: metadata, name: this.localize('scrollerLabel') } : null,
+        ];
+      });
+    }
     this.announcements.connect();
     if (this.hasUpdated && (this.dataSnapshot !== null || (this.src.trim() && this.src === this.lastLoadSrc)) && this.loadState.kind !== 'loaded') {
       this.scheduleAfterUpdate(() => {

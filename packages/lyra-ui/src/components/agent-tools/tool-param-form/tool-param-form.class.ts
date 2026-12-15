@@ -303,6 +303,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     validityController: () => this.validityController,
     reveal: () => this.revealErrors(),
     emit: snapshot => this.emit('lr-validity-change', snapshot),
+    barred: () => this.barredFromValidation,
   });
   // Gates the `user-valid`/`user-invalid` custom states only. Deliberately
   // separate from `touchedFields`: that set is per-field and is also filled
@@ -526,15 +527,44 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   /** Detached, deeply frozen argument snapshot, bounded to 10,000 entries per array/plain record,
    * 50,000 total nodes, and 16 nested levels. Reassign after changing it; re-assigning the same
-   * object is not a change and keeps the user's edits. */
+   * object is not a change and keeps the user's edits. A new object that leaves a number field's
+   * value unchanged (such as a host writing `lr-input`'s `detail.value` back) keeps the partial or
+   * unparseable text being typed there; a changed value for that field replaces it. */
   get value(): ToolParamFormValue {
     return this._value;
   }
   set value(next: ToolParamFormValue) {
     if (next === this._value || next === this.lastValueInput) return;
     this.lastValueInput = next;
-    this.clearNumberDrafts(true);
-    this.applyValue(next);
+    const snapshot = snapshotFormValue(next);
+    this.dropChangedNumberDrafts(snapshot.value);
+    this.applyValue(next, snapshot);
+  }
+
+  /** A host echoing `lr-input`'s `detail.value` back assigns a fresh object on every keystroke;
+   * only a field whose incoming value differs from both its raw and effective value (undefined
+   * and absent are equal) loses its in-progress number draft. */
+  private dropChangedNumberDrafts(incoming: ToolParamFormValue): void {
+    if (this.numberDrafts.size === 0) return;
+    const read = (record: ToolParamFormValue, key: string): unknown =>
+      Object.hasOwn(record, key) ? record[key] : undefined;
+    const changed: string[] = [];
+    for (const key of this.numberDrafts.keys()) {
+      const next = read(incoming, key);
+      if (Object.is(next, read(this._value, key)) || Object.is(next, read(this._effectiveValue, key))) continue;
+      changed.push(key);
+    }
+    if (changed.length === 0) return;
+    for (const key of changed) this.numberDrafts.delete(key);
+    if (!this.renderRoot) return;
+    for (const fieldEl of this.renderRoot.querySelectorAll<HTMLElement>('[part="field"]')) {
+      const key = fieldEl.dataset['key'];
+      if (key === undefined || !changed.includes(key)) continue;
+      const control = fieldEl.querySelector<LyraNumberInput>(tag('number-input'));
+      // Writing `.value` back clears any unparsed or partial localized `draftText` even when the
+      // canonical string value (`''`) matches the incoming bound value.
+      if (control) control.value = control.value;
+    }
   }
 
   private clearNumberDrafts(resetControls = false): void {
@@ -549,9 +579,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   /** Own writes (edits, reset, restore) leave the caller's last input untouched. */
-  private applyValue(next: ToolParamFormValue): void {
+  private applyValue(next: ToolParamFormValue, snapshot = snapshotFormValue(next)): void {
     const old = this._value;
-    const snapshot = snapshotFormValue(next);
     this._value = snapshot.value;
     this.valueInputInvalid = snapshot.invalid;
     this.valueInputTruncated = snapshot.truncated;

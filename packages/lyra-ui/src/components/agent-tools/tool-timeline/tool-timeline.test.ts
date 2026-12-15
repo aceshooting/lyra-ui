@@ -4,6 +4,7 @@ import '../../lr-tool-timeline.js';
 import '../../lr-tool-approval-dialog.js';
 import type { LyraToolTimeline, ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../lr-tool-timeline.js';
 import type { LyraToolCallChip } from '../tool-call-chip/tool-call-chip.class.js';
+import type { LyraJsonViewer } from '../../utility/json-viewer/json-viewer.class.js';
 import type { LyraToolResultView } from '../tool-result-view/tool-result-view.class.js';
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -1454,9 +1455,11 @@ it('clears pending review state on approval surface load failure, suppresses det
   internals.loadingSurfaces.delete('approval');
   let rejectDetached!: (reason: Error) => void;
   internals.loadSurface = () => new Promise((_resolve, reject) => { rejectDetached = reject; });
-  const assertiveBefore = sinkTexts('assertive').length;
   internals.ensureSurface('approval', true);
   el.remove();
+  // Detaching releases the timeline's sink, which drops its still-pending nodes (the first
+  // load-error message), so the baseline is taken after removal: the late rejection adds nothing.
+  const assertiveBefore = sinkTexts('assertive').length;
   rejectDetached(new Error('detached offline'));
   await Promise.resolve();
   await Promise.resolve();
@@ -1577,11 +1580,32 @@ it('compares approval args without invoking getters or expanding shared DAGs, pr
   await el.updateComplete;
   expect(getterCalls).to.equal(0);
 
+  // The viewer expands the DAG to its default 5,000 nodes (about 58,000 elements), which takes
+  // seconds on a loaded host and is not what this test covers, so it shows a short prefix instead.
+  await customElements.whenDefined('lr-json-viewer');
+  const argsView = (): LyraJsonViewer => dialog(el).shadowRoot!.querySelector<LyraJsonViewer>('[part="args-view"]')!;
+  argsView().maxNodes = 50;
   el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeSharedDag() })];
   await el.updateComplete;
-  el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeSharedDag() })];
-  await el.updateComplete;
+  const readDescriptor = Object.getOwnPropertyDescriptor;
+  let descriptorReads = 0;
+  Object.getOwnPropertyDescriptor = (target: object, key: PropertyKey) => {
+    descriptorReads += 1;
+    return readDescriptor(target, key);
+  };
+  try {
+    el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: makeSharedDag() })];
+    await el.updateComplete;
+  } finally {
+    Object.getOwnPropertyDescriptor = readDescriptor;
+  }
+  // Expanding both 40-level DAGs would take about 2^40 reads; the comparison budget is 50,000.
+  expect(descriptorReads).to.be.greaterThan(0);
+  expect(descriptorReads).to.be.at.most(200_000);
   expect(dialog(el).open).to.equal(true);
+  await dialog(el).updateComplete;
+  await argsView().updateComplete;
+  expect(argsView().shadowRoot!.querySelectorAll('[part="row"]').length).to.be.within(1, 100);
 
   el.entries = [makeEntry({ id: 'call-1', name: 'run_tool', status: 'pending', needsApproval: true, args: { a: 1, b: 2 } })];
   await el.updateComplete;

@@ -1,5 +1,6 @@
 import { resolvedMaxInlineSizeInShadow as resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expect, fixture, html } from '@open-wc/testing';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import '../../lr-model-select.js';
 import type { LyraModelSelect } from '../../lr-model-select.js';
 
@@ -145,5 +146,26 @@ describe('lr-model-select trigger height hooks', () => {
     await el.updateComplete;
     expect(getComputedStyle(trigger(el)).blockSize).to.equal('52px');
     expect(getComputedStyle(el).maxInlineSize).to.equal(resolvedInShadow(el, '11rem'));
+  });
+});
+
+describe('lr-model-select option touch floor', () => {
+  it('floors each option row at the 44px touch target under a coarse pointer only', async () => {
+    const el = await fixture<LyraModelSelect>(html`<lr-model-select .catalog=${CATALOG}></lr-model-select>`);
+    el.open = true;
+    await el.updateComplete;
+    const option = () => el.shadowRoot!.querySelector<HTMLElement>('[part~="option"]')!;
+    const height = () => option().getBoundingClientRect().height;
+    expect(height(), 'a fine pointer keeps the compact row').to.be.below(44);
+    const restore = forceCoarsePointer(el);
+    try {
+      expect(Math.round(height())).to.be.at.least(44);
+      el.style.setProperty('--lr-select-option-min-block-size', '30px');
+      expect(Math.round(height()), 'an authored option height still wins').to.be.below(44);
+      el.style.removeProperty('--lr-select-option-min-block-size');
+    } finally {
+      restore();
+    }
+    expect(height()).to.be.below(44);
   });
 });

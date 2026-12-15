@@ -374,7 +374,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private sourceInspect?: readonly unknown[];
   @state() private sourceEntity?: LyraGraphNode;
   @state() private sourceDetailsOpen = false;
-  @state() private sourcePaint = 0;
   /** Full graph provider, passed unchanged to the child graph. Same-source assignment and
    * requestUpdate() refresh it. Unset restores legacy arrays. Controlled source selection is
    * resolved without moving the page or opening details; user activation opens details.
@@ -437,7 +436,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   private readonly sourceAccepted = (snapshot: GraphSourceCompositionSnapshot): void => {
     if (!snapshot.current() || this.graphSource === undefined || this.sourceChild?.graphSource !== this.graphSource) return;
     if (this.sourcePage !== snapshot.page) this.sourcePage = snapshot.page;
-    this.sourcePaint++;
+    this.requestUpdate('sourcePaint', null);
     const intent = this.sourceSearchIntent;
     if (!this.sourceFilter.invalid && intent && intent.epoch === this.sourceEpoch && intent.version === this.sourceSearchVersion && intent.query === this.query && snapshot.query.kind === 'nodes' && snapshot.query.centerKey === null && snapshot.query.search === intent.query && snapshot.total !== null && snapshot.current()) {
       this.sourceSearchIntent = undefined;

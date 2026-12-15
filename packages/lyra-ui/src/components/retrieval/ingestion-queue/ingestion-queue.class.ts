@@ -338,11 +338,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   private readonly presentations = new WeakMap<IngestionQueueItem, IngestionPresentationProjection>();
   private actionFocusRepair?: { snapshot: ComposedFocusRepairSnapshot; itemId: string; actionIndex: number; rowIndex: number };
   private focusRepairGeneration = 0;
-  @state() private sourceStateVersion = 0;
   private readonly sourcePages = new SourcePageController<IngestionQueueItem, IngestionQueueSourceQuery>(this, {
     normalizeRecord: (record, isCurrent) => this.projectSourceItem(record, isCurrent),
     validateMetadata: () => {},
-    onChange: () => { this.sourceStateVersion++; },
+    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
   /** Full queue provider. A present invalid source fails visibly; undefined restores items.
@@ -453,7 +452,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   };
   private onSourceRetry(source: IngestionQueueSource | undefined, state: SourcePageState<IngestionQueueItem>): void {
     if (!this.isConnected || !this.sourceMode || !this.sourceFailed || this.dataSource !== source || this.sourcePages.state !== state) return;
-    this.sourceInputs = undefined; this.syncSource(); this.sourceStateVersion++;
+    this.sourceInputs = undefined; this.syncSource(); this.requestUpdate('sourceStateVersion', null);
   }
 
   /** Accessible name for the stable region when the host has no `aria-label`; defaults to

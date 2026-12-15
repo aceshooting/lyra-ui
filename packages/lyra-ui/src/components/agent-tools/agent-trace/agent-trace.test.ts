@@ -840,7 +840,9 @@ it('keeps handoff and filter controls responsive after redundant undefined or sa
   const source: TraceTreeSource = {
     revision: 1,
     async project(request) {
-      queries.push([...request.query.hiddenKinds]);
+      // The handoff click made 'root' the active span, so the tree also issues its own
+      // reveal projections; only the reset projections reflect treeSource/filter writes.
+      if (request.action.type === 'reset') queries.push([...request.query.hiddenKinds]);
       return {
         state: String(queries.length),
         total: 1,

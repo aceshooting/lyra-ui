@@ -298,7 +298,11 @@ function entryCorrelation(entry: CanonicalToolTimelineEntry): ToolTimelineActiva
  *   preserves the pending dialog and its current argument edits, sets `pendingApproval`, and
  *   requires `finalizePendingApproval()` or `revertPendingApproval()` to settle the held action.
  * @event lr-tool-approval-open - A review opened for the correlated invocation.
- * @event lr-tool-approval-close - A review closed with its invocationId, optional sourceKey, and reason.
+ * @event lr-tool-approval-close - A review closed. `detail: { invocationId, sourceKey?, reason }`.
+ *   `reason` is the review dialog's own close reason (`'approve'`, `'deny'`, `'escape'`,
+ *   `'backdrop'`, `'api'`) or a timeline-originated one: `'superseded'` (another pending entry
+ *   was selected for review), `'request-invalidated'` (an `entries` update removed the reviewed
+ *   entry or settled its approval) or `'load-error'` (the approval surface failed to load).
  * @event lr-tool-activate - A non-approval entry was activated. `detail: { invocationId,
  *   sourceKey? }`.
  * @event lr-tool-render-error - A nested result renderer failed. `detail: { invocationId,

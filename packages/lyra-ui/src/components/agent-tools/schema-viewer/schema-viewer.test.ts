@@ -1332,7 +1332,7 @@ it('falls back to the localized default label when label is whitespace-only', as
   const el = await fixture<LyraJsonSchemaViewer>(html`
     <lr-json-schema-viewer label="   " .schema=${schema}></lr-json-schema-viewer>
   `);
-  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('JSON Schema');
+  expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Schema viewer');
 
   el.strings = { schemaViewerLabel: 'Custom schema default' };
   await el.updateComplete;
@@ -1341,4 +1341,60 @@ it('falls back to the localized default label when label is whitespace-only', as
   el.label = '  Trimmed label  ';
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Trimmed label');
+});
+
+it('formats a dense 50,000-entry enum from a bounded index scan without enumerating its keys', async () => {
+  const el = document.createElement('lr-json-schema-viewer') as LyraJsonSchemaViewer;
+  el.schema = {
+    type: 'string',
+    enum: Array.from({ length: 50_000 }, (_, index) => `choice-${index}`),
+  };
+  const snapshotEnum = el.schema!.enum!;
+  expect(snapshotEnum.length).to.equal(50_000);
+  const originalKeys = Object.keys;
+  let enumKeyCalls = 0;
+  Object.keys = ((value: object) => {
+    if (value === snapshotEnum) enumKeyCalls += 1;
+    return originalKeys(value);
+  }) as typeof Object.keys;
+  try {
+    document.body.append(el);
+    await el.updateComplete;
+  } finally {
+    Object.keys = originalKeys;
+  }
+  try {
+    const enumRow = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+      .map((item) => item.textContent?.trim() ?? '')
+      .find((row) => row.startsWith('enum: ')) ?? '';
+    const expected = Array.from({ length: 50 }, (_, index) => `"choice-${index}"`).join(', ');
+    expect(enumRow).to.equal(`enum: [${expected}, …]`);
+    expect(enumKeyCalls).to.equal(0);
+  } finally {
+    el.remove();
+  }
+});
+
+it('formats huge sparse constraint arrays from their present entries and truncates past the value ceiling', async () => {
+  const examples: unknown[] = [];
+  examples.length = 0xffff_ffff;
+  for (let index = 0; index < 60; index++) examples[index * 800] = `sample-${index}`;
+  examples[0xffff_fffe] = 'tail omitted';
+  const defaults: unknown[] = [];
+  defaults.length = 0xffff_ffff;
+  defaults[3] = 'three';
+  defaults[49_000] = 'late';
+  const el = await fixture<LyraJsonSchemaViewer>(html`
+    <lr-json-schema-viewer
+      .schema=${{ type: 'string', examples, default: defaults } as unknown as JsonSchemaNode}
+    ></lr-json-schema-viewer>
+  `);
+  const rows = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+    .map((item) => item.textContent?.trim() ?? '');
+  const examplesRow = rows.find((row) => row.startsWith('examples: ')) ?? '';
+  const defaultRow = rows.find((row) => row.startsWith('default: ')) ?? '';
+  const expected = Array.from({ length: 50 }, (_, index) => `"sample-${index}"`).join(', ');
+  expect(examplesRow).to.equal(`examples: [${expected}, …]`);
+  expect(examplesRow).to.not.include('tail omitted');
+  expect(defaultRow).to.equal('default: ["three", "late"]');
 });

@@ -334,16 +334,19 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
 
-  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
+  private scrollRegionsTracked = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
     // Registered on first connection; the controller follows later disconnects and reconnects.
     // The outer document owner carries the viewer name; the scroll body gets its own name.
-    this.scrollRegions ??= trackScrollRegions(this, () => {
-      const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      return [el && { el, name: this.localize('scrollerLabel') }];
-    });
+    if (!this.scrollRegionsTracked) {
+      this.scrollRegionsTracked = true;
+      trackScrollRegions(this, () => {
+        const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+        return [el && { el, name: this.localize('scrollerLabel') }];
+      });
+    }
     this.announcements.connect();
     const moved = this.detached.cancel();
     if (moved) {

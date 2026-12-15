@@ -1077,9 +1077,11 @@ describe('lr-trace-tree', () => {
   });
 
   describe('--lr-trace-tree-row-active-bg', () => {
+    // The row background transitions, so a synchronous read after a retint would see the start
+    // of the fade; pin the shared transition off to read the settled paint.
     const activeFixture = async (): Promise<LyraTraceTree> => {
       const el = (await fixture(
-        html`<lr-trace-tree .spans=${SPANS} .activeSpanId=${'root'}></lr-trace-tree>`,
+        html`<lr-trace-tree style="--lr-transition-interactive: none" .spans=${SPANS} .activeSpanId=${'root'}></lr-trace-tree>`,
       )) as LyraTraceTree;
       await el.updateComplete;
       return el;
@@ -1106,9 +1108,11 @@ describe('lr-trace-tree', () => {
   });
 
   describe('active-row contrast', () => {
+    // Row text transitions with the row tint, so these synchronous color reads pin the shared
+    // transition off; the axe case below keeps it on to cover the mid-fade pairing.
     const statusFixture = async (activeId: string): Promise<LyraTraceTree> => {
       const el = (await fixture(
-        html`<lr-trace-tree .spans=${STATUS_SPANS} .activeSpanId=${activeId} with-tokens with-cost></lr-trace-tree>`,
+        html`<lr-trace-tree style="--lr-transition-interactive: none" .spans=${STATUS_SPANS} .activeSpanId=${activeId} with-tokens with-cost></lr-trace-tree>`,
       )) as LyraTraceTree;
       await el.updateComplete;
       return el;

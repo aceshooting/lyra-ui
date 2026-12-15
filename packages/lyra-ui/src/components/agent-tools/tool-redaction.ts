@@ -75,124 +75,226 @@ export function projectedRedactionFields(value: unknown): readonly unknown[] | u
   }
 }
 
+/** Shared state of one `redactField()` walk. */
+interface RedactionWalk {
+  readonly exactPaths: ReadonlySet<string>;
+  readonly ancestorPrefixes: ReadonlySet<string>;
+  readonly placeholder: string;
+  readonly budget: { nodes: number };
+  /** Every object a redaction path passes through, read before the walk starts. */
+  readonly pathOriginals: ReadonlySet<object>;
+  /** The keys each path original has masked, whichever route later reaches that object. */
+  readonly maskedKeys: ReadonlyMap<object, ReadonlySet<string>>;
+  /** Original object -> its redacted clone, the placeholder, or itself when nothing changed. */
+  readonly clones: Map<object, unknown>;
+  /** Off-path objects already proven unable to reach any path original. */
+  readonly unreachable: Set<object>;
+}
+
+type Reachability = 'reaches' | 'clear' | 'unknown';
+
+function isWalkable(value: unknown): value is object {
+  return value !== null && typeof value === 'object';
+}
+
 /**
- * Returns a structural clone of `value` with every leaf/branch under `currentPath` that
- * `exactPaths` names replaced by `placeholder`. Own enumerable keys are read through descriptors
- * only so untrusted accessors never run, circular back-edges resolve to the active redacted clone,
- * arrays are walked by numeric-index path segments (`args.rows.0.ssn`), and non-plain objects with
- * no changed own enumerable fields remain opaque leaves.
+ * Walks every redaction path through own data descriptors and records each object it passes
+ * through, plus the final key it masks on its parent. The walk then masks those keys on that
+ * object wherever it reappears (an alias or an indirect cycle), not only at the path's position.
  */
-function redactBranch(
+function collectPathTargets(
   value: unknown,
-  currentPath: string,
-  exactPaths: ReadonlySet<string>,
-  ancestorPrefixes: ReadonlySet<string>,
-  placeholder: string,
-  budget: { nodes: number },
-  depth: number,
-  ancestors: Map<object, object>,
-): unknown {
-  if (exactPaths.has(currentPath)) return placeholder;
+  root: string,
+  paths: readonly string[],
+): { pathOriginals: Set<object>; maskedKeys: Map<object, Set<string>> } {
+  const pathOriginals = new Set<object>();
+  const maskedKeys = new Map<object, Set<string>>();
+  for (const path of paths) {
+    if (path === root) continue;
+    const segments = path.slice(root.length + 1).split('.');
+    let current: unknown = value;
+    for (let index = 0; index < segments.length; index++) {
+      if (!isWalkable(current)) break;
+      pathOriginals.add(current);
+      const key = segments[index]!;
+      if (index === segments.length - 1) {
+        let keys = maskedKeys.get(current);
+        if (!keys) {
+          keys = new Set<string>();
+          maskedKeys.set(current, keys);
+        }
+        keys.add(key);
+        break;
+      }
+      const descriptor = getOwnDataDescriptor(current, key);
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) break;
+      current = descriptor.value;
+    }
+  }
+  return { pathOriginals, maskedKeys };
+}
+
+/**
+ * Whether an off-path object can reach a path original (or an object already cloned because it
+ * does) through own data properties. Shares the walk's node budget; running out, an unreadable
+ * key list, or an enumerable accessor (whose return value cannot be inspected without running it)
+ * answers `unknown`, which the caller fails closed on.
+ */
+function reachesPathOriginal(start: object, walk: RedactionWalk): Reachability {
+  const visited = new Set<object>([start]);
+  const stack: object[] = [start];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    if (walk.pathOriginals.has(current)) return 'reaches';
+    const clone = walk.clones.get(current);
+    if (clone !== undefined && clone !== current) return 'reaches';
+    if (walk.unreachable.has(current)) continue;
+    if (walk.budget.nodes >= MAX_REDACTION_NODES) return 'unknown';
+    walk.budget.nodes++;
+    let keys: string[];
+    try {
+      keys = Object.getOwnPropertyNames(current);
+    } catch {
+      return 'unknown';
+    }
+    for (const key of keys) {
+      let descriptor: PropertyDescriptor | undefined;
+      try {
+        descriptor = Object.getOwnPropertyDescriptor(current, key);
+      } catch {
+        return 'unknown';
+      }
+      if (!descriptor) continue;
+      if (!Object.hasOwn(descriptor, 'value')) {
+        // A non-enumerable accessor (an Error's own `stack` in some engines) is never copied or
+        // rendered; an enumerable one could return anything.
+        if (descriptor.enumerable) return 'unknown';
+        continue;
+      }
+      const child: unknown = descriptor.value;
+      if (isWalkable(child) && !visited.has(child)) {
+        visited.add(child);
+        stack.push(child);
+      }
+    }
+  }
+  for (const object of visited) walk.unreachable.add(object);
+  return 'clear';
+}
+
+/**
+ * Returns `value` with every leaf/branch that `exactPaths` names below `currentPath` (`null` once
+ * the walk has left every redaction path) replaced by the placeholder. Own enumerable keys are read
+ * through descriptors only so untrusted accessors never run, and arrays are walked by numeric-index
+ * path segments (`args.rows.0.ssn`). Every object a path passes through is cloned once and reused
+ * wherever it reappears -- a back-edge, an indirect cycle or an off-path alias -- with its masked
+ * keys applied; an off-path subtree that cannot reach one of those objects keeps its original
+ * reference, and one whose reachability cannot be settled within the budget fails closed. Non-plain
+ * objects with no changed own enumerable fields remain opaque leaves.
+ */
+function redactBranch(value: unknown, currentPath: string | null, walk: RedactionWalk, depth: number): unknown {
+  const { placeholder, budget } = walk;
+  if (currentPath !== null && walk.exactPaths.has(currentPath)) return placeholder;
   if (depth >= MAX_REDACTION_DEPTH || budget.nodes >= MAX_REDACTION_NODES) return placeholder;
   budget.nodes++;
-  if (!ancestorPrefixes.has(currentPath)) {
-    if (value !== null && typeof value === 'object') {
-      const active = ancestors.get(value);
-      if (active !== undefined) return active;
-    }
-    return value;
+  if (!isWalkable(value)) return value;
+  const onPath = currentPath !== null && walk.ancestorPrefixes.has(currentPath);
+  const memo = walk.clones.get(value);
+  if (memo !== undefined) {
+    // A path position whose object the pre-walk never saw there means the source answered two
+    // reads differently; the memoized clone may lack this position's masks.
+    if (onPath && !walk.pathOriginals.has(value)) return placeholder;
+    return memo;
   }
+  if (!onPath) {
+    const reach = reachesPathOriginal(value, walk);
+    if (reach === 'unknown') return placeholder;
+    if (reach === 'clear') return value;
+  }
+  return cloneBranch(value, onPath ? currentPath : null, walk, depth);
+}
+
+function cloneBranch(value: object, currentPath: string | null, walk: RedactionWalk, depth: number): unknown {
+  const { placeholder, budget, clones, exactPaths } = walk;
+  const fail = (): string => {
+    clones.set(value, placeholder);
+    return placeholder;
+  };
+  const masked = walk.maskedKeys.get(value);
+  const isMasked = (key: string): boolean =>
+    (currentPath !== null && exactPaths.has(`${currentPath}.${key}`)) || (masked?.has(key) ?? false);
+  const childPath = (key: string): string | null => (currentPath === null ? null : `${currentPath}.${key}`);
   let array: unknown[] | null = null;
   try {
     if (Array.isArray(value)) array = value;
   } catch {
-    return placeholder;
+    return fail();
   }
   if (array) {
     const length = readOwnArrayLength(array);
-    if (length === undefined) return placeholder;
+    if (length === undefined) return fail();
     const result: unknown[] = [];
-    const previousAncestor = ancestors.get(array);
-    ancestors.set(array, result);
+    clones.set(array, result);
     try {
       for (let index = 0; index < length; index++) {
-        if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
-        const childPath = `${currentPath}.${index}`;
-        if (exactPaths.has(childPath)) {
+        if (budget.nodes >= MAX_REDACTION_NODES) return fail();
+        const key = String(index);
+        if (isMasked(key)) {
           result.push(placeholder);
           continue;
         }
-        const descriptor = getOwnDataDescriptor(array, String(index));
-        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return placeholder;
+        const descriptor = getOwnDataDescriptor(array, key);
+        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return fail();
         const item = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-        result.push(
-          redactBranch(item, childPath, exactPaths, ancestorPrefixes, placeholder, budget, depth + 1, ancestors),
-        );
+        result.push(redactBranch(item, childPath(key), walk, depth + 1));
       }
       return result;
     } catch {
-      return placeholder;
-    } finally {
-      if (previousAncestor === undefined) ancestors.delete(array);
-      else ancestors.set(array, previousAncestor);
+      return fail();
     }
   }
-  if (value !== null && typeof value === 'object') {
-    try {
-      Object.getPrototypeOf(value);
-    } catch {
-      return placeholder;
-    }
-    const plain = isPlainDataRecord(value);
-    let keys: string[];
-    try {
-      keys = Object.getOwnPropertyNames(value);
-    } catch {
-      return placeholder;
-    }
-    const result = Object.create(null) as Record<string, unknown>;
-    const previousAncestor = ancestors.get(value);
-    ancestors.set(value, result);
-    let visited = false;
-    let changed = false;
-    try {
-      for (const key of keys) {
-        const rawDescriptor = Object.getOwnPropertyDescriptor(value, key);
-        if (!rawDescriptor?.enumerable) continue;
-        visited = true;
-        if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
-        const childPath = `${currentPath}.${key}`;
-        if (exactPaths.has(childPath)) {
-          result[key] = placeholder;
-          changed = true;
-          continue;
-        }
-        const descriptor = getOwnDataDescriptor(value, key);
-        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return placeholder;
-        const raw = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-        const redacted = redactBranch(
-          raw,
-          childPath,
-          exactPaths,
-          ancestorPrefixes,
-          placeholder,
-          budget,
-          depth + 1,
-          ancestors,
-        );
-        if (!Object.is(redacted, raw)) changed = true;
-        result[key] = redacted;
+  try {
+    Object.getPrototypeOf(value);
+  } catch {
+    return fail();
+  }
+  const plain = isPlainDataRecord(value);
+  let keys: string[];
+  try {
+    keys = Object.getOwnPropertyNames(value);
+  } catch {
+    return fail();
+  }
+  const result = Object.create(null) as Record<string, unknown>;
+  clones.set(value, result);
+  let visited = false;
+  let changed = false;
+  try {
+    for (const key of keys) {
+      const rawDescriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!rawDescriptor?.enumerable) continue;
+      visited = true;
+      if (budget.nodes >= MAX_REDACTION_NODES) return fail();
+      if (isMasked(key)) {
+        result[key] = placeholder;
+        changed = true;
+        continue;
       }
-    } catch {
-      return placeholder;
-    } finally {
-      if (previousAncestor === undefined) ancestors.delete(value);
-      else ancestors.set(value, previousAncestor);
+      const descriptor = getOwnDataDescriptor(value, key);
+      if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return fail();
+      const raw = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+      const redacted = redactBranch(raw, childPath(key), walk, depth + 1);
+      if (!Object.is(redacted, raw)) changed = true;
+      result[key] = redacted;
     }
-    if (!plain && (!visited || !changed)) return value;
-    return result;
+  } catch {
+    return fail();
   }
-  return value;
+  if (!plain && (!visited || !changed)) {
+    clones.set(value, value);
+    return value;
+  }
+  return result;
 }
 
 /** Masks one payload branch rooted at `root`. A no-op (returns `value` unchanged) whenever no path
@@ -220,7 +322,18 @@ export function redactField(value: unknown, root: string, paths: readonly unknow
       dot = path.indexOf('.', dot + 1);
     }
   }
-  return redactBranch(value, root, exactPaths, ancestorPrefixes, placeholder, { nodes: 0 }, 0, new Map<object, object>());
+  if (exactPaths.has(root)) return placeholder;
+  const { pathOriginals, maskedKeys } = collectPathTargets(value, root, relevant);
+  return redactBranch(value, root, {
+    exactPaths,
+    ancestorPrefixes,
+    placeholder,
+    budget: { nodes: 0 },
+    pathOriginals,
+    maskedKeys,
+    clones: new Map<object, unknown>(),
+    unreachable: new Set<object>(),
+  }, 0);
 }
 
 /** The three payloads of one tool invocation, as a caller currently holds them.

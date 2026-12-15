@@ -159,7 +159,9 @@ function snapshotBoundedChoiceArray(value: unknown, depth: number): BoundedSchem
 
   const exceededLimit = sourceLength > MAX_ENUM_OPTIONS;
   const boundedLength = Math.min(sourceLength, MAX_ENUM_OPTIONS);
-  const output = new Array<unknown>(boundedLength);
+  // Collect the admitted positions first, then snapshot them in one pass so every choice of a
+  // property shares a single node/work budget instead of receiving a fresh one per item.
+  const collected = new Array<unknown>(boundedLength);
   for (let index = 0; index < boundedLength; index += 1) {
     let descriptor: PropertyDescriptor | undefined;
     try {
@@ -171,22 +173,15 @@ function snapshotBoundedChoiceArray(value: unknown, depth: number): BoundedSchem
     if (!Object.hasOwn(descriptor, 'value')) {
       return { malformed: true, exceededLimit };
     }
-    const itemSnapshot = snapshotStructuredData(descriptor.value, {
-      profile: 'form',
-      structure: { depth: depth + 1 },
-    });
-    if (itemSnapshot.invalid || itemSnapshot.truncated) {
-      return { malformed: true, exceededLimit };
-    }
-    Object.defineProperty(output, String(index), {
-      value: itemSnapshot.value,
-      enumerable: true,
-      configurable: false,
-      writable: false,
-    });
+    collected[index] = descriptor.value;
   }
+  const snapshot = snapshotStructuredData(collected, {
+    profile: 'form',
+    structure: { shape: 'array', depth },
+  });
+  if (snapshot.invalid || snapshot.truncated) return { malformed: true, exceededLimit };
   return {
-    value: Object.freeze(output),
+    value: snapshot.value,
     malformed: false,
     exceededLimit,
   };

@@ -1,5 +1,6 @@
 import { resolveAccessibleName, labelWithVisibleText, normalizeLabel } from '../../../internal/accessible-name.js';
 import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
+import { snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -264,10 +265,24 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
       this.projectedPaths = TOO_MANY_REDACTION_PATHS;
       this.redactedFieldsValue = Object.freeze([]);
     } else {
+      // Masking reads the raw own-data projection above; the public value is the shared bounded,
+      // recursively frozen snapshot, so neither later caller mutation nor an oversized list leaks
+      // through the getter. A snapshot that cannot be taken still exposes a frozen empty list.
       this.projectedPaths = projected;
-      this.redactedFieldsValue = projected as readonly string[];
+      this.redactedFieldsValue = this.ownedRedactedFields(value);
     }
     this.requestUpdate('redactedFields', old);
+  }
+
+  private ownedRedactedFields(value: unknown): readonly string[] {
+    if (!Array.isArray(value)) return EMPTY_REDACTION_PATHS as readonly string[];
+    try {
+      const snapshot = snapshotPublicCollection(value, this.ownerDocument?.defaultView);
+      if (Array.isArray(snapshot) && Object.isFrozen(snapshot)) return snapshot as readonly string[];
+    } catch {
+      // Fall through to the frozen empty public value; masking already used the projection.
+    }
+    return Object.freeze([]);
   }
 
   private readonly bodyId = nextId('tool-call-block-body');
@@ -418,7 +433,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
     ] as const;
     // Guarded on identities and strings only, so an unrelated host update never re-evaluates the
     // payload bindings (which would inspect the payload objects).
-    return html`${guard([memo, this.name, this.onRenderError, ...labels], () =>
+    return html`${guard([memo, this.name, this.onRenderError, this.strings, ...labels], () =>
       this.sectionsTemplate(memo, labels),
     )}`;
   }
@@ -436,7 +451,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
       ${hasArgs
         ? html`<div part="args" role="group" aria-labelledby=${this.argsLabelId}>
             <div part="args-label" id=${this.argsLabelId}>${argsLabel}</div>
-            <lr-json-viewer .data=${detail.args}></lr-json-viewer>
+            <lr-json-viewer .data=${detail.args} .strings=${this.strings}></lr-json-viewer>
           </div>`
         : nothing}
       ${hasError
@@ -452,6 +467,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
               tool-name=${this.name}
               .args=${detail.args}
               .result=${detail.result}
+              .strings=${this.strings}
               @lr-render-error=${this.onRenderError}
             ></lr-tool-result-view>
           </div>`

@@ -4,6 +4,9 @@ import '../../lr-tool-param-form.js';
 import type { LyraToolParamForm } from '../../lr-tool-param-form.js';
 import type { LyraSelect } from '../../lr-select.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sendKeys } from '@web/test-runner-commands';
 
 for (const key of ['enabled', '__proto__']) {
   for (const defaultValue of [true, false]) {
@@ -318,4 +321,46 @@ it('does not auto-populate boolean or choice const values and tolerates non-JSON
       },
     };
   }).not.to.throw();
+});
+
+for (const count of [{ type: 'integer' as const }, { type: 'integer' as const, default: 3 }]) {
+  it(`keeps a typed number draft when the host echoes lr-input values back (default ${String(count.default)})`, async () => {
+    const schema = { type: 'object' as const, properties: { count, label: { type: 'string' as const } } };
+    let echoes = 0;
+    const el = await fixture<LyraToolParamForm>(html`<lr-tool-param-form locale="en" .schema=${schema}
+      @lr-input=${(event: CustomEvent<{ value: Record<string, unknown> }>) => {
+        echoes += 1;
+        (event.currentTarget as LyraToolParamForm).value = { ...event.detail.value };
+      }}></lr-tool-param-form>`);
+    const control = el.shadowRoot!.querySelector<LyraNumberInput>('lr-number-input')!;
+    await control.updateComplete;
+    await focusByKeyboard(control);
+    await sendKeys({ type: '-' });
+    await el.updateComplete;
+    await control.updateComplete;
+    expect(echoes).to.be.greaterThan(0);
+    // A schema default is already shown, so the keystroke appends to it.
+    expect(control.input!.value).to.equal(`${count.default ?? ''}-`);
+    expect(el.validity.badInput).to.equal(true);
+    // A host write that really changes the field still replaces the draft.
+    el.value = { count: 7 };
+    await el.updateComplete;
+    await control.updateComplete;
+    expect(control.input!.value).to.equal('7');
+    expect(el.validity.badInput).to.equal(false);
+  });
+}
+it('publishes no field errors while disabled or inside a disabled fieldset', async () => {
+  const schema = { type: 'object' as const, properties: { text: { type: 'string' as const } }, required: ['text'] };
+  const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-tool-param-form .schema=${schema} .value=${{}}></lr-tool-param-form></fieldset>`);
+  const el = fieldset.querySelector('lr-tool-param-form') as LyraToolParamForm;
+  await el.updateComplete;
+  expect(Object.keys(el.errors)).to.deep.equal(['text']);
+  el.disabled = true;
+  expect(el.errors).to.deep.equal({});
+  el.disabled = false;
+  fieldset.disabled = true;
+  await el.updateComplete;
+  expect(el.errors).to.deep.equal({});
+  expect(el.checkValidity()).to.equal(true);
 });

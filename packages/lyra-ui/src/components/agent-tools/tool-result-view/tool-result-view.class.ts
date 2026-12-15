@@ -352,7 +352,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
         ${this.copyable ? html`<lr-copy-button part="fallback-copy" .value=${this.result}></lr-copy-button>` : nothing}
       `;
     }
-    return html`<lr-json-viewer .data=${this.result} ?copyable=${this.copyable}></lr-json-viewer>`;
+    return html`<lr-json-viewer .data=${this.result} ?copyable=${this.copyable} .strings=${this.strings}></lr-json-viewer>`;
   }
 }
 

@@ -147,6 +147,13 @@ export const styles = css`
      active, as lr-conversation-item does. --lr-color-text flips with the color scheme, so contrast
      rises in both. [data-status='pending'] is included because its color *is*
      --lr-color-text-quiet; the other statuses keep their semantic hue -- see the mix below. */
+  /* The row tint transitions, so the text it lifts must transition with it: otherwise a row that
+     just lost [data-active] snaps back to the quiet text while its tint is still fading out, and
+     sits under the AA floor for the length of the fade. Same timing token, so both endpoints of
+     every frame stay a valid pairing in either direction. */
+  :is([part='detail'], [part='duration'], [part='tokens-in'], [part='tokens-out'], [part='cost'], [part='status-text']) {
+    ${interactiveTransition}
+  }
   :is([part='row'], [part~='source-row'])[data-active]
     :is([part='detail'], [part='duration'], [part='tokens-in'], [part='tokens-out'], [part='cost']),
   :is([part='row'], [part~='source-row'])[data-active]

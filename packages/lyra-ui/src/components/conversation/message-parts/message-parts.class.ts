@@ -474,6 +474,8 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
     if (!this.isUpdatePending && this.rendererLoads.size === 0) return base;
     const cached = wrappedUpdateCompletes.get(base);
     if (cached) return cached;
+    // The async body reads its own promise only after its first await, once the holder is filled.
+    const self: { promise?: Promise<boolean> } = {};
     const wrapped: Promise<boolean> = (async () => {
       try {
         let complete = await base;
@@ -486,11 +488,12 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           complete = await super.getUpdateComplete();
         }
       } finally {
-        if (wrappedUpdateCompletes.get(base) === wrapped) {
+        if (wrappedUpdateCompletes.get(base) === self.promise) {
           wrappedUpdateCompletes.delete(base);
         }
       }
     })();
+    self.promise = wrapped;
     wrappedUpdateCompletes.set(base, wrapped);
     return wrapped;
   }

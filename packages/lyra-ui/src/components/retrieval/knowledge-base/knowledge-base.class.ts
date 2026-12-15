@@ -14,7 +14,7 @@ import {
   type SVGTemplateResult,
   type TemplateResult,
 } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { tag } from '../../../internal/prefix.js';
@@ -395,7 +395,6 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  @state() private sourceStateVersion = 0;
   private _dataSource?: KnowledgeBaseSource;
   private sourceEpoch = 0;
   private sourceVersion = 0;
@@ -423,7 +422,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       const page = lifecycleCounts(result.rows, record => record.value);
       if (page.synced > summary.synced || page.syncing > summary.syncing || page.attention > summary.attention) throw new TypeError('Inconsistent source summary');
     },
-    onChange: () => { this.syncSourceSnapshot(); this.sourceStateVersion++; },
+    onChange: () => { this.syncSourceSnapshot(); this.requestUpdate('sourceStateVersion', null); },
   });
 
   /** Immutable full-source provider; takes precedence over sources. Keys equal source IDs.
@@ -505,7 +504,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       void this.loadSourcePage(version, Object.freeze({ sortKey: this.sourceSortKey, sortDir: this.sourceSortDir }), page, size);
     } catch (error) {
       // A reconnect or adoption has no pending update of its own, so the failure schedules one.
-      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = error; this.closeActionMenus(); this.sourcePages.bind(undefined); this.sourceStateVersion++; }
+      if (current()) { this.sourceVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourceFailure = error; this.closeActionMenus(); this.sourcePages.bind(undefined); this.requestUpdate('sourceStateVersion', null); }
     } finally {
       this.sourceSyncing = false;
       if (this.sourceResync) { this.sourceResync = false; this.syncSource(); }
@@ -521,7 +520,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       if (this.sourceInputs) this.sourceInputs = [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page];
       this.sourcePage = this.sourcePages.state.page;
     }
-    this.sourceStateVersion++;
+    this.requestUpdate('sourceStateVersion', null);
   }
 
   /** The sources to list, in display order. */
@@ -995,7 +994,7 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
             if (!source) { event.stopPropagation(); return; }
             const request = this.sortRequest; this.sortRequest = undefined;
             if (!current() || !request || request.target !== event.currentTarget || request.version !== version || request.columns !== this.tableColumns() || request.key !== event.detail.sortKey || request.dir !== event.detail.sortDir) { event.stopPropagation(); return; }
-            this.sourceSortKey = event.detail.sortKey; this.sourceSortDir = event.detail.sortDir; this.syncSource(); this.sourceStateVersion++;
+            this.sourceSortKey = event.detail.sortKey; this.sourceSortDir = event.detail.sortDir; this.syncSource(); this.requestUpdate('sourceStateVersion', null);
           }}
           .rows=${sources}
           .rowKey=${this.rowKey}

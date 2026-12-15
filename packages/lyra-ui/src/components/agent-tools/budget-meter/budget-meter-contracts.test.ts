@@ -10,7 +10,9 @@ it('keeps the fill and track visible under forced colors', async () => {
     const track = el.shadowRoot!.querySelector('[part="track"]') as HTMLElement;
     const fill = el.shadowRoot!.querySelector('[part="fill"]') as HTMLElement;
     expect(getComputedStyle(track).outlineStyle).to.equal('solid');
-    expect(getComputedStyle(fill).borderTopStyle).to.equal('solid');
+    // The fill paints Highlight and stays borderless, so an empty fill keeps zero width.
+    expect(getComputedStyle(fill).borderTopWidth).to.equal('0px');
+    expect(fill.getBoundingClientRect().width).to.be.greaterThan(0);
     expect(getComputedStyle(fill).backgroundColor).to.not.equal(getComputedStyle(track).backgroundColor);
   } finally {
     await setForcedColors('none');

@@ -31,7 +31,7 @@ import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_subagentPanelCancelRun, LYRA_DEFAULT_subagentPanelEmpty, LYRA_DEFAULT_subagentPanelLabel, LYRA_DEFAULT_subagentPanelLimit, LYRA_DEFAULT_subagentPanelRetry, LYRA_DEFAULT_subagentPanelRetryRun } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_subagentPanelCancelRun, LYRA_DEFAULT_subagentPanelEmpty, LYRA_DEFAULT_subagentPanelLabel, LYRA_DEFAULT_subagentPanelLimit, LYRA_DEFAULT_subagentPanelLimitAllOmitted, LYRA_DEFAULT_subagentPanelRetry, LYRA_DEFAULT_subagentPanelRetryRun } from '../../../internal/default-strings/agent-tools.generated.js';
 import { LYRA_DEFAULT_progress, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -157,6 +157,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     subagentPanelEmpty: LYRA_DEFAULT_subagentPanelEmpty,
     subagentPanelLabel: LYRA_DEFAULT_subagentPanelLabel,
     subagentPanelLimit: LYRA_DEFAULT_subagentPanelLimit,
+    subagentPanelLimitAllOmitted: LYRA_DEFAULT_subagentPanelLimitAllOmitted,
     subagentPanelRetry: LYRA_DEFAULT_subagentPanelRetry,
     subagentPanelRetryRun: LYRA_DEFAULT_subagentPanelRetryRun,
   };
@@ -212,7 +213,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
   private orderedRunsCache: OrderedRuns<SubagentRun> = { rows: [], roots: [], byParent: new Map(), truncated: false };
   private navigationCache?: OrderedRuns<SubagentNavigationRun>;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private previousLimitText = '';
+  /** Whether the last update rendered the limit note; only entering that state is announced. */
+  private limitShown = false;
   private suppressNextLimitAnnouncement = true;
 
   override connectedCallback(): void {
@@ -376,10 +378,10 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       restoreComposedFocus(this, true, fallback);
     }
     const limitText = this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
-    if (!this.suppressNextLimitAnnouncement && limitText && limitText !== this.previousLimitText) {
+    if (!this.suppressNextLimitAnnouncement && limitText && !this.limitShown) {
       this.announcements.announcePolite(limitText);
     }
-    this.previousLimitText = limitText;
+    this.limitShown = Boolean(limitText);
     this.suppressNextLimitAnnouncement = false;
   }
 
@@ -652,9 +654,11 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             >${repeat(this.orderedRunsCache.rows, (row) => row.run.id, (row) => this.renderRun(row, firstId))}</ul>`
           : html`<lr-empty part="empty" tabindex="-1" heading=${this.localize('subagentPanelEmpty')}></lr-empty>`}
         ${ordered.truncated
-          ? html`<p part="limit" role="note">${this.localize('subagentPanelLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(ordered.rows.length > 0 ? ordered.rows.length : MAX_RENDERED_RUNS),
-              })}</p>`
+          ? html`<p part="limit" role="note">${ordered.rows.length > 0
+              ? this.localize('subagentPanelLimit', undefined, {
+                count: getNumberFormat(this.effectiveLocale).format(ordered.rows.length),
+              })
+              : this.localize('subagentPanelLimitAllOmitted')}</p>`
           : nothing}
       </div>
     `;

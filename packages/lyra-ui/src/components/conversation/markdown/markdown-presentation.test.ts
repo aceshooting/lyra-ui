@@ -114,6 +114,53 @@ describe('markdown presentation', () => {
         }
       });
 
+      it('renders shared prose defaults and leaves unparted markup and rules to the browser', async () => {
+        await loadMarkdownDeps();
+        const source = [
+          '# One', '##### Five', '###### Six', 'Text with `code` and [a link](https://example.com).',
+          '1. first\n\n   loose\n\n2. second', '> Quoted', '---',
+          '<h1>Raw one</h1>', '<h5>Raw five</h5>', '<blockquote>Raw quote</blockquote>', '<pre>raw pre</pre>',
+          '<p><a href="https://example.com/raw">raw link</a></p>', 'last',
+        ].join('\n\n');
+        const { wrapper, el } = await createMarkdown(tagName, source);
+        wrapper.style.fontSize = '16px';
+        wrapper.style.setProperty('--lr-color-brand', 'rgb(1, 2, 3)');
+        await waitUntil(() => el.shadowRoot?.querySelector('blockquote:not([part])') != null);
+        const reference = document.createElement('div');
+        reference.innerHTML = '<h1>r</h1><h5>r</h5><h6>r</h6><blockquote>r</blockquote><pre>r</pre><hr><a href="https://example.com/ref">r</a>';
+        wrapper.append(reference);
+        const root = el.shadowRoot!;
+        const content = root.querySelector('[part="content"]')!;
+        const style = (selector: string, scope: ParentNode = content) => getComputedStyle(scope.querySelector(selector)!);
+        const pick = (css: CSSStyleDeclaration, ...names: string[]) => names.map((name) => css.getPropertyValue(name));
+
+        const [h1, h5, h6] = ['h1[part="heading"]', 'h5[part="heading"]', 'h6[part="heading"]'].map((selector) => style(selector));
+        expect([h1!.fontSize, h1!.fontWeight, h1!.marginBlockStart]).to.deep.equal(['32px', '700', '0px']);
+        expect([h5!.fontSize, h6!.fontSize, h5!.fontWeight]).to.deep.equal([style('h5', reference).fontSize, style('h6', reference).fontSize, '700']);
+        expect(Number.parseFloat(h5!.marginBlockStart)).to.be.greaterThan(8);
+        expect([h5!.marginBlockStart, h5!.marginBlockEnd]).to.deep.equal([h6!.marginBlockStart, '8px']);
+
+        const code = style('p > code');
+        expect([code.fontSize, code.paddingBlockStart, code.paddingInlineStart]).to.deep.equal(['14px', '2px', '5px']);
+        expect(code.backgroundColor).to.not.equal('rgba(0, 0, 0, 0)');
+        expect(style('[part="link"]').color).to.equal('rgb(1, 2, 3)');
+        expect(style('[part="link"]').textDecorationLine).to.equal('underline');
+
+        const loose = style('ol > li > p');
+        expect(loose.marginBlockEnd).to.equal('8px');
+        const quote = style('[part="blockquote"]');
+        expect([quote.marginInlineStart, quote.borderInlineStartStyle, quote.marginBlockEnd]).to.deep.equal(['0px', 'solid', '8px']);
+        expect(Number.parseFloat(quote.paddingInlineStart)).to.be.greaterThan(0);
+        expect(style('[part="content"] > :last-child').marginBlockEnd).to.equal('0px');
+
+        // Rules, raw headings, quotes, preformatted text and links keep the browser's own styles.
+        const keep = ['font-size', 'font-weight', 'margin-top', 'margin-bottom', 'margin-left', 'padding-left', 'border-top-style', 'border-top-width', 'border-left-style', 'white-space', 'background-color'];
+        for (const [inside, outside] of [['hr', 'hr'], ['h1:not([part])', 'h1'], ['h5:not([part])', 'h5'], ['blockquote:not([part])', 'blockquote'], ['pre:not([part])', 'pre']]) {
+          expect(pick(style(inside!), ...keep), inside).to.deep.equal(pick(style(outside!, reference), ...keep));
+        }
+        expect(style('a:not([part])').color).to.equal(style('a', reference).color);
+      });
+
       it('applies the heading block-start and code-block font-size and line-height tokens and keeps the defaults unset', async () => {
         await loadMarkdownDeps();
         const { el } = await createMarkdown(tagName, 'Intro\n\n## Section\n\n```\nconst a = 1;\n```\n');

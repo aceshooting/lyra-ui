@@ -2648,4 +2648,68 @@ describe('default highlighter failure caching and teardown recovery', () => {
       __setShikiModuleLoaderForTesting(undefined);
     }
   });
+
+  it('keeps a failed default load cached across language switches until reconnect', async () => {
+    expectDevWarning('lyra-code-block-shiki-unavailable');
+    let loaderCalls = 0;
+    __setShikiModuleLoaderForTesting(async () => {
+      loaderCalls += 1;
+      throw new Error('shiki unavailable');
+    });
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-code-block') as LyraCodeBlock;
+    el.language = 'zz-switch-lang';
+    el.code = 'x = 1';
+    try {
+      container.append(el);
+      await waitUntil(() => el.matches(':state(error)'), 'initial failure reaches error state');
+      expect(loaderCalls).to.equal(1);
+
+      let sawLoading = false;
+      el.language = 'zz-other-lang';
+      if (el.matches(':state(loading)')) sawLoading = true;
+      await el.updateComplete;
+      if (el.matches(':state(loading)')) sawLoading = true;
+      await aTimeout(0);
+      if (el.matches(':state(loading)')) sawLoading = true;
+      await el.updateComplete;
+      expect(sawLoading).to.equal(false);
+      expect(loaderCalls).to.equal(1);
+      expect(el.matches(':state(error)')).to.equal(true);
+    } finally {
+      el.remove();
+      __setShikiModuleLoaderForTesting(undefined);
+    }
+  });
+
+  it('re-highlights a successfully loaded default highlighter on language change', async () => {
+    let loaderCalls = 0;
+    const requested: string[] = [];
+    const mockHighlighter: ShikiHighlighter = {
+      codeToHtml: (_code: string, options: { lang: string }) => {
+        requested.push(options.lang);
+        return `<pre class="shiki" part="pre"><code part="code"><span class="line" data-line="1"><span class="line-source">${options.lang}</span></span></code></pre>`;
+      },
+      getLoadedLanguages: () => ['zz-ok-a', 'zz-ok-b'],
+      loadLanguage: async () => undefined,
+    } as unknown as ShikiHighlighter;
+    __setShikiModuleLoaderForTesting(async () => {
+      loaderCalls += 1;
+      return { createHighlighter: async () => mockHighlighter };
+    });
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-code-block') as LyraCodeBlock;
+    el.language = 'zz-ok-a';
+    el.code = 'x = 1';
+    try {
+      container.append(el);
+      await waitUntil(() => el.matches(':state(highlighted)') && requested.includes('zz-ok-a'), 'first language highlights');
+      el.language = 'zz-ok-b';
+      await waitUntil(() => el.matches(':state(highlighted)') && requested.includes('zz-ok-b'), 'second language highlights');
+      expect(loaderCalls).to.equal(1);
+    } finally {
+      el.remove();
+      __setShikiModuleLoaderForTesting(undefined);
+    }
+  });
 });

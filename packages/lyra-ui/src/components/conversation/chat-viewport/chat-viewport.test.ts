@@ -2332,7 +2332,7 @@ it('normalizes performScrollToEnd to instant under prefers-reduced-motion and da
     scroll.scrollTo = ((options?: ScrollToOptions | number, y?: number) => {
       if (typeof options === 'object' && options !== null) {
         behaviors.push(options.behavior);
-        originalScrollTo.call(scroll, options);
+        Reflect.apply(originalScrollTo, scroll, [options]);
       } else if (typeof options === 'number' && typeof y === 'number') {
         originalScrollTo.call(scroll, options, y);
       }

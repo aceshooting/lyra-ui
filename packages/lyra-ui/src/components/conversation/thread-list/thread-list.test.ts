@@ -5406,7 +5406,7 @@ it('toggles aria-busy on [part="list"] during provider requests and lets error s
   expect(sinkTexts('polite').filter((text) => text === 'Could not load data').length).to.equal(failCountBeforeError);
 });
 
-it('clears pending source-page-change notifications across disconnect, adoption, and source removal', async () => {
+it('delivers pending source-page-change notifications after a move or adoption, and drops them when source mode ends', async () => {
   const provider: ThreadListSource = {
     revision: 1,
     query: async ({ page, pageSize }) => ({
@@ -5429,27 +5429,32 @@ it('clears pending source-page-change notifications across disconnect, adoption,
   await waitUntil(() => el.itemElement('t4') !== null);
   const pageChanges: number[] = [];
   el.addEventListener('lr-source-page-change', (event) => pageChanges.push(event.detail.page));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-  // Disconnect before updated() flushes clears pending page-change emission.
+  // (a) A same-task move keeps the query-reset notification.
   el.withArchived = true;
   el.remove();
-  await el.updateComplete;
-  expect(pageChanges).to.deep.equal([]);
-  await new Promise((resolve) => setTimeout(resolve, 0));
   wrapper.append(el);
   await waitUntil(() => el.itemElement('t0') !== null);
-  expect(pageChanges).to.deep.equal([]);
+  await el.updateComplete;
+  expect(pageChanges).to.deep.equal([0]);
 
-  // Clearing and re-binding dataSource before updated() clears pending page-change emission.
+  // (b) An update while detached never emits; reconnecting delivers it once.
+  pageChanges.length = 0;
   el.sourcePage = 2;
   await waitUntil(() => el.itemElement('t4') !== null);
   el.withArchived = false;
-  el.dataSource = undefined;
-  el.dataSource = provider;
-  await waitUntil(() => el.itemElement('t0') !== null);
+  el.remove();
+  await el.updateComplete;
+  await settle();
   expect(pageChanges).to.deep.equal([]);
+  wrapper.append(el);
+  await waitUntil(() => el.itemElement('t0') !== null);
+  await el.updateComplete;
+  expect(pageChanges).to.deep.equal([0]);
 
-  // Adopting into another document before updated() clears pending page-change emission.
+  // (c) Adoption into another document delivers it once after reconnecting there.
+  pageChanges.length = 0;
   el.sourcePage = 2;
   await waitUntil(() => el.itemElement('t4') !== null);
   const frame = document.createElement('iframe');
@@ -5457,13 +5462,31 @@ it('clears pending source-page-change notifications across disconnect, adoption,
   try {
     const frameDoc = frame.contentDocument!;
     el.withArchived = true;
-    frameDoc.body.append(frameDoc.adoptNode(el));
-    await waitUntil(() => el.itemElement('t0') !== null);
+    const adopted = frameDoc.adoptNode(el);
+    await el.updateComplete;
+    await settle();
     expect(pageChanges).to.deep.equal([]);
+    frameDoc.body.append(adopted);
+    await waitUntil(() => el.itemElement('t0') !== null);
+    await el.updateComplete;
+    expect(pageChanges).to.deep.equal([0]);
+    adopted.remove();
+    wrapper.append(el);
+    await el.updateComplete;
   } finally {
-    el.remove();
     frame.remove();
   }
+
+  // Leaving source mode drops a pending notification.
+  pageChanges.length = 0;
+  el.sourcePage = 2;
+  await waitUntil(() => el.itemElement('t4') !== null);
+  el.withArchived = false;
+  el.dataSource = undefined;
+  el.dataSource = provider;
+  await waitUntil(() => el.itemElement('t0') !== null);
+  await el.updateComplete;
+  expect(pageChanges).to.deep.equal([]);
 });
 
 it('aborts group-toggle commit when lr-group-toggle-request disconnects, reattaches, or adopts the list', async () => {

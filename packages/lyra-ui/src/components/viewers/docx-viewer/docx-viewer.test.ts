@@ -1,4 +1,5 @@
 import { twoFrames } from '../../../../test/frames.js';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
@@ -1655,6 +1656,7 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
         expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('delta');
         expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('delta');
 
+        expectLocaleFallback('fr', ['docxViewerLabel', 'loadingDocument', 'highlightOfTotal', 'scrollerLabel']);
         el.locale = 'fr';
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('beta');

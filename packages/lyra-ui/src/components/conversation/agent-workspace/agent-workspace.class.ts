@@ -38,6 +38,7 @@ import { styles } from './agent-workspace.styles.js';
 import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import { lengthLimitConverter } from '../../../internal/length-constraints.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -419,7 +420,9 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   }
 
   private builtInToolTimeline(): LyraToolTimeline | null {
-    if (this.withoutDetails || this.slots.hasResolved('details')) return null;
+    // Slot presence settles asynchronously, so also read the live light DOM: details content
+    // appended just before the call already replaces the built-in pane it would act on.
+    if (this.withoutDetails || this.slots.hasResolved('details') || hasSlotContent(this, 'details')) return null;
     // `:defined` skips a timeline whose deferred registration has not resolved yet.
     return this.renderRoot?.querySelector<LyraToolTimeline>(`${tag('tool-timeline')}:defined`) ?? null;
   }

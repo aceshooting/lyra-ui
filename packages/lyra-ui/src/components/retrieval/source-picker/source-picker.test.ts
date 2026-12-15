@@ -1865,6 +1865,9 @@ describe('readonly mode', () => {
     await selectAll.updateComplete;
     expect(selectAll.disabled).to.equal(true);
     expect(checkboxControl(selectAll).getAttribute('aria-disabled')).to.equal('true');
+    // Named by its visible label, so the label belongs to the disabled control (contrast-exempt).
+    expect([selectAll.hasAttribute('aria-label'), checkboxControl(selectAll).getAttribute('aria-labelledby')])
+      .to.deep.equal([false, 'checkbox-label']);
 
     const events: string[] = [];
     for (const name of ['lr-selection-change-request', 'lr-selection-change']) {
@@ -1911,6 +1914,38 @@ describe('readonly mode', () => {
     search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: '' }, bubbles: true }));
     await el.updateComplete;
     await expect(el).to.be.accessible();
+  });
+
+  it('describes the tree as read-only to assistive technology only while readonly is set', async () => {
+    const describedText = (el: LyraSourcePicker): string | null => {
+      const tree = el.shadowRoot!.querySelector<HTMLElement>('[part="tree"]')!;
+      const ids = tree.getAttribute('aria-describedby');
+      if (ids === null) return null;
+      return ids.split(/\s+/).map((id) => el.shadowRoot!.getElementById(id)?.textContent?.trim() ?? '<missing>').join(' ');
+    };
+    // Without select-all, so axe audits the tree and its description rather than the disabled checkbox.
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker without-select-all .sources=${sources} .selectedSourceIds=${['doc1']}></lr-source-picker>
+    `);
+    expect(el.shadowRoot!.querySelector('[part="tree"]')!.hasAttribute('aria-describedby')).to.equal(false);
+    await expect(el).to.be.accessible();
+
+    el.readonly = true;
+    await el.updateComplete;
+    expect(describedText(el)).to.equal('Read-only. Selection cannot be changed.');
+    const description = el.shadowRoot!.querySelector<HTMLElement>('[part="tree"]')!.getAttribute('aria-describedby')!;
+    const hidden = el.shadowRoot!.getElementById(description)!;
+    expect([hidden.getBoundingClientRect().width <= 1, hidden.getBoundingClientRect().height <= 1]).to.deep.equal([true, true]);
+    await expect(el).to.be.accessible();
+
+    el.strings = { sourcePickerReadonlyDescription: 'Locked sources' };
+    await el.updateComplete;
+    expect(describedText(el)).to.equal('Locked sources');
+
+    el.readonly = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="tree"]')!.hasAttribute('aria-describedby')).to.equal(false);
+    expect(el.shadowRoot!.querySelector('.sr-only') === null).to.equal(true);
   });
 
   it('blocks same-tick toggles and repairs focus when readonly turns on while select-all holds focus', async () => {

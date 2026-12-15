@@ -169,3 +169,20 @@ describe('lr-xml-viewer remediation', () => {
     expect(el.shadowRoot!.querySelector('[part~="anchor-live-region"]') !== null).to.equal(true);
   });
 });
+
+it('a source node-path anchor on a detached host never builds a source controller once the lazy runtime loads', async () => {
+  let projections = 0;
+  const provider: LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery> = { revision: 1, async project() {
+    projections += 1;
+    return { state: 'one', total: 0, rows: { count: 0, indexOfKey: async () => -1, async read() { return []; } } };
+  } };
+  const el = document.createElement('lr-xml-viewer') as LyraXmlViewer;
+  document.body.append(el);
+  el.treeSource = provider;
+  el.remove();
+  const internals = el as unknown as { applyAnchor(anchor: unknown): Promise<boolean>; provider?: unknown };
+  // The lazy runtime resolves while the host is detached, so the gate's ensure() yields no runtime.
+  expect(await internals.applyAnchor({ kind: 'node-path', path: [0] })).to.equal(false);
+  expect(internals.provider, 'no source controller is created for a detached host').to.equal(undefined);
+  expect(projections).to.equal(0);
+});

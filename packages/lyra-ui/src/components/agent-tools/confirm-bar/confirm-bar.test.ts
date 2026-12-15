@@ -102,6 +102,40 @@ it('shows initial and dynamically-added text-only default-slot content', async (
   expect(whitespaceBody.hasAttribute('hidden')).to.be.true;
 });
 
+it('re-reads body presence after light DOM changes while detached', async () => {
+  const el = (await fixture(html`<lr-confirm-bar>Proposed diff preview</lr-confirm-bar>`)) as LyraConfirmBar;
+  const parent = el.parentNode!;
+  const body = (): HTMLElement => el.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
+  const text = el.firstChild as Text;
+  expect(body().hidden).to.equal(false);
+
+  // Editing a slotted text node's data changes no slot assignment, so no slotchange fires; the
+  // reconnect itself must re-read presence.
+  el.remove();
+  text.data = '   ';
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(body().hidden).to.equal(true);
+
+  el.remove();
+  text.data = 'Edited preview';
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(body().hidden).to.equal(false);
+
+  el.remove();
+  el.replaceChildren();
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(body().hidden).to.equal(true);
+
+  el.remove();
+  el.append('Replacement preview');
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(body().hidden).to.equal(false);
+});
+
 it('shows args read-only inside a collapsed lr-details + lr-json-viewer only when args is defined', async () => {
   const el = (await fixture(html`<lr-confirm-bar></lr-confirm-bar>`)) as LyraConfirmBar;
   expect((el.shadowRoot!.querySelector('[part="args"]')) == null).to.be.true;

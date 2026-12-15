@@ -16,7 +16,7 @@ it('discloses original input loss and keeps mount, rebind and reconnect quiet', 
   const original = AnnouncementSinkController.prototype.announce;
   AnnouncementSinkController.prototype.announce = function(message, politeness) {
     if ((this as unknown as { host: HTMLElement }).host === host && message) spoken.push(message);
-    original.call(this, message, politeness);
+    return original.call(this, message, politeness);
   };
   try {
     await fixture(host);

@@ -288,6 +288,21 @@ describe('lr-agent-question heading', () => {
     await el.updateComplete;
     expect(heading() === null).to.equal(true);
   });
+
+  it('keeps a typed number draft across its own draft echo re-render', async () => {
+    const numberSchema = { type: 'object' as const, properties: { count: { type: 'integer' as const } } };
+    const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="n" locale="en" .schema=${numberSchema}></lr-agent-question>`);
+    await form(el).updateComplete;
+    const control = form(el).shadowRoot!.querySelector<HTMLElement & { input: HTMLInputElement | null; updateComplete: Promise<boolean> }>('lr-number-input')!;
+    await control.updateComplete;
+    await focusByKeyboard(control);
+    await sendKeys({ type: '-' });
+    await el.updateComplete;
+    await form(el).updateComplete;
+    await control.updateComplete;
+    expect(control.input!.value).to.equal('-');
+    expect(form(el).validity.badInput).to.equal(true);
+  });
 });
 
 it('treats a schema with unknown top-level keys or no properties object as unsupported', async () => {
@@ -396,3 +411,4 @@ describe('lr-agent-question narrow right-to-left allocation', () => {
     await expect(el).to.be.accessible();
   });
 });
+

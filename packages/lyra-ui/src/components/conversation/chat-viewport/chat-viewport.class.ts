@@ -243,7 +243,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     readonly height: number;
     readonly viewport: number;
     readonly cleanup: () => void;
-    readonly moving: () => void;
+    readonly moving: (position: number) => void;
     moved: boolean;
     last: number;
   };
@@ -689,15 +689,19 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     // may start later, then cross the bottom threshold over several animation frames.
     if (!e.isTrusted || owner.scrollTop <= 0) return;
     let settlement: number | undefined;
+    let settlingAt: number | undefined;
     let startDeadline: number | undefined;
     const cancelSettlement = (): void => {
       if (settlement !== undefined) win.cancelAnimationFrame(settlement);
       settlement = undefined;
+      settlingAt = undefined;
     };
     const finish = (): void => { if (this.keyboardScrollIntent === intent) this.clearKeyboardScrollIntent(); };
     const stable = (position: number, frames: number): void => {
+      settlingAt = position;
       settlement = win.requestAnimationFrame(() => {
         settlement = undefined;
+        settlingAt = undefined;
         if (this.keyboardScrollIntent !== intent || owner.scrollTop !== position) return;
         if (frames > 1) stable(position, frames - 1);
         else finish();
@@ -713,7 +717,11 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     const intent = {
       owner, event: e, start: owner.scrollTop, height: owner.scrollHeight, viewport: owner.clientHeight,
       moved: false, last: owner.scrollTop,
-      moving: () => {
+      moving: (position: number) => {
+        // A virtual list relays its scroll one frame late, so the notification for the final step
+        // can arrive after 'scrollend' already started confirming that same position; restarting
+        // there would keep the settled gesture attributed to the keyboard for another 200ms.
+        if (settlement !== undefined && settlingAt === position) return;
         win.clearTimeout(startDeadline);
         cancelSettlement();
         startDeadline = win.setTimeout(() => {
@@ -751,7 +759,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
     if (keyboardCaused && el.scrollTop !== keyboard.last) {
       keyboard.moved = true;
       keyboard.last = el.scrollTop;
-      keyboard.moving();
+      keyboard.moving(el.scrollTop);
     }
     const distanceFromEnd = el.scrollHeight - el.scrollTop - el.clientHeight;
     const atBottom = distanceFromEnd <= this.effectiveBottomThreshold;

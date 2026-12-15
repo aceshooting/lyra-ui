@@ -20,6 +20,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { styles } from './source-picker.styles.js';
+import { srOnly } from '../../../internal/a11y.js';
 import {
   writeOptionalSize,
   optionalSizeConverter,
@@ -34,7 +35,7 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_selectAllSources, LYRA_DEFAULT_sourcePickerLimit, LYRA_DEFAULT_sourcePickerMatches, LYRA_DEFAULT_sourcePickerSelection } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_selectAllSources, LYRA_DEFAULT_sourcePickerLimit, LYRA_DEFAULT_sourcePickerMatches, LYRA_DEFAULT_sourcePickerReadonlyDescription, LYRA_DEFAULT_sourcePickerSelection } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -96,7 +97,8 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  *
  * @customElement lr-source-picker
  * @attr readonly - Locks selection while keeping search, folder expansion, and keyboard inspection
- *   usable.
+ *   usable. The tree then gains an accessible description announcing that the selection cannot be
+ *   changed (`sourcePickerReadonlyDescription`).
  * @event lr-selection-change-request - A user toggle (a row click, Space or Enter, or select-all) is about
  * to change the selection; `detail: { selectedSourceIds, previousSelectedSourceIds }` carries the
  * proposed and current leaf-id arrays. Ignored while `readonly` is set. Cancelable: calling `preventDefault()` keeps the current
@@ -157,6 +159,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     sourceListDefaultLabel: LYRA_DEFAULT_sourceListDefaultLabel,
     sourcePickerLimit: LYRA_DEFAULT_sourcePickerLimit,
     sourcePickerMatches: LYRA_DEFAULT_sourcePickerMatches,
+    sourcePickerReadonlyDescription: LYRA_DEFAULT_sourcePickerReadonlyDescription,
     sourcePickerSelection: LYRA_DEFAULT_sourcePickerSelection,
     valueInvalid: LYRA_DEFAULT_valueInvalid,
   };
@@ -168,7 +171,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     'selectedSourceIds',
   ]);
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, srOnly, styles];
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-selection-change-request',
     'lr-selection-change',
@@ -198,7 +201,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   @property({ type: Boolean, attribute: 'without-search' })
   withoutSearch = false;
   /** Locks source selection while keeping search, folder expansion, and keyboard inspection
-   *  usable. Reflects to the `readonly` attribute.
+   *  usable. While set, `[part="tree"]` is described by visually hidden text that tells assistive
+   *  technology the selection cannot be changed. Reflects to the `readonly` attribute.
    *  @default false */
   @property({ type: Boolean, reflect: true })
   readonly = false;
@@ -863,7 +867,6 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
           ? html`<div part="select-all">
               <lr-checkbox .strings=${this.strings}
                 part="select-all-control"
-                aria-label=${this.localize('selectAllSources')}
                 ?disabled=${this.readonly}
                 .checked=${live(selectAllState === 'true')}
                 .indeterminate=${live(selectAllState === 'mixed')}
@@ -898,12 +901,16 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
               role="tree"
               aria-multiselectable="true"
               aria-label=${label}
+              aria-describedby=${this.readonly ? 'readonly-description' : nothing}
               @keydown=${this.onTreeKeyDown}
             >
               ${repeat(rows, (row) => row.entry.id, (row) =>
                 this.renderRow(row, row.entry.id === activeId, selectedIdSet)
               )}
-            </div>`}
+            </div>
+            ${this.readonly
+              ? html`<span id="readonly-description" class="sr-only">${this.localize('sourcePickerReadonlyDescription')}</span>`
+              : nothing}`}
         ${this.sourceModel.limited
           ? html`<div part="limit" role="note">${this.localize('sourcePickerLimit')}</div>`
           : nothing}

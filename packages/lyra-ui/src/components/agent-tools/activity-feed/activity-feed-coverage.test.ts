@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { nextFrame, twoFrames } from '../../../../test/frames.js';
+import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-activity-feed.js';
 import type { ActivityEntry, LyraActivityFeed } from '../../lr-activity-feed.js';
@@ -285,6 +286,7 @@ describe('activity feed runtime guards and formatting', () => {
   });
 
   it('refreshes virtualized rows on inherited locale context updates', async () => {
+    expectLocaleFallback('fr-FR', ['activityFeedLabel']);
     const ts = new Date(2026, 4, 1, 14, 30, 0);
     const enTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(ts);
     const frTime = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' }).format(ts);

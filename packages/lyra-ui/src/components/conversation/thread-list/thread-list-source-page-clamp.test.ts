@@ -50,6 +50,27 @@ describe('lr-thread-list provider paging', () => {
     expect([el.sourcePage, pages[2]]).to.deep.equal([0, 0]);
   });
 
+  it('corrects a grouped provider that answers an out-of-range page with its last page', async () => {
+    const requested: number[] = [];
+    const clampingSource: ThreadListSource = {
+      revision: 1,
+      query: async ({ page, pageSize }) => {
+        requested.push(page);
+        const last = Math.floor((TOTAL - 1) / pageSize);
+        const start = Math.min(page, last) * pageSize;
+        const rows = Array.from({ length: Math.min(pageSize, TOTAL - start) }, (_, offset) => entry(start + offset));
+        return { total: TOTAL, rows, groups: [{ key: 'g-last', label: 'Last group', startIndex: start, itemCount: rows.length }] };
+      },
+      lookup: async keys => keys.map(key => entry(Number(key.slice(1)))),
+      locate: async () => null,
+    };
+    const el = await fixture<LyraThreadList>(html`<lr-thread-list grouping="custom" .sourcePageSize=${2} .sourcePage=${40} .dataSource=${clampingSource}></lr-thread-list>`);
+    await waitUntil(() => el.sourcePage === 2 && el.sourceTotal === TOTAL, 'the page is corrected to the last page');
+    await waitUntil(() => el.itemElement('t4') !== null, 'the last-page rows render');
+    expect(el.shadowRoot!.querySelector('[part="retry-button"]') === null).to.equal(true);
+    expect(requested).to.deep.equal([40, 2]);
+  });
+
   it('validates group coverage against the retried page index when total grows between clamp attempts', async () => {
     let validAttempt = 0;
     const growingValidSource: ThreadListSource = {

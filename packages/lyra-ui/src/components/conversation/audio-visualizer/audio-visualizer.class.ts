@@ -351,7 +351,9 @@ export class LyraAudioVisualizer extends LyraElement {
       // the context reports `running` — restart it once the transition lands.
       void context.resume().catch(() => {});
     } catch {
-      this.disconnectSourceNode(source);
+      // Guarded: an `undefined` argument would fall through to the default (the prior node), which
+      // the branch below already disconnects.
+      if (source) this.disconnectSourceNode(source);
       if (this.sourceNode && this.sourceNode !== source) {
         this.disconnectSourceNode(this.sourceNode);
       }

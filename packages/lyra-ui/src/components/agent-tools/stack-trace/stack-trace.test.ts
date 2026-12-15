@@ -868,7 +868,7 @@ it('highlights bare V8 frame locations on hover and keeps frame buttons and inte
     '    at second (node:internal/b.js:2:1)',
   ].join('\n');
   const el = await fixture<LyraStackTrace>(html`
-    <lr-stack-trace
+    <lr-stack-trace data-lr-theme-scope
       style="--lr-transition-fast: 0s; --lr-stack-trace-interactive-color: rgb(1, 2, 3)"
       .trace=${bareTrace}
     ></lr-stack-trace>

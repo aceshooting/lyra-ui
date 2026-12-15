@@ -124,9 +124,10 @@ export interface LyraToolApprovalDialogEventMap {
  * the draft entirely and returns to the read-only view of the *original*
  * `args` — there is no separate "save" step independent of Approve itself.
  * Both `editing` and any in-progress draft reset back to the read-only view
- * every time the dialog transitions from closed to open or its open proposal (`proposalKey`,
- * `toolName`, or `args`) changes, so a reused instance never leaks one proposal's half-finished
- * edit into the next.
+ * whenever the dialog opens, closes, or its open proposal (`proposalKey`, `toolName`, or `args`)
+ * changes, so a reused instance never leaks one proposal's half-finished edit into the next.
+ * `close()`/`hide()` reset them synchronously, before `lr-close` is emitted; setting `open = false`
+ * directly resets them in that update.
  * `readonly` turning on mid-edit does the same (see `willUpdate()`)
  * and, if the textarea it unmounts still held focus, `updated()` refocuses
  * Deny so the focus trap keeps engaging instead of silently letting focus
@@ -158,9 +159,9 @@ export interface LyraToolApprovalDialogEventMap {
  * `onApprove`/`onDeny` only fall back to their own `pendingAction` bookkeeping when the listener left both
  * `pendingAction` and `open` untouched. While `pendingAction` is
  * set, Escape and an enabled backdrop dismissal are suppressed -- a decision in flight should not
- * be abandonable out from under the host mid-request -- and `pendingAction` itself resets to `null` every
- * time the dialog transitions from closed to open, mirroring `editing`'s own reset-on-reopen
- * contract.
+ * be abandonable out from under the host mid-request -- and `pendingAction` itself resets to `null`
+ * whenever the dialog opens or closes (before `lr-close` for `close()`/`hide()`), together with
+ * `editing` and the draft.
  *
  * When opened above a native modal, the dialog remains interactive without moving its host or slots.
  * Closing returns focus to the element that held it when the dialog opened, including an opener
@@ -309,9 +310,10 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   /** Which decision is awaiting host resolution, while an lr-approve-request/lr-deny-request listener has called
    *  preventDefault(). Host-writable: set back to null to bounce back to the undecided state (e.g.
    *  on failure, so the user can retry), or call `close('approve'|'deny')` to finalize. Also reset
-   *  to `null` every time the dialog transitions from closed to open, mirroring
-   *  `editing`/`draftText`/`draftInvalid`'s own reset-on-reopen contract below, so a reused instance
-   *  never leaks one proposal's stuck pending state into the next. While non-null, Escape and an
+   *  to `null`, together with `editing`/`draftText`/`draftInvalid`, whenever the dialog opens or
+   *  closes (`close()`/`hide()` reset it before emitting `lr-close`; a direct `open = false` resets
+   *  it in that update) or its open proposal changes, so a reused instance never leaks one
+   *  proposal's stuck pending state into the next. While non-null, Escape and an
    *  enabled backdrop dismissal are suppressed (see `activateOverlay()`). Unknown values read as `null`. */
   @property({ attribute: 'pending-action', reflect: true, converter: TOOL_APPROVAL_PENDING_ACTION })
   get pendingAction(): ToolApprovalDialogPending { return this._pendingAction; }

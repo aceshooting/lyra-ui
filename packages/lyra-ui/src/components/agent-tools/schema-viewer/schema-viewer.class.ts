@@ -70,6 +70,8 @@ const MAX_SCHEMA_DEPTH = 100;
 const MAX_CONSTRAINT_VALUES = 50;
 const MAX_CONSTRAINT_VALUE_CHARACTERS = 1_000;
 const MAX_CONSTRAINT_OBJECT_NODES = 50;
+/** Matches the schema snapshot's per-array entry ceiling, so an admitted sparse tail stays visible. */
+const MAX_CONSTRAINT_INDEX_PROBES = 50_000;
 
 const requiredMembershipCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
 
@@ -88,18 +90,37 @@ function requiredSetFor(requiredKeys: readonly unknown[]): ReadonlySet<string> {
   return cached;
 }
 
-function formatConstraintList(items: readonly unknown[]): string {
+/**
+ * Formats the own entries of `items` in index order, skipping holes, from a bounded index scan:
+ * at most `MAX_CONSTRAINT_INDEX_PROBES` positions are probed and no key strings are allocated,
+ * so neither a dense nor a huge sparse array costs more than a fixed amount per render.
+ * `admit` gates each present entry; the scan reports truncation when it stops early.
+ */
+function scanConstraintEntries(
+  items: readonly unknown[],
+  admit: (count: number) => boolean,
+  format: (value: unknown) => string
+): { values: string[]; truncated: boolean } {
   const values: string[] = [];
-  let truncated = false;
-  for (const key of Object.keys(items)) {
-    if (!isArrayIndex(key)) continue;
-    if (values.length >= MAX_CONSTRAINT_VALUES) {
-      truncated = true;
-      break;
-    }
-    values.push(constraintValue(items[Number(key)]));
+  const length = items.length;
+  const probes = Math.min(length, MAX_CONSTRAINT_INDEX_PROBES);
+  for (let index = 0; index < probes; index++) {
+    if (!Object.hasOwn(items, index)) continue;
+    if (!admit(values.length)) return { values, truncated: true };
+    values.push(format(items[index]));
   }
-  return `[${values.join(', ')}${truncated ? ', …' : ''}]`;
+  return { values, truncated: length > probes };
+}
+
+function formatConstraintList(items: readonly unknown[]): string {
+  const { values, truncated } = scanConstraintEntries(
+    items,
+    (count) => count < MAX_CONSTRAINT_VALUES,
+    constraintValue
+  );
+  return `[${values.join(', ')}${
+    truncated ? (values.length > 0 ? ', …' : '…') : ''
+  }]`;
 }
 
 function constraintValue(value: unknown): string {
@@ -122,16 +143,11 @@ function constraintValue(value: unknown): string {
     seen.add(candidate);
     let result: string;
     if (Array.isArray(candidate)) {
-      const values: string[] = [];
-      let truncated = false;
-      for (const key of Object.keys(candidate)) {
-        if (!isArrayIndex(key)) continue;
-        if (values.length >= MAX_CONSTRAINT_VALUES || remaining <= 0) {
-          truncated = true;
-          break;
-        }
-        values.push(visit(candidate[Number(key)], depth + 1));
-      }
+      const { values, truncated } = scanConstraintEntries(
+        candidate as readonly unknown[],
+        (count) => count < MAX_CONSTRAINT_VALUES && remaining > 0,
+        (entry) => visit(entry, depth + 1)
+      );
       result = `[${values.join(', ')}${
         truncated ? (values.length > 0 ? ', …' : '…') : ''
       }]`;

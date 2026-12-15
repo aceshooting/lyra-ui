@@ -8,6 +8,7 @@ import type { LyraGraphLegend } from '../../retrieval/graph-legend/graph-legend.
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-agent-trace.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 expectDevWarning('virtual-list-scroll-scaling');
 
@@ -122,6 +123,9 @@ it('forwards keyless refresh and same-source rebind once while named presentatio
     expect(tree(el).shadowRoot!.querySelector('[data-source-key="span500000"]')?.matches(':focus'),
       'the revealed provider row receives focus').to.equal(true);
   };
+  // A programmatic reveal never takes focus from outside the tree (search and active-span
+  // reveals pass focus: false); it moves focus only from inside it, which refreshes preserve.
+  await focusByKeyboard(tree(el).shadowRoot!.querySelector<HTMLElement>('[data-source-key="span0"]')!);
   el.activeSpanId = 'span500000'; await readyFocused();
   expect(p.actions).to.deep.equal(['reset', 'reveal']);
   el.activeSpanId = null; await el.updateComplete;

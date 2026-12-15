@@ -6,6 +6,7 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-subagent-panel.js';
 import type { LyraSubagentPanel, SubagentRun } from '../../lr-subagent-panel.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 const RUNS = [
   { id: 'a', label: 'A', status: 'running' },
@@ -292,7 +293,7 @@ it('shows and announces the limit note when runs or navigationRuns truncate at t
   expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
   const emptyLimit = el.shadowRoot!.querySelector('[part="limit"]');
   expect(emptyLimit?.getAttribute('role')).to.equal('note');
-  expect(emptyLimit?.textContent?.trim()).to.equal('Only the first 500 subagent runs are shown.');
+  expect(emptyLimit?.textContent?.trim()).to.equal('Subagent runs were omitted because a display limit was reached.');
 
   // Boundary truncation on navigationRuns is also surfaced when deduplicated rows stay below 500.
   el.navigationRuns = Array.from({ length: 10_001 }, () => ({ id: 'dup', label: 'Duplicate' }));
@@ -301,4 +302,37 @@ it('shows and announces the limit note when runs or navigationRuns truncate at t
   const navLimit = el.shadowRoot!.querySelector('[part="limit"]');
   expect(navLimit?.getAttribute('role')).to.equal('note');
   expect(navLimit?.textContent?.trim()).to.equal('Only the first 1 subagent runs are shown.');
+});
+
+it('announces the limit note once on entering truncation, not again when the shown count changes', async () => {
+  const heavyRuns = (count: number, entries: number): SubagentRun[] => Array.from({ length: count }, (_, run) => {
+    const metadata: Record<string, number> = {};
+    for (let index = 0; index < entries; index += 1) metadata[`k${index}`] = index;
+    return { id: `r${run}`, label: `Run ${run}`, status: 'done', metadata };
+  });
+  const limitMessages = (): string[] => sinkTexts().filter(text => text.includes('subagent runs') || text.includes('Subagent runs'));
+  const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel .runs=${RUNS}></lr-subagent-panel>`);
+  expectDevWarning(collectionTruncationWarningKey(el.localName, 'runs'));
+  el.runs = heavyRuns(3, 20_000);
+  await el.updateComplete;
+  const first = el.shadowRoot!.querySelector('[part="limit"]')!.textContent!.trim();
+  expect(first).to.equal('Only the first 2 subagent runs are shown.');
+  await waitUntil(() => limitMessages().length > 0);
+
+  el.runs = heavyRuns(6, 10_000);
+  await el.updateComplete;
+  const second = el.shadowRoot!.querySelector('[part="limit"]')!.textContent!.trim();
+  expect(second).not.to.equal(first);
+  expect(second).to.match(/^Only the first \d+ subagent runs are shown\.$/);
+  // wait-reason: asserting no second announcement, so outlast the announcer's debounce window
+  await new Promise(resolve => setTimeout(resolve, 800));
+  expect(limitMessages()).to.deep.equal([first]);
+
+  // Leaving and re-entering the truncated state announces again.
+  el.runs = RUNS;
+  await el.updateComplete;
+  el.runs = heavyRuns(3, 20_000);
+  await el.updateComplete;
+  await waitUntil(() => limitMessages().length === 2);
+  expect(limitMessages()).to.deep.equal([first, first]);
 });

@@ -268,7 +268,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private sourceFilter?: string;
   private sourceExpanded = new Map<string, boolean>();
   private lastSourceResult: unknown;
-  @state() private sourceVersion = 0;
   private readonly sourcePages = new SourcePageController<TestResultsSourceRow, TestResultsSourceQuery, TestResultsSourceSummary>(this, {
     normalizeRecord: (record, isCurrent) => this.normalizeSourceRecord(record, isCurrent),
     normalizeSummary: value => {
@@ -297,7 +296,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         this.lastSourceResult = this.sourcePages.state.result;
         this.sourceExpanded.clear();
       }
-      this.sourceVersion++;
+      this.requestUpdate('sourceVersion', null);
     },
   });
 
@@ -776,7 +775,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
         if (!current()) return;
         const next = new Map(this.sourceMode ? this.sourceExpanded : this.manualExpanded);
         next.set(this.testKey(suiteId, test.id), expanded);
-        if (this.sourceMode) { this.sourceExpanded = next; this.sourceVersion++; } else this.manualExpanded = next;
+        if (this.sourceMode) { this.sourceExpanded = next; this.requestUpdate('sourceVersion', null); } else this.manualExpanded = next;
         this.emit('lr-toggle', { suiteId, testId: test.id, expanded });
       },
     });
@@ -907,7 +906,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     return html`<div part="base" role=${overallSemanticRole(this, 'group') ?? nothing} aria-label=${label ?? nothing} aria-busy=${state.pending ? 'true' : 'false'} @keydown=${this.testNameFocus.onKeyDown}>
       ${result ? this.renderSummary(result.summary!) : html`<p part="source-status">${this.localize(failed ? 'tableLoadFailed' : 'loading')}</p>`}
       ${failed ? html`<button part="source-retry" data-agent-action="neutral" type="button" @click=${() => {
-        if (this.isConnected && this.dataSource === source && this.sourcePages.state === state) { this.sourceInputs = undefined; this.syncSource(); this.sourceVersion++; }
+        if (this.isConnected && this.dataSource === source && this.sourcePages.state === state) { this.sourceInputs = undefined; this.syncSource(); this.requestUpdate('sourceVersion', null); }
       }}>${this.localize('retry')}</button>` : nothing}
       ${sourceSuiteRuns(rows).map((run) => html`<div part="suite"><div part="suite-header">${run.suiteName}</div>
         <div role="list" aria-label=${normalizeLabel(run.suiteName) ?? nothing}

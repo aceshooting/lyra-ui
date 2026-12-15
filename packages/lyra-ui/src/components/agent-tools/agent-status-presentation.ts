@@ -1,5 +1,6 @@
 import type { AgentStatus, AgentStatusKind } from '../../ai/types.js';
 import type { BadgeVariant } from '../overlays/badge/badge.class.js';
+import { isBadgeVariant } from '../../internal/badge-variant.js';
 
 /** Optional presentation metadata for application-defined agent lifecycle states. */
 export interface AgentStatusPresentation extends AgentStatus {
@@ -15,19 +16,6 @@ export interface AgentStatusPresentation extends AgentStatus {
 
 /** Compact lifecycle kinds remain accepted alongside the extensible presentation object. */
 export type AgentStatusValue = AgentStatusKind | AgentStatusPresentation;
-
-const BADGE_VARIANTS = new Set<BadgeVariant>([
-  'neutral',
-  'brand',
-  'primary',
-  'success',
-  'warning',
-  'danger',
-]);
-
-export function isBadgeVariant(value: unknown): value is BadgeVariant {
-  return typeof value === 'string' && BADGE_VARIANTS.has(value as BadgeVariant);
-}
 
 export function agentStatusKind(status: AgentStatusValue): AgentStatusKind {
   if (typeof status === 'string') return status;

@@ -125,7 +125,7 @@ for (const name of ['lr-code-block', 'lr-code-block-core']) {
   });
 }
 
-it('loads the full highlighter on first demand and recovers from a transient import on a new language', async () => {
+it('loads the full highlighter on first demand, keeps a transient import failure across language switches, and recovers on reconnect', async () => {
   expectDevWarning('lyra-code-block-shiki-unavailable');
   let calls = 0;
   __setShikiModuleLoaderForTesting(async () => {
@@ -138,6 +138,14 @@ it('loads the full highlighter on first demand and recovers from a transient imp
   await waitUntil(() => calls === 1 && !el.hasAttribute('aria-busy'));
   expect(el.shadowRoot!.querySelector('.line-source')?.textContent).to.equal('123');
   el.language = 'json';
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).to.equal(1);
+  expect(el.shadowRoot!.querySelector('pre.shiki') !== null).to.equal(false);
+  const parent = el.parentNode!;
+  el.remove();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  parent.appendChild(el);
   await waitUntil(() => Boolean(el.shadowRoot!.querySelector('pre.shiki')));
   expect(calls).to.equal(2);
 });

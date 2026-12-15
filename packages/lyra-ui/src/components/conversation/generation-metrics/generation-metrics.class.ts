@@ -215,6 +215,7 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
    *  ISO-8601 date string) while `status` is `running`, this component captures
    *  the current time itself the moment `status` becomes `running` and counts
    *  from there instead (see the class doc). */
+  // numeric-guard-exempt: normalizeStartedAt() drops non-finite values and clamps negatives before use.
   @property({ converter: blankNumberConverter(undefined), attribute: 'started-at' }) startedAt?: number | undefined;
 
   /** Running token count so far. Finite values are rounded to a non-negative integer; unset or

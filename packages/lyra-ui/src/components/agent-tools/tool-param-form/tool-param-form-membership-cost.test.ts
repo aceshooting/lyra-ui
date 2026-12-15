@@ -63,3 +63,19 @@ it('preserves error-key priority and empty keys when resolving native field anch
   internals._errors = { '': 'Empty first', first: 'First second' };
   expect(internals.firstInvalidField()?.getAttribute('data-key')).to.equal('');
 });
+
+it('shares one snapshot budget across every oneOf choice of a property', async () => {
+  const { snapshotSchema } = await import('./tool-param-snapshot.js');
+  const target: Record<string, string> = {};
+  for (let index = 0; index < 2_000; index += 1) target[`k${index}`] = 'v';
+  let traps = 0;
+  const handler: ProxyHandler<Record<string, string>> = {
+    ownKeys(source) { traps += 1; return Reflect.ownKeys(source); },
+    getOwnPropertyDescriptor(source, key) { traps += 1; return Reflect.getOwnPropertyDescriptor(source, key); },
+  };
+  const oneOf = Array.from({ length: 500 }, () => new Proxy(target, handler));
+  const snapshot = snapshotSchema({ type: 'object', properties: { hostile: { type: 'string', oneOf } } });
+  expect(snapshot.schema.properties['hostile'] === undefined).to.equal(true);
+  expect(snapshot.shapeError).to.equal('properties');
+  expect(traps).to.be.at.most(300_000);
+});

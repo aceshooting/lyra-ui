@@ -384,31 +384,32 @@ it('refreshes active search markers on searchNext and searchPrevious even when s
   const el = await fixture<LyraTerminal>(html`<lr-terminal content="alpha&#10;hit one&#10;hit two"></lr-terminal>`);
   const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
   expect(await el.search('hit')).to.equal(2);
+  // A non-active match carries an empty data-match; only the active one reads 'active'.
   expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('active');
-  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('match');
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('');
 
-  const events: Array<{ activeMatchIndex: number }> = [];
+  const events: Array<{ activeIndex: number }> = [];
   el.addEventListener('lr-search-change', (event) => {
-    events.push((event as CustomEvent<{ activeMatchIndex: number }>).detail);
+    events.push((event as CustomEvent<{ activeIndex: number }>).detail);
   });
 
   // Pre-position scrollTargetLineNumber on line 3 so searchNext() leaves it unchanged.
   expect(await el.scrollToAnchor({ kind: 'line-range', start: 3 })).to.equal(true);
   const nextPromise = el.searchNext();
   expect(events.length).to.equal(1);
-  expect(events[0]!.activeMatchIndex).to.equal(1);
+  expect(events[0]!.activeIndex).to.equal(1);
   expect(await nextPromise).to.equal(true);
   expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('active');
-  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('match');
+  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('');
 
   // Pre-position scrollTargetLineNumber on line 2 so searchPrevious() leaves it unchanged.
   expect(await el.scrollToAnchor({ kind: 'line-range', start: 2 })).to.equal(true);
   const prevPromise = el.searchPrevious();
   expect(events.length).to.equal(2);
-  expect(events[1]!.activeMatchIndex).to.equal(0);
+  expect(events[1]!.activeIndex).to.equal(0);
   expect(await prevPromise).to.equal(true);
   expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-match')).to.equal('active');
-  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('match');
+  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-match')).to.equal('');
 });
 
 it('ignores throwing getters, null, non-finite, fractional, and inverted line-range anchors', async () => {
@@ -459,9 +460,12 @@ it('ignores throwing getters, null, non-finite, fractional, and inverted line-ra
   await list.updateComplete;
 
   expect(getterCalls).to.equal(0);
-  expect(list.shadowRoot!.querySelector('[data-line-number="1"]')?.getAttribute('data-highlight-id')).to.equal(null);
-  expect(list.shadowRoot!.querySelector('[data-line-number="2"]')?.getAttribute('data-highlight-id')).to.equal('valid');
-  expect(list.shadowRoot!.querySelector('[data-line-number="3"]')?.getAttribute('data-highlight-id')).to.equal(null);
+  // Only the valid highlight resolves to a line: its owner row is the one interactive row.
+  const interactive = (line: number): boolean =>
+    list.shadowRoot!.querySelector(`[data-line-number="${line}"]`)?.getAttribute('part')?.split(' ').includes('line-interactive') ?? false;
+  expect(interactive(1)).to.equal(false);
+  expect(interactive(2)).to.equal(true);
+  expect(interactive(3)).to.equal(false);
 
   for (let index = 0; index < malformedAnchors.length; index++) {
     expect(await el.scrollToAnchor(`bad-${index}`)).to.equal(false);

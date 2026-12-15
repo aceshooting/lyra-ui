@@ -123,7 +123,7 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     },
   });
   private readonly announcements = new ViewerAnnouncementController(this);
-  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
+  private scrollRegionsTracked = false;
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -141,14 +141,17 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     // Registered on first connection; the controller follows later disconnects and reconnects. The
     // body scrolls vertically; the sanitized document scrolls wide content inline, so it gains its
     // own tab stop while it overflows, its document role and name staying Lit-owned.
-    this.scrollRegions ??= trackScrollRegions(this, () => {
-      const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      const content = this.renderRoot.querySelector<HTMLElement>('[part="html"]');
-      return [
-        body ? { el: body, name: this.localize('scrollerLabel') } : null,
-        content ? { el: content, role: false } : null,
-      ];
-    });
+    if (!this.scrollRegionsTracked) {
+      this.scrollRegionsTracked = true;
+      trackScrollRegions(this, () => {
+        const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+        const content = this.renderRoot.querySelector<HTMLElement>('[part="html"]');
+        return [
+          body ? { el: body, name: this.localize('scrollerLabel') } : null,
+          content ? { el: content, role: false } : null,
+        ];
+      });
+    }
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });

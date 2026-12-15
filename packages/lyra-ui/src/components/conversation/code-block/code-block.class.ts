@@ -312,16 +312,9 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     }
   }
 
+  // A failed default load stays cached (`highlighter === null`) until `releaseHighlight()` clears
+  // it on a full disconnect; code, map and language edits never re-run the rejected import.
   protected override beforeHighlightUpdate(changed: PropertyValues): void {
-    if (
-      changed.has('language') &&
-      this.highlighter === null &&
-      this.language &&
-      !this.highlightLimited &&
-      !this.hasPreSuppliedGrammar()
-    ) {
-      this.highlighter = undefined;
-    }
     if (
       changed.has('code') ||
       (changed.has('slottedCode') && (this.code ?? '') === '') ||

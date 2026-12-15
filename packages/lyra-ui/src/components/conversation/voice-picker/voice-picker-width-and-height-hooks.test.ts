@@ -1,5 +1,6 @@
 import { resolvedMaxInlineSizeInShadow as resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expect, fixture, html } from '@open-wc/testing';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import '../../lr-voice-picker.js';
 import type { LyraVoicePicker } from '../../lr-voice-picker.js';
 
@@ -228,5 +229,23 @@ describe('lr-voice-picker preview action follows the trigger height', () => {
     const floor = resolvedInShadow(el, 'var(--lr-icon-button-size)');
     expect(getComputedStyle(previewButton(el)).blockSize).to.equal(floor);
     expect(getComputedStyle(previewButton(el)).inlineSize).to.equal(floor);
+  });
+});
+
+describe('lr-voice-picker option touch floor', () => {
+  it('floors each option row at the 44px touch target under a coarse pointer only', async () => {
+    const el = await fixture<LyraVoicePicker>(html`<lr-voice-picker .catalog=${CATALOG}></lr-voice-picker>`);
+    el.open = true;
+    await el.updateComplete;
+    const option = () => el.shadowRoot!.querySelector<HTMLElement>('[part~="option"]')!;
+    const height = () => option().getBoundingClientRect().height;
+    expect(height(), 'a fine pointer keeps the compact row').to.be.below(44);
+    const restore = forceCoarsePointer(el);
+    try {
+      expect(Math.round(height())).to.be.at.least(44);
+    } finally {
+      restore();
+    }
+    expect(height()).to.be.below(44);
   });
 });

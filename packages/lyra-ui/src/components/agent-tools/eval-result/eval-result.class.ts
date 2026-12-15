@@ -10,7 +10,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { projectEvalSourceRun, projectEvalSourceReview } from './eval-result-source.js';
 import { collectionSupport, snapshotEventDetail } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import {
   LyraElement,
   type LyraEventDetailSnapshot,
@@ -154,7 +154,6 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   protected static override readonly identityCollectionObjectProperties = Object.freeze(['dataSource']);
   protected static override readonly identityEventDetailProperties = Object.freeze({ 'lr-run-activate': Object.freeze(['run']) });
 
-  @state() private sourceStateVersion = 0;
   private _dataSource?: EvalResultSource;
   private sourceEpoch = 0;
   private acceptedSourceRevision?: LyraSourceRevision;
@@ -191,7 +190,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       return { key: record.key, order: record.order, value };
     },
     validateMetadata: () => {},
-    onChange: () => { this.sourceStateVersion++; },
+    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
   /** Immutable full-source provider; takes precedence over runs. Same-reference assignment or
@@ -322,7 +321,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     if (prime) {
       const accepted = await this.sourcePages.request(query, 0, 1);
       if (!current()) return;
-      if (!accepted) { this.sourcePriming = false; this.sourceStateVersion++; return; }
+      if (!accepted) { this.sourcePriming = false; this.requestUpdate('sourceStateVersion', null); return; }
       this.fallbackId = this.sourcePages.state.result!.rows[0]?.key ?? null;
       this.syncPair();
       if (!current()) return;
@@ -338,7 +337,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       this.sourcePage = this.sourcePages.state.page;
       this.syncPair();
     }
-    this.sourceStateVersion++;
+    this.requestUpdate('sourceStateVersion', null);
   }
   private syncPair(force = false): void {
     if (!this.sourcePages || !this.sourceMode || !this.isConnected) return;
@@ -353,7 +352,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     void resolveSourceSelection(this.sourcePages, keys).then(records => {
       if (!this.isConnected || this.ownerDocument !== owner || this.pairVersion !== version || !this.sourceMode) return;
       if (records) this.sourcePair = records;
-      this.sourceStateVersion++;
+      this.requestUpdate('sourceStateVersion', null);
     });
   }
   private sourceColumns(): TableColumn<EvalRunResult>[] {
@@ -598,7 +597,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
             const request = this.sortRequest; this.sortRequest = undefined;
             if (!current() || !request || request.target !== e.currentTarget || request.version !== version || request.columns !== this.columns || request.key !== e.detail.sortKey || request.dir !== e.detail.sortDir) { e.stopPropagation(); return; }
             this.sourceSortKey = e.detail.sortKey; this.sourceSortDir = e.detail.sortDir;
-            this.syncSource(); this.sourceStateVersion++;
+            this.syncSource(); this.requestUpdate('sourceStateVersion', null);
           }}
           @lr-row-expand-toggle=${this.stopOwnedEvent}
           @lr-load-more=${this.stopOwnedEvent}

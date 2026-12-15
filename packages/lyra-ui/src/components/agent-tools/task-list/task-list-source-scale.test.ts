@@ -415,7 +415,7 @@ it('rejects a top-level task summary larger than the complete projection total',
 });
 
 
-it('names source tasks cleanly without body aria-label or Expand/Collapse toggle leakage and passes axe', async () => {
+it('names source tasks from rendered label, detail and slotted content without body aria-label or Expand/Collapse leakage and passes axe', async () => {
   const el = await fixture<TaskList>(html`<lr-task-list .treeSource=${oneRow({ ...row(0), childCount: 1, expanded: false,
     value: { id: 'task0', label: 'Task', status: 'pending', detail: 'Details' } })}>
     <span slot="detail-task0">Additional context</span></lr-task-list>`); await ready(el);
@@ -423,13 +423,19 @@ it('names source tasks cleanly without body aria-label or Expand/Collapse toggle
   expect(body.hasAttribute('aria-label')).to.equal(false);
   expect(body.hasAttribute('role')).to.equal(false);
 
+  const labelledBy = (treeitem: Element): Element | null => {
+    const id = treeitem.getAttribute('aria-labelledby') ?? '';
+    const target = id ? (treeitem.getRootNode() as ShadowRoot).getElementById(id) : null;
+    return target && treeitem.contains(target) ? target : null;
+  };
   const parentRow = el.shadowRoot!.querySelector('[part="source-row"]')!;
-  const label = parentRow.getAttribute('aria-label') ?? '';
-  expect(label).to.equal('Task — Pending — Details');
-  expect(label).not.to.include('Expand');
-  expect(label).not.to.include('Collapse');
-  expect(accessibleName(parentRow)).to.equal('Task — Pending — Details');
+  expect(parentRow.hasAttribute('aria-label')).to.equal(false);
+  expect(labelledBy(parentRow)?.getAttribute('part')).to.equal('source-label');
   await expect(el).to.be.accessible();
+  const name = accessibleName(parentRow);
+  expect(name).to.equal('Pending Task Details Additional context');
+  expect(name).not.to.include('Expand');
+  expect(name).not.to.include('Collapse');
 
   // Expanded parent row and blank-label fallback also exclude Expand/Collapse and keep axe green.
   el.treeSource = oneRow({ ...row(0), childCount: 1, expanded: true,
@@ -437,11 +443,13 @@ it('names source tasks cleanly without body aria-label or Expand/Collapse toggle
   await ready(el);
   await waitUntil(() => el.shadowRoot!.querySelector('[part="source-row"]')?.getAttribute('aria-expanded') === 'true');
   const expandedRow = el.shadowRoot!.querySelector('[part="source-row"]')!;
-  const expandedLabel = expandedRow.getAttribute('aria-label') ?? '';
-  expect(expandedLabel).to.equal('task0 — Running');
-  expect(expandedLabel).not.to.include('Expand');
-  expect(expandedLabel).not.to.include('Collapse');
+  expect(expandedRow.hasAttribute('aria-label')).to.equal(false);
+  expect(labelledBy(expandedRow)?.getAttribute('part')).to.equal('source-label');
   await expect(el).to.be.accessible();
+  const expandedName = accessibleName(expandedRow);
+  expect(expandedName).to.equal('Running task0 Additional context');
+  expect(expandedName).not.to.include('Expand');
+  expect(expandedName).not.to.include('Collapse');
 });
 
 for (const ranged of [false, true]) it(`preserves provider and ${ranged ? 'ranged' : 'indexed'} view method receivers`, async () => {

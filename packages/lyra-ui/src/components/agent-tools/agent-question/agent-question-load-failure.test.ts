@@ -74,6 +74,9 @@ it('retries lazy form registration on reconnect when the form child is still und
     document.body.append(el);
     await waitUntil(() => attempts === 2, 'reconnecting retries lazy form registration');
     await waitUntil(() => (el.shadowRoot!.querySelector('[part="error"]')?.textContent ?? '') !== '', 'retry failure is surfaced');
+    // Reporting the failure is not a later render, so it must not re-import the chunk at once.
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+    expect(attempts).to.equal(2);
   } finally {
     el.remove();
     console.warn = originalWarn;

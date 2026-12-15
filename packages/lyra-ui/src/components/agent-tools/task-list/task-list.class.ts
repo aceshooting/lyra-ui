@@ -41,7 +41,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_taskListCompletedOfTotal, LYRA_DEFAULT_taskListLabel, LYRA_DEFAULT_taskListLimit, LYRA_DEFAULT_taskListStepCompletedAnnounce, LYRA_DEFAULT_taskListStepFailedAnnounce, LYRA_DEFAULT_taskListStepIncompleteAnnounce, LYRA_DEFAULT_taskListStepStartedAnnounce } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_accessibleLabelSeparator, LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_expand, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_retry, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusIncomplete, LYRA_DEFAULT_statusPending, LYRA_DEFAULT_statusRunning, LYRA_DEFAULT_statusSuccess, LYRA_DEFAULT_treeNodeMoved, LYRA_DEFAULT_treeSourceError, LYRA_DEFAULT_treeSourceSummary } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** A plan step's lifecycle state — not permission-gated, so there is no `denied` state here
@@ -306,7 +306,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    accessibleLabelSeparator: LYRA_DEFAULT_accessibleLabelSeparator,
     collapse: LYRA_DEFAULT_collapse,
     expand: LYRA_DEFAULT_expand,
     loading: LYRA_DEFAULT_loading,
@@ -981,27 +980,19 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     `;
   }
 
-  private sourceTaskAccessibleLabel(item: TaskItem): string {
-    return [
-      item.label.trim() || item.id,
-      this.localize(STATUS_LABEL_KEY[item.status]),
-      item.detail ?? '',
-    ]
-      .filter(Boolean)
-      .join(this.localize('accessibleLabelSeparator'));
-  }
-
   private renderSource(ariaLabel: string): TemplateResult | typeof nothing {
     const control = this.sourceControl;
     return control ? this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
         label: ariaLabel, rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-        summary: this.sourceSummary(), name: item => this.sourceTaskAccessibleLabel(item), select: () => {},
+        // Rows are named by their rendered label content, so slotted detail stays in the name.
+        summary: this.sourceSummary(), select: () => {},
         content: item => html`<span class="source-task" data-status=${item.status}>
           <span part="status-icon" aria-hidden="true">${STATUS_ICON[item.status]()}</span>
           <span class="sr-only">${this.localize(STATUS_LABEL_KEY[item.status])}</span>
           <span part="item-label">${item.label}</span>
+          ${item.label.trim() ? nothing : html`<span class="sr-only">${item.id}</span>`}
           ${item.detail ? html`<span part="item-detail">${item.detail}</span>` : nothing}
           <slot name=${`detail-${item.id}`}></slot>
         </span>`,

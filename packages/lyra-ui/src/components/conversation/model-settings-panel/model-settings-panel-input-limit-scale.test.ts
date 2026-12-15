@@ -17,7 +17,7 @@ it('discloses original input loss and keeps mount, rebind and reconnect quiet', 
   const original = AnnouncementSinkController.prototype.announce;
   AnnouncementSinkController.prototype.announce = function(message, politeness) {
     if ((this as unknown as { host: HTMLElement }).host === host && message) spoken.push(message);
-    original.call(this, message, politeness);
+    return original.call(this, message, politeness);
   };
   try {
     await fixture(host);
@@ -59,7 +59,7 @@ it('announces the first changed loss after a reconnect that does not need a rend
   const original = AnnouncementSinkController.prototype.announce;
   AnnouncementSinkController.prototype.announce = function(message, politeness) {
     if ((this as unknown as { host: HTMLElement }).host === host && message) spoken.push(message);
-    original.call(this, message, politeness);
+    return original.call(this, message, politeness);
   };
   try {
     const parent = host.parentNode!; host.remove(); parent.append(host); await host.updateComplete;

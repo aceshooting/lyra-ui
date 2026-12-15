@@ -2804,10 +2804,17 @@ describe('lr-tool-param-form localized numeric drafts and nested control contain
       expect(el.validity.badInput, `${entry.type}/${entry.required}`).to.equal(true);
       expect(el.errors['amount'], `${entry.type}/${entry.required}`).to.equal(entry.expected);
 
+      // An assignment that leaves the field unchanged (a host echo) keeps the draft.
       el.value = {};
       await el.updateComplete;
       await control.updateComplete;
-      expect(control.input!.value).to.equal('');
+      expect(control.input!.value).to.equal('abc');
+      expect(el.validity.badInput).to.equal(true);
+
+      el.value = { amount: 2 };
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(control.input!.value).to.equal('2');
       expect(el.validity.badInput).to.equal(false);
     }
   });
@@ -2856,8 +2863,8 @@ describe('lr-tool-param-form prototype safety, enum selection, reset, limits, an
     const protoSchema: FlatToolParamSchema = {
       type: 'object',
       properties: {
-        toString: { type: 'string' },
-        constructor: { type: 'string' },
+        toString: { type: 'string' as const },
+        constructor: { type: 'string' as const },
         form: { type: 'string' },
       },
       required: ['form'],

@@ -220,7 +220,10 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const registration = loadLazyChildren(AGENT_QUESTION_CHILDREN, this.renderRoot);
+    // The render that only reports a failed registration is not a later render: retrying from it
+    // would re-import the failed chunk immediately, once per failure.
+    const failureReportOnly = this.formLoadFailed && changed.size === 1 && changed.has('formLoadFailed');
+    const registration = failureReportOnly ? undefined : loadLazyChildren(AGENT_QUESTION_CHILDREN, this.renderRoot);
     if (registration) {
       this.childRegistration = registration;
       void registration.then((loaded) => {

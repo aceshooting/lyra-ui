@@ -906,7 +906,10 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     if (this.lines.length === 0 || highlights.length === 0) return { perLine, owners };
     const minLine = this.lines[0]!.number;
     const maxLine = this.lines[this.lines.length - 1]!.number;
+    const lineCount = this.lines.length;
     for (const highlight of highlights) {
+      // Every buffered line is already claimed, so no later highlight can win one.
+      if (perLine.size === lineCount) break;
       if (snapshotLyraHighlightAnchorKind(highlight) !== 'line-range') continue;
       const range = readLineRangeAnchor(highlight.anchor, true);
       if (!range) continue;

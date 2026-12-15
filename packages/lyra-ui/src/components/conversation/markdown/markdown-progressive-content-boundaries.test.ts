@@ -44,7 +44,9 @@ for (const tag of ['lr-markdown', 'lr-markdown-core'] as const) {
     const reference = await mount(tag, prefix + body, false);
     expect(documentText(element)).to.deep.equal(documentText(reference));
     expect(content(element).querySelector('strong')?.textContent).to.equal('phrase');
-    expect(content(element).querySelector('p')?.textContent).to.contain('before\u2028    second\u2029    third');
+    // The separators survive the final parse; whether the indentation after them does is the
+    // markdown parser's call (marked 18.4.2 stops taking a lazy line's indent), not this component's.
+    expect(content(element).querySelector('p')?.textContent).to.match(/before\u2028 *second\u2029 *third/u);
   });
 
   it(`${tag} keeps a long unsettled paragraph current across small appended chunks`, async () => {

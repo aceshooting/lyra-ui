@@ -605,7 +605,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     );
   }
 
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     if (this.isBarredFromValidation()) {
       this[SET_ANCHORED_VALIDITY]({});
       return;

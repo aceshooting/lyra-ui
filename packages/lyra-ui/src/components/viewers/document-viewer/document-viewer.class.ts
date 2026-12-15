@@ -231,7 +231,9 @@ export class LyraDocumentViewer extends LyraElement<LyraDocumentViewerEventMap> 
     this.requestUpdate('payload', old);
   }
 
+  // oxlint-disable-next-line no-unused-private-class-members -- read by the registry accessor installed in the static block.
   private registrySource?: DocumentRendererRegistry;
+  // oxlint-disable-next-line no-unused-private-class-members -- read by the registry accessor installed in the static block.
   private _registry?: DocumentRendererRegistry;
 
   /** Optional per-instance immutable/read-only registry override. Native maps and definition

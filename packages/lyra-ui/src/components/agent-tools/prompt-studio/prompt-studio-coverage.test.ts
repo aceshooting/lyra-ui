@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-prompt-studio.js';
 import type { LyraPromptStudio } from '../../lr-prompt-studio.js';
 
@@ -28,6 +29,8 @@ it('keeps focus on an enabled move action after moving a message up into the mid
     const active = el.shadowRoot!.activeElement as HTMLElement | null;
     return [active?.closest<HTMLElement>('[data-message-id]')?.dataset['messageId'], active?.getAttribute('part')];
   };
+  // Focus restoration only follows focus that was already inside the studio.
+  await focusByKeyboard(action('c', 'move-message-up'));
   action('c', 'move-message-up').click();
   await el.updateComplete;
   await waitUntil(() => focused()[0] === 'c');

@@ -3879,6 +3879,12 @@ for (const invalidation of ['withoutPreview', 'catalog'] as const) {
   }
 }
 
+// Forced colors repaint an authored `transparent` fill as the system Canvas colour while keeping
+// its zero alpha (Chromium computes `rgba(255, 255, 255, 0)`), so only the alpha is meaningful.
+function isFullyTransparent(color: string): boolean {
+  return color === 'transparent' || /^rgba\(\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*0\s*\)$/.test(color);
+}
+
 it('inherits HighlightText on active and selected option metadata, badge, and preview action under forced colors', async () => {
   const el = await fixture<LyraVoicePicker>(
     html`<lr-voice-picker value="retired-voice" .catalog=${PREVIEW_CATALOG}></lr-voice-picker>`,
@@ -3925,13 +3931,13 @@ it('inherits HighlightText on active and selected option metadata, badge, and pr
     await waitUntil(
       () =>
         getComputedStyle(rowPreview).color === highlightText &&
-        getComputedStyle(rowPreview).backgroundColor === 'rgba(0, 0, 0, 0)',
+        isFullyTransparent(getComputedStyle(rowPreview).backgroundColor),
       'hovered row preview did not preserve HighlightText contrast under forced colors',
     );
     await sendMouse({ type: 'down' });
     await settlePointer();
     expect(getComputedStyle(rowPreview).color).to.equal(highlightText);
-    expect(getComputedStyle(rowPreview).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(isFullyTransparent(getComputedStyle(rowPreview).backgroundColor)).to.equal(true);
   } finally {
     probe.remove();
     el.remove();

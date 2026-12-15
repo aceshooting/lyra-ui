@@ -32,7 +32,7 @@ function install(capability: 'async' | 'absent' | 'noncallable' = 'async') {
 beforeEach(async () => {
   await Promise.resolve(); // Finish deferred teardown from the previous fixture.
   announcements = [];
-  AnnouncementSinkController.prototype.announce = function (message: string, politeness: AnnouncementPoliteness = 'polite') { announcements.push(message); announce.call(this, message, politeness); };
+  AnnouncementSinkController.prototype.announce = function (message: string, politeness: AnnouncementPoliteness = 'polite') { announcements.push(message); return announce.call(this, message, politeness); };
   jobs = []; syncCalls = disposals = 0; modelEngineEnvironment.available = () => true; install(); });
 afterEach(() => { AnnouncementSinkController.prototype.announce = announce; modelEngineLoader.override(undefined); modelEngineEnvironment.available = available; });
 async function viewer() {

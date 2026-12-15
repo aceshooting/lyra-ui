@@ -932,6 +932,15 @@ it('keeps a visible border for every status and distinct hover and active cues u
     const highlight = getComputedStyle(probe).backgroundColor;
     const highlightText = getComputedStyle(probe).color;
     const chips = [...wrapper.querySelectorAll<LyraToolCallChip>('lr-tool-call-chip')];
+    // The chips rendered before emulation started. Where the emulation only flips the media query
+    // (Firefox, WebKit), the interactive border transition eases into the forced colour, so wait
+    // for every border to settle before asserting its exact value.
+    const borderOf = (chip: LyraToolCallChip): string =>
+      getComputedStyle(chip.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!).borderTopColor;
+    await waitUntil(
+      () => chips.every((chip) => borderOf(chip) === buttonText),
+      'forced-colors chip borders never settled on ButtonText',
+    ).catch(() => undefined);
     for (let index = 0; index < statuses.length; index += 1) {
       const base = chips[index]!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
       const borderColor = getComputedStyle(base).borderTopColor;

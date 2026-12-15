@@ -451,7 +451,6 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.lifecycleGeneration++;
     this.dragGeneration++;
     this.activeRowDrag = undefined;
-    this.sourcePageChangePending = false;
     this.focusTaskGeneration++;
     this.stopPendingFocus?.();
     super.adoptedCallback();
@@ -464,7 +463,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private _dataSource?: ThreadListSource;
   private sourceEpoch = 0;
   private sourceSyncing = false;
-  /** Set by a component-owned `sourcePage` correction; `updated()` reports it once. */
+  /** Set by a component-owned `sourcePage` write; the first connected `updated()` reports it once.
+   * It survives a move or adoption and is dropped only when source mode ends. */
   private sourcePageChangePending = false;
   private sourceInputs?: readonly unknown[];
   private readonly sourceQueryInputs = new SourceQueryInputs();
@@ -472,8 +472,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private sourceFilterIntent?: { text: string; version: number };
   private sourceActiveInputs?: readonly unknown[];
   private sourceActiveReveal?: { id: string; version: number };
-  @state() private sourceStateVersion = 0;
-  private readonly sourcePages = new ThreadListPageController<ThreadListSourceQuery>(this, () => { this.sourceStateVersion++; });
+  private readonly sourcePages = new ThreadListPageController<ThreadListSourceQuery>(this, () => { this.requestUpdate('sourceStateVersion', null); });
 
   /** Full-source page provider, taking precedence over threads and the default slot. Present
    * invalid providers fail visibly. Reassign even the same source or call requestUpdate() to
@@ -621,7 +620,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
   private retrySource(source: ThreadListSource | undefined, state: SourcePageState<LyraChatThread>): void {
     if (!this.currentSourceRetry(source, state)) return;
-    this.error = false; this.sourceInputs = undefined; this.syncSource(); this.sourceStateVersion++;
+    this.error = false; this.sourceInputs = undefined; this.syncSource(); this.requestUpdate('sourceStateVersion', null);
   }
 
   /** At least one valid thread ⇒ data mode (the default slot is ignored). No valid threads and no
@@ -832,6 +831,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private focusTaskGeneration = 0;
   private stopPendingFocus?: () => void;
   private readonly excerptObserver = new OwnedMutationObserver(this, records => this.updateMutatedExcerpts(records));
+  /** Data mode renders no default slot, so no `slotchange` can report a light-DOM child appended
+   *  (or un-slotted) there; this observer re-derives slotted-mode eligibility instead. */
+  private readonly lightChildObserver = new OwnedMutationObserver(this, () => {
+    if (this.hasUpdated) this.hasDefaultSlotContent = this.defaultSlottedElements().length > 0;
+  });
   private excerptRoot?: Node & ParentNode;
   private excerptObservationGeneration = 0;
   private readonly injectedListItemRoles = new Set<Element>();
@@ -845,14 +849,17 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // A component-owned page write that landed while detached is reported once reconnected.
+    if (this.hasUpdated && this.sourcePageChangePending) this.requestUpdate('sourceStateVersion', null);
     if (this.hasUpdated) {
-      if (this.sourceMode) { this.sourceActiveInputs = undefined; this.sourceStateVersion++; }
+      if (this.sourceMode) { this.sourceActiveInputs = undefined; this.requestUpdate('sourceStateVersion', null); }
       this.syncInputLimitAnnouncement();
       const defaultSlotted = this.defaultSlottedElements();
       this.hasDefaultSlotContent = defaultSlotted.length > 0;
       if (!this.sourceMode && this.normalizedThreads.length === 0) this.markAsListItems(defaultSlotted);
       void this.observeRenderedExcerpts();
     }
+    this.lightChildObserver.observe(this, { childList: true, subtree: true, attributeFilter: ['slot'] });
   }
 
   private contentRefreshPending = false;
@@ -921,9 +928,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.sourcePageChangePending) {
+    if (this.sourcePageChangePending && this.isConnected && this.sourceMode) {
       this.sourcePageChangePending = false;
-      if (this.isConnected && this.sourceMode) this.emit('lr-source-page-change', { page: this.sourcePage });
+      this.emit('lr-source-page-change', { page: this.sourcePage });
     }
     ensureLazyChildren(this, THREAD_LIST_CHILDREN);
     this.syncInputLimitAnnouncement();
@@ -1006,9 +1013,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.lifecycleGeneration++;
     this.dragGeneration++;
     this.activeRowDrag = undefined;
-    this.sourcePageChangePending = false;
     this.excerptObservationGeneration++;
     this.excerptObserver.clear();
+    this.lightChildObserver.disconnect();
     this.excerptRoot = undefined;
     this.sourceRequestVersion++; this.sourceActiveInputs = undefined; this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined;
     this.sourceStatusInitialized = false; this.previousSourceStatus = '';

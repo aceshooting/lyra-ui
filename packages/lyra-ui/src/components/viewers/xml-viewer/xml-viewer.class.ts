@@ -1160,8 +1160,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       const task = {};
       this.sourceAnchorTask = task;
       try {
-        const found = await (this.hierarchy?.reveal(key) ?? this.sourceRuntime.ensure(() => this.treeSource === source && this.sourceAnchorTask === task)
-          .then(() => (this.treeSource === source && this.sourceAnchorTask === task ? this.hierarchy?.reveal(key) : undefined) ?? false));
+        // The gate reveals only through a runtime this binding still owns, never after a disconnect or adoption.
+        const found = await this.sourceRuntime.reveal(key, () => this.treeSource === source && this.sourceAnchorTask === task, () => this.hierarchy);
         if (!found || this.sourceAnchorTask !== task) return false;
         this.activePath = key;
         await this.updateComplete;

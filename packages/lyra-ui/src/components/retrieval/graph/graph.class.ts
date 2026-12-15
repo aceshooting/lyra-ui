@@ -665,10 +665,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private sourceRestoreFocus: ComposedFocusRepairSnapshot | null = null;
   private sourceRestorePager = false;
   private sourcePagePromise: Promise<boolean> = Promise.resolve(false);
-  @state() private sourceState = 0;
+  // oxlint-disable-next-line no-unused-private-class-members -- read by name through changed.has('sourceModelVersion').
   @state() private sourceModelVersion = 0;
-  @state() private sourcePaint = 0;
-  private readonly sourceScene = new GraphSourceController(this, { onChange: () => { this.sourceState++; } });
+  private readonly sourceScene = new GraphSourceController(this, { onChange: () => { this.requestUpdate('sourceState', null); } });
   private readonly sourcePages = new SourcePageController<GraphSourceValue, LyraGraphSourceQuery, LyraGraphSourceSummary>(this, {
     normalizeRecord: record => record as GraphSourceRecord,
     normalizeSummary: value => graphSourceSummary(value),
@@ -678,14 +677,14 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         result.rows.some(row => row.value.kind !== (query.kind === 'nodes' ? 'node' : 'edge'))) throw new TypeError('Invalid global graph count or kind');
       this.assertSourceTotals(result.summary);
     },
-    onChange: () => { this.sourceState++; },
+    onChange: () => { this.requestUpdate('sourceState', null); },
   });
 
   private compositionPublished?: readonly unknown[];
   private readonly sourceComposition = new GraphSourceCompositionController(this, () => {
     const profile = this.sourceComposition.profile;
     if (profile) this.setSourceQuery({ ...EMPTY_SOURCE_QUERY, search: profile.search, nodeTypes: profile.nodeTypes });
-    this.sourceState++;
+    this.requestUpdate('sourceState', null);
   }, async keys => {
     if (!this.sourceMode || this.sourceComposition.profile?.empty) return undefined;
     const profile = this.sourceComposition.profile, currentSource = this.sourceAuthority();
@@ -745,7 +744,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private get sourceRows(): readonly GraphSourceRecord[] { return this.sourceBindingError ? [] : this.sourcePages.state.result?.rows ?? []; }
   private get sourceDiagramBlocked(): boolean { return this.sourceMode && (!!this.sourceBindingError || !this.sourceScene.state.scene); }
 
-  private paintGraph(): void { this.sourcePaint++; }
+  private paintGraph(): void { this.requestUpdate('sourcePaint', null); }
 
   private assertSourceTotals(summary: LyraGraphSourceSummary): void {
     const scene = this.sourceScene.state.scene;
@@ -821,12 +820,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           this.sourceBindingError = error;
           this.sourceFailureInputs = [this.graphSource, epoch, this.effectiveLocale];
           this.sourceInputs = undefined;
-          this.sourceState++;
+          this.requestUpdate('sourceState', null);
         }
       }
     } finally {
       this.sourceSyncing = false;
-      if (epoch !== this.sourceEpoch) queueMicrotask(() => { if (this.isConnected) this.sourceState++; });
+      if (epoch !== this.sourceEpoch) queueMicrotask(() => { if (this.isConnected) this.requestUpdate('sourceState', null); });
     }
   }
 
@@ -848,7 +847,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private setSourceQuery(query: LyraGraphSourceQuery): void {
     this.sourceNavigation++; this.sourceQuery = Object.freeze({ ...query, nodeTypes: Object.freeze([...query.nodeTypes]) });
     this.sourceSyncing = true; this.sourcePage = 0; this.sourceSyncing = false;
-    this.sourcePageInputs = undefined; this.syncGraphSource(); this.sourceState++;
+    this.sourcePageInputs = undefined; this.syncGraphSource(); this.requestUpdate('sourceState', null);
   }
 
   /** Reveal and focus a canonical node:<id> or edge:<id> row in the global navigator. Clears
@@ -863,13 +862,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (!current()) return false;
     const index = await this.sourcePages.locate(key);
     if (!current()) return false;
-    if (index === null) { this.sourceMissing = true; this.sourceState++; return false; }
+    if (index === null) { this.sourceMissing = true; this.requestUpdate('sourceState', null); return false; }
     this.sourceSyncing = true;
     this.sourcePage = sourcePageOfRecord(index, this.sourcePageSize);
     this.sourceSyncing = false;
     this.syncGraphSource(); await this.sourcePagePromise;
     if (!current()) return false;
-    this.sourceRovingKey = key; this.sourceRestoreFocus = null; this.sourceState++;
+    this.sourceRovingKey = key; this.sourceRestoreFocus = null; this.requestUpdate('sourceState', null);
     await this.updateComplete;
     if (!current()) return false;
     const target = findSourceRow<HTMLButtonElement>(this.renderRoot, key);
@@ -885,7 +884,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const records = await resolveSourceSelection(this.sourcePages, [key]);
     if (!current() || !records) return undefined;
     const record = records.find(row => row.key === key);
-    if (!record) { this.sourceMissing = true; this.sourceState++; return undefined; }
+    if (!record) { this.sourceMissing = true; this.requestUpdate('sourceState', null); return undefined; }
     const keys = new Set<string>([key]);
     if (record.value.kind === 'edge') {
       keys.add(`node:${record.value.value.source}`); keys.add(`node:${record.value.value.target}`);
@@ -898,7 +897,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (!accepted || !current()) return undefined;
     const scene = this.sourceScene.state.scene!;
     if (!(record.value.kind === 'node' ? scene.nodes : scene.edges).some(item => item.key === key)) return undefined;
-    this.sourceState++;
+    this.requestUpdate('sourceState', null);
     await this.updateComplete;
     return current() ? record : undefined;
   }
@@ -934,7 +933,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     event.preventDefault();
     const target = rows[next]!;
     this.sourceRovingKey = target.dataset['sourceKey'];
-    this.sourceState++;
+    this.requestUpdate('sourceState', null);
     target.focus();
   }
 
@@ -1006,7 +1005,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         const selected = this.isSelected(record.value.kind === 'node' ? 'node' : 'link', value.id);
         return html`<li><button type="button" part=${`source-row${active === record.key ? ' source-row-active' : ''}`} data-source-key=${record.key}
           tabindex=${active === record.key ? '0' : '-1'} aria-pressed=${this.selectionMode === 'none' ? nothing : selected ? 'true' : 'false'}
-          @focus=${() => { queueMicrotask(() => { if (currentPage() && this.sourceRovingKey !== record.key && this.renderRoot.querySelector('[data-source-key]:focus')?.getAttribute('data-source-key') === record.key) { this.sourceRovingKey = record.key; this.sourceState++; } }); }}
+          @focus=${() => { queueMicrotask(() => { if (currentPage() && this.sourceRovingKey !== record.key && this.renderRoot.querySelector('[data-source-key]:focus')?.getAttribute('data-source-key') === record.key) { this.sourceRovingKey = record.key; this.requestUpdate('sourceState', null); } }); }}
           @keydown=${(event: KeyboardEvent) => { if (currentPage()) this.onSourceRowKey(event); }}
           @click=${(event: MouseEvent) => this.activateSourceRecord(record, event)}>${label}</button>
           ${record.value.kind === 'node' ? html`<button type="button" part="source-incident" tabindex=${active === record.key ? '0' : '-1'} data-source-incident=${record.key} aria-label=${this.localize('graphSourceIncidentEdges', undefined, { label })}
@@ -1849,7 +1848,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.sourceRestoreFocus = null;
     this.announcements.adopted();
     this.sourceEpoch++; this.sourceNavigation++; this.sourceInputs = undefined; this.sourceFailureInputs = undefined;
-    this.sourceScene.adopted(); this.sourcePages.adopted(); this.sourceState++;
+    this.sourceScene.adopted(); this.sourcePages.adopted(); this.requestUpdate('sourceState', null);
     this.ensureCanvasOwnerRealm();
   }
 

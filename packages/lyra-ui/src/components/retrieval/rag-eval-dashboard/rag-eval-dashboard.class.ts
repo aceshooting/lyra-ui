@@ -13,7 +13,7 @@ import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import {
   firstByRetrievalIdentity,
   isNonBlankIdentity,
@@ -224,7 +224,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
-  private focusRepair?: ControlFocusRepairController;
+  private focusRepairRegistered = false;
   private lastInputLimitNotice = '';
   private lastSlicesLimitNotice = '';
   private inputNoticeMounted = false;
@@ -243,10 +243,13 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   override connectedCallback(): void {
     super.connectedCallback();
     // A removed run, slice or metric button hands focus to the run that now holds the Tab stop.
-    this.focusRepair ??= repairControlFocusOnUpdate(this, () => [
-      this.renderRoot.querySelector<HTMLElement>('[part="run"][tabindex="0"]'),
-      ...this.renderRoot.querySelectorAll<HTMLElement>('[part="run"]'),
-    ]);
+    if (!this.focusRepairRegistered) {
+      this.focusRepairRegistered = true;
+      repairControlFocusOnUpdate(this, () => [
+        this.renderRoot.querySelector<HTMLElement>('[part="run"][tabindex="0"]'),
+        ...this.renderRoot.querySelectorAll<HTMLElement>('[part="run"]'),
+      ]);
+    }
     if (this.hasUpdated) this.requestUpdate();
   }
 

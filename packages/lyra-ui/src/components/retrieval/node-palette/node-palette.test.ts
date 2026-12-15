@@ -1141,6 +1141,27 @@ it('relays one realm-correct native focus/blur pair with relatedTarget preserved
   ).to.deep.equal(['BUTTON', 'BUTTON']);
 });
 
+it('fires exactly one host blur for search -> item -> outside, with no host events inside the host', async () => {
+  const wrapper = (await fixture(html`<div>
+    <lr-node-palette .items=${items}></lr-node-palette><button id="outside">Outside</button>
+  </div>`)) as HTMLElement;
+  const el = wrapper.querySelector('lr-node-palette') as LyraNodePalette;
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector('input') as HTMLInputElement;
+  const outside = wrapper.querySelector('#outside') as HTMLButtonElement;
+  const seen: string[] = [];
+  el.addEventListener('focus', () => seen.push('focus'));
+  el.addEventListener('blur', () => seen.push('blur'));
+
+  await focusByKeyboard(input);
+  expect(seen, 'entering the search field').to.deep.equal(['focus']);
+  await sendKeys({ press: 'ArrowDown' });
+  await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'item');
+  expect(seen, 'search -> item stays inside the host').to.deep.equal(['focus']);
+  await focusByKeyboard(outside);
+  expect(seen, 'item -> outside').to.deep.equal(['focus', 'blur']);
+});
+
 it('types the bridged focus and blur events in the public EventMap', () => {
   const events: [
     LyraNodePaletteEventMap['focus'],

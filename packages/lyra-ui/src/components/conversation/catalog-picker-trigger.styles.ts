@@ -10,6 +10,7 @@ import {
   formControlRequiredMarker,
   formControlTextDirection,
   formControlTouchFontFloor,
+  listboxOptionTouchFloor,
 } from '../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../internal/form-control/chrome.styles.js';
 import {
@@ -227,6 +228,7 @@ export function catalogPickerStyles(
       gap: var(${hook}gap, var(--_lr-picker-gap-default));
       inline-size: 100%;
       box-sizing: border-box;
+      min-block-size: var(--_lr-sized-option-min-height, auto);
       padding: var(--lr-space-xs) var(--lr-space-s);
       border: var(--lr-border-width-thin) solid transparent;
       border-radius: var(${hook}radius, var(--_lr-picker-radius-default));
@@ -279,6 +281,7 @@ export function catalogPickerStyles(
 
     ${localStyles}
 
+    ${listboxOptionTouchFloor}
     ${glassScrollLayerStyles}
     ${glassIndependentRootStyles}
     ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}

@@ -338,6 +338,65 @@ describe('<lr-tool-call-block>', () => {
     expect(text(part(el, 'error')!.querySelector('p'))).to.equal('Masqué');
   });
 
+  it('renders masked values through the json viewer for indirect cycles and aliases', async () => {
+    const leaf = { secret: 'alias-secret' };
+    const args: Record<string, unknown> = { secret: 'cycle-secret', meta: {}, a: leaf, b: leaf };
+    (args['meta'] as Record<string, unknown>)['owner'] = args;
+    const el = await fixture<Block>(html`<lr-tool-call-block
+      name="lookup"
+      expanded
+      .args=${args}
+      .redactedFields=${['args.secret', 'args.a.secret']}
+    ></lr-tool-call-block>`);
+    await settleChildren(el);
+    const viewer = el.shadowRoot!.querySelector('lr-json-viewer') as HTMLElement & {
+      data: Record<string, Record<string, unknown>>;
+      updateComplete: Promise<unknown>;
+    };
+    await viewer.updateComplete;
+    expect((viewer.data['meta']!['owner'] as Record<string, unknown>)['secret']).to.equal('Value hidden');
+    expect(viewer.data['b']!['secret']).to.equal('Value hidden');
+    const rendered = viewer.shadowRoot!.textContent ?? '';
+    expect(rendered).to.contain('Value hidden');
+    expect(rendered).to.not.contain('alias-secret');
+    expect(rendered).to.not.contain('cycle-secret');
+  });
+
+  it('forwards instance strings to the nested args viewer and result view', async () => {
+    const el = await fixture<Block>(html`<lr-tool-call-block
+      name=${uniqueName('strings_forward')}
+      expanded
+      .args=${{ query: { term: 'q' } }}
+      .result=${{ rows: { first: 1 } }}
+    ></lr-tool-call-block>`);
+    const toggleLabels = async (): Promise<{ args: string[]; result: string[] }> => {
+      await settleChildren(el);
+      const view = el.shadowRoot!.querySelector('lr-tool-result-view') as HTMLElement & { updateComplete: Promise<unknown> };
+      await view.updateComplete;
+      const resultViewer = view.shadowRoot!.querySelector('lr-json-viewer') as HTMLElement & { updateComplete: Promise<unknown> };
+      await resultViewer.updateComplete;
+      const argsViewer = el.shadowRoot!.querySelector('[part="args"] lr-json-viewer')!;
+      const labels = (root: Element): string[] =>
+        [...root.shadowRoot!.querySelectorAll('[part="toggle"]:not([hidden])')].map((node) => node.getAttribute('aria-label') ?? '');
+      return { args: labels(argsViewer), result: labels(resultViewer) };
+    };
+    const unset = await toggleLabels();
+    expect(unset.args).to.include('Toggle query');
+    expect(unset.result).to.include('Toggle rows');
+
+    el.strings = { jsonToggleLabel: 'Basculer {label}' };
+    const overridden = await toggleLabels();
+    expect(overridden.args).to.include('Basculer query');
+    expect(overridden.result).to.include('Basculer rows');
+    expect(overridden.args.some((label) => label.startsWith('Toggle'))).to.equal(false);
+    expect(overridden.result.some((label) => label.startsWith('Toggle'))).to.equal(false);
+
+    el.strings = {};
+    const reset = await toggleLabels();
+    expect(reset.args).to.include('Toggle query');
+    expect(reset.result).to.include('Toggle rows');
+  });
+
   it('fails closed when the redaction list itself cannot be read', async () => {
     const el = await fixture<Block>(html`<lr-tool-call-block
       name="lookup"

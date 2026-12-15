@@ -1,5 +1,6 @@
 import { iconAction, iconActionHover, iconActionActive } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingOffsetInsetOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { proseContentStyles } from '../../../internal/prose-content.styles.js';
 import { highlightToneStyles } from '../../../internal/text-highlight.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -73,33 +74,39 @@ export const styles = css`
   [part='content'] > :last-child {
     margin-block-end: 0;
   }
-  [part='heading'] {
-    line-height: var(--lr-line-height-compact);
-    margin-block: var(--lr-markdown-heading-margin-block-start, var(--lr-space-l)) var(--lr-markdown-block-gap, var(--lr-space-s));
-    font-weight: var(--lr-markdown-heading-font-weight, var(--lr-font-weight-bold));
-    color: var(--lr-markdown-heading-color, inherit);
-  }
-  /* The heading-size fallbacks restate the browser's own h1-h4 scale, so an unset token keeps it. */
-  h1[part='heading'] {
-    font-size: var(--lr-markdown-heading-1-font-size, calc(var(--lr-size-1em) * 2));
-  }
-  h2[part='heading'] {
-    font-size: var(--lr-markdown-heading-2-font-size, var(--lr-size-1-5em));
-  }
-  h3[part='heading'] {
-    font-size: var(--lr-markdown-heading-3-font-size, calc(var(--lr-size-1em) * 1.17));
-  }
-  h4[part='heading'] {
-    font-size: var(--lr-markdown-heading-4-font-size, var(--lr-size-1em));
-  }
-  [part='content'] p {
-    margin-block: 0 var(--lr-markdown-paragraph-gap, var(--lr-markdown-block-gap, var(--lr-space-s)));
-  }
-  [part='content'] ul,
-  [part='content'] ol {
-    margin-block: 0 var(--lr-markdown-list-gap, var(--lr-markdown-block-gap, var(--lr-space-s)));
-    padding-inline-start: var(--lr-markdown-list-indent, var(--lr-size-2-5rem));
-  }
+  /* Shared prose typography, fed with this component's tokens. Markup without the renderer's parts
+     (raw HTML headings, quotes, links and images, every rule and preformatted block) keeps the
+     browser's own styles; paragraphs, lists and inline code are styled by tag. The heading-size
+     fallbacks restate the browser's own h1-h4 scale, so an unset token keeps it; h5 and h6 keep the
+     browser's sizes. */
+  ${proseContentStyles("[part='content']", {
+    linkColor: 'var(--lr-markdown-link-color, var(--lr-color-brand))',
+    codeFill: 'var(--lr-markdown-code-bg, var(--lr-color-brand-quiet))',
+    quoteBorderColor: 'var(--lr-markdown-blockquote-border-color, var(--lr-color-border-subtle))',
+    quoteColor: 'var(--lr-markdown-blockquote-color, var(--lr-color-text-quiet))',
+    blockGap: 'var(--lr-markdown-block-gap, var(--lr-space-s))',
+    paragraphGap: 'var(--lr-markdown-paragraph-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
+    listGap: 'var(--lr-markdown-list-gap, var(--lr-markdown-block-gap, var(--lr-space-s)))',
+    listIndent: 'var(--lr-markdown-list-indent, var(--lr-size-2-5rem))',
+    headingMarginBlockStart: 'var(--lr-markdown-heading-margin-block-start, var(--lr-space-l))',
+    headingLineHeight: 'var(--lr-line-height-compact)',
+    headingFontWeight: 'var(--lr-markdown-heading-font-weight, var(--lr-font-weight-bold))',
+    headingColor: 'var(--lr-markdown-heading-color, inherit)',
+    headingFontSizes: [
+      'var(--lr-markdown-heading-1-font-size, calc(var(--lr-size-1em) * 2))',
+      'var(--lr-markdown-heading-2-font-size, var(--lr-size-1-5em))',
+      'var(--lr-markdown-heading-3-font-size, calc(var(--lr-size-1em) * 1.17))',
+      'var(--lr-markdown-heading-4-font-size, var(--lr-size-1em))',
+    ],
+    codeFont: 'var(--lr-markdown-font-mono, var(--lr-font-mono))',
+    codeFontSize: 'var(--lr-size-0-875em)',
+    codeColor: 'var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)))',
+    codeRadius: 'var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5))',
+    codePadding: 'var(--lr-markdown-code-padding, var(--lr-size-0-125rem) var(--lr-size-0-3125rem))',
+  }, {
+    heading: "[part='heading']", quote: "[part='blockquote']", link: "[part='link']", image: "[part='img']",
+    preformatted: false, rule: false, tightListParagraphs: false,
+  })}
   ul > [part~='task-item'] {
     list-style: none;
   }
@@ -140,14 +147,6 @@ export const styles = css`
     border-inline-end-width: var(--lr-border-width-medium);
     border-block-end-width: var(--lr-border-width-medium);
     transform: translateY(-10%) rotate(45deg);
-  }
-  [part='content'] code {
-    font-family: var(--lr-markdown-font-mono, var(--lr-font-mono));
-    font-size: var(--lr-size-0-875em);
-    color: var(--lr-markdown-code-color, var(--lr-markdown-color, var(--lr-color-brand-on-quiet)));
-    background: var(--lr-markdown-code-bg, var(--lr-color-brand-quiet));
-    border-radius: var(--lr-markdown-code-radius, calc(var(--lr-radius) * 0.5));
-    padding: var(--lr-markdown-code-padding, var(--lr-size-0-125rem) var(--lr-size-0-3125rem));
   }
   [part='code-block'] {
     font-family: var(--lr-markdown-font-mono, var(--lr-font-mono));
@@ -216,7 +215,6 @@ export const styles = css`
     background-color: var(--shiki-dark-bg, transparent) !important;
   }
   [part='link'] {
-    color: var(--lr-markdown-link-color, var(--lr-color-brand));
     text-underline-offset: var(--lr-size-0-125rem);
   }
   /* no-pressed-state: a prose link navigates on activation; the hover colour is its only pointer
@@ -226,18 +224,6 @@ export const styles = css`
   }
   [part='link']:focus-visible {
     ${focusRing}
-  }
-  /* Keeps an oversized source image inside the content wrapper: [part='content']'s
-     overflow-wrap: anywhere covers text only, not replaced elements like <img>. */
-  [part='img'] {
-    max-inline-size: 100%;
-  }
-  [part='blockquote'] {
-    margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));
-    margin-inline: 0;
-    padding-inline-start: var(--lr-space-m);
-    border-inline-start: var(--lr-border-width-thick) solid var(--lr-markdown-blockquote-border-color, var(--lr-color-border-subtle));
-    color: var(--lr-markdown-blockquote-color, var(--lr-color-text-quiet));
   }
   [part='table-wrapper'] {
     margin-block: 0 var(--lr-markdown-block-gap, var(--lr-space-s));

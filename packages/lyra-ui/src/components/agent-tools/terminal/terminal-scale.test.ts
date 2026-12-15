@@ -93,3 +93,19 @@ it('paints and clears search markers when explicit refresh coalesces with named 
   await list.updateComplete;
   expect(list.shadowRoot!.querySelectorAll('[data-match]').length).to.equal(0);
 });
+
+it('resolves 10,000 full-range highlights over a full buffer without re-walking covered lines', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal max-scrollback="10000"></lr-terminal>`);
+  el.write(Array.from({ length: 10_000 }, (_, index) => `line ${index}`).join('\n'));
+  el.highlights = Array.from({ length: 10_000 }, (_, index) => ({
+    id: `h${index}`, anchor: { kind: 'line-range' as const, start: 1, end: 1_000_000_000 },
+  }));
+  await el.updateComplete;
+  type Resolved = { perLine: Map<number, { id: string }>; owners: Map<{ id: string }, number> };
+  const resolve = (): Resolved => (el as unknown as { resolvedHighlightLines(): Resolved }).resolvedHighlightLines();
+  let resolved = resolve();
+  for (let pass = 0; pass < 9; pass += 1) resolved = resolve();
+  expect(resolved.perLine.size).to.equal(10_000);
+  expect([...resolved.perLine.values()].every(highlight => highlight.id === 'h0')).to.equal(true);
+  expect([...resolved.owners].map(([highlight, line]) => [highlight.id, line])).to.deep.equal([['h0', 1]]);
+});

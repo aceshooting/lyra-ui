@@ -545,15 +545,18 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       this.foldQuotes && element.localName === 'button' && element.getAttribute('data-email-chrome') === 'quote-toggle');
   }
 
-  private scrollRegions?: ReturnType<typeof trackScrollRegions>;
+  private scrollRegionsTracked = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
     // Registered on first connection; the controller follows later disconnects and reconnects.
-    this.scrollRegions ??= trackScrollRegions(this, () => {
-      const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
-    });
+    if (!this.scrollRegionsTracked) {
+      this.scrollRegionsTracked = true;
+      trackScrollRegions(this, () => {
+        const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+        return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+      });
+    }
     this.announcements.connect();
     const moved = this.detached.cancel();
     if (moved && !this.acquiringMessage) return;

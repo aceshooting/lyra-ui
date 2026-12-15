@@ -312,11 +312,10 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private sourceReveal?: { id: string; version: number };
   private sourceAdapter?: { original: RetrievalResultsSource; adapter: RetrievalResultsSource };
   private readonly sourceRowKeys = new WeakMap<RetrievalChunk, string>();
-  @state() private sourceStateVersion = 0;
   private readonly sourcePages = new SourcePageController<RetrievalChunk, RetrievalResultsSourceQuery>(this, {
     normalizeRecord: (record, isCurrent) => this.projectSourceChunk(record, isCurrent),
     validateMetadata: (result, query) => this.validateSourcePage(result, query),
-    onChange: () => { this.sourceStateVersion++; },
+    onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
   /** Full-source provider; a present invalid source fails visibly instead of using chunks.
@@ -481,7 +480,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     void resolveSourceSelection(this.sourcePages, canonicalIds).then(records => {
       const completedRevision = readRevision(source);
       if (completedRevision !== revision || lifecycle !== this.sourceLifecycle || !this.isConnected || this.ownerDocument !== owner || this.dataSource !== source || this.sourceEpoch !== epoch || this.selectedChunkIds !== ids) return;
-      if (!records) { this.sourceSelectionFailed = true; this.sourceStateVersion++; return; }
+      if (!records) { this.sourceSelectionFailed = true; this.requestUpdate('sourceStateVersion', null); return; }
       const retained = new Set(records.map(record => record.key));
       const accepted = canonicalIds.filter(id => retained.has(id));
       const report = this.sourceSelectionEvent === ids;
@@ -496,7 +495,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
         const chunks = records.map(record => record.value);
         this.emit('lr-selection-change', { selectedChunkIds: [...committed], chunks });
       }
-      this.sourceStateVersion++;
+      this.requestUpdate('sourceStateVersion', null);
     });
   }
 
@@ -1140,7 +1139,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           count: getNumberFormat(this.effectiveLocale).format(MAX_SOURCE_SELECTION),
           pluralCount: MAX_SOURCE_SELECTION,
         }));
-        this.sourceStateVersion++;
+        this.requestUpdate('sourceStateVersion', null);
         return;
       }
       this.selectedChunkIds = [...next]; this.sourceSelectionEvent = this.selectedChunkIds;
@@ -1305,7 +1304,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       aria-label=${retrievalSemanticLabel(this, this.label ?? this.localize('chunkInspectorLabel')) ?? nothing}>
       ${this.errorText ? html`<div part="error">${this.errorText}</div>` : state.pending ? html`<p part="source-status">${this.localize('loading')}</p>`
         : !state.result ? html`<p part="source-status">${this.localize('tableLoadFailed')} <button type="button" part="source-retry" @click=${() => {
-          if (current()) { this.syncSource(true); this.sourceStateVersion++; }
+          if (current()) { this.syncSource(true); this.requestUpdate('sourceStateVersion', null); }
         }}>${this.localize('retry')}</button></p>`
         : !rows.length ? html`<lr-empty part="empty" heading=${this.localize('chunkInspectorEmpty')}></lr-empty>`
         : html`<lr-virtual-list
