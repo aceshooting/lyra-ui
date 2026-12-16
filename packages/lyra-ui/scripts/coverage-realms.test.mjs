@@ -425,3 +425,120 @@ test('V8 coverage unions execution from independent realms sharing one source UR
     });
   }
 });
+
+// An early `return;` that one session takes and another skips. V8 starts the skipped remainder
+// on the whitespace after `return;`, where no mapping segment begins.
+const EARLY_RETURN_SOURCE = [
+  'export class Control {',
+  '  press = (event: { inactive: boolean; log: string[] }): void => {',
+  '    if (event.inactive) return;',
+  '    event.log.push("pressed");',
+  '  };',
+  '}',
+  'for (const inactive of (globalThis as { runs?: boolean[] }).runs ?? []) new Control().press({ inactive, log: [] });',
+  '',
+].join('\n');
+
+let earlyReturnScripts = 0;
+async function earlyReturnSessions(t, runs) {
+  const filename = '/fixture/early-return.ts';
+  const url = `file://${filename}`;
+  const { code, map } = await transform(EARLY_RETURN_SOURCE, {
+    loader: 'ts', format: 'esm', target: 'es2022', sourcefile: filename, sourcemap: 'external',
+    tsconfigRaw: { compilerOptions: { useDefineForClassFields: false } },
+  });
+  const script = code.replace(/^export /m, '');
+  const session = new Session();
+  session.connect();
+  t.after(() => session.disconnect());
+  await session.post('Profiler.enable');
+  await session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
+  const sessions = [];
+  for (const run of runs) {
+    // Every script gets its own URL: V8 keeps reporting earlier scripts of this process.
+    const scriptUrl = `${url}?${++earlyReturnScripts}`;
+    runInNewContext(script, { runs: run }, { filename: scriptUrl });
+    const snapshot = await session.post('Profiler.takePreciseCoverage');
+    const entry = snapshot.result.find(item => item.url === scriptUrl);
+    assert.ok(entry);
+    const converter = nativeConverter(filename, 0, { source: script, sourceMap: { sourcemap: JSON.parse(map) } });
+    await converter.load();
+    converter.applyCoverage(entry.functions);
+    sessions.push({ testCoverage: converter.toIstanbul() });
+  }
+  await session.post('Profiler.stopPreciseCoverage');
+  return { filename, sessions };
+}
+
+/** Merged counts of the branches inside `press` after its condition: `return;` and the rest. */
+function earlyReturnCounts({ filename, sessions }) {
+  const coverage = getTestCoverage(sessions, {}).coverageMap.fileCoverageFor(filename);
+  const returnColumn = EARLY_RETURN_SOURCE.split('\n')[2].indexOf('return;');
+  const counts = {};
+  for (const [id, branch] of Object.entries(coverage.branchMap)) {
+    const { start, end } = branch.loc;
+    if (start.line < 3 || end.line > 5) continue;
+    // The remainder starts on the early-return line, so a skipped remainder still marks it.
+    const name = start.line === 3 && start.column === returnColumn && end.line === 3 ? 'return'
+      : start.line === 3 && start.column > returnColumn && end.line === 4 ? 'rest' : `other ${start.line}:${start.column}`;
+    counts[name] = (counts[name] ?? 0) + coverage.b[id][0];
+  }
+  return { counts, lines: coverage.getLineCoverage() };
+}
+
+test('an early return taken in one session and skipped in another merges as covered', async (t) => {
+  const sessions = await earlyReturnSessions(t, [[true], [false]]);
+  for (const ordered of [sessions.sessions, [...sessions.sessions].reverse()]) {
+    const { counts, lines } = earlyReturnCounts({ ...sessions, sessions: ordered });
+    assert.deepEqual(counts, { return: 1, rest: 1 }, 'both outcomes executed once');
+    assert.equal(lines[3], 2);
+    assert.equal(lines[4], 1);
+  }
+});
+
+test('an early return that never runs stays uncovered', async (t) => {
+  const { counts } = earlyReturnCounts(await earlyReturnSessions(t, [[false, false]]));
+  assert.deepEqual(counts, { return: 0 });
+  const taken = earlyReturnCounts(await earlyReturnSessions(t, [[true]]));
+  assert.deepEqual(taken.counts, { rest: 0 }, 'the skipped remainder stays uncovered when only the return runs');
+});
+
+test('a range starting on whitespace never maps before the end of the preceding token', async () => {
+  const CovSource = createRequire(createRequire(runnerRequire.resolve('@web/test-runner-coverage-v8')).resolve('v8-to-istanbul'))('./lib/source');
+  const { TraceMap, originalPositionFor } = createRequire(createRequire(runnerRequire.resolve('@web/test-runner-coverage-v8')).resolve('v8-to-istanbul'))('@jridgewell/trace-mapping');
+  const original = [
+    'export function pick(items: number[], limit: number): number {',
+    '  let total = 0;',
+    '  for (const item of items) {',
+    '    if (item < 0) continue;',
+    '    if (total > limit) break;',
+    '    if (item === 13) throw new RangeError("unlucky");',
+    '    total += item;',
+    '  }',
+    '  if (!items.length) return -1;',
+    '  return total;',
+    '}',
+    '',
+  ].join('\n');
+  const { code, map } = await transform(original, { loader: 'ts', format: 'esm', target: 'es2022', sourcefile: 'pick.ts', sourcemap: 'external' });
+  const trace = new TraceMap(JSON.parse(map));
+  const generated = new CovSource(code, 0);
+  const originalLines = original.split('\n');
+  let checked = 0;
+  for (const line of generated.lines) {
+    for (let offset = line.startCol + 1; offset < line.endCol; offset++) {
+      if (!/\s/u.test(code[offset]) || /\s/u.test(code[offset - 1])) continue;
+      // The original token that ends right before this whitespace.
+      const before = originalPositionFor(trace, { line: line.line, column: offset - 1 - line.startCol });
+      if (before.line === null) continue;
+      const token = code.slice(line.startCol, offset).match(/[\w$]+$|[^\w$\s]+$/u)[0];
+      const tokenEnd = originalLines[before.line - 1].indexOf(token, before.column) + token.length;
+      const mapped = generated.offsetToOriginalRelative(trace, offset, line.endCol);
+      if (!mapped.source) continue;
+      checked++;
+      assert.ok(mapped.startLine > before.line || (mapped.startLine === before.line && mapped.relStartCol >= tokenEnd),
+        `generated ${line.line}:${offset - line.startCol} mapped to ${mapped.startLine}:${mapped.relStartCol}, before the end of ${JSON.stringify(token)} at ${before.line}:${tokenEnd}`);
+    }
+  }
+  assert.ok(checked > 30, `checked ${checked} whitespace starts`);
+});

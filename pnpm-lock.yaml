@@ -218,7 +218,7 @@ patchedDependencies:
   deepmerge@4.1.1: 4e32e68c49fe3eb85931ddd73f814a200bfe03b748cc0cf0a69288fd2c19403d
   picomatch@2.3.2: 107d856875f43302b5f320749bf411288b06339635eab2a6a5258612a4740a97
   picomatch@4.0.7: c616193f83d68a54e2c340c1cb94fa60ccc86be6395c16d59a72066eb637a12f
-  v8-to-istanbul@9.3.0: cd92533fbd3bfd73dd8d71eda33436ead72d79c4a5b45a069fd61973db14b936
+  v8-to-istanbul@9.3.0: febb52c024f1cf095582c8f677bdd71626ffbfe45c4c6ac560925822ffaa52fc
 
 importers:
 
@@ -346,7 +346,7 @@ importers:
         version: 4.3.5
       v8-to-istanbul:
         specifier: ^9.3.0
-        version: 9.3.0(patch_hash=cd92533fbd3bfd73dd8d71eda33436ead72d79c4a5b45a069fd61973db14b936)
+        version: 9.3.0(patch_hash=febb52c024f1cf095582c8f677bdd71626ffbfe45c4c6ac560925822ffaa52fc)
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
@@ -444,7 +444,7 @@ importers:
         version: 7.0.2
       v8-to-istanbul:
         specifier: ^9.3.0
-        version: 9.3.0(patch_hash=cd92533fbd3bfd73dd8d71eda33436ead72d79c4a5b45a069fd61973db14b936)
+        version: 9.3.0(patch_hash=febb52c024f1cf095582c8f677bdd71626ffbfe45c4c6ac560925822ffaa52fc)
       vite:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
@@ -10048,7 +10048,7 @@ snapshots:
       istanbul-lib-coverage: 3.2.2
       lru-cache: 8.0.5
       picomatch: 2.3.2(patch_hash=107d856875f43302b5f320749bf411288b06339635eab2a6a5258612a4740a97)
-      v8-to-istanbul: 9.3.0(patch_hash=cd92533fbd3bfd73dd8d71eda33436ead72d79c4a5b45a069fd61973db14b936)
+      v8-to-istanbul: 9.3.0(patch_hash=febb52c024f1cf095582c8f677bdd71626ffbfe45c4c6ac560925822ffaa52fc)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -13469,7 +13469,7 @@ snapshots:
 
   uuid@11.1.1: {}
 
-  v8-to-istanbul@9.3.0(patch_hash=cd92533fbd3bfd73dd8d71eda33436ead72d79c4a5b45a069fd61973db14b936):
+  v8-to-istanbul@9.3.0(patch_hash=febb52c024f1cf095582c8f677bdd71626ffbfe45c4c6ac560925822ffaa52fc):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@types/istanbul-lib-coverage': 2.0.6
