@@ -453,8 +453,9 @@ const bundleEntries = {
     // stamp brings it to 2,837,713 raw bytes; the next 64-byte boundary is 2,837,760.
     // Map, overlay and shared-runtime hardening bring the graph to 2,852,126 raw bytes across
     // 33 files; the next 64-byte boundary is 2,852,160. The final release-candidate fixes bring it
-    // to 2,858,969 raw bytes; the next 64-byte boundary is 2,859,008.
-    maxRawBytes: 2_859_008,
+    // to 2,858,969 raw bytes; the next 64-byte boundary is 2,859,008. The fixes found by the
+    // coverage tests bring it to 2,859,198 raw bytes; the next 64-byte boundary is 2,859,200.
+    maxRawBytes: 2_859_200,
   },
   graph: {
     fixture: 'optional',
