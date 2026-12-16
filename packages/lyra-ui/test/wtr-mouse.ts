@@ -30,7 +30,22 @@ function queueMouseAction(action: () => Promise<void>): Promise<void> {
   return result;
 }
 
-export function sendMouse(command: MouseCommand): Promise<void> {
+/**
+ * The send-mouse command accepts only whole-pixel positions and rejects any fractional one. A point
+ * derived from layout (a centre, a fraction of a track, an edge inset) is fractional whenever the box
+ * is, which can depend on fonts, zoom or a transition caught mid-flight, so round every position
+ * here rather than at each call site. Rounding moves a point by at most half a pixel, so aim a point
+ * at least one pixel inside its target's edges. A non-finite coordinate stays non-finite and is
+ * still rejected.
+ */
+function wholePixelCommand(command: MouseCommand): MouseCommand {
+  if (command.type !== 'move' && command.type !== 'click') return command;
+  const [x, y] = command.position;
+  return { ...command, position: [Math.round(x), Math.round(y)] };
+}
+
+export function sendMouse(input: MouseCommand): Promise<void> {
+  const command = wholePixelCommand(input);
   return queueMouseAction(async () => {
     const button = 'button' in command ? command.button ?? 'left' : 'left';
     // A transport failure can arrive after native down. Retain cleanup ownership until a

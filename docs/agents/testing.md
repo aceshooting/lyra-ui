@@ -4,7 +4,8 @@
 
 Native mouse tests import `sendMouse`, `resetMouse`, `sendWheel` and `hoverUntilMatched` from
 `packages/lyra-ui/test/wtr-mouse.ts` through their relative `.js` path. The shared helper orders
-native actions and tracks held buttons. `resetMouse()` releases only those buttons, then moves the
+native actions, tracks held buttons and rounds every position to whole pixels (the command rejects a
+fractional one), so aim a point at least one pixel inside its target. `resetMouse()` releases only those buttons, then moves the
 pointer to the origin; it preserves keyboard focus and does not synthesize idle button releases.
 An unpressed middle-button release can paste Linux primary-selection text into a focused input.
 Do not mix the shared helper with `@web/test-runner-commands` mouse imports, which bypass its

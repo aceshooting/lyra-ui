@@ -211,8 +211,10 @@ describe('catalog picker proposals withdrawn before they commit', () => {
       if (when === 'before the choice') fieldset.disabled = true;
       else el.addEventListener('lr-change-request', () => { fieldset.disabled = true; }, { once: true });
       combo.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!.click();
-      expect([el.value, combo.value, combo.open]).to.deep.equal(['FR', 'FR', true]);
-      expect(events, 'in the same task').to.deep.equal([]);
+      // Engines differ on whether disabling the fieldset closes the popup in the same task (Edge
+      // does), so only the uncommitted value and the absence of commit events are asserted here.
+      expect([el.value, combo.value]).to.deep.equal(['FR', 'FR']);
+      expect(events.filter((type) => !type.endsWith('hide')), 'in the same task').to.deep.equal([]);
       await el.updateComplete;
       await combo.updateComplete;
       await waitUntil(() => !combo.open, 'the disabled picker closes its popup');

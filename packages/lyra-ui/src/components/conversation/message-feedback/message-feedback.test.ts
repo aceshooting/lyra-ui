@@ -1348,6 +1348,13 @@ it("escalates the submit button from resting to hover to pressed with the shared
   const submit = el.shadowRoot!.querySelector<HTMLElement>('[part="submit-button"]')!;
   // Read settled fills only, and through the same probe as the expected mixes so both serialize alike.
   submit.style.transition = "none";
+  // The panel opens through block-size, padding and border transitions that carry the button about
+  // 30px down. A pointer landed mid-transition (a loaded runner samples layout late) is left above the
+  // settled button, which then reads its resting fill. Hover only the settled layout.
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  await Promise.all(
+    panel.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))
+  );
   const fill = (): string =>
     resolveInShadow(el, "background", getComputedStyle(submit).backgroundColor, "background-color");
   const mix = (step: string): string =>

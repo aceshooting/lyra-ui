@@ -18,6 +18,17 @@ async function settle(menu: LyraNavigationMenu): Promise<void> {
   await nextFrame();
   await menu.updateComplete;
 }
+/** Opens a panel and waits for its placement: the panel stays `visibility: hidden` until it is
+ *  positioned, and a control inside it cannot take focus before then. */
+async function openPlaced(menu: LyraNavigationMenu, target: LyraNavigationMenuItem): Promise<void> {
+  target.open = true;
+  await settle(menu);
+  const panel = target.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  await waitUntil(
+    () => target.open && getComputedStyle(panel).visibility === 'visible',
+    'the open panel was never placed',
+  );
+}
 function key(target: HTMLElement, value: string): KeyboardEvent {
   const event = new KeyboardEvent('keydown', { key: value, bubbles: true, composed: true, cancelable: true });
   target.dispatchEvent(event);
@@ -49,14 +60,13 @@ describe('lr-navigation-menu panel arrow keys', () => {
     const menu = await fixture<LyraNavigationMenu>(panelMenu());
     await settle(menu);
     const products = item(menu, 'products');
-    products.open = true;
-    await settle(menu);
-    await waitUntil(() => products.open);
+    await openPlaced(menu, products);
     const nested = menu.querySelector<HTMLElement>('#nested')!;
     const handle = activateNonmodalOverlay({ host: nested, panel: () => nested, onEscape: () => {} });
     try {
       const origin = menu.querySelector<HTMLElement>('#nested-a')!;
       origin.focus();
+      expect(document.activeElement?.id).to.equal('nested-a');
       const event = key(origin, 'ArrowDown');
       expect([event.defaultPrevented, document.activeElement?.id === 'nested-b']).to.deep.equal([false, false]);
     } finally {
@@ -70,11 +80,10 @@ describe('lr-navigation-menu panel arrow keys', () => {
     const menu = await fixture<LyraNavigationMenu>(panelMenu());
     await settle(menu);
     const products = item(menu, 'products');
-    products.open = true;
-    await settle(menu);
-    await waitUntil(() => products.open);
+    await openPlaced(menu, products);
     const origin = menu.querySelector<HTMLElement>('#hidden-step')!;
     origin.focus();
+    expect(document.activeElement?.id).to.equal('hidden-step');
     const event = key(origin, 'ArrowDown');
     expect(event.defaultPrevented).to.equal(false);
     expect(document.activeElement?.id).to.equal('hidden-step');

@@ -221,6 +221,15 @@ lane_webkit() {
 }
 
 lane_visual() {
+  # The Shadcn look pins 'DejaVu Sans' for its reviewed metrics (scripts/visual-regression.mjs). Without
+  # that font the browser substitutes a narrower face, wraps differently and reports a visual mismatch
+  # that is really a host difference, so fail with the cause instead, as CI's font preflight does.
+  if command -v fc-match >/dev/null 2>&1; then
+    case "$(fc-match 'DejaVu Sans')" in
+      *DejaVu*) ;;
+      *) echo "visual lane: the 'DejaVu Sans' font is missing on this host (install fonts-dejavu-core); the Shadcn captures need it" >&2; return 1 ;;
+    esac
+  fi
   pnpm docs:build
   for builder_browser in chromium firefox webkit; do
     pnpm check:theme-builder --browser "$builder_browser"
