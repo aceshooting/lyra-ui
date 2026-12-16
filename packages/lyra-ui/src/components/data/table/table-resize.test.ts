@@ -8,6 +8,7 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 // dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
 import '../../../translations/ar/data.js';
 import { installTableTestHooks, type Row, columns, rows, priorityColumns } from '../../../../test/table.js';
+import { nextFrame } from '../../../../test/frames.js';
 installTableTestHooks();
 
 
@@ -1172,7 +1173,6 @@ it('restores priority-hidden columns once the container widens back out, driven 
   // Oscillation guard: a restored column must not immediately re-hide on a later measurement pass
   // triggered by the resize the restoration itself causes (mirrors the existing
   // "settles into a stable hidden state ... without oscillating" narrowing test above).
-  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   for (let i = 0; i < 6; i++) {
     await nextFrame();
     expect(el.hasHiddenPriorityColumns).to.be.false;

@@ -2,12 +2,15 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { deepActiveElement } from '../../../internal/overlay-manager.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-responsive-panel.js';
 import '../../lr-page.js';
 import '../../lr-widget.js';
 import '../../lr-app-rail.js';
 import '../../lr-multi-split.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 const layoutTags = ['lr-responsive-panel', 'lr-page', 'lr-widget', 'lr-app-rail', 'lr-multi-split'] as const;
 type LayoutTag = typeof layoutTags[number];

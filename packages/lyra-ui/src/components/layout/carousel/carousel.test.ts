@@ -3426,13 +3426,18 @@ it("stops autoplay instead of continuing past the last page when looping is off"
 
   try {
     const el = await carousel(html`
-      <lr-carousel autoplay autoplay-interval="1000" current-slide="1">
+      <lr-carousel autoplay autoplay-interval="1000">
         <div>One</div>
         <div>Two</div>
       </lr-carousel>
     `);
     expect(typeof tick).to.equal("function");
-    tick!();
+    const staleTick = tick!;
+    staleTick();
+    await el.updateComplete;
+    expect(el.currentSlide, "autoplay reaches the last page").to.equal(1);
+    expect((el as unknown as { timer?: number }).timer, "arrival stops the timer").to.be.undefined;
+    staleTick();
     await el.updateComplete;
     expect(el.currentSlide, "already at the last page -- autoplay must not advance").to.equal(1);
     expect((el as unknown as { timer?: number }).timer, "the timer stops instead of looping").to.be

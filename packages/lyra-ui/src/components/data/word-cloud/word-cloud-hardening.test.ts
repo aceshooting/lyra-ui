@@ -49,6 +49,33 @@ describe('<lr-word-cloud> hardening', () => {
     expect([...el.shadowRoot!.querySelectorAll('[part="legend-label"]')].map(node => node.textContent)).to.deep.equal(['Newer']);
   });
 
+  it('keeps a current-value write made from inside a getter over the outer snapshot, and accepts the outer value again', async () => {
+    const el = await fixture<LyraWordCloud>(html`<lr-word-cloud .words=${[{ text: 'first', weight: 1 }]} .palette=${['#ff0000']}
+      .legend=${[{ label: 'First', color: '#ff0000' }]}></lr-word-cloud>`);
+    let rebind = true;
+    const words = [{ get text() { if (rebind) el.words = el.words; return 'outer'; }, weight: 1 }] as WordCloudWord[];
+    const palette: string[] = [];
+    Object.defineProperty(palette, 0, { enumerable: true, get: () => { if (rebind) el.palette = el.palette; return '#00ff00'; } });
+    const legend = [{ get label() { if (rebind) el.legend = el.legend; return 'Outer'; }, color: '#00ff00' }] as WordCloudLegendItem[];
+    el.words = words;
+    el.palette = palette;
+    el.legend = legend;
+    expect([el.words[0]?.text, el.palette?.[0], el.legend[0]?.label]).to.deep.equal(['first', '#ff0000', 'First']);
+    rebind = false;
+    el.words = words;
+    el.palette = palette;
+    el.legend = legend;
+    expect([el.words[0]?.text, el.palette?.[0], el.legend[0]?.label]).to.deep.equal(['outer', '#00ff00', 'Outer']);
+  });
+
+  it('keeps a palette cleared from inside a getter cleared', async () => {
+    const el = await fixture<LyraWordCloud>(html`<lr-word-cloud .words=${[{ text: 'first', weight: 1 }]}></lr-word-cloud>`);
+    const palette: string[] = [];
+    Object.defineProperty(palette, 0, { enumerable: true, get: () => { el.palette = undefined; return '#00ff00'; } });
+    el.palette = palette;
+    expect(el.palette).to.equal(undefined);
+  });
+
   it('treats a fractional or non-finite collection length as unreadable input', async () => {
     const source = [{ text: 'alpha', weight: 1 }, { text: 'beta', weight: 2 }, null];
     const lying = new Proxy(source, { get: (target, key, receiver) => key === 'length' ? 2.5 : Reflect.get(target, key, receiver) });

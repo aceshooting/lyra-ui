@@ -1,6 +1,8 @@
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import {
   OWNED_PANEL_ATTRIBUTES,
+  claimPanel,
+  releasePanelClaim,
   snapshotPanelOwnership,
   panelProjectionChanged,
   restorePanelOwnership,
@@ -973,7 +975,21 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     this.updateCollapseState(this.measuredInlineSize, true)
   );
 
+  constructor() {
+    super();
+    // An accessor has no field initializer, so the documented defaults are reflected from here.
+    this.requestUpdate('orientation', undefined);
+    this.requestUpdate('orientationBreakpointBasis', undefined);
+    this.requestUpdate('narrowOrientation', undefined);
+    this.requestUpdate('collapse', undefined);
+    this.requestUpdate('collapseBreakpointBasis', undefined);
+  }
+
+  /** Counts connections, so a teardown can tell that a reconnect ran inside it. */
+  private connectionSerial = 0;
+
   override connectedCallback(): void {
+    this.connectionSerial += 1;
     super.connectedCallback();
     if (this.hasUpdated && this.responsiveObservationEnabled) this.seedInlineSize();
     this.seedFirstRenderState(() => this.syncPanelMembership(false));
@@ -1018,6 +1034,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   }
 
   override disconnectedCallback(): void {
+    const serial = this.connectionSerial;
     this.modalSurface.disconnect();
     this.stopNativeModalGeometry();
     super.disconnectedCallback();
@@ -1032,11 +1049,18 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     cancelDeferredFocusReturn(this);
     this.releaseExternalTriggerA11y();
     this.releaseOwnedPanels();
+    // A move queues the disconnect, any adoption and the connect together, and a DOM write in this
+    // teardown can run the rest inside it (engine-dependent). What followed here then undid that
+    // reconnect, leaving a connected split that owns no panels; connect again now it is complete.
+    if (this.isConnected && this.connectionSerial !== serial) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     cancelDeferredFocusReturn(this);
+    // Focus returns only within the current document.
+    this.overlayOpener = null;
+    this.overlayReturnTarget = null;
     this.releaseExternalTriggerA11y();
     this.endDragGestures();
     this.resetCollapseObserver();
@@ -2004,7 +2028,8 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (!panelIds) return false;
     const parsed = readPersistedState(
       this.storageFullKey,
-      isPersistedPanelLayout
+      isPersistedPanelLayout,
+      this
     );
     if (!parsed || parsed.panels.length === 0) return false;
     const persistedIds: string[] = [];
@@ -2062,7 +2087,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
           : { panelId, size, collapsed: true, expandedSize };
       }),
     };
-    writePersistedState(this.storageFullKey, layout);
+    writePersistedState(this.storageFullKey, layout, this);
   }
 
   private ensureSizes(): void {
@@ -2116,7 +2141,8 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
 
   private syncPanelMembership(reconcileSizes = true): void {
     const next = [...this.children].filter(child => child !== this.nativeModal.helperMount) as HTMLElement[];
-    if (this.samePanelSequence(next)) return;
+    // A panel another split claimed and gave back within one turn is listed but no longer owned.
+    if (this.samePanelSequence(next) && next.every((panel) => this.panelOwnership.has(panel))) return;
 
     const previousPanels = this.ownedPanels;
     const identitySizes = reconcileSizes
@@ -2126,12 +2152,12 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const nextSet = new Set(next);
     for (const panel of this.ownedPanels) {
       if (nextSet.has(panel)) continue;
-      const snapshot = this.panelOwnership.get(panel);
-      if (snapshot) restorePanelOwnership(panel, snapshot);
-      this.panelOwnership.delete(panel);
+      this.releaseOwnedPanel(panel);
     }
     for (const panel of next) {
       if (!this.panelOwnership.has(panel)) {
+        // The split a moved panel came from may not have seen it leave yet.
+        claimPanel(panel, this, () => this.releaseOwnedPanel(panel));
         this.panelOwnership.set(panel, snapshotPanelOwnership(panel));
       }
     }
@@ -2160,14 +2186,18 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (this.hasUpdated) this.requestUpdate();
   }
 
+  private releaseOwnedPanel(panel: HTMLElement): void {
+    const snapshot = this.panelOwnership.get(panel);
+    if (!snapshot) return;
+    restorePanelOwnership(panel, snapshot);
+    this.panelOwnership.delete(panel);
+    releasePanelClaim(panel, this);
+  }
+
   private releaseOwnedPanels(): void {
     this.panelOwnershipObserver.clear();
-    for (const panel of this.ownedPanels) {
-      const snapshot = this.panelOwnership.get(panel);
-      if (snapshot) restorePanelOwnership(panel, snapshot);
-    }
+    for (const panel of this.ownedPanels) this.releaseOwnedPanel(panel);
     this.ownedPanels = [];
-    this.panelOwnership.clear();
   }
 
   private onSlotChange = (): void => {

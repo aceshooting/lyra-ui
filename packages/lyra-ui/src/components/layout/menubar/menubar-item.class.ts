@@ -218,8 +218,10 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     if (!panel || !active || !composedContains(panel, active)) { this.setInert(true); return; }
     const leave = (event: FocusEvent): void => {
       if (isHtmlElement(event.relatedTarget) && composedContains(panel, event.relatedTarget)) return;
+      // A newer close, open or panel swap owns the pending listener now.
+      if (generation !== this.inertGeneration) return;
       this.cancelPendingFocusout();
-      if (generation === this.inertGeneration && !this.expanded) this.setInert(true);
+      if (!this.expanded) this.setInert(true);
     };
     panel.addEventListener('focusout', leave);
     this.pendingFocusout = () => panel.removeEventListener('focusout', leave);
@@ -229,6 +231,15 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.expanded = open;
     if (!open) this.deferInert();
     this.owner?.menuStateChanged(this, open);
+  };
+
+  /** Settles a close whose focus left without a `focusout`: removing the focused menu item during
+   *  the exit transition drops focus to the document silently. */
+  private onPanelHidden = (): void => {
+    if (this.expanded) return;
+    ++this.inertGeneration;
+    this.cancelPendingFocusout();
+    this.setInert(true);
   };
 
   private restoreIgnoredElements(): void {
@@ -259,6 +270,10 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.panel = null;
     this.expanded = false;
     this.panelName = { owns: false, value: null };
+    // A panel that leaves while it closes reports nothing more, so focus it still held must not
+    // keep a listener on it.
+    ++this.inertGeneration;
+    this.cancelPendingFocusout();
     this.setInert(true);
     if (candidate && !(submenuPanelController in candidate)) {
       void this.ownerDocument.defaultView?.customElements.whenDefined(tag('menu')).then(() => {
@@ -266,7 +281,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
       });
     } else if (candidate) {
       this.panel = candidate;
-      candidate[submenuPanelController].attach(this, this.onPanelState, { menubar: true });
+      candidate[submenuPanelController].attach(this, this.onPanelState, { menubar: true, onHidden: this.onPanelHidden });
       this.attached = true;
       this.syncPanelName();
     }

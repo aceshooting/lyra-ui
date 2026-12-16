@@ -8,6 +8,7 @@ import {
   interactiveTransition,
 } from '../../../internal/interactive-control.styles.js';
 import { blockHost, inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 
 export const styles = css`
   :host {
@@ -293,6 +294,7 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     ${interactiveTransition}
   }
+  ${nativeSelectOption("[part='aggregation']")}
   [part='aggregation']:hover {
     background: var(--lr-pivot-table-chip-hover-bg, var(--lr-color-surface-raised));
   }

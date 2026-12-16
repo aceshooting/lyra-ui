@@ -107,7 +107,7 @@ export const styles = css`
   :where(button[part="step"]):active:where(:not([aria-disabled="true"])) {
     background: var(
       --lr-stepper-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-stepper-active-color, var(--lr-color-text));
   }

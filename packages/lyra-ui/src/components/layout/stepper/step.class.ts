@@ -172,15 +172,37 @@ export class LyraStep extends LyraElement {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Semantic color of the marker. An upcoming `brand` step keeps a neutral outline so a default
-   *  stepper reads quietly. An unsupported value, from markup or script, resolves to `brand`. */
+   *  stepper reads quietly. An unsupported value, from markup or script, resolves to `brand`.
+   *  @default 'brand' */
   @property({ reflect: true, converter: STEP_VARIANT })
-  variant: LyraVariant = 'brand';
+  get variant(): LyraVariant {
+    return this._variant;
+  }
+  set variant(next: LyraVariant) {
+    const normalized = STEP_VARIANT.normalizeReflected(this, 'variant', next);
+    const old = this._variant;
+    if (old === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', old);
+  }
+  private _variant: LyraVariant = 'brand';
 
   /** Animates the marker (`pulse` or `bounce`) to draw attention to it, for example the step the
    *  user should do next. Both respect the scoped and system reduced-motion preferences. An
-   *  unsupported value, from markup or script, resolves to `none`. */
+   *  unsupported value, from markup or script, resolves to `none`.
+   *  @default 'none' */
   @property({ reflect: true, converter: STEP_ATTENTION })
-  attention: LyraStepAttention = 'none';
+  get attention(): LyraStepAttention {
+    return this._attention;
+  }
+  set attention(next: LyraStepAttention) {
+    const normalized = STEP_ATTENTION.normalizeReflected(this, 'attention', next);
+    const old = this._attention;
+    if (old === normalized) return;
+    this._attention = normalized;
+    this.requestUpdate('attention', old);
+  }
+  private _attention: LyraStepAttention = 'none';
 
   /** Space-separated names of author-defined states, each published as a CSS custom state
    *  (`custom-states="error retried"` matches `lr-step:state(error)` and `lr-step:state(retried)`).
@@ -233,6 +255,13 @@ export class LyraStep extends LyraElement {
     });
   }
 
+  constructor() {
+    super();
+    // An accessor has no field initializer, so the documented defaults are reflected from here.
+    this.requestUpdate('variant', undefined);
+    this.requestUpdate('attention', undefined);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasAttribute('role')) this.setAttribute('role', 'listitem');
@@ -243,14 +272,6 @@ export class LyraStep extends LyraElement {
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
     super.disconnectedCallback();
-  }
-
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    // The converters only see attribute writes; a script write of an unsupported value settles on
-    // the declared default here, before it can reach the marker or the reflected attribute.
-    if (changed.has('variant')) this.variant = STEP_VARIANT.normalize(this.variant);
-    if (changed.has('attention')) this.attention = STEP_ATTENTION.normalize(this.attention);
   }
 
   protected override updated(changed: PropertyValues): void {

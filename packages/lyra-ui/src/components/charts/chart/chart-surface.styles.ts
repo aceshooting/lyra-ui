@@ -98,7 +98,7 @@ export const chartLegendButtonStyles = css`
   [part~='legend-item']:where(:active) {
     background: var(
       --lr-chart-legend-item-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-chart-legend-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
   [part~='legend-item']:where(:focus-visible) {

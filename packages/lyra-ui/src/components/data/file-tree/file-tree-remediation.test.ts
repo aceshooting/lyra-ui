@@ -133,3 +133,26 @@ it('lets the host shrink inside flex and grid parents', async () => {
   const style = getComputedStyle(el);
   expect([style.minInlineSize, style.maxInlineSize]).to.deep.equal(['0px', '100%']);
 });
+
+it('lets a listing assigned while setChildren() reads its argument win', async () => {
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree label="Files"></lr-file-tree>`);
+  el.nodes = [{ path: 'dir', kind: 'directory', hasChildren: true }, { path: 'dir' }];
+  await el.updateComplete;
+  expect(el.dataTruncated).to.equal(true);
+  let reassigned = false;
+  const children = new Proxy([{ path: 'dir/stale.ts' }], {
+    getOwnPropertyDescriptor(target, property) {
+      if (property === 'length' && !reassigned) {
+        reassigned = true;
+        el.nodes = [{ path: 'dir', kind: 'directory', children: [{ path: 'dir/new.ts' }] }, { path: 'other.ts' }];
+      }
+      return Reflect.getOwnPropertyDescriptor(target, property);
+    },
+  });
+  el.setChildren('dir', children);
+  await el.updateComplete;
+  expect(reassigned).to.equal(true);
+  expect(el.nodes.map((node) => node.path)).to.deep.equal(['dir', 'other.ts']);
+  expect(el.nodes[0]!.children?.map((node) => node.path)).to.deep.equal(['dir/new.ts']);
+  expect(el.dataTruncated, 'the replaced listing reported its own omission').to.equal(false);
+});

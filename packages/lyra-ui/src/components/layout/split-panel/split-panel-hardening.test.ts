@@ -154,3 +154,68 @@ describe('lr-split-panel hardening', () => {
     expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
   });
 });
+
+describe('lr-split-panel under a transform applied after mount', () => {
+  async function scaledLater(extra = ''): Promise<LyraSplitPanel> {
+    const wrapper = await fixture<HTMLElement>(html`<div style="transform-origin: 0 0">
+      <lr-split-panel style="inline-size:400px;block-size:100px;${extra}">
+        <div slot="start">Start</div><div slot="end">End</div>
+      </lr-split-panel>
+    </div>`);
+    const el = wrapper.querySelector<LyraSplitPanel>('lr-split-panel')!;
+    await el.updateComplete;
+    await waitUntil(() => Math.round(el.positionInPixels) === 200, 'split never measured');
+    wrapper.style.transform = 'scale(0.5)';
+    return el;
+  }
+
+  it('converts a pointer drag by the current scale', async () => {
+    const el = await scaledLater();
+    const handle = divider(el);
+    handle.setPointerCapture = () => {};
+    handle.releasePointerCapture = () => {};
+    const rect = handle.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    pointer(handle, 'pointerdown', 72, x);
+    pointer(window, 'pointermove', 72, x + 25);
+    pointer(window, 'pointerup', 72, x + 25);
+    await el.updateComplete;
+    expect(Math.round(el.positionInPixels)).to.equal(250);
+  });
+
+  it('clamps the keyboard to constraints measured at the current scale', async () => {
+    const el = await scaledLater('--min: 100px');
+    divider(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    await el.updateComplete;
+    expect(Math.round(el.positionInPixels)).to.equal(100);
+  });
+});
+
+describe('lr-split-panel divider source transfers', () => {
+  const grip = (): HTMLElement => {
+    const element = document.createElement('span');
+    element.slot = 'divider';
+    element.textContent = '||';
+    return element;
+  };
+  const frames = (): Promise<void> =>
+    new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); });
+
+  it('restores a source moved into a panel whose slot already changed in the same turn', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-split-panel></lr-split-panel><lr-split-panel></lr-split-panel>
+    </div>`);
+    const [first, second] = [...wrapper.querySelectorAll<LyraSplitPanel>('lr-split-panel')];
+    const moved = grip();
+    second!.append(moved);
+    await frames();
+    expect(moved.hasAttribute('inert')).to.equal(true);
+    first!.append(grip());
+    first!.append(moved);
+    await frames();
+    expect(moved.hasAttribute('inert')).to.equal(true);
+    moved.remove();
+    await frames();
+    expect(moved.hasAttribute('inert')).to.equal(false);
+  });
+});

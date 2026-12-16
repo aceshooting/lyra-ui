@@ -461,6 +461,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
         // to close rejects this request too, so the root never holds two open group members.
         if (this.disabled) return;
         if (!this.closeNamedPeers() || this.disabled) return;
+        // A peer's own lr-hide listener can detach this host just as an lr-show listener can.
+        if (detached()) return;
         this.applyOpenState(true);
         opened = true;
       },

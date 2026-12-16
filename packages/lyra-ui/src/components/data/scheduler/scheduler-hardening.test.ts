@@ -148,6 +148,101 @@ describe('<lr-scheduler> hardening', () => {
     expect(eventButton(el, 'new:0')!.querySelector('[part="event-title"]')!.textContent).to.equal('Draft booking');
   });
 
+  describe('slot grid tab stop', () => {
+    const stops = (el: LyraScheduler) => [...root(el).querySelectorAll<HTMLElement>('[role="gridcell"][tabindex="0"]')]
+      .map(cell => `${cell.dataset['day']}:${cell.dataset['slot']}:${cell.getAttribute('aria-disabled') ?? 'open'}`);
+    const slotCell = (el: LyraScheduler, iso: string, slot: number) =>
+      root(el).querySelector<HTMLElement>(`[role="gridcell"][data-day="${dayNumber(iso)}"][data-slot="${slot}"]`)!;
+    const spring = async () => mount(html`<div style="inline-size: 60rem"><lr-scheduler editable view="day" time-zone="UTC" view-date="2026-03-08"
+      day-start-hour="1" day-end-hour="6"></lr-scheduler></div>`);
+
+    it('leaves a slot the new time zone skips', async () => {
+      const el = await spring();
+      await focusByKeyboard(slotCell(el, '2026-03-08', 2));
+      await el.updateComplete;
+      expect(stops(el)).to.deep.equal([`${dayNumber('2026-03-08')}:2:open`]);
+      el.timeZone = 'America/New_York';
+      await el.updateComplete;
+      expect(slotCell(el, '2026-03-08', 2).getAttribute('aria-disabled')).to.equal('true');
+      expect(stops(el)).to.deep.equal([`${dayNumber('2026-03-08')}:1:open`]);
+    });
+
+    it('stays inside a shortened day range', async () => {
+      const el = await spring();
+      await focusByKeyboard(slotCell(el, '2026-03-08', 9));
+      await el.updateComplete;
+      el.dayEndHour = 3;
+      await el.updateComplete;
+      expect(stops(el)).to.deep.equal([`${dayNumber('2026-03-08')}:3:open`]);
+    });
+
+    it('does not move onto a skipped slot that takes focus', async () => {
+      const el = await spring();
+      el.timeZone = 'America/New_York';
+      await el.updateComplete;
+      expect(stops(el)).to.deep.equal([`${dayNumber('2026-03-08')}:0:open`]);
+      await focusByKeyboard(slotCell(el, '2026-03-08', 3));
+      await el.updateComplete;
+      expect(stops(el)).to.deep.equal([`${dayNumber('2026-03-08')}:0:open`]);
+    });
+  });
+
+  describe('allocation', () => {
+    const pressed = (el: LyraScheduler) => [...root(el).querySelectorAll('[part~="day-header"][aria-pressed]')].length;
+
+    for (const [name, replacement] of [
+      ['is missing', undefined],
+      ['cannot be constructed', class { constructor() { throw new Error('blocked'); } }],
+    ] as const) {
+      it(`follows the window when ResizeObserver ${name}`, async () => {
+        const original = window.ResizeObserver;
+        window.ResizeObserver = replacement as unknown as typeof ResizeObserver;
+        try {
+          const el = await mount(html`<div style="inline-size: 20rem"><lr-scheduler time-zone="UTC" view-date="2026-03-10"
+            first-day-of-week="mon"></lr-scheduler></div>`);
+          await settle(el);
+          expect(pressed(el)).to.equal(7);
+          el.parentElement!.style.inlineSize = '60rem';
+          window.dispatchEvent(new Event('resize'));
+          await el.updateComplete;
+          expect(pressed(el)).to.equal(0);
+        } finally {
+          window.ResizeObserver = original;
+        }
+      });
+    }
+
+    it('scrolls to the business hours once shown when ResizeObserver is missing', async () => {
+      const original = window.ResizeObserver;
+      window.ResizeObserver = undefined as unknown as typeof ResizeObserver;
+      try {
+        const el = await mount(html`<div style="display: none; inline-size: 60rem"><lr-scheduler time-zone="UTC" view-date="2026-03-10"
+          style="--lr-scheduler-body-max-block-size: 10rem"></lr-scheduler></div>`);
+        el.parentElement!.style.display = 'block';
+        window.dispatchEvent(new Event('resize'));
+        expect(root(el).querySelector('[part~="body"]')!.scrollTop).to.be.greaterThan(0);
+      } finally {
+        window.ResizeObserver = original;
+      }
+    });
+
+    it('turns the day headers into toggles when the root font size collapses a fixed-size scheduler', async () => {
+      const size = document.documentElement.style.fontSize;
+      // A fixed block size too: a host that grows with its text is observed through its own box.
+      const el = await mount(html`<div style="inline-size: 600px"><lr-scheduler time-zone="UTC" view-date="2026-03-10"
+        first-day-of-week="mon" style="block-size: 600px; overflow: hidden"></lr-scheduler></div>`);
+      await settle(el);
+      expect(pressed(el)).to.equal(0);
+      try {
+        document.documentElement.style.fontSize = '32px';
+        await waitUntil(() => pressed(el) === 7, 'the collapsed day headers never became toggles');
+      } finally {
+        document.documentElement.style.fontSize = size;
+      }
+      await waitUntil(() => pressed(el) === 0, 'the headers stayed toggles');
+    });
+  });
+
   describe('forced colors', () => {
     async function withForcedColors(run: () => Promise<void>): Promise<void> {
       try {

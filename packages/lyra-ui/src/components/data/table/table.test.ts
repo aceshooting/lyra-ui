@@ -43,8 +43,8 @@ it('preserves the focused continuation and rows while loading more, suppressing 
   el.removeAttribute('loading-more');
   await el.updateComplete;
   expect(button.textContent!.trim()).to.equal('Load more');
-  expect(button.hasAttribute('aria-disabled')).to.equal(false);
-  expect(button.hasAttribute('aria-busy')).to.equal(false);
+  expect(button.getAttribute('aria-disabled')).to.equal('false');
+  expect(button.getAttribute('aria-busy')).to.equal('false');
   expect(el.shadowRoot!.activeElement === button).to.equal(true);
   await sendKeys({ press: 'Enter' });
   expect(requests).to.equal(2);
@@ -59,8 +59,8 @@ it('leaves continuation markup and activation unchanged when loadingMore is unse
   expect(el.loadingMore).to.equal(false);
   expect(el.hasAttribute('loading-more')).to.equal(false);
   expect(button.disabled).to.equal(false);
-  expect(button.hasAttribute('aria-disabled')).to.equal(false);
-  expect(button.hasAttribute('aria-busy')).to.equal(false);
+  expect(button.getAttribute('aria-disabled')).to.equal('false');
+  expect(button.getAttribute('aria-busy')).to.equal('false');
   expect(button.textContent!.trim()).to.equal('Load more');
   let requests = 0;
   el.addEventListener('lr-load-more', (event) => {

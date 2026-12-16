@@ -32,6 +32,7 @@ it('discards a pending route drawer opening after a desktop crossing and reuses 
     await waitUntil(() => !trigger());
     const settled = await Promise.race([
       group.updateComplete.then(() => true),
+      // wait-reason: a hung update is the failure; bound the race against a fixed deadline
       new Promise<boolean>(resolve => setTimeout(() => resolve(false), 500)),
     ]);
     expect(settled, 'an abandoned drawer load does not hold updateComplete').to.equal(true);

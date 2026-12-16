@@ -1,10 +1,14 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { registerLyraLocale } from '../../../internal/localization-runtime.js';
-import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from './lite-chart.class.js';
 import type { LyraPreparedSeriesData, LyraSeriesSample } from '../../../utilities/data-preparation.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 type PreparedLite = LyraLiteChart & {
   preparedData: LyraPreparedSeriesData | null;
@@ -236,4 +240,13 @@ it('preserves exact-reader receivers and endpoint refinement requests without ac
   const seam = element as unknown as { preparedModel: { peerCount: number; series: readonly { samples: readonly ({ sourceIndex: number } | null)[] }[] } };
   expect(seam.preparedModel.series[0]!.samples.map(point => point?.sourceIndex ?? null)).to.deep.equal([995, null, 999]);
   expect(seam.preparedModel.peerCount).to.equal(3);
+});
+
+it('exposes the unavailable text as both the description and the error part', async () => {
+  const element = await mount(source());
+  element.stacked = true;
+  await element.updateComplete;
+  const notice = element.shadowRoot!.querySelector('[part~="error"]')!;
+  expect(notice.part.contains('description')).to.equal(true);
+  expect(notice.textContent!.trim()).to.equal('Prepared chart data is unavailable or incompatible with this chart.');
 });

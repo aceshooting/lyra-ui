@@ -3,8 +3,9 @@ import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  .source-axes { display: flex; justify-content: space-between; gap: var(--lr-space-xs); font-size: var(--lr-font-size-sm); }
-  [part="source-exact-window"] { overflow: auto; max-inline-size: 100%; contain: inline-size; }
+  /* Columns keep the canvas's left-to-right order in every direction. */
+  .source-axes { direction: ltr; display: flex; justify-content: space-between; gap: var(--lr-space-xs); font-size: var(--lr-font-size-sm); }
+  [part="source-exact-window"] { direction: ltr; overflow: auto; max-inline-size: 100%; contain: inline-size; }
   [part="source-exact-window"] [role="row"] { display: flex; inline-size: max-content; }
   [part="source-exact-window"] [role="gridcell"] { flex: none; }
   [part="source-exact-window"] [part="cell"] {
@@ -16,6 +17,8 @@ export const styles = css`
     color: var(--lr-color-text); background: var(--lr-color-surface);
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
   }
+  /* The columns stay left to right, but a cell's own text reads in the host's direction. */
+  :host(:dir(rtl)) [part="source-exact-window"] [part="cell"] { direction: rtl; }
   /* A selected exact-window cell carries the same selected-ring color the canvas paints, doubled
      inward so it reads beside the resting border. */
   [part="source-exact-window"] [role="gridcell"][aria-selected="true"] [part="cell"] {

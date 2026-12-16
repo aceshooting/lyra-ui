@@ -854,13 +854,14 @@ it("copies with a fallback textarea even when the owner document has no body", a
 });
 
 it("writes the locale decimal comma into CSV on request and keeps the point by default", async () => {
-  registerLyraLocale("fr-FR", { ...LYRA_DEFAULT_STRINGS });
+  // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+  registerLyraLocale("fr-FR-x-gridcsv", { ...LYRA_DEFAULT_STRINGS });
   const amounts: Person[] = [
     { id: 1, name: "Ada", team: "-1.5", score: 1234.5 },
     { id: 2, name: "Lin", team: "x", score: -12.5 },
   ];
   const element = await dataGrid(html`
-    <lr-data-grid lang="fr-FR" label="Amounts" row-key="id" .columns=${columns} .data=${amounts}></lr-data-grid>
+    <lr-data-grid lang="fr-FR-x-gridcsv" label="Amounts" row-key="id" .columns=${columns} .data=${amounts}></lr-data-grid>
   `);
   const options = { columnIds: ["team", "score"], includeHeaders: false } as const;
   expect(element.getDataAsCsv(options)).to.equal("'-1.5,1234.5\r\nx,-12.5");

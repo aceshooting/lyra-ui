@@ -5,7 +5,8 @@ import type { HeatmapMatrixSourceController, HeatmapSourceHost, HeatmapSourceMes
 import type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile } from './heatmap-matrix-source.js';
 export type { LyraHeatmapMatrixSource, LyraHeatmapMatrixViewport, LyraHeatmapMatrixReducer, LyraHeatmapTile, LyraHeatmapMatrixRangeSelectDetail } from './heatmap-matrix-source.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { getOwnDataDescriptor, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { getOwnDataDescriptor, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -83,7 +84,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_heatmapCalendarCellLabel, LYRA_DEFAULT_heatmapCalendarLabel, LYRA_DEFAULT_heatmapDecorationLimit, LYRA_DEFAULT_heatmapDefaultColLabel, LYRA_DEFAULT_heatmapDefaultRowLabel, LYRA_DEFAULT_heatmapInputLimit, LYRA_DEFAULT_heatmapMatrixCellLabel, LYRA_DEFAULT_heatmapMatrixLabel, LYRA_DEFAULT_heatmapNoDataValue, LYRA_DEFAULT_heatmapProjectionLimit, LYRA_DEFAULT_heatmapSelectedCellLabel, LYRA_DEFAULT_heatmapSelectedCount, LYRA_DEFAULT_heatmapSourceError, LYRA_DEFAULT_heatmapSourceExactWindow, LYRA_DEFAULT_heatmapSourceKeyboardHelp, LYRA_DEFAULT_heatmapSourceMax, LYRA_DEFAULT_heatmapSourceMean, LYRA_DEFAULT_heatmapSourceMin, LYRA_DEFAULT_heatmapSourceRangeLabel, LYRA_DEFAULT_heatmapSourceSummary, LYRA_DEFAULT_heatmapValueLabel } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
@@ -368,6 +369,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     heatmapValueLabel: LYRA_DEFAULT_heatmapValueLabel,
     loading: LYRA_DEFAULT_loading,
     noData: LYRA_DEFAULT_noData,
+    sentencePair: LYRA_DEFAULT_sentencePair,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -1208,12 +1210,12 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   /** The pinned `domain` as an ascending pair, or `null` when it is unset or unusable: not a
-   *  two-entry array, a non-finite bound, or a degenerate pair. Only a usable domain pins the
+   *  two-entry array, a non-finite or unreadable bound, or a degenerate pair. Only a usable domain pins the
    *  ramp, and only a usable domain declares signed data. */
   private resolvedDomain(): [number, number] | null {
     const pinned: unknown = this.domain;
-    if (!Array.isArray(pinned) || pinned.length !== 2) return null;
-    const [lo, hi] = pinned as unknown[];
+    if (!isRuntimeArray(pinned) || readOwnArrayLength(pinned) !== 2) return null;
+    const lo = readOwnDataValue(pinned, '0'), hi = readOwnDataValue(pinned, '1');
     if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isFinite(lo) || !Number.isFinite(hi) || lo === hi) return null;
     return lo < hi ? [lo, hi] : [hi, lo];
   }
@@ -1744,6 +1746,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private accessibleTargetSizePx = DEFAULT_ACCESSIBLE_TARGET_SIZE_PX;
   private pendingAccessibleFocus: CellPos | 'base' | 'canvas' | undefined;
   private pendingAccessibleFocusOrigin: Element | undefined;
+  /** The signed-data contract the last plain render used. */
+  private renderedSignedDomain = false;
   private restoringAccessibleFocus = false;
   private accessibleFocusGeneration = 0;
   /** The accessible-focus restore waiting for its after-update turn (see `updated()`). */
@@ -1876,6 +1880,11 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // disabled by this update; remember it so updated() can keep focus inside the heatmap.
     const focused = shadowFocusTarget(this);
     if (isElementNode(focused) && focused.classList.contains('axis-target')) this.axisFocusOrigin = focused as HTMLElement;
+    if (changed.has('matrixSource') && this.hasUpdated) {
+      // Plain and source grids share no cell geometry, so neither's pointer state survives the swap.
+      this.dismissTooltip();
+      this.clearSelectionInteraction();
+    }
     if (changed.has('matrixSource') && !this.matrixSource) changed.set('data', undefined);
     if (this.matrixSource) {
       this.clearGeneratedSemantics();
@@ -1928,8 +1937,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       this.focusedCell && 'week' in this.focusedCell ? this.focusedCell.date : undefined;
     const accessibleModeChanged =
       changed.has('accessibleCells') && this.hasUpdated;
+    // Declaring (or withdrawing) signed data changes the value `cellInteractive` receives for
+    // absent and negative cells, so it can change which cells exist exactly as new data does.
+    const signed = this.signedDomain;
+    const signedChanged = this.hasUpdated && this.cellInteractive !== undefined && signed !== this.renderedSignedDomain;
+    this.renderedSignedDomain = signed;
     const collectionChanged =
-      changed.has('data') || changed.has('maxCells') || changed.has('cellInteractive') || this.calendarWindowChanged;
+      changed.has('data') || changed.has('maxCells') || changed.has('cellInteractive') || signedChanged || this.calendarWindowChanged;
     const activeRenderedControl =
       collectionChanged || accessibleModeChanged
         ? (shadowFocusTarget(this) as HTMLElement | null)
@@ -2021,12 +2035,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     // `domain`/`midpoint` flip the no-data sentinel, which changes the value cellInteractive sees.
     if (collectionChanged || changed.has('domain') || changed.has('midpoint') || !this.hasUpdated)
       this.accessibleIndex = undefined;
-    if (collectionChanged || accessibleModeChanged || changed.has('multiple')) {
-      this.cancelSelectionGesture();
-      this.selectionAnchor = null;
-      this.selectionRangeBase = undefined;
-      this.proposedSelectionKeys = undefined;
-    }
+    if (collectionChanged || accessibleModeChanged || changed.has('multiple')) this.clearSelectionInteraction();
     if (collectionChanged || changed.has('selectedCells') || changed.has('multiple') || !this.hasUpdated) {
       const previous = this.selectedPositions;
       this.rebuildSelectedPositions();
@@ -4008,11 +4017,16 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       maxDimension: MAX_CANVAS_DIMENSION,
       maxPixels: MAX_CANVAS_PIXELS,
     });
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
+    const ctx = canvas.getContext('2d');
+    if (canvas.width === pixelWidth && canvas.height === pixelHeight && typeof ctx?.reset === 'function') {
+      // Same blank bitmap and default state as a resize, without reallocating the backing store.
+      ctx.reset();
+    } else {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
-    const ctx = canvas.getContext('2d');
     ctx?.scale(scale, scale);
     return ctx;
   }
@@ -4678,6 +4692,14 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   private onSelectionPointerCancel = (event: PointerEvent): void => {
     if (this.selectionGesture?.pointerId === event.pointerId) this.cancelSelectionGesture();
   };
+
+  /** Ends a drag and forgets the keyboard range, when the cells either refers to are replaced. */
+  private clearSelectionInteraction(): void {
+    this.cancelSelectionGesture();
+    this.selectionAnchor = null;
+    this.selectionRangeBase = undefined;
+    this.proposedSelectionKeys = undefined;
+  }
 
   private cancelSelectionGesture(pointerEnded = false): void {
     const gesture = this.selectionGesture;
@@ -5568,7 +5590,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     }
     const range = this.cachedValueRange;
     const projectionDescription = this.projectionDescription();
-    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.withoutLegendCaption, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.strings, lyraLocaleCatalogVersion(this.effectiveLocale)], () => this.renderLegend(range));
+    const legend = this.withoutLegend ? nothing : guard([this.cachedAnnotations, this.cachedLegendStops, range, this.withoutLegendCaption, this.valueLabel, this.valueFormatter, this.effectiveLocale, this.renderMessageLocale, this.strings, lyraLocaleCatalogVersion(this.renderMessageLocale)], () => this.renderLegend(range));
     const legendFirst = this.legendPlacement === 'top';
     return html`
       <div

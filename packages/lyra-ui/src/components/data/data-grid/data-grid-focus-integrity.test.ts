@@ -281,4 +281,41 @@ describe('data-grid roving focus after structural and lifecycle changes', () => 
     expect(element.columnOrder).to.deep.equal(['team', 'score', 'name']);
     expect(element.shadowRoot!.activeElement?.getAttribute('data-column-id')).to.equal('name');
   });
+
+  it('hands focus to the new last column when toggleColumn() hides the focused last one', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    await focusByKeyboard(cell(element, 1, 2));
+    element.toggleColumn('score', false);
+    await element.updateComplete;
+    await element.updateComplete;
+    expect(focusedCell(element)).to.equal('1:1');
+    expect(tabStops(element)).to.equal(1);
+
+    element.toggleColumn('score', true);
+    await element.updateComplete;
+    await focusByKeyboard(element.shadowRoot!.querySelector<HTMLElement>('[role="columnheader"][data-column-position="2"]')!);
+    element.toggleColumn('score', false);
+    await element.updateComplete;
+    await element.updateComplete;
+    const active = element.shadowRoot!.activeElement;
+    expect(active?.getAttribute('role')).to.equal('columnheader');
+    expect(active?.getAttribute('data-column-id')).to.equal('team');
+    expect(tabStops(element)).to.equal(1);
+  });
+
+  it('keeps focus on the focused last column when toggleColumn() hides an earlier one', async () => {
+    const four = [...columns, { id: 'key', field: 'id', label: 'Key' }] as typeof columns;
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" .columns=${four} .data=${rows}></lr-data-grid>
+    `);
+    await focusByKeyboard(cell(element, 1, 3));
+    element.toggleColumn('team', false);
+    await element.updateComplete;
+    await element.updateComplete;
+    expect(element.shadowRoot!.activeElement?.getAttribute('data-column-id')).to.equal('key');
+    expect(focusedCell(element)).to.equal('1:2');
+    expect(tabStops(element)).to.equal(1);
+  });
 });

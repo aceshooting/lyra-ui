@@ -91,7 +91,7 @@ export const styles = css`
   [part="base"]:not([aria-disabled="true"]):active {
     background: var(
       --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
     ${tintedQuietText}
@@ -305,19 +305,22 @@ export const styles = css`
     ${interactiveTransition}
     ${iconCentring}
   }
-  [part="toggle"]:hover {
+  [part="toggle"]:not(:disabled):hover {
     background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
-  [part="toggle"]:active {
+  [part="toggle"]:not(:disabled):active {
     background: var(
       --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   [part="toggle"]:focus-visible {
     ${focusRing}
+  }
+  [part="toggle"]:disabled {
+    ${disabledControl}
   }
   /* icons.ts ships one right-pointing chevron and asks callers to transform the WRAPPING element.
      Open points down (the content below it), closed points along the reading direction --
@@ -397,7 +400,7 @@ export const styles = css`
   :host([highlight="row"]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
     background: var(
       --lr-app-rail-item-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
     ${tintedQuietText}
   }
@@ -412,7 +415,6 @@ export const styles = css`
       transition: none;
     }
   }
-  ${forcedColorsPart('[part="base"][aria-current="page"]')}
   /* Forced colors replace every author fill with the page background, so the current item keeps
      Highlight and HighlightText through hover and press. Each selector repeats the specificity of
      the hover, press or highlight="row" rule it must outrank. */
@@ -423,7 +425,7 @@ export const styles = css`
     ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
   )}
   @media (forced-colors: active) {
-    :host([highlight="row"][current]) [part="row"] > :is([part="base"], [part="toggle"]),
+    :host([highlight="row"][current]) [part="row"] > :is([part="base"], [part="meta"], [part="toggle"]),
     :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
       color: HighlightText;
     }

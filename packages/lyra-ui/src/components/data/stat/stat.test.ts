@@ -4,7 +4,7 @@ import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { PropertyValues } from 'lit';
 import '../../lr-stat.js';
-import type { LyraStat } from '../../lr-stat.js';
+import type { LyraStat, StatRow } from '../../lr-stat.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -1662,6 +1662,26 @@ describe('closed-set normalization', () => {
       .to.deep.equal(['neutral', 'card', 'vertical']);
   });
 
+  it('normalizes a direct write synchronously', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    el.variant = 'loud' as never;
+    el.frame = null as never;
+    el.orientation = 'diagonal' as never;
+    el.goodDirection = 'sideways' as never;
+    expect([el.variant, el.frame, el.orientation, el.goodDirection]).to.deep.equal(['neutral', 'card', 'vertical', 'up']);
+  });
+
+  it('repairs an unsupported authored attribute, at first render and from the default', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1" variant="loud" frame="boxed" orientation="diagonal"></lr-stat>`);
+    const attributes = () => ['variant', 'frame', 'orientation'].map(name => el.getAttribute(name));
+    expect(attributes()).to.deep.equal(['neutral', 'card', 'vertical']);
+    el.setAttribute('variant', 'loud');
+    el.setAttribute('frame', 'boxed');
+    el.setAttribute('orientation', 'diagonal');
+    await el.updateComplete;
+    expect(attributes()).to.deep.equal(['neutral', 'card', 'vertical']);
+  });
+
   it('keeps the emphasis tint when the variant attribute is removed', async () => {
     const reference = await fixture<LyraStat>(html`<lr-stat emphasis value="1"></lr-stat>`);
     const el = await fixture<LyraStat>(html`<lr-stat emphasis variant="danger" value="1"></lr-stat>`);
@@ -1713,6 +1733,31 @@ describe('rows admission', () => {
     el.rows = rows as never;
     await el.updateComplete;
     expect(rowLabels(el)).to.not.include('Inherited');
+  });
+
+  it('skips holes but keeps an explicit null entry as a blank row', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    const rows = new Array(1000) as StatRow[];
+    rows[0] = { label: 'A', value: '1' };
+    rows[500] = null as never;
+    rows[999] = { label: 'B', value: '2' };
+    el.rows = rows;
+    await el.updateComplete;
+    expect(el.rows.map(row => row.label)).to.deep.equal(['A', '', 'B']);
+    expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(3);
+  });
+
+  it('keeps the newest reentrant assignment even when it restores the starting rows', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1"></lr-stat>`);
+    let fired = false;
+    el.rows = [new Proxy({ label: 'Older', value: '1' }, {
+      getOwnPropertyDescriptor(target, key) {
+        if (!fired) { fired = true; el.rows = [{ label: 'Newer', value: '9' }]; el.rows = []; }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    })];
+    await el.updateComplete;
+    expect(rowLabels(el)).to.deep.equal([]);
   });
 
   it('never invokes row accessors and skips a record that has one', async () => {

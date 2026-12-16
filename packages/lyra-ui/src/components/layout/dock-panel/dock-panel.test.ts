@@ -1333,7 +1333,7 @@ it("preserves the last expanded extent across a collapse/expand round trip", asy
 // matrix rather than the (now placement="top"/"bottom"-only) inline style attribute.
 function chevronRotationDeg(el: LyraDockPanel): number {
   const span = el.shadowRoot!.querySelector(
-    '[part="collapse-toggle"] span'
+    '[part="collapse-toggle"] .chevron'
   ) as HTMLElement;
   const matrix = new DOMMatrixReadOnly(getComputedStyle(span).transform);
   return Math.round(Math.atan2(matrix.b, matrix.a) * (180 / Math.PI));
@@ -1397,7 +1397,7 @@ it("points top and bottom collapse toggles toward their pinned edge until collap
     const el = await dockedFixture("collapsible", edge);
     await elementUpdated(el);
     const chevron = el.shadowRoot!.querySelector(
-      '[part="collapse-toggle"] span'
+      '[part="collapse-toggle"] .chevron'
     ) as HTMLElement;
 
     expect(chevron.style.transform, `${edge} while expanded`).to.equal(
@@ -1944,7 +1944,7 @@ it('renders the top-edge collapse chevron rotation without inline style attribut
     await el.updateComplete;
   });
   expect(writes).to.deep.equal([]);
-  const glyph = el.shadowRoot!.querySelector<HTMLElement>('[part="collapse-toggle"] span')!;
+  const glyph = el.shadowRoot!.querySelector<HTMLElement>('[part="collapse-toggle"] .chevron')!;
   expect(glyph.style.display).to.equal('inline-flex');
   expect(glyph.style.transform).to.equal('rotate(90deg)');
 });

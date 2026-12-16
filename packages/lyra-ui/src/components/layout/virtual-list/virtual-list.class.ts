@@ -756,6 +756,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    *  blank-frame risk during fast scrolling. Normalized to a whole number in
    *  the inclusive range 0–`MAX_OVERSCAN_ROWS`; non-finite values use the
    *  default. */
+  // numeric-guard-exempt: every read goes through normalizeOverscan(), which maps a non-finite value to the default and bounds the rest.
   @property({ converter: overscanConverter }) overscan = DEFAULT_OVERSCAN_ROWS;
 
   /** When set and it matches a row's typed `keyFunction` result, that row is

@@ -104,3 +104,34 @@ it('tracks a host description that mounts after the minimap', async () => {
   minimap.remove();
   expect(base.ariaDescribedByElements ?? []).to.not.include(hint);
 });
+
+it('follows a described target through removal and adoption into another document', async function () {
+  const root = await fixture<HTMLElement>(html`<div>
+    <p id="map-hint">Drag the rectangle to pan.</p>
+    <lr-flow-canvas style="width:400px;height:300px" .nodes=${nodes}>
+      <lr-flow-minimap slot="bottom-end" aria-describedby="map-hint"></lr-flow-minimap>
+    </lr-flow-canvas>
+  </div>`);
+  const canvas = root.querySelector<LyraFlowCanvas>('lr-flow-canvas')!;
+  const minimap = root.querySelector<LyraFlowMinimap>('lr-flow-minimap')!;
+  await waitUntil(() => minimap.shadowRoot!.querySelector('[part="base"][role="region"]') !== null, 'region');
+  const region = () => minimap.shadowRoot!.querySelector('[part="base"]') as HTMLElement & { ariaDescribedByElements?: Element[] | null };
+  if (!Reflect.has(region(), 'ariaDescribedByElements')) this.skip();
+  const hint = root.querySelector('#map-hint')!;
+  const described = (target: Element): boolean => (region().ariaDescribedByElements ?? []).includes(target);
+  await waitUntil(() => described(hint), 'the host description never reached the region');
+  hint.remove();
+  await waitUntil(() => !described(hint), 'a removed description stayed on the region');
+  const replacement = document.createElement('p');
+  replacement.id = 'map-hint';
+  root.prepend(replacement);
+  await waitUntil(() => described(replacement), 'the replacement description was not picked up');
+
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe title="Flow"></iframe>`);
+  const destination = iframe.contentDocument!;
+  const foreign = destination.createElement('p');
+  foreign.id = 'map-hint';
+  destination.body.append(foreign, destination.adoptNode(canvas));
+  await waitUntil(() => described(foreign), 'the new document did not supply the description');
+  expect(described(replacement), 'the previous document let go').to.equal(false);
+});

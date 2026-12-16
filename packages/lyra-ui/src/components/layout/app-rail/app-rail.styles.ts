@@ -100,7 +100,7 @@ export const styles = css`
   [part="toggle"]:active {
     background: var(
       --lr-app-rail-toggle-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-app-rail-toggle-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
@@ -272,7 +272,7 @@ export const styles = css`
   [part="resizer"]:active [part="resizer-track"] {
     background: var(
       --lr-app-rail-resizer-active-bg,
-      ${activeFill('var(--lr-color-brand)')}
+      ${activeFill('var(--lr-app-rail-resizer-hover-bg, var(--lr-color-brand))')}
     );
   }
   [part="resizer"]:focus-visible {
@@ -447,7 +447,7 @@ export const styles = css`
   [part="collapse-toggle"]:active {
     background: var(
       --lr-app-rail-collapse-toggle-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-collapse-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-app-rail-collapse-toggle-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }

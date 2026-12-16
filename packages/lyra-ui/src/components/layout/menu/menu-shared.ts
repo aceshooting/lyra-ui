@@ -77,6 +77,8 @@ export interface ContainedMenuOwner {
  * unhandled so the menubar can move along. */
 interface SubmenuAttachOptions {
   readonly menubar?: boolean;
+  /** Runs once a closed panel has left layout, after any exit transition. */
+  readonly onHidden?: () => void;
 }
 
 /** @internal Tracks an accessible name owned by a component without replacing authored names. */

@@ -721,7 +721,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   /** Restores a persisted position unless an explicit one arrived first. */
   private readonly restorePersistedPosition = (): void => {
     if (this.explicitlyPositioned) return;
-    const saved = readPersistedState(this.storageFullKey, isStoredSplitPosition);
+    const saved = readPersistedState(this.storageFullKey, isStoredSplitPosition, this);
     if (!saved || saved.primary !== (this.primary ?? null)) return;
     if (saved.primary) this.positionInPixels = saved.value;
     else this.position = saved.value;
@@ -761,6 +761,12 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const { size, scale } = layoutAxisExtent(base, this.effectiveOrientation === 'vertical' ? 'height' : 'width');
     this.axisScale = scale;
     return finiteRange(size, 0, 0, Number.MAX_VALUE);
+  }
+
+  /** An ancestor transform can change after the last measurement without resizing the base, so no
+   *  observer reports it. An interaction re-reads the scale before converting visual pixels. */
+  private refreshAxisScale(): void {
+    this.baseAxisSize();
   }
 
   /** A constraint probe's size, converted to layout pixels by the base's last measured scale. */
@@ -1118,6 +1124,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   private onPointerDown(event: PointerEvent): void {
     if (this.disabled || this._stacked || this.drag || event.button !== 0 || this.availableSize <= 0) return;
+    this.refreshAxisScale();
     const primaryPixels = this.positionInPixels;
     if (!this.dragController.start(event, event.currentTarget as HTMLElement)) return;
     event.preventDefault();
@@ -1185,7 +1192,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const detail = Object.freeze({ position: this.position, positionInPixels });
     writePersistedState(this.storageFullKey, {
       version: 1, primary: this.primary ?? null, value: this.primary ? positionInPixels : detail.position,
-    } satisfies StoredSplitPosition);
+    } satisfies StoredSplitPosition, this);
     this.emit('lr-resize-change', detail);
     return detail;
   }
@@ -1199,6 +1206,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   private onKeyDown(event: KeyboardEvent): void {
     if (this.disabled || this._stacked || this.availableSize <= 0 || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
+    this.refreshAxisScale();
     const current = this.positionInPixels;
     let next: number | undefined;
     const { min, max } = this.constraintBounds();

@@ -44,6 +44,8 @@ import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/share
 /** One canonical tab descriptor derived from a direct `<lr-tab>` child. */
 interface TabDef {
   slotName: string;
+  /** The `slot` this tab's panel is projected into. An unpaired panel's name alone can change it. */
+  panelSlot: string;
   panel: string;
   /** Never empty: the visible label, else the slot name (an authored panel or a synthetic key). */
   label: string;
@@ -207,7 +209,9 @@ export interface LyraTabGroupEventMap {
  * request as selecting its tab. Vertical placements retain their normal navigation. Choosing an
  * item returns focus to More unless a selection listener already moved it elsewhere.
  *
- * **Overflow.** A horizontal tab row that does not fit stays natively scrollable and gains two
+ * **Overflow.** Whenever the active tab changes, by keyboard, click or a write to `active`, the
+ * strip scrolls just enough to show that tab in full; the page itself does not scroll.
+ * A horizontal tab row that does not fit stays natively scrollable and gains two
  * scroll controls flanking the tablist inside `[part="nav"]`, mirroring both upstreams. They are
  * rendered only for a horizontal `placement` (a vertical strip scrolls in the block direction,
  * which these controls do not address — the same restriction both upstreams apply) and are laid out
@@ -383,20 +387,58 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   @property() label?: string;
 
   /** Which edge the tab strip sits on. `start`/`end` are logical and mirror under RTL; both make
-   *  the tablist vertical, which swaps the navigation keys to Up/Down per the APG. */
+   *  the tablist vertical, which swaps the navigation keys to Up/Down per the APG. An unsupported
+   *  value, from markup or script, resolves to `'top'`.
+   *  @default 'top' */
   @property({ reflect: true, converter: PLACEMENT })
-  placement: LyraTabGroupPlacement = 'top';
+  get placement(): LyraTabGroupPlacement {
+    return this._placement;
+  }
+  set placement(next: LyraTabGroupPlacement) {
+    const normalized = PLACEMENT.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
+  private _placement: LyraTabGroupPlacement = 'top';
 
   /** Fills the body with the active panel in a fixed block allocation. The panel content
    * manages its own scrolling. Reflects as `fill-body`, matching `lr-card` and `lr-dialog`. */
   @property({ type: Boolean, attribute: 'fill-body', reflect: true }) fillBody = false;
 
   /** `auto` (the default) moves selection with focus. `manual` moves focus only and waits for
-   *  Enter or Space — the APG requirement for panels that are expensive to reveal. */
-  @property({ reflect: true, converter: ACTIVATION }) activation: LyraTabGroupActivation = 'auto';
+   *  Enter or Space — the APG requirement for panels that are expensive to reveal. An
+   *  unsupported value, from markup or script, resolves to `'auto'`.
+   *  @default 'auto' */
+  @property({ reflect: true, converter: ACTIVATION })
+  get activation(): LyraTabGroupActivation {
+    return this._activation;
+  }
+  set activation(next: LyraTabGroupActivation) {
+    const normalized = ACTIVATION.normalizeReflected(this, 'activation', next);
+    const old = this._activation;
+    if (old === normalized) return;
+    this._activation = normalized;
+    this.requestUpdate('activation', old);
+  }
+  private _activation: LyraTabGroupActivation = 'auto';
 
-  /** Horizontal strips scroll by default. In menu mode the trailing tabs that do not fit are available through More. */
-  @property({ reflect: true, converter: OVERFLOW }) overflow: LyraTabGroupOverflow = 'scroll';
+  /** Horizontal strips scroll by default. In menu mode the trailing tabs that do not fit are
+   *  available through More. An unsupported value, from markup or script, resolves to `'scroll'`.
+   *  @default 'scroll' */
+  @property({ reflect: true, converter: OVERFLOW })
+  get overflow(): LyraTabGroupOverflow {
+    return this._overflow;
+  }
+  set overflow(next: LyraTabGroupOverflow) {
+    const normalized = OVERFLOW.normalizeReflected(this, 'overflow', next);
+    const old = this._overflow;
+    if (old === normalized) return;
+    this._overflow = normalized;
+    this.requestUpdate('overflow', old);
+  }
+  private _overflow: LyraTabGroupOverflow = 'scroll';
 
   /** Render a navigation landmark with native links and actions, omitting the panel region. */
   @property({ attribute: 'no-panels', type: Boolean, reflect: true }) noPanels = false;
@@ -550,6 +592,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     () => this.measureTabScrollEdges(true),
     (measure) => this.queueOverflowMeasurement(measure),
   );
+
+  constructor() {
+    super();
+    // An accessor has no field initializer, so the documented defaults are reflected from here.
+    this.requestUpdate('placement', undefined);
+    this.requestUpdate('activation', undefined);
+    this.requestUpdate('overflow', undefined);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -729,7 +779,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       (wasPending && !this.projectionPending) ||
       next.some((tab, index) => {
         const previous = this.tabs[index]!;
-        return tab.element !== previous.element || tab.slotName !== previous.slotName || tab.panel !== previous.panel ||
+        return tab.element !== previous.element || tab.slotName !== previous.slotName || tab.panelSlot !== previous.panelSlot || tab.panel !== previous.panel ||
           tab.href !== previous.href || tab.label !== previous.label || tab.disabled !== previous.disabled || tab.inert !== previous.inert || tab.hidden !== previous.hidden ||
           tab.closable !== previous.closable;
       })
@@ -830,9 +880,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       // name; only an unpaneled descriptor is omitted for having no accessibility-exposed label.
       const label = visibleLabel || slotName;
       const panel = panelsByName.get(slotName);
-      if (panel) this.projectSlot(panel, this.panelSlotName(slotName), projectedSlots);
+      const panelSlot = this.panelSlotName(slotName);
+      if (panel) this.projectSlot(panel, panelSlot, projectedSlots);
       next.push({
         slotName,
+        panelSlot,
         panel: authoredPanel ?? '',
         label,
         hidden,
@@ -1105,11 +1157,6 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** Keeps `active` resolved to a real, navigable tab -- covers the initial default, a tab disappearing/becoming disabled or inert underneath the current selection, and a consumer assigning `.active` directly. Only a rendered selection displaced by its tab leaving reports `lr-tab-hide`/`lr-tab-show`, moving to the following tab (else the preceding one); the initial default and a direct `.active` write stay silent. Reading the focused element *before* the render that marks the outgoing button `inert` is what lets `updated()` rehome real focus rather than leaving it stranded on `<body>`. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // The converters only see attribute writes; a script write of an unsupported value settles on
-    // the declared default here, before anything renders from it or reflects it.
-    if (changed.has('placement')) this.placement = PLACEMENT.normalize(this.placement);
-    if (changed.has('activation')) this.activation = ACTIVATION.normalize(this.activation);
-    if (changed.has('overflow')) this.overflow = OVERFLOW.normalize(this.overflow);
     // Assignment must settle before the initial active value or source SSR hints are repaired.
     // A server render and its hydrating first update cannot see the tabs yet, so neither repairs.
     if (this.projectionPending || this.renderSlotPresence(false)) return;
@@ -1202,6 +1249,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (changed.has('tabs')) this.queueProjectionReconciliation();
     if (!this.projectionPending && (changed.has('active') || changed.has('tabs')))
       this.syncElementActiveState();
+    if (changed.has('active') && this.active) this.revealTab(this.active);
     // Observe visible and measurement-only buttons with the tablist's existing observer.
     // Their border boxes also catch padding changes when the label and tablist stay the same size.
     this.scrollOverflow.observeExtra(
@@ -1364,6 +1412,25 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       if (shadowFocusTarget(this) === button) return true;
     }
     return false;
+  }
+
+  /** Scrolls the tab strip, and only the strip, so the tab for `slotName` is fully in view. A tab
+   *  folded into the overflow menu, or a strip that does not scroll, is left alone. */
+  private revealTab(slotName: string): void {
+    if (this.isCollapsed(slotName)) return;
+    const list = this.renderRoot.querySelector<HTMLElement>('[part~="tablist"]');
+    const button = this.tabButton(slotName);
+    if (!list || !button) return;
+    const horizontal = list.scrollWidth > list.clientWidth;
+    const vertical = list.scrollHeight > list.clientHeight;
+    if (!horizontal && !vertical) return;
+    const outer = list.getBoundingClientRect();
+    const inner = button.getBoundingClientRect();
+    const delta = (start: number, end: number, from: number, to: number): number =>
+      from < start ? from - start : to > end ? Math.min(to - end, from - start) : 0;
+    // Bounding-box deltas are physical, and so is scrollLeft's direction under RTL in every engine.
+    if (horizontal) list.scrollLeft += delta(outer.left, outer.right, inner.left, inner.right);
+    if (vertical) list.scrollTop += delta(outer.top, outer.bottom, inner.top, inner.bottom);
   }
 
   private tabButton(slotName: string): HTMLElement | undefined {
@@ -1625,7 +1692,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (!this.activateTab(tab)) event.preventDefault();
     // Focus returns to More only from the menu itself: a selection listener may have moved it on.
     else if (inMenu) this.closeOverflow(!!this.menuPanel()?.contains(shadowFocusTarget(this)));
-    else this.dismissDrawer();
+    else {
+      this.dismissDrawer();
+      // A click on the already active, partly hidden tab changes nothing that would reveal it.
+      this.revealTab(tab.slotName);
+    }
   }
 
   private renderOverflowMenu(): TemplateResult {
@@ -1980,7 +2051,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       aria-label=${this.drawerMode || tab.hidden || this.isCollapsed(tab.slotName) ? tab.label : nothing}
       tabindex="0"
       ?hidden=${!selected}
-    ><slot name=${this.panelSlotName(tab.slotName)}></slot></div>`;
+    ><slot name=${tab.panelSlot}></slot></div>`;
   }
 
   private openDrawer = async (): Promise<void> => {
@@ -2022,7 +2093,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             ?hidden=${this.tabs.length > 0 && !stripTabs.length}
             ?data-menu-mode=${this.menuMode}
             role=${this.noPanels ? 'navigation' : 'tablist'}
-            aria-label=${(hostAriaLabel(this) === '' || this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label) ?? nothing}
+            aria-label=${hostAriaLabel(this) === '' || (hostAriaLabel(this) === null && this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label) ?? nothing}
             aria-orientation=${this.noPanels ? nothing : this.isVertical || this.drawerMode ? 'vertical' : 'horizontal'}
             ?data-horizontal=${!this.isVertical && !this.drawerMode}
             @focusin=${this.menuMode ? this.onMenuStripFocus : nothing}

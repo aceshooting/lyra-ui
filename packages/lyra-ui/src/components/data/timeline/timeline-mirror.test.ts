@@ -159,13 +159,18 @@ describe('lr-timeline wa-timeline mirror: custom properties', () => {
     expect(rect(marker(icon!)).width).to.be.closeTo(30, 0.5);
   });
 
-  it('keeps the marker size unchanged when no icon size is set', async () => {
-    const host = await fixture<HTMLElement>(html`<div></div>`);
-    host.innerHTML = `<lr-timeline style="--lr-timeline-marker-size:14px"><lr-timeline-item><span slot="marker-icon">*</span>Icon</lr-timeline-item></lr-timeline>`;
+  it('defaults to the Web Awesome sizes: a 1em marker, a 2em icon marker and a 0.35em connector gap', async () => {
+    const host = await fixture<HTMLElement>(html`<div style="font-size: 20px"></div>`);
+    host.innerHTML = `<lr-timeline><lr-timeline-item>Plain</lr-timeline-item>
+      <lr-timeline-item><span slot="marker-icon">*</span>Icon</lr-timeline-item><lr-timeline-item>Last</lr-timeline-item></lr-timeline>`;
     const el = host.firstElementChild as LyraTimeline;
-    await (el.firstElementChild as LyraTimelineItem).updateComplete;
+    for (const item of el.children) await (item as LyraTimelineItem).updateComplete;
     await twoFrames();
-    expect(rect(marker(items(el)[0]!)).width).to.be.closeTo(14, 0.5);
+    const [plain, icon] = items(el);
+    const em = parseFloat(getComputedStyle(marker(plain!)).fontSize);
+    expect(rect(marker(plain!)).width).to.be.closeTo(em, 0.5);
+    expect(rect(marker(icon!)).width).to.be.closeTo(2 * parseFloat(getComputedStyle(marker(icon!)).fontSize), 0.5);
+    expect(rect(parts(plain!, '[part~="rail"]')).top - rect(marker(plain!)).bottom).to.be.closeTo(0.35 * em, 0.5);
   });
 
   it('paints the connector from the connector aliases, which win over the rail properties', async () => {

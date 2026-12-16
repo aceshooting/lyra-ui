@@ -1480,6 +1480,27 @@ describe('data-grid header pointer origins and internal events', () => {
     expect(secondary.defaultPrevented).to.equal(false);
   });
 
+  it('neither starts nor previews a resize from a pointer position that cannot be measured', async () => {
+    const at = (type: string, clientX: number): PointerEvent =>
+      Object.defineProperty(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 903 }), 'clientX', { value: clientX });
+    for (const lost of [Number.NaN, Infinity]) {
+      for (const [downX, moveX] of [[lost, 150], [100, lost]] as const) {
+        const element = await dataGrid(html`<lr-data-grid label="People" resizable .columns=${columns} .data=${rows}></lr-data-grid>`);
+        const handle = header(element, 'name').querySelector<HTMLElement>('[part="resize-handle"]')!;
+        const seen: string[] = [];
+        for (const type of ['lr-column-resize-request', 'lr-column-resize'])
+          element.addEventListener(type, () => seen.push(type));
+        handle.dispatchEvent(at('pointerdown', downX));
+        await element.updateComplete;
+        expect(handle.hasAttribute('data-resizing')).to.equal(Number.isFinite(downX));
+        window.dispatchEvent(at('pointermove', moveX));
+        window.dispatchEvent(at('pointerup', moveX));
+        await element.updateComplete;
+        expect(seen).to.deep.equal([]);
+      }
+    }
+  });
+
   it('does not sort from clicks inside the open filter panel and refuses drags that start in it', async () => {
     const element = await dataGrid(html`
       <lr-data-grid label="People" reorderable .columns=${sortableColumns} .data=${rows}></lr-data-grid>
@@ -1537,6 +1558,40 @@ describe('data-grid header pointer origins and internal events', () => {
     } finally {
       element.removeEventListener('input', count);
     }
+  });
+
+  it('keeps the input events of its selection, visibility and page-size controls inside the grid', async () => {
+    const element = await dataGrid(html`
+      <lr-data-grid label="People" row-key="id" selectable="multiple" paginate group-by="team" with-column-menu
+        .columns=${columns} .data=${rows}></lr-data-grid>
+    `);
+    element.expandAllRows();
+    await element.updateComplete;
+    header(element, 'score').querySelector<HTMLButtonElement>('[part="column-menu-button"]')!.click();
+    await element.updateComplete;
+    const leaked: string[] = [];
+    let current = '';
+    element.addEventListener('input', () => leaked.push(current));
+    const controls: Record<string, string> = {
+      'select all': '[part="select-all-checkbox"]',
+      row: '[role="row"]:has([part="cell"]) input[aria-labelledby*=" row-"]',
+      group: 'input[aria-labelledby*=" group-"]',
+      'page size': '[part="page-size"]',
+      visibility: '[data-column-visibility] input',
+    };
+    for (const [name, selector] of Object.entries(controls)) {
+      const control = element.shadowRoot!.querySelector<HTMLInputElement>(selector);
+      expect(control !== null, `${name} rendered`).to.equal(true);
+      current = name;
+      control!.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    }
+    expect(leaked).to.deep.equal([]);
+
+    current = 'native click';
+    element.shadowRoot!.querySelector<HTMLInputElement>('[part="select-all-checkbox"]')!.click();
+    await element.updateComplete;
+    expect(leaked).to.deep.equal([]);
+    expect(element.selectedRowKeys.length).to.equal(3);
   });
 
   it('keeps the open filter panel mounted when a wide grid scrolls its column away', async () => {

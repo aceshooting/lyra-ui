@@ -1,5 +1,7 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { twoFrames } from '../../../../test/frames.js';
+import { trackRenderedStateWatches } from '../../../../test/rendered-state-watches.js';
 import '../../lr-page.js';
 import '../../lr-icon-button.js';
 import type { LyraPage } from '../../lr-page.js';
@@ -161,6 +163,50 @@ describe('lr-page skip link motion', () => {
       expect(calls).to.deep.equal([{ block: 'start', behavior: 'instant' }]);
     } finally {
       main.scrollIntoView = original;
+    }
+  });
+});
+
+describe('lr-page adoption while the mobile drawer is open', () => {
+  for (const move of ['detached first', 'in one step']) it(`leaves nothing watching the old document and still closes in the new one, ${move}`, async () => {
+    const frames = [...(await fixture<HTMLElement>(html`<div>
+      <iframe style="inline-size:400px;block-size:300px" srcdoc="<!doctype html><body></body>"></iframe>
+      <iframe style="inline-size:400px;block-size:300px" srcdoc="<!doctype html><body></body>"></iframe>
+    </div>`)).querySelectorAll('iframe')];
+    await waitUntil(() => frames.every((frame) =>
+      frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc'));
+    const [source, target] = frames.map((frame) => frame.contentDocument!) as [Document, Document];
+    const left = trackRenderedStateWatches(source.defaultView!);
+    const entered = trackRenderedStateWatches(target.defaultView!);
+    const page = document.createElement('lr-page');
+    page.mobileBreakpoint = '99999px';
+    page.innerHTML = '<a slot="navigation" href="#a">A</a>Main';
+    try {
+      source.body.append(page);
+      await waitUntil(() => page.view === 'mobile');
+      page.navOpen = true;
+      await page.updateComplete;
+      await waitUntil(() => left.active() > 0, 'the open drawer watches whether it is rendered');
+      if (move === 'detached first') {
+        page.remove();
+        target.adoptNode(page);
+        await twoFrames();
+        expect([left.active(), entered.active()], 'a detached drawer watches nothing').to.deep.equal([0, 0]);
+      }
+      target.body.append(page);
+      await page.updateComplete;
+      expect(page.navOpen).to.equal(true);
+      await waitUntil(() => entered.active() > 0, 'the reconnected drawer watches again');
+      expect(left.active()).to.equal(0);
+      // The drawer answers once its panel has a layout box in the new document.
+      await waitUntil(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return !page.navOpen;
+      }, 'Escape closes the drawer in its new document');
+    } finally {
+      page.remove();
+      left.restore();
+      entered.restore();
     }
   });
 });

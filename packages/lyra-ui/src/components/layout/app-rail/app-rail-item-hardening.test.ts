@@ -1,19 +1,8 @@
-import { fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-app-rail-item.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 /** The computed value of a system colour keyword for one property. */
 function systemColor(keyword: string, property: 'color' | 'backgroundColor' = 'color'): string {
@@ -82,17 +71,34 @@ describe('lr-app-rail-item interaction fills', () => {
     }
   });
 
-  it('keeps the disclosure hover fill of a disabled highlight="row" item', async () => {
+  it('gives the disabled disclosure of a disabled highlight="row" item no hover fill', async () => {
     const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item
       disabled highlight="row"
       style="--lr-app-rail-item-hover-bg: rgb(0, 128, 0); --lr-transition-interactive: none"
     >A<lr-app-rail-item slot="children">B</lr-app-rail-item></lr-app-rail-item>`);
-    const toggle = part(item, 'toggle');
+    const toggle = part(item, 'toggle') as HTMLButtonElement;
+    expect(toggle.disabled).to.equal(true);
+    expect(getComputedStyle(toggle).cursor).to.equal('not-allowed');
+    const sheet = [...item.shadowRoot!.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join('\n');
+    expect(sheet).to.not.match(/\[part="toggle"\]:hover\s*\{/);
+  });
+});
+
+describe('lr-app-rail-item highlight="row" forced-colors pairing', () => {
+  it('outlines only the row and paints meta text in HighlightText', async () => {
+    const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item highlight="row" current href="#a"
+      style="--lr-transition-interactive: none">A<span slot="meta">12</span></lr-app-rail-item>`);
+    await waitUntil(() => !part(item, 'meta').hidden, 'the meta part shows');
+    if (!(await enterForcedColors())) return;
     try {
-      await hoverUntilMatched(toggle, 'the disclosure never matched :hover');
-      await waitUntil(() => getComputedStyle(toggle).backgroundColor === 'rgb(0, 128, 0)', 'the disclosure keeps its hover fill');
+      await waitUntil(
+        () => getComputedStyle(part(item, 'meta')).color === systemColor('HighlightText'),
+        'meta text pairs with the Highlight row'
+      );
+      expect(getComputedStyle(part(item, 'row')).outlineStyle).to.equal('solid');
+      expect(getComputedStyle(part(item, 'base')).outlineStyle, 'no second outline inside the row').to.equal('none');
     } finally {
-      await resetMouse();
+      await setForcedColors('none');
     }
   });
 });

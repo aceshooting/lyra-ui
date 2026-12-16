@@ -177,8 +177,9 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   @property({ attribute: false }) categoryColors: readonly (readonly [category: string, color: string])[] = [];
   /** Visually hides the `limit` summary of a distribution or truncated input; it stays assistive-only. */
   @property({ type: Boolean, attribute: 'without-limit-summary', reflect: true }) withoutLimitSummary = false;
-  /** Dataset label used for the legend, tooltip, table, and summary. */
-  @property({ attribute: 'series-label' }) seriesLabel = '';
+  /** Dataset label used for the legend, tooltip, table, and summary. Omitted uses the localized
+   *  frequency name; an explicit empty string leaves the series unnamed. */
+  @property({ attribute: 'series-label' }) seriesLabel: string | undefined;
 
   /** Accessible chart label. A host `aria-label` still has highest precedence. */
   @property() label: string | null = null;
@@ -321,7 +322,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   private effectiveSeriesLabel(): string {
-    return this.seriesLabel || this.localize('histogramFrequency');
+    return this.seriesLabel ?? this.localize('histogramFrequency');
   }
 
   private distributionProjection(): HistogramDistributionProjection | undefined {
@@ -421,7 +422,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
       syncGroup: this.syncGroup, withoutTooltip: this.withoutTooltip,
       annotations: this.annotations, axes: this.axes, grid: this.grid, formats: this.builtinValueFormatters,
       labels: this.labels, series: this.builtinCache.series, hostAriaLabel: hostAriaLabel(this), label: this.label,
-      locale: this.effectiveLocale, strings: this.strings, height: this.height,
+      locale: this.renderMessageLocale, strings: this.strings, height: this.height,
       description: this.description, formatter: this.formatter, roundedBars: this.roundedBars,
       withoutZeroBaseline: this.withoutZeroBaseline, scaleType: this.scaleType,
       maxRecords: this.maxRecords, stacked: this._distribution == null && Array.isArray(this.samples), withLegend: !this.withoutLegend,

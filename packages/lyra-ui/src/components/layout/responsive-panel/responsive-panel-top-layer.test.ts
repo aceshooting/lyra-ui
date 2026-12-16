@@ -1,10 +1,13 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { activateOverlay, deepActiveElement } from '../../../internal/overlay-manager.js';
 import '../../lr-responsive-panel.js';
 import '../../lr-page.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 for (const direction of ['ltr', 'rtl'] as const) {
   it(`keeps an aside overlay above the page sticky header in ${direction}`, async () => {

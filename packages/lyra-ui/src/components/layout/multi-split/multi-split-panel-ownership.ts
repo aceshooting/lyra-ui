@@ -25,6 +25,26 @@ export interface PanelOwnershipSnapshot {
   readonly appliedAttributes: Map<OwnedPanelAttribute, string | null>;
 }
 
+/** The split projecting onto each panel, with the callback that restores the panel for it. */
+const panelOwners = new WeakMap<HTMLElement, { readonly owner: object; readonly release: () => void }>();
+
+/**
+ * Makes `owner` the only split projecting onto `panel`, first running the previous owner's
+ * `release`. A split that connects reads its children at once and can render before the split a
+ * panel came from hears about the move; without the handoff it would record that split's live
+ * projection as the author's own values. Call it before `snapshotPanelOwnership()`.
+ */
+export function claimPanel(panel: HTMLElement, owner: object, release: () => void): void {
+  const current = panelOwners.get(panel);
+  if (current && current.owner !== owner) current.release();
+  panelOwners.set(panel, { owner, release });
+}
+
+/** Ends `owner`'s claim on `panel`; a claim another split has since taken stays. */
+export function releasePanelClaim(panel: HTMLElement, owner: object): void {
+  if (panelOwners.get(panel)?.owner === owner) panelOwners.delete(panel);
+}
+
 export function snapshotPanelOwnership(panel: HTMLElement): PanelOwnershipSnapshot {
   const styles = new Map<OwnedPanelStyleProperty, InlineStyleValue>();
   for (const property of OWNED_PANEL_STYLE_PROPERTIES) {

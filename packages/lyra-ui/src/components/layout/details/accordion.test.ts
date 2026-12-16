@@ -1075,6 +1075,10 @@ it('recognizes foreign-realm accordion items in focus and keyboard event paths',
     let focused = false;
     Object.defineProperty(second, 'focus', { configurable: true, value: () => { focused = true; } });
 
+    // The group only moves focus between its own items; these stay in the frame's realm.
+    foreignDocument.body.append(accordion);
+    accordion.append(first, second);
+
     const access = accordion as unknown as {
       panels: Set<LyraAccordionItem>;
       handleFocusIn(event: FocusEvent): void;
@@ -1523,28 +1527,13 @@ describe('<lr-accordion-item>', () => {
     const icon = item.shadowRoot!.querySelector<HTMLElement>('[part~="icon"]')!;
     expect(getComputedStyle(panel).transitionDuration).to.not.equal('0s');
 
-    const reducedRule = item.shadowRoot!.adoptedStyleSheets
-      .flatMap((sheet) => [...sheet.cssRules])
-      .find(
-        (rule): rule is CSSMediaRule =>
-          rule instanceof CSSMediaRule &&
-          rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-          [...rule.cssRules].some(
-            (nested) =>
-              nested instanceof CSSStyleRule &&
-              nested.selectorText.includes('panel') &&
-              nested.selectorText.includes('icon'),
-          ),
-      );
-    expect(reducedRule?.conditionText).to.equal('(prefers-reduced-motion: reduce)');
-    const originalCondition = reducedRule!.media.mediaText;
     try {
-      reducedRule!.media.mediaText = 'all';
+      await setReducedMotion('reduce');
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(getComputedStyle(panel).transitionDuration).to.equal('0s');
       expect(getComputedStyle(icon).transitionDuration).to.equal('0s');
     } finally {
-      reducedRule!.media.mediaText = originalCondition;
+      await setReducedMotion('no-preference');
     }
   });
 
@@ -1943,6 +1932,7 @@ describe('accordion item lifecycle, motion and description hardening', () => {
     await item.updateComplete;
     const outcome = await Promise.race([
       item.expand().then(() => 'settled'),
+      // wait-reason: a hung expand() is the failure; bound the race well past the quick motion duration
       new Promise<string>((resolve) => setTimeout(() => resolve('hung'), 1500)),
     ]);
     expect(outcome).to.equal('settled');

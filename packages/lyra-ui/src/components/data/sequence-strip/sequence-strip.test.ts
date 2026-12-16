@@ -1305,7 +1305,7 @@ it('keeps a SELECTED cell distinguishable once focused, instead of showing only 
   );
 
   const selectionRing = getComputedStyle(selected).outlineColor;
-  plain.focus();
+  await focusByKeyboard(plain);
   // Read the reference ring while `plain` still holds focus: an unfocused cell declares no outline
   // at all, so its computed outline-width falls back to the CSS initial `medium` (3px).
   const focusRing = getComputedStyle(plain).outlineColor;
@@ -1316,7 +1316,7 @@ it('keeps a SELECTED cell distinguishable once focused, instead of showing only 
     'sanity: the focus ring and the selection ring must be different colours for this test to discriminate',
   ).to.not.equal(selectionRing);
 
-  selected.focus();
+  await focusByKeyboard(selected);
   expect(
     getComputedStyle(selected).outlineColor,
     'a focused selected cell must show the focus ring, not just its selection ring',
@@ -1382,7 +1382,7 @@ describe('selection-ring cssprop indirection', () => {
     el.selectedIndex = 1;
     await el.updateComplete;
     const selected = el.shadowRoot!.querySelector<HTMLElement>('[part="cell"][data-index="1"]')!;
-    selected.focus();
+    await focusByKeyboard(selected);
     expect(getComputedStyle(selected).outlineColor).to.equal('rgb(40, 50, 60)');
   });
 
@@ -1401,7 +1401,7 @@ describe('selection-ring cssprop indirection', () => {
     const expectedFocus = getComputedStyle(probe).outlineColor;
     probe.remove();
     expect(getComputedStyle(selected).outlineColor).to.equal(expectedRest);
-    selected.focus();
+    await focusByKeyboard(selected);
     expect(getComputedStyle(selected).outlineColor).to.equal(expectedFocus);
   });
 });

@@ -5,6 +5,8 @@ import { adoptStyles } from '../../../internal/adopted-styles.js';
 // Only this chunk uses these two; importing them here keeps them out of the read-only grid.
 import { formatUngroupedNumber, parseLocaleNumber } from '../../../internal/number-input-locale.js';
 import { statePart } from '../../../internal/state-part.js';
+import { nextId } from '../../../internal/a11y.js';
+import { armClickSuppression, consumeSuppressedClick, releasePointer, trySetPointerCapture } from '../../../internal/pointer-capture.js';
 import {
   isDateValue,
   parseHtmlTable,
@@ -150,7 +152,8 @@ interface DragSession {
   moved: boolean;
   clientX: number;
   clientY: number;
-  frame?: number;
+  /** The pending scroll frame and the window that scheduled it. */
+  frame?: { readonly view: Window; readonly id: number };
 }
 
 /** Clipboard commands, also heard on the document for a focused non-editable cell. */
@@ -250,6 +253,8 @@ export class DataGridEditingController<Row> {
 
   private optionsCache = new WeakMap<object, {
     options: readonly DataGridEditorOption[];
+    /** The option whose value is empty text; without one the editor offers "No value" (`null`). */
+    empty: DataGridEditorOption | undefined;
     byText: ReadonlyMap<string, DataGridEditorOption>;
   }>();
 
@@ -280,7 +285,8 @@ export class DataGridEditingController<Row> {
       if (!byText.has(text)) byText.set(text, option);
     }
     for (const option of options) if (!byText.has(option.label)) byText.set(option.label, option);
-    const choices = { options: Object.freeze(options), byText };
+    const empty = options.find((option) => this.kit.safeText(option.value) === '');
+    const choices = { options: Object.freeze(options), empty, byText };
     this.optionsCache.set(column, choices);
     return choices;
   }
@@ -356,8 +362,9 @@ export class DataGridEditingController<Row> {
         return INVALID_CELL_VALUE;
       }
       case 'select': {
-        const { byText } = this.editorChoices(column);
-        if (trimmed === '') return byText.has('') ? byText.get('')!.value : null;
+        const { empty, byText } = this.editorChoices(column);
+        // An option that merely has no label is not the empty choice.
+        if (trimmed === '') return empty ? empty.value : null;
         const match = byText.get(trimmed);
         if (match) return match.value;
         if (localeDecimal === ',') {
@@ -568,8 +575,8 @@ export class DataGridEditingController<Row> {
   } | null = null;
   /** Whether the editor held focus at the last update, so its removal can hand focus back. */
   private editorHadFocus = false;
-  /** A started editor is waiting for its first focus. */
-  private editorFocusPending = false;
+  /** The started edit whose editor is still waiting for its first focus. */
+  private editorFocusPending?: object;
 
   private setEditing(next: DataGridEditingController<Row>['editing']): void {
     // Ending an edit while the editor holds focus hands focus back to the cell after the update.
@@ -609,9 +616,9 @@ export class DataGridEditingController<Row> {
     const seeded = seed !== undefined;
     // Until the new editor takes focus, a blur (a previous editor moved or removed by this render)
     // is not the user leaving it.
-    this.editorFocusPending = true;
+    this.editorFocusPending = session;
     void this.host.updateComplete.then(() => {
-      this.editorFocusPending = false;
+      if (this.editorFocusPending === session) this.editorFocusPending = undefined;
       if (!this.host.isConnected || this.editing !== session) return;
       const editor = this.editorElement();
       if (!editor) return;
@@ -723,8 +730,7 @@ export class DataGridEditingController<Row> {
     const type = this.editorType(column);
     let editor: TemplateResult;
     if (type === 'select') {
-      const { options } = this.editorChoices(column);
-      const hasEmptyChoice = options.some((option) => safeText(option.value) === '');
+      const { options, empty } = this.editorChoices(column);
       const selectedIndex = options.findIndex((option) => safeText(option.value) === editing.draft);
       const hasUnlisted = editing.draft !== '' && selectedIndex < 0;
       editor = html`<select
@@ -741,7 +747,7 @@ export class DataGridEditingController<Row> {
           ${hasUnlisted
             ? html`<option value=${editing.draft} disabled .selected=${liveBooleanProperty(true)}>${editing.draft}</option>`
             : nothing}
-          ${hasEmptyChoice
+          ${empty
             ? nothing
             : html`<option value="" .selected=${liveBooleanProperty(editing.draft === '')}>${this.access.emptyChoiceLabel()}</option>`}
           ${options.map((option, index) => html`<option
@@ -817,12 +823,14 @@ export class DataGridEditingController<Row> {
     }
     if (!this.editorHadFocus) return;
     this.editorHadFocus = false;
-    // A blur the user caused clears the flag first, so focus they moved elsewhere is never taken back.
-    if (this.kit.shadowFocusTarget(this.host)) return;
     const editing = this.editing;
+    // Focus that a listener or the caller already moved elsewhere, in or out of the grid, stays there.
+    const focusDropped = (): boolean =>
+      !this.kit.shadowFocusTarget(this.host) && this.kit.mayRestoreHostFocus(this.host);
+    if (!focusDropped()) return;
     // Deferred past this update so the repair schedules no update from inside one.
     queueMicrotask(() => {
-      if (!this.host.isConnected || this.kit.shadowFocusTarget(this.host)) return;
+      if (!this.host.isConnected || this.editing !== editing || !focusDropped()) return;
       if (editing) this.access.bodyElement()?.focus({ preventScroll: true });
       else this.access.focusCell(this.access.focusedRow(), this.access.focusedColumn());
     });
@@ -847,6 +855,7 @@ export class DataGridEditingController<Row> {
     this.invalidateCutModel();
     this.listenToDocument(undefined);
     this.editing = null;
+    this.editorFocusPending = undefined;
     this.editorHadFocus = false;
     this.endDrag(false);
     this.clearClickSuppression();
@@ -957,13 +966,6 @@ export class DataGridEditingController<Row> {
     return { row, column, address: Object.freeze({ rowKey: item.key, columnId: id }) };
   }
 
-  private addressResolves(address: DataGridCellAddress): boolean {
-    return (
-      this.access.displayRowPosition(address.rowKey) >= 0 &&
-      this.columnPosition(address.columnId) >= 0
-    );
-  }
-
   /** Next display position holding a data row in `step` direction, skipping group rows. */
   private nextDataRowPosition(from: number, step: -1 | 1): number {
     const items = this.access.displayItems();
@@ -974,11 +976,8 @@ export class DataGridEditingController<Row> {
   }
 
   private extendCellRange(rowPosition: number, columnPosition: number): void {
-    const existingAnchor = this.host.cellRange?.anchor;
-    const anchor =
-      existingAnchor && this.addressResolves(existingAnchor)
-        ? existingAnchor
-        : this.activeCellAddress();
+    // A range with either end hidden or filtered out selects nothing, so it has no anchor to keep.
+    const anchor = this.hasRange() ? this.host.cellRange!.anchor : this.activeCellAddress();
     const target = this.addressAt(rowPosition, columnPosition);
     if (!anchor || !target) return;
     this.access.focusCell(target.row, target.column);
@@ -1101,28 +1100,18 @@ export class DataGridEditingController<Row> {
   // ---- Pointer ---------------------------------------------------------------------------------
 
   private drag?: DragSession;
-  /** Set when a drag that selected cells ends, so its trailing click is not a cell click. */
-  private suppressClick = false;
-  private suppressedClick?: Event;
-  private suppressClickTimer?: { readonly view: Window; readonly id: number };
+  private readonly dragClickKey = nextId('data-grid-drag');
+  private disarmDragClick?: () => void;
 
   private clearClickSuppression(): void {
-    this.suppressClick = false;
-    this.suppressedClick = undefined;
-    if (this.suppressClickTimer) {
-      this.suppressClickTimer.view.clearTimeout(this.suppressClickTimer.id);
-      this.suppressClickTimer = undefined;
-    }
+    this.disarmDragClick?.();
+    this.disarmDragClick = undefined;
   }
 
   /** Whether `event` is the click that ended a selecting drag; the grid asks before emitting
-   *  `lr-cell-click`. The answer is remembered for this event and the flag is consumed. */
+   *  `lr-cell-click`. Such a click is stopped, so no later listener sees it either. */
   consumeDragClick(event: Event): boolean {
-    if (event === this.suppressedClick) return true;
-    if (!this.suppressClick) return false;
-    this.suppressClick = false;
-    this.suppressedClick = event;
-    return true;
+    return consumeSuppressedClick(event, this.dragClickKey);
   }
 
   private cellFromPath(event: Event): { cell: HTMLElement; nested: boolean } | undefined {
@@ -1172,8 +1161,8 @@ export class DataGridEditingController<Row> {
       default:
         break;
     }
-    // The grid already asked about this click (consumeDragClick) before its own cell-click handling.
-    if (event.type === 'click' && (event === this.suppressedClick || this.consumeDragClick(event))) return;
+    // A drag-ending click outside a data cell never reached the grid's own cell-click handling.
+    if (event.type === 'click' && this.consumeDragClick(event)) return;
     const found = this.cellFromPath(event);
     if (!found || found.nested) return;
     const { row, column, item } = this.positionOf(found.cell);
@@ -1261,11 +1250,8 @@ export class DataGridEditingController<Row> {
       if (this.kit.keysEqual(target.address.rowKey, drag.anchor.rowKey) && target.address.columnId === drag.anchor.columnId) return;
       drag.moved = true;
       // Capture from here on so the drag keeps receiving moves past the body edge.
-      try {
-        body.setPointerCapture(drag.pointerId);
-      } catch {
-        // A pointer the platform no longer tracks cannot be captured; moves over the body still count.
-      }
+      // A pointer the platform no longer tracks cannot be captured; moves over the body still count.
+      trySetPointerCapture(body, drag.pointerId);
       body.toggleAttribute('data-cell-dragging', true);
       drag.ownerDocument.getSelection()?.removeAllRanges();
     }
@@ -1277,7 +1263,7 @@ export class DataGridEditingController<Row> {
     const drag = this.drag;
     const view = drag?.ownerDocument.defaultView;
     if (!drag?.moved || drag.frame !== undefined || !view) return;
-    drag.frame = view.requestAnimationFrame(() => {
+    drag.frame = { view, id: view.requestAnimationFrame(() => {
       drag.frame = undefined;
       if (this.drag !== drag) return;
       const body = this.access.bodyElement();
@@ -1301,7 +1287,7 @@ export class DataGridEditingController<Row> {
         this.followPointer();
         this.scheduleAutoScroll();
       });
-    });
+    }) };
   }
 
   private onDocumentPointerUp = (event: PointerEvent): void => {
@@ -1319,29 +1305,14 @@ export class DataGridEditingController<Row> {
     this.drag = undefined;
     drag.ownerDocument.removeEventListener('pointerup', this.onDocumentPointerUp, true);
     drag.ownerDocument.removeEventListener('pointercancel', this.onDocumentPointerCancel, true);
-    if (drag.frame !== undefined) drag.ownerDocument.defaultView?.cancelAnimationFrame(drag.frame);
+    drag.frame?.view.cancelAnimationFrame(drag.frame.id);
     const body = this.access.bodyElement();
     body?.toggleAttribute('data-cell-dragging', false);
-    try {
-      if (body?.hasPointerCapture(drag.pointerId)) body.releasePointerCapture(drag.pointerId);
-    } catch {
-      // Capture already ended with the pointer.
-    }
+    if (body) releasePointer(body, drag.pointerId);
     this.clearClickSuppression();
-    this.suppressClick = completed && drag.moved;
-    // A drag whose release produces no click (the engine targets it elsewhere, or none at all) must
-    // not leave the flag to swallow the next real click.
-    if (this.suppressClick) {
-      const view = drag.ownerDocument.defaultView;
-      if (view) {
-        const id = view.setTimeout(() => {
-          this.suppressClickTimer = undefined;
-          this.suppressClick = false;
-          this.suppressedClick = undefined;
-        }, 0);
-        this.suppressClickTimer = { view, id };
-      }
-    }
+    // It disarms itself after one task, so a release that produces no click cannot swallow the next real one.
+    const view = drag.ownerDocument.defaultView;
+    if (completed && drag.moved && view) this.disarmDragClick = armClickSuppression(view, this.dragClickKey);
     const range = this.host.cellRange;
     if (completed && drag.moved && range) {
       const row = this.access.displayRowPosition(range.focus.rowKey);

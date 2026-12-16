@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './timeline-item.styles.js';
 import type { LyraMessageKey } from '../../../internal/localization-types.js';
@@ -152,16 +153,16 @@ const VARIANT_NAME_KEYS: Partial<Record<LyraVariant, LyraMessageKey>> = {
  * @csspart cluster-count - The painted count pill inside a representative cluster button.
  * @cssprop [--lr-timeline-opposite-size=30%] - Share of the item's inline size taken by the
  *   `opposite` column beside the rail. Inherits from theme ancestors.
- * @cssprop [--lr-timeline-marker-size=var(--lr-size-1-25rem)] - Diameter of the marker circle
+ * @cssprop [--lr-timeline-marker-size=1em] - Diameter of the marker circle
  *   (both inline-size and block-size, so the default dot stays circular). Inherits from theme
  *   ancestors.
- * @cssprop [--lr-timeline-icon-marker-size=var(--lr-timeline-marker-size)] - Diameter of the marker
+ * @cssprop [--lr-timeline-icon-marker-size=2em] - Diameter of the marker
  *   when the item has `icon`/`marker-icon` content (or `with-icon`).
  * @cssprop [--lr-timeline-connector-color=var(--lr-timeline-rail-color)] - Alias of
  *   `--lr-timeline-rail-color`; wins when both are set.
  * @cssprop [--lr-timeline-connector-width=var(--lr-timeline-rail-width)] - Alias of
  *   `--lr-timeline-rail-width`; wins when both are set.
- * @cssprop [--lr-timeline-connector-gap=0px] - Gap between the marker and the connector line.
+ * @cssprop [--lr-timeline-connector-gap=0.35em] - Gap between the marker and the connector line.
  * @cssprop --lr-timeline-ordered-marker-size - Minimum width and height for ordered markers. Falls back to
  *   `--lr-timeline-marker-size`, then `var(--lr-size-1-5rem)`.
  * @cssprop [--lr-timeline-marker-number-color=var(--lr-color-text)] - Step-number colour inside an
@@ -343,7 +344,7 @@ export class LyraTimelineItem extends LyraElement {
     if (value === null || value === undefined) return undefined;
     const date = resolveDateSource(value);
     // A caller's own valid Date is handed on as is, so the relative-time child keeps one instance.
-    return date && value instanceof Date ? value : date;
+    return date && isDateObject(value) ? value : date;
   }
 
 

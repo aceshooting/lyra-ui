@@ -77,7 +77,7 @@ import { styles } from './data-grid.styles.js';
 import type { DataGridCellAddress, DataGridCellRange } from './data-grid-types.js';
 import type { DataGridAppearance, DataGridCellContextMenuDetail, DataGridColumn, DataGridCopyOptions, DataGridCsvOptions, DataGridExportOptions, DataGridFacets, DataGridFilter, DataGridKey, DataGridPageDetail, DataGridPinSide, DataGridRequest, DataGridResponse, DataGridScrollOptions, DataGridSelectable, DataGridSize, DataGridSortingState, DataGridState, LyraDataGridEventMap, SortingState } from './data-grid-types.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
-import { captureFocusContinuity, safeDeepActiveElement, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, safeDeepActiveElement, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 export * from './data-grid-types.js';
 import { selectableConverter, boundedEntries, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, MAX_DATA_GRID_KEY_ENTRIES, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, snapshotCellRange, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
@@ -98,7 +98,7 @@ const DATA_GRID_CHILDREN = {
 /** Helpers this module already loads, handed to the lazy editing chunk instead of imported by it. */
 const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
   html, nothing, live, liveBooleanProperty, css, activeTint, focusRingOffsetInsetOffset, formControlTouchFontFloor, requestThenCommit,
-  captureFocusContinuity, shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
+  captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
   formatCsvNumber, localeDecimalMark, keysEqual, safeText, typedKey, nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR, unsafeLeading: UNSAFE_LEADING,
 });
 
@@ -2480,13 +2480,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (!this.orderedColumns.some(({ id }) => id === columnId)) return;
     const next = new Map(this.columnVisibility);
     next.set(columnId, visible);
+    // The update follows the focused column by id and clamps it; clamping here would hide the move.
     this.columnVisibility = next;
-    this.focusedColumn = finiteInteger(
-      this.focusedColumn,
-      0,
-      0,
-      Math.max(0, this.visibleColumns.length - 1)
-    );
   }
 
   private validColumnMap<Value, Input>(
@@ -4609,7 +4604,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   private onResizeStart(event: PointerEvent, id: string): void {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !Number.isFinite(event.clientX)) return;
     const entry = this.columnIndex.get(id);
     if (!entry || !this.columnCanResize(id)) return;
     this.resizePointer.stop();
@@ -5147,14 +5142,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
     if (this.editingController || this.editingAttempted || !this.isConnected) return;
     this.editingAttempted = true;
-    const load = this.loadEditing().then(
+    const load: Promise<void> = this.loadEditing().then(
       ({ DataGridEditingController }) => {
         this.editingController ??= this.createEditing(DataGridEditingController);
         if (this.isConnected && this.editingEnabled) super.requestUpdate();
       },
       () => {
-        // Report without the raw import error; the grid stays read-only.
-        if (this.isConnected && this.editingEnabled) this.emit('lr-error', null);
+        // Report without the raw import error; the grid stays read-only. A load replaced by a later
+        // enable says nothing about the current one, and an earlier load may have installed editing.
+        if (this.editingLoad === load && !this.editingController && this.isConnected && this.editingEnabled) this.emit('lr-error', null);
       },
     ).finally(() => {
       if (this.editingLoad === load) this.editingLoad = undefined;
@@ -5249,7 +5245,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
   /** Closes the inline editor, committing its draft unless `cancel` is set. Returns `false` when
    *  the draft was invalid and the editor stays open. Focus that was in the editor returns to its
-   *  cell. */
+   *  cell unless a listener or the caller already moved it elsewhere. */
   stopEditing(options: { readonly cancel?: boolean | undefined } = {}): boolean {
     return this.editingController?.stopEditing(options.cancel === true) ?? true;
   }
@@ -5384,6 +5380,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                 .checked=${liveBooleanProperty(items.length > 0 && selected === items.length)}
                 .indeterminate=${live(selected > 0 && selected < items.length)}
                 ?disabled=${items.length === 0}
+                @input=${stopChildEvent}
                 @change=${(event: Event) => {
                   const control = checkableControl(event.currentTarget);
                   if (control) this.selectCurrentPage(control.checked);
@@ -5472,6 +5469,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                         <input
                           type="checkbox"
                           .checked=${liveBooleanProperty(visible)}
+                          @input=${stopChildEvent}
                           @change=${(event: Event) => {
                             const control = checkableControl(
                               event.currentTarget
@@ -5740,6 +5738,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                   .checked=${liveBooleanProperty(selection.checked)}
                   .indeterminate=${live(selection.indeterminate)}
                   ?disabled=${!this.rowIsSelectable(item.row)}
+                  @input=${stopChildEvent}
                   @click=${(event: MouseEvent) => {
                     const control = checkableControl(event.currentTarget);
                     if (control)
@@ -5853,6 +5852,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                   selected === eligible.length)}
                   .indeterminate=${live(selected > 0 && selected < eligible.length)}
                   ?disabled=${eligible.length === 0}
+                  @input=${stopChildEvent}
                   @change=${(event: Event) => {
                     const control = checkableControl(event.currentTarget);
                     if (control) this.setGroupSelected(item, control.checked);
@@ -6075,6 +6075,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
           <select
             part="page-size"
             aria-label=${this.localize('dataGridRowsPerPage')}
+            @input=${stopChildEvent}
             @change=${this.onPageSizeChange}
           >
             ${pageSizes.map(

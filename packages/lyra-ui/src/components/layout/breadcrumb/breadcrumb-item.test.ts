@@ -4,6 +4,7 @@ import '../../lr-breadcrumb-item.js';
 import '../../lr-breadcrumb.js';
 import type { LyraBreadcrumbItem } from '../../lr-breadcrumb-item.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 it('renders a link with design-token color and no default UA underline', async () => {
   const el = (await fixture(html`<lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>`)) as LyraBreadcrumbItem;
@@ -277,7 +278,7 @@ it('does not steal focus when focus leaves during a semantic-owner replacement',
 it('shows a focus ring on the link via :focus-visible', async () => {
   const el = (await fixture(html`<lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>`)) as LyraBreadcrumbItem;
   const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLAnchorElement;
-  base.focus();
+  await focusByKeyboard(base);
   await el.updateComplete;
   const style = getComputedStyle(base);
   expect(style.outlineWidth).to.equal('3px');

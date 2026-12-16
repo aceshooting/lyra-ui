@@ -87,7 +87,7 @@ export const styles = css`
   [part~="skip-to-content"]:where(:active) {
     background: var(
       --lr-page-skip-to-content-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-page-skip-to-content-active-color, var(--lr-color-brand));
   }
@@ -189,7 +189,7 @@ export const styles = css`
   ::slotted([slot="navigation-toggle"]:active:not(:disabled):not([disabled]):not([aria-disabled="true"])) {
     background: var(
       --lr-page-navigation-toggle-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-page-navigation-toggle-active-color, var(--lr-color-brand));
   }

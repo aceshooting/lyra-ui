@@ -28,6 +28,25 @@ describe('<lr-treemap> hardening', () => {
     expect(activated).to.deep.equal(['compute']);
   });
 
+  it('keeps an opened data table open across a reconnect and drops its choice when the toggle changes', async () => {
+    const el = await fixture<LyraTreemap>(html`<lr-treemap label="Spend" data-table-toggle style="inline-size: 480px" .nodes=${NODES}></lr-treemap>`);
+    const shown = () => el.shadowRoot!.querySelector('[part="data-table"]')?.classList.contains('sr-only') === false;
+    const initial = shown();
+    el.shadowRoot!.querySelector<HTMLButtonElement>('button[aria-controls]')!.click();
+    await el.updateComplete;
+    expect(shown()).to.equal(!initial);
+    const parent = el.parentNode!;
+    el.remove();
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(shown(), 'after a reconnect').to.equal(!initial);
+    el.dataTableToggle = false;
+    await el.updateComplete;
+    el.dataTableToggle = true;
+    await el.updateComplete;
+    expect(shown(), 'after the toggle changed').to.equal(initial);
+  });
+
   it('names blank or whitespace-only labelled nodes by their id', async () => {
     const nodes = [
       { id: 'compute', label: '   ', value: 60 },

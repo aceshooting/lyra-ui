@@ -443,8 +443,20 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  `'auto'` measures the stepper, so a server-rendered one starts as a row. The *authored* axis
    *  used at/above `orientationBreakpoint` (or always, when that's unset) -- see
    *  `effectiveOrientation` for the live axis actually in effect. An unsupported value, from
-   *  markup or script, resolves to `'horizontal'`. */
-  @property({ reflect: true, converter: STEPPER_ORIENTATION }) orientation: LyraStepperOrientation = 'horizontal';
+   *  markup or script, resolves to `'horizontal'`.
+   *  @default 'horizontal' */
+  @property({ reflect: true, converter: STEPPER_ORIENTATION })
+  get orientation(): LyraStepperOrientation {
+    return this._orientation;
+  }
+  set orientation(next: LyraStepperOrientation) {
+    const normalized = STEPPER_ORIENTATION.normalizeReflected(this, 'orientation', next);
+    const old = this._orientation;
+    if (old === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', old);
+  }
+  private _orientation: LyraStepperOrientation = 'horizontal';
 
   /** Opt-in inline-size breakpoint, measured on `[part="base"]`. Below it, `narrowOrientation`
    *  becomes effective instead of `orientation`. Unset (the default): no behavior change, the
@@ -477,14 +489,36 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  A stepper given a fixed width in a row layout cannot react to that row stacking by measuring
    *  itself -- its own width never changes. That case requires `'viewport'`, which also lets the
    *  browser resolve a `rem` breakpoint with real `@media` semantics. An unsupported value, from
-   *  markup or script, resolves to `'container'`. */
+   *  markup or script, resolves to `'container'`.
+   *  @default 'container' */
   @property({ reflect: true, converter: BREAKPOINT_BASIS, attribute: 'orientation-breakpoint-basis' })
-  orientationBreakpointBasis: BreakpointBasis = 'container';
+  get orientationBreakpointBasis(): BreakpointBasis {
+    return this._orientationBreakpointBasis;
+  }
+  set orientationBreakpointBasis(next: BreakpointBasis) {
+    const normalized = BREAKPOINT_BASIS.normalizeReflected(this, 'orientation-breakpoint-basis', next);
+    const old = this._orientationBreakpointBasis;
+    if (old === normalized) return;
+    this._orientationBreakpointBasis = normalized;
+    this.requestUpdate('orientationBreakpointBasis', old);
+  }
+  private _orientationBreakpointBasis: BreakpointBasis = 'container';
 
   /** Layout/navigation axis used below `orientationBreakpoint`. An unsupported value, from markup or
-   *  script, resolves to `'vertical'`. */
+   *  script, resolves to `'vertical'`.
+   *  @default 'vertical' */
   @property({ reflect: true, converter: NARROW_ORIENTATION, attribute: 'narrow-orientation' })
-  narrowOrientation: LyraOrientation = 'vertical';
+  get narrowOrientation(): LyraOrientation {
+    return this._narrowOrientation;
+  }
+  set narrowOrientation(next: LyraOrientation) {
+    const normalized = NARROW_ORIENTATION.normalizeReflected(this, 'narrow-orientation', next);
+    const old = this._narrowOrientation;
+    if (old === normalized) return;
+    this._narrowOrientation = normalized;
+    this.requestUpdate('narrowOrientation', old);
+  }
+  private _narrowOrientation: LyraOrientation = 'vertical';
 
   /** When true, allows step labels to wrap when the effective orientation is vertical. The
    *  default preserves the single-line labels used by the original stepper contract; horizontal
@@ -566,6 +600,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   constructor() {
     super();
+    // An accessor has no field initializer, so the documented defaults are reflected from here.
+    this.requestUpdate('orientation', undefined);
+    this.requestUpdate('orientationBreakpointBasis', undefined);
+    this.requestUpdate('narrowOrientation', undefined);
     this.addEventListener('click', this.onChildClick);
     this.addEventListener('keydown', this.onChildKeyDown);
     this.addEventListener('focusin', this.onChildFocusIn);
@@ -722,12 +760,6 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // The converters only see attribute writes; a script write of an unsupported axis settles on the
-    // declared default here, before the breakpoint controller or the reflected attribute sees it.
-    if (changed.has('orientation')) this.orientation = STEPPER_ORIENTATION.normalize(this.orientation);
-    if (changed.has('narrowOrientation')) this.narrowOrientation = NARROW_ORIENTATION.normalize(this.narrowOrientation);
-    if (changed.has('orientationBreakpointBasis'))
-      this.orientationBreakpointBasis = BREAKPOINT_BASIS.normalize(this.orientationBreakpointBasis);
     if (changed.has('readonly') && this.hasUpdated) {
       // Switching to a read-only strip swaps the focused <button part=step> for a plain <div>, so
       // the focused node is removed; remember that focus was inside so it can be repaired.
@@ -897,9 +929,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     emitOnChange: boolean
   ): void {
     // Normalized again here: a script write bypasses the attribute converters.
-    const orientation = STEPPER_ORIENTATION.normalize(this.orientation);
+    const orientation = this.orientation;
     const next: LyraOrientation = this.orientationBreakpoints.isBelow(width)
-      ? NARROW_ORIENTATION.normalize(this.narrowOrientation)
+      ? this.narrowOrientation
       : orientation === 'auto'
       ? this.autoStacks(width)
         ? 'vertical'
@@ -1351,7 +1383,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     return html`<div
         part="base"
         role="list"
-        aria-label=${(hostAriaLabel(this) === '' || this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label) ?? nothing}
+        aria-label=${hostAriaLabel(this) === '' || (hostAriaLabel(this) === null && this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label) ?? nothing}
         @keydown=${this.onKeyDown}
       >
         ${repeat(

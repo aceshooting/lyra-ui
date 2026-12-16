@@ -10,10 +10,10 @@ import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace
 import { forcedWidthHeaderCell, installTableTestHooks, type Row, columns, editableColumns, rows } from '../../../../test/table.js';
 import '../../../translations/ar/data.js';
 import '../../../translations/ar/shared.js';
+import { nextFrame } from '../../../../test/frames.js';
 installTableTestHooks();
 
 const threeRows: Row[] = [...rows, { id: 'c', name: 'Gamma', score: 2 }];
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const settle = async (el: LyraTable<Row>, frames = 3): Promise<void> => {
   for (let i = 0; i < frames; i += 1) {
     await el.updateComplete;
@@ -86,6 +86,34 @@ describe('localized numeric cell editor', () => {
     // An unmodified Enter still commits, like the native editor.
     await sendKeys({ press: 'Enter' });
     expect(edits.length).to.equal(2);
+  });
+
+  it('commits again on an Enter that follows an ArrowUp step', async () => {
+    const { el, input } = await localized();
+    const edits: unknown[] = [];
+    el.addEventListener('lr-cell-edit', (event) => edits.push((event as CustomEvent).detail.value));
+    await focusByKeyboard(input);
+    await sendKeys({ press: 'ArrowUp' });
+    await el.updateComplete;
+    expect(edits).to.deep.equal([4]);
+    await sendKeys({ press: 'Enter' });
+    expect(edits).to.deep.equal([4, 4]);
+  });
+
+  it('keeps an editor that a commit listener re-opened on the same cell', async () => {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table locale="ar-EG" aria-label="Scores"
+      .rowKey=${(r: Row) => r.id} .rows=${rows} .columns=${[{ ...scoreEditor, editTrigger: 'double-click' }]}></lr-table>`);
+    el.editCell('a', 'score');
+    await el.updateComplete;
+    const editor = cell(el, 'a', 'score').querySelector<LyraNumberInput>('lr-number-input[part="cell-editor"]')!;
+    await waitUntil(() => el.shadowRoot!.activeElement === editor, 'the editor never took focus');
+    let edits = 0;
+    el.addEventListener('lr-cell-edit', () => { edits += 1; el.editCell('a', 'score'); });
+    await sendKeys({ type: '7' });
+    await sendKeys({ press: 'Enter' });
+    await settle(el);
+    expect(edits).to.equal(1);
+    expect(cell(el, 'a', 'score').querySelectorAll('[part="cell-editor"]').length).to.equal(1);
   });
 
   it('keeps an in-progress persistent draft across an out-of-band rows update', async () => {
@@ -222,6 +250,41 @@ describe('cell editor frames', () => {
   });
 });
 
+describe('localized number editor states', () => {
+  afterEach(() => resetMouse());
+
+  async function framed(style: string, column: Partial<TableColumn<Row>> = {}) {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table data-lr-theme-scope locale="ar-EG" aria-label="Scores" style=${style}
+      .rows=${rows} .columns=${[{ ...scoreEditor, ...column } as TableColumn<Row>]}></lr-table>`);
+    const editor = el.shadowRoot!.querySelector<LyraNumberInput>('lr-number-input[part="cell-editor"]')!;
+    await editor.updateComplete;
+    return { editor, frame: editor.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')! };
+  }
+
+  it('fills its own frame, not the box around it, on hover and press', async () => {
+    const { editor, frame } = await framed('--lr-transition-interactive: none; --lr-table-control-hover-bg: rgb(1, 2, 3); --lr-table-control-active-bg: rgb(4, 5, 6)');
+    const resting = getComputedStyle(editor).backgroundColor;
+    await hoverUntilMatched(editor, 'editor never hovered');
+    await waitUntil(() => getComputedStyle(frame).backgroundColor === 'rgb(1, 2, 3)', 'the frame never took the hover fill');
+    expect(getComputedStyle(editor).backgroundColor).to.equal(resting);
+    await sendMouse({ type: 'down' });
+    try {
+      await waitUntil(() => getComputedStyle(frame).backgroundColor === 'rgb(4, 5, 6)', 'the frame never took the press fill');
+      expect(getComputedStyle(editor).backgroundColor).to.equal(resting);
+    } finally {
+      await sendMouse({ type: 'up' });
+    }
+  });
+
+  it('paints its frame with the danger tone while editInvalid reports a message', async () => {
+    const { editor, frame } = await framed('--lr-color-danger: rgb(200, 10, 20); --lr-transition-interactive: none', { editInvalid: () => 'Too high' });
+    expect(editor.getAttribute('aria-invalid')).to.equal('true');
+    expect(getComputedStyle(frame).borderTopColor).to.equal('rgb(200, 10, 20)');
+    await focusByKeyboard(editor);
+    expect(getComputedStyle(frame).borderTopColor).to.equal('rgb(200, 10, 20)');
+  });
+});
+
 describe('editable cell focus continuity', () => {
   it('keeps focus on an editable cell whose row moves', async () => {
     const el = await table(undefined, editableColumns);
@@ -244,6 +307,38 @@ describe('editable cell focus continuity', () => {
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve));
     expect((el.shadowRoot!.activeElement as HTMLElement | null)?.closest('tr')?.dataset['rowKey']).to.equal('string:b');
+  });
+
+  const wideLow: TableColumn<Row> = { key: 'id', label: 'Id', priority: 'low', headerCell: forcedWidthHeaderCell(350, 'Id'), cell: (r) => r.id };
+  for (const [name, change] of [
+    ['stops being editable', (el: LyraTable<Row>) => { el.columns = columns; }],
+    ['joins a hidden priority tier', (el: LyraTable<Row>) => {
+      el.columns = [editableColumns[0]!, { ...editableColumns[1]!, priority: 'low' } as TableColumn<Row>, wideLow];
+    }],
+  ] as const) {
+    it(`keeps focus in the body when the closing editor's cell ${name}`, async () => {
+      const el = await table(html`<lr-table aria-label="People" style="display:block;inline-size:300px"></lr-table>`, [...editableColumns, wideLow]);
+      await waitUntil(() => el.hasHiddenPriorityColumns, 'the wide tier never hid');
+      await settle(el);
+      el.editCell('a', 'score');
+      await el.updateComplete;
+      const editor = cell(el, 'a', 'score').querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+      await waitUntil(() => el.shadowRoot!.activeElement === editor, 'the editor never took focus');
+      el.addEventListener('lr-cell-edit', () => change(el), { once: true });
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve));
+      expect((el.shadowRoot!.activeElement as HTMLElement | null)?.closest('tbody tr') != null).to.equal(true);
+    });
+  }
+
+  it('skips a row that cannot take focus when the focused row leaves', async () => {
+    const el = await table(undefined, columns, threeRows);
+    el.rowElement('b')!.inert = true;
+    await focusByKeyboard(el.rowElement('a')!);
+    el.rows = threeRows.slice(1);
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['rowKey']).to.equal('string:c');
   });
 });
 
@@ -313,6 +408,31 @@ describe('header layout', () => {
     await el.updateComplete;
     expect(renderedTemplateWhitespace(el, own)).to.deep.equal([]);
   });
+
+  it('renders no template whitespace in stacked cards under a preserving white-space', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap">
+      <lr-table stack="always" caption="People" style="--lr-table-header-white-space: pre-wrap"></lr-table></div>`);
+    const el = wrapper.querySelector<LyraTable<Row>>('lr-table')!;
+    const own = { allow: (text: Text) => text.getRootNode() !== el.shadowRoot };
+    el.columns = [{ ...columns[0]!, footer: () => 'Total' }, columns[1]!];
+    el.rows = rows;
+    el.rowKey = (r) => r.id;
+    el.groupBy = (r) => r.name;
+    el.groupFooter = () => ({ name: 'Subtotal' });
+    el.rowTotal = (r) => r.score;
+    el.expandedContent = (r) => `Details ${r.id}`;
+    el.expandedRowKeys = new Set(['a']);
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el, own), 'rows').to.deep.equal([]);
+    el.loadingAppearance = 'skeleton';
+    el.loading = true;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el, own), 'skeleton').to.deep.equal([]);
+    el.loading = false;
+    el.error = true;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el, own), 'error').to.deep.equal([]);
+  });
 });
 
 describe('expansion request guards', () => {
@@ -336,6 +456,26 @@ describe('expansion request guards', () => {
     el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
     expect(el.expandedRowKeys.size).to.equal(0);
   });
+});
+
+describe('expansion request staleness', () => {
+  for (const [name, change] of [
+    ['replaces the rows', (el: LyraTable<Row>) => { el.rows = [{ id: 'a', name: 'Other', score: 9 }]; }],
+    ['replaces rowKey', (el: LyraTable<Row>) => { el.rowKey = (r) => r.name; }],
+    ['replaces canExpand', (el: LyraTable<Row>) => { el.canExpand = () => false; }],
+  ] as const) {
+    it(`does not commit an expansion once its request listener ${name}`, async () => {
+      const el = await table(html`<lr-table expansion-mode="multiple" aria-label="People"></lr-table>`);
+      el.expandedContent = () => 'Details';
+      await el.updateComplete;
+      const toggles: unknown[] = [];
+      el.addEventListener('lr-row-expand-toggle', (event) => toggles.push(event));
+      el.addEventListener('lr-row-expand-request', () => change(el), { once: true });
+      el.shadowRoot!.querySelector<HTMLElement>('[part="row-expand-toggle"]')!.click();
+      expect(toggles.length).to.equal(0);
+      expect(el.expandedRowKeys.size).to.equal(0);
+    });
+  }
 });
 
 describe('interaction fills', () => {
@@ -385,6 +525,38 @@ describe('roving tab stops', () => {
   });
 });
 
+describe('header tab stops', () => {
+  const header = (el: LyraTable<Row>, key: string) => el.shadowRoot!.querySelector<HTMLElement>(`th[data-col-key="${key}"]`)!;
+
+  it('keeps the tab stop on its column, or the first one left, when the columns change unfocused', async () => {
+    const id: TableColumn<Row> = { key: 'id', label: 'Id', cell: (r) => r.id };
+    for (const [next, stop] of [[[columns[1]!, columns[0]!], 'score'], [[columns[0]!, id], 'name']] as const) {
+      const el = await table();
+      // Moves the live tab stop with no render before the new columns, whose render then computes
+      // the same values as the last one.
+      header(el, 'score').click();
+      expect([header(el, 'name').tabIndex, header(el, 'score').tabIndex]).to.deep.equal([-1, 0]);
+      el.columns = next;
+      await el.updateComplete;
+      const stops = [...el.shadowRoot!.querySelectorAll<HTMLElement>('th[tabindex="0"]')].map((th) => th.dataset['colKey']);
+      expect(stops).to.deep.equal([stop]);
+    }
+  });
+
+  it('moves focus to the neighbouring displayed header, not counting a hidden one before it', async () => {
+    const id: TableColumn<Row> = { key: 'id', label: 'Id', priority: 'low', headerCell: forcedWidthHeaderCell(350, 'Id'), cell: (r) => r.id };
+    const extra: TableColumn<Row> = { key: 'extra', label: 'Extra', cell: (r) => r.id };
+    const el = await table(html`<lr-table aria-label="People" style="display:block;inline-size:300px"></lr-table>`, [id, ...columns, extra]);
+    await waitUntil(() => el.hasHiddenPriorityColumns, 'the wide tier never hid');
+    await settle(el);
+    await focusByKeyboard(header(el, 'score'));
+    el.columns = [id, columns[0]!, extra];
+    await el.updateComplete;
+    expect((el.shadowRoot!.activeElement as HTMLElement | null)?.dataset['colKey']).to.equal('extra');
+    expect(header(el, 'extra').tabIndex).to.equal(0);
+  });
+});
+
 describe('hostile collections', () => {
   const endless = (value: unknown, limit: number) => {
     const counter = { pulled: 0 };
@@ -419,6 +591,41 @@ describe('hostile collections', () => {
       expect([...(target[property] as Set<string>)]).to.deep.equal(['b']);
     });
   }
+
+  it('lets a reentrant write of the current keys win, then accepts the superseded source again', async () => {
+    for (const property of ['selectedRowKeys', 'expandedRowKeys'] as const) {
+      const el = await table();
+      const target = el as unknown as Record<string, unknown>;
+      target[property] = new Set(['b']);
+      let rebind = true;
+      const source = { *[Symbol.iterator]() { if (rebind) target[property] = target[property]; yield 'a'; } };
+      target[property] = source;
+      expect([...(target[property] as Set<string>)], property).to.deep.equal(['b']);
+      rebind = false;
+      target[property] = source;
+      expect([...(target[property] as Set<string>)], property).to.deep.equal(['a']);
+    }
+  });
+
+  it('lets a reentrant write of the current columns or rows win, then accepts the superseded source again', async () => {
+    const el = await table();
+    let rebind = true;
+    const nextColumns = [{ get key() { if (rebind) el.columns = el.columns; return 'id'; }, label: 'Id', cell: (r: Row) => r.id }];
+    el.columns = nextColumns;
+    expect(el.columns.map((column) => column.key)).to.deep.equal(['name', 'score']);
+    const nextRows: Row[] = [];
+    Object.defineProperty(nextRows, 0, { enumerable: true, configurable: true, get: () => { if (rebind) el.rows = el.rows; return threeRows[2]; } });
+    el.rows = nextRows;
+    expect(el.rows.map((row) => row.id)).to.deep.equal(['a', 'b']);
+    // Raising the cap re-admits the source that is still applied, not the superseded one.
+    el.maxRows = 20_000;
+    expect(el.rows.map((row) => row.id)).to.deep.equal(['a', 'b']);
+    rebind = false;
+    el.columns = nextColumns;
+    el.rows = nextRows;
+    expect(el.columns.map((column) => column.key)).to.deep.equal(['id']);
+    expect(el.rows.map((row) => row.id)).to.deep.equal(['c']);
+  });
 
   it('bounds pageSizeOptions inspection and lets a reentrant write win', async () => {
     const el = await table();
@@ -528,6 +735,73 @@ describe('column resize hardening', () => {
     expect(widths).to.deep.equal([120, 60]);
   });
 
+  it('ignores a drag from the moment its column leaves or stops being resizable', async () => {
+    for (const next of [[columns[1]!], [columns[0]!, columns[1]!]]) {
+      const el = await table(undefined, resizable());
+      const events: string[] = [];
+      for (const type of ['lr-column-resize', 'lr-column-resize-request']) el.addEventListener(type, (event) => events.push(event.type));
+      const handle = handleOf(el);
+      handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 44, clientX: 100 }));
+      el.columns = next;
+      // No await: the pointer can move or lift before the update that removes the separator.
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 44, clientX: 150 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 44, clientX: 150 }));
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+      expect(events).to.deep.equal([]);
+    }
+  });
+
+  it('does not start a drag on a separator whose column stopped being resizable', async () => {
+    const el = await table(undefined, resizable());
+    const handle = handleOf(el);
+    el.columns = columns;
+    // No await: the separator is still rendered.
+    const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 46, clientX: 100 });
+    handle.dispatchEvent(down);
+    expect([down.defaultPrevented, handle.hasAttribute('data-resizing')]).to.deep.equal([false, false]);
+  });
+
+  it('neither starts nor previews a drag from a pointer position that cannot be measured', async () => {
+    const at = (type: string, clientX: number): PointerEvent =>
+      Object.defineProperty(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 47 }), 'clientX', { value: clientX });
+    for (const lost of [Number.NaN, Infinity]) {
+      for (const [downX, moveX] of [[lost, 150], [100, lost]] as const) {
+        const el = await table(undefined, resizable());
+        const events: string[] = [];
+        for (const type of ['lr-column-resize', 'lr-column-resize-request']) el.addEventListener(type, (event) => events.push(event.type));
+        const handle = handleOf(el);
+        handle.dispatchEvent(at('pointerdown', downX));
+        expect(handle.hasAttribute('data-resizing')).to.equal(Number.isFinite(downX));
+        window.dispatchEvent(at('pointermove', moveX));
+        expect(el.shadowRoot!.querySelector<HTMLElement>('col[data-col-key="name"]')!.style.inlineSize).to.equal('');
+        window.dispatchEvent(at('pointerup', moveX));
+        expect(events).to.deep.equal([]);
+      }
+    }
+  });
+
+  it('does not propose a width for a column that stopped being resizable after the last move', async () => {
+    const el = await table(undefined, resizable());
+    const requests: unknown[] = [];
+    el.addEventListener('lr-column-resize-request', (event) => requests.push(event));
+    handleOf(el).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 45, clientX: 100 }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 45, clientX: 150 }));
+    el.columns = columns;
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 45, clientX: 150 }));
+    expect(requests.length).to.equal(0);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLElement>('col[data-col-key="name"]')!.style.inlineSize).to.equal('');
+  });
+
+  it('keeps the measured separator value inside its declared range', async () => {
+    const el = await table(html`<lr-table aria-label="People" style="display:block;inline-size:600px"></lr-table>`, resizable({ maxWidth: '60px' }));
+    await settle(el);
+    const handle = handleOf(el);
+    expect(handle.getAttribute('aria-valuemax')).to.equal('60');
+    expect(handle.getAttribute('aria-valuenow')).to.equal('60');
+    expect(handle.getAttribute('aria-valuetext')).to.contain('60');
+  });
+
   it('reports a separator value inside its own range', async () => {
     const el = await table(undefined, resizable({ width: '20px', minWidth: '48px' }));
     const handle = handleOf(el);
@@ -553,6 +827,41 @@ describe('priority columns', () => {
     await settle(el);
     expect(getComputedStyle(cell(el, 'a', 'id')).display).to.not.equal('none');
     expect(el.hasHiddenPriorityColumns).to.equal(false);
+  });
+});
+
+describe('auto stacking', () => {
+  it('never hides a priority column on the way into the stacked layout', async () => {
+    const el = await fixture<LyraTable<Row>>(html`<lr-table stack="auto" aria-label="People" style="display:block;inline-size:300px"></lr-table>`);
+    let hidden = 0;
+    const observer = new MutationObserver((records) => {
+      hidden += records.filter((record) => (record.target as Element).hasAttribute('data-hide-priority-low')).length;
+    });
+    observer.observe(el.shadowRoot!, { subtree: true, attributes: true, attributeFilter: ['data-hide-priority-low'] });
+    const reveals: boolean[] = [];
+    try {
+      el.rowKey = (r) => r.id;
+      el.rows = rows;
+      el.columns = [columns[0]!, { key: 'id', label: 'Id', priority: 'low', headerCell: forcedWidthHeaderCell(350, 'Id'), cell: (r) => r.id }];
+      await waitUntil(() => {
+        reveals.push(el.hasHiddenPriorityColumns);
+        return el.shadowRoot!.querySelector('[part="base"]')?.hasAttribute('data-stacked') === true;
+      }, 'never stacked', { interval: 1 });
+      await settle(el);
+    } finally {
+      observer.disconnect();
+    }
+    expect(hidden).to.equal(0);
+    expect(reveals.includes(true)).to.equal(false);
+  });
+
+  it('hides an overflowing priority column once the cards turn back into a grid', async () => {
+    const el = await table(html`<lr-table stack="auto" aria-label="People" style="display:block;inline-size:300px"></lr-table>`,
+      [columns[0]!, { key: 'id', label: 'Id', priority: 'low', headerCell: forcedWidthHeaderCell(1400, 'Id'), cell: (r) => r.id }]);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-stacked'), 'never stacked');
+    el.style.inlineSize = '1000px';
+    await waitUntil(() => !el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-stacked'), 'never unstacked');
+    await waitUntil(() => el.hasHiddenPriorityColumns, 'the overflowing tier never hid');
   });
 });
 
@@ -610,6 +919,20 @@ describe('row admission', () => {
     const el = await table(html`<lr-table max-rows="2" aria-label="People"></lr-table>`, columns, source);
     expect(el.rows.length).to.equal(2);
     expect(el.rowsTruncated).to.equal(true);
+  });
+
+  it('asks a custom iterator whether more rows follow, whatever the length claims', async () => {
+    const custom = (length: number, yielded: readonly Row[]): Row[] => {
+      const source = threeRows.slice(0, length);
+      Object.defineProperty(source, Symbol.iterator, { value: function* () { yield* yielded; } });
+      return source;
+    };
+    const exact = await table(html`<lr-table max-rows="2" aria-label="People"></lr-table>`, columns, custom(0, rows));
+    expect(exact.rows.length).to.equal(2);
+    expect(exact.rowsTruncated, 'the iterator ended at the limit').to.equal(false);
+    const more = await table(html`<lr-table max-rows="2" aria-label="People"></lr-table>`, columns, custom(2, threeRows));
+    expect(more.rows.length).to.equal(2);
+    expect(more.rowsTruncated, 'the iterator had another row').to.equal(true);
   });
 });
 

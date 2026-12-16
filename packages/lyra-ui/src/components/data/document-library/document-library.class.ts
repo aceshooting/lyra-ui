@@ -21,6 +21,7 @@ import { property } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
 import { createRetryForwarder } from '../../../internal/retry-forwarder.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
@@ -278,7 +279,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
     normalizeRecord: (key, raw, current) => {
       const projected = this.projectSourceValue(key, raw, current);
       const date = projected.value.updatedAt;
-      if (date instanceof Date) {
+      if (isDateObject(date)) {
         const updatedAt = Number.isFinite(date.getTime()) ? date.toISOString() : '';
         return { value: Object.freeze({ ...projected.value, updatedAt }), textUnits: projected.textUnits + updatedAt.length };
       }
@@ -1023,7 +1024,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private normalizeDate(value: Date | string | undefined): Date | undefined {
     if (value === undefined) return undefined;
-    const date = value instanceof Date ? value : new Date(value);
+    const date = isDateObject(value) ? value : new Date(value);
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
 
@@ -1382,8 +1383,9 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private columnsMemo?: { inputs: unknown[]; columns: TableColumn<LibraryDocument>[] };
   private buildColumns(visible: LibraryDocument[], selected: ReadonlySet<string>): TableColumn<LibraryDocument>[] {
-    const inputs = [visible, selected, this.effectiveLocale, this.strings,
-      lyraLocaleCatalogVersion(this.effectiveLocale), this.explicitRefresh, this.sourceSelectionBlocked];
+    const messageLocale = this.renderMessageLocale;
+    const inputs = [visible, selected, this.effectiveLocale, messageLocale, this.strings,
+      lyraLocaleCatalogVersion(messageLocale), this.explicitRefresh, this.sourceSelectionBlocked];
     if (!this.columnsMemo || inputs.some((input, index) => input !== this.columnsMemo!.inputs[index])) {
       this.columnsMemo = { inputs, columns: this.createColumns(visible, selected) };
     }

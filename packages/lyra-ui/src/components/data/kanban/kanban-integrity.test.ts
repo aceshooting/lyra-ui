@@ -69,6 +69,26 @@ describe('lr-kanban integrity', () => {
     expect(getComputedStyle(card(el, 'a')!).backgroundColor).to.equal('rgb(0, 0, 255)');
   });
 
+  it('keeps the grabbed fill under the pointer and the focus ring beside it', async () => {
+    const el = await board(html`<lr-kanban style="--lr-transition-interactive: none; --lr-kanban-card-bg: rgb(0, 0, 255);
+      --lr-kanban-card-hover-bg: rgb(255, 0, 0); --lr-kanban-card-grabbed-bg: rgb(0, 128, 0)"
+      .columns=${columns} .cards=${baseCards()}></lr-kanban>`);
+    await hoverUntilMatched(card(el, 'a')!, 'the card never became hovered');
+    await waitUntil(() => getComputedStyle(card(el, 'a')!).backgroundColor === 'rgb(255, 0, 0)');
+    await pickUp(el, 'a');
+    const grabbed = card(el, 'a')!;
+    expect(grabbed.hasAttribute('data-grabbed')).to.equal(true);
+    await hoverUntilMatched(grabbed, 'the grabbed card never became hovered');
+    const style = getComputedStyle(grabbed);
+    expect(style.backgroundColor).to.equal('rgb(0, 128, 0)');
+    expect(style.outlineStyle).to.equal('solid');
+    expect(style.cursor).to.equal('grabbing');
+    await sendKeys({ press: 'Escape' });
+    await el.updateComplete;
+    await hoverUntilMatched(card(el, 'a')!, 'the returned card never became hovered');
+    await waitUntil(() => getComputedStyle(card(el, 'a')!).backgroundColor === 'rgb(255, 0, 0)', 'hover did not return with the card');
+  });
+
   it('never resolves a negative drop index from a card the data no longer has', async () => {
     const el = await board();
     await pickUp(el, 'a');
@@ -176,6 +196,31 @@ describe('lr-kanban integrity', () => {
       expect(grabbedIds(el)).to.deep.equal([]);
       expect(card(el, 'a') !== undefined).to.equal(true);
     }
+  });
+
+  // The button is created by the other document, so it belongs to another realm's constructors.
+  it('moves a card by keyboard, and keeps the move while focus enters the card, in another document', async () => {
+    const el = await board();
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Board" width="800" height="600"></iframe>`);
+    const destination = frame.contentDocument!;
+    const inner = destination.createElement('button');
+    inner.textContent = 'Edit';
+    destination.body.append(destination.adoptNode(el));
+    el.renderCard = (entry: LyraKanbanCard): unknown => (entry.id === 'a' ? html`${inner}` : entry.label);
+    await el.updateComplete;
+    await focusByKeyboard(card(el, 'a')!, destination.body);
+    keydown(card(el, 'a')!, ' ');
+    await el.updateComplete;
+    expect(grabbedIds(el)).to.deep.equal(['a']);
+    inner.focus();
+    await el.updateComplete;
+    expect(root(el).activeElement === inner, 'the inner control has focus').to.equal(true);
+    expect(grabbedIds(el), 'focus inside the board keeps the move').to.deep.equal(['a']);
+    const outside = destination.createElement('button');
+    destination.body.append(outside);
+    outside.focus();
+    await el.updateComplete;
+    expect(grabbedIds(el), 'focus leaving the board returns the card').to.deep.equal([]);
   });
 });
 

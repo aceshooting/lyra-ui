@@ -143,7 +143,7 @@ describe('lr-dock-panel toggle glyph slots', () => {
 
   it('keeps the rotated chevron when no glyph is slotted', async () => {
     const panel = await panelFixture('start', { collapsible: true, rail: false });
-    const chevron = part(panel, 'collapse-toggle').querySelector('span')!;
+    const chevron = part(panel, 'collapse-toggle').querySelector('.chevron')!;
     expect(getComputedStyle(chevron).transform).to.not.equal('none');
   });
 });

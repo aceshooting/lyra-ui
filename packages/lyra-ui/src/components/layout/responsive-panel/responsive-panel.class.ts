@@ -667,7 +667,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    *  `aria-label`/`accessibleLabel` opts out, otherwise the first nonblank of the host label,
    *  `label`, the header text and the localized default. */
   private get accessibleName(): string {
-    if (this.accessibleLabel === '' || hostAriaLabel(this) === '') return '';
+    const authored = hostAriaLabel(this);
+    if (authored === '' || (authored === null && this.accessibleLabel === '')) return '';
     return resolveAccessibleName(this, this.label, this.headingText, this.localize('responsivePanel')) ?? '';
   }
 

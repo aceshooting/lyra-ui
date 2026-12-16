@@ -1,5 +1,6 @@
 import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { activeFill, focusRing, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -42,6 +43,7 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: var(--lr-radius);
     max-inline-size: 100%;
   }
+  ${nativeSelectOption("[part='source-navigator'] select")}
   [part='source-navigator'] :where(input, select):where(:focus-visible) {
     ${focusRing}
   }

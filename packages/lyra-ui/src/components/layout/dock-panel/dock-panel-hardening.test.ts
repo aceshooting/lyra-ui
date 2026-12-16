@@ -125,3 +125,18 @@ describe('lr-dock-panel template whitespace', () => {
     expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });
+
+describe('lr-dock-panel collapse toggle focus ring', () => {
+  for (const state of ['', 'collapsed']) {
+    it(`draws the ring inside the ${state || 'expanded'} toggle`, async () => {
+      const panel = await docked('<p>content</p>', `collapsible ${state}`);
+      panel.style.setProperty('--lr-focus-ring-width', '4px');
+      const toggle = partOf(panel, 'collapse-toggle')!;
+      await focusByKeyboard(toggle);
+      const style = getComputedStyle(toggle);
+      expect(style.outlineStyle).to.not.equal('none');
+      expect(parseFloat(style.outlineWidth)).to.equal(4);
+      expect(parseFloat(style.outlineOffset) <= -parseFloat(style.outlineWidth)).to.equal(true, `offset ${style.outlineOffset}`);
+    });
+  }
+});

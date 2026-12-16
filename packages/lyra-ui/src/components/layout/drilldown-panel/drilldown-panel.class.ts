@@ -1053,7 +1053,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
       this.pathSourceCount - MAX_PATH_NODES + 1,
       this.pathSourceCount,
       this.pathSourceCount,
-      this.localize('items')
+      this.localize('items', undefined, { count: this.pathSourceCount })
     );
   }
 

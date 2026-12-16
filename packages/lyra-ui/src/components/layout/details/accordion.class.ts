@@ -400,7 +400,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   }
 
   /** `excluded` memoises composed ancestors for one pass, so items share their common ancestors' style reads.
-   *  The ancestor walk covers `hidden`, `inert` and `aria-hidden` as well as rendered exclusion. */
+   *  The ancestor walk covers `hidden`, `inert` and `aria-hidden` as well as rendered exclusion, and
+   *  passes through this group: a removed item stays listed until `slotchange` but takes no focus. */
   #isNavigableItem(item: LyraAccordionItem, excluded = new Map<Element, boolean>()): boolean {
     // Attributes as well as properties, so an item that has not upgraded yet is read from markup.
     if (
@@ -408,16 +409,18 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       item.hasAttribute('disabled') ||
       isAriaTrue(item.getAttribute('aria-disabled'))
     ) return false;
+    let member = false;
     for (
       let current: Element | null = item;
       current;
       current = composedParentElement(current)
     ) {
+      if (current === this) member = true;
       let hidden = excluded.get(current);
       if (hidden === undefined) excluded.set(current, (hidden = isAccessibilitySubtreeExcluded(current)));
       if (hidden) return false;
     }
-    return true;
+    return member;
   }
 
   #navigableItems(): LyraAccordionItem[] {

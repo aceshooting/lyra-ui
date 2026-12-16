@@ -90,6 +90,29 @@ describe('lr-graph-query-builder controlled children', () => {
     expect(input.value.length).to.equal(256);
   });
 
+  for (const name of ['save-name-input', 'start-input'] as const) {
+    it(`writes an already full ${name} draft back when more is typed`, async () => {
+      const full = 'n'.repeat(256);
+      const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder .value=${query({ startId: full })}></lr-graph-query-builder>`);
+      const input = part<LyraInput>(el, name);
+      const native = input.shadowRoot!.querySelector('input')!;
+      if (name === 'save-name-input') {
+        input.value = full;
+        input.dispatchEvent(new CustomEvent('lr-input', { detail: { value: full }, bubbles: true, composed: true }));
+        await el.updateComplete;
+      }
+      await input.updateComplete;
+      expect(native.value).to.equal(full);
+      await focusByKeyboard(native);
+      native.setSelectionRange(256, 256);
+      await sendKeys({ type: 'xy' });
+      await el.updateComplete;
+      await input.updateComplete;
+      expect(input.value).to.equal(full);
+      expect(native.value).to.equal(full);
+    });
+  }
+
   it('ignores save-name edits while disabled', async () => {
     const el = await fixture<LyraGraphQueryBuilder>(html`<lr-graph-query-builder disabled .value=${query()}></lr-graph-query-builder>`);
     const input = part<LyraInput>(el, 'save-name-input');

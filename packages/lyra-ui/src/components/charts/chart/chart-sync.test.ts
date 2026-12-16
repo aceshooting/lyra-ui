@@ -290,6 +290,11 @@ describe('chart synchronization', () => {
     expect(crosshair(core)).to.equal(true);
     expect(activated).to.equal(0); expect(lite.selectedIndices).to.deep.equal([]);
     expect(core.shadowRoot!.activeElement === canvas).to.equal(true);
+    const handled = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+    handled.preventDefault();
+    canvas.dispatchEvent(handled);
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true, cancelable: true }));
+    expect(crosshair(lite), 'a handled or composing Escape keeps the shared cue').to.equal(true);
     await sendKeys({ press: 'Escape' });
     await waitUntil(() => !crosshair(lite));
   });
@@ -1081,6 +1086,51 @@ describe('chart synchronization pointer focus, reentrancy and same-task moves', 
 
     toScroller.scrollTop = 50;
     await waitUntil(() => toScroller.scrollTop === 50);
+    await waitUntil(() => !crosshair(peer), 'scrolling the new shadow ancestor clears sync');
+  });
+
+  it('rebinds scroll targets when a synchronized lite chart moves across shadow roots in the same task', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="width:600px"><div></div><div></div></div>`);
+    const [from, to] = [...host.children].map((element) => {
+      const scroller = document.createElement('div');
+      scroller.style.cssText = 'height:240px;overflow:auto;';
+      const spacer = document.createElement('div');
+      spacer.style.height = '400px';
+      scroller.append(spacer);
+      element.attachShadow({ mode: 'open' }).append(scroller);
+      return scroller;
+    }) as [HTMLDivElement, HTMLDivElement];
+    const lite = (): LyraLiteChart => {
+      const chart = document.createElement('lr-lite-chart') as LyraLiteChart;
+      chart.syncGroup = 'same-task-shadow-lite';
+      chart.height = '8rem';
+      chart.labels = ['A', 'B'];
+      chart.datasets = [{ label: 'Value', data: [4, 9] }];
+      return chart;
+    };
+    const moved = lite();
+    const peer = lite();
+    from.prepend(moved);
+    host.append(peer);
+    await ready(moved);
+    await ready(peer);
+    const point = (): void => {
+      moved.shadowRoot!.querySelector('[data-mark-index="0"]')!
+        .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true }));
+    };
+    await waitUntil(() => { point(); return crosshair(peer); }, 'peer shows crosshair before the move');
+    // Showing the crosshair re-renders the chart once. Let that settle: the move itself renders
+    // nothing, so only the reconnect can rebind the roots.
+    await twoFrames();
+    await moved.updateComplete;
+
+    to.prepend(moved);
+    await twoFrames();
+    expect(crosshair(peer), 'the move keeps the active category').to.equal(true);
+    from.scrollTop = 50;
+    await twoFrames();
+    expect(crosshair(peer), 'the former ancestor no longer matters').to.equal(true);
+    to.scrollTop = 50;
     await waitUntil(() => !crosshair(peer), 'scrolling the new shadow ancestor clears sync');
   });
 });

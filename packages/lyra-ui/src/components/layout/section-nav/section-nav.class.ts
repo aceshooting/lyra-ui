@@ -265,7 +265,9 @@ export class LyraSectionNav extends LyraElement {
   }
 
   override render(): TemplateResult {
-    const name = hostAriaLabel(this) === '' || this.accessibleLabel === ''
+    // An authored host aria-label wins over the property's empty opt-out, as it does over its text.
+    const authored = hostAriaLabel(this);
+    const name = authored === '' || (authored === null && this.accessibleLabel === '')
       ? ''
       : resolveAccessibleName(this, this.label, this.localize('navigation')) ?? '';
     return html`<nav part="base" ?hidden=${!this.links.length} aria-label=${name}>

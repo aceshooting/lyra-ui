@@ -337,3 +337,14 @@ describe('lr-chart formatter metadata', () => {
     ).to.equal('visual:4');
   });
 });
+
+it('names a stack-total column by the axis title unless that title is explicitly empty', () => {
+  const label = (yLabel: string | null): string => {
+    const el = document.createElement('lr-chart') as LyraChart;
+    el.yLabel = yLabel;
+    return (el as unknown as { tableStackTotalLabel(axis: 'y', count: number): string }).tableStackTotalLabel('y', 2);
+  };
+  expect(label(null)).to.equal('Primary axis total');
+  expect(label('Cost')).to.equal('Cost total');
+  expect(label('')).to.equal('Total');
+});

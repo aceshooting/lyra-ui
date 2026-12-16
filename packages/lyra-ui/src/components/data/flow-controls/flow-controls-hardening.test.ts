@@ -49,7 +49,7 @@ it('does not drive viewport methods once the canvas locks before the next snapsh
   }
 });
 
-it('forwards a host aria-describedby onto the semantic group', async () => {
+it('forwards a host aria-describedby onto the semantic group', async function () {
   const root = await fixture<HTMLElement>(html`<div>
     <p id="controls-hint">Use these buttons to frame the workflow.</p>
     <lr-flow-canvas><lr-flow-controls slot="bottom-start" aria-describedby="controls-hint"></lr-flow-controls></lr-flow-canvas>
@@ -58,9 +58,22 @@ it('forwards a host aria-describedby onto the semantic group', async () => {
   await controls.updateComplete;
   const base = controls.shadowRoot!.querySelector('[part="base"]') as HTMLElement & { ariaDescribedByElements?: Element[] | null };
   const hint = root.querySelector('#controls-hint')!;
-  if (Reflect.has(base, 'ariaDescribedByElements')) {
-    await waitUntil(() => (base.ariaDescribedByElements ?? []).includes(hint), 'the host description never reached the group');
-  } else {
-    await waitUntil(() => (base.getAttribute('aria-describedby') ?? '').includes('controls-hint'), 'no fallback description');
-  }
+  // Where element references are unsupported the host keeps its description and nothing is projected.
+  if (!Reflect.has(base, 'ariaDescribedByElements')) this.skip();
+  const described = (target: Element = hint): boolean => (base.ariaDescribedByElements ?? []).includes(target);
+  await waitUntil(() => described(), 'the host description never reached the group');
+  hint.remove();
+  await waitUntil(() => !described(), 'a removed description stayed on the group');
+  const replacement = document.createElement('p');
+  replacement.id = hint.id;
+  root.prepend(replacement);
+  await waitUntil(() => described(replacement), 'the replacement description was not picked up');
+
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe title="Flow"></iframe>`);
+  const destination = iframe.contentDocument!;
+  const foreign = destination.createElement('p');
+  foreign.id = hint.id;
+  destination.body.append(foreign, destination.adoptNode(controls));
+  await waitUntil(() => described(foreign), 'the new document did not supply the description');
+  expect(described(replacement), 'the previous document let go').to.equal(false);
 });

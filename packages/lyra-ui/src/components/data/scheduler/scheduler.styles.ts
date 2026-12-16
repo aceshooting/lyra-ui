@@ -12,6 +12,8 @@ export const styles = css`
     --_lr-scheduler-gutter: var(--lr-scheduler-time-gutter-inline-size, var(--lr-size-4rem));
   }
   [part='base'] { display: flex; flex-direction: column; min-inline-size: 0; }
+  /* Observed, never painted: one root em wide (see the allocation observer). */
+  .rem-probe { position: absolute; inline-size: var(--lr-size-1rem); block-size: 0; visibility: hidden; pointer-events: none; }
   [part='limit'] { ${noticeText} }
   [part='header'] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lr-space-s); margin-block-end: var(--lr-space-s); }
   [part='navigation'] { display: flex; gap: var(--lr-space-xs); }
@@ -36,6 +38,9 @@ export const styles = css`
     /* One reserved scrollbar gutter on every row keeps the header columns over the body columns. */
     overflow-x: hidden;
     scrollbar-gutter: stable;
+    /* On every row, so a themed scrollbar width reserves the same gutter in each. */
+    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
+    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
   }
   [part='day-headers'] { border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border); }
   [part~='day-header'] {
@@ -205,8 +210,8 @@ export const styles = css`
     :is([part~='all-day-event'], [part~='event']):hover { border-color: Highlight; }
     :is([part~='all-day-event'], [part~='event']):active { border-color: CanvasText; }
     [part~='slot-selected'] { forced-color-adjust: none; background: Highlight; }
-    [part~='slot']:where(:not([aria-disabled='true'])):hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
-    [part~='slot']:where(:not([aria-disabled='true'])):active { outline-color: CanvasText; }
+    [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):hover { outline: var(--lr-border-width-thin) solid Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1); }
+    [part~='slot']:where(:not([aria-disabled='true'], :focus-visible)):active { outline-color: CanvasText; }
     /* Fills are dropped, so the header buttons show hover and press as an outline too. */
     :is(button[part~='nav'], [part~='day-header'], [part~='all-day-limit']):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight; outline-offset: calc(var(--lr-border-width-thin) * -1);

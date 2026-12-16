@@ -84,7 +84,7 @@ export const styles = css`
   [part~='base']:where(:active) {
     background: var(
       --lr-navigation-menu-item-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-navigation-menu-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-navigation-menu-item-active-color, var(--lr-color-text));
   }
@@ -169,13 +169,15 @@ export const styles = css`
     overscroll-behavior: contain;
   }
 
-  /* Only present while one open panel resizes into another. The switch duration is read solely
-     here, through its token fallback, so reduced motion flattens it with every other duration. */
+  /* Only present while one open panel resizes into another. A reduced-motion scope drops the
+     transition itself, so it also wins over an authored switch duration. */
   [part='panel']:where([data-layout='floating'][data-morphing]) {
     overflow: hidden;
-    transition:
+    transition: var(
+      --_lr-motion-animation,
       inline-size var(--lr-navigation-menu-switch-duration, var(--lr-duration-base)) var(--lr-easing-standard),
-      block-size var(--lr-navigation-menu-switch-duration, var(--lr-duration-base)) var(--lr-easing-standard);
+      block-size var(--lr-navigation-menu-switch-duration, var(--lr-duration-base)) var(--lr-easing-standard)
+    );
   }
 
   /* In-flow layout: the collapsed menu and an item with no owning menu. The rule on the start edge

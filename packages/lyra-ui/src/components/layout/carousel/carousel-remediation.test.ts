@@ -372,8 +372,6 @@ it('resumes non-loop autoplay after leaving the final page', async () => {
     tick!();
     await el.updateComplete;
     expect(el.currentSlide).to.equal(1);
-    tick!();
-    await el.updateComplete;
     expect(timer(), 'the final page stops the timer').to.equal(undefined);
     el.previous();
     await el.updateComplete;
@@ -397,4 +395,25 @@ it('renders no template whitespace with every control under pre-wrap', async () 
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part~="pagination"]') !== null).to.equal(true);
   expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+});
+
+it('arms no autoplay timer while a non-looping carousel rests on its final page', async () => {
+  const timer = (el: LyraCarousel): unknown => (el as unknown as { timer?: unknown }).timer;
+  const el = await fixture<LyraCarousel>(html`<lr-carousel autoplay autoplay-interval="60000" current-slide="1"
+    style="inline-size: 300px; --lr-transition-normal: 0ms"><div>One</div><div>Two</div></lr-carousel>`);
+  expect(el.currentSlide).to.equal(1);
+  expect(timer(el), 'mounted on the final page').to.equal(undefined);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  base.dispatchEvent(new PointerEvent('pointerenter'));
+  base.dispatchEvent(new PointerEvent('pointerleave'));
+  expect(timer(el), 'pointer left on the final page').to.equal(undefined);
+  el.currentSlide = 0;
+  await el.updateComplete;
+  expect(timer(el), 'moved back to the first page').to.not.equal(undefined);
+  el.currentSlide = 1;
+  await el.updateComplete;
+  expect(timer(el), 'arrived at the final page').to.equal(undefined);
+  el.loop = true;
+  await el.updateComplete;
+  expect(timer(el), 'a looping carousel keeps playing').to.not.equal(undefined);
 });

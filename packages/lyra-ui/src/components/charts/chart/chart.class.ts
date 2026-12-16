@@ -1237,6 +1237,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private preparedInvalid = false;
   private preparedPending = false;
   private preparedRequestFailed = false;
+  /** Whether the radial value scale hides its tick labels by default. The radar and polar-area tags
+   *  set it; `config.options.scales.r.ticks.display = true` shows them again. */
+  protected get hidesRadialTickLabels(): boolean { return false; }
   private announcedPreparedInvalid = false;
   private announcedPreparedRequestFailed = false;
   private preparedBaseModel?: PreparedChartModel;
@@ -1658,8 +1661,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @property({ attribute: 'x-label' }) xLabel: string | null = null;
   /** Vertical axis title. Unset (the default) renders no title. */
   @property({ attribute: 'y-label' }) yLabel: string | null = null;
-  /** Secondary (right) value axis title. Empty (the default) renders no title. */
-  @property({ attribute: 'y2-label' }) y2Label = '';
+  /** Secondary (right) value axis title. Unset (the default) renders no title. */
+  @property({ attribute: 'y2-label' }) y2Label: string | null = null;
   /** Lets a linear value axis start at the data minimum instead of always including zero. */
   @property({ type: Boolean, attribute: 'without-zero-baseline' }) withoutZeroBaseline = false;
 
@@ -3787,6 +3790,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             ...this.tickOptions(theme, 'value', 'r'),
             showLabelBackdrop,
             ...(showLabelBackdrop ? { backdropColor, backdropPadding: 2 } : {}),
+            ...(this.hidesRadialTickLabels ? { display: false } : {}),
             z: 1,
           },
           grid: {
@@ -5682,10 +5686,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   private tableStackTotalLabel(axis: 'y' | 'y2', axisCount: number): string {
     if (axisCount === 1) return this.localize('chartTotal');
-    const axisLabel =
-      axis === 'y2'
-        ? this.y2Label || this.localize('chartSecondaryAxis')
-        : this.yLabel || this.localize('chartPrimaryAxis');
+    const axisLabel = axis === 'y2'
+      ? this.y2Label ?? this.localize('chartSecondaryAxis')
+      : this.yLabel ?? this.localize('chartPrimaryAxis');
+    // An explicit empty axis title leaves the axis unnamed, so the column keeps the plain total name.
+    if (axisLabel === '') return this.localize('chartTotal');
     return this.localize('chartAxisTotal', undefined, { axis: axisLabel });
   }
 

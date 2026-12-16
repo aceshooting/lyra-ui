@@ -10,6 +10,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { sizes } from '../../../internal/sizes.styles.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
 import type { LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
@@ -60,6 +61,7 @@ const SEGMENTED_LABEL_BREAK = literalSetConverter<LyraSegmentedLabelBreak>(['any
 /** Which side of each segment's label its optional `icon` renders on. */
 export type LyraSegmentedIconPlacement = 'start' | 'end';
 const SEGMENTED_ICON_PLACEMENT = literalSetConverter<LyraSegmentedIconPlacement>(['start', 'end'], 'start');
+const SEGMENTED_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
 const SEGMENTED_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['hidden', 'visible'], 'hidden');
 const SEGMENTED_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
 
@@ -168,8 +170,9 @@ function snapshotSegmentedItems(
  *   `preventDefault()` keeps the current selection, and neither `lr-change` nor `lr-activate`
  *   fires. A listener may instead resolve the request by assigning `value` itself, which also
  *   suppresses the built-in commit (no `lr-change`); when it assigns the proposed value, the
- *   activation still completes: focus moves to that segment and `lr-activate` fires. Re-picking
- *   the current value never asks.
+ *   activation still completes: focus moves to that segment and `lr-activate` fires. A listener
+ *   that also prevented the request keeps `lr-activate` silent. Re-picking the current value
+ *   never asks.
  * @event lr-change - Fired when the selected value changes via click or keyboard.
  *   `detail: { value }`.
  * @event lr-activate - Fired on every activation of a non-disabled segment -- a click, or
@@ -385,8 +388,20 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  `<lr-input>`/`<lr-select>`/`<lr-combobox>`/`<lr-button>` use, so a row of mixed controls at one
    *  `size` lines up. Accepts both spellings of every tier: `2xs`/`xs`/`s`/`m`/`l`/`xl` and Web
    *  Awesome's `small`/`medium`/`large`, so migrating either way is a tag rename. Reflects as the
-   *  `size` attribute. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  `size` attribute. Unsupported values, and removing the attribute, normalize to `'m'`.
+   *  @default 'm' */
+  @property({ converter: SEGMENTED_SIZE, reflect: true })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = SEGMENTED_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
 
   /** Segment layout. `'scroll'` (default) keeps one row that scrolls horizontally with edge fades;
    *  `'wrap'` breaks segments onto as many rows as the width needs; `'grid'` places them in
@@ -454,6 +469,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     this.requestUpdate('labelBreak', undefined);
     this.requestUpdate('labelDisplay', undefined);
     this.requestUpdate('labelPlacement', undefined);
+    this.requestUpdate('size', undefined);
   }
 
   @state() private selectedItem?: Readonly<LyraSegmentedItem>;
@@ -498,7 +514,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
             this.emit('lr-change', { value: current.value });
           },
         });
-        if (request.defaultPrevented || this.value !== item.value) return false;
+        if (this.value !== item.value) return false;
         if (!committed) {
           // The listener resolved the request itself by writing the proposed value: the same
           // selection, provided the segment is still selectable. Any other outcome stays refused.
@@ -506,6 +522,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
           if (!current || current.disabled || this.disabled || this.isConnected !== connected) return false;
           committedItem = current;
           this.selectedItem = current;
+          // A listener that also prevented the request made the change on its own terms: the segment
+          // is selected, so focus follows, but the refused activation is not announced.
+          if (request.defaultPrevented) return true;
         }
       }
     }
@@ -724,7 +743,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
           aria-label=${ariaLabel}
           aria-labelledby=${hostLabel === null && hasLabelSlot ? 'segmented-label' : nothing}
           aria-describedby=${describedBy ?? nothing}
-          aria-disabled=${this.disabled ? 'true' : nothing}
+          aria-disabled=${this.disabled ? 'true' : 'false'}
           @keydown=${this.onKeyDown}
         >
           ${repeat(

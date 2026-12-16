@@ -204,7 +204,7 @@ export const styles = css`
     ):where(:not([part~="page-current"])) {
     background: var(
       --lr-pagination-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
     );
     border-color: var(
       --lr-pagination-active-border-color,
@@ -370,7 +370,7 @@ export const styles = css`
   input[part="page-input"]:where(:active):where(:not(:disabled)) {
     background: var(
       --lr-pagination-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
     );
     border-color: var(
       --lr-pagination-active-border-color,
@@ -418,7 +418,7 @@ export const styles = css`
   lr-number-input[part="page-input"]:where(:active):where(:not(:disabled)) {
     --lr-input-fill: var(
       --lr-pagination-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
     );
     --lr-input-border-color: var(
       --lr-pagination-active-border-color,
@@ -488,7 +488,7 @@ export const styles = css`
   [part="page-size"]:where(:active):where(:not(:disabled)) {
     background: var(
       --lr-pagination-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-pagination-hover-bg, var(--lr-color-brand-quiet))')}
     );
     border-color: var(
       --lr-pagination-active-border-color,

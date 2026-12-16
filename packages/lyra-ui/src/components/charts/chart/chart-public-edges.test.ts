@@ -335,10 +335,11 @@ describe('lr-chart spatial point names', () => {
 });
 
 describe('csv decimal mark', () => {
-  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+  // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+  before(() => registerLyraLocale('fr-FR-x-chartcsv', { ...LYRA_DEFAULT_STRINGS }));
 
   it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
-    const element = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation lang="fr-FR"
+    const element = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation lang="fr-FR-x-chartcsv"
       .labels=${['a', 'b']} .datasets=${[{ label: 'S', data: [1234.5, -12.5] }]}></lr-chart>`);
     expect(element.exportData('csv')).to.equal('label,S\r\na,1234.5\r\nb,-12.5');
     expect(element.exportData('csv', { delimiter: ';' })).to.equal('label;S\r\na;1234.5\r\nb;-12.5');
@@ -348,7 +349,7 @@ describe('csv decimal mark', () => {
   });
 
   it('writes point coordinates with the locale decimal comma', async () => {
-    const element = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation lang="fr-FR"
+    const element = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation lang="fr-FR-x-chartcsv"
       .datasets=${[{ label: 'P', points: [{ x: 0.5, y: -2.25 }] }]}></lr-chart>`);
     expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('label;P x;P y\r\n;0,5;-2,25');
   });

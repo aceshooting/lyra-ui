@@ -19,6 +19,7 @@ import { liveBooleanProperty } from '../../../internal/native-boolean-property.j
 import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { srOnly, nextId } from '../../../internal/a11y.js';
 import { finiteCount, finiteInteger, finiteRatio } from '../../../internal/numbers.js';
@@ -473,6 +474,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** Whether assigning `value` to `name` is a rebind rather than a change: the exact value that
    *  property last received, or its current snapshot read back. Declarative hosts re-commit
    *  object and array bindings on every render. */
+  // A public setter bumps its assignment counter before asking `matches()`, and records the source
+  // only once its snapshot published: a write made while another is being read always wins, even
+  // one that rebinds the current value, and a superseded source can be assigned again.
   private isRebind(name: string, value: unknown, current: unknown): boolean {
     return this.assignedSources.isRebind(name, value, current);
   }
@@ -488,8 +492,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this._columns;
   }
   set columns(value: readonly TableColumn<T>[]) {
-    if (this.isRebind('columns', value, this._columns)) return;
     const assignment = ++this.columnsAssignment;
+    if (this.assignedSources.matches('columns', value, this._columns)) return;
     const previous = this._columns;
     const columns: TableColumn<T>[] = [];
     const byKey = new Map<string, TableColumn<T>>();
@@ -520,6 +524,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       }
     }
     if (assignment !== this.columnsAssignment) return;
+    this.assignedSources.record('columns', value);
     this._columns = Object.freeze(columns);
     // Rebuilt here rather than in `willUpdate()`, so a synchronous `viewRows`, `pageRows` or
     // `editCell()` right after the assignment already resolves the new definitions.
@@ -561,7 +566,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.requestUpdate('maxRows', previous);
   }
 
-  private rowSource?: WeakRef<readonly T[]>;
+  private rowSource?: WeakRef<readonly T[]> | undefined;
+  /** The source whose rows are published; `rowSource` runs ahead of it during an admission. */
+  private admittedRowSource?: WeakRef<readonly T[]> | undefined;
   private rowSourceLength = 0;
   private rowsAssignment = 0;
   private _rows: readonly T[] = Object.freeze([]);
@@ -574,32 +581,41 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this._rows;
   }
   set rows(value: readonly T[]) {
-    if (this.isRebind('rows', value, this._rows)) return;
     const assignment = ++this.rowsAssignment;
+    if (this.assignedSources.matches('rows', value, this._rows)) {
+      // This write supersedes any admission in progress, whose source must not be re-admitted later.
+      this.rowSource = this.admittedRowSource;
+      return;
+    }
     const source = isRuntimeArray(value) ? value : undefined;
     // A reentrant maxRows update must re-admit the incoming source, even before its first snapshot.
-    this.rowSource = source ? new WeakRef(source) : undefined;
+    const reference = source ? new WeakRef(source) : undefined;
+    this.rowSource = reference;
     this.admitRows(source ?? [], assignment);
+    if (this.admittedRowSource === reference) this.assignedSources.record('rows', value);
   }
   /** Truncation needs admission itself to have stopped at `maxRows`: a source that ended, or threw,
    *  before the limit supplied everything it could, whatever its `length` claims. Stopped at the
-   *  limit, a `length` equal to what was read means the source is complete; any other (or an
-   *  unreadable) length means more rows exist. Nothing past the limit is read to find out.
+   *  limit, a plain array is complete when its `length` equals what was read (any other, or an
+   *  unreadable, length means more rows exist, and nothing past the limit is read to find out),
+   *  while an array with its own iterator is asked for one more value, since its `length` says
+   *  nothing about what it yields.
    *  `retainedSourceLength` is the recorded length of a source that is no longer available. */
   private admitRows(value: readonly T[], assignment: number, retainedSourceLength?: number): void {
     if (assignment !== this.rowsAssignment) return;
     const previous = this._rows;
     const sourceLength = retainedSourceLength === undefined ? readOwnArrayLength(value) : undefined;
-    const { rows, stoppedAtLimit } = admitSnapshot(value, this.maxRows);
+    const { rows, stoppedAtLimit, more } = admitSnapshot(value, this.maxRows);
     if (assignment !== this.rowsAssignment) return;
     const truncated = retainedSourceLength === undefined
-      ? stoppedAtLimit && sourceLength !== rows.length
+      ? stoppedAtLimit && (more ?? sourceLength !== rows.length)
       : retainedSourceLength > rows.length;
     // What a later re-admission without the source (collected) compares against.
     this.rowSourceLength = truncated
       ? Math.max(retainedSourceLength ?? sourceLength ?? 0, rows.length + 1)
       : rows.length;
     this._rows = rows;
+    this.admittedRowSource = this.rowSource;
     this._rowsTruncated = truncated;
     this.requestUpdate('rows', previous);
   }
@@ -889,11 +905,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return storedKeySetFacade(this._selectedKeys) as ReadonlySet<K>;
   }
   set selectedRowKeys(value: ReadonlySet<K>) {
-    if (this.isRebind('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
     const assignment = ++this.selectedKeysAssignment;
+    if (this.assignedSources.matches('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     // A write made while the source was being read (from its own iterator) is the later one.
     if (assignment !== this.selectedKeysAssignment) return;
+    this.assignedSources.record('selectedRowKeys', value);
     const previous = this._selectedKeys;
     this._selectedKeys = this.trimSelectedKeys(next);
     this.requestUpdate('selectedRowKeys', previous);
@@ -1128,11 +1145,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return storedKeySetFacade(this._expandedKeys) as ReadonlySet<K>;
   }
   set expandedRowKeys(value: ReadonlySet<K>) {
-    if (this.isRebind('expandedRowKeys', value, storedKeySetFacade(this._expandedKeys))) return;
     const assignment = ++this.expandedKeysAssignment;
+    if (this.assignedSources.matches('expandedRowKeys', value, storedKeySetFacade(this._expandedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
     // A write made while the source was being read (from its own iterator) is the later one.
     if (assignment !== this.expandedKeysAssignment) return;
+    this.assignedSources.record('expandedRowKeys', value);
     const previous = this._expandedKeys;
     this._expandedKeys = next;
     this.requestUpdate('expandedRowKeys', previous);
@@ -1322,7 +1340,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private readonly restorePriorityColumnsVisible = (): void => {
     const parsed = readPersistedState(
       this.storageFullKey,
-      (v): v is { priorityColumnsVisible?: unknown } => typeof v === 'object' && v !== null
+      (v): v is { priorityColumnsVisible?: unknown } => typeof v === 'object' && v !== null,
+      this
     );
     if (
       parsed &&
@@ -1592,12 +1611,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private onResizePointerDown = (event: PointerEvent): void => {
     // Only a primary press drags; a secondary or middle press keeps its native meaning.
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !Number.isFinite(event.clientX)) return;
     const handle = event.currentTarget as HTMLElement;
     const key = handle.dataset['colKey'];
     const column = key ? this.columnsByKey.get(key) : undefined;
     const header = handle.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (!key || !column || !header || !this.ownerDocument.defaultView) return;
+    if (!key || !column?.resizable || !header || !this.ownerDocument.defaultView) return;
     const replacedStartWidth = this.resizeState?.key === key ? this.resizeState.startWidth : undefined;
     this.cancelResizeGesture();
     const minWidth = this.minimumResizeWidth(column);
@@ -1623,6 +1642,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private onResizePointerMove = (event: PointerEvent): void => {
     const state = this.resizeState;
     if (!state || event.pointerId !== state.pointerId) return;
+    // The columns can change before the update that removes this separator.
+    if (!this.columnsByKey.get(state.key)?.resizable) {
+      this.cancelResizeGesture();
+      return;
+    }
     const width = columnResizePointerWidth(state.startWidth, state.startX, event.clientX, state.rtl, state.minWidth, state.maxWidth);
     if (this.resizedColumnWidths.get(state.key) === width) return;
     this._resizedColumnWidths = new Map(this.resizedColumnWidths).set(state.key, width);
@@ -1643,7 +1667,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const handle = event.currentTarget as HTMLElement;
     const key = handle.dataset['colKey'];
     const column = key ? this.columnsByKey.get(key) : undefined;
-    if (!column) return;
+    if (!column?.resizable) return;
 
     const minWidth = this.minimumResizeWidth(column);
     const maxWidth = this.maximumResizeWidth(column, minWidth);
@@ -1689,7 +1713,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       }
       const rendered = handle.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width;
       if (rendered && rendered > 0) {
-        const width = Math.round(rendered);
+        const minWidth = this.minimumResizeWidth(column);
+        const width = Math.round(columnResizeWidth(rendered, minWidth, this.maximumResizeWidth(column, minWidth)));
         measurements.push({ handle, width });
       }
     }
@@ -1709,7 +1734,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.resizeState = undefined;
     this.resizePointer.stop();
 
-    if (event.type !== 'pointerup') {
+    if (event.type !== 'pointerup' || !this.columnsByKey.get(state.key)?.resizable) {
       this.rollbackResizePreview(state);
       return;
     }
@@ -1778,8 +1803,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.syncAutoScrollMode(writes);
     this.applyStickyOffsets(writes);
     this.syncResizeHandleValues(writes);
-    this.recomputeHiddenPriorityColumns(writes);
+    // Stacking is decided first, so a table about to show every field as a card hides none of them.
+    // Cards turning back into a grid still measure as cards here; the update that renders the grid
+    // schedules the pass that measures its columns.
+    const wasStacked = this.stacked;
     this.syncAutoStack();
+    if (!wasStacked || this.stacked) this.recomputeHiddenPriorityColumns(writes);
     for (const apply of writes) apply();
   }
 
@@ -2397,13 +2426,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     footer: { cells: unknown[]; total: unknown } | undefined, hasExpand: boolean, hasRowTotal: boolean
   ): TemplateResult | typeof nothing {
     if (!footer) return nothing;
-    return html`<tr part="group-footer" role="row" aria-roledescription=${this.localize('tableRowTotal')}>
-      ${hasExpand ? html`<td part="group-footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}
-      ${this.columns.map(
+    return html`<tr part="group-footer" role="row" aria-roledescription=${this.localize('tableRowTotal')}
+      >${hasExpand ? html`<td part="group-footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${this.columns.map(
         (col, index) => html`<td part="group-footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${footer.cells[index] ?? ''}</td>`
-      )}
-      ${hasRowTotal ? html`<td part="group-footer-cell" role="gridcell" data-align="end">${footer.total ?? ''}</td>` : nothing}
-    </tr>`;
+      )}${hasRowTotal ? html`<td part="group-footer-cell" role="gridcell" data-align="end">${footer.total ?? ''}</td>` : nothing}</tr>`;
   }
 
   /** `rows` after filtering and (client-mode) sorting, ignoring pagination -- the same set
@@ -2459,10 +2485,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   private stopOwnedEvent = (event: Event): void => {
     event.stopPropagation();
-  };
-  private onLocalizedEditorFocus = (event: FocusEvent): void => {
-    this.localizedEditorCommit = null;
-    this.onNativeFocus(event);
   };
   private onNativeFocus = (event: FocusEvent): void => {
     event.stopPropagation();
@@ -2587,8 +2609,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private captureRovingFocus(changed: PropertyValues): void {
     this.rovingFocusSnapshot = null;
     const active = shadowFocusTarget(this);
-    const HTMLElementCtor = this.ownerDocument?.defaultView?.HTMLElement;
-    if (!HTMLElementCtor || !(active instanceof HTMLElementCtor)) return;
+    if (!isHtmlElement(active)) return;
 
     if (changed.has('columns') && active.matches(HEADER_CELL_SELECTOR)) {
       const headers = this.visibleHeaders();
@@ -2977,7 +2998,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // restored it on that pass, so writing it back would be redundant, and with no `storage-key` set
     // `writePersistedState(undefined, ...)` is a silent no-op regardless.
     if (this.persistReady && changed.has('priorityColumnsVisible')) {
-      writePersistedState(this.storageFullKey, { priorityColumnsVisible: this.priorityColumnsVisible });
+      writePersistedState(this.storageFullKey, { priorityColumnsVisible: this.priorityColumnsVisible }, this);
     }
     this.persistReady = true;
     // Every member of the priority-column family is inert without a `priority` column, not just the
@@ -3049,9 +3070,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             if (!mayRestoreHostFocus(this, null)) return;
             // The edited cell when it survived; otherwise (a listener removed its row or column)
             // the nearest surviving row, so focus never falls out of the grid.
+            // A surviving cell can refuse focus too: no longer editable, priority-hidden or inert.
             const cell = this.cellElementForToken(rowKey, columnKey);
-            if (cell) cell.focus();
-            else this.focusRowNear(rowKey, index);
+            if (cell && cell.offsetParent !== null) {
+              cell.focus();
+              if (shadowFocusTarget(this) === cell) return;
+            }
+            this.focusRowNear(rowKey, index);
           });
         }
       }
@@ -3097,12 +3122,17 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.focusRowNear(snapshot.targetKey, snapshot.index);
   }
 
-  /** Focuses the row with `token`, else the rendered row nearest `index`, else the first visible
-   *  header, else the grid itself -- so focus displaced from the body always stays in the table. */
+  /** Focuses the row with `token`, else the rendered row nearest `index` (later rows first), else
+   *  the first visible header, else the grid itself -- so focus displaced from the body always
+   *  stays in the table. A row that cannot take focus (inert, hidden) is passed over. */
   private focusRowNear(token: string | null, index: number): void {
     const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
-    const row = rows.find((candidate) => candidate.dataset['rowKey'] === token) ??
-      rows[Math.min(index, rows.length - 1)];
+    const start = Math.min(index, rows.length - 1);
+    const row = [
+      rows.find((candidate) => candidate.dataset['rowKey'] === token),
+      ...rows.slice(start),
+      ...rows.slice(0, start).reverse(),
+    ].find((candidate) => candidate !== undefined && isRovingTargetAvailable(candidate));
     if (row) {
       this.focusRow(row);
       return;
@@ -3199,10 +3229,17 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.editingCell = { rowKey, columnKey };
   }
 
-  /** The localized number editor and value its own Enter handling just committed through `change`,
-   *  so the table's Enter handler that runs next for the same keystroke does not commit it again.
-   *  Cleared when that handler consumes it and whenever the editor takes focus. */
-  private localizedEditorCommit: { field: Element; value: string } | null = null;
+  /** The value a localized number editor's own key handling just committed through `change`, so
+   *  the table's Enter handler that runs next for the same keystroke does not commit it again. The
+   *  editor's next keydown drops it (see `forgetLocalizedCommit`): an earlier keystroke's step, or
+   *  a commit made without a key, never swallows a later Enter. */
+  private readonly localizedEditorCommits = new WeakMap<EventTarget, string>();
+
+  /** Registered as a one-time capture listener from inside the committing dispatch, whose own
+   *  capture phase is already over at the editor, so it first runs on the following keydown. */
+  private readonly forgetLocalizedCommit = (event: Event): void => {
+    if (event.currentTarget) this.localizedEditorCommits.delete(event.currentTarget);
+  };
 
   private commitEdit(event: Event, rowKey: string, columnKey: string): void {
     event.stopPropagation();
@@ -3224,7 +3261,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     // serialize to `null`: refused like a bad input, leaving the editor open.
     if (typeof value === 'number' && !Number.isFinite(value)) return;
     if (event.type === 'change' && field.localName === tag('number-input')) {
-      this.localizedEditorCommit = { field, value: field.value };
+      this.localizedEditorCommits.set(field, field.value);
+      field.addEventListener('keydown', this.forgetLocalizedCommit, { capture: true, once: true });
     }
     this.emit('lr-cell-edit', Object.freeze({ row: entry.row, columnKey, value }));
     // Closes only the edit this commit belonged to: a listener that opened another editor keeps it.
@@ -3318,16 +3356,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (event.key === 'Enter') {
       event.preventDefault();
       const field = event.currentTarget as HTMLInputElement;
-      const committed = this.localizedEditorCommit;
-      this.localizedEditorCommit = null;
-      // The localized editor already committed this keystroke's value through its own `change`.
-      if (committed !== null && committed.field === field && committed.value === field.value) {
-        event.stopPropagation();
-        if (!alwaysOn && this.editingCell?.rowKey === rowKey && this.editingCell.columnKey === columnKey) {
-          this.editingCell = null;
-        }
-        return;
-      }
+      // The localized editor already committed this keystroke's value through its own `change`, which
+      // closed the edit it belonged to; an editor open now was re-opened by a commit listener.
+      if (this.localizedEditorCommits.get(field) === field.value) return;
       this.commitEdit(event, rowKey, columnKey);
     } else if (event.key === 'Escape' && !alwaysOn) {
       event.preventDefault();
@@ -3369,16 +3400,17 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       this.emit('lr-row-expand-toggle', detail);
       return;
     }
-    const mode = this.expansionMode;
-    const expandedContent = this.expandedContent;
+    const { expansionMode: mode, expandedContent, rows, rowKey, canExpand } = this;
     requestThenCommit({
       requestDetail: detail,
       emitRequest: (requestDetail, init: { cancelable: true }) =>
         this.emit('lr-row-expand-request', requestDetail, init),
       commit: () => {
-        // A request listener that detached the table, switched it to controlled expansion or
-        // replaced the expansion content leaves this proposal nothing to apply to.
-        if (!this.isConnected || this.expansionMode !== mode || this.expandedContent !== expandedContent) return;
+        // A request listener that detached the table, switched it to controlled expansion, or
+        // replaced the expansion content or the rows and callbacks that identify the proposed row
+        // leaves this proposal nothing to apply to (as row activation and sorting treat theirs).
+        if (!this.isConnected || this.expansionMode !== mode || this.expandedContent !== expandedContent ||
+          this.rows !== rows || this.rowKey !== rowKey || this.canExpand !== canExpand) return;
         // `'single'` starts from an empty set rather than deleting the other keys one by one, so
         // the mode's invariant holds even for a set seeded larger than it before the mode changed.
         let next =
@@ -3927,15 +3959,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : nothing}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onLocalizedEditorFocus}
+            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
+            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onNativeFocus}
             @blur=${this.onNativeBlur} @keydown=${onKeyDown}></lr-number-input>`
         : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
             @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
             @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
             .strings=${this.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : nothing}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onLocalizedEditorFocus}
+            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
+            @input=${this.onEditorInput} @change=${onChange} @focus=${this.onNativeFocus}
             @blur=${this.onNativeBlur} @keydown=${onKeyDown}></lr-number-input>`;
       return editor;
     }
@@ -3947,7 +3979,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           min=${isText ? nothing : col.editMin ?? nothing}
           max=${isText ? nothing : col.editMax ?? nothing}
           step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : nothing}
+          aria-invalid=${message ? 'true' : 'false'}
           aria-describedby=${message ? errorId : nothing}
           dir=${isText && value ? 'auto' : nothing}
           value=${value}
@@ -3968,7 +4000,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           min=${isText ? nothing : col.editMin ?? nothing}
           max=${isText ? nothing : col.editMax ?? nothing}
           step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : nothing}
+          aria-invalid=${message ? 'true' : 'false'}
           aria-describedby=${message ? errorId : nothing}
           dir=${isText && value ? 'auto' : nothing}
           .value=${value}
@@ -4006,9 +4038,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private renderSkeletonRows(hasExpand: boolean, hasRowTotal: boolean): TemplateResult[] {
     return Array.from(
       { length: this.effectiveSkeletonRows },
-      () => html`<tr part="row" role="row" data-skeleton-row>
-        ${hasExpand ? html`<td part="expand-toggle-cell" role="gridcell"></td>` : nothing}
-        ${this.columns.map(
+      () => html`<tr part="row" role="row" data-skeleton-row
+        >${hasExpand ? html`<td part="expand-toggle-cell" role="gridcell"></td>` : nothing}${this.columns.map(
           (col) => html`<td
             part="cell"
             role="gridcell"
@@ -4017,9 +4048,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             data-priority=${col.priority ?? nothing}
             data-sticky=${stickyDirection(col.sticky) ?? nothing}
           >${this.renderSkeletonPlaceholder()}</td>`
-        )}
-        ${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.renderSkeletonPlaceholder()}</td>` : nothing}
-      </tr>`
+        )}${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.renderSkeletonPlaceholder()}</td>` : nothing}</tr>`
     );
   }
 
@@ -4069,9 +4098,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  either data-empty branch in `render()`, the caller keeps `<thead>`, the filter field, and
    *  pagination mounted around this row instead of replacing them too. */
   private renderErrorRow(colspan: number): TemplateResult {
-    return html`<tr part="error-row" role="row">
-      <td part="error-cell" role="gridcell" colspan=${colspan}>${this.renderErrorContent(true)}</td>
-    </tr>`;
+    return html`<tr part="error-row" role="row"
+      ><td part="error-cell" role="gridcell" colspan=${colspan}>${this.renderErrorContent(true)}</td></tr
+    >`;
   }
 
   private get retainsRowsDuringLoad(): boolean {
@@ -4204,7 +4233,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               ? this.captionId
               : nothing}
             tabindex=${refreshing ? '-1' : nothing}
-            aria-busy=${refreshing ? 'true' : nothing}
+            aria-busy=${refreshing ? 'true' : 'false'}
             aria-multiselectable=${String(this.selectionMode === 'multiple')}
             ?data-has-column-widths=${hasColumnWidths}
             data-layout=${effectiveLayout}
@@ -4212,11 +4241,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             @keydown=${this.onTableKeyDown}
             @dblclick=${this.onTableDoubleClick}
             @focusin=${this.onTableFocusIn}
-          >
-            ${this.caption ? html`<caption part="caption" id=${this.captionId}>${this.caption}</caption>` : nothing}
-            <colgroup>
-              ${hasExpand ? html`<col style=${styleMap({ 'inline-size': 'var(--lr-icon-button-size)' })} />` : nothing}
-              ${this.columns.map(
+          >${this.caption ? html`<caption part="caption" id=${this.captionId}>${this.caption}</caption>` : nothing}<colgroup
+              >${hasExpand ? html`<col style=${styleMap({ 'inline-size': 'var(--lr-icon-button-size)' })} />` : nothing}${this.columns.map(
                 (col) =>
                   html`<col
                     data-col-key=${col.key}
@@ -4229,13 +4255,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                       'max-inline-size': sanitizeCssLength(col.maxWidth, 'height'),
                     })}
                   />`
-              )}
-              ${hasRowTotal ? html`<col />` : nothing}
-            </colgroup>
-            ${this.withoutHeaderRow ? nothing : html`<thead part="head">
-              <tr role="row">
-                ${hasExpand ? html`<th part="header-cell" role="columnheader" data-row-expand-toggle scope="col"><span class="sr-only">${this.localize('details')}</span></th>` : nothing}
-                ${this.columns.map((col) => {
+              )}${hasRowTotal ? html`<col />` : nothing}</colgroup
+            >${this.withoutHeaderRow ? nothing : html`<thead part="head"
+              ><tr role="row"
+                >${hasExpand ? html`<th part="header-cell" role="columnheader" data-row-expand-toggle scope="col"><span class="sr-only">${this.localize('details')}</span></th>` : nothing}${this.columns.map((col) => {
                   const active = Boolean(col.sortable) && this.sortKey === col.key;
                   const ariaSort = active ? (this.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
                   const headerAriaLabel = normalizeLabel(col.ariaLabel) ?? (normalizeLabel(col.label) ? undefined : col.key);
@@ -4260,16 +4283,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                       ? html` <span part=${active ? 'sort-icon sort-icon-active' : 'sort-icon sort-icon-inactive'}
                           data-dir=${active ? this.sortDir : nothing} aria-hidden="true">${active ? chevronIcon() : sortIcon()}</span>`
                       : nothing}${effectiveLayout === 'auto' ? this.renderEditSizer(col) : nothing}${this.renderResizeHandle(col)}</th>`;
-                })}
-                ${hasRowTotal ? html`<th part="header-cell" role="columnheader" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}
-              </tr>
-            </thead>`}
-            <tbody ?inert=${refreshing}
+                })}${hasRowTotal ? html`<th part="header-cell" role="columnheader" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}</tr
+            ></thead>`}<tbody ?inert=${refreshing}
               @click=${refreshing ? this.blockRefreshingRowEvent : nothing}
               @dblclick=${refreshing ? this.blockRefreshingRowEvent : nothing}
               @keydown=${refreshing ? this.blockRefreshingRowEvent : nothing}
-              @change=${refreshing ? this.blockRefreshingRowEvent : nothing}>
-              ${skeletonLoading
+              @change=${refreshing ? this.blockRefreshingRowEvent : nothing}
+              >${skeletonLoading
                 ? this.renderSkeletonRows(hasExpand, hasRowTotal)
                 : this.error && !refreshing
                 ? this.renderErrorRow(spanningColspan)
@@ -4289,11 +4309,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                         (entryIndex === 0 || !sameGroupKey(groupKey, previousGroupKey));
                       return [
                         isNewGroup
-                          ? html`<tr part="group-row" role="row">
-                              <td part="group-cell" role="gridcell" colspan=${spanningColspan}>${this.groupLabel
+                          ? html`<tr part="group-row" role="row"
+                              ><td part="group-cell" role="gridcell" colspan=${spanningColspan}>${this.groupLabel
                                   ? this.groupLabel(groupKey!, renderedGroupRows.get(groupKey!) ?? [])
-                                  : String(groupKey)}</td>
-                            </tr>`
+                                  : String(groupKey)}</td></tr
+                            >`
                           : nothing,
                         html`<tr
                           part="row"
@@ -4304,8 +4324,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                           aria-keyshortcuts=${this.rowActivation ? 'Enter Space' : nothing}
                           tabindex=${live(token === focusedRow ? '0' : '-1')}
                           ${applyRowAttributes(this.rowAttributeMap(row, entryIndex))}
-                        >
-                          ${hasExpand
+                        >${hasExpand
                             ? html`<td part="expand-toggle-cell" role="gridcell">${canExpandRow
                                   ? html`<button
                                       type="button"
@@ -4316,8 +4335,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                                       @click=${this.onExpandToggleClick}
                                     ><span part="row-expand-icon" aria-hidden="true">${chevronIcon()}</span></button>`
                                   : nothing}</td>`
-                            : nothing}
-                          ${this.columns.map((col, columnIndex) => {
+                            : nothing}${this.columns.map((col, columnIndex) => {
                             const heatShare = this.heatShare(col, row, heatDomain);
                             const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(this.readCellStyle(col, row)) : undefined;
                             const tintedStyle = heatShare === null ? cellStyle : { ...cellStyle, '--lr-table-heat-t': heatShare };
@@ -4393,33 +4411,28 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                               style=${styleMap(tintedStyle ?? EMPTY_CELL_STYLE)}
                               >${label}${body}</td
                             >`;
-                          })}
-                          ${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.rowTotal?.(row)}</td>` : nothing}
-                        </tr>`,
+                          })}${hasRowTotal ? html`<td part="row-total-cell" role="gridcell">${this.rowTotal?.(row)}</td>` : nothing}</tr
+                        >`,
                         rowExpanded
-                          ? html`<tr part="expanded-row" role="row" data-expanded-row-key=${token}>
-                              <td part="expanded-cell" role="gridcell" colspan=${spanningColspan}>${this.expandedContent?.(row)}</td>
-                            </tr>`
+                          ? html`<tr part="expanded-row" role="row" data-expanded-row-key=${token}
+                              ><td part="expanded-cell" role="gridcell" colspan=${spanningColspan}>${this.expandedContent?.(row)}</td></tr
+                            >`
                           : nothing,
                         this.renderGroupFooter(groupFooters?.get(key), hasExpand, hasRowTotal),
                       ];
                     }
-                  )}
-            </tbody>
-            ${this.columns.some((c) => c.footer)
-              ? html`<tfoot part="foot">
-                  <tr part="footer-row" role="row">
-                    ${hasExpand ? html`<td part="footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}
-                    ${this.columns.map(
+                  )}</tbody
+            >${this.columns.some((c) => c.footer)
+              ? html`<tfoot part="foot"
+                  ><tr part="footer-row" role="row"
+                    >${hasExpand ? html`<td part="footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${this.columns.map(
                       (col) => html`<td part="footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${this.aggregate(col.footer, col, col) ?? ''}</td>`
-                    )}
-                    ${hasRowTotal
+                    )}${hasRowTotal
                       ? html`<td part="footer-cell" role="gridcell" data-align="end">${this.aggregate(this.grandTotal) ?? ''}</td>`
-                      : nothing}
-                  </tr>
-                </tfoot>`
-              : nothing}
-          </table>`;
+                      : nothing}</tr
+                ></tfoot>`
+              : nothing}</table
+          >`;
 
     // Bound flush throughout: a host `white-space` that preserves breaks is inherited by every
     // part below, and template indentation would otherwise render as blank lines.
@@ -4457,8 +4470,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             })}</div>`
           : nothing}${this.priorityToggleAvailable ? this.renderRevealColumnsButton() : nothing}${this.hasMore
           ? html`<button part="more-button" type="button"
-              aria-disabled=${this.loadingMore ? 'true' : nothing}
-              aria-busy=${this.loadingMore ? 'true' : nothing}
+              aria-disabled=${this.loadingMore ? 'true' : 'false'}
+              aria-busy=${this.loadingMore ? 'true' : 'false'}
               @click=${this.onLoadMore}
             >${this.loadingMore ? this.loadingMoreText() : this.localizedOverride('loadMore', this.moreLabel)}</button>`
           : nothing}${hasPagination

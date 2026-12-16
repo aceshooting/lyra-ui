@@ -1,7 +1,7 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import '../../lr-app-rail.js';
 import '../../lr-app-rail-group.js';
@@ -268,18 +268,43 @@ describe('lr-app-rail-item focus repair', () => {
       'focus moves to the item base',
     );
   });
-});
 
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
+  it('moves focus from a removed last child to the item that held it', async () => {
+    const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item expanded
+      >Parent<lr-app-rail-item slot="children">Child</lr-app-rail-item></lr-app-rail-item
+    >`);
+    await item.updateComplete;
+    const child = item.querySelector<LyraAppRailItem>('[slot="children"]')!;
+    await child.updateComplete;
+    child.focus();
+    expect(document.activeElement === child).to.equal(true);
+    child.remove();
+    await waitUntil(
+      () => deepActiveElementIn(document) === item.shadowRoot!.querySelector('[part="base"]'),
+      'focus moves to the item base',
+    );
+  });
+
+  it('does not pull focus when its last child is removed after focus left it', async () => {
+    const item = await fixture<LyraAppRailItem>(html`<lr-app-rail-item expanded
+      >Parent<lr-app-rail-item slot="children">One</lr-app-rail-item><lr-app-rail-item slot="children">Two</lr-app-rail-item></lr-app-rail-item
+    >`);
+    await item.updateComplete;
+    const [one, two] = [...item.querySelectorAll<LyraAppRailItem>('[slot="children"]')];
+    await Promise.all([one!.updateComplete, two!.updateComplete]);
+    one!.focus();
+    one!.blur();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await nextFrame();
+    expect(document.activeElement === document.body).to.equal(true);
+    one!.remove();
+    await nextFrame();
+    two!.remove();
+    await waitUntil(() => item.shadowRoot!.querySelector('[part="toggle"]') === null);
+    await nextFrame();
+    expect(document.activeElement === document.body).to.equal(true);
+  });
+});
 
 function systemBackground(keyword: string): string {
   const probe = document.createElement('span');
@@ -330,6 +355,44 @@ describe('lr-app-rail forced colors', () => {
         await rail.updateComplete;
         await setForcedColors('none');
       }
+    });
+  }
+});
+
+describe('lr-app-rail icon-only ownership across disconnection', () => {
+  for (const owner of ['lr-app-rail-group', 'lr-app-rail-item'] as const) {
+    it(`releases a child moved out of a detached ${owner}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+      const parent = document.createElement(owner);
+      const child = document.createElement('lr-app-rail-item');
+      child.textContent = 'Child';
+      if (owner === 'lr-app-rail-item') child.slot = 'children';
+      parent.append(child);
+      parent.setAttribute('icon-only', '');
+      wrapper.append(parent);
+      await parent.updateComplete;
+      await waitUntil(() => child.hasAttribute('icon-only'), 'the owner forwards icon-only');
+      parent.remove();
+      wrapper.append(child);
+      await child.updateComplete;
+      await nextFrame();
+      expect(child.hasAttribute('icon-only')).to.equal(false);
+    });
+
+    it(`keeps icon-only on the children of a reparented ${owner}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div><section></section></div>`);
+      const parent = document.createElement(owner);
+      const child = document.createElement('lr-app-rail-item');
+      if (owner === 'lr-app-rail-item') child.slot = 'children';
+      parent.append(child);
+      parent.setAttribute('icon-only', '');
+      wrapper.append(parent);
+      await parent.updateComplete;
+      wrapper.querySelector('section')!.append(parent);
+      expect(child.hasAttribute('icon-only'), 'claimed again on reconnect').to.equal(true);
+      await parent.updateComplete;
+      await nextFrame();
+      expect(child.hasAttribute('icon-only')).to.equal(true);
     });
   }
 });

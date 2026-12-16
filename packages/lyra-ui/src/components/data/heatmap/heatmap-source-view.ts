@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues, type ReactiveControllerHost, type TemplateResult } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -8,6 +9,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { mayRestoreHostFocus } from '../../../internal/active-element.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { sqrtStep } from './heatmap-scale.js';
 import { MAX_HEATMAP_CELLS } from './heatmap-limits.js';
@@ -26,9 +28,11 @@ export interface HeatmapSourceHost extends HTMLElement, ReactiveControllerHost {
   matrixViewport: LyraHeatmapMatrixViewport | null;
   readonly matrixReducer: LyraHeatmapMatrixReducer;
   readonly data: HeatmapData;
-  readonly domain: readonly number[] | undefined;
+  /** The usable pinned `domain` as an ascending pair, else `null`. */
+  resolvedDomain(): [number, number] | null;
   readonly cellBudget: number;
   readonly effectiveLocale: string;
+  readonly renderMessageLocale: string;
   readonly effectiveDirection: 'ltr' | 'rtl';
   readonly multiple: boolean;
   readonly selectedCells: readonly HeatmapSelectedCell[];
@@ -91,7 +95,8 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
   if (!isMounting && tooltipOnly(changed)) return;
   if (!isMounting && (changed.has('locale') || changed.has('strings'))) { h.sourceRevealIntent++; h.sourceNavigationIntent++; controller.cancelExact(); }
   if (changed.has('data') || changed.has('maxCells')) h.sourceNeedsConfigure = true;
-  if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { controller.fail(); return; }
+  // The legend renders beside the error, so its stops and steps stay current without a valid query.
+  if (!['mean', 'min', 'max'].includes(h.matrixReducer)) { h.rebuildBoundedDecorations(); controller.fail(); return; }
   if (changed.has('matrixReducer') && controller.error) h.sourceNeedsConfigure = true;
   configureSource(h);
   if (h.sourceSelectedCellsInput !== h.selectedCells || h.sourceSelectedCellsEpoch !== controller.requests.epoch) {
@@ -100,7 +105,7 @@ export function sourceWillUpdate(h: HeatmapSourceHost, changed: PropertyValues, 
     for (const cell of normalizeSourceSelectedCells(h)) h.sourceSelectedKeys.add(`${cell.row}:${cell.col}`);
   }
   const domain = controller.domain;
-  h.cachedValueRange = h.domain && h.domain.length === 2 && h.domain.every(Number.isFinite) && h.domain[0]! <= h.domain[1]! ? [h.domain[0]!, h.domain[1]!] : domain ? [domain.min, domain.max] : null;
+  h.cachedValueRange = h.resolvedDomain() ?? (domain ? [domain.min, domain.max] : null);
   h.rebuildBoundedDecorations();
   const focused = shadowFocusTarget(h) as HTMLElement | null;
   if (focused?.dataset['sourceRow'] !== undefined && !controller.cells.some(cell => String(cell.row) === focused.dataset['sourceRow'] && String(cell.col) === focused.dataset['sourceCol'])) {
@@ -513,7 +518,7 @@ export function renderSource(h: HeatmapSourceHost, messages: HeatmapSourceMessag
   // The exact window's caller callbacks run once per window and presentation inputs, not on every
   // render: a hover tooltip or a status change re-renders without re-invoking them.
   const deps = [cells, source, epoch, h.cellInteractive, h.cellText, h.cellColor, h.effectiveLocale, h.valueFormatter, h.strings,
-    h.valueLabel];
+    h.valueLabel, h.renderMessageLocale, lyraLocaleCatalogVersion(h.renderMessageLocale)];
   const memo = sourcePresentationMemo.get(h);
   if (memo && memo.deps.length === deps.length && memo.deps.every((dep, index) => dep === deps[index])) return renderSourceView(h, messages, memo.presentation);
   const presentation: SourcePresentation = new Map();
@@ -562,7 +567,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
   const description = normalizeLabel(h.description);
   const tooltipAnchor = h.sourceTooltip ? sourceTooltipAnchor(h, h.sourceTooltip) : null;
   return html`<div part="base" aria-busy=${String(controller.loading)} @focusin=${() => { if (!h.sourceRestoringFocus) h.sourceFocusVersion++; }}>
-    <p part="source-summary">${summary} ${completeSummary}</p>
+    <p part="source-summary">${h.localize('sentencePair', undefined, { first: summary, second: completeSummary })}</p>
     <p id="source-help">${messages.keyboardHelp()}</p>
     ${description ? html`<p id="description" part="description" class="sr-only">${description}</p>` : nothing}
     ${controller.error ? html`<p part="source-error">${h.localize('heatmapSourceError')}</p>` : nothing}
@@ -573,7 +578,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
     ${h.sourceTooltip && tooltipAnchor ? html`<div part="tooltip" class=${tooltipAnchor.below ? 'tooltip-below' : nothing} dir=${h.effectiveDirection} style=${styleMap(tooltipAnchor.style)}>${sourceRangeLabel(h, messages, h.sourceTooltip.tile)}</div>` : nothing}
     ${h.accessibleCells ? html`<p>${windowLabel}</p><div part="source-exact-window" role="grid" aria-label=${authoredName ?? windowLabel}
       aria-multiselectable=${h.multiple ? 'true' : 'false'} aria-rowcount=${controller.rows} aria-colcount=${controller.cols} tabindex=${entry ? '-1' : '0'} data-source-entry @keydown=${(e: KeyboardEvent) => sourceKeydown(h, e)}>
-      ${[...rows].map(([row, rowCells]) => html`<div role="row" aria-rowindex=${row + 1}>${rowCells.map(cell => html`<div role="gridcell" aria-colindex=${cell.col + 1} aria-selected=${String(h.multiple ? h.sourceSelectedKeys.has(`${cell.row}:${cell.col}`) : h.selectedCell?.row === cell.row && h.selectedCell.col === cell.col)}><button part="cell" data-source-row=${cell.row} data-source-col=${cell.col}
+      ${guard([presentation, entry, h.multiple, h.multiple ? h.selectedCells : h.selectedCell, epoch], () => [...rows].map(([row, rowCells]) => html`<div role="row" aria-rowindex=${row + 1}>${rowCells.map(cell => html`<div role="gridcell" aria-colindex=${cell.col + 1} aria-selected=${String(h.multiple ? h.sourceSelectedKeys.has(`${cell.row}:${cell.col}`) : h.selectedCell?.row === cell.row && h.selectedCell.col === cell.col)}><button part="cell" data-source-row=${cell.row} data-source-col=${cell.col}
         ?disabled=${!presentation.get(cell)?.interactive} style=${styleMap({ backgroundColor: presentation.get(cell)?.color })}
         tabindex=${entry?.row === cell.row && entry?.col === cell.col ? '0' : '-1'}
         @focus=${() => {
@@ -583,7 +588,7 @@ function renderSourceView(h: HeatmapSourceHost, messages: HeatmapSourceMessages,
           if (h.sourceRestoringFocus || (controller.cursor?.row === cell.row && controller.cursor.col === cell.col)) return;
           controller.cursor = cell; h.sourceResult++;
         }}
-        @click=${() => { if (sourceCurrent(h, source, epoch) && controller.cells === cells) void sourceActivate(h, cell.row, cell.col, 'pointer'); }}>${presentation.get(cell)?.label}</button></div>`)}</div>`)}
+        @click=${() => { if (sourceCurrent(h, source, epoch) && controller.cells === cells) void sourceActivate(h, cell.row, cell.col, 'pointer'); }}>${presentation.get(cell)?.label}</button></div>`)}</div>`))}
     </div>` : nothing}
     ${h.withoutLegend ? nothing : h.renderLegend(h.cachedValueRange)}
     <div part="source-status">${controller.loading ? h.localize('loading') : nothing}</div>

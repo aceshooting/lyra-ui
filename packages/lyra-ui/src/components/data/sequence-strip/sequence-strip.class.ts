@@ -378,7 +378,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   private _categories: readonly SequenceStripCategory[] = [];
   private itemsSource?: unknown;
   private categoriesSource?: unknown;
-  /** Bumped by every snapshotting write, so a write made from inside a record getter (a reentrant
+  /** Bumped by every write, a rebind of the current value included, so a write made from inside a record getter (a reentrant
    *  assignment) is not overwritten when the outer snapshot finishes. */
   private itemsWrite = 0;
   private categoriesWrite = 0;
@@ -389,9 +389,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   @property({ attribute: false })
   get items(): readonly SequenceStripItem[] { return this._items; }
   set items(value: readonly SequenceStripItem[]) {
-    if (value === this.itemsSource || value === this._items) return;
-    this.itemsSource = value;
     const write = ++this.itemsWrite;
+    if (value === this.itemsSource || value === this._items) return;
     const previous = this._items;
     const seen = new Set<string>();
     const next: SequenceStripItem[] = [];
@@ -416,6 +415,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       if (write !== this.itemsWrite) return;
     }
     if (write !== this.itemsWrite) return;
+    this.itemsSource = value;
     this._items = Object.freeze(next);
     this.requestUpdate('items', previous);
   }
@@ -426,9 +426,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   @property({ attribute: false })
   get categories(): readonly SequenceStripCategory[] { return this._categories; }
   set categories(value: readonly SequenceStripCategory[]) {
-    if (value === this.categoriesSource || value === this._categories) return;
-    this.categoriesSource = value;
     const write = ++this.categoriesWrite;
+    if (value === this.categoriesSource || value === this._categories) return;
     const previous = this._categories;
     const seen = new Set<string>();
     const next: SequenceStripCategory[] = [];
@@ -451,6 +450,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
       if (write !== this.categoriesWrite) return;
     }
     if (write !== this.categoriesWrite) return;
+    this.categoriesSource = value;
     this._categories = Object.freeze(next);
     this.requestUpdate('categories', previous);
   }
@@ -690,7 +690,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   /** Cell names, cell colours and the generated summary, rebuilt only when one of their inputs changes. */
   private cellView(cells: readonly SequenceStripCell[]): NonNullable<LyraSequenceStrip['view']> {
     const locale = this.effectiveLocale;
-    const key = [cells, this._categories, this.markerLabel, locale, this.strings, lyraLocaleCatalogVersion(locale)];
+    const messageLocale = this.renderMessageLocale;
+    const key = [cells, this._categories, this.markerLabel, locale, messageLocale, this.strings, lyraLocaleCatalogVersion(messageLocale)];
     if (!this.view || key.some((part, index) => part !== this.viewKey[index])) {
       const categories = this.categoryMap();
       const number = getNumberFormat(locale);
@@ -1056,8 +1057,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   /** The legend re-renders only when one of its inputs changes. */
   private renderGuardedLegend(): unknown {
-    const locale = this.effectiveLocale;
-    return guard([this.categories, this.markerLabel, locale, this.strings, lyraLocaleCatalogVersion(locale)], () => this.renderLegend());
+    const messageLocale = this.renderMessageLocale;
+    return guard([this.categories, this.markerLabel, this.effectiveLocale, messageLocale, this.strings, lyraLocaleCatalogVersion(messageLocale)], () => this.renderLegend());
   }
 
   override render(): TemplateResult {

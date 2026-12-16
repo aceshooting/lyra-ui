@@ -305,7 +305,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
    * In either mode, populated meta describes the native link or button. */
   @property({ type: Boolean, attribute: 'overlay-meta', reflect: true }) overlayMeta = false;
 
-  /** Prevents activation while retaining the item in the rail. */
+  /** Prevents activation while retaining the item in the rail. The disclosure of an item with
+   *  `children` is disabled too, so set `expanded` to show or hide its nested items. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Marks this as the destination for the current page/view. Reflects
@@ -416,6 +417,9 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   private iconOnlyFocusRepair?: ComposedFocusRepairSnapshot;
   private semanticFocusRepair?: ComposedFocusRepairSnapshot;
   private childrenFocusRepair?: ComposedFocusRepairSnapshot;
+  /** The light-DOM node inside `[part="children"]` that last held focus. It outlives the node's
+   *  removal, when the document has already dropped focus and the slot no longer holds the node. */
+  private nestedFocus?: Element;
   private focusReturnTarget?: HTMLElement;
   private readonly childrenId = nextId('app-rail-item-children');
 
@@ -465,10 +469,42 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** The nested items the last `syncOwnedChildren()` marked. */
   private managedChildren = new Set<Element>();
 
+  private releaseOwnedChildren(): void {
+    for (const node of this.managedChildren) releaseIconOnly(node, this);
+    this.managedChildren = new Set();
+  }
+
+  private onChildrenFocusIn = (event: FocusEvent): void => {
+    this.nestedFocus = event.target as Element;
+  };
+
+  private onChildrenFocusOut = (event: FocusEvent): void => {
+    const left = this.nestedFocus;
+    if (event.relatedTarget !== null) {
+      // A move within the nested list reports its new holder through focusin.
+      this.nestedFocus = undefined;
+      return;
+    }
+    // Focus went nowhere. Engines that blur on removal dispatch this while the node is still
+    // attached, so let the removal settle: only a node that stayed lost focus by itself.
+    queueMicrotask(() => {
+      if (left && this.nestedFocus === left && this.contains(left)) this.nestedFocus = undefined;
+    });
+  };
+
   private onBaseClick = (event: MouseEvent): void => {
     if (this.disabled) return;
     if (safeLinkHref(this.href) && isModifiedLinkClick(event)) return;
     this.emit('lr-activate', { item: this });
+  };
+
+  /** Remembers where focus came from, so disabling the item can hand focus back there. */
+  private onToggleFocus = (event: FocusEvent): void => {
+    const related = event.relatedTarget;
+    if (related && (related as Node).nodeType === 1 && !composedContains(this, related as Element) &&
+      isComposedFocusAvailable(related as Element)) {
+      this.focusReturnTarget = related as HTMLElement;
+    }
   };
 
   private onToggleClick = (event: Event): void => {
@@ -476,6 +512,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // (composed events cross the shadow boundary): toggling a disclosure is not navigation, so it
     // must never trigger that close, unlike activating the link itself.
     event.stopPropagation();
+    if (this.disabled) return;
     const next = !this._expanded;
     requestThenCommit({
       requestDetail: { expanded: next },
@@ -559,7 +596,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       // A focused button that only gains `disabled` keeps its element but can no longer hold
       // focus, so it needs the same repair as a replaced control.
       const disabledInPlace = changed.has('disabled') && this.disabled;
-      this.semanticFocusRepair = (ownerReplaced || disabledInPlace) && shadowFocusTarget(this) === previous
+      const focused = shadowFocusTarget(this);
+      const focusLost = ((ownerReplaced || disabledInPlace) && focused === previous) ||
+        // The disclosure is disabled with its item.
+        (disabledInPlace && focused !== null && focused === this.renderRoot?.querySelector('[part="toggle"]'));
+      this.semanticFocusRepair = focusLost
         ? captureComposedFocusRepair(this, this.focusFallback() ?? previous) ?? undefined
         : undefined;
       // The flyout's hover and focus tracking belonged to the control being replaced, whose
@@ -571,14 +612,19 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // either moves to the item's own control instead of falling to the document body.
     const disclosure = this.renderRoot?.querySelector<HTMLElement>('[part="toggle"]') ?? null;
     if (disclosure && !this.hasChildrenSlotted) {
-      const active = deepActiveElement(this.ownerDocument);
-      const nested = this.renderRoot.querySelector('[part="children"]');
-      if (active === disclosure || (nested !== null && composedContains(nested, active))) {
-        this.childrenFocusRepair = captureComposedFocusRepair(
-          this,
-          () => this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
-        ) ?? undefined;
+      const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+      const nested = this.nestedFocus;
+      this.nestedFocus = undefined;
+      if (shadowFocusTarget(this) === disclosure) {
+        this.childrenFocusRepair = captureComposedFocusRepair(this, base) ?? undefined;
+      } else if (base && nested && !this.contains(nested)) {
+        this.childrenFocusRepair = {
+          activeElement: nested, candidate: base, document: this.ownerDocument, owner: this,
+        };
       }
+    } else if (this.nestedFocus && !this.contains(this.nestedFocus)) {
+      // Its siblings keep the list, so a later, unrelated emptying must not claim this old loss.
+      this.nestedFocus = undefined;
     }
     // The tooltip and the disclosure's accessible name both interpolate the label text.
     this.labelTextObserver.setEnabled(this.showTooltip || this.hasChildrenSlotted);
@@ -684,6 +730,9 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    // Reconnecting claims the nested items again; one moved out meanwhile must not stay icon-only.
+    this.releaseOwnedChildren();
+    this.nestedFocus = undefined;
     this.semanticFocusRepair = undefined;
     this.childrenFocusRepair = undefined;
     this.iconOnlyFocusRepair = undefined;
@@ -763,6 +812,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
           aria-expanded=${this._expanded ? 'true' : 'false'}
           aria-controls=${this.childrenId}
           aria-label=${this.localize('appRailItemToggle', undefined, { label: this.tooltipText })}
+          ?disabled=${this.disabled}
+          @focus=${this.onToggleFocus}
           @click=${this.onToggleClick}
         ><span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span></button>`
       : nothing;
@@ -770,6 +821,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     // it, so `aria-controls` always resolves to a real element whenever the toggle exists.
     const childrenList = hasChildren
       ? html`<span part="children" id=${this.childrenId} ?hidden=${!this._expanded}
+          @focusin=${this.onChildrenFocusIn} @focusout=${this.onChildrenFocusOut}
           ><slot name="children"></slot
         ></span>`
       : nothing;

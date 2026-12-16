@@ -139,6 +139,11 @@ describe('lr-lite-chart long histories', () => {
     chart.locale = 'fr-x-lite-limit';
     await chart.updateComplete;
     expect(text(part(chart, 'limit'))).to.equal('Registered limit text');
+    // A regional locale reads the same choice from its parent catalog.
+    registerLyraLocale('x-limit', { ...catalog, chartInputLimit: 'Parent limit text' });
+    chart.locale = 'x-limit-region';
+    await chart.updateComplete;
+    expect(text(part(chart, 'limit'))).to.equal('Parent limit text');
   });
 
   it('admits the held arrays again when zoom turns on or off', async () => {

@@ -1690,6 +1690,30 @@ describe('document-library containment, cursor recovery, rollback sync, descript
     }
   });
 
+  it('restores a partial select-all checkbox when a listener reverts the selection', async () => {
+    const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs} .selectedDocumentIds=${['d1']}></lr-document-library>`);
+    const table = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>('lr-table')!;
+    await table.updateComplete;
+    const header = table.shadowRoot!.querySelector<HTMLElement & { checked: boolean; indeterminate: boolean; updateComplete: Promise<boolean> }>('thead lr-checkbox')!;
+    await header.updateComplete;
+    const state = (): unknown[] => [header.checked, header.indeterminate,
+      header.shadowRoot!.querySelector('[aria-checked]')?.getAttribute('aria-checked') ?? header.getAttribute('aria-checked')];
+    const partial = state();
+    expect(partial.slice(0, 2)).to.deep.equal([false, true]);
+    let requests = 0;
+    el.addEventListener('lr-selection-change', () => {
+      requests += 1;
+      el.selectedDocumentIds = ['d1'];
+    });
+    header.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.click();
+    await el.updateComplete;
+    await table.updateComplete;
+    await header.updateComplete;
+    expect(requests).to.equal(1);
+    expect(el.selectedDocumentIds).to.deep.equal(['d1']);
+    expect(state()).to.deep.equal(partial);
+  });
+
   it('snapshots selectedDocumentIds and tagFilter via own data descriptors and lets newer reentrant writes win', async () => {
     const el = await fixture<LyraDocumentLibrary>(html`<lr-document-library .documents=${docs}></lr-document-library>`);
     let getterCalls = 0;

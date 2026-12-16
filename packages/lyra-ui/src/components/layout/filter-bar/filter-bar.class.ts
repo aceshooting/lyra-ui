@@ -833,17 +833,9 @@ const DATE_INPUT_EXPORT_PARTS = [
  * a letter -- rules out embedded whitespace and every other character that would need escaping to
  * appear in a `::part()` argument, without attempting to escape one in: `DOMTokenList` tokenizes
  * on raw ASCII whitespace, which a backslash escape cannot suppress. An id that fails this check
- * gets no per-filter handle at all; `fieldPartNames()` falls back to the bare `'field'` token. */
+ * gets no per-filter handle at all: its wrapper carries the bare `'field'` token. Every other wrapper
+ * is `field field-<filterId>`, so `::part(field)` matches every field and `::part(field-status)` one. */
 const SAFE_FILTER_ID_PART = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
-
-/** The `field` wrapper's `part` attribute for one filter: the shared `field` token plus, for a
- * `filterId` that is safe to embed (see `SAFE_FILTER_ID_PART`), a collision-resistant
- * `field-<filterId>` token letting a consumer target exactly that field --
- * `lr-filter-bar::part(field-status) { flex: 2 1 20rem; }` -- while `::part(field)` continues to
- * match every field. */
-function fieldPartNames(filterId: string): string {
-  return SAFE_FILTER_ID_PART.test(filterId) ? `field field-${filterId}` : 'field';
-}
 
 /** The three built-in types that declare a closed `options` set. They share option validation,
  * `<lr-option>`-style rendering data and the same option-label chip formatting; only the control
@@ -1263,6 +1255,12 @@ export class LyraFilterBar<
   private schemaGeneration = 0;
   private schemaAbortController?: AbortController;
 
+  constructor() {
+    super();
+    // An accessor has no field initializer, so the documented default is reflected from here.
+    this.requestUpdate('activeFiltersDisplay', undefined);
+  }
+
   /** Host-declared filter definitions, rendered in array order. The first 10,000 definitions and
    * nested collection entries are deeply snapshotted and frozen; assign a new array after changing them (the same array is ignored).
    * `null`/`undefined` is treated as an empty array rather than throwing. Choice options require
@@ -1351,7 +1349,8 @@ export class LyraFilterBar<
    *  writes clone and freeze the record and each string-array field, bounded to 10,000 keys and
    *  10,000 array entries, so mutations never affect this component's state or a subsequent
    *  `lr-input` detail. Assign a new record after changes (the same record is ignored). `null`/`undefined` writes clear to the canonical
-   *  empty record while reads stay non-null. A write that changes a filter's committed value
+   *  empty record while reads stay non-null, and discard every pending debounced draft, even when
+   *  nothing was committed yet or the previous write was `null`/`undefined` too. A record write that changes a filter's committed value
    *  discards that filter's pending debounced draft, so the draft can no longer land later and
    *  overwrite it; a draft whose filter the write leaves unchanged keeps going. After any value
    *  change, each composed select, combobox and date input is re-synced to the committed value, so
@@ -1366,7 +1365,10 @@ export class LyraFilterBar<
     return cloneFilterValue(this._value) as LyraFilterBarValueFor<Defs>;
   }
   set value(next: LyraFilterBarValueFor<Defs> | null | undefined) {
-    if (next === this.valueInput) return;
+    // A nullish write is an explicit clear, not a record echo: while a draft is pending it must
+    // still run, even when the previous write was nullish as well.
+    const clears = next === null || next === undefined;
+    if (next === this.valueInput && !(clears && this.debounceControllers.size > 0)) return;
     this.valueInput = next;
     const old = this._value;
     // Pinned to the un-narrowed class -- see the `filters` setter's identical note.
@@ -1385,7 +1387,7 @@ export class LyraFilterBar<
     // later and overwrite it; a draft whose filter the write left unchanged (an echo of another
     // filter's commit) keeps going.
     for (const id of [...this.debounceControllers.keys()]) {
-      if (!sameFieldValue(ownFieldValue(old, id), ownFieldValue(this._value, id))) this.cancelDebounce(id);
+      if (clears || !sameFieldValue(ownFieldValue(old, id), ownFieldValue(this._value, id))) this.cancelDebounce(id);
     }
     this.requestUpdate('value', old);
   }
@@ -1747,6 +1749,7 @@ export class LyraFilterBar<
     if (!shouldRepairFocus) return;
     // This removal owns its own, more specific landing (the cleared filter's control).
     this.updateFocusGeneration += 1;
+    this.unsettledFocusRepair = undefined;
     this.chipRemovalRepairPending = true;
     void this.updateComplete.then(() => {
       this.chipRemovalRepairPending = false;
@@ -1911,6 +1914,7 @@ export class LyraFilterBar<
     this.resetLostFocus = false;
     this.chipFocusGeneration += 1;
     this.updateFocusGeneration += 1;
+    this.unsettledFocusRepair = undefined;
     this.chipRemovalRepairPending = false;
     this.closeCheckboxMenus();
     this.schemaAbortController?.abort();
@@ -1966,7 +1970,7 @@ export class LyraFilterBar<
       if (def.type !== 'text' || this.hasPendingDebounce(def.filterId)) continue;
       const field = fields.get(def.filterId);
       if (!field) continue;
-      const raw = this._value[def.filterId];
+      const raw = ownFieldValue(this._value, def.filterId);
       const next = typeof raw === 'string' ? raw : '';
       if (field.value !== next) field.value = next;
     }
@@ -2019,6 +2023,9 @@ export class LyraFilterBar<
    *  (`-1` for any other focused part). `updated()` consumes it. */
   private focusBeforeUpdate: number | undefined;
   private updateFocusGeneration = 0;
+  /** A repair `repairFocusAfterUpdate()` started but has not settled. An update queued before the
+   *  composed children resolve finds focus already dropped, so it inherits this instead. */
+  private unsettledFocusRepair: number | undefined;
   private chipRemovalRepairPending = false;
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -2029,7 +2036,8 @@ export class LyraFilterBar<
       this.resetDisabled;
     this.focusBeforeUpdate = focused
       ? Array.from(this.renderRoot.querySelectorAll('[part="chip"]')).indexOf(focused)
-      : undefined;
+      : this.unsettledFocusRepair;
+    this.unsettledFocusRepair = undefined;
   }
 
   /** An update can unmount or disable the focused part -- a chip hidden by `activeFiltersDisplay`
@@ -2039,12 +2047,15 @@ export class LyraFilterBar<
    *  that survived, or that the user moved elsewhere, is left alone. */
   private repairFocusAfterUpdate(chipIndex: number): void {
     const generation = ++this.updateFocusGeneration;
+    this.unsettledFocusRepair = chipIndex;
     const children = Array.from(
       this.renderRoot.querySelectorAll('[data-filter-id], [part="chip"], [part="reset-button"]'),
     ).map((child) => (child as Partial<{ updateComplete: Promise<unknown> }>).updateComplete ?? Promise.resolve());
     void Promise.all(children).then(() => {
-      // A newer update (re-enabling, a further value write) re-captures focus and owns the repair.
+      // A newer update (re-enabling, a further value write) re-captures focus, or inherits this
+      // unsettled repair when focus is already lost, and owns the landing.
       if (generation !== this.updateFocusGeneration || !this.isConnected || this.isUpdatePending) return;
+      this.unsettledFocusRepair = undefined;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
       const chip = chipIndex >= 0 && chips.length > 0
         ? chips[Math.min(chipIndex, chips.length - 1)]
@@ -2539,7 +2550,7 @@ export class LyraFilterBar<
             // `renderControl`'s own `'select'` fallback. Keyed on `'chip'` exactly, never on
             // "not a known type": an unrecognized `type` must still fall back to `<lr-select>`.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
-            .map((def) => html`<div part=${fieldPartNames(def.filterId)}
+            .map((def) => html`<div part=${SAFE_FILTER_ID_PART.test(def.filterId) ? `field field-${def.filterId}` : 'field'}
               >${this.renderControl(def, activeDisplay.get(def.filterId))}<span
                 class="validation-spacer"
                 aria-hidden="true"

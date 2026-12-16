@@ -686,6 +686,7 @@ export class LyraFlowMinimap extends LyraElement {
     >
       <svg
         part="map"
+        aria-hidden="true"
         viewBox="${vbX} ${vbY} ${vbW} ${vbH}"
         preserveAspectRatio="xMidYMid meet"
         @click=${this.onMapClick}

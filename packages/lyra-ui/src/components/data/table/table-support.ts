@@ -154,17 +154,30 @@ export function normalizeRowAttributes(value: unknown): { attributes: Map<string
 }
 
 /** A bounded row snapshot plus whether admission stopped at `limit` (rather than at the end of the
- *  source, or at a value the source failed to supply). Reads at most `limit` values, so a getter
- *  past the limit is never invoked. */
-export function admitSnapshot<Value>(values: Iterable<Value>, limit: number): { rows: readonly Value[]; stoppedAtLimit: boolean } {
+ *  source, or at a value the source failed to supply). Reads at most `limit` values of a source that
+ *  iterates as a plain array, so a getter past the limit is never invoked, and leaves `more`
+ *  undefined: its `length` answers that. Any other iterator is asked for one value past the limit,
+ *  and `more` says whether it had one. */
+export function admitSnapshot<Value>(
+  values: Iterable<Value>,
+  limit: number,
+): { rows: readonly Value[]; stoppedAtLimit: boolean; more?: boolean | undefined } {
   const snapshot: Value[] = [];
   let stoppedAtLimit = false;
+  let more: boolean | undefined;
   let iterator: Iterator<Value> | undefined;
   try {
-    iterator = values[Symbol.iterator]();
+    const iterate = values[Symbol.iterator] as () => Iterator<Value>;
+    const plain = iterate === Array.prototype[Symbol.iterator];
+    iterator = iterate.call(values);
     for (;;) {
       if (snapshot.length >= limit) {
         stoppedAtLimit = true;
+        if (!plain) {
+          // Settled before the read: a source that throws here supplied everything it could.
+          more = false;
+          more = !iterator.next().done;
+        }
         break;
       }
       const step = iterator.next();
@@ -174,14 +187,14 @@ export function admitSnapshot<Value>(values: Iterable<Value>, limit: number): { 
   } catch {
     // Retain the safe prefix when an untyped iterable throws.
   }
-  if (stoppedAtLimit) {
+  if (stoppedAtLimit && more !== false) {
     try {
       iterator?.return?.();
     } catch {
       // A hostile iterator cannot fail admission while it is being closed.
     }
   }
-  return { rows: Object.freeze(snapshot), stoppedAtLimit };
+  return { rows: Object.freeze(snapshot), stoppedAtLimit, more };
 }
 
 export function keySet(values: Iterable<string | number>, limit = MAX_TABLE_COLLECTION_ENTRIES): Set<string | number> {

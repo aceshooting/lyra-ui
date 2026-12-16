@@ -43,7 +43,7 @@ export const styles = css`
   [part='data-table-button']:active {
     background: var(
       --lr-chart-data-table-button-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-chart-data-table-button-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
   [part='data-table-button']:focus-visible {
@@ -86,7 +86,7 @@ export const styles = css`
   [part='reset-zoom-button']:active {
     background: var(
       --lr-chart-reset-zoom-button-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-chart-reset-zoom-button-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
   [part='reset-zoom-button']:focus-visible {

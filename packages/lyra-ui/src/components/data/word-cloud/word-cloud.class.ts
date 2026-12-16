@@ -449,8 +449,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   private _words: readonly WordCloudWord[] = [];
   private readonly assignedSources = new CollectionSourceTracker();
-  /** Bumped by each snapshotting collection write, so an assignment made from inside a caller
-   *  getter is not overwritten when the outer snapshot finishes. */
+  /** Bumped by each collection write, a rebind of the current value included, so an assignment made
+   *  from inside a caller getter is not overwritten when the outer snapshot finishes. */
   private readonly collectionWrites = { words: 0, palette: 0, legend: 0 };
   private inputDroppedCount = 0;
   private inputTruncatedCount = 0;
@@ -464,12 +464,13 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   @property({ attribute: false })
   get words(): readonly WordCloudWord[] { return this._words; }
   set words(value: readonly WordCloudWord[]) {
-    if (this.assignedSources.isRebind('words', value, this._words)) return;
     const write = ++this.collectionWrites.words;
+    if (this.assignedSources.matches('words', value, this._words)) return;
     const previous = this._words;
     const normalized = normalizeWords(value);
     // A record getter may assign a newer collection; that assignment already published and wins.
     if (write !== this.collectionWrites.words) return;
+    this.assignedSources.record('words', value);
     this._words = normalized.items;
     this.inputDroppedCount = normalized.dropped;
     this.inputTruncatedCount = normalized.truncated;
@@ -532,11 +533,12 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   @property({ attribute: false })
   get palette(): readonly string[] | undefined { return this._palette; }
   set palette(value: readonly string[] | undefined) {
-    if (this.assignedSources.isRebind('palette', value, this._palette)) return;
     const write = ++this.collectionWrites.palette;
+    if (this.assignedSources.matches('palette', value, this._palette)) return;
     const previous = this._palette;
     const palette = normalizePalette(value);
     if (write !== this.collectionWrites.palette) return;
+    this.assignedSources.record('palette', value);
     this._palette = palette;
     this.paint = undefined;
     this.requestUpdate('palette', previous);
@@ -553,11 +555,12 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   @property({ attribute: false })
   get legend(): readonly WordCloudLegendItem[] { return this._legend; }
   set legend(value: readonly WordCloudLegendItem[]) {
-    if (this.assignedSources.isRebind('legend', value, this._legend)) return;
     const write = ++this.collectionWrites.legend;
+    if (this.assignedSources.matches('legend', value, this._legend)) return;
     const previous = this._legend;
     const normalized = normalizeLegend(value);
     if (write !== this.collectionWrites.legend) return;
+    this.assignedSources.record('legend', value);
     this._legend = normalized.items;
     this.legendDroppedCount = normalized.dropped;
     this.legendTruncatedCount = normalized.truncated;
@@ -608,6 +611,8 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Mount is silent: a reconnection, a same-task move included, refreshes the summary quietly.
+    this.announcements.forget('prepared');
     // A moved or adopted cloud may now inherit different palette or typography tokens, and the
     // theme watcher reports only changes made while connected.
     if (this.hasUpdated) this.onThemeInvalidated();
@@ -715,6 +720,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
       }
       return colors[word.originalIndex % colors.length]!;
     });
+    const seen = new Set<string>();
     const entries =
       this.legendInputCount > 0
         ? this.legend
@@ -722,7 +728,10 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
             if (!word.group && !word.color) return items;
             const label = word.group || word.text;
             const color = fills[index]!;
-            if (!items.some((item) => item.label === label && item.color === color)) items.push({ label, color });
+            const key = `${color}\u0000${label}`;
+            if (seen.has(key)) return items;
+            seen.add(key);
+            items.push({ label, color });
             return items;
           }, []);
     return { fills, legend: entries.map(({ label, color }) => ({ label, color: sanitizeCssColor(color) ?? 'transparent' })) };

@@ -8,13 +8,13 @@ import {
   hoverUntilMatched,
   resetMouse,
   sendMouse,
+  settlePointer,
 } from "../../../../test/wtr-mouse.js";
 import { readScrollbarColor, readScrollbarWidth } from "../../../../test/scrollbar-reporting.js";
+import { nextFrame } from '../../../../test/frames.js';
 
 /** `lr-scroll` and the edge recompute are coalesced through one `requestAnimationFrame` tick, so a
  *  synthetic `scroll` dispatch settles a frame later rather than synchronously. */
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 describe("<lr-scroller>", () => {
   it('coalesces initial edge measurements and later same-turn slot changes', async () => {
@@ -813,6 +813,8 @@ describe("<lr-scroller>", () => {
       expect(hovered.outlineOffset).to.equal("-2px");
 
       await sendMouse({ type: "down" });
+      // The press must keep the outline: give it two frames to change before asserting it did not.
+      await settlePointer();
       const pressed = getComputedStyle(viewport);
       expect(pressed.outlineWidth).to.equal("3px");
       expect(pressed.outlineStyle).to.equal("dashed");

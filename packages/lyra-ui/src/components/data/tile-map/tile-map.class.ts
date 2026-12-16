@@ -168,7 +168,7 @@ export class LyraTileMap extends LyraElement {
   @property() label = '';
   /** Heading for the formatted values in the legend and table. Blank text uses the localized
    *  heading. */
-  @property({ attribute: 'value-label' }) valueLabel = '';
+  @property({ attribute: 'value-label' }) valueLabel?: string;
   /** Display the ranked table visually. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;
   /** Formats the legend endpoints, titles and table values. */
@@ -197,7 +197,7 @@ export class LyraTileMap extends LyraElement {
     const caption = normalizeLabel(this.label);
     const name = normalizeLabel(authored) ?? caption ?? this.localize('map');
     const plotName = authored === '' ? undefined : name;
-    const heading = normalizeLabel(this.valueLabel) ?? this.localize('chartTableValue');
+    const heading = this.valueLabel === '' ? '' : normalizeLabel(this.valueLabel) ?? this.localize('chartTableValue');
     return html`<figure part="base">
       <figcaption>${caption ?? ''}</figcaption>
       ${plotted.length ? html`<svg part="plot" role=${plotName ? 'img' : nothing} aria-label=${plotName ?? nothing}

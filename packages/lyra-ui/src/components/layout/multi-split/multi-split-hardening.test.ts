@@ -5,6 +5,7 @@ import type { LyraMultiSplit } from './multi-split.class.js';
 import type { LyraSplitPanel } from '../../lr-split-panel.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { twoFrames } from '../../../../test/frames.js';
+import { trackRenderedStateWatches } from '../../../../test/rendered-state-watches.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
@@ -302,3 +303,156 @@ describe('lr-multi-split hardening', () => {
   });
 });
 
+describe('lr-multi-split initial reflection', () => {
+  it('reflects every closed-set default on first render', async () => {
+    const split = await fixture<LyraMultiSplit>(html`<lr-multi-split><div>A</div><div>B</div></lr-multi-split>`);
+    expect(['orientation', 'orientation-breakpoint-basis', 'narrow-orientation', 'collapse', 'collapse-breakpoint-basis']
+      .map((name) => split.getAttribute(name))).to.deep.equal(['horizontal', 'container', 'vertical', 'none', 'container']);
+  });
+});
+
+describe('lr-multi-split panel transfers', () => {
+  const authored = (panel: HTMLElement): unknown[] => [
+    panel.style.flex, panel.style.order, panel.hidden, panel.hasAttribute('inert'), panel.getAttribute('data-collapse-state'),
+  ];
+  const AUTHORED = ['1 1 10px', '7', false, false, null];
+
+  /** Two splits; the second owns `moved`, an authored-style panel that its collapse hides. */
+  async function pair(): Promise<{ wrapper: HTMLElement; first: LyraMultiSplit; second: LyraMultiSplit; moved: HTMLElement }> {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-multi-split style="inline-size:300px;block-size:80px"><div>A1</div><div>A2</div></lr-multi-split>
+      <lr-multi-split collapse="start" style="inline-size:300px;block-size:80px"><div id="moved" style="flex: 1 1 10px; order: 7">B1</div><div>B2</div></lr-multi-split>
+    </div>`);
+    const [first, second] = [...wrapper.querySelectorAll<LyraMultiSplit>('lr-multi-split')];
+    await Promise.all([first!.updateComplete, second!.updateComplete]);
+    second!.collapseState = 'floating';
+    await second!.updateComplete;
+    const moved = wrapper.querySelector<HTMLElement>('#moved')!;
+    expect(moved.hidden, 'the owning split hides its collapsed panel').to.equal(true);
+    return { wrapper, first: first!, second: second!, moved };
+  }
+
+  async function releaseAndRead(moved: HTMLElement): Promise<unknown[]> {
+    await twoFrames();
+    const index = [...moved.parentElement!.children].indexOf(moved);
+    expect([moved.hidden, moved.style.order], 'the new split projects its own order').to.deep.equal([false, String(index * 2)]);
+    moved.remove();
+    await twoFrames();
+    return authored(moved);
+  }
+
+  it('restores a panel taken over by a split that reconnects with an update already pending', async () => {
+    const { wrapper, first, moved } = await pair();
+    first.requestUpdate();
+    first.remove();
+    first.append(moved);
+    wrapper.prepend(first);
+    expect(await releaseAndRead(moved)).to.deep.equal(AUTHORED);
+  });
+
+  it('restores a panel taken over by a split that connects for the first time', async () => {
+    const { wrapper, moved } = await pair();
+    const fresh = document.createElement('lr-multi-split');
+    fresh.style.cssText = 'inline-size:300px;block-size:80px';
+    wrapper.prepend(fresh);
+    fresh.append(document.createElement('div'), moved);
+    expect(await releaseAndRead(moved)).to.deep.equal(AUTHORED);
+  });
+
+  it('restores a panel taken over by a split whose slot already changed in the same turn', async () => {
+    const { first, moved } = await pair();
+    first.append(document.createElement('div'));
+    first.append(moved);
+    expect(await releaseAndRead(moved)).to.deep.equal(AUTHORED);
+  });
+
+  it('keeps projecting a panel that visits another split and returns in one turn', async () => {
+    const { wrapper, first, second, moved } = await pair();
+    first.remove();
+    first.append(moved);
+    wrapper.prepend(first);
+    second.prepend(moved);
+    await twoFrames();
+    expect(moved.hidden, 'the owning split hides it again').to.equal(true);
+    moved.remove();
+    await twoFrames();
+    expect(authored(moved)).to.deep.equal(AUTHORED);
+  });
+});
+
+describe('lr-multi-split moved while its drawer is open', () => {
+  it('forgets openers from the previous document on adoption', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button id="opener">Open</button><lr-multi-split collapse="start"
+      style="inline-size:500px;block-size:200px"><div><button>Inside</button></div><div>Main</div></lr-multi-split></div>`);
+    const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    const state = split as unknown as { overlayOpener: HTMLElement | null; overlayReturnTarget: HTMLElement | null };
+    split.collapseState = 'floating';
+    await split.updateComplete;
+    wrapper.querySelector<HTMLElement>('#opener')!.focus();
+    split.open = true;
+    await split.updateComplete;
+    expect([state.overlayOpener?.id, state.overlayReturnTarget?.id]).to.deep.equal(['opener', 'opener']);
+    document.implementation.createHTMLDocument('other').body.append(split);
+    expect([state.overlayOpener === null, state.overlayReturnTarget === null]).to.deep.equal([true, true]);
+  });
+
+  it('keeps owning its panels after a move within the document', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><section></section><lr-multi-split collapse="start"
+      style="inline-size:500px;block-size:200px"><div><button>Inside</button></div><div>Main</div></lr-multi-split></div>`);
+    const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    split.collapseState = 'floating';
+    split.open = true;
+    await split.updateComplete;
+    wrapper.querySelector('section')!.append(split);
+    await split.updateComplete;
+    await twoFrames();
+    const panel = split.children[0]!;
+    expect([panel.getAttribute('role'), panel.getAttribute('data-collapse-state'), (split.children[1] as HTMLElement).style.order])
+      .to.deep.equal(['dialog', 'floating', '2']);
+  });
+
+  for (const move of ['detached first', 'in one step']) it(`leaves nothing watching the old document and still closes in the new one, ${move}`, async () => {
+    const frames = [...(await fixture<HTMLElement>(html`<div>
+      <iframe style="inline-size:600px;block-size:300px" srcdoc="<!doctype html><body></body>"></iframe>
+      <iframe style="inline-size:600px;block-size:300px" srcdoc="<!doctype html><body></body>"></iframe>
+    </div>`)).querySelectorAll('iframe')];
+    await waitUntil(() => frames.every((frame) =>
+      frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc'));
+    const [source, target] = frames.map((frame) => frame.contentDocument!) as [Document, Document];
+    const left = trackRenderedStateWatches(source.defaultView!);
+    const entered = trackRenderedStateWatches(target.defaultView!);
+    const split = document.createElement('lr-multi-split');
+    split.collapse = 'start';
+    split.style.cssText = 'inline-size:500px;block-size:200px';
+    split.innerHTML = '<div><button>Inside</button></div><div>Main</div>';
+    try {
+      source.body.append(split);
+      await split.updateComplete;
+      split.collapseState = 'floating';
+      await split.updateComplete;
+      split.open = true;
+      await split.updateComplete;
+      await waitUntil(() => left.active() > 0, 'the open drawer watches whether it is rendered');
+      if (move === 'detached first') {
+        split.remove();
+        target.adoptNode(split);
+        await twoFrames();
+        expect([left.active(), entered.active()], 'a detached drawer watches nothing').to.deep.equal([0, 0]);
+      }
+      target.body.append(split);
+      await split.updateComplete;
+      expect(split.open).to.equal(true);
+      await waitUntil(() => entered.active() > 0, 'the reconnected drawer watches again');
+      expect(left.active()).to.equal(0);
+      // The drawer answers once its panel has a layout box in the new document.
+      await waitUntil(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return !split.open;
+      }, 'Escape closes the drawer in its new document');
+    } finally {
+      split.remove();
+      left.restore();
+      entered.restore();
+    }
+  });
+});

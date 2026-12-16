@@ -17,6 +17,7 @@ import { registerLyraLocale } from "../../../internal/localization.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { focusByKeyboard } from "../../../../test/wtr-focus.js";
 import { sendKeys } from '@web/test-runner-commands';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-widget', 'compact');
@@ -2459,26 +2460,8 @@ it("disables the rendered collapse/fullscreen icon rotate transition under reduc
   );
   expect(controls.length).to.equal(2);
 
-  const reducedRule = el
-    .shadowRoot!.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === "(prefers-reduced-motion: reduce)" &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule &&
-            nested.selectorText.includes('[part="collapse-button"]') &&
-            nested.selectorText.includes('[part="fullscreen-button"]')
-        )
-    );
-  expect(reducedRule?.conditionText).to.equal(
-    "(prefers-reduced-motion: reduce)"
-  );
-
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = "not all";
+    await setReducedMotion('no-preference');
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => resolve())
     );
@@ -2488,7 +2471,7 @@ it("disables the rendered collapse/fullscreen icon rotate transition under reduc
       expect(parseFloat(computed.transitionDuration)).to.be.greaterThan(0);
     }
 
-    reducedRule!.media.mediaText = "all";
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => resolve())
     );
@@ -2498,7 +2481,7 @@ it("disables the rendered collapse/fullscreen icon rotate transition under reduc
       expect(parseFloat(computed.transitionDuration)).to.equal(0);
     }
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

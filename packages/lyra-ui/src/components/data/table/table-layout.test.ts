@@ -10,6 +10,7 @@ import { readScrollbarColor, readScrollbarWidth } from '../../../../test/scrollb
 // dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
 import '../../../translations/ar/data.js';
 import { installTableTestHooks, type Row, columns, rows, forcedWidthHeaderCell, priorityColumns, watchPriorityChurn, nextPriorityFrame } from '../../../../test/table.js';
+import { nextFrame } from '../../../../test/frames.js';
 installTableTestHooks();
 
 
@@ -174,7 +175,6 @@ it('does not hide a priority column in a NARROW container when the content actua
   // explicitly let a couple of the ResizeObserver-driven layout passes this component schedules
   // settle first -- mirrors the reconnect-settle pattern used elsewhere in this file for the same
   // ResizeObserver.
-  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await nextFrame();
   await nextFrame();
   await nextFrame();
@@ -204,7 +204,6 @@ it('settles into a stable hidden state across repeated layout passes, without os
   expect(base.hasAttribute('data-hide-priority-low')).to.be.true;
   expect(base.hasAttribute('data-hide-priority-medium')).to.be.true;
 
-  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   for (let i = 0; i < 6; i++) {
     await nextFrame();
     expect(base.hasAttribute('data-hide-priority-low')).to.be.true;
@@ -1349,7 +1348,6 @@ describe('sticky-offset observation across reconnect', () => {
     // newly-observed element one rendering frame after observe(); let that
     // delivery settle first so the header resize below is only observable
     // through a live per-header observation, not the initial delivery.
-    const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await nextFrame();
     await nextFrame();
 

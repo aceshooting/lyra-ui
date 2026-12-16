@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import '../../lr-accordion.js';
@@ -11,17 +11,6 @@ import type { LyraAccordionItem } from '../../lr-accordion-item.js';
 
 const buttonFor = (item: LyraAccordionItem): HTMLButtonElement =>
   item.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 async function threeItems(): Promise<{ accordion: LyraAccordion; items: LyraAccordionItem[] }> {
   const accordion = await fixture<LyraAccordion>(html`<lr-accordion>
@@ -157,5 +146,60 @@ describe('lr-accordion-item template whitespace', () => {
     await item.updateComplete;
     expect(renderedTemplateWhitespace(item.shadowRoot!)).to.deep.equal([]);
     expect(renderedTemplateWhitespace(accordion.shadowRoot!)).to.deep.equal([]);
+  });
+});
+
+describe('lr-accordion navigation over a synchronously removed item', () => {
+  for (const [key, from, to] of [['ArrowDown', 0, 2], ['ArrowUp', 2, 0]] as const) {
+    it(`${key} skips it`, async () => {
+      const { items } = await threeItems();
+      await focusByKeyboard(buttonFor(items[from]!));
+      items[1]!.remove();
+      buttonFor(items[from]!).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+      expect(deepActiveElementIn(document) === buttonFor(items[to]!)).to.equal(true);
+    });
+  }
+
+  it('skips an item moved elsewhere in the document', async () => {
+    const { accordion, items } = await threeItems();
+    await focusByKeyboard(buttonFor(items[0]!));
+    accordion.parentElement!.append(items[1]!);
+    buttonFor(items[0]!).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    expect(deepActiveElementIn(document) === buttonFor(items[2]!)).to.equal(true);
+    items[1]!.remove();
+  });
+});
+
+describe('lr-accordion-item standalone appearance', () => {
+  it('normalizes markup, removal and script writes', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item appearance="bogus" label="One">One</lr-accordion-item>`);
+    expect([item.appearance, item.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    item.setAttribute('appearance', 'glossy');
+    await item.updateComplete;
+    expect([item.appearance, item.getAttribute('appearance')]).to.deep.equal(['outlined', 'outlined']);
+    (item as unknown as { appearance: unknown }).appearance = 'shiny';
+    expect(item.appearance, 'reads back the default at once').to.equal('outlined');
+    await item.updateComplete;
+    expect(item.getAttribute('appearance')).to.equal('outlined');
+    item.appearance = 'filled';
+    await item.updateComplete;
+    item.removeAttribute('appearance');
+    await item.updateComplete;
+    expect(item.appearance).to.equal('outlined');
+  });
+});
+
+describe('lr-accordion-item adopted into another document mid-transition', () => {
+  it('settles collapsed content behind until-found in the new document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><body></body>"></iframe>`);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item label="One" expanded>One</lr-accordion-item>`);
+    const collapsing = item.collapse();
+    frame.contentDocument!.body.append(item);
+    await collapsing;
+    await item.updateComplete;
+    const clip = item.shadowRoot!.querySelector('.panel-clip')!;
+    expect([item.expanded, clip.getAttribute('hidden'), item.matches(':state(animating)')]).to.deep.equal([false, 'until-found', false]);
+    item.remove();
   });
 });

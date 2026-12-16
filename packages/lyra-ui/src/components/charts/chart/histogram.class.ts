@@ -143,8 +143,9 @@ export class LyraHistogram extends LyraChart {
    * The Chart.js description keeps the summary; the builtin summary stays assistive-only. */
   @property({ type: Boolean, attribute: 'without-limit-summary', reflect: true }) withoutLimitSummary = false;
 
-  /** Dataset label used for the legend, tooltip, table, and summary. */
-  @property({ attribute: 'series-label' }) seriesLabel = '';
+  /** Dataset label used for the legend, tooltip, table, and summary. Omitted uses the localized
+   *  frequency name; an explicit empty string leaves the series unnamed. */
+  @property({ attribute: 'series-label' }) seriesLabel: string | undefined;
 
   /** Exact bounded distribution, normally from prepareLyraHistogram. Property-only; null keeps
    * the raw rolling-window route. At most 1,000 bins; maxRecords must admit every bin. A bounded
@@ -165,7 +166,7 @@ export class LyraHistogram extends LyraChart {
     return this.distributionCache.resolve(
       this._distribution,
       this.effectiveLocale,
-      this.seriesLabel || this.localize('histogramFrequency'),
+      this.seriesLabel ?? this.localize('histogramFrequency'),
       this.binLabelFormatter,
     );
   }
@@ -173,13 +174,13 @@ export class LyraHistogram extends LyraChart {
   protected override preparedDataInput(): LyraChartPreparedData | null {
     if (this.binEdges != null && this._distribution == null && !binnedBuckets(this).length) return incompatibleDistribution;
     if (this.samples != null && this._distribution == null &&
-        derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).overflow) return incompatibleDistribution;
+        derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).overflow) return incompatibleDistribution;
     if (this._distribution != null) return this.currentDistribution()?.projection ?? incompatibleDistribution;
     return this.preparedData == null ? null : incompatibleDistribution;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const label = this.seriesLabel || this.localize('histogramFrequency');
+    const label = this.seriesLabel ?? this.localize('histogramFrequency');
     if (this.distributionCache.syncContext(this.effectiveLocale, label) && this._distribution != null) {
       super.requestUpdate('preparedData', undefined);
     }
@@ -338,7 +339,7 @@ export class LyraHistogram extends LyraChart {
         syncGroup: this.syncGroup, withoutTooltip: this.withoutTooltip,
         annotations: this.annotations, axes: this.axes, grid: this.grid, formats: this.builtinFormatters(),
         labels: this.labels, series: this.builtinCache.series, hostAriaLabel: hostAriaLabel(this), label: this.label,
-        locale: this.effectiveLocale, strings: this.strings, height: this.height,
+        locale: this.renderMessageLocale, strings: this.strings, height: this.height,
         description: this.description, formatter: this.formatter, roundedBars: this.roundedBars,
         withoutZeroBaseline: this.withoutZeroBaseline, scaleType: this.scaleType,
         maxRecords: this.maxRecords, stacked: this.axisStacked('y'), withLegend: !this.withoutLegend,
@@ -475,7 +476,7 @@ export class LyraHistogram extends LyraChart {
       configurable: true,
       enumerable: true,
       get(this: LyraHistogram): string[] {
-        return (this.currentDistribution()?.labels as string[] | undefined) ?? derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).labels;
+        return (this.currentDistribution()?.labels as string[] | undefined) ?? derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).labels;
       },
       set(_value: string[]) {
         /* derived from histogram inputs; direct writes are ignored */
@@ -489,7 +490,7 @@ Object.defineProperty(LyraHistogram.prototype, 'datasets', {
   configurable: true,
   enumerable: true,
   get(this: LyraHistogram): LyraChartSeries[] {
-    return derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).datasets;
+    return derivedHistogramSeries(this, this.seriesLabel ?? this.localize('histogramFrequency')).datasets;
   },
   set(_v: LyraChartSeries[]) {
     /* derived from `values`/`bins`; direct writes are ignored */

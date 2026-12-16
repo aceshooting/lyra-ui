@@ -374,6 +374,11 @@ export const styles = css`
     :host(:focus-visible:is([aria-selected='true'], [aria-checked='true'])) [part='row'] {
       outline-color: HighlightText;
     }
+    /* The focusable host carries :focus-visible, so the shared rule's own opt-out never sees it;
+       without this the selected box's hairline runs through the focus ring. */
+    :host(:focus-visible:is([aria-selected='true'], [aria-checked='true'])) [part~='item'] {
+      outline: none;
+    }
     /* A CanvasText edge keeps the box visible inside a highlighted row. */
     [part~='checkbox__control--checked'],
     [part~='checkbox__control--indeterminate'] {

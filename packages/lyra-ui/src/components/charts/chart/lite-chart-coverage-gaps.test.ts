@@ -1,10 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { sendMouse } from '@web/test-runner-commands';
-import { resetMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
 import { prepareLyraSeriesData } from '../../../utilities/data-preparation.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 const HOUR = 3_600_000;
 
@@ -194,4 +196,35 @@ it('forgets synchronization positions of categories removed from a synchronized 
   await waitUntil(() => tooltip().includes('Owner'), 'the surviving category synchronizes');
   await focusByKeyboard(b.querySelector<SVGGraphicsElement>('[part="bar"][data-index="2"]')!);
   await waitUntil(() => !tooltip().includes('Owner'), 'the removed category no longer synchronizes');
+});
+
+it('measures axis labels with its own document and recovers from a first refusal', async () => {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'inline-size: 640px; block-size: 400px';
+  document.body.append(frame);
+  const owner = frame.contentDocument!;
+  const FrameCanvas = (frame.contentWindow as unknown as typeof globalThis).HTMLCanvasElement;
+  const original = FrameCanvas.prototype.getContext;
+  let measured = 0;
+  let refuse = true;
+  FrameCanvas.prototype.getContext = function getContext(this: HTMLCanvasElement, ...args: unknown[]) {
+    measured += 1;
+    return refuse ? null : (original as (...input: unknown[]) => unknown).apply(this, args);
+  } as typeof original;
+  try {
+    const chart = document.createElement('lr-lite-chart');
+    chart.labels = ['A', 'B'];
+    chart.datasets = [{ label: 'One', data: [1, 2] }];
+    owner.body.append(chart);
+    await chart.updateComplete;
+    await waitUntil(() => measured > 0, 'the frame canvas is asked to measure');
+    refuse = false;
+    const refused = measured;
+    chart.datasets = [{ label: 'One', data: [1000, 2000] }];
+    await chart.updateComplete;
+    await waitUntil(() => measured > refused, 'a refused context is asked for again');
+  } finally {
+    FrameCanvas.prototype.getContext = original;
+    frame.remove();
+  }
 });

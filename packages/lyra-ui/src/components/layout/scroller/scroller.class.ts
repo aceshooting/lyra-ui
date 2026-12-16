@@ -1,4 +1,6 @@
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -57,6 +59,7 @@ export interface LyraScrollerEventMap {
  *   scrollTop: number }` reports the scroll position and available edges. Scroll-driven emissions
  *   are coalesced through one `requestAnimationFrame` tick, so a fling that fires dozens of native
  *   `scroll` events produces at most one of these per frame.
+ * @cssstate focus-visible - The viewport has keyboard focus (it matches `:focus-visible`).
  * @csspart base - The overall scroller layout.
  * @csspart viewport - The native scroll container.
  * @csspart content - The slotted content wrapper.
@@ -144,6 +147,11 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   @state() private atEnd = false;
   @state() private measured = false;
   @query('[part="viewport"]') private viewport?: HTMLElement;
+  private readonly scrollerInternals = attachInternalsSafely(this);
+  private readonly onViewportFocusChange = (event: FocusEvent): void => {
+    const viewport = event.currentTarget as HTMLElement;
+    setCustomState(this.scrollerInternals, 'focus-visible', event.type === 'focus' && viewport.matches(':focus-visible'));
+  };
   @query('[part="content"]') private content?: HTMLElement;
   private readonly resizeObserver = new OwnedResizeObserver(this, () => this.updateEdges());
   private readonly scrollFrame = new OwnedFrame(this);
@@ -152,6 +160,8 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
 
   constructor() {
     super();
+    // An accessor has no field initializer, so the documented default is reflected from here.
+    this.requestUpdate('orientation', undefined);
     // A focused previous/next control that an update disables (an edge reached, the measurement
     // reset) or removes (`controls` turned off) hands focus to the viewport instead of dropping it.
     repairControlFocusOnUpdate(this, () => [this.viewport], { siblings: false });
@@ -173,6 +183,8 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   }
 
   override disconnectedCallback(): void {
+    // A removed focused viewport fires no blur.
+    setCustomState(this.scrollerInternals, 'focus-visible', false);
     this.resetOwnerRealmWork();
     super.disconnectedCallback();
   }
@@ -359,6 +371,8 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
           role="region"
           aria-label=${label}
           tabindex="0"
+          @focus=${this.onViewportFocusChange}
+          @blur=${this.onViewportFocusChange}
           @scroll=${this.onScroll}
         ><div part="content"><slot @slotchange=${this.onSlotChange}></slot></div></div><span
           part="end-shadow"

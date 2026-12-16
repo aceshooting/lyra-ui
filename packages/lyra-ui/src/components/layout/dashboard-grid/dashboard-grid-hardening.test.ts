@@ -55,7 +55,8 @@ describe('resolveLyraDashboardPlacement hostile input', () => {
 
 describe('lr-dashboard-grid keyboard', () => {
   it('leaves Ctrl+Alt+Arrow and Meta+Alt+Arrow to assistive technology', async () => {
-    const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid></lr-dashboard-grid>`);
+    const el = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid cells-draggable cells-resizable></lr-dashboard-grid>`);
+    el.addEventListener('lr-layout-change', (event) => { el.layout = event.detail.layout; });
     el.layout = [
       { cellId: 'a', x: 0, y: 0, w: 1, h: 1 },
       { cellId: 'b', x: 2, y: 0, w: 1, h: 1 },
@@ -72,6 +73,17 @@ describe('lr-dashboard-grid keyboard', () => {
       await el.updateComplete;
       expect(event.defaultPrevented, JSON.stringify(init)).to.equal(false);
       expect(el.layout.find((c) => c.cellId === 'a')).to.include({ x: 0, y: 0, w: 1, h: 1 });
+    }
+    // The same keys without Alt move and resize this very cell.
+    for (const [init, expected] of [
+      [{ key: 'ArrowRight', ctrlKey: true }, { x: 1, y: 0, w: 1, h: 1 }],
+      [{ key: 'ArrowDown', ctrlKey: true, shiftKey: true }, { x: 1, y: 0, w: 1, h: 2 }],
+    ] as const) {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      cell.dispatchEvent(event);
+      await el.updateComplete;
+      expect(event.defaultPrevented, JSON.stringify(init)).to.equal(true);
+      expect(el.layout.find((c) => c.cellId === 'a')).to.include(expected);
     }
   });
 });

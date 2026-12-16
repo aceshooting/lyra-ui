@@ -176,3 +176,25 @@ it('keeps spatial chart rendering and point activation alive across a same-task 
     host.remove();
   }
 });
+
+it('renders a spatial source whose selectedPointId is not a string as unselected', async () => {
+  const point = { id: 'east', seriesId: 'quarter', sourceIndex: 0, x: 5, y: 5, label: 'East point' };
+  for (const id of [null, 7] as unknown as string[]) {
+    const chart = document.createElement('lr-chart') as LyraChart;
+    chart.type = 'scatter';
+    chart.withoutAnimation = true;
+    chart.withDataTable = true;
+    chart.selectedPointId = id;
+    chart.preparedData = {
+      kind: 'spatial', revision: 1, count: 1, bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 },
+      series: [{ id: 'quarter', label: 'Quarter' }], getPoint: () => point,
+      query: ({ bounds }) => ({ matchedCount: 1, points: [point], bins: [{ bounds, count: 1 }] }),
+    };
+    document.body.append(chart);
+    try {
+      await waitUntil(() => chart.shadowRoot!.querySelector('[part="error"], [part="data-table"] button') !== null, 'the source settles');
+      expect(chart.shadowRoot!.querySelectorAll('[part="error"]').length, String(id)).to.equal(0);
+      expect(chart.shadowRoot!.querySelectorAll('[part="data-table"] button').length).to.be.above(0);
+    } finally { chart.remove(); }
+  }
+});

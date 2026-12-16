@@ -139,11 +139,11 @@ it('refreshes mutable distribution counts, labels and locale strings on coalesce
   await element.updateComplete;
   expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('Valid 8; outside 1/2; invalid 2');
   expect(element.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.include('Domain -1/3');
-  element.strings = {}; element.locale = 'en-GB';
-  registerLyraLocale('en-GB', { histogramDistributionSummary: 'First {validCount}', histogramDistributionRange: 'Range {min}/{max}' });
+  element.strings = {}; element.locale = 'en-GB-x-histdist';
+  registerLyraLocale('en-GB-x-histdist', { histogramDistributionSummary: 'First {validCount}', histogramDistributionRange: 'Range {min}/{max}' });
   await element.updateComplete;
   expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('First 8');
-  registerLyraLocale('en-GB', { histogramDistributionSummary: 'Second {validCount}' });
+  registerLyraLocale('en-GB-x-histdist', { histogramDistributionSummary: 'Second {validCount}' });
   element.requestUpdate(); element.height = '302px'; await element.updateComplete;
   expect(element.shadowRoot!.querySelector('[part="description"]')!.textContent).to.include('Second 8');
 });

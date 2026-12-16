@@ -91,6 +91,8 @@ describe('data-grid editing second review', () => {
     `);
     const clicks: string[] = [];
     element.addEventListener('lr-cell-click', (event) => clicks.push(`${event.detail.rowKey}`));
+    const pageClicks: Event[] = [];
+    element.parentNode!.addEventListener('click', (event) => pageClicks.push(event));
     await sendMouse({ type: 'move', position: center(cell(element, 0, 0)) });
     await sendMouse({ type: 'down' });
     await sendMouse({ type: 'move', position: center(cell(element, 1, 1)) });
@@ -103,6 +105,8 @@ describe('data-grid editing second review', () => {
     await element.updateComplete;
     expect(element.cellRange).to.deep.equal({ anchor: { rowKey: 1, columnId: 'name' }, focus: { rowKey: 2, columnId: 'qty' } });
     expect(clicks, 'the drag click is no cell activation').to.deep.equal([]);
+    // The real release may add its own click on the captured body; the modelled one is the drag click.
+    expect(pageClicks.filter(event => !event.isTrusted), 'nor does it reach a listener above the grid').to.have.length(0);
     expect(element.cellRange, 'the drag click keeps the range').to.not.equal(null);
     await sendMouse({ type: 'click', position: center(cell(element, 2, 0)) });
     await element.updateComplete;
@@ -479,10 +483,236 @@ describe('data-grid inline editor values, lifecycle, ranges and drag', () => {
     expect(element.cellRange?.focus.rowKey).to.equal(2);
     expect(element.cellRange?.focus.columnId).to.not.equal('name');
     body.dispatchEvent(new PointerEvent('pointerup', { ...pointer, button: 0, buttons: 0, clientX: rect.right + 20, clientY: rowY }));
-    const controller = (element as unknown as { editingController: { suppressClick: boolean; suppressClickTimer?: unknown } }).editingController;
-    expect(controller.suppressClick).to.equal(true);
+    // Same task as the release: the suppression is still armed until the disconnect drops it.
+    const parent = element.parentNode!;
     element.remove();
-    expect(controller.suppressClick).to.equal(false);
-    expect(controller.suppressClickTimer).to.equal(undefined);
+    parent.append(element);
+    const clicks: unknown[] = [];
+    element.addEventListener('lr-cell-click', event => clicks.push(event));
+    cell(element, 1, 0).dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, detail: 1 }));
+    expect(clicks, 'a click after the reconnect is a real cell click').to.have.length(1);
+  });
+
+  for (const hidden of ['column', 'row'] as const) {
+    it(`restarts a range from the active cell while its focus ${hidden} is not shown`, async () => {
+      const element = await dataGrid<Item>(html`
+        <lr-data-grid label="Parts" row-key="id" cell-selection .columns=${columns} .data=${items()}></lr-data-grid>
+      `);
+      element.cellRange = { anchor: { rowKey: 1, columnId: 'name' }, focus: { rowKey: 3, columnId: 'qty' } };
+      if (hidden === 'column') element.toggleColumn('qty', false);
+      else element.filters = [{ id: 'name', value: 't' }];
+      await element.updateComplete;
+      expect(element.shadowRoot!.querySelectorAll('[part~="cell-selected"]').length).to.equal(0);
+      await focusByKeyboard(cell(element, 1, 0));
+      await sendKeys({ press: 'Shift+ArrowUp' });
+      await element.updateComplete;
+      expect(element.cellRange?.anchor.rowKey, 'the hidden range no longer anchors').to.equal(2);
+      expect(element.cellRange?.focus.rowKey).to.equal(1);
+      expect(element.shadowRoot!.querySelectorAll('[part~="cell-selected"]').length).to.equal(2);
+    });
+  }
+
+  it('reports only the current editing load when an earlier one fails after a re-enable', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" .columns=${columns} .data=${items()}></lr-data-grid>
+    `);
+    const rejections: Array<(error: Error) => void> = [];
+    (element as unknown as { loadEditing(): Promise<never> }).loadEditing = () =>
+      new Promise<never>((_resolve, reject) => { rejections.push(reject); });
+    let errors = 0;
+    element.addEventListener('lr-error', () => { errors += 1; });
+    for (const editable of [true, false, true]) {
+      element.editable = editable;
+      await nextFrame();
+    }
+    expect(rejections.length).to.equal(2);
+    rejections[0]!(new Error('stale chunk'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors, 'the replaced load stays silent').to.equal(0);
+    rejections[1]!(new Error('chunk failed'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors).to.equal(1);
+  });
+
+  it('stays silent when a later editing load fails after an earlier one installed editing', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" .columns=${columns} .data=${items()}></lr-data-grid>
+    `);
+    type Module = typeof import('./data-grid-editing.js');
+    const loads: Array<{ resolve(module: Module): void; reject(error: Error): void }> = [];
+    (element as unknown as { loadEditing(): Promise<Module> }).loadEditing = () =>
+      new Promise<Module>((resolve, reject) => { loads.push({ resolve, reject }); });
+    let errors = 0;
+    element.addEventListener('lr-error', () => { errors += 1; });
+    for (const editable of [true, false, true]) {
+      element.editable = editable;
+      await nextFrame();
+    }
+    expect(loads.length).to.equal(2);
+    loads[0]!.resolve(await import('./data-grid-editing.js'));
+    await nextFrame();
+    expect(element.startEditing(1, 'qty'), 'the earlier load installed editing').to.equal(true);
+    loads[1]!.reject(new Error('chunk failed'));
+    await element.updateComplete;
+    await nextFrame();
+    expect(errors).to.equal(0);
+    expect(element.shadowRoot!.querySelector('[part="cell-editor"]') !== null).to.equal(true);
+  });
+
+  it('opens one focused editor when the same cell is started again before it rendered', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" editable .columns=${columns} .data=${items()}></lr-data-grid>
+    `);
+    expect(element.startEditing(1, 'qty')).to.equal(true);
+    expect(element.startEditing(1, 'qty')).to.equal(true);
+    await element.updateComplete;
+    await nextFrame();
+    expect(element.editingCell).to.deep.equal({ rowKey: 1, columnId: 'qty' });
+    expect(element.shadowRoot!.activeElement?.getAttribute('part')).to.equal('cell-editor');
+  });
+
+  it('keeps an editor that moves before its restarted edit took focus', async () => {
+    for (let gap = 0; gap < 12; gap += 1) {
+      const element = await dataGrid<Item>(html`
+        <lr-data-grid label="Parts" row-key="id" editable .columns=${columns} .data=${items()}></lr-data-grid>
+      `);
+      element.startEditing(1, 'qty');
+      await element.updateComplete;
+      await nextFrame();
+      element.startEditing(1, 'qty');
+      for (let turn = 0; turn < gap; turn += 1) await Promise.resolve();
+      element.startEditing(1, 'qty');
+      element.sort = [{ id: 'qty', desc: true }];
+      await element.updateComplete;
+      await nextFrame();
+      expect(element.editingCell, `restart after ${gap} microtasks`).to.deep.equal({ rowKey: 1, columnId: 'qty' });
+      element.remove();
+    }
+  });
+
+  for (const change of ['columns', 'document'] as const) {
+    it(`drops an edit whose request listener replaced the ${change}`, async () => {
+      const element = await dataGrid<Item>(html`
+        <lr-data-grid label="Parts" row-key="id" editable .columns=${columns} .data=${items()}></lr-data-grid>
+      `);
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Elsewhere"></iframe>`);
+      expect(element.startEditing(1, 'qty')).to.equal(true);
+      await element.updateComplete;
+      const editor = element.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+      editor.value = '42';
+      editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      let edits = 0;
+      element.addEventListener('lr-cell-edit', () => { edits += 1; });
+      element.addEventListener('lr-cell-edit-request', () => {
+        if (change === 'columns') element.columns = [...columns];
+        else frame.contentDocument!.body.append(element);
+      }, { once: true });
+      element.stopEditing();
+      await element.updateComplete;
+      expect(edits).to.equal(0);
+      expect(element.data[0]!.qty).to.equal(3);
+      element.remove();
+    });
+  }
+
+  for (const mover of ['listener', 'caller'] as const) {
+    it(`leaves focus where a ${mover} moved it while stopEditing() closed the editor`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <lr-data-grid label="Parts" row-key="id" editable .columns=${columns} .data=${items()}></lr-data-grid>
+        <button type="button">Outside</button>
+      </div>`);
+      const element = wrapper.querySelector('lr-data-grid') as unknown as LyraDataGrid<Item>;
+      const outside = wrapper.querySelector('button')!;
+      await element.updateComplete;
+      expect(element.startEditing(1, 'qty')).to.equal(true);
+      await element.updateComplete;
+      const editor = element.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+      await waitUntil(() => element.shadowRoot!.activeElement === editor, 'the editor never took focus');
+      editor.value = '8';
+      editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      if (mover === 'listener') element.addEventListener('lr-cell-edit', () => outside.focus(), { once: true });
+      expect(element.stopEditing()).to.equal(true);
+      if (mover === 'caller') outside.focus();
+      await element.updateComplete;
+      await nextFrame();
+      expect(element.data[0]!.qty).to.equal(8);
+      expect(document.activeElement === outside, 'focus stays outside').to.equal(true);
+    });
+  }
+
+  it('keeps "No value" apart from an option that only lacks a label', async () => {
+    const unlabelled = [{ field: 'size', label: 'Size', editor: 'select',
+      editorOptions: [{ value: 'a', label: '' }, { value: 's', label: 'Small' }] }] as DataGridColumn<Item>[];
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" editable .columns=${unlabelled}
+        .data=${[{ id: 1, name: 'Bolt', qty: 1, size: 's' }, { id: 2, name: 'Nut', qty: 1, size: 's' }]}></lr-data-grid>
+    `);
+    expect(element.startEditing(1, 'size')).to.equal(true);
+    await element.updateComplete;
+    const select = element.shadowRoot!.querySelector<HTMLSelectElement>('[part="cell-editor"]')!;
+    expect([...select.options].map((option) => option.value)).to.deep.equal(['', 'a', 's']);
+    expect(select.options[0]!.textContent).to.equal('No value');
+    select.value = '';
+    select.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    expect(element.stopEditing()).to.equal(true);
+    await element.updateComplete;
+    expect(element.data[0]!.size).to.equal(null);
+
+    await focusByKeyboard(cell(element, 1, 0));
+    await sendKeys({ press: 'Delete' });
+    await element.updateComplete;
+    expect(element.data[1]!.size).to.equal(null);
+  });
+
+  it('offers an explicit null option once and commits null for it', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" editable
+        .columns=${[{ field: 'size', label: 'Size', editor: 'select', editorOptions: [{ value: null, label: 'None' }, { value: 's', label: 'Small' }] }] as DataGridColumn<Item>[]}
+        .data=${[{ id: 1, name: 'Bolt', qty: 1, size: 's' }]}></lr-data-grid>
+    `);
+    expect(element.startEditing(1, 'size')).to.equal(true);
+    await element.updateComplete;
+    const select = element.shadowRoot!.querySelector<HTMLSelectElement>('[part="cell-editor"]')!;
+    expect([...select.options].map((option) => `${option.value}:${option.textContent}`)).to.deep.equal([':None', 's:Small']);
+    select.value = '';
+    select.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    expect(element.stopEditing()).to.equal(true);
+    expect(element.data[0]!.size).to.equal(null);
+  });
+
+  it('shows the committed choice again when a vetoed pick reopens the same select element', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Parts" row-key="id" editable .columns=${sizes}
+        .data=${[{ id: 1, name: 'Bolt', qty: 1, size: 's' }]}></lr-data-grid>
+    `);
+    element.addEventListener('lr-cell-edit-request', (event) => event.preventDefault());
+    expect(element.startEditing(1, 'size')).to.equal(true);
+    await element.updateComplete;
+    const select = element.shadowRoot!.querySelector<HTMLSelectElement>('[part="cell-editor"]')!;
+    // Picking each option makes its selectedness independent of a `selected` attribute.
+    for (const value of ['m', 's', 'm']) {
+      select.value = value;
+      select.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      await element.updateComplete;
+    }
+    expect(element.startEditing(1, 'size')).to.equal(true);
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="cell-editor"]') === select, 'the element is reused').to.equal(true);
+    expect(select.value).to.equal('s');
+    expect(select.selectedOptions[0]!.textContent).to.equal('Small');
+  });
+
+  it('commits an edited exponent number typed with the locale decimal mark', async () => {
+    const element = await dataGrid<Item>(html`
+      <lr-data-grid label="Teile" row-key="id" locale="de-DE" editable .columns=${columns}
+        .data=${[{ id: 1, name: 'Bolt', qty: 1.5e-7 }]}></lr-data-grid>
+    `);
+    expect(element.startEditing(1, 'qty')).to.equal(true);
+    await element.updateComplete;
+    const editor = element.shadowRoot!.querySelector<HTMLInputElement>('[part="cell-editor"]')!;
+    editor.value = '2,5e-7';
+    editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    expect(element.stopEditing()).to.equal(true);
+    expect(element.data[0]!.qty).to.equal(2.5e-7);
   });
 });

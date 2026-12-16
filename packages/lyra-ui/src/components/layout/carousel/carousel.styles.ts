@@ -221,7 +221,7 @@ export const styles = css`
   [part~="navigation-button"]:not(:disabled):active {
     background: var(
       --lr-carousel-navigation-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-carousel-navigation-hover-bg, var(--lr-color-brand-quiet))')}
     );
     border-color: var(--lr-carousel-navigation-active-border-color, var(--lr-color-brand));
   }
@@ -273,7 +273,7 @@ export const styles = css`
     --_lr-carousel-dot-hover-border: var(--lr-carousel-pagination-hover-border-color, var(--lr-color-brand));
     --_lr-carousel-dot-active-bg: var(
       --lr-carousel-pagination-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-carousel-pagination-hover-bg, var(--lr-color-brand-quiet))')}
     );
     --_lr-carousel-dot-active-border: var(--lr-carousel-pagination-active-border-color, var(--lr-color-brand));
     ${interactiveTransition}

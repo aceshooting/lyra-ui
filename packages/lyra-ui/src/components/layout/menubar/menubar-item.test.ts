@@ -5,6 +5,9 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import type { LyraMenubarItem } from './menubar-item.class.js';
 import '../../lr-menubar.js';
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 describe('lr-menubar-item', () => {
   it('is accessible as an open menu title and a plain action in the owning menubar', async () => {
     const wrapper = await fixture(html`<lr-menubar label="App"><lr-menubar-item id="file"><span id="file-label">File</span><lr-menu slot="menu"><lr-menu-item>New</lr-menu-item></lr-menu></lr-menubar-item><lr-menubar-item id="help">Help</lr-menubar-item></lr-menubar>`);

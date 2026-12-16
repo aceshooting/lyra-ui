@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraSankey, LyraSankeyLink, LyraSankeyNode } from './sankey.class.js';
 import '../../lr-sankey.js';
+import { twoFrames } from '../../../../test/frames.js';
 
 const NODES: readonly LyraSankeyNode[] = [
   { id: 'direct', label: 'Direct visits' },
@@ -14,7 +15,6 @@ const LINKS: readonly LyraSankeyLink[] = [
   { id: 'trial-paid', source: 'trial', target: 'paid', value: 100, label: 'Converted trials' },
 ];
 
-const twoFrames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 const tableText = (el: LyraSankey) => el.shadowRoot!.querySelector('tbody')?.textContent ?? '';
 
 it('recomputes the projection when a keyless requestUpdate joins a pending interaction update', async () => {

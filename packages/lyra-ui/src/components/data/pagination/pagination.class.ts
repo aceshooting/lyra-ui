@@ -185,7 +185,8 @@ function paginationItems(
  *   anchors navigate without emitting.
  *   The page field's own editing events (`beforeinput`, `input`, `change` and the localized
  *   field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay inside the pager, so an
- *   ancestor listener can neither observe nor veto a typed draft. A draft past the last
+ *   ancestor listener can neither observe nor veto a typed draft; key events, including the Enter
+ *   that commits it, still reach the host. A draft past the last
  *   requestable page (the current page in indeterminate mode once `has-next` is false) or text
  *   the field cannot parse marks the field `aria-invalid="true"` while typed.
  * @event lr-page-change - Fired when a button or compact field requests a valid page.
@@ -348,7 +349,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  `true` so an indeterminate pager stays navigable until told otherwise. */
   @property({ type: Boolean, attribute: 'has-next', reflect: true, converter: trueDefaultBooleanConverter })
   hasNext = true;
-  /** Disables all navigation controls. */
+  /** Disables all navigation controls. Pagination is navigation, not a form control: like a native
+   *  link, it ignores an ancestor `<fieldset disabled>`, so set this to disable it with a form. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Disables navigation and exposes `aria-busy="true"` while a page is loading. */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -398,6 +400,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   @property({ reflect: true }) appearance: LyraAppearance = 'outlined';
 
   private _pageSizeOptions: readonly number[] = Object.freeze([]);
+  /** Bumped by every `pageSizeOptions` write, so one made while another is being read wins. */
+  private pageSizeOptionsAssignment = 0;
   /** Page sizes offered by an opt-in page-size selector. JS property only. Values that are not
    *  finite positive integers are dropped, duplicates collapse and the list sorts ascending; the
    *  applied `pageSize` is always offered even when absent. Empty (the default) renders no selector.
@@ -407,8 +411,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return this._pageSizeOptions;
   }
   set pageSizeOptions(value: readonly number[]) {
-    const previous = this._pageSizeOptions;
+    const assignment = ++this.pageSizeOptionsAssignment;
     const next = Object.freeze(pageSizeChoices(value, 0));
+    if (assignment !== this.pageSizeOptionsAssignment) return;
+    const previous = this._pageSizeOptions;
     if (next.length === previous.length && next.every((size, index) => size === previous[index])) return;
     this._pageSizeOptions = next;
     this.requestUpdate('pageSizeOptions', previous);
@@ -418,7 +424,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   @property({ attribute: 'page-size-label' }) pageSizeLabel?: string;
 
   /** Optional item noun used in the summary. Empty uses the localized `item`/`items` keys. */
-  @property({ attribute: 'item-label' }) itemLabel = '';
+  @property({ attribute: 'item-label' }) itemLabel?: string;
   /** Accessible name forwarded from the host to the internal navigation landmark. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Accessible-name override for the internal navigation landmark, applied when no host
@@ -541,6 +547,11 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     return this.hasNext ? Number.MAX_SAFE_INTEGER : Math.max(1, this.currentPage);
   }
 
+  /** The last page the field accepts, or `undefined` while indeterminate mode has further pages. */
+  private get knownLastPage(): number | undefined {
+    return this.indeterminate && this.hasNext ? undefined : Math.max(1, this.maxRequestablePage);
+  }
+
   /** Read-time-safe view of the controlled `page` property, clamped to `[1, totalPages]` (the
    *  page count itself depending on the now-safe `total`/`pageSize` above) -- never mutates
    *  `page` itself, matching this component's fully controlled contract. Indeterminate mode has no
@@ -602,7 +613,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
 
   private summaryText(): string {
     const total = this.normalizedTotalItems;
-    const itemLabel = this.itemLabel || this.localize('items', undefined, { count: total });
+    const itemLabel = this.itemLabel == null ? this.localize('items', undefined, { count: total }) : this.itemLabel;
     if (this.calculatedTotalPages === 0) {
       return this.localize('paginationEmptySummary', undefined, {
         total: this.formatLocaleNumber(0),
@@ -629,6 +640,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     if (changed.has('page') || changed.has('pageSize') || changed.has('total')) {
       this.draftPage = this.hasPages ? String(this.currentPage) : '';
       this.invalidDraft = false;
+      this.announcedInvalidDraft = null;
+    } else if (changed.has('hasNext') && this.indeterminate && this.draftPage !== '') {
+      // The limit moved under a typed draft. Empty and unparseable text stay as they were judged.
+      this.invalidDraft = this.validRequestedPage(this.draftPage) === null;
       this.announcedInvalidDraft = null;
     }
     if (this.initialized && changed.has('pageSize') && this.pageSizeOptions.length > 0 && this.normalizedPageSize > 0) {
@@ -756,13 +771,19 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
   };
 
   private invalidPageText(): string {
-    return this.indeterminate
+    const max = this.knownLastPage;
+    return max === undefined
       ? this.localize('paginationInvalidPageUnknownTotal')
-      : this.localize('paginationInvalidPage', undefined, { max: this.formatLocaleNumber(Math.max(1, this.calculatedTotalPages)) });
+      : this.localize('paginationInvalidPage', undefined, { max: this.formatLocaleNumber(max) });
   }
 
-  private commitPage = (event: Event): void => {
+  /** The native `change` stays inside the pager; the Enter `keydown` that also commits does not. */
+  private onPageChange = (event: Event): void => {
     event.stopPropagation();
+    this.commitPage(event);
+  };
+
+  private commitPage = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     const page = this.validRequestedPage(input.value);
     if (page == null) {
@@ -823,6 +844,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         part="page-size"
         aria-label=${label}
         ?disabled=${this.controlsDisabled}
+        @input=${stopChildEvent}
         @change=${this.onPageSizeChange}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
@@ -1041,10 +1063,10 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
       ? html`<lr-number-input localized without-steppers @lr-input=${stopChildEvent} @lr-change=${stopChildEvent}
           @lr-change-request=${stopChildEvent} @lr-invalid=${stopChildEvent} @beforeinput=${stopChildEvent} part="page-input" .strings=${this.strings}
           style=${styleMap({ '--_lr-pagination-page-digits': String(digits), '--_lr-pagination-page-width': `${digits}ch` })}
-          inputmode="numeric" min="1" max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)} step="1"
+          inputmode="numeric" min="1" max=${this.knownLastPage ?? nothing} step="1"
           required aria-label=${pageLabel} error-text=${this.invalidDraft ? this.invalidPageText() : nothing}
           aria-invalid=${this.invalidDraft ? 'true' : 'false'} .value=${live(this.draftPage)} ?disabled=${this.controlsDisabled}
-          @input=${this.onPageInput} @change=${this.commitPage} @keydown=${this.onPageKeyDown}
+          @input=${this.onPageInput} @change=${this.onPageChange} @keydown=${this.onPageKeyDown}
           @focus=${this.onControlFocus} @blur=${this.onControlBlur}></lr-number-input>`
       : html`<input
         part="page-input"
@@ -1052,7 +1074,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         type="number" lang=${this.effectiveLocale}
         inputmode="numeric"
         min="1"
-        max=${this.indeterminate ? nothing : Math.max(1, this.calculatedTotalPages)}
+        max=${this.knownLastPage ?? nothing}
         step="1"
         required
         aria-label=${pageLabel}
@@ -1062,7 +1084,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         ?disabled=${this.controlsDisabled}
         @beforeinput=${stopChildEvent}
         @input=${this.onPageInput}
-        @change=${this.commitPage}
+        @change=${this.onPageChange}
         @keydown=${this.onPageKeyDown}
         @focus=${this.onControlFocus}
         @blur=${this.onControlBlur}
@@ -1091,8 +1113,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
     const showSummary = this.withSummary && !this.indeterminate;
     const showEdges = this.withEdges && !this.indeterminate;
 
-    return html`
-      <nav part="base pagination" aria-label=${navigationLabel} aria-busy=${this.loading ? 'true' : 'false'}>
+    return html`<nav part="base pagination" aria-label=${navigationLabel} aria-busy=${this.loading ? 'true' : 'false'}>
         ${!showSummary ? nothing : html`<span part="summary">${this.summaryText()}</span>`}
         <div part="controls">
           ${showEdges ? this.renderEdgeButton('first') : nothing}
@@ -1103,8 +1124,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
           ${this.renderPageSize()}
         </div>
         <span part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</span>
-      </nav>
-    `;
+      </nav>`;
   }
 }
 

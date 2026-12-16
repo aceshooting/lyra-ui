@@ -13,6 +13,9 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../../translations/ar/data.js';
 import '../../../translations/ar/shared.js';
 import { installTableTestHooks, type Row, columns, editableColumns, rows } from '../../../../test/table.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 installTableTestHooks();
 
 

@@ -6,6 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
+import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
 import { styles } from './dock-panel.styles.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
@@ -873,15 +874,16 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
       aria-controls=${this.contentId}
       aria-label=${this.collapseToggleName()}
       @click=${this.toggleCollapsed}
-    ><slot name=${this.collapsed ? 'expand-icon' : 'collapse-icon'}
+    >${renderInertPresentation(html`<slot name=${this.collapsed ? 'expand-icon' : 'collapse-icon'}
         ><span
+          class="chevron"
           style=${styleMap(this.topBottomChevronDeg === undefined ? { display: 'inline-flex' } : {
                 display: 'inline-flex',
                 transform: `rotate(${this.topBottomChevronDeg}deg)`,
               })}
           >${chevronIcon()}</span
         ></slot
-      ></button>`;
+      >`)}</button>`;
   }
 
   override render(): TemplateResult {

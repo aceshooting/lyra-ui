@@ -228,9 +228,16 @@ export class LyraStat extends LyraElement {
   @property() value = '';
   /** Optional unit displayed beside the headline value. */
   @property() unit = '';
+  private _variant: LyraVariant = 'neutral';
   /** Semantic color of the headline value. Unsupported values, `null` and attribute removal
    *  normalize to `neutral`. */
-  @property({ reflect: true, converter: VARIANT }) variant: LyraVariant = 'neutral';
+  @property({ reflect: true, converter: VARIANT })
+  get variant(): LyraVariant { return this._variant; }
+  set variant(value: LyraVariant) {
+    const previous = this._variant;
+    this._variant = VARIANT.normalizeReflected(this, 'variant', value);
+    if (this._variant !== previous) this.requestUpdate('variant', previous);
+  }
   /** When set to a safe URL, renders the whole stat as a real anchor instead of a static div. */
   @property() href?: string;
   /** Native anchor target, used only while `href` resolves to a link. Any target adds
@@ -255,26 +262,35 @@ export class LyraStat extends LyraElement {
 
   /** Caption fallback. Removing the attribute omits it without hiding assigned caption content. */
   @property() caption = '';
+  private _goodDirection: StatGoodDirection = 'up';
   /** Which trend direction counts as "good" — inverts arrow/color polarity for
    *  cost/latency/error-rate-style metrics where a decrease is the win. Unsupported values, `null`
    *  and attribute removal normalize to `up`. */
-  @property({ attribute: 'good-direction', converter: GOOD_DIRECTION }) goodDirection: StatGoodDirection = 'up';
+  @property({ attribute: 'good-direction', converter: GOOD_DIRECTION })
+  get goodDirection(): StatGoodDirection { return this._goodDirection; }
+  set goodDirection(value: StatGoodDirection) {
+    const previous = this._goodDirection;
+    this._goodDirection = GOOD_DIRECTION.normalize(value);
+    if (this._goodDirection !== previous) this.requestUpdate('goodDirection', previous);
+  }
   private _rows: readonly StatRow[] = EMPTY_ROWS;
+  private rowsWrite = 0;
   /** Breakdown rows rendered as a simple label/value list beneath the caption. The first 10,000
    * rows are snapshotted and frozen so caller mutation cannot bypass the reactive boundary;
    * reassign the collection to update. Only own data elements and fields are read: accessors are
-   * never invoked and a record with an accessor-backed field is skipped, while a hole or an entry
-   * that is not an object keeps its position as a blank row and never reads an inherited value. */
+   * never invoked. A hole, and a record with an accessor-backed field, is skipped, while an entry
+   * that is not an object (an explicit `null`, say) keeps its position as a blank row. */
   @property({ attribute: false })
   get rows(): readonly StatRow[] { return this._rows; }
   set rows(value: readonly StatRow[]) {
+    const write = ++this.rowsWrite;
     const previous = this._rows;
     const snapshot: StatRow[] = [];
     const length = isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
     for (let index = 0; index < length; index++) {
       const entry = getOwnDataDescriptor(value, String(index));
-      if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-      const row: unknown = entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value;
+      if (entry === UNSAFE_OWN_DATA_DESCRIPTOR || entry === MISSING_OWN_DATA_DESCRIPTOR) continue;
+      const row = entry.value;
       if (typeof row !== 'object' || row === null) {
         snapshot.push(BLANK_ROW);
         continue;
@@ -289,7 +305,7 @@ export class LyraStat extends LyraElement {
       }));
     }
     // A reflection trap may have assigned newer rows while this snapshot was taken; that write wins.
-    if (this._rows !== previous) return;
+    if (write !== this.rowsWrite) return;
     this._rows = snapshot.length ? Object.freeze(snapshot) : EMPTY_ROWS;
     this.requestUpdate('rows', previous);
   }
@@ -320,6 +336,7 @@ export class LyraStat extends LyraElement {
   set size(next: LyraSize | undefined) {
     writeOptionalSize(this, this._size, next, (value) => { this._size = value; });
   }
+  private _frame: LyraFrame = 'card';
   /** Container treatment — the shared `frame` vocabulary, not a fill. `'card'` (the default) keeps
    *  the bordered, filled, padded box that stretches to fill its parent; `'plain'` removes the
    *  border, background, padding, corner radius and the `block-size: 100%` stretch so the stat can
@@ -329,13 +346,26 @@ export class LyraStat extends LyraElement {
    *  a safe `href` swaps the card's border-color/lift hover affordance (invisible with no border)
    *  for an underline on `[part='value']`. Unsupported values, `null` and attribute removal
    *  normalize to `card`. */
-  @property({ reflect: true, converter: FRAME }) frame: LyraFrame = 'card';
+  @property({ reflect: true, converter: FRAME })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(value: LyraFrame) {
+    const previous = this._frame;
+    this._frame = FRAME.normalizeReflected(this, 'frame', value);
+    if (this._frame !== previous) this.requestUpdate('frame', previous);
+  }
+  private _orientation: StatOrientation = 'vertical';
   /** Layout axis. `'vertical'` (the default) stacks label, value, trend, sub and caption.
    *  `'horizontal'` lays label, value+unit, trend, sub and caption out on a single wrapping
    *  baseline row; `[part='spark']` and `[part='rows']` have no sensible place on a text baseline
    *  and stay stacked on their own full-width line beneath that row. Unsupported values, `null`
    *  and attribute removal normalize to `vertical`. */
-  @property({ reflect: true, converter: ORIENTATION }) orientation: StatOrientation = 'vertical';
+  @property({ reflect: true, converter: ORIENTATION })
+  get orientation(): StatOrientation { return this._orientation; }
+  set orientation(value: StatOrientation) {
+    const previous = this._orientation;
+    this._orientation = ORIENTATION.normalizeReflected(this, 'orientation', value);
+    if (this._orientation !== previous) this.requestUpdate('orientation', previous);
+  }
   /** Fills the parent's block size: the host and `[part='base']` take `block-size: 100%` and, in
    *  the vertical orientation, the caption (with the breakdown rows after it) is pushed to the
    *  block end, so tiles in a grid row share one height and one caption baseline. Also stretches a
@@ -371,12 +401,6 @@ export class LyraStat extends LyraElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // Attribute reads normalize through the converters; direct writes normalize here, before
-    // reflection, so an unsupported or null value never reaches styling or trend polarity.
-    this.variant = VARIANT.normalize(this.variant);
-    this.frame = FRAME.normalize(this.frame);
-    this.orientation = ORIENTATION.normalize(this.orientation);
-    this.goodDirection = GOOD_DIRECTION.normalize(this.goodDirection);
     if (changed.has('rows')) {
       this.rowLabelIds = this.rows.map(() => nextId('stat-row-label'));
     }

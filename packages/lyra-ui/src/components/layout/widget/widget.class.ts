@@ -30,7 +30,7 @@ import {
   definePersistedProperty,
   isPersistedPropertyExplicitlySet,
 } from '../../../internal/persisted-restore.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
@@ -579,7 +579,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // identical restores, which share this mechanism.
     const parsed = readPersistedState(
       this.storageFullKey,
-      (v): v is { collapsed?: unknown } => typeof v === 'object' && v !== null
+      (v): v is { collapsed?: unknown } => typeof v === 'object' && v !== null,
+      this
     );
     if (
       parsed &&
@@ -676,7 +677,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // restored it on that pass, so writing it back would be redundant, and with no `storage-key`
     // set `writePersistedState(undefined, ...)` is a silent no-op regardless.
     if (this.persistReady && changed.has('collapsed')) {
-      writePersistedState(this.storageFullKey, { collapsed: this.collapsed });
+      writePersistedState(this.storageFullKey, { collapsed: this.collapsed }, this);
     }
     this.persistReady = true;
     const collapseHadFocus = this.collapseHadFocus;
@@ -1004,13 +1005,14 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   /** The widget's own name for qualifying its header controls, so every widget on a dashboard
    *  exposes distinguishable buttons. */
   private controlContext(): string | undefined {
-    return normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.label) ?? normalizeLabel(this.labelSlotText);
+    return normalizeLabel(hostAriaLabel(this)) ?? normalizeLabel(this.label) ?? normalizeLabel(this.labelSlotText);
   }
 
   /** The fullscreen dialog's name. An explicitly empty `aria-label` is kept; otherwise the first
    *  label source with real text wins, then the localized fallback. */
   private fullscreenDialogLabel(): string {
-    if (this.accessibleLabel === '') return '';
+    const authored = hostAriaLabel(this);
+    if (authored === '' || (authored === null && this.accessibleLabel === '')) return '';
     return this.controlContext() ?? this.localize('widgetFullscreenPanel');
   }
 

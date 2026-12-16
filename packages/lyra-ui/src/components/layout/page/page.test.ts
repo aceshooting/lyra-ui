@@ -14,6 +14,7 @@ import {
   resetMouse,
   sendMouse,
 } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 const loopErrors: string[] = [];
 window.addEventListener(
@@ -1822,32 +1823,16 @@ it('uses token-driven drawer motion and renders the reduced-motion branch with n
     reduced
   );
 
-  const reducedRule = page
-    .shadowRoot!.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule &&
-            nested.selectorText.includes('drawer')
-        )
-    );
-  expect(reducedRule?.conditionText).to.equal(
-    '(prefers-reduced-motion: reduce)'
-  );
   if (reduced) return;
 
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => resolve())
     );
     expect(getComputedStyle(drawer).transitionDuration).to.equal('0s');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

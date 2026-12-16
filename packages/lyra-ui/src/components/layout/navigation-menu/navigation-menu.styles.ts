@@ -141,7 +141,7 @@ export const styles = css`
   }
 
   [part='toggle']:where(:active) {
-    background: var(--lr-navigation-menu-toggle-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(--lr-navigation-menu-toggle-active-bg, ${activeFill('var(--lr-navigation-menu-toggle-hover-bg, var(--lr-color-brand-quiet))')});
     color: var(--lr-navigation-menu-toggle-active-color, var(--lr-color-text));
   }
 

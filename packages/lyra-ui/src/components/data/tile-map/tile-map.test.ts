@@ -232,3 +232,17 @@ it('re-reads in-place region changes after a keyless requestUpdate()', async () 
   await map.updateComplete;
   expect(map.shadowRoot!.querySelectorAll('tbody tr').length).to.equal(2);
 });
+
+it('flips the legend ramp under dir="rtl" so low values stay at the inline start', async () => {
+  const rampTransform = async (dir: 'ltr' | 'rtl'): Promise<string> => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div dir=${dir}><lr-tile-map label="Change"
+      .regions=${[{ code: 'fr', value: -7 }, { code: 'LU', value: 4 }]}></lr-tile-map></div>`);
+    const map = wrapper.querySelector('lr-tile-map') as LyraTileMap;
+    await map.updateComplete;
+    const ramp = map.shadowRoot!.querySelector<HTMLElement>('.ramp');
+    expect(ramp != null, 'the legend renders a ramp').to.equal(true);
+    return getComputedStyle(ramp!).transform;
+  };
+  expect(await rampTransform('ltr')).to.equal('none');
+  expect(await rampTransform('rtl')).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+});

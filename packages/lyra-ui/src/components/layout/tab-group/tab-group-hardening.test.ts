@@ -97,6 +97,27 @@ describe('lr-tab-group panel slot names', () => {
     await el.updateComplete;
     expect(panel.getClientRects().length > 0).to.equal(true);
   });
+
+  it('keeps the active panel visible while an unpaired panel that renames its slot comes and goes', async () => {
+    const el = await fixture<LyraTabGroup>(html`<lr-tab-group>
+      <lr-tab panel="foo-tab">Foo tab</lr-tab><lr-tab-panel name="foo-tab">Panel foo-tab</lr-tab-panel>
+    </lr-tab-group>`);
+    await el.updateComplete;
+    const panel = el.querySelector<HTMLElement>('lr-tab-panel[name="foo-tab"]')!;
+    const visible = (): boolean => panel.getClientRects().length > 0 && panel.assignedSlot?.closest('[part="panel"]') != null;
+    expect(visible(), 'initially').to.equal(true);
+    const before = panel.slot;
+    const unpaired = document.createElement('lr-tab-panel');
+    unpaired.setAttribute('name', 'foo');
+    el.append(unpaired);
+    await waitUntil(() => panel.slot !== before, 'the unpaired name moves the panel to another slot');
+    await el.updateComplete;
+    expect(visible(), 'after the unpaired panel arrives').to.equal(true);
+    unpaired.remove();
+    await waitUntil(() => panel.slot === before, 'the panel returns to its first slot');
+    await el.updateComplete;
+    expect(visible(), 'after the unpaired panel leaves').to.equal(true);
+  });
 });
 
 describe('lr-tab-group overflow focus repair', () => {
@@ -277,5 +298,25 @@ describe('lr-tab-group template whitespace', () => {
     await waitUntil(() => !more(el).hidden);
     await openMenu(el);
     expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  });
+});
+
+describe('lr-tab-group closed-set accessors', () => {
+  it('repairs unsupported markup, reads back defaults at once and reflects them initially', async () => {
+    const bare = await fixture<LyraTabGroup>(html`<lr-tab-group></lr-tab-group>`);
+    const names = ['placement', 'activation', 'overflow'] as const;
+    const defaults = ['top', 'auto', 'scroll'];
+    expect(names.map((name) => bare.getAttribute(name))).to.deep.equal(defaults);
+    const el = await fixture<LyraTabGroup>(html`<lr-tab-group placement="sideways" activation="eventually" overflow="spill"></lr-tab-group>`);
+    expect(names.map((name) => el.getAttribute(name))).to.deep.equal(defaults);
+    for (const name of names) {
+      (el as unknown as Record<string, unknown>)[name] = 'bogus';
+      expect(el[name], `${name} reads back`).to.equal(defaults[names.indexOf(name)]);
+    }
+    el.placement = 'end';
+    await el.updateComplete;
+    expect(el.getAttribute('placement')).to.equal('end');
+    el.removeAttribute('placement');
+    expect(el.placement).to.equal('top');
   });
 });

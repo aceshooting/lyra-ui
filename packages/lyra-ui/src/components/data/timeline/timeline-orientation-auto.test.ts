@@ -162,6 +162,9 @@ describe('lr-timeline orientation="auto" first render', () => {
       // The seed reads the same untransformed content-box width the resize observer reports.
       const seam = timeline as unknown as { layoutContentInlineSize(): number };
       expect(seam.layoutContentInlineSize()).to.be.closeTo(600, 0.5);
+      // The first update itself read that width, while the host was still empty and had no height.
+      expect(timeline.effectiveOrientation).to.equal('horizontal');
+      expect(timeline.getAttribute('data-effective-orientation')).to.equal('horizontal');
     } finally {
       wrapper.remove();
     }

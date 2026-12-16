@@ -609,7 +609,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   /** Reveals a provider key and focuses its current visible row; false when absent or obsolete. */
   revealSourceKey(key: string): Promise<boolean> {
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
   }
 
   private syncSource(force = false): void {
@@ -670,6 +670,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private readonly dataExpansion = new TreeDataExpansion(() => this.treeSource === undefined);
   private lastDataInput: unknown = undefined;
   private lastDataLimit = 0;
+  /** Bumped by every `data` write, so one made while another is being read is not overwritten. */
+  private dataWrite = 0;
   private selectionBeforeRefresh?: readonly string[];
   private declaredChildrenAtPath: ReadonlyMap<string, number> = new Map();
   private declaredRootCount = 0;
@@ -690,6 +692,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     return this._data;
   }
   set data(value: readonly LyraTreeNodeData[]) {
+    const write = ++this.dataWrite;
     // A parent re-render rebinding the same array (or this getter's snapshot) is not new data.
     const limit = this.effectiveMaxNodes;
     if ((value === this._data || value === this.lastDataInput) && this.lastDataLimit === limit) return;
@@ -697,6 +700,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     // bookkeeping half-applied (a later reassignment of the same value would be skipped).
     const previous = this._data;
     const normalized = normalizeTreeData(value, previous, limit);
+    // A reflection trap may have assigned newer data meanwhile; that write already published.
+    if (write !== this.dataWrite) return;
     this.lastDataInput = value;
     this.lastDataLimit = limit;
     // Remember the self-managed selection a refresh starts from, so the sync can report a refresh
@@ -1548,7 +1553,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         if (this.treeSource !== undefined || generation !== this.syncGeneration) break;
         await cascadeUpdateComplete(this.nodeElements);
         if (this.treeSource !== undefined || generation !== this.syncGeneration) break;
-        if (this.contextSyncPending) {
+        const contextsApplied = this.contextSyncPending;
+        if (contextsApplied) {
           this.contextSyncPending = false;
           this.applyTreeContext();
         }
@@ -1561,11 +1567,24 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
         this.reportRefreshSelectionChange();
         this.confirmPendingReorder();
         this.confirmPointerReorder();
+        if (contextsApplied) this.repairExcludedActiveNode();
         this.restorePendingFocus();
       }
     } finally {
       if (generation === this.syncGeneration) this.syncRunning = false;
     }
+  }
+
+  /** `data` alone picks the roving target while it reconciles, and it cannot see a generated row the
+   *  consumer excluded through the DOM (`inert`, `hidden`, `aria-hidden`). Once the rows have their
+   *  contexts, a target that is not a reachable row gives way to the first one that is, or
+   *  to none: a row that stayed the target would take the tab stop back on its next render. The
+   *  declarative model already resolves against the live elements. */
+  private repairExcludedActiveNode(): void {
+    if (this.hasAuthoredItems) return;
+    const visible = this.visibleNodeElements();
+    if (visible.some((node) => node.nodeId === this.activeId)) return;
+    this.setActiveNode(visible[0]);
   }
 
   /** Children changed: re-derive which child model is in play, and (via the requested update)
@@ -1770,10 +1789,12 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     // A toggle the user made on a row (pointer or keyboard) keeps focus on that row, so it becomes
     // the roving target. A programmatic `expand()`/`collapse()` (`expandAll()`, `revealPath()`)
     // moves it only when collapsing just hid the current roving target.
+    // A row excluded through the DOM (`aria-hidden`, ...) can be toggled but never holds the tab stop.
     const expanded = (e as CustomEvent<{ expanded?: boolean }>).detail?.expanded === true;
     if (
-      this.focusIsWithin(node) ||
-      (!expanded && this.activeId !== node.nodeId && this.subtreeHasId(node, this.activeId))
+      this.isNavigable(node) &&
+      (this.focusIsWithin(node) ||
+        (!expanded && this.activeId !== node.nodeId && this.subtreeHasId(node, this.activeId)))
     ) {
       this.setActiveNode(node);
     }
@@ -1824,7 +1845,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
   private onNodeSelect = (event: Event): void => {
     const node = this.eventNode(event);
     if (!node || node.isDisabled) return;
-    this.setActiveNode(node);
+    if (this.isNavigable(node)) this.setActiveNode(node);
     if (!this.updateSelectionFrom(node)) return;
     this.emit('lr-selection-change', Object.freeze({ selection: this.selectedItems }));
   };

@@ -1,5 +1,6 @@
 import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { adoptChartSyncStyles } from './chart-sync-style-adoption.js';
 
 /** Peer-neutral, document-scoped coordination for categorical chart interaction. */
@@ -21,7 +22,8 @@ interface ActiveCategory {
 interface ChartSyncGroup {
   readonly members: Set<ChartSyncController>;
   active?: ActiveCategory;
-  frame?: number;
+  /** Pending frame with the window that scheduled it: the document can lose its view before a cancel. */
+  frame?: { readonly view: Window; readonly handle: number };
   retry?: boolean;
 }
 const chartSyncRegistryKey = Symbol.for('@aceshooting/lyra-ui.chart-sync.v1');
@@ -120,7 +122,8 @@ export class ChartSyncController {
     if (group.frame !== undefined) return;
     const view = this.document?.defaultView;
     if (!view) return;
-    group.frame = view.requestAnimationFrame(() => {
+    const handle = view.requestAnimationFrame(() => {
+      if (group.frame?.view !== view || group.frame.handle !== handle) return;
       group.frame = undefined;
       const current = group.active;
       if (!current) return;
@@ -168,12 +171,13 @@ export class ChartSyncController {
       const writes = placements.map(measure => measure?.());
       for (const write of writes) write?.();
     });
+    group.frame = { view, handle };
   }
 
   clear(): void {
     if (this.group?.active?.owner !== this) return;
     this.group.active = undefined;
-    if (this.group.frame !== undefined) this.document?.defaultView?.cancelAnimationFrame(this.group.frame);
+    this.group.frame?.view.cancelAnimationFrame(this.group.frame.handle);
     this.group.frame = undefined;
     for (const member of [...this.group.members]) member.hide();
   }
@@ -204,7 +208,9 @@ export class ChartSyncController {
   }
 
   private readonly onLeave = (): void => { this.clear(); };
-  private readonly onKeyDown = (event: KeyboardEvent): void => { if (event.key === 'Escape') this.clear(); };
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && !shouldIgnoreNavigationKey(event)) this.clear();
+  };
   private composedParent(node: Node): Node | null {
     return (node as Element).assignedSlot ?? node.parentNode ??
       (node.nodeType === 11 ? (node as ShadowRoot).host ?? null : null);

@@ -5303,10 +5303,11 @@ describe('bidi isolation of formatted labels', () => {
 });
 
 describe('csv decimal mark', () => {
-  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+  // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+  before(() => registerLyraLocale('fr-FR-x-litecsv', { ...LYRA_DEFAULT_STRINGS }));
 
   it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
-    const element = await fixture<LyraLiteChart>(html`<lr-lite-chart lang="fr-FR"
+    const element = await fixture<LyraLiteChart>(html`<lr-lite-chart lang="fr-FR-x-litecsv"
       .labels=${['a', 'b']} .datasets=${[{ label: 'S', data: [1234.5, -12.5] }]}></lr-lite-chart>`);
     expect(element.exportData('csv')).to.equal('label,S\r\na,1234.5\r\nb,-12.5');
     expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('label;S\r\na;1234,5\r\nb;-12,5');

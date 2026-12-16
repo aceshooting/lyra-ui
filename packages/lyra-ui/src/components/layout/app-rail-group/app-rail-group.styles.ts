@@ -69,7 +69,7 @@ export const styles = css`
   [part="toggle"]:active {
     background: var(
       --lr-app-rail-group-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-app-rail-group-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-app-rail-group-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
@@ -143,7 +143,7 @@ export const styles = css`
   :host([collapsible][highlight="header"]) [part="header"]:has([part="toggle"]:active) {
     background: var(
       --lr-app-rail-group-header-active-bg,
-      var(--lr-app-rail-group-active-bg, ${activeFill('var(--lr-color-brand-quiet)')})
+      var(--lr-app-rail-group-active-bg, ${activeFill('var(--lr-app-rail-group-header-hover-bg, var(--lr-app-rail-group-hover-bg, var(--lr-color-brand-quiet)))')})
     );
   }
   :host([collapsible][highlight="header"]) [part="header"] [part="toggle"]:is(:hover, :active) {

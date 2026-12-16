@@ -1,3 +1,4 @@
+import { LYRA_DEFAULT_STRINGS } from '../../../internal/localization.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -320,4 +321,22 @@ it('keeps plot flow height, syncs host height, keeps default bins on blank attri
   } finally {
     frame.remove();
   }
+});
+
+it('keeps an explicitly empty series label empty and localizes an omitted one', async () => {
+  const strings = { histogramFrequency: 'Häufigkeit' };
+  const omitted = await pair((el) => { el.values = [1, 2, 3]; el.strings = strings; });
+  for (const el of [omitted.full, omitted.core]) expect(lite(el)!.datasets[0]!.label).to.equal('Häufigkeit');
+  const empty = await pair((el) => { el.values = [1, 2, 3]; el.strings = strings; el.seriesLabel = ''; });
+  for (const el of [empty.full, empty.core]) {
+    expect(lite(el)!.datasets[0]!.label).to.equal('');
+    await expect(el).to.be.accessible();
+  }
+});
+
+it('hands a custom catalog locale to the plot unchanged', async () => {
+  const { registerLyraLocale } = await import('../../../internal/localization-runtime.js');
+  registerLyraLocale('x-histogram-plot', { ...LYRA_DEFAULT_STRINGS });
+  const { full, core } = await pair((el) => { el.values = [1, 2, 3]; el.locale = 'x-histogram-plot'; });
+  for (const el of [full, core]) expect(lite(el)!.locale).to.equal('x-histogram-plot');
 });

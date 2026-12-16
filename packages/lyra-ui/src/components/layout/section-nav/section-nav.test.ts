@@ -436,3 +436,21 @@ describe('reading line under sticky bars', () => {
     expect(active()).to.equal('#side-2');
   });
 });
+
+it('keeps a non-empty host aria-label over an empty accessibleLabel property', async () => {
+  const nav = await fixture<LyraSectionNav>(html`<lr-section-nav aria-label="On this page"></lr-section-nav>`);
+  const name = () => nav.shadowRoot!.querySelector('nav')!.getAttribute('aria-label');
+  nav.accessibleLabel = '';
+  await nav.updateComplete;
+  expect(name()).to.equal('On this page');
+  nav.setAttribute('aria-label', '');
+  await nav.updateComplete;
+  expect(name(), 'an empty host attribute still opts out').to.equal('');
+});
+
+it('lets an empty accessibleLabel property opt out of the default name without a host aria-label', async () => {
+  const nav = await fixture<LyraSectionNav>(html`<lr-section-nav></lr-section-nav>`);
+  nav.accessibleLabel = '';
+  await nav.updateComplete;
+  expect(nav.shadowRoot!.querySelector('nav')!.getAttribute('aria-label')).to.equal('');
+});

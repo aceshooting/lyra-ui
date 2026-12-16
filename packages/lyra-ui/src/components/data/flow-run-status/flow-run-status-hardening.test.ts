@@ -29,7 +29,7 @@ describe('lr-flow-run-status hardening', () => {
     reference.remove();
   });
 
-  it('forwards a host aria-describedby onto the summary group', async () => {
+  it('forwards a host aria-describedby onto the summary group', async function () {
     const root = await fixture<HTMLElement>(html`<div>
       <p id="run-hint">Statuses update while the workflow runs.</p>
       <lr-flow-run-status aria-describedby="run-hint"></lr-flow-run-status>
@@ -38,10 +38,23 @@ describe('lr-flow-run-status hardening', () => {
     await el.updateComplete;
     const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement & { ariaDescribedByElements?: Element[] | null };
     const hint = root.querySelector('#run-hint')!;
-    if (Reflect.has(base, 'ariaDescribedByElements')) {
-      await waitUntil(() => (base.ariaDescribedByElements ?? []).includes(hint), 'the host description never reached the group');
-    } else {
-      await waitUntil(() => (base.getAttribute('aria-describedby') ?? '').includes('run-hint'), 'no fallback description');
-    }
+    // Where element references are unsupported the host keeps its description and nothing is projected.
+    if (!Reflect.has(base, 'ariaDescribedByElements')) this.skip();
+    const described = (target: Element = hint): boolean => (base.ariaDescribedByElements ?? []).includes(target);
+    await waitUntil(() => described(), 'the host description never reached the group');
+    hint.remove();
+    await waitUntil(() => !described(), 'a removed description stayed on the group');
+    const replacement = document.createElement('p');
+    replacement.id = hint.id;
+    root.prepend(replacement);
+    await waitUntil(() => described(replacement), 'the replacement description was not picked up');
+
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Flow"></iframe>`);
+    const destination = frame.contentDocument!;
+    const foreign = destination.createElement('p');
+    foreign.id = hint.id;
+    destination.body.append(foreign, destination.adoptNode(el));
+    await waitUntil(() => described(foreign), 'the new document did not supply the description');
+    expect(described(replacement), 'the previous document let go').to.equal(false);
   });
 });

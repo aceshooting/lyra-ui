@@ -442,10 +442,16 @@ export function sameFilterState(
     const otherValue = other.value;
     if (isRuntimeArray(value) || isRuntimeArray(otherValue)) {
       if (!isRuntimeArray(value) || !isRuntimeArray(otherValue)) return false;
-      return (
-        value.length === otherValue.length &&
-        value.every((entry, position) => Object.is(entry, otherValue[position]))
-      );
+      if (value.length !== otherValue.length) return false;
+      // Indexed, because `every()` skips holes and an open range bound (`[, 100]`) is a hole.
+      for (let position = 0; position < value.length; position += 1) {
+        if (
+          Object.hasOwn(value, position) !== Object.hasOwn(otherValue, position) ||
+          !Object.is(value[position], otherValue[position])
+        )
+          return false;
+      }
+      return true;
     }
     return Object.is(value, otherValue);
   });

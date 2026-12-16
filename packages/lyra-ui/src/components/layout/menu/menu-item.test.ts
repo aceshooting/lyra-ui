@@ -19,6 +19,7 @@ import {
   sendMouse,
   settlePointer,
 } from '../../../../test/wtr-mouse.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 
 // role="menuitem" requires a role="menu"/"menubar"/"group" ancestor to
 // satisfy axe's aria-required-parent rule -- <lr-menu> normally supplies
@@ -242,14 +243,6 @@ describe('danger-state cssprops', () => {
     const variantBase = base(variant!);
     const dropdownBase = base(dropdown!);
     const ordinaryBase = base(ordinary!);
-    const resolveInShadow = (declaration: string, property: string): string => {
-      const probe = document.createElement('span');
-      probe.setAttribute('style', declaration);
-      destructive!.shadowRoot!.append(probe);
-      const value = getComputedStyle(probe).getPropertyValue(property);
-      probe.remove();
-      return value;
-    };
     // `sendMouse` resolves when the synthesized command completes, not when the engine has
     // processed the resulting native pointer event -- and a late layout settle can move a row out
     // from under an already-dispatched position. Every hover below therefore lands through
@@ -267,18 +260,18 @@ describe('danger-state cssprops', () => {
     };
 
     expect(getComputedStyle(destructiveBase).color).to.equal(
-      resolveInShadow('color: var(--lr-color-danger)', 'color')
+      resolvedInShadow(destructive!, 'color: var(--lr-color-danger)', 'color')
     );
     expect(getComputedStyle(variantBase).color).to.equal(
       getComputedStyle(destructiveBase).color
     );
 
     try {
-      const defaultHover = resolveInShadow(
+      const defaultHover = resolvedInShadow(destructive!,
         'background: var(--lr-color-danger-quiet)',
         'background-color'
       );
-      const defaultActive = resolveInShadow(
+      const defaultActive = resolvedInShadow(destructive!,
         'background: color-mix(in oklab, var(--lr-color-danger-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))',
         'background-color'
       );
@@ -453,15 +446,7 @@ describe('active-state cssprop', () => {
       html`<lr-menu-item value="rename">Rename</lr-menu-item>`
     )) as LyraMenuItem;
     const row = base(el);
-    const resolveInShadow = (declaration: string, property: string): string => {
-      const probe = document.createElement('span');
-      probe.setAttribute('style', declaration);
-      el.shadowRoot!.append(probe);
-      const value = getComputedStyle(probe).getPropertyValue(property);
-      probe.remove();
-      return value;
-    };
-    const expectedPressed = resolveInShadow(
+    const expectedPressed = resolvedInShadow(el,
       'background: color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))',
       'background-color'
     );
@@ -624,15 +609,7 @@ describe('checked-state cssprops', () => {
     `)) as HTMLElement;
     const item = wrapper.querySelector('lr-menu-item') as LyraMenuItem;
     const row = base(item);
-    const resolveInShadow = (declaration: string, property: string): string => {
-      const probe = document.createElement('span');
-      probe.setAttribute('style', declaration);
-      item.shadowRoot!.append(probe);
-      const value = getComputedStyle(probe).getPropertyValue(property);
-      probe.remove();
-      return value;
-    };
-    const expectedHover = resolveInShadow(
+    const expectedHover = resolvedInShadow(item,
       'background: var(--lr-color-brand-quiet)',
       'background-color'
     );

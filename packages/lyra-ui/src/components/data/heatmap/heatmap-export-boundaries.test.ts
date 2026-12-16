@@ -135,10 +135,11 @@ it('returns an empty snapshot when the browser cannot provide a surface to compo
 });
 
 describe('csv decimal mark', () => {
-  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+  // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+  before(() => registerLyraLocale('fr-FR-x-heatcsv', { ...LYRA_DEFAULT_STRINGS }));
 
   it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
-    const element = await fixture<LyraHeatmap>(html`<lr-heatmap lang="fr-FR" style="inline-size:400px" .data=${{
+    const element = await fixture<LyraHeatmap>(html`<lr-heatmap lang="fr-FR-x-heatcsv" style="inline-size:400px" .data=${{
       kind: 'matrix', rowLabels: ['Row'], colLabels: ['Column'], values: [[1234.5]],
     }}></lr-heatmap>`);
     expect(element.exportData('csv')).to.equal('row,column,value\r\nRow,Column,1234.5');

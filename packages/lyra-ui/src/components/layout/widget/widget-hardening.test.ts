@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -34,7 +35,15 @@ describe('lr-widget hardening', () => {
       // The toggle's colour transition runs into the forced palette; compare the settled paint.
       await waitUntil(() => paint().join() === highlight.join(), 'pressed toggle settles on Highlight', { timeout: 2000 }).catch(() => undefined);
       expect(paint()).to.deep.equal(highlight);
+      await hoverUntilMatched(pressed, 'the pressed toggle never matched :hover');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => pressed.matches(':active'), 'the pressed toggle never matched :active');
+      // Outlast the colour transition, so a held fill that differs has arrived.
+      for (const animation of pressed.getAnimations()) await animation.finished.catch(() => undefined);
+      expect(pressed.matches(':active'), 'still held').to.equal(true);
+      expect(paint(), 'held').to.deep.equal(highlight);
     } finally {
+      await resetMouse();
       await setForcedColors('none');
     }
   });

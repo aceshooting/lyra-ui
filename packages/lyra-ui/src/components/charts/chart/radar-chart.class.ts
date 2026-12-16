@@ -8,6 +8,9 @@ import { LyraChart, type LyraChartType } from './chart.class.js';
  * accepts series/categories, radial category types accept categories. Spatial types require
  * their own source route and reject these prepared kinds.
  *
+ * The radial value scale hides its tick labels by default; the data table and tooltips still carry
+ * the values. Set `config = { options: { scales: { r: { ticks: { display: true } } } } }` to show them.
+ *
  * @customElement lr-radar-chart
  * @status stable
  * @since 4.0.0
@@ -15,6 +18,8 @@ import { LyraChart, type LyraChartType } from './chart.class.js';
 export class LyraRadarChart extends LyraChart {
   /** Chart type. Defaults to `radar`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
   override type: LyraChartType = 'radar';
+
+  protected override get hidesRadialTickLabels(): boolean { return true; }
 }
 
 

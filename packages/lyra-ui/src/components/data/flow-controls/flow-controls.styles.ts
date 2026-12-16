@@ -36,12 +36,12 @@ export const styles = css`
     hoverColor: 'var(--lr-color-text)',
     activeColor: 'var(--lr-color-text)',
     hoverBackground: 'var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))',
-    activeBackground: `var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-color-neutral-fill-quiet)').cssText})`,
+    activeBackground: `var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))').cssText})`,
   })}
   ::slotted(button) {
     --_lr-icon-button-color-default: var(--lr-color-text);
     --_lr-flow-controls-hover-bg: var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet));
-    --_lr-flow-controls-active-bg: var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-color-neutral-fill-quiet)')});
+    --_lr-flow-controls-active-bg: var(--lr-flow-controls-active-bg, ${activeFill('var(--lr-flow-controls-hover-bg, var(--lr-color-neutral-fill-quiet))')});
     ${iconHitTarget}
     ${iconAction}
     ${interactiveTransition}

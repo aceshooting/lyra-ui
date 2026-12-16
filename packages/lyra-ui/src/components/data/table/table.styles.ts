@@ -565,17 +565,29 @@ export const styles = css`
   :where(input, select)[part='cell-editor'][aria-invalid='true'] {
     border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
   }
+  lr-number-input[part='cell-editor'][aria-invalid='true'] {
+    --lr-input-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
+    --lr-input-focus-border-color: var(--lr-form-control-invalid-border-color, var(--lr-color-danger));
+  }
   .cell-editor-error {
     display: block;
     margin-block-start: var(--lr-space-2xs);
     color: var(--lr-color-danger);
     font-size: var(--lr-font-size-sm);
   }
-  :where([part='cell-editor']):hover {
+  :where(input, select):where([part='cell-editor']):hover {
     background: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
   }
-  :where([part='cell-editor']):active {
+  :where(input, select):where([part='cell-editor']):active {
     background: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
+  }
+  /* The localized numeric editor paints its own frame, so the same states fill that instead of a
+     square box around it. */
+  lr-number-input[part='cell-editor']:hover {
+    --lr-input-fill: var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet));
+  }
+  lr-number-input[part='cell-editor']:active {
+    --lr-input-fill: var(--lr-table-control-active-bg, ${activeFill('var(--lr-table-control-hover-bg, var(--lr-color-brand-quiet))')});
   }
   /* editType: 'number' renders a native type="number" editor; without this reset the browser's
      spinner buttons show as raw UA chrome in an otherwise fully re-themed field -- the same reset

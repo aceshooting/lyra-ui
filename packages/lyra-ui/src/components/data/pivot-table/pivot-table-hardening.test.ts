@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { registerLyraLocale } from '../../../internal/localization.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import {
@@ -284,5 +285,61 @@ describe('lr-pivot-table hardening', () => {
     await waitUntil(() => totals()[1] === 'Beta total');
     await el.updateComplete;
     expect(totals()).to.deep.equal(['Beta total', 'Beta total']);
+  });
+
+  const revocableMeasure = (): { measure: LyraPivotMeasure; revoke: () => void } => {
+    const { proxy, revoke } = Proxy.revocable({ ...sum }, {});
+    return { measure: proxy, revoke };
+  };
+  const count: LyraPivotMeasure = { id: 'n', aggregation: 'count' };
+
+  it('reorders and re-aggregates a measure whose object became unreadable after it rendered', async () => {
+    const el = await builder();
+    const { measure, revoke } = revocableMeasure();
+    el.measures = [measure, count];
+    await el.updateComplete;
+    const details: string[][] = [];
+    el.addEventListener('lr-pivot-config-request', (event) => {
+      event.preventDefault();
+      details.push(event.detail.measures.map((entry) =>
+        entry === measure ? 'revoked' : `${entry.id}:${entry.aggregation}:${entry.field ?? ''}`));
+    });
+    revoke();
+    chipById(el, 'v:rev')!.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'ArrowRight', ctrlKey: true, bubbles: true, composed: true, cancelable: true,
+    }));
+    expect(details).to.deep.equal([['n:count:', 'revoked']]);
+    const select = root(el).querySelector<HTMLSelectElement>('[part="aggregations"] select')!;
+    select.value = 'avg';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(details[1]).to.deep.equal(['rev:avg:revenue', 'n:count:']);
+  });
+
+  it('reports a move as not applied when the host answers it with an unreadable layout', async () => {
+    for (const [name, hostile, applied] of [
+      ['empty entry', [count, null], false],
+      ['nameless entry', [count, {}], false],
+      ['revoked list', revoked(), false],
+      ['throwing entry', throwingArray(count), false],
+      ['equal copy', [{ ...count }, { ...sum }], true],
+    ] as [string, unknown, boolean][]) {
+      const el = await builder();
+      const { measure, revoke } = revocableMeasure();
+      el.measures = [measure, count];
+      await el.updateComplete;
+      el.addEventListener('lr-pivot-config-request', (event) => {
+        event.preventDefault();
+        el.measures = hostile as never;
+      });
+      revoke();
+      const before = sinkTexts('polite').length;
+      chipById(el, 'v:rev')!.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'ArrowRight', ctrlKey: true, bubbles: true, composed: true, cancelable: true,
+      }));
+      const spoken = sinkTexts('polite').slice(before).join('|');
+      expect(/not applied/i.test(spoken), `${name}: ${spoken}`).to.equal(!applied);
+      await el.updateComplete;
+      el.remove();
+    }
   });
 });

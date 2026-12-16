@@ -146,8 +146,10 @@ export class LyraScatterChart extends LyraChart {
   // numeric-guard-exempt: scatterColorSteps() maps a non-finite count to 0 and caps it at 32.
   @property({ attribute: 'color-steps', converter: blankNumberConverter(0) }) colorSteps = 0;
 
-  /** Names the color variable in the color bar, tooltip, table and announcements. */
-  @property({ attribute: 'color-label' }) colorLabel = '';
+  /** Names the color variable in the color bar, tooltip, table and announcements. Omitted uses the
+   *  localized name; an explicit empty string shows point values without a name, while the color bar
+   *  keeps its localized accessible name. */
+  @property({ attribute: 'color-label' }) colorLabel: string | undefined;
 
   /** Point ids drawn with the solid selected ring. Matches `LyraChartPoint.id` exactly. */
   @property({ attribute: false }) selectedPoints: readonly LyraScatterPointId[] = [];
@@ -204,7 +206,7 @@ export class LyraScatterChart extends LyraChart {
   }
 
   private get colorName(): string {
-    return this.colorLabel.trim() || this.localize('scatterColorScale');
+    return this.colorLabel === undefined ? this.localize('scatterColorScale') : this.colorLabel.trim();
   }
 
   private selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
@@ -243,10 +245,9 @@ export class LyraScatterChart extends LyraChart {
   protected override pointDetailText(point: LyraChartPoint, surface: 'tooltip' | 'table' | 'spoken'): string | undefined {
     const parts: string[] = [];
     if (point.colorValue !== undefined && this.colorDomain()) {
-      parts.push(this.localize('chartValueLabel', undefined, {
-        label: this.colorName,
-        value: this.formatColorValue(point.colorValue, surface),
-      }));
+      const value = this.formatColorValue(point.colorValue, surface);
+      const label = this.colorName;
+      parts.push(label ? this.localize('chartValueLabel', undefined, { label, value }) : value);
     }
     if (point.id !== undefined) {
       if (this.selectedIdSet.has(point.id)) parts.push(this.localize('scatterPointSelected'));
@@ -390,11 +391,11 @@ export class LyraScatterChart extends LyraChart {
       ? Math.round(scatterColorPosition(domain.midpoint, domain, 'sequential') * 10_000) / 100
       : 50;
     const gradient = `linear-gradient(to ${this.effectiveDirection === 'rtl' ? 'left' : 'right'}, ${stop(1)}, ${stop(2)} ${middle}%, ${stop(3)})`;
-    const label = this.colorLabel.trim();
+    const label = this.colorLabel?.trim();
     return html`<div
       part="color-legend"
       role="img"
-      aria-label=${this.localize('scatterColorScaleRange', undefined, { label: this.colorName, min, max })}
+      aria-label=${this.localize('scatterColorScaleRange', undefined, { label: this.colorName || this.localize('scatterColorScale'), min, max })}
     >
       ${label ? html`<span part="color-legend-label" class="bidi">${label}</span>` : nothing}
       <div part="color-legend-bar" style=${styleMap(classes ? {} : { backgroundImage: gradient })}>

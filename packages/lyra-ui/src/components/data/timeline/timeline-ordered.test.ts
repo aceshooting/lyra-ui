@@ -209,4 +209,40 @@ describe('items moving between timelines', () => {
     await settle(second);
     expect(moved.style.getPropertyValue('--_lr-timeline-item-offset')).to.equal('100%');
   });
+
+  it('keeps an item clustered when it joins a cluster of an earlier timeline', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-timeline id="first" scale="time" collision="cluster" .rangeStart=${0} .rangeEnd=${1000}
+        ><lr-timeline-item .timestamp=${500}>A1</lr-timeline-item></lr-timeline>
+      <lr-timeline id="second" scale="time" collision="cluster" .rangeStart=${0} .rangeEnd=${1000}
+        ><lr-timeline-item .timestamp=${500}>B1</lr-timeline-item
+        ><lr-timeline-item id="moved" .timestamp=${500}>B2</lr-timeline-item></lr-timeline
+      >
+    </div>`);
+    const first = wrapper.querySelector<LyraTimeline>('#first')!;
+    const second = wrapper.querySelector<LyraTimeline>('#second')!;
+    const moved = wrapper.querySelector<LyraTimelineItem>('#moved')!;
+    const hidden = () => getComputedStyle(moved).visibility === 'hidden' || getComputedStyle(moved).display === 'none';
+    await settle(first);
+    await settle(second);
+    expect(hidden(), 'clustered in the second timeline').to.equal(true);
+    const added = document.createElement('lr-timeline-item') as LyraTimelineItem;
+    added.timestamp = 500;
+    // Old values of the marker: null means it was missing for a while and had to be put back.
+    const before: (string | null)[] = [];
+    const observer = new MutationObserver((records) => { before.push(...records.map((record) => record.oldValue)); });
+    observer.observe(moved, { attributes: true, attributeOldValue: true, attributeFilter: ['data-lr-timeline-cluster-hidden'] });
+    // The first timeline's slot change is signalled before the second's removal.
+    first.append(added);
+    first.append(moved);
+    await settle(first);
+    await settle(second);
+    observer.disconnect();
+    expect(before.includes(null), 'uncovered by the timeline it left').to.equal(false);
+    expect(hidden(), 'clustered in the first timeline').to.equal(true);
+    moved.timestamp = 0;
+    await settle(first);
+    await settle(first);
+    expect(hidden(), 'released once it no longer collides').to.equal(false);
+  });
 });

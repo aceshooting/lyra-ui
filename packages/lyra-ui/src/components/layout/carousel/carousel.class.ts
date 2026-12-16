@@ -563,8 +563,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       changed.has('autoplayInterval') ||
       changed.has('loop') ||
       changed.has('slidesPerPage') ||
-      // Non-loop autoplay stops at the final page; leaving it by any route resumes rotation.
-      (changed.has('currentSlide') && this.timer === undefined)
+      // Non-loop autoplay stops on reaching the final page; leaving it by any route resumes rotation.
+      (changed.has('currentSlide') && (this.timer === undefined || this.atAutoplayEnd()))
     ) {
       this.restartAutoplay();
     }
@@ -1060,6 +1060,11 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.timerWindow = undefined;
   }
 
+  /** Without looping there is nothing left to rotate to once the final page is showing. */
+  private atAutoplayEnd(count = this.slideElements().length): boolean {
+    return !this.loop && this.normalizedIndex(count) >= this.maxStartIndex(count);
+  }
+
   private restartAutoplay(): void {
     this.stopAutoplay();
     const count = this.slideElements().length;
@@ -1076,7 +1081,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.slideOverlay.open ||
       this.dragPointerId !== undefined ||
       doc.visibilityState !== 'visible' ||
-      count <= this.pageSize(count)
+      count <= this.pageSize(count) ||
+      this.atAutoplayEnd(count)
     ) {
       return;
     }
@@ -1087,7 +1093,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         this.stopAutoplay();
         return;
       }
-      if (this.loop || this.currentSlide < this.maxStartIndex())
+      if (!this.atAutoplayEnd())
         this.changeTo(
           this.currentSlide + this.moveSize(),
           'smooth',

@@ -124,9 +124,9 @@ describe('lr-heatmap input edges', () => {
       ></lr-heatmap>`);
       await el.updateComplete;
       await waitUntil(() => el.exportData('png').startsWith('data:image/png'), 'heatmap paints');
-    });
+    }, ['lyra-heatmap-legend-ramp-mismatch']);
 
-    expect(warnings.filter((message) => message.includes('legendStops'))).to.deep.equal([]);
+    expect(warnings).to.deep.equal([]);
     expect(el.shadowRoot!.querySelectorAll('[part="legend-stop"]').length).to.equal(3);
   });
 });

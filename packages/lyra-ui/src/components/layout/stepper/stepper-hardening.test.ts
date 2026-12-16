@@ -147,3 +147,23 @@ describe('lr-stepper and lr-step template whitespace', () => {
     expect(renderedTemplateWhitespace(data.shadowRoot!)).to.deep.equal([]);
   });
 });
+
+describe('lr-stepper and lr-step closed-set accessors', () => {
+  it('repairs unsupported markup, reads back defaults at once and reflects them initially', async () => {
+    const bare = await fixture<LyraStepper>(html`<lr-stepper><lr-step name="a">A</lr-step></lr-stepper>`);
+    const axis = [['orientation', 'orientation', 'horizontal'], ['orientationBreakpointBasis', 'orientation-breakpoint-basis', 'container'],
+      ['narrowOrientation', 'narrow-orientation', 'vertical']] as const;
+    const look = [['variant', 'variant', 'brand'], ['attention', 'attention', 'none']] as const;
+    const el = await fixture<LyraStepper>(html`<lr-stepper orientation="diagonal" orientation-breakpoint-basis="page"
+      narrow-orientation="sideways"><lr-step name="a" variant="rainbow" attention="shake">A</lr-step></lr-stepper>`);
+    for (const [clean, repaired, rows] of [[bare, el, axis], [stepsOf(bare)[0]!, stepsOf(el)[0]!, look]] as const) {
+      for (const [property, attribute, fallback] of rows) {
+        expect(clean.getAttribute(attribute), `${attribute} initially`).to.equal(fallback);
+        expect(repaired.getAttribute(attribute), `${attribute} from markup`).to.equal(fallback);
+        const loose = repaired as unknown as Record<string, unknown>;
+        loose[property] = 'bogus';
+        expect(loose[property], `${property} reads back`).to.equal(fallback);
+      }
+    }
+  });
+});

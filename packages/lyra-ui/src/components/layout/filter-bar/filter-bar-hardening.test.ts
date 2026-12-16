@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-filter-bar.js';
 import type { LyraFilterBar, LyraFilterBarFilterDefinition } from './filter-bar.class.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
@@ -285,5 +285,80 @@ describe('lr-filter-bar template whitespace', () => {
     // Composed controls own their internal templates; this asserts the bar's own template only.
     const own = el.shadowRoot!;
     expect(renderedTemplateWhitespace(el, { allow: (text) => text.getRootNode() !== own })).to.deep.equal([]);
+  });
+});
+
+describe('lr-filter-bar initial state and inherited keys', () => {
+  it('reflects the default active-filters-display on first render', async () => {
+    const el = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
+    expect(el.getAttribute('active-filters-display')).to.equal('all');
+  });
+
+  it('leaves a text control empty when its filter id is only an inherited object key', async () => {
+    const prototype = Object.prototype as unknown as Record<string, unknown>;
+    Object.defineProperty(prototype, 'inheritedKey', { value: 'leaked', configurable: true, writable: true });
+    try {
+      const el = await fixture<LyraFilterBar>(html`<lr-filter-bar
+        .filters=${[{ filterId: 'inheritedKey', label: 'Search', type: 'text' }] as LyraFilterBarFilterDefinition[]}
+      ></lr-filter-bar>`);
+      await settle(el);
+      expect(control(el, 'inheritedKey').value).to.equal('');
+      expect((await nativeInput(el, 'inheritedKey')).value).to.equal('');
+    } finally {
+      delete prototype['inheritedKey'];
+    }
+  });
+});
+
+describe('lr-filter-bar clearing writes and pending debounces', () => {
+  const filters: LyraFilterBarFilterDefinition[] = [{ filterId: 'q', label: 'Search', type: 'text', debounce: 80 }];
+
+  for (const cleared of [null, undefined]) {
+    it(`discards a first pending draft when value is cleared with ${cleared}`, async () => {
+      const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters}></lr-filter-bar>`);
+      const native = await nativeInput(el, 'q');
+      native.value = 'draft';
+      native.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      (el as unknown as { value: unknown }).value = cleared;
+      await settle(el);
+      expect(native.value).to.equal('');
+      // wait-reason: a discarded debounce must stay silent; only elapsed time can prove no late commit
+      await aTimeout(200);
+      expect(el.value).to.deep.equal({});
+      expect(native.value).to.equal('');
+    });
+  }
+});
+
+describe('lr-filter-bar focus repair across chained updates', () => {
+  it('keeps focus inside whenever a second update is queued before the repair settles', async () => {
+    const filters: LyraFilterBarFilterDefinition[] = [
+      { filterId: 'first', label: 'First', type: 'select', options: OPTIONS },
+      { filterId: 'second', label: 'Second', type: 'select', options: OPTIONS },
+    ];
+    const stranded: number[] = [];
+    // Queue the second update at each microtask around the one in which the composed children settle.
+    for (let delay = 0; delay < 6; delay += 1) {
+      const el = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters} .value=${{ first: 'a', second: 'b' }}></lr-filter-bar>`);
+      await settle(el);
+      el.shadowRoot!.querySelector<HTMLElement>('[part="chip"][value="second"]')!.focus();
+      expect(focusedPart(el)).to.equal('chip');
+      let childrenSettled = (): void => {};
+      const pending = new Promise<boolean>((resolve) => { childrenSettled = () => resolve(true); });
+      const slow = control(el, 'first');
+      Object.defineProperty(slow, 'updateComplete', { configurable: true, get: () => pending });
+      el.activeFiltersDisplay = 'hidden';
+      await el.updateComplete;
+      expect(focusedPart(el), 'the focused chip is gone').to.equal('none');
+      childrenSettled();
+      for (let tick = 0; tick < delay; tick += 1) await Promise.resolve();
+      el.requestUpdate();
+      delete (slow as Partial<Control>).updateComplete;
+      await settle(el);
+      await nextFrame();
+      if (focusedPart(el) === 'none') stranded.push(delay);
+      el.remove();
+    }
+    expect(stranded).to.deep.equal([]);
   });
 });

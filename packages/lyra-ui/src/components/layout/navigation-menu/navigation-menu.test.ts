@@ -5,7 +5,7 @@ import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/
 import { sendKeys } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
-import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setAnimation } from '../../../utilities/animation-registry.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
@@ -217,17 +217,6 @@ function parseTimes(value: string): number[] {
     const amount = Number(match[1]);
     return match[2]?.toLowerCase() === 's' ? amount * 1000 : amount;
   });
-}
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
 }
 
 afterEach(async () => {

@@ -1261,6 +1261,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       (v): v is { open?: unknown; railWidthPx?: unknown; preferredMode?: unknown;
       } =>
         typeof v === 'object' && v !== null,
+      this,
     );
     if (!parsed) return restored;
     const fields = this.persistFields;
@@ -1303,7 +1304,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (fields.has('open')) state.open = this.open;
     if (fields.has('width')) state.railWidthPx = this.railWidthInPixels;
     if (fields.has('preferred-mode')) state.preferredMode = this.preferredMode ?? null;
-    writePersistedState(this.storageFullKey, state);
+    writePersistedState(this.storageFullKey, state, this);
   }
 
   protected override willUpdate(changed: PropertyValues): void {

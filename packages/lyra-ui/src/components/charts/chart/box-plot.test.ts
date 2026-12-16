@@ -2601,10 +2601,11 @@ it('keeps slotted and generated data available when the rendering peer fails', a
 });
 
 describe('csv decimal mark', () => {
-  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+  // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+  before(() => registerLyraLocale('fr-FR-x-boxcsv', { ...LYRA_DEFAULT_STRINGS }));
 
   it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
-    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot lang="fr-FR"></lr-box-plot>`);
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot lang="fr-FR-x-boxcsv"></lr-box-plot>`);
     el.labels = ['A'];
     el.datasets = [{ label: 'S', data: [{ min: -1.5, q1: 2, median: 3.25, q3: 4, max: 1234.5 }] }];
     expect(el.exportData('csv').split('\r\n')[1]).to.equal('A,S,-1.5,2,3.25,4,1234.5');
@@ -2614,7 +2615,8 @@ describe('csv decimal mark', () => {
 
 describe('context updates and peer-failure recovery', () => {
   it('clears cached description and data-table rows on context updates', async () => {
-    registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS });
+    // A private-use tag: formats like fr-FR without replacing the real fr-FR catalog for later tests.
+    registerLyraLocale('fr-FR-x-boxdesc', { ...LYRA_DEFAULT_STRINGS });
     try {
       const wrapper = await fixture<HTMLDivElement>(html`<div lang="en-US">
         <lr-box-plot
@@ -2629,14 +2631,14 @@ describe('context updates and peer-failure recovery', () => {
       expect(el.shadowRoot!.querySelector('[part="data-table"]')!.textContent).to.contain('1,234.5');
       expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.contain('1,234.5');
 
-      wrapper.setAttribute('lang', 'fr-FR');
+      wrapper.setAttribute('lang', 'fr-FR-x-boxdesc');
       await waitUntil(
         () => (el.shadowRoot!.querySelector('[part="data-table"]')?.textContent ?? '').includes('234,5'),
         'data-table rows refreshed after ancestor lang change',
       );
       expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.contain('234,5');
 
-      registerLyraLocale('fr-FR', {
+      registerLyraLocale('fr-FR-x-boxdesc', {
         ...LYRA_DEFAULT_STRINGS,
         boxPlotSummaryWithData: 'Boîte: {summaries}',
         chartSeriesLabel: 'Série personnalisée',
@@ -2647,7 +2649,7 @@ describe('context updates and peer-failure recovery', () => {
       );
       expect(el.shadowRoot!.querySelector('[part="data-table"]')!.textContent).to.contain('Série personnalisée');
     } finally {
-      registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS });
+      registerLyraLocale('fr-FR-x-boxdesc', { ...LYRA_DEFAULT_STRINGS });
     }
   });
 

@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { REJECTED_ROW_ATTRIBUTE_WARNING } from './table-support.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-table.js';
 import type { LyraTable, TableColumn } from '../../lr-table.js';
@@ -71,7 +72,7 @@ for (const locale of ['en-US', 'ar-EG']) {
     await table.updateComplete;
     cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await table.updateComplete;
-    expect(cell.querySelector('[part="cell-editor"]')?.hasAttribute('aria-invalid')).to.equal(false);
+    expect(cell.querySelector('[part="cell-editor"]')?.getAttribute('aria-invalid')).to.equal('false');
   });
 }
 
@@ -106,8 +107,9 @@ it('removes previously assigned row attributes when a replacement record cannot 
   const messages = await captureDevWarnings(async () => {
     table.rowAttributes = () => new Proxy({}, { ownKeys() { throw new Error('row unavailable'); } });
     await table.updateComplete;
-  });
-  expect(messages.some(message => message.includes('rowAttributes'))).to.equal(true);
+  }, [REJECTED_ROW_ATTRIBUTE_WARNING]);
+  expect(messages).to.have.length(1);
+  expect(messages[0]).to.include('rowAttributes');
   expect(painted.hasAttribute('data-project')).to.equal(false);
   expect(painted.hasAttribute('data-row-key')).to.equal(true);
   table.rowAttributes = () => ({ 'aria-current': 'step' });

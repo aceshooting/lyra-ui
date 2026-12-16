@@ -24,7 +24,7 @@ import { collectInitialSlotAssignment } from '../../../internal/initial-slot-col
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { isRtl, rtlAwarePlacement } from '../../../internal/rtl.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -245,16 +245,15 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private presentationHideWatcher?: () => void;
   private submenuAnchor: HTMLElement | null = null;
   private submenuStateChange: ((open: boolean) => void) | null = null;
+  private submenuHidden: (() => void) | null = null;
 
   /** Accessible name for the `role="menu"` list — override with something
    *  specific (e.g. "Row actions") when a page has more than one menu.
    *  Localized (`menuLabel`) when omitted. Any supplied string, including
    *  `"Menu"` or an empty string, remains literal. A host-level
    *  `aria-label` attribute takes precedence over both this prop and the
-   *  localized default — including an explicit empty `aria-label=""` —
-   *  matching `lr-select`/`lr-model-select`'s established
-   *  `this.getAttribute('aria-label') ?? <computed default>` precedence
-   *  (see `effectiveLabel`). */
+   *  localized default, including an explicit empty `aria-label=""`; a
+   *  whitespace-only one counts as absent. */
   @property() label?: string | undefined;
 
   /**
@@ -369,6 +368,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         menu.menubarAnchored = options?.menubar === true;
         menu.submenuAnchor = anchor;
         menu.submenuStateChange = onStateChange;
+        menu.submenuHidden = options?.onHidden ?? null;
         menu.syncPresentationState();
         menu.requestUpdate();
       },
@@ -378,6 +378,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
         menu.submenuAnchor = null;
         menu.menubarAnchored = false;
         menu.submenuStateChange = null;
+        menu.submenuHidden = null;
         menu.cleanup?.();
         menu.cleanup = undefined;
         menu.syncPresentationState();
@@ -633,6 +634,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       surface?.removeEventListener('transitionend', onEnd);
       if (this.presentationHideWatcher === cancel) this.presentationHideWatcher = undefined;
       this.presentationHidden = true;
+      this.submenuHidden?.();
     };
     const onEnd = (event: TransitionEvent): void => {
       if (event.target === surface) finish();
@@ -1379,7 +1381,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    *  `this.localize()` so a locale/`.strings` override applies without requiring `label` itself
    *  to be set. */
   private get effectiveLabel(): string {
-    const hostLabel = this.getAttribute('aria-label');
+    const hostLabel = hostAriaLabel(this);
     if (hostLabel !== null) return hostLabel;
     if (this.label != null) return this.label;
     if (this.dropdownLabel !== undefined) return this.dropdownLabel;

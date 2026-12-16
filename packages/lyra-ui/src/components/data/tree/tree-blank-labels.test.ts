@@ -1,5 +1,4 @@
 import { fixture, expect, html } from '@open-wc/testing';
-import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import '../../lr-tree.js';
 import '../../lr-file-tree.js';
 import '../../lr-env-list.js';
@@ -18,11 +17,10 @@ import type { LyraGraphQueryBuilder } from '../../lr-graph-query-builder.js';
 describe('whitespace-only names fall back to the localized default', () => {
   it('lr-tree names the tree from its label only when it has text, and badges only when labelled', async () => {
     let blank!: LyraTree;
-    await captureDevWarnings(async () => {
-      blank = await fixture<LyraTree>(html`<lr-tree label="   " .data=${[
-        { id: 'a', label: 'A', badges: [{ text: '3', label: '  ' }] },
-      ]}></lr-tree>`);
-    });
+    // A blank label falls back to the localized default, so there is no missing-name warning.
+    blank = await fixture<LyraTree>(html`<lr-tree label="   " .data=${[
+      { id: 'a', label: 'A', badges: [{ text: '3', label: '  ' }] },
+    ]}></lr-tree>`);
     const base = blank.shadowRoot!.querySelector('[part~="tree"]')!;
     expect(base.getAttribute('aria-label')).to.equal('Tree');
     blank.strings = { treeDefaultLabel: 'Navigation' };

@@ -43,16 +43,16 @@ export const styles = css`
     grid-column: var(--_lr-timeline-item-track-col, auto);
     grid-row: 1;
     /* The marker's resting size, which the rail halves of a centered marker measure around. */
-    --_lr-timeline-marker-extent: var(--lr-timeline-marker-size, var(--lr-size-1-25rem));
+    --_lr-timeline-marker-extent: var(--lr-timeline-marker-size, var(--lr-size-1em));
     padding-block-end: var(--_lr-timeline-item-track-pad, 0);
   }
   [part='track'][data-has-icon] {
-    --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, var(--lr-timeline-marker-size, var(--lr-size-1-25rem)));
+    --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, calc(var(--lr-size-1em) * 2));
   }
 
   [part='marker'] {
-    inline-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1-25rem)));
-    block-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1-25rem)));
+    inline-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
+    block-size: var(--_lr-timeline-marker-extent, var(--lr-timeline-marker-size, var(--lr-size-1em)));
     border-radius: 50%;
     flex: 0 0 auto;
     background: var(--lr-timeline-marker-color, var(--_lr-timeline-marker-color-default));
@@ -120,7 +120,7 @@ export const styles = css`
     inset: 0;
     inline-size: var(--_lr-timeline-item-rail-inline, var(--_lr-timeline-rail-width));
     block-size: var(--_lr-timeline-item-rail-block, var(--_lr-timeline-rail-width));
-    margin-block: var(--_lr-timeline-item-rail-gap-block, var(--lr-timeline-connector-gap, 0));
+    margin-block: var(--_lr-timeline-item-rail-gap-block, var(--lr-timeline-connector-gap, var(--lr-size-0-35em)));
     margin-inline: var(--_lr-timeline-item-rail-gap-inline, 0);
     background: var(--_lr-timeline-item-rail-bg, var(--_lr-timeline-rail-color));
     /* Suppressed for the last item by <lr-timeline>'s own ::slotted(:last-child) rule; visibility,
@@ -145,14 +145,14 @@ export const styles = css`
     inset-block-start: 0;
     block-size: calc(
       (100% - var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--lr-timeline-connector-gap, 0px)
+        var(--lr-timeline-connector-gap, var(--lr-size-0-35em))
     );
   }
   [part~='rail']::after {
     inset-block-end: 0;
     block-size: calc(
       (100% + var(--_lr-timeline-item-gap-block-end, 0px)) / 2 - var(--_lr-timeline-marker-extent) / 2 -
-        var(--lr-timeline-connector-gap, 0px)
+        var(--lr-timeline-connector-gap, var(--lr-size-0-35em))
     );
   }
   :host(:first-child) [part~='rail']::before,

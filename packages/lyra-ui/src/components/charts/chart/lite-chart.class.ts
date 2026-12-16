@@ -50,6 +50,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { getDateTimeFormat, getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
@@ -288,27 +289,37 @@ const CATEGORY_LABEL_SELECTION_BOUNDS: CategoryLabelSelectionBounds = Object.fre
   maxRenderedRecords: MAX_RENDERED_CHART_RECORDS,
 });
 
-let tickMeasureContext: CanvasRenderingContext2D | null | undefined;
+/** One measuring context per owner document, whose fonts decide the widths. A missing context is
+ *  never cached, so a first call without a document or canvas does not disable later measurement. */
+const tickMeasureContexts = new WeakMap<Document, CanvasRenderingContext2D>();
+
+function tickMeasureContext(ownerDocument: Document | undefined): CanvasRenderingContext2D | undefined {
+  if (!ownerDocument) return undefined;
+  const cached = tickMeasureContexts.get(ownerDocument);
+  if (cached) return cached;
+  try {
+    const context = ownerDocument.createElement('canvas').getContext('2d');
+    if (!context) return undefined;
+    tickMeasureContexts.set(ownerDocument, context);
+    return context;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
- * The rendered width of a value-axis tick label in `font`, measured with a shared 2D canvas
- * context. Without a canvas (server rendering, or a browser that refuses one) it falls back to a
+ * The rendered width of a value-axis tick label in `font`, measured with the 2D canvas
+ * context of `ownerDocument`. Without a canvas (server rendering, or a browser that refuses one) it falls back to a
  * per-glyph estimate of about 0.6em (1em for wide CJK-range glyphs).
  */
-function measureTickLabel(label: string, font: string, fontSize: number): number {
-  if (tickMeasureContext === undefined) {
-    try {
-      tickMeasureContext = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-    } catch {
-      tickMeasureContext = null;
-    }
-  }
-  if (tickMeasureContext) {
+function measureTickLabel(label: string, font: string, fontSize: number, ownerDocument: Document | undefined): number {
+  const context = tickMeasureContext(ownerDocument);
+  if (context) {
     // An unparsable font string is ignored by the canvas; start from a known font so a previous
     // chart's font never leaks into this measurement.
-    tickMeasureContext.font = `${fontSize}px sans-serif`;
-    tickMeasureContext.font = font;
-    const width = tickMeasureContext.measureText(label).width;
+    context.font = `${fontSize}px sans-serif`;
+    context.font = font;
+    const width = context.measureText(label).width;
     if (Number.isFinite(width)) return width;
   }
   let width = 0;
@@ -642,6 +653,7 @@ export interface LyraLiteChartEventMap {
  * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused or selected point radius. Defaults to the resting radius.
  * @csspart loading - The decorative skeleton shown over the plot area while `loading` is set.
  * @csspart description - Accessible chart summary; also the visible prepared-input loading/error message.
+ * @csspart error - The visible message shown when prepared chart data is unavailable or incompatible; it also carries `description`.
  * @csspart category-band - One accessible category annotation.
  * @csspart category-band-fill - The annotation rectangle.
  * @csspart category-band-edge - The start and end boundaries of an outlined category range.
@@ -2219,7 +2231,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   private resizeObserverTarget?: SVGSVGElement;
   private resizeObserverGeneration = 0;
   private measuredLabelTargets = new Set<SVGTextElement>();
-  private measuredLabelFrame?: number;
+  private readonly measuredLabelFrame = new OwnedFrame(this);
   private axisTitleFits = new WeakMap<SVGTextElement, {
     source: string; extent: number; display: string; width: number;
   }>();
@@ -2492,8 +2504,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // A same-task DOM move keeps the prepared model, any revealed point and the observers.
-    if (this.detached.cancel()) return;
+    // A same-task DOM move keeps the prepared model, any revealed point and the observers. It renders
+    // nothing, so rebind the shared crosshair to the scrolling roots of the new position here.
+    if (this.detached.cancel()) {
+      if (this.chartSync.enabled) this.chartSync.update(this.syncGroup, true);
+      return;
+    }
     // Rejoin the document's synchronization group even when a surviving SVG keeps the same size.
     this.requestUpdate();
     this.armResizeObserver();
@@ -2609,10 +2625,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
 
   private resetResizeObserver(): void {
-    if (this.measuredLabelFrame !== undefined) {
-      this.resizeObserverDocument?.defaultView?.cancelAnimationFrame(this.measuredLabelFrame);
-      this.measuredLabelFrame = undefined;
-    }
+    this.measuredLabelFrame.cancel();
     this.measuredLabelTargets.clear();
     this.resizeObserverGeneration += 1;
     this.resizeObserver?.disconnect();
@@ -2982,22 +2995,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private queueMeasuredLabelFit(): void {
-    const document = this.resizeObserverDocument;
-    const window = document?.defaultView;
-    if (!window || this.measuredLabelFrame !== undefined) return;
+    if (!this.resizeObserverDocument || this.measuredLabelFrame.pending) return;
     const generation = this.resizeObserverGeneration;
     // Font changes can alter text geometry without resizing the SVG. Fit on the next frame so
     // shortening observed text cannot feed back into the current ResizeObserver delivery.
-    const frame = window.requestAnimationFrame(() => {
-      if (
-        this.measuredLabelFrame !== frame || this.resizeObserverGeneration !== generation ||
-        !this.isConnected || this.ownerDocument !== document
-      ) return;
-      this.measuredLabelFrame = undefined;
+    this.measuredLabelFrame.schedule(() => {
+      if (this.resizeObserverGeneration !== generation) return;
       this.fitAxisTitles();
       this.fitPlotLabels();
     });
-    this.measuredLabelFrame = frame;
   }
 
   private colorFor(index: number, series: LyraLiteChartSeries): string {
@@ -3255,8 +3261,15 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const has = (catalog: object, name: string) => Object.prototype.hasOwnProperty.call(catalog, name);
     if (has(this.strings, key)) return false;
     if (has(this.strings, 'chartInputLimit')) return true;
-    const registered = getRegisteredLyraLocaleKeys(this.effectiveMessageLocale);
-    return registered.includes('chartInputLimit') && !registered.includes(key);
+    // The nearest catalog that names either key decides, as message lookup would: 'fr-FR', then 'fr', then 'en'.
+    const locale = this.renderMessageLocale;
+    for (let tag = locale; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
+      const registered = getRegisteredLyraLocaleKeys(tag);
+      if (registered.includes(key)) return false;
+      if (registered.includes('chartInputLimit')) return true;
+    }
+    const english = getRegisteredLyraLocaleKeys('en');
+    return english.includes('chartInputLimit') && !english.includes(key);
   }
 
   /** Whether the sampling notice is the zoom hint: the chart can zoom (`zoomable` or
@@ -4628,7 +4641,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.comparisonBounds = undefined;
     this.refreshPreparedModel();
     if (this.loading) return html`<div part="base" data-loading><span class="lr-loading-block" part="loading" aria-hidden="true"></span></div>`;
-    if (this.preparedInvalid) return html`<div part="base"><p part="description">${this.localize('chartPreparedUnavailable')}</p></div>`;
+    if (this.preparedInvalid) return html`<div part="base"><p part="description error">${this.localize('chartPreparedUnavailable')}</p></div>`;
     // Lit already tracks every reactive input, including function-valued
     // properties such as `tickFormat` and `barX`. Returning a cached
     // TemplateResult here would make callback replacement invisible and
@@ -4658,7 +4671,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
     let widest = 0;
     for (const tick of ticks) {
-      widest = Math.max(widest, measureTickLabel(tick.label, font, tickSize));
+      widest = Math.max(widest, measureTickLabel(tick.label, font, tickSize, this.ownerDocument));
     }
     // Unset only grows when the 36px default would clip a label; `'auto'` adds breathing room.
     const requested = Math.ceil(widest) + VALUE_AXIS_TICK_OFFSET + (auto ? AUTO_VALUE_AXIS_SAFETY_INSET : 0);
@@ -5204,7 +5217,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           ? html`<p part="description" id=${this.descriptionId} class="sr-only">${description}</p>`
           : nothing}
         ${this.preparedPending ? html`<p part="description">${this.localize('loading')}</p>` : nothing}
-        ${this.preparedRequestFailed ? html`<p part="description">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
+        ${this.preparedRequestFailed ? html`<p part="description error">${this.localize('chartPreparedUnavailable')}</p>` : nothing}
         ${inputLimit || dataTruncation ? html`<div class="notices">
           ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
           ${dataTruncation ? html`<p part="data-truncation" ?data-hint=${this.zoomSamplingHint()}>${dataTruncation}</p>` : nothing}

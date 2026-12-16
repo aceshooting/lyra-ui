@@ -69,6 +69,21 @@ describe('<lr-sequence-strip> record snapshots', () => {
     expect(el.categories.map(entry => entry.id)).to.deep.equal(['inner']);
     expect(cells(el).map(cell => cell.dataset['itemId'])).to.deep.equal(['inner']);
   });
+
+  it('keeps a current-value write made while another assignment was being read, then accepts that one again', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .items=${[{ id: 'first', categoryId: 'text' }]}
+      .categories=${[{ id: 'text', color: 'rgb(1, 2, 3)' }]}></lr-sequence-strip>`);
+    let rebind = true;
+    const items = [{ get id() { if (rebind) el.items = el.items; return 'outer'; }, categoryId: 'text' }] as SequenceStripItem[];
+    const categories = [{ get id() { if (rebind) el.categories = el.categories; return 'outer'; }, color: 'red' }] as SequenceStripCategory[];
+    el.items = items;
+    el.categories = categories;
+    expect([el.items[0]?.id, el.categories[0]?.id]).to.deep.equal(['first', 'text']);
+    rebind = false;
+    el.items = items;
+    el.categories = categories;
+    expect([el.items[0]?.id, el.categories[0]?.id]).to.deep.equal(['outer', 'outer']);
+  });
 });
 
 describe('<lr-sequence-strip> tooltip ownership', () => {

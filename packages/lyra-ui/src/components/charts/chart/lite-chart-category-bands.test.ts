@@ -1,9 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { sendMouse } from '@web/test-runner-commands';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-lite-chart.js';
 import type { LyraLiteChart } from '../../lr-lite-chart.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 it('aligns an inclusive category strip with its bars and names a patterned background range', async () => {
   const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart style="width: 480px"

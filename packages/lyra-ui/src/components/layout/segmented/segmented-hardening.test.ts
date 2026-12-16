@@ -102,4 +102,38 @@ describe('lr-segmented hardening', () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" .items=${items}></lr-segmented>`);
     expect(el.getAttribute('label-placement')).to.equal('top');
   });
+
+  it('moves focus without lr-activate when a listener prevents the request and assigns the value itself', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const log: string[] = [];
+    el.addEventListener('lr-change-request', (event) => {
+      event.preventDefault();
+      el.value = event.detail.value;
+    });
+    el.addEventListener('lr-activate', (event) => log.push(`activate:${event.detail.value}`));
+    el.addEventListener('lr-change', (event) => log.push(`change:${event.detail.value}`));
+    await focusByKeyboard(segment(el, 0));
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(el.value).to.equal('b');
+    expect(focusedIndex(el)).to.equal('1');
+    expect(segment(el, 1).tabIndex).to.equal(0);
+    expect(log).to.deep.equal([]);
+  });
+
+  it('normalizes size from markup, removal and script, and reflects the default', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" .items=${items}></lr-segmented>`);
+    expect(el.getAttribute('size')).to.equal('m');
+    el.size = 'l';
+    await el.updateComplete;
+    expect(el.getAttribute('size')).to.equal('l');
+    el.removeAttribute('size');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    el.setAttribute('size', 'gigantic');
+    expect([el.size, el.getAttribute('size')]).to.deep.equal(['m', 'm']);
+    (el as unknown as { size: unknown }).size = 'huge';
+    await el.updateComplete;
+    expect([el.size, el.getAttribute('size')]).to.deep.equal(['m', 'm']);
+  });
 });

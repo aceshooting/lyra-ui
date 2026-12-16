@@ -147,3 +147,53 @@ describe('lr-menubar attribute normalization', () => {
     expect([el.getAttribute('size'), el.getAttribute('frame')]).to.deep.equal(['m', 'card']);
   });
 });
+
+describe('lr-menubar-item inert settlement when focus leaves silently', () => {
+  type State = { pendingFocusout?: unknown };
+
+  it('settles once the panel hides after its focused item was removed mid-exit', async () => {
+    const el = await bar({ style: '--lr-transition-fast:120ms' });
+    const file = item(el, 'file');
+    await file.openMenu('first');
+    await waitUntil(() => activeId() === 'new', 'the first menu item takes focus');
+    const wrapper = file.shadowRoot!.querySelector<HTMLElement>('.menu')!;
+    const panel = file.querySelector('lr-menu')!;
+    const surface = panel.shadowRoot!.querySelector<HTMLElement>('.submenu-surface')!;
+    await file.closeMenu();
+    expect([wrapper.inert, surface.hidden], 'still leaving').to.deep.equal([false, false]);
+    panel.replaceChildren();
+    await waitUntil(() => surface.hidden, 'the exit transition finishes');
+    await waitUntil(() => wrapper.inert, 'the hidden panel wrapper becomes inert');
+    expect((file as unknown as State).pendingFocusout).to.equal(undefined);
+  });
+
+  for (const swap of ['unassigned while connected', 'emptied, then replaced'] as const) {
+    it(`drops the closing panel's focus listener when that panel is ${swap}`, async () => {
+      const el = await bar({ style: '--lr-transition-fast:120ms' });
+      const file = item(el, 'file');
+      await file.openMenu('first');
+      await waitUntil(() => activeId() === 'new', 'the first menu item takes focus');
+      const wrapper = file.shadowRoot!.querySelector<HTMLElement>('.menu')!;
+      const previous = file.querySelector('lr-menu')!;
+      await file.closeMenu();
+      const next = document.createElement('lr-menu');
+      next.slot = 'menu';
+      next.innerHTML = '<lr-menu-item id="next">Next</lr-menu-item>';
+      if (swap === 'unassigned while connected') {
+        previous.slot = 'unused';
+        file.append(next);
+      } else {
+        previous.replaceChildren();
+        previous.before(next);
+      }
+      await waitUntil(() => file.menuElement === next, 'the new panel is attached', { interval: 1 });
+      expect([wrapper.inert, (file as unknown as State).pendingFocusout === undefined]).to.deep.equal([true, true]);
+      await file.openMenu('first');
+      await waitUntil(() => activeId() === 'next', 'the new panel takes focus');
+      expect(wrapper.inert).to.equal(false);
+      await file.closeMenu();
+      previous.remove();
+    });
+  }
+
+});

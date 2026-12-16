@@ -155,7 +155,7 @@ it('routes scatter and bubble subclasses and visibly rejects lite spatial input'
   const lite = await fixture<HTMLElement>(html`<lr-lite-chart .preparedData=${source()}></lr-lite-chart>`);
   await waitUntil(() => !!scatter.chart && !!bubble.chart);
   expect(scatter.chart!.config.type).to.equal('scatter'); expect(bubble.chart!.config.type).to.equal('bubble');
-  expect(lite.shadowRoot!.querySelector('[part="description"]')!.textContent!.trim().length).to.be.greaterThan(0);
+  expect(lite.shadowRoot!.querySelector('[part~="error"]')!.textContent!.trim().length).to.be.greaterThan(0);
   expect(lite.shadowRoot!.querySelector('svg') === null).to.equal(true);
 });
 

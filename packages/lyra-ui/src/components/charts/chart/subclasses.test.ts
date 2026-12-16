@@ -1,4 +1,5 @@
 import { fixture, expect, waitUntil } from '@open-wc/testing';
+import '../../lr-chart.js';
 import '../../lr-bar-chart.js';
 import '../../lr-line-chart.js';
 import '../../lr-pie-chart.js';
@@ -68,3 +69,25 @@ for (const [tag, expectedType] of TAGS_WITH_TYPE) {
     await expect(el).to.be.accessible();
   });
 }
+
+describe('radial tick labels', () => {
+  for (const tag of ['lr-radar-chart', 'lr-polar-area-chart']) {
+    it(`${tag} hides the r-scale tick labels by default and shows them through config`, async () => {
+      const el = (await fixture(`<${tag}></${tag}>`)) as any;
+      el.labels = ['A', 'B', 'C'];
+      el.datasets = [{ label: 'S', data: [1, 2, 3] }];
+      await waitUntil(() => el.chart != null, `${tag} never initialized`, { timeout: 2000 });
+      expect(el.chart.options.scales.r.ticks.display).to.equal(false);
+      el.config = { options: { scales: { r: { ticks: { display: true } } } } };
+      await waitUntil(() => el.chart?.options.scales.r.ticks.display === true, `${tag} kept hiding its ticks`, { timeout: 2000 });
+    });
+  }
+
+  it('lr-chart type="radar" keeps its tick labels', async () => {
+    const el = (await fixture('<lr-chart type="radar"></lr-chart>')) as any;
+    el.labels = ['A', 'B', 'C'];
+    el.datasets = [{ label: 'S', data: [1, 2, 3] }];
+    await waitUntil(() => el.chart != null, 'lr-chart never initialized', { timeout: 2000 });
+    expect(el.chart.options.scales.r.ticks.display).to.not.equal(false);
+  });
+});

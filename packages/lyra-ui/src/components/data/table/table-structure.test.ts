@@ -5,7 +5,7 @@ import type { LyraTable, TableColumn } from '../../lr-table.js';
 import { installTableTestHooks, type Row, rows } from '../../../../test/table.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { isAllowedRowAttribute, normalizeRowAttributes, reservedCellPartNames, TABLE_PART_NAMES } from './table-support.js';
+import { isAllowedRowAttribute, normalizeRowAttributes, REJECTED_ROW_ATTRIBUTE_WARNING, RESERVED_CELL_PART_WARNING, reservedCellPartNames, TABLE_PART_NAMES } from './table-support.js';
 installTableTestHooks();
 
 const headed: TableColumn<Row>[] = [
@@ -197,8 +197,9 @@ describe('lr-table rowAttributes', () => {
       expect(row.getAttribute('role')).to.equal('row');
       expect(row.getAttribute('data-row-key')).to.not.equal('forged');
       expect(row.getAttribute('data-ok')).to.equal('yes');
-    });
-    expect(messages.filter((m) => m.includes('rowAttributes')).length).to.equal(1);
+    }, [REJECTED_ROW_ATTRIBUTE_WARNING]);
+    expect(messages).to.have.length(1);
+    expect(messages[0]).to.include('rowAttributes');
   });
 
   it('removes a name the next render no longer returns, and survives a throwing callback', async () => {
@@ -246,17 +247,16 @@ describe('lr-table reserved part names', () => {
       ]);
       const content = el.shadowRoot!.querySelector('[part~="cell-content"]')!;
       expect(content.getAttribute('part')).to.equal('cell-content cell-label cell-muted');
-    });
-    const collisions = messages.filter((m) => m.includes('cellPart'));
-    expect(collisions.length).to.equal(1);
-    expect(collisions[0]).to.contain('"cell-label"');
+    }, [RESERVED_CELL_PART_WARNING]);
+    expect(messages).to.have.length(1);
+    expect(messages[0]).to.contain('"cell-label"');
   });
 
   it('stays silent for prefixed names', async () => {
     const messages = await captureDevWarnings(() =>
-      make([{ key: 'name', label: 'Name', cell: (r) => r.name, cellPart: () => 'cell-archived' }])
+      make([{ key: 'name', label: 'Name', cell: (r) => r.name, cellPart: () => 'cell-archived' }]), [RESERVED_CELL_PART_WARNING]
     );
-    expect(messages.filter((m) => m.includes('cellPart'))).to.deep.equal([]);
+    expect(messages).to.deep.equal([]);
   });
 
   it('lists every part the table renders', async () => {

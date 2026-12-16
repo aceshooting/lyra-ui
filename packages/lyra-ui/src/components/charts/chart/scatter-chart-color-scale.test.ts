@@ -292,3 +292,13 @@ describe('lr-scatter-chart color scale', () => {
     expect(() => (el as unknown as { drawRings(target: unknown): void }).drawRings(fakeChart)).not.to.throw();
   });
 });
+
+it('shows point colour values without a name for an explicitly empty color label', async () => {
+  const el = await scatter('color-scale="sequential" color-label="" with-data-table');
+  expect(part(el, 'color-legend-label') === null).to.equal(true);
+  expect(part(el, 'color-legend')!.getAttribute('aria-label')).to.equal('Color scale: 0 to 10');
+  expect(tableCells(el).join('|')).to.not.contain('Color scale');
+  el.colorLabel = undefined;
+  await el.updateComplete;
+  expect(tableCells(el).join('|')).to.contain('Color scale');
+});

@@ -226,7 +226,7 @@ describe("lr-segmented", () => {
 
     el.disabled = false;
     await el.updateComplete;
-    expect(base.hasAttribute("aria-disabled")).to.be.false;
+    expect(base.getAttribute("aria-disabled")).to.equal("false");
     buttons[2]!.click();
     expect(el.value).to.equal("month");
   });

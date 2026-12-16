@@ -110,6 +110,91 @@ describe('lr-flow-canvas pointer gestures', () => {
     });
   }
 
+  for (const focused of ['node control', 'edge', 'card content', 'viewport'] as const) {
+    it(`cancels only the connect gesture on Escape while the ${focused} has focus`, async () => {
+      const el = await canvas(html`<lr-flow-canvas connectable style="width:600px;height:400px"
+        .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }, { id: 'c', position: { x: 0, y: 200 } }]}
+        .edges=${[{ id: 'e', source: 'a', target: 'b' }]}>
+        <div node-id="b"><button id="inner">Run</button></div>
+      </lr-flow-canvas>`);
+      await el.updateComplete;
+      await frame();
+      await el.updateComplete;
+      el.selectedNodeIds = ['c'];
+      await el.updateComplete;
+      const target = focused === 'node control' ? control(el, 'a')
+        : focused === 'edge' ? part(el, '[part="edge"]')
+        : focused === 'card content' ? el.querySelector<HTMLElement>('#inner')!
+        : part(el, '[part="viewport"]');
+      await focusByKeyboard(target);
+      const handle = document.createElement('div');
+      handle.dataset['handleKind'] = 'output';
+      handle.dataset['handleId'] = 'out';
+      wrapper(el, 'a').append(handle);
+      handle.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, clientX: 0, clientY: 0, bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('[part="connection-line"]').length).to.equal(1);
+      const escapes: boolean[] = [];
+      const enclosing = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') escapes.push(event.defaultPrevented);
+      };
+      document.addEventListener('keydown', enclosing);
+      try {
+        await sendKeys({ press: 'Escape' });
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelectorAll('[part="connection-line"]').length).to.equal(0);
+        expect(escapes, 'an enclosing overlay sees a handled key').to.deep.equal([true]);
+        expect([...el.selectedNodeIds], 'the selection survives').to.deep.equal(['c']);
+      } finally {
+        document.removeEventListener('keydown', enclosing);
+        window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 8 }));
+      }
+    });
+  }
+
+  it('abandons an uncaptured pan and node drag when the window loses focus', async () => {
+    const el = await canvas(html`<lr-flow-canvas nodes-draggable style="width:600px;height:400px"
+      .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }]}></lr-flow-canvas>`);
+    await el.updateComplete;
+    el.setViewport({ x: 0, y: 0, zoom: 1 });
+    const background = part(el, '[part="background"]');
+    noCapture(background);
+    background.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 21, clientX: 100, clientY: 100, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 21, clientX: 130, clientY: 100 }));
+    expect(el.viewport.x).to.equal(30);
+    window.dispatchEvent(new FocusEvent('blur'));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 21, clientX: 190, clientY: 100 }));
+    expect(el.viewport.x).to.equal(0);
+    expect(part(el, '[part="viewport"]').hasAttribute('data-panning')).to.equal(false);
+
+    let moves = 0;
+    el.addEventListener('lr-node-move', () => { moves += 1; });
+    const node = wrapper(el, 'a');
+    noCapture(node);
+    node.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 22, clientX: 10, clientY: 10, bubbles: true, composed: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 22, clientX: 60, clientY: 10 }));
+    window.dispatchEvent(new FocusEvent('blur'));
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 22, clientX: 60, clientY: 10 }));
+    expect(moves).to.equal(0);
+    expect(node.style.transform.replace(/\s+/g, '')).to.match(/^translate\(0px(,0px)?\)$/);
+  });
+
+  it('keeps a captured pan when the window loses focus', async () => {
+    const el = await canvas();
+    el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }];
+    await el.updateComplete;
+    el.setViewport({ x: 0, y: 0, zoom: 1 });
+    const background = part(el, '[part="background"]');
+    noCapture(background);
+    background.hasPointerCapture = () => true;
+    background.releasePointerCapture = () => {};
+    background.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 23, clientX: 100, clientY: 100, bubbles: true }));
+    window.dispatchEvent(new FocusEvent('blur'));
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 23, clientX: 130, clientY: 100 }));
+    expect(el.viewport.x).to.equal(30);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 23, clientX: 130, clientY: 100 }));
+  });
+
   it('starts a connection from an output handle while nodes are also draggable', async () => {
     const el = await canvas(html`<lr-flow-canvas nodes-draggable connectable style="width:600px;height:400px"
       .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }]}></lr-flow-canvas>`);
@@ -278,6 +363,46 @@ describe('lr-flow-canvas keyboard connect', () => {
     expect(events).to.deep.equal(['activate:b']);
   });
 
+  for (const destination of ['viewport', 'card content', 'page'] as const) {
+    it(`cancels keyboard connect when focus moves from the source to the ${destination}`, async () => {
+      const host = await fixture<HTMLElement>(html`<div>
+        <lr-flow-canvas connectable style="width:600px;height:400px"
+          .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }]}>
+          <div node-id="a"><button id="inner">Run</button></div>
+        </lr-flow-canvas><button id="outside">Outside</button>
+      </div>`);
+      const el = host.querySelector<LyraFlowCanvas>('lr-flow-canvas')!;
+      await el.updateComplete;
+      await frame();
+      await el.updateComplete;
+      await focusByKeyboard(control(el, 'a'));
+      keydown(control(el, 'a'), 'c');
+      await el.updateComplete;
+      expect(wrapper(el, 'b').hasAttribute('data-connect-target')).to.equal(true);
+      const target = destination === 'viewport' ? part(el, '[part="viewport"]')
+        : host.querySelector<HTMLElement>(destination === 'page' ? '#outside' : '#inner')!;
+      target.focus();
+      await el.updateComplete;
+      expect(wrapper(el, 'b').hasAttribute('data-connect-target')).to.equal(false);
+      let connected = 0;
+      el.addEventListener('lr-connect', () => { connected += 1; });
+      keydown(control(el, 'a'), 'Enter');
+      expect(connected).to.equal(0);
+    });
+  }
+
+  it('keeps keyboard connect while the arrow keys cycle its target', async () => {
+    const el = await connectable();
+    await el.updateComplete;
+    await focusByKeyboard(control(el, 'a'));
+    await sendKeys({ press: 'c' });
+    for (const id of ['b', 'c', 'b']) {
+      await el.updateComplete;
+      expect(wrapper(el, id).hasAttribute('data-connect-target'), id).to.equal(true);
+      await sendKeys({ press: 'ArrowRight' });
+    }
+  });
+
   it('does not nudge with Ctrl+Arrow while choosing a connect target', async () => {
     const el = await connectable();
     await el.updateComplete;
@@ -316,6 +441,24 @@ describe('lr-flow-canvas focus rescue', () => {
     await waitUntil(() => el.shadowRoot!.activeElement === control(el, 'b'), 'focus fell out of the canvas');
   });
 
+  it('moves focus to the next node even while that node is outside the viewport', async () => {
+    // Node wrappers use content-visibility: auto, so the next node, rendered off-screen for the
+    // repair, is a skipped subtree: still focusable, but hidden to a check that counts skipped
+    // content as invisible.
+    const el = await canvas();
+    // The first layout fits the view to `a` alone; `b` arrives afterwards, far outside it.
+    el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }];
+    await el.updateComplete;
+    await twoFrames();
+    el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 6000, y: 0 } }];
+    await el.updateComplete;
+    await focusByKeyboard(control(el, 'a'));
+    await twoFrames();
+    el.nodes = [{ id: 'b', position: { x: 6000, y: 0 } }];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement === control(el, 'b'), 'focus did not reach the off-screen next node');
+  });
+
   it('moves focus to the next node when the focused node becomes disabled', async () => {
     const el = await canvas();
     el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }];
@@ -324,6 +467,37 @@ describe('lr-flow-canvas focus rescue', () => {
     el.nodes = [{ id: 'a', position: { x: 0, y: 0 }, disabled: true }, { id: 'b', position: { x: 300, y: 0 } }];
     await el.updateComplete;
     await waitUntil(() => el.shadowRoot!.activeElement === control(el, 'b'), 'focus stayed on a disabled control');
+  });
+
+  it('moves focus to the next node inside a canvas adopted by another document', async () => {
+    const el = await canvas();
+    const host = await fixture<HTMLIFrameElement>(html`<iframe title="Flow" width="700" height="500"></iframe>`);
+    const destination = host.contentDocument!;
+    destination.body.append(destination.adoptNode(el));
+    el.nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }];
+    await el.updateComplete;
+    await focusByKeyboard(control(el, 'a'), destination.body);
+    expect(el.shadowRoot!.activeElement === control(el, 'a')).to.equal(true);
+    el.nodes = [{ id: 'b', position: { x: 300, y: 0 } }];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement === control(el, 'b'), 'focus fell out of the adopted canvas');
+  });
+
+  it('moves focus to the next node when the focused one was rendered before another document adopted the canvas', async () => {
+    const el = await canvas(html`<lr-flow-canvas style="width:600px;height:400px"
+      .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 300, y: 0 } }]}></lr-flow-canvas>`);
+    await el.updateComplete;
+    const host = await fixture<HTMLIFrameElement>(html`<iframe title="Flow" width="700" height="500"></iframe>`);
+    const destination = host.contentDocument!;
+    const rendered = control(el, 'a');
+    destination.body.append(destination.adoptNode(el));
+    await el.updateComplete;
+    expect(control(el, 'a') === rendered, 'the adopted canvas keeps its rendered node').to.equal(true);
+    await focusByKeyboard(control(el, 'a'), destination.body);
+    expect(el.shadowRoot!.activeElement === control(el, 'a')).to.equal(true);
+    el.nodes = [{ id: 'b', position: { x: 300, y: 0 } }];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement === control(el, 'b'), 'focus fell out of the adopted canvas');
   });
 
   it('moves focus to the viewport when the focused edge disappears', async () => {
@@ -419,6 +593,24 @@ describe('lr-flow-canvas drop target', () => {
     viewport.dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: wrapper(el, 'a') }));
     expect(viewport.hasAttribute('data-drop-active')).to.equal(true);
     viewport.dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: document.body }));
+    expect(viewport.hasAttribute('data-drop-active')).to.equal(false);
+  });
+
+  it('keeps the drop highlight over a card that belongs to the document the canvas was adopted by', async () => {
+    const el = await canvas(html`<lr-flow-canvas droppable style="width:600px;height:400px"
+      .nodes=${[{ id: 'a', position: { x: 0, y: 0 } }]}></lr-flow-canvas>`);
+    const host = await fixture<HTMLIFrameElement>(html`<iframe title="Flow" width="700" height="500"></iframe>`);
+    const destination = host.contentDocument!;
+    const card = destination.createElement('div');
+    card.slot = 'node-a';
+    destination.body.append(destination.adoptNode(el));
+    el.append(card);
+    await el.updateComplete;
+    const viewport = part(el, '[part="viewport"]');
+    viewport.setAttribute('data-drop-active', '');
+    viewport.dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: card }));
+    expect(viewport.hasAttribute('data-drop-active')).to.equal(true);
+    viewport.dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: destination.body }));
     expect(viewport.hasAttribute('data-drop-active')).to.equal(false);
   });
 

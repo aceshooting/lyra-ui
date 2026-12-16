@@ -1,5 +1,5 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -200,8 +200,10 @@ export const styles = css`
       var(--lr-color-brand)
     );
   }
+  /* Inset: an outer ring would leave the collapsed rail, which the toggle fills and which sits
+     against the edge of the viewport or a clipping shell, and the expanded base clips its overflow. */
   [part="collapse-toggle"]:focus-visible {
-    ${focusRing}
+    ${focusRingInset}
   }
 
   :host([placement="start"]) [part="collapse-toggle"] {
@@ -240,28 +242,28 @@ export const styles = css`
      no JS re-render required, unlike the inline-style rotation this replaces. The more specific
      collapsed/dir(rtl) combinations below rely on selector specificity (more attribute selectors
      always outrank fewer), not source order, to win. */
-  :host([placement="start"]) [part="collapse-toggle"] span {
+  :host([placement="start"]) [part="collapse-toggle"] .chevron {
     transform: rotate(180deg);
   }
-  :host([placement="start"][collapsed]) [part="collapse-toggle"] span {
+  :host([placement="start"][collapsed]) [part="collapse-toggle"] .chevron {
     transform: rotate(0deg);
   }
-  :host(:is([placement="end"], :not([placement]))) [part="collapse-toggle"] span {
+  :host(:is([placement="end"], :not([placement]))) [part="collapse-toggle"] .chevron {
     transform: rotate(0deg);
   }
-  :host(:is([placement="end"], :not([placement]))[collapsed]) [part="collapse-toggle"] span {
+  :host(:is([placement="end"], :not([placement]))[collapsed]) [part="collapse-toggle"] .chevron {
     transform: rotate(180deg);
   }
-  :host(:dir(rtl)[placement="start"]) [part="collapse-toggle"] span {
+  :host(:dir(rtl)[placement="start"]) [part="collapse-toggle"] .chevron {
     transform: rotate(0deg);
   }
-  :host(:dir(rtl)[placement="start"][collapsed]) [part="collapse-toggle"] span {
+  :host(:dir(rtl)[placement="start"][collapsed]) [part="collapse-toggle"] .chevron {
     transform: rotate(180deg);
   }
-  :host(:dir(rtl):is([placement="end"], :not([placement]))) [part="collapse-toggle"] span {
+  :host(:dir(rtl):is([placement="end"], :not([placement]))) [part="collapse-toggle"] .chevron {
     transform: rotate(180deg);
   }
-  :host(:dir(rtl):is([placement="end"], :not([placement]))[collapsed]) [part="collapse-toggle"] span {
+  :host(:dir(rtl):is([placement="end"], :not([placement]))[collapsed]) [part="collapse-toggle"] .chevron {
     transform: rotate(0deg);
   }
   /* Slotted toggle glyphs replace the chevron and are never rotated. */

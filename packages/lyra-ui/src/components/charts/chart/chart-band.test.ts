@@ -1,10 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { sendMouse } from '@web/test-runner-commands';
-import { resetMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-chart.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraChartSeries } from './chart-types.js';
 import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 interface Scale { min: number; max: number; getPixelForValue(value: number): number }
 interface Runtime {

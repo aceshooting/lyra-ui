@@ -3,26 +3,9 @@ import { activeFocusFromHost } from '../../../internal/active-element.js';
 import { acquireAriaDescription, type AriaDescriptionLease } from '../../../internal/aria-controls.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { isKeyboardFocusEvent, lastInputModality } from '../../../internal/focus-modality.js';
+import { isKeyboardFocusEvent, isKeyboardFocusedElement } from '../../../internal/focus-modality.js';
 import { collectComposedFocusTargets } from '../../../internal/focus-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
-
-function isKeyboardFocusedElement(target: Element, doc: Document): boolean {
-  if (lastInputModality(doc) === 'pointer') return false;
-  let visible: boolean;
-  try {
-    visible = target.matches(':focus-visible');
-  } catch {
-    return true;
-  }
-  if (visible) return true;
-  return (
-    target.localName.includes('-') &&
-    target.shadowRoot === null &&
-    !target.hasAttribute('tabindex') &&
-    !(target as HTMLElement).isContentEditable
-  );
-}
 
 /** Interaction and description ownership for rows with tooltip hints. */
 export class BarListHints {
@@ -136,7 +119,7 @@ export class BarListHints {
       const active = activeFocusFromHost(this.host);
       const anchor = root.querySelector<HTMLElement>('.hint-anchor:focus-within');
       if (active && anchor && composedContains(anchor, active)) {
-        this.focus(anchor, active, isKeyboardFocusedElement(active, this.host.ownerDocument));
+        this.focus(anchor, active, isKeyboardFocusedElement(active));
       }
     }
     this.paint();

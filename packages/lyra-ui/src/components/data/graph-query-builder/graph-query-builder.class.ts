@@ -1291,6 +1291,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
                 e.stopPropagation();
                 if (isLiveDisabled(this)) return;
                 this.saveName = boundedString(e.detail.value);
+                // A cut that leaves an already full name unchanged must still rewrite the field.
+                if (this.saveName !== e.detail.value) this.requestUpdate();
               }}
             ></lr-input>
             <button

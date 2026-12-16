@@ -1,6 +1,8 @@
+import { attachInternalsSafely } from '../../../internal/element-internals.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
-import { layoutScale, toLayoutRect } from '../../../internal/layout-scale.js';
+import { layoutAxisExtent, layoutScale, toLayoutRect } from '../../../internal/layout-scale.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -204,6 +206,8 @@ function itemEpochMs(element: Element): number | null {
  *   Enter, or Space. `detail: { items }` contains a fresh frozen snapshot of the member
  *   `<lr-timeline-item>` elements in document order. Non-cancelable notification; the timeline has
  *   no built-in expansion or selection action to veto.
+ * @cssstate stacked - The items run as a column: `orientation="vertical"`, or `auto` while the
+ *   allocation is too narrow for a row.
  * @csspart timeline - Alias of `base`: the list that lays out the items.
  * @csspart base - The root wrapper. `role="list"` lives here directly (a timeline isn't a navigation
  *   landmark, so it doesn't need a two-layer `base`+`list` split). Flex container: `flex-direction:
@@ -218,15 +222,15 @@ function itemEpochMs(element: Element): number | null {
  *   timeline's main axis; also the length each item's own rail visually bridges to reach the next
  *   item's marker. Declared here but actually consumed inside each `<lr-timeline-item>`'s own
  *   stylesheet, via ordinary CSS custom-property inheritance across the slot boundary.
- * @cssprop [--lr-timeline-marker-size=var(--lr-size-1-25rem)] - Size of a marker with no icon.
- *   Set on the timeline so every item matches.
- * @cssprop [--lr-timeline-icon-marker-size=var(--lr-timeline-marker-size)] - Size of a marker whose
- *   item has `icon`/`marker-icon` content. Set on the timeline so every item matches.
+ * @cssprop [--lr-timeline-marker-size=1em] - Size of a marker with no icon. Set on the timeline
+ *   so every item matches.
+ * @cssprop [--lr-timeline-icon-marker-size=2em] - Size of a marker whose item has
+ *   `icon`/`marker-icon` content. Set on the timeline so every item matches.
  * @cssprop [--lr-timeline-connector-color=var(--lr-timeline-rail-color)] - Color of the connector
  *   line (alias of `--lr-timeline-rail-color`).
  * @cssprop [--lr-timeline-connector-width=var(--lr-timeline-rail-width)] - Thickness of the
  *   connector line (alias of `--lr-timeline-rail-width`).
- * @cssprop [--lr-timeline-connector-gap=0px] - Gap between a marker's edge and the connector line.
+ * @cssprop [--lr-timeline-connector-gap=0.35em] - Gap between a marker's edge and the connector line.
  * @cssprop [--lr-timeline-opposite-size=30%] - Width of the `opposite` column while the timeline
  *   runs as a column with `marker-placement` of `start` or `end`.
  * @cssprop [--lr-timeline-collision-offset=var(--lr-space-l)] - Cross-axis step between items
@@ -295,6 +299,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
 
   /** The axis an `auto` timeline currently runs along; equal to `orientation` otherwise. */
   @state() private _effectiveOrientation: LyraOrientation = 'vertical';
+  private readonly timelineInternals = attachInternalsSafely(this);
 
   /** The layout axis in effect: `orientation` itself, or the measured choice of an
    *  `orientation="auto"` timeline (`'vertical'` until it has been measured). While `auto`, the
@@ -573,13 +578,14 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       this.removeAttribute('data-effective-orientation');
     }
     if (this._effectiveOrientation !== next) this._effectiveOrientation = next;
+    setCustomState(this.timelineInternals, 'stacked', next !== 'horizontal');
   }
 
   /** The host's untransformed content-box inline size, the same quantity the resize observer
    *  reports, so the first-render seed and every later observation agree under an ancestor
    *  `transform: scale()` or with host padding and borders. */
   private layoutContentInlineSize(): number {
-    const width = toLayoutRect(this, this.getBoundingClientRect()).width;
+    const width = layoutAxisExtent(this, 'width').size;
     const view = this.ownerDocument?.defaultView;
     if (!view) return width;
     const style = view.getComputedStyle(this);
@@ -1292,7 +1298,8 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     }
     for (const item of hiddenItems) {
       if (this.managedClusterHiddenItems.has(item)) continue;
-      if (!item.hasAttribute(CLUSTER_HIDDEN_ATTRIBUTE)) {
+      // An attribute another timeline wrote is taken over; only an author's own one is left alone.
+      if (!item.hasAttribute(CLUSTER_HIDDEN_ATTRIBUTE) || clusterHiddenOwners.has(item)) {
         item.setAttribute(CLUSTER_HIDDEN_ATTRIBUTE, '');
         this.managedClusterHiddenItems.add(item);
         clusterHiddenOwners.set(item, this);

@@ -4,7 +4,7 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { activeElementIn, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isDateObject, isHtmlElement } from '../../../internal/dom-guards.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -612,7 +612,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       if (typeof value === 'number') return getMessageNumberFormat(this.effectiveLocale).format(value);
       if (typeof value === 'bigint') return getMessageNumberFormat(this.effectiveLocale).format(value);
       if (typeof value === 'boolean') return this.localize(value ? 'pivotTableBooleanTrue' : 'pivotTableBooleanFalse');
-      if (value instanceof Date) return getDateTimeFormat(this.effectiveLocale, DATE_FORMAT).format(value);
+      if (isDateObject(value)) return getDateTimeFormat(this.effectiveLocale, DATE_FORMAT).format(value);
       return String(value);
     };
     return callerFormattedText(field?.format, [node.value], fallback);
@@ -1031,7 +1031,8 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       measures.splice(at, 1);
       if (zone === 'values') {
         insert(measures, source);
-        moved = { zone, id: `v:${source.id}` };
+        // The admitted id: a caller's object may no longer be readable.
+        moved = { zone, id: `v:${chip.measure.id}` };
       } else if (zone === 'rows' || zone === 'columns') {
         const field = chip.measure.field?.id;
         if (field === undefined) return;
@@ -1085,13 +1086,13 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       });
     }
     const measures = model.measures.flatMap((entry) => (entry.source ? [entry.source === source ? updated : entry.source] : []));
-    const chip = this.chipAt(model, `v:${source.id}`);
+    const chip = this.chipAt(model, `v:${measure.id}`);
     if (!chip) return;
     this.commitConfig(Object.freeze({
       rows: Object.freeze(model.rowFields.map((field) => field.id)),
       columns: Object.freeze(model.columnFields.map((field) => field.id)),
       measures: Object.freeze(measures),
-      field: measure.field?.id ?? source.id,
+      field: measure.field?.id ?? measure.id,
     }), chip, { zone: 'values', id: chip.id }, true);
     // Re-render even when nothing was applied, so the select shows the aggregation in force.
     this.requestUpdate();
@@ -1132,8 +1133,11 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       return sameStrings(rows as string[], detail.rows) && sameStrings(columns as string[], detail.columns) &&
         measures.length === detail.measures.length && measures.every((entry, index) => {
           const proposed = detail.measures[index]!;
-          return entry === proposed || (readKey(entry, 'id') === readKey(proposed, 'id') &&
-            readKey(entry, 'aggregation') === readKey(proposed, 'aggregation') && readKey(entry, 'field') === readKey(proposed, 'field'));
+          if (entry === proposed) return true;
+          // Admitted values again, so an unreadable proposal never equals an unreadable entry.
+          const info = previous.measures.find((measure) => measure.source === proposed);
+          const { id, aggregation, field } = info ? { ...info, field: info.field?.id } : proposed;
+          return readKey(entry, 'id') === id && readKey(entry, 'aggregation') === aggregation && readKey(entry, 'field') === field;
         });
     };
     const applied = committed || hostApplied();

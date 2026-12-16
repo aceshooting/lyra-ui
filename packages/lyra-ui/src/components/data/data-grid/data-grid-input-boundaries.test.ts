@@ -1,5 +1,6 @@
 import { expect, html } from '@open-wc/testing';
 import '../../lr-data-grid.js';
+import { sameFilterState } from './data-grid-support.js';
 import type { DataGridColumn, DataGridKey } from './data-grid-types.js';
 import { type Person, columns, dataGrid, rows } from '../../../../test/data-grid.js';
 
@@ -181,5 +182,52 @@ describe('lr-data-grid bounded, descriptor-safe input copies', () => {
     expect(Object.isFrozen(kept)).to.equal(true);
     await grid.updateComplete;
     expect(grid.filteredCount).to.equal(1);
+  });
+});
+
+describe('lr-data-grid open-ended filter ranges', () => {
+  const scoreRange: DataGridColumn<Person>[] = [
+    { field: 'name', label: 'Name' },
+    { field: 'score', label: 'Score', filterType: 'number-range' },
+  ];
+
+  it('applies a range whose open bound gets closed, or whose closed bound gets opened', async () => {
+    const grid = await dataGrid(html`<lr-data-grid label="People" .columns=${scoreRange} .data=${rows}></lr-data-grid>`);
+    const shown = (): number => grid.shadowRoot!.querySelectorAll('[part~="row"]').length;
+    // eslint-disable-next-line no-sparse-arrays
+    grid.filters = [{ id: 'score', value: [, 9] }];
+    await grid.updateComplete;
+    expect([grid.filteredCount, shown()]).to.deep.equal([2, 2]);
+    const held = grid.filters;
+    // eslint-disable-next-line no-sparse-arrays
+    grid.filters = [{ id: 'score', value: [, 9] }];
+    expect(grid.filters === held, 'an equal sparse range is not a change').to.equal(true);
+
+    grid.filters = [{ id: 'score', value: [8, 9] }];
+    expect(grid.filters[0]!.value).to.deep.equal([8, 9]);
+    await grid.updateComplete;
+    expect([grid.filteredCount, shown()]).to.deep.equal([1, 1]);
+
+    // eslint-disable-next-line no-sparse-arrays
+    grid.filters = [{ id: 'score', value: [, 9] }];
+    await grid.updateComplete;
+    expect([grid.filteredCount, shown()]).to.deep.equal([2, 2]);
+  });
+
+  it('compares filter lists position by position, holes included', () => {
+    const state = (value: unknown) => [{ id: 'score', value }];
+    expect(sameFilterState(state(new Array(2)), state([1, 2]))).to.equal(false);
+    expect(sameFilterState(state([1, 2]), state(new Array(2)))).to.equal(false);
+    expect(sameFilterState(state(new Array(2)), state([undefined, undefined]))).to.equal(false);
+    expect(sameFilterState(state(new Array(2)), state(new Array(2)))).to.equal(true);
+    expect(sameFilterState(state([1, Number.NaN]), state([1, Number.NaN]))).to.equal(true);
+  });
+
+  it('falls back to the alias key list when the canonical persisted one is malformed', async () => {
+    const grid = await dataGrid(html`<lr-data-grid label="People" row-key="id" selectable="multiple"
+      .columns=${columns} .data=${rows}></lr-data-grid>`);
+    grid.setState({ selectedRowKeys: 'corrupt' as never, selectedKeys: [1] });
+    await grid.updateComplete;
+    expect([...grid.selectedRowKeys]).to.deep.equal([1]);
   });
 });

@@ -97,6 +97,11 @@ const KEYBOARD_PAN_STEP = 32;
 const NAVIGATION_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 const UNMATCHED_AUTHORED_CARD_WARNING = 'lyra-flow-canvas-unmatched-authored-card';
 
+/** Realm-neutral, because an adopted canvas receives another document's nodes as `relatedTarget`. */
+function isNode(value: EventTarget | null): value is Node {
+  return typeof (value as Node | null)?.nodeType === 'number';
+}
+
 function toggledSelection(list: readonly string[], id: string): readonly string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
@@ -2319,14 +2324,25 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       rtlFlip: this.orientation === 'horizontal' && isRtl(this) ? -1 : 1,
       ...this.dragScale(),
     };
-    capturePointer(target, e.pointerId);
+    const captured = capturePointer(target, e.pointerId);
     this.viewportEl?.setAttribute('data-panning', '');
     if (this.connectedWindow) {
       this.panDrag.stopListening = listenUntilPointerEnd(this.connectedWindow, this.onBackgroundPointerUp, {
         lostCapture: true,
-        extra: { pointermove: this.onBackgroundPointerMove },
+        extra: {
+          pointermove: this.onBackgroundPointerMove,
+          ...(captured ? {} : { blur: this.onUncapturedBlur }),
+        },
       });
     }
+  };
+
+  /** Without capture the release may never arrive once the window loses focus, so the pan or node
+   *  drag is abandoned there instead of following the pointer after it returns. */
+  private onUncapturedBlur = (event: Event): void => {
+    if (event.target !== this.connectedWindow) return;
+    this.endBackgroundPan(true);
+    this.endNodeDrag(false);
   };
 
   private onBackgroundPointerMove = (event: Event): void => {
@@ -2422,7 +2438,7 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
   private onViewportDragLeave = (e: DragEvent): void => {
     const viewport = this.viewportEl;
     const next = e.relatedTarget;
-    if (viewport && next instanceof Node && this.containsComposed(viewport, next)) return;
+    if (viewport && isNode(next) && this.containsComposed(viewport, next)) return;
     viewport?.removeAttribute('data-drop-active');
   };
 
@@ -2806,13 +2822,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     control.focus();
   }
 
-  /** Focus leaving the canvas ends keyboard connect mode. */
-  private onViewportFocusOut = (e: FocusEvent): void => {
-    if (!this.keyboardConnectSourceId) return;
-    const next = e.relatedTarget;
-    if (next instanceof Node && this.viewportEl && this.containsComposed(this.viewportEl, next)) return;
-    this.cancelKeyboardConnect();
-  };
+  /** Keyboard connect is driven from the source node's focused control, so focus leaving it (to the
+   *  viewport, a card's own control or the page) ends the mode. */
+  private onViewportFocusOut = (): void => this.cancelKeyboardConnect();
 
   private containsComposed(root: Element, node: Node): boolean {
     for (let current: Node | null = node; current; current = isElementNode(current) ? composedParentElement(current) : current.parentNode) {
@@ -2945,11 +2957,14 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       ...this.dragScale(),
     };
     this.dragEdgeRefs = this.buildDragEdgeRefs(node.id);
-    capturePointer(wrapper, e.pointerId);
+    const captured = capturePointer(wrapper, e.pointerId);
     if (this.connectedWindow) {
       this.nodeDrag.stopListening = listenUntilPointerEnd(this.connectedWindow, this.onNodePointerUp, {
         lostCapture: true,
-        extra: { pointermove: this.onNodePointerMove },
+        extra: {
+          pointermove: this.onNodePointerMove,
+          ...(captured ? {} : { blur: this.onUncapturedBlur }),
+        },
       });
     }
   }
@@ -3111,7 +3126,16 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
       this.connectionLineEl?.setAttribute('d', this.edgePathD(startPt, this.connectContentPoint(clientX, clientY)));
     });
     if (this.connectedWindow) {
-      this.stopConnectListeners = listenUntilPointerEnd(this.connectedWindow, event => {
+      const view = this.connectedWindow;
+      // Captured, so Escape ends the gesture before the focused item clears its selection or an
+      // enclosing overlay closes.
+      const onKeyDown = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || isHandledOrComposingKey(event)) return;
+        event.preventDefault();
+        this.onConnectPointerCancel();
+      };
+      view.addEventListener('keydown', onKeyDown, true);
+      const stopListening = listenUntilPointerEnd(view, event => {
         if (event.pointerId !== pointerId) return;
         if (event.type === 'pointerup') this.onConnectPointerUp(event);
         else this.onConnectPointerCancel();
@@ -3122,11 +3146,12 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
           // An uncaptured gesture never sees its pointerup once the window loses focus (or the
           // user abandons it with Escape), so either one ends it instead of leaving a stuck line.
           blur: (event) => { if (event.target === this.connectedWindow) this.onConnectPointerCancel(); },
-          keydown: (event) => {
-            if ((event as KeyboardEvent).key === 'Escape' && !event.defaultPrevented) this.onConnectPointerCancel();
-          },
         },
       });
+      this.stopConnectListeners = () => {
+        view.removeEventListener('keydown', onKeyDown, true);
+        stopListening();
+      };
     }
   }
 

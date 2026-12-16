@@ -338,7 +338,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   /** Reveals a provider key and focuses its current visible row; false when absent or obsolete. */
   revealSourceKey(key: string): Promise<boolean> {
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -636,7 +636,7 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   private get treeItems(): LyraTreeNodeData[] {
     // Messages resolve through the message locale (a private-use or unsupported tag keeps its own
     // catalog while Intl falls back), so the memo keys on it and its registered catalog revisions.
-    const messageLocale = this.effectiveMessageLocale;
+    const messageLocale = this.renderMessageLocale;
     const key = [
       this.nodes, this.effectiveLocale, messageLocale, this.strings, this.effectiveMaxNodes,
       lyraLocaleCatalogVersion(messageLocale),
@@ -723,8 +723,10 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
   setChildren(path: string, children: readonly FileTreeNode[]): void {
     const target = this.nodesByPath.get(path);
     if (!target) return;
-    const { nodesTruncated, nodesLimitReached } = this;
+    const { nodesTruncated, nodesLimitReached, nodesAssignment } = this;
     const shape = boundedArrayShape(children);
+    // Reading `children` can run caller code that reassigned `nodes`; that newer listing wins.
+    if (this.nodesAssignment !== nodesAssignment) return;
     let currentPath = path;
     let replacement: FileTreeNode = { ...target, children: shape.isArray ? children : [] };
     for (;;) {
@@ -737,9 +739,8 @@ export class LyraFileTree extends LyraElement<LyraFileTreeEventMap> {
       };
       currentPath = parentPath;
     }
-    const expectedAssignment = this.nodesAssignment + 1;
     this.nodes = this.nodes.map((node) => node.path === currentPath ? replacement : node);
-    if (this.nodesAssignment === expectedAssignment) {
+    if (this.nodesAssignment === nodesAssignment + 1) {
       this.nodesTruncated ||= nodesTruncated || shape.truncated || !shape.isArray;
       this.nodesLimitReached ||= nodesLimitReached;
     }

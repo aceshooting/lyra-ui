@@ -3,8 +3,8 @@ import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraMultiSplit } from './multi-split.class.js';
 import '../../lr-multi-split.js';
+import { nextFrame } from '../../../../test/frames.js';
 
-const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 async function setup() {
   const host = await fixture<HTMLDivElement>(html`<div>

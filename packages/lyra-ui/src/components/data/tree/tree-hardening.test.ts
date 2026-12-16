@@ -77,6 +77,30 @@ describe('lr-tree hostile icon data', () => {
   });
 });
 
+describe('lr-tree reentrant data assignments', () => {
+  it('keeps data assigned while an earlier assignment was still being read', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Files" .data=${[{ id: 'first', label: 'First' }]}></lr-tree>`);
+    const reading = (act: () => void): LyraTreeNodeData[] => {
+      let fired = false;
+      return [new Proxy({ id: 'outer', label: 'Outer' }, {
+        getOwnPropertyDescriptor(target, key) {
+          if (!fired) { fired = true; act(); }
+          return Reflect.getOwnPropertyDescriptor(target, key);
+        },
+      })];
+    };
+    tree.data = reading(() => { tree.data = [{ id: 'inner', label: 'Inner' }]; });
+    await tree.updateComplete;
+    expect(tree.data.map((row) => row.id)).to.deep.equal(['inner']);
+    expect(renderedItems(tree).map((item) => item.nodeLabel)).to.deep.equal(['Inner']);
+    const outer = reading(() => { tree.data = tree.data; });
+    tree.data = outer;
+    expect(tree.data.map((row) => row.id), 'a rebind of the current rows also wins').to.deep.equal(['inner']);
+    tree.data = outer;
+    expect(tree.data.map((row) => row.id), 'the superseded array can be assigned again').to.deep.equal(['outer']);
+  });
+});
+
 describe('lr-tree focus ownership across sibling trees', () => {
   const rows = (): LyraTreeNodeData[] => [{ id: 'root', label: 'Root' }, { id: 'next', label: 'Next' }];
 
@@ -163,6 +187,23 @@ describe('lr-tree navigability exclusions', () => {
     expect([parent.tabIndex, child.tabIndex, sibling.tabIndex]).to.deep.equal([-1, -1, 0]);
   });
 
+  it('keeps its tab stop when an aria-hidden row is selected or toggled', async () => {
+    const data = [
+      { id: 'a', label: 'Alpha' },
+      { id: 'b', label: 'Bravo', children: [{ id: 'c', label: 'Charlie' }] },
+    ];
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Topics" selection="multiple" .data=${data}></lr-tree>`);
+    await tree.updateComplete;
+    const [alpha, bravo] = [node(tree, 'a'), node(tree, 'b')];
+    bravo.setAttribute('aria-hidden', 'true');
+    await tree.updateComplete;
+    for (const act of [() => bravo.select(), () => { bravo.focus(); bravo.expand(); }, () => bravo.collapse()]) {
+      act();
+      await tree.updateComplete;
+      expect([alpha.tabIndex, bravo.tabIndex], String(act)).to.deep.equal([0, -1]);
+    }
+  });
+
   it('re-resolves the tab stop for exclusions made while the tree was detached', async () => {
     const tree = await fixture<LyraTree>(html`<lr-tree label="Topics" .data=${[
       { id: 'a', label: 'Alpha' },
@@ -198,6 +239,52 @@ describe('lr-tree roving target after a data refresh', () => {
     const stops = renderedItems(tree).filter((item) => item.tabIndex === 0).map((item) => item.nodeId);
     expect(stops).to.deep.equal(['a']);
     expect((deepActive() as LyraTreeItem | null)?.nodeId).to.equal('a');
+  });
+
+  for (const [name, exclude] of [
+    ['inert', (item: LyraTreeItem) => { item.inert = true; }],
+    ['hidden', (item: LyraTreeItem) => { item.hidden = true; }],
+    ['aria-hidden', (item: LyraTreeItem) => { item.setAttribute('aria-hidden', 'true'); }],
+  ] as const) {
+    it(`passes over an ${name} first row when the focused row leaves the data`, async () => {
+      const tree = await fixture<LyraTree>(html`<lr-tree label="Outline" .data=${[
+        { id: 'a', label: 'Alpha' }, { id: 'b', label: 'Bravo' }, { id: 'c', label: 'Charlie' },
+      ]}></lr-tree>`);
+      await tree.updateComplete;
+      exclude(node(tree, 'a'));
+      await tree.updateComplete;
+      await focusByKeyboard(node(tree, 'b'));
+      tree.data = [{ id: 'a', label: 'Alpha' }, { id: 'c', label: 'Charlie' }];
+      await tree.updateComplete;
+      expect(renderedItems(tree).filter((item) => item.tabIndex === 0).map((item) => item.nodeId)).to.deep.equal(['c']);
+      expect((deepActive() as LyraTreeItem | null)?.nodeId).to.equal('c');
+    });
+  }
+});
+
+describe('lr-tree data refresh that leaves no reachable row', () => {
+  it('has no tab stop until the excluded row is reachable again', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree label="Outline" .data=${[
+      { id: 'a', label: 'Alpha' }, { id: 'b', label: 'Bravo' },
+    ]}></lr-tree>`);
+    await tree.updateComplete;
+    const alpha = node(tree, 'a');
+    alpha.setAttribute('aria-hidden', 'true');
+    await tree.updateComplete;
+    expect([alpha.tabIndex, node(tree, 'b').tabIndex]).to.deep.equal([-1, 0]);
+    tree.data = [{ id: 'a', label: 'Alpha' }];
+    await tree.updateComplete;
+    expect(alpha.tabIndex, 'after the refresh').to.equal(-1);
+    // The row computes its own tab index again whenever it renders.
+    alpha.select();
+    await tree.updateComplete;
+    expect(alpha.tabIndex, 'after the row is selected').to.equal(-1);
+    tree.selection = 'multiple';
+    await tree.updateComplete;
+    expect(alpha.tabIndex, 'after the selection mode changes').to.equal(-1);
+    alpha.removeAttribute('aria-hidden');
+    await tree.updateComplete;
+    expect(alpha.tabIndex).to.equal(0);
   });
 });
 
@@ -364,6 +451,9 @@ describe('lr-tree-item state paint', () => {
         'the description never painted HighlightText');
       await waitUntil(() => getComputedStyle(part(item, 'row')).outlineColor === highlightText,
         'the focus ring never painted HighlightText');
+      // The selected box's own outline would run through the ring.
+      expect(getComputedStyle(part(item, 'item')).outlineStyle).to.equal('none');
+      expect(getComputedStyle(part(item, 'row')).outlineStyle).not.to.equal('none');
     } finally {
       await setForcedColors('none');
     }

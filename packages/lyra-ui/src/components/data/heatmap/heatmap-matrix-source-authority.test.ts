@@ -278,7 +278,7 @@ it('keeps long exact labels and native hit areas within a 320px allocation', asy
 it('uses the unregistered English fallback and exposes a no-canvas source error', async () => {
   expectLocaleFallback('zz-ZZ', [
     'heatmapSourceSummary', 'heatmapValueLabel', 'heatmapMatrixLabel', 'loading',
-    'heatmapSourceKeyboardHelp', 'noData', 'heatmapNoDataValue', 'heatmapSourceError',
+    'heatmapSourceKeyboardHelp', 'noData', 'heatmapNoDataValue', 'heatmapSourceError', 'sentencePair',
   ]);
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;

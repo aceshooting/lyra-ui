@@ -2,7 +2,7 @@ import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult 
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
-import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
 import { dateTimeFormat, localeWeekend, resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
@@ -19,7 +19,7 @@ import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigatio
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
-import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
+import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 import { ReadableForegroundResolver } from '../../../internal/readable-foreground.js';
 import { rowWindow } from '../../../internal/row-window.js';
 import { sanitizeCssColor, sanitizeCssDeclarationValue, sanitizeCssLength } from '../../../internal/safe-css.js';
@@ -459,11 +459,16 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   private readonly measureFrame = new OwnedFrame(this);
   private readonly rangeTimer = new OwnedTimeout(this);
   private readonly focusCheck = new OwnedTimeout(this);
-  private readonly clickSuppressTimer = new OwnedTimeout(this);
   private readonly splitter = new SeparatorDragController(this, event => this.onSplitterMove(event), () => this.onSplitterEnd());
   private splitterStart?: { x: number; width: number; initialInlineSize: string };
   private gesture?: Gesture;
-  private suppressClick = false;
+  private readonly dragClickKey = nextId('gantt-drag');
+  private disarmDragClick?: () => void;
+  /** The click that ends a drag selects nothing, here or in a listener above the chart. */
+  private readonly dragClick = {
+    capture: true,
+    handleEvent: (event: Event): void => { consumeSuppressedClick(event, this.dragClickKey); },
+  };
   private resizeObserver?: ResizeObserver;
   /** The host's content inline size as last reported by the observer. */
   private observedInline?: number;
@@ -506,8 +511,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.measureFrame.cancel();
     this.rangeTimer.cancel();
     this.focusCheck.cancel();
-    this.clickSuppressTimer.cancel();
-    this.suppressClick = false;
+    this.disarmDragClick?.();
+    this.disarmDragClick = undefined;
     this.splitterStart = undefined;
     this.wheelAccumulator = 0;
     this.zoomAnchor = undefined;
@@ -1624,8 +1629,8 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.endGesture();
     const preview = this.preview;
     if (!gesture.moved || !preview) { this.preview = undefined; return; }
-    this.suppressClick = true;
-    this.clickSuppressTimer.schedule(0, () => { this.suppressClick = false; });
+    const view = this.ownerDocument.defaultView;
+    if (view) this.disarmDragClick = armClickSuppression(view, this.dragClickKey);
     const node = gesture.node;
     const base = this.basePlacementOf(node);
     const { placement } = preview;
@@ -1656,11 +1661,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private onBarClick(node: GanttNode): void {
-    if (this.suppressClick) {
-      this.suppressClick = false;
-      this.clickSuppressTimer.cancel();
-      return;
-    }
     if (this.preview?.grabbed) return;
     this.select(node);
   }
@@ -1963,7 +1963,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const safeTableLength = sanitizeCssLength(this.tableInlineSize, 'height');
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;
     const timescaleLabel = this.safeFormatRange(this.format({ year: 'numeric', month: 'short', day: 'numeric' }), origin, Math.max(origin, end - 1));
-    return html`<div part="base" @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
+    return html`<div part="base" @click=${this.dragClick} @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
       <span class="probe" data-probe="rem" aria-hidden="true"></span>
       ${limit ? html`<p part="limit">${this.limitText(limit.retained, limit.source)}</p>` : nothing}
       ${this.renderHeader()}

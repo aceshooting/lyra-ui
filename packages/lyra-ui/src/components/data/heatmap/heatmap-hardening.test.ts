@@ -13,6 +13,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 
 const matrix: HeatmapMatrixData = {
   kind: 'matrix',
@@ -645,6 +646,253 @@ describe('lr-heatmap hardening: matrix source', () => {
     } finally {
       CanvasRenderingContext2D.prototype.fillRect = fillRect;
     }
+  });
+});
+
+describe('lr-heatmap hardening: pinned domain input', () => {
+  const ends = (el: LyraHeatmap): (string | undefined)[] =>
+    ['legend-lo', 'legend-hi'].map((name) => part(el, `[part="${name}"]`)?.textContent?.trim());
+  const revoked = (): unknown => {
+    const handle = Proxy.revocable([0, 10], {});
+    handle.revoke();
+    return handle.proxy;
+  };
+  const throwing = (): unknown => Object.defineProperty([0, 10], 0, { get() { throw new Error('hostile bound'); } });
+
+  it('ignores unreadable and array-like domains without data loss', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap .data=${matrix}></lr-heatmap>`);
+    for (const domain of [revoked(), throwing(), { length: 2, 0: 0, 1: 10 }, 'ab']) {
+      el.domain = domain as [number, number];
+      await el.updateComplete;
+      expect(ends(el)).to.deep.equal(['1', '6']);
+    }
+  });
+
+  it('applies the same domain rules to a matrix source', async () => {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}></lr-heatmap>`);
+    await sourceReady(el);
+    expect(ends(el)).to.deep.equal(['0', '16']);
+    el.domain = [10, 2];
+    await el.updateComplete;
+    expect(ends(el), 'reversed').to.deep.equal(['2', '10']);
+    for (const domain of [[5, 5], revoked(), throwing(), { length: 2, 0: 0, 1: 10 }, 'ab']) {
+      el.domain = domain as [number, number];
+      await el.updateComplete;
+      expect(ends(el)).to.deep.equal(['0', '16']);
+    }
+  });
+});
+
+describe('lr-heatmap hardening: signed-data changes', () => {
+  /** The absent last cell reads as -1 until a domain or midpoint declares signed data, then as NaN. */
+  const sparse: HeatmapMatrixData = { kind: 'matrix', rowLabels: ['r'], colLabels: ['a', 'b', 'c'], values: [[1, 3, undefined as unknown as number]] };
+  const interactive = (_pos: unknown, value: number): boolean => Number.isFinite(value);
+
+  for (const [name, change] of [
+    ['domain', (el: LyraHeatmap) => { el.domain = [0, 10]; }],
+    ['midpoint', (el: LyraHeatmap) => { el.midpoint = 2; }],
+  ] as const) {
+    it(`refreshes the accessible cells and rescues focus when ${name} makes a cell non-interactive`, async () => {
+      const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells .cellInteractive=${interactive} .data=${sparse}></lr-heatmap>`);
+      const keys = () => [...root(el).querySelectorAll<HTMLElement>('[part="cell"]')].map((cell) => cell.dataset['cellKey']);
+      expect(keys()).to.deep.equal(['matrix-0-0', 'matrix-0-1', 'matrix-0-2']);
+      await focusByKeyboard(part(el, '[data-cell-key="matrix-0-2"]')!);
+      change(el);
+      await waitUntil(() => activeKey(el) === 'matrix-0-1', 'focus moves to the nearest interactive cell');
+      expect(keys()).to.deep.equal(['matrix-0-0', 'matrix-0-1']);
+      expect(root(el).querySelectorAll('[part="cell"][tabindex="0"]').length).to.equal(1);
+    });
+  }
+
+  it('drops a selected cell the signed contract makes non-interactive', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple .cellInteractive=${interactive} .data=${sparse}
+      .selectedCells=${[{ row: 0, col: 1 }, { row: 0, col: 2 }]}></lr-heatmap>`);
+    const count = () => (internals(el)['currentSelectedPositions'] as ReadonlyMap<string, unknown>).size;
+    expect(count()).to.equal(2);
+    el.domain = [0, 10];
+    await el.updateComplete;
+    expect(count()).to.equal(1);
+  });
+
+  it('keeps focus and the cursor when the signed contract does not change', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap accessible-cells .domain=${[0, 10]} .cellInteractive=${interactive} .data=${sparse}></lr-heatmap>`);
+    await focusByKeyboard(part(el, '[data-cell-key="matrix-0-1"]')!);
+    el.domain = [0, 20];
+    await el.updateComplete;
+    await aTimeout(20);
+    expect(activeKey(el)).to.equal('matrix-0-1');
+  });
+});
+
+describe('lr-heatmap hardening: mode transitions', () => {
+  const pointer = (type: string, x: number, y: number, pointerId = 1): PointerEvent =>
+    new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, isPrimary: true, pointerId, button: 0, clientX: x, clientY: y });
+
+  it('ends a plain selection drag and hover when a matrix source is assigned', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple .data=${matrix}></lr-heatmap>`);
+    await waitUntil(() => el.matrixGeometry !== undefined, 'first matrix draw');
+    const canvas = part(el, '[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    const { padLeft, padTop, cellSize } = el.matrixGeometry!;
+    const x = rect.left + padLeft + cellSize / 2, y = rect.top + padTop + cellSize / 2;
+    canvas.dispatchEvent(pointer('pointerdown', x, y));
+    expect(internals(el)['selectionGesture'] !== undefined).to.equal(true);
+    internals(el)['hoverCell'] = { row: 0, col: 0 };
+    const { source } = matrixSource(4, 4);
+    el.matrixSource = source;
+    await el.updateComplete;
+    expect(internals(el)['selectionGesture'] === undefined, 'gesture').to.equal(true);
+    expect(internals(el)['selectionPreview'] === undefined, 'preview').to.equal(true);
+    expect(internals(el)['hoverCell'], 'hover').to.equal(null);
+  });
+
+  it('drops the source tooltip when the matrix source is removed', async () => {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .data=${matrix} .matrixSource=${source}></lr-heatmap>`);
+    await sourceReady(el);
+    const canvas = part(el, '[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: rect.left + 10, clientY: rect.top + 10 }));
+    await el.updateComplete;
+    expect(part(el, '[part="tooltip"]') !== null).to.equal(true);
+    el.matrixSource = null;
+    await el.updateComplete;
+    expect(el.sourceTooltip).to.equal(null);
+  });
+
+  it('keeps the legend gradient current while the source configuration is invalid', async () => {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .colorSteps=${['#ff0000', '#0000ff']} .matrixSource=${source}></lr-heatmap>`);
+    await sourceReady(el);
+    const gradient = () => el.style.getPropertyValue('--lr-heatmap-color-steps-gradient').replace(/\s+/g, '');
+    const before = gradient();
+    el.matrixReducer = 'median' as never;
+    el.colorSteps = ['#00ff00', '#ffff00'];
+    await el.updateComplete;
+    expect(gradient()).to.not.equal(before);
+    expect(gradient()).to.not.equal('');
+  });
+
+  it('leaves a press on the scrollbar of a multiple-selection grid to the browser', async () => {
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple style="display:block;width:220px;--lr-heatmap-grid-max-block-size:120px"
+      sticky-labels="both" .data=${grid(20, 20)}></lr-heatmap>`);
+    await waitUntil(() => el.matrixGeometry !== undefined, 'first matrix draw');
+    const port = part(el, '[part="grid"]')!;
+    const rect = port.getBoundingClientRect();
+    const inside = { x: rect.left + port.clientLeft + port.clientWidth - 4, y: rect.top + port.clientTop + port.clientHeight - 4 };
+    // Just past the client box lie the scrollbars; the oversized cell canvas continues beneath them.
+    for (const [x, y] of [[inside.x + 8, inside.y], [inside.x, inside.y + 8]] as const) {
+      const press = pointer('pointerdown', x, y);
+      port.dispatchEvent(press);
+      expect(press.defaultPrevented).to.equal(false);
+      expect(internals(el)['selectionGesture'] === undefined).to.equal(true);
+    }
+    const press = pointer('pointerdown', inside.x, inside.y);
+    port.dispatchEvent(press);
+    expect(press.defaultPrevented, 'a visible cell still starts a drag').to.equal(true);
+    port.dispatchEvent(pointer('pointercancel', inside.x, inside.y));
+  });
+});
+
+describe('lr-heatmap hardening: matrix source rendering cost', () => {
+  async function exact(): Promise<LyraHeatmap> {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" accessible-cells .matrixSource=${source}></lr-heatmap>`);
+    await sourceReady(el);
+    await waitUntil(() => part(el, '[part="source-exact-window"] [part="cell"]') !== null, 'exact window renders');
+    await el.updateComplete;
+    return el;
+  }
+
+  it('re-labels the exact cells when their locale catalog is registered again', async () => {
+    registerLyraLocale('de-LI', { ...LYRA_DEFAULT_STRINGS });
+    const el = await exact();
+    el.locale = 'de-LI';
+    await el.updateComplete;
+    const label = () => part(el, '[part="cell"]')?.textContent?.trim();
+    expect(label()).to.contain('Row 0');
+    registerLyraLocale('de-LI', { ...LYRA_DEFAULT_STRINGS, heatmapMatrixCellLabel: 'Zelle {row}/{col} = {value}' });
+    await waitUntil(() => label() === 'Zelle Row 0/Column 0 = 0', 'exact cells follow the catalog');
+  });
+
+  it('re-labels the exact cells when a private-use catalog is registered again', async () => {
+    registerLyraLocale('x-acme', { ...LYRA_DEFAULT_STRINGS });
+    const el = await exact();
+    el.locale = 'x-acme';
+    await el.updateComplete;
+    const label = () => part(el, '[part="cell"]')?.textContent?.trim();
+    expect(label()).to.contain('Row 0');
+    registerLyraLocale('x-acme', { ...LYRA_DEFAULT_STRINGS, heatmapMatrixCellLabel: 'Cell {row}/{col} = {value}' });
+    await waitUntil(() => label() === 'Cell Row 0/Column 0 = 0', 'exact cells follow the private catalog');
+  });
+
+  it('joins the source summary sentences through the localized sentence-pair template', async () => {
+    const { source } = matrixSource(4, 4);
+    const el = await fixture<LyraHeatmap>(html`<lr-heatmap style="width:320px" .matrixSource=${source}
+      .strings=${{ sentencePair: '{second} / {first}' }}></lr-heatmap>`);
+    await sourceReady(el);
+    const text = part(el, '[part="source-summary"]')!.textContent!.trim();
+    // The complete-matrix sentence comes first, then the viewport summary.
+    expect(text.startsWith('Heatmap of ')).to.equal(true);
+    expect(text).to.contain(' / ');
+  });
+
+  it('keeps the source axis and the exact window left to right in an RTL page', async () => {
+    const { source } = matrixSource(4, 4);
+    const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl"><lr-heatmap style="width:320px" accessible-cells .matrixSource=${source}></lr-heatmap></div>`);
+    const el = wrapper.querySelector<LyraHeatmap>('lr-heatmap')!;
+    await sourceReady(el);
+    await waitUntil(() => part(el, '[part="source-exact-window"] [part="cell"]') !== null, 'exact window renders');
+    const axis = [...root(el).querySelectorAll<HTMLElement>('.source-axes > span')].map(span => span.getBoundingClientRect().left);
+    expect(axis[0]!).to.be.lessThan(axis[2]!);
+    const row = [...root(el).querySelectorAll<HTMLElement>('[part="source-exact-window"] [role="row"]')[0]!.querySelectorAll<HTMLElement>('[part="cell"]')];
+    expect(Number(row[0]!.dataset['sourceCol'])).to.be.lessThan(Number(row[1]!.dataset['sourceCol']));
+    expect(row[0]!.getBoundingClientRect().left).to.be.lessThan(row[1]!.getBoundingClientRect().left);
+    expect(getComputedStyle(row[0]!).direction).to.equal('rtl');
+  });
+
+  it('keeps the canvas backing store when only the cursor moves', async () => {
+    const el = await exact();
+    const canvas = part<HTMLCanvasElement>(el, '[part="canvas"]')!;
+    const own = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')!;
+    const sizes: number[] = [];
+    Object.defineProperty(canvas, 'width', {
+      configurable: true,
+      get: () => own.get!.call(canvas) as number,
+      set: (value: number) => { sizes.push(value); own.set!.call(canvas, value); },
+    });
+    expect(await el.revealSourceCell(2, 2)).to.equal(true);
+    await el.updateComplete;
+    expect(sizes).to.deep.equal([]);
+    // The reused bitmap starts from a clean context: the previous cursor ring is gone.
+    const pixel = () => [...canvas.getContext('2d')!.getImageData(Math.round(canvas.width * 0.75), Math.round(canvas.height * 0.625), 1, 1).data];
+    const marked = pixel();
+    expect(await el.revealSourceCell(0, 0)).to.equal(true);
+    await el.updateComplete;
+    expect(pixel()).to.not.deep.equal(marked);
+    expect(sizes).to.deep.equal([]);
+  });
+
+  it('does not re-render the exact window while the hover tooltip moves', async () => {
+    const el = await exact();
+    el.multiple = true;
+    await el.updateComplete;
+    const keys = internals(el)['sourceSelectedKeys'] as Set<string>;
+    let reads = 0;
+    // Each rendered cell asks the selection once, so the count is the number of cells re-rendered.
+    Object.defineProperty(keys, 'has', { configurable: true, value: (key: string) => { reads++; return Set.prototype.has.call(keys, key); } });
+    const canvas = part(el, '[part="canvas"]')!;
+    const rect = canvas.getBoundingClientRect();
+    for (let step = 0; step < 3; step++) {
+      canvas.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: rect.left + 10 + step * 70, clientY: rect.top + 10 }));
+      await el.updateComplete;
+    }
+    expect(part(el, '[part="tooltip"]') !== null).to.equal(true);
+    expect(reads).to.equal(0);
+    el.selectedCells = [{ row: 1, col: 1 }];
+    await el.updateComplete;
+    expect(part(el, '[data-source-row="1"][data-source-col="1"]')!.parentElement!.getAttribute('aria-selected')).to.equal('true');
   });
 });
 

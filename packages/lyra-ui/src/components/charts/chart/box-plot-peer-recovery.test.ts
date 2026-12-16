@@ -1,11 +1,13 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
-import { sendMouse } from '@web/test-runner-commands';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { Chart } from 'chart.js';
 import type { LyraBoxPlot } from '../../lr-box-plot.js';
 import '../../lr-box-plot.js';
 import { preloadCharts } from './chart-preload.js';
 import { sampleChartTableIndexes } from './chart-table-sampling.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 const point = { min: 1, q1: 2, median: 3, q3: 4, max: 5 };
 const runtime = (element: LyraBoxPlot): Chart | undefined => (element as unknown as { chart?: Chart }).chart;

@@ -145,3 +145,8 @@ describe('lr-scroller hardening', () => {
     expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
   });
 });
+
+it('reflects the default orientation on first render', async () => {
+  const el = await fixture<LyraScroller>(html`<lr-scroller><div>x</div></lr-scroller>`);
+  expect(el.getAttribute('orientation')).to.equal('horizontal');
+});

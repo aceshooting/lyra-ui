@@ -3,6 +3,7 @@ import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace
 import { expect, fixture, html } from '@open-wc/testing';
 import type { LyraFunnel, LyraFunnelStage } from './funnel.class.js';
 import '../../lr-funnel.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 const SIGNUP_FUNNEL: LyraFunnelStage[] = [
   { label: 'Visited', value: 12_000 },
@@ -340,24 +341,12 @@ describe('<lr-funnel>', () => {
     }
     expect(getComputedStyle(bar).transitionProperty).to.equal('inline-size');
 
-    const reducedRule = el.shadowRoot!.adoptedStyleSheets
-      .flatMap((sheet) => [...sheet.cssRules])
-      .find(
-        (rule): rule is CSSMediaRule =>
-          rule instanceof CSSMediaRule &&
-          rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-          [...rule.cssRules].some(
-            (nested) => nested instanceof CSSStyleRule && nested.selectorText.includes('bar'),
-          ),
-      );
-    expect(reducedRule !== undefined).to.equal(true);
-    const originalCondition = reducedRule!.media.mediaText;
     try {
-      reducedRule!.media.mediaText = 'all';
+      await setReducedMotion('reduce');
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(getComputedStyle(bar).transitionProperty).to.equal('none');
     } finally {
-      reducedRule!.media.mediaText = originalCondition;
+      await setReducedMotion('no-preference');
     }
   });
 

@@ -273,6 +273,13 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     this.syncOwnedItems();
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Reconnecting claims the contents again; a node moved out meanwhile must not stay icon-only.
+    for (const node of this.managedItems) releaseIconOnly(node, this);
+    this.managedItems = new Set();
+  }
+
   override attributeChangedCallback(
     name: string,
     oldValue: string | null,
