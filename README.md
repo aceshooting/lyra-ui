@@ -237,7 +237,7 @@ See each package's own README for full install/usage details. For generated inte
 - **Localization:** 81 optional translation catalogs plus built-in English.
 
 The [feature guide](./packages/lyra-ui/README.md#highlights) has APIs and examples; the [roadmap](./docs/roadmap.md)
-records shipped releases and open work, including [native document editing](./docs/roadmap/document-editing.md).
+records open work, including [native document editing](./docs/roadmap/document-editing.md).
 The [upgrade guide](./packages/lyra-ui/README.md#upgrading) covers v28 onward and links to the
 applicable migration profiles. See the [package changelog](./packages/lyra-ui/CHANGELOG.md)
 and [archive](./docs/changelog) for the full release history.

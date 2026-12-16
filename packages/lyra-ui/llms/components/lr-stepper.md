@@ -213,7 +213,7 @@ assistive technology.
 `--lr-stepper-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-stepper-hover-color` (default
 `var(--lr-color-text)`) style a hovered non-disabled step. `--lr-stepper-active-bg` (default
-`color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner)
+`color-mix(in oklab, var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner)
 var(--lr-color-mix-active))`) and `--lr-stepper-active-color` (default `var(--lr-color-text)`)
 style a pressed non-disabled step. `--lr-stepper-current-color` (default `var(--lr-color-text)`) —
 text color of the `current` step. `--lr-stepper-current-font-weight` (default

@@ -153,7 +153,7 @@ states stop matching even though a required-and-unrated control is still `invali
 restore (`formStateRestoreCallback`) reinstates the previously submitted numeric value; a
 non-string restored state falls back to `0` rather than producing NaN geometry.
 
-**Custom states:** `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
+**Custom states:** `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
 `lr-rating:state(user-invalid)` is the one to paint red. Plain `invalid` matches a pristine
 `required` rating that has never been set.
 

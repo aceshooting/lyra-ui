@@ -151,7 +151,7 @@ plus shared tokens (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-fill-loud`/`-fill-quiet`, `--lr-color-surface`, `--lr-color-border`, `--lr-color-text`,
 `--lr-color-mix-active`,
 `--lr-icon-button-size`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Chip height — a floor and an exact cap:**
 
@@ -254,7 +254,7 @@ re-pointing shared tokens. Left unset, rendering is unchanged. Otherwise shared 
 (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-border`, `--lr-color-surface`, `--lr-color-text-quiet`, `--lr-color-text`,
 `--lr-color-brand`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Optional peer deps:** none.
 

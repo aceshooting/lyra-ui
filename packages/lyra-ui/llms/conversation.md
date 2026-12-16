@@ -826,7 +826,7 @@ declared on `:host`, so the host cannot shadow an inherited value.
 Plus shared tokens `--lr-space-xs/-m`, `--lr-color-border-subtle`, `--lr-color-surface`,
 `--lr-color-brand-quiet`, `--lr-color-brand`, `--lr-color-text-quiet`, `--lr-color-danger`,
 `--lr-color-danger-quiet`, `--lr-radius`, `--lr-icon-button-size`, `--lr-focus-ring-*`,
-`--lr-transition-fast`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
+`--lr-transition-interactive`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
 streaming-indicator pulse animation's cycle, the same shared compound token
 `<lr-typing-indicator>` uses.
 
@@ -1030,7 +1030,8 @@ The inner textarea mirrors `required` through native `required`/`aria-required`.
 `aria-invalid` remains false until the textarea has been blurred, then follows the host's
 `ElementInternals` validity as `value` or `required` changes. Calling `reportValidity()` or attempting submission also
 reveals the invalid state. A direct `checkValidity()` keeps the field pristine, and `form.reset()`
-clears the touched presentation.
+clears the touched presentation. A disabled composer, also one in a disabled fieldset, matches
+`:state(disabled)` and, like a read-only one, reports no `aria-invalid="true"` for a custom error it keeps.
 
 **Properties (own):**
 
@@ -1394,7 +1395,7 @@ For the rename button, set `--lr-icon-button-radius` for the corners. The fill, 
 
 Set `disabled` to disable selection and renaming. Disabling a row discards an open rename draft.
 
-Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`.
+Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`, which by default mixes from the hover background.
 
 A selectable row representing one chat session in a history sidebar list. Usable standalone or as the
 `renderItem()` payload of `<lr-virtual-list>`; has no dependency on that (or any) other component.
@@ -1416,7 +1417,8 @@ after composition.
   number; invalid and TimeClip-out-of-range input is treated as unset (no `<time>` rendered).
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default absolute-time
   rendering (clock time for same-day timestamps, otherwise a calendar date). Not a fuzzy "2 hours ago"
-  relative string — bucketed relative grouping is a list-level concern, not this row's job.
+  relative string — bucketed relative grouping is a list-level concern, not this row's job. A
+  server-rendered timestamp switches to the reader's day and time zone right after hydration.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
 - `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
@@ -1534,7 +1536,7 @@ reliably single-line (no excerpt, no wrapping title) alongside a taller trailing
 it would misalign every existing multi-line row.
 
 Plus shared tokens — `--lr-space-xs/-s/-m`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
+`--lr-transition-interactive`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-icon-button-size`.
 
 **Optional peer deps:** none.
@@ -1826,7 +1828,8 @@ exactly as they do on `lr-input` (see `llms/shared.md` → "The required-field m
 is nothing to mark and no stray glyph is rendered. Correspondingly, while the picker is barred from
 constraint validation — its own `disabled` or `readonly`, or an ancestor `<fieldset disabled>` — it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing.
+`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing. A disabled
+picker matches `:state(disabled)`.
 
 **Shared field tokens.** `--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables
 it) floors the font size of the editable text surface under a coarse or hover-less pointer so
@@ -2276,6 +2279,7 @@ generated framework members are removed rather than retained as aliases.
   date string, which `type: Number` conversion turns into `NaN`), while `status` is `running`, this
   component captures `Date.now()` itself the moment `status` becomes `running` and counts from there
   instead — an invalid value is treated identically to "unset", never rendered as literal `"NaNs"`.
+  Server-rendered markup shows zero for a running clock until it hydrates.
 - `tokenCount?: number` (attribute `token-count`) — finite values are rounded to a non-negative
   integer; unset/non-finite values omit the `tokens` segment entirely.
 - `tokensPerSecond?: number` (attribute `tokens-per-second`) — finite values are clamped to zero or
@@ -2299,7 +2303,7 @@ tokens/throughput text color), `--lr-color-text` (the elapsed segment's higher-c
 and the stop-button's icon color), `--lr-space-s` (stop-button margin), `--lr-icon-button-size`
 (stop-button minimum sizing; the full shared hit floor applies), `--lr-color-border`/`-surface`/`-brand`
 (stop-button border/background/hover), `--lr-focus-ring-width`/`-color`/`-offset`,
-`--lr-transition-fast`.
+`--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -2583,7 +2587,7 @@ and `--lr-code-block-language-color` (default `var(--lr-color-brand)`) — the h
 background and text color, independent of the active-line outline above — plus shared tokens
 `--lr-color-border-subtle`, `--lr-radius`,
 `--lr-color-surface`, `--lr-space-xs/-s/-m`, `--lr-font`, `--lr-color-text-quiet`,
-`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-fast`,
+`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-interactive`,
 `--lr-focus-ring-width/-color/-offset`. `body`, the scroll container, also honors the opt-in
 theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
 hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set
@@ -4191,7 +4195,7 @@ pane driving `activeConversationId`, `lr-chat-viewport` + `lr-chat-composer` in 
 
 ## `lr-checkpoint`
 
-Customize the checkpoint gap and restore button with `--lr-checkpoint-gap`, `--lr-checkpoint-button-bg`, `--lr-checkpoint-button-color`, `--lr-checkpoint-button-border-color`, `--lr-checkpoint-button-radius` and `--lr-checkpoint-button-padding-inline`; its hover and press with `--lr-checkpoint-button-hover-border-color`, `--lr-checkpoint-button-hover-color` and `--lr-checkpoint-button-active-bg`. The confirm and cancel buttons take `--lr-checkpoint-confirm-bg`, `--lr-checkpoint-confirm-color`, `--lr-checkpoint-confirm-border-color`, `--lr-checkpoint-confirm-hover-bg`, `--lr-checkpoint-confirm-active-bg`, `--lr-checkpoint-cancel-bg`, `--lr-checkpoint-cancel-color`, `--lr-checkpoint-cancel-hover-bg` and `--lr-checkpoint-cancel-active-bg`. All three actions are at least `--lr-icon-button-size` in both axes.
+Customize the checkpoint gap and restore button with `--lr-checkpoint-gap`, `--lr-checkpoint-button-bg`, `--lr-checkpoint-button-color`, `--lr-checkpoint-button-border-color`, `--lr-checkpoint-button-radius` and `--lr-checkpoint-button-padding-inline`; its hover and press with `--lr-checkpoint-button-hover-border-color`, `--lr-checkpoint-button-hover-color` and `--lr-checkpoint-button-active-bg` (by default mixed from `--lr-checkpoint-button-bg`). The confirm and cancel buttons take `--lr-checkpoint-confirm-bg`, `--lr-checkpoint-confirm-color`, `--lr-checkpoint-confirm-border-color`, `--lr-checkpoint-confirm-hover-bg`, `--lr-checkpoint-confirm-active-bg`, `--lr-checkpoint-cancel-bg`, `--lr-checkpoint-cancel-color`, `--lr-checkpoint-cancel-hover-bg` and `--lr-checkpoint-cancel-active-bg`. All three actions are at least `--lr-icon-button-size` in both axes.
 
 An inline conversation restore point: a labeled marker between messages whose Restore affordance
 confirms inline, then hands the host a `lr-restore` event. This component persists and restores
@@ -4678,7 +4682,7 @@ outer pair. One bubbling/composed `lr-invalid` alias fires when native validity 
 `--lr-form-control-required-offset`; and while the picker is barred from
 constraint validation (own `disabled` or `readonly`, or an ancestor `<fieldset disabled>`) it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`.
+`:state(user-invalid)`. A disabled picker matches `:state(disabled)`.
 
 **Shared field tokens.** As on `lr-model-select`: `--lr-form-control-touch-font-size-min` (default
 `16px`; `0px` disables it) floors the editable text surface's font size under a coarse or

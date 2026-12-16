@@ -46,7 +46,7 @@ feature the source uses is a hard floor:
 `Popover API` raises the Firefox and Safari floors; `:dir()` sets the Chromium floor.
 Any change to the required platform features must update this support window in the same release.
 
-There is deliberately **no `browserslist` field** in either package. A browserslist implies a build
+There is deliberately **no `browserslist` field** in any published package. A browserslist implies a build
 step that targets it; this package has none, so the field would describe nothing and drift silently.
 This table is the support window.
 

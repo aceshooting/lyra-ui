@@ -19,7 +19,8 @@ valid if its internal family folder moves. Class-only `.class.js` entries intent
 their owning family path and do not register the tag.
 
 **Library-wide topics.** Focused guides cover imports and registration (`llms/shared/imports-and-registration.md`),
-the v29-to-v30 upgrade path (`llms/shared/v29-to-v30-migration.md`),
+the v29-to-v30 and v36-to-v37 upgrade paths (`llms/shared/v29-to-v30-migration.md`,
+`llms/shared/v36-to-v37-migration.md`),
 events and types (`llms/shared/events-and-types.md`), forms and accessibility
 (`llms/shared/forms-and-accessibility.md`), styles and tokens
 (`llms/shared/styles-and-tokens.md`), native styles and utilities

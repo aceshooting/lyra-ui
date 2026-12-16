@@ -118,7 +118,7 @@ const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
  * @cssprop [--lr-navigation-menu-item-hover-bg=var(--lr-color-brand-quiet)] - Hovered background.
  * @cssprop [--lr-navigation-menu-item-hover-color=var(--lr-color-brand)] - Hovered text colour.
  * @cssprop [--lr-navigation-menu-item-active-color=var(--lr-color-text)] - Pressed text colour.
- * @cssprop [--lr-navigation-menu-item-active-bg=color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-navigation-menu-item-active-bg=color-mix(in oklab,var(--lr-navigation-menu-item-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Pressed background.
  * @cssprop [--lr-navigation-menu-item-open-bg=var(--lr-color-brand-quiet)] - Background of a
  *   trigger whose panel is open. Unless the hover or active background is set, hovering or pressing

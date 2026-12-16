@@ -179,7 +179,7 @@ actual installation. Licenses must remain with redistributed code.
 | Package | Role | Reviewed version | License |
 | --- | --- | --- | --- |
 | `lit` | Renderer templates and reactive integration | 3.3.3 | BSD-3-Clause |
-| `tslib` | Emitted TypeScript helpers | 2.8.1 | 0BSD |
+| `tslib` | Emitted TypeScript helpers | 2.9.1 | 0BSD |
 | `lit-element` | Transitive Lit element implementation | 4.2.2 | BSD-3-Clause |
 | `lit-html` | Transitive Lit template implementation | 3.3.3 | BSD-3-Clause |
 | `@lit/reactive-element` | Transitive reactive properties | 2.1.2 | BSD-3-Clause |

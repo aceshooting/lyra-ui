@@ -16,7 +16,8 @@
   `@aceshooting/lyra-ui/ai` types, and testing.
 - [llms/shared/imports-and-registration.md](./llms/shared/imports-and-registration.md): version
   policy, entry points, registration, and scoped registries.
-- [llms/shared/v29-to-v30-migration.md](./llms/shared/v29-to-v30-migration.md): project upgrade sequence.
+- [llms/shared/v29-to-v30-migration.md](./llms/shared/v29-to-v30-migration.md),
+  [llms/shared/v36-to-v37-migration.md](./llms/shared/v36-to-v37-migration.md): project upgrade sequences.
 - [llms/shared/events-and-types.md](./llms/shared/events-and-types.md): event behavior and shared
   TypeScript contracts.
 - [llms/shared/forms-and-accessibility.md](./llms/shared/forms-and-accessibility.md): native forms,

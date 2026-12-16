@@ -171,12 +171,12 @@ form. The following interaction and overlay paints are inherited inline fallback
 ancestor may retheme only the named state: `--lr-page-skip-to-content-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-page-skip-to-content-hover-color` (default
 `var(--lr-color-brand)`), `--lr-page-skip-to-content-active-bg` (default `color-mix(in oklab,
-var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-skip-to-content-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-toggle-hover-bg` (default `var(--lr-color-brand-quiet)`),
 `--lr-page-navigation-toggle-hover-color` (default `var(--lr-color-brand)`),
-`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab, var(--lr-color-brand-quiet),
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab,
+var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-navigation-toggle-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-backdrop-bg` (default `var(--lr-color-overlay)`),
 `--lr-page-navigation-drawer-bg` (default `var(--lr-overlay-surface, var(--lr-color-surface-container-highest))`), and

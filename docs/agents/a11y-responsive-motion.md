@@ -45,43 +45,43 @@ component and a release blocker for a new one.
   a bounded cap) is the pattern to match.
 - **That predicate excludes `inert` — the element's own and any ancestor's — alongside
   disabled/hidden/`aria-hidden`.** An inert element does not merely look unavailable, it *refuses
-  focus*: `focus()` on it is a silent no-op with no error and no return value to check. Roving
-  focus that steps onto one is stranded on whatever held focus before (or on `<body>`, outside the
+  focus*: `focus()` on it is a silent no-op with no error and no return value to check. Roving focus
+  that steps onto one is stranded on whatever held focus before (or on `<body>`, outside the
   widget's keydown handler), and every subsequent key press dies — the widget reads as frozen, not
-  as skipping an item. `lr-menu`'s `isNavigable()` is the shape to copy:
-  `!item.interactionDisabled && !item.hidden && item.getAttribute('aria-hidden') !== 'true' &&
-  !item.inert && !item.closest('[inert]')`. The `closest('[inert]')` arm is not optional —
-  inertness inherits, so an inert *ancestor* (very often the library's own modal-overlay inerting,
-  applied while a dialog is open above the widget) disables the item exactly as completely as the
-  attribute on the item itself. The same predicate has to be re-consulted when items change state,
-  so an active index that just became inert is rehomed instead of silently going dead.
+  as skipping an item. Use `isRovingTargetAvailable()` (`src/internal/list-navigation.ts`), which
+  checks the element and its ancestors across shadow boundaries, plus the widget's own guard, as
+  `lr-menu`'s `isNavigable()` does. The ancestor check is not optional — inertness inherits, so an
+  inert *ancestor* (very often the library's own modal-overlay inerting, applied while a dialog is
+  open above the widget) disables the item exactly as completely as the attribute on the item
+  itself. The same predicate has to be re-consulted when items change state, so an active index that
+  just became inert is rehomed instead of silently going dead.
 - **A live region has to be in the host's light DOM; one inside a shadow root is not reliably
   announced** (JAWS with Firefox ignores one outright). Never render `role="status"` /
-  `role="alert"` / `aria-live` into a component's own shadow root and expect it to be spoken —
-  route announcements through `acquireAnnouncementSink(politeness, opts)`
-  (`src/internal/announcer.ts`), which mounts one ref-counted, visually-hidden region per document
-  per politeness at the end of `<body>`, marked `data-lr-live-region="<politeness>"` so a
-  consumer's own DOM diffing can recognize it. Two timing rules are baked into that helper and are
+  `role="alert"` / `aria-live` into a component's own shadow root and expect it to be spoken — route
+  announcements through an `AnnouncementSinkController` field (`src/internal/announcer.ts`), which
+  binds the owner document and source element, releases on disconnect, follows adoption, and whose
+  `transition(channel, state, message)` stays silent for the first observation. It wraps
+  `acquireAnnouncementSink(politeness, opts)`, which mounts one ref-counted, visually-hidden region
+  per document per politeness at the end of `<body>`, marked `data-lr-live-region="<politeness>"` so
+  a consumer's own DOM diffing can recognize it. Two timing rules are baked into that helper and are
   easy to get wrong by hand: the region must be **mounted before the text arrives** (assistive tech
   has to already be observing it — creating a region and filling it in the same task announces
   nothing), and each announcement is **appended as a new child** with `aria-relevant="additions"` /
-  `aria-atomic="false"` rather than replacing `textContent`, which is what makes an identical
-  repeat announce again instead of being a silent no-op. Release the handle in
-  `disconnectedCallback()`; `<lr-live-region>` composes the sink with `Announcer`'s throttling and
-  is the wrapper other components should reuse rather than instantiating either half directly.
-  A component that does acquire directly always passes both ownership fields:
-  `acquireAnnouncementSink(mode, { document: this.ownerDocument, source: this })` (a controller
-  passes its host as `source`). The document binding keeps adoption in the correct realm; the
-  source binding fails closed after a cross-document race and prevents the always-accessible
-  document sink from speaking while the component or a composed ancestor is `hidden`, `inert`,
-  `aria-hidden`, CSS-hidden, in a closed `<details>` content branch, or -- for a box-generating
-  source -- skipped by `content-visibility:auto`. Browsers make the last state indistinguishable
-  from ordinary exposure when the source itself is `display:contents`: `checkVisibility()` returns
-  false for every such boxless element, including semantic elements that remain in the
-  accessibility tree. The shared guard therefore uses the authored/CSS/closed-details checks for
-  that case instead of suppressing every exposed `display:contents` source. A local guard may still
-  avoid unnecessary text work or bind to a box-generating semantic target, but it never replaces
-  the sink-level source contract.
+  `aria-atomic="false"` rather than replacing `textContent`, which is what makes an identical repeat
+  announce again instead of being a silent no-op. `<lr-live-region>` composes the sink with
+  `Announcer`'s throttling for use in markup. Code that acquires a sink directly releases the handle on
+  disconnect and always passes both ownership fields: `acquireAnnouncementSink(mode, { document:
+  this.ownerDocument, source: this })` (a controller passes its host as `source`). The document
+  binding keeps adoption in the correct realm; the source binding fails closed after a
+  cross-document race and prevents the always-accessible document sink from speaking while the
+  component or a composed ancestor is `hidden`, `inert`, `aria-hidden`, CSS-hidden, in a closed
+  `<details>` content branch, or -- for a box-generating source -- skipped by
+  `content-visibility:auto`. Browsers make the last state indistinguishable from ordinary exposure
+  when the source itself is `display:contents`: `checkVisibility()` returns false for every such
+  boxless element, including semantic elements that remain in the accessibility tree. The shared
+  guard therefore uses the authored/CSS/closed-details checks for that case instead of suppressing
+  every exposed `display:contents` source. A local guard may still avoid unnecessary text work or
+  bind to a box-generating semantic target, but it never replaces the sink-level source contract.
 - **Recursive announcement text extraction distinguishes a pruned subtree from hidden own text.**
   Use `isAccessibilitySubtreeExcluded()` for `hidden`/`inert`/normalized `aria-hidden`,
   `display:none`, and `content-visibility:hidden`: those states prune the element and every
@@ -127,10 +127,14 @@ component and a release blocker for a new one.
   needs a matching `:hover` rule for the same part — mouse users otherwise get no "this is
   interactive" signal at all while keyboard users get a focus ring. The most-repeated defect
   in this library: new components copy an existing `:focus-visible` block and never add the hover
-  companion. Before shipping any
-  interactive part, run
-  `for f in $(grep -l ':focus-visible' src/components/*/*/*.styles.ts); do grep -q ':hover' "$f" || echo "$f"; done`
-  and treat a hit on your own component as a blocker.
+  companion. `check:interaction-states` gates it and reads the shared style fragments a stylesheet
+  interpolates, which a plain grep misses. It also requires an `:active` rule for each hovered part
+  (every branch of a selector list answers for itself). A deliberate omission is a
+  `/* no-hover-state: <reason> */` or `/* no-pressed-state: <reason> */` comment.
+- **A forced-colors hover or press outline excludes `:focus-visible`.** Coming later at equal or
+  higher specificity, it otherwise replaces the keyboard focus ring while the pointer rests on the
+  focused control. Use `forcedColorsHoverOutline()` (`src/internal/forced-colors.styles.ts`);
+  `style-policy` rejects a hand-written rule without the exclusion.
 - **Keep internal state rules low-specificity for within-tree consistency — not because of
   cross-shadow overrides.** Wrap class and attribute qualifiers in `:where(...)` —
   `:where(.trigger):hover:where(:not(:disabled))` — so sibling internal rules stay easy to
@@ -152,16 +156,15 @@ component and a release blocker for a new one.
 - Reusable primitives must work in a narrow panel, split pane, dialog, and full page. Prefer
   logical sizes, `min-inline-size: 0`, intrinsic wrapping/overflow, and container queries tied to
   the component's own allocation. A viewport media query is appropriate only for an explicit
-  app-shell/viewport component — and nothing enforces that, because the style-policy script skips
-  every line containing `@media` outright, so hand-review any new `@media` other than
+  app-shell/viewport component — and nothing enforces that, because `style-policy` does not judge
+  media conditions, so hand-review any new `@media` other than
   `prefers-color-scheme`/`prefers-reduced-motion`/`prefers-contrast`/`hover: none`/
   `forced-colors`.
 - **An `@container` rule is dead code unless the same stylesheet establishes containment.**
-  Declare `container-type: inline-size` (usually on `:host`) in the same file, or the query never
-  fires and the component silently keeps its wide layout at every size. Check with
-  `for f in $(grep -l '@container' src/components/*/*/*.styles.ts); do grep -q 'container-type' "$f" || echo "$f"; done`
-  — this currently returns real hits, so do not assume an existing `@container` rule is proof of
-  a working pattern to copy.
+  Interpolate `containerHost` or `inlineSizeContainer` (`src/internal/layout-fragments.styles.ts`), or
+  declare `container-type: inline-size` (usually on `:host`) in the same file; otherwise the query never
+  fires and the component silently keeps its wide layout at every size. Nothing gates this, so check
+  by hand that the stylesheet has one of the three.
 - **Inline-size containment removes the query container's content-based intrinsic size.** A host
   that stretches normally can therefore collapse to zero when a flex/grid parent asks it to
   shrink-wrap its content. Every `container-type: inline-size` declaration also declares a
@@ -196,28 +199,27 @@ component and a release blocker for a new one.
   `cursor: pointer` and changes its background, text or border colour under `:hover`/`:active`
   writes `transition: var(--lr-transition-interactive);` on its *resting* rule — one token
   (`internal/tokens.styles.ts`, next to `--lr-transition-fast`) holding the three-property list
-  every rule would otherwise re-type. A component that wants it on every part it
-  renders can declare the token on `:where([part])`; its zero specificity lets each part override it.
-  Never hand-roll the property list again, and never reach for a duration/easing pair here —
-  deriving from `--lr-transition-fast` is what makes the central reduced-motion collapse reach it
-  with no new `@media` block.
-  `check-interaction-states.mjs` enforces this as its third rule, per part, and it reads coverage
-  far more narrowly than the hover rule beside it — because `transition` is not an inherited
-  property and applies only to the element whose own value changes. A transition on the part itself
-  counts, and so does a tree-wide `[part]`/`*` rule (the shared sheet's shape). A transition on a
-  part that merely CONTAINS this one does not, and neither does a `:host`-subject one: both animate
-  a different box while the nested part still jumps. The declaration's value is read too, so
-  `transition: transform …` is no answer to a background change and `transition: none` is no answer
-  to anything, including — especially — inside a `@media (prefers-reduced-motion: reduce)` block,
-  which is where the library puts it. Properties the library treats as instant by convention —
-  `opacity`, `outline`, `filter`, SVG `fill`/`stroke`, `accent-color` — never trigger the rule at
-  all. A part that repaints and still should not move records the judgement in a sentence,
-  `/* no-transition-needed: <reason> */`, on or above the rule; a marker with nothing after the
-  colon is itself a finding. The checker also carries a shrink-only list of parts that predate the
-  token: adding a transition where none existed changes what a test reading a hovered colour sees
-  (see [testing.md](testing.md)'s pointer-state section), so those are migrated component by
-  component — add the declaration, re-read that component's pointer assertions, run its test file on
-  all three engines, delete the entry in the same commit. Nothing else retires one.
+  every rule would otherwise re-type. A component that wants it on every part it renders can declare
+  the token on `:where([part])`; its zero specificity lets each part override it. Never hand-roll
+  the property list again, and never reach for a duration/easing pair here — deriving from
+  `--lr-transition-fast` is what makes the central reduced-motion collapse reach it with no new
+  `@media` block. `check-interaction-states.mjs` enforces this as its third rule, per part, and it
+  reads coverage far more narrowly than the hover rule beside it — because `transition` is not an
+  inherited property and applies only to the element whose own value changes. A transition on the
+  part itself counts, and so does a tree-wide `[part]`/`*` rule (the shared sheet's shape). A
+  transition on a part that merely CONTAINS this one does not, and neither does a `:host`-subject
+  one: both animate a different box while the nested part still jumps. The declaration's value is
+  read too, so `transition: transform …` is no answer to a background change and `transition: none`
+  is no answer to anything, including — especially — inside a `@media (prefers-reduced-motion:
+  reduce)` block, which is where the library puts it. Properties the library treats as instant by
+  convention — `opacity`, `outline`, `filter`, SVG `fill`/`stroke`, `accent-color` — never trigger
+  the rule at all. A part that repaints and still should not move records the judgement in a
+  sentence, `/* no-transition-needed: <reason> */`, on or above the rule; a marker with nothing
+  after the colon is itself a finding. The checker also carries a shrink-only list, now a single
+  entry, of parts that predate the token: adding a transition where none existed changes what a test
+  reading a hovered colour sees (see [testing.md](testing.md)'s pointer-state section), so those are
+  migrated one at a time — add the declaration, re-read that component's pointer assertions, run its
+  test file on all three engines, delete the entry in the same commit. Nothing else retires one.
 
 ## Public API documentation — one change, one synchronized surface
 

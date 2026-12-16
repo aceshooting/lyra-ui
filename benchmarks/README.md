@@ -50,7 +50,8 @@ Avoid concurrent browser workloads on the same machine. Keep power mode, renderi
 The harness above compares two saved runs taken at different times. For a release, the sharper question is
 "is this build different from the latest published one, and by how much?". `pnpm benchmark:ab` answers it
 with [tachometer](https://github.com/google/tachometer), which interleaves both builds in one browser session
-and keeps sampling until the confidence interval of the difference excludes zero (or the timeout passes):
+and keeps sampling until the confidence interval of the difference resolves each
+`--auto-sample-conditions` value (default `0%`: the interval excludes zero) or the timeout passes:
 
 ```sh
 pnpm --filter @aceshooting/lyra-ui build

@@ -28,7 +28,8 @@ Library events carry the `lr-` prefix (`lr-change`, `lr-select`, `lr-sort`, `lr-
 exceptions are deliberate: some form controls also emit the **native** names of the element they
 stand in for — `input`, `change`, `focus`, `blur` — because renaming those would break every form
 handler a migrating codebase already has. `<lr-select>` fires `change` like a native `<select>`;
-`<lr-slider>` uses `lr-input` / `lr-change` for the same pair instead. Which control does which is a
+`<lr-slider>` emits the native `input` / `change` pair as well as `lr-input` / `lr-change` with a typed
+`detail`. Which control does which is a
 per-control decision, stated on each component's own page.
 
 `focus` and `blur` are re-dispatched rather than forwarded, because native focus events neither
@@ -137,7 +138,7 @@ Two things to know about the global map:
   `tabGroup.addEventListener('lr-tab-show', …)` is typed by `LyraTabGroupEventMap` and is unaffected
   by the global augmentation. The global map is the fallback for the untyped cases above.
 - **Shared event names resolve to a union.** One name can be dispatched by several components with
-  different payloads (`lr-zoom-change` comes from four viewers), so the global entry is the *union*
+  different payloads (`lr-zoom-change` comes from six components), so the global entry is the *union*
   of their entries and exposes only what they share. For one component's exact detail, index its own
   map — `LyraImageViewerEventMap['lr-zoom-change']`.
 

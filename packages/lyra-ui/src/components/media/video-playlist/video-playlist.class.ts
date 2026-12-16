@@ -202,7 +202,7 @@ function trackSnapshot(
  *   Background of a hovered playlist row that is not the current one.
  * @cssprop [--lr-video-playlist-item-hover-border-color=var(--lr-color-border-strong)] - Border
  *   color of a hovered playlist row that is not the current one.
- * @cssprop [--lr-video-playlist-item-active-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-video-playlist-item-active-bg=color-mix(in oklab, var(--lr-video-playlist-item-hover-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of a pressed playlist row that is not the current one.
  * @cssprop [--lr-video-playlist-item-current-bg=var(--lr-color-brand-fill-quiet)] - Current
  *   playlist-item background, kept under the pointer.

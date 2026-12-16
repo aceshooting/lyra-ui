@@ -1,8 +1,9 @@
 /** Authored shared guides, in the order exposed through the narrow-reference indexes. */
 export const SHARED_TOPICS = Object.freeze([
   ['imports-and-registration', 'Imports and registration'],
-  // This release-specific workflow has its own indexed route; keep the legacy combined guide focused.
+  // These release-specific workflows have their own indexed routes; keep the legacy combined guide focused.
   ['v29-to-v30-migration', 'Upgrading from v29 to v30', 'index-only'],
+  ['v36-to-v37-migration', 'Upgrading from v36 to v37', 'index-only'],
   ['events-and-types', 'Events and TypeScript'],
   ['forms-and-accessibility', 'Forms and accessibility'],
   ['styles-and-tokens', 'Styles and tokens'],

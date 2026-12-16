@@ -58,8 +58,9 @@ for theme migration.
 `since` records when a tag first appeared, not later changes. Before upgrading, read the
 package's [CHANGELOG.md](../../CHANGELOG.md) (current major, including minor and patch).
 Family-wide breaking-change summaries open each authored `llms/<family>.md`, and each generated
-`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers only
-`wa-*`/`sl-*` renames, not Lyra release history.
+`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers `wa-*`/`sl-*`
+renames and the Lyra majors that have a migration profile. The
+[v36-to-v37 guide](./v36-to-v37-migration.md) covers the current major.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
@@ -406,7 +407,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@30/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@37/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }

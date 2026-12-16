@@ -11,13 +11,13 @@ The [implementation and qualification record](document-editing-feasibility.md) r
 browser behavior, the bounded admission policy, asset measurements, and remaining qualification.
 Passing browser checks establish only the specific behaviors and corpus cases they exercise.
 
-Recent 0.7.x–0.9.x releases added bounded URL loading (`openUrl`/`fetchDocxBytes`), `exportBytes()`,
+The 0.7.x–0.10.x releases added bounded URL loading (`openUrl`/`fetchDocxBytes`), `exportBytes()`,
 agent fragment reads (`readFragment()`) and atomic edit batches (`applyEdits()` with formatting
 and `move-blocks`), `selectionBlock()`, `lr-paint`/`data-lr-block-index` CSS Highlight annotations,
 responsive `toolbar-placement="layout"` / `file-actions`, and the 81-locale `docx-editor`
 translation family; full `1.0.0` qualification remains in progress.
 
-## Current state (lyra-docs 0.9.x)
+## Current state (lyra-docs 0.10.x)
 
 `packages/lyra-docs` wraps the pinned `@docx-editor.dev/core@2.43.0` engine with colocated Node
 suites, per-area three-engine browser scripts (`scripts/*-browser.mjs`), synthetic fixtures in
@@ -168,15 +168,14 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
 
 ### 3. DOCX loading, editing and saving
 
-- [ ] (Not implemented; the component does not fetch URLs.) Evaluate optional bounded URL loading with the same external-resource and cancellation rules.
+- [x] (Implemented: `openUrl()` and `fetchDocxBytes()`, only on an explicit call.) Optional bounded URL loading with the same external-resource and cancellation rules.
 - [ ] (Partial: styles, links, lists, narrow image tools and table formatting such as header row, shading, borders and width are implemented and tested; bookmarks, broad images and broad tables are not.) Support and qualify common paragraph/run styles, hyperlinks/bookmarks, numbered lists, and
   embedded images for rendering and editing, along with broader table behavior. Paragraph style,
   alignment/list, font, color and link actions plus bounded find/replace-one have focused browser
   and synthetic OOXML evidence. The selected-image increment adds resizing, title/description,
   and deletion for a narrow plain unstyled body inline raster picture shape, with separate
   contextual dialogs, keyboard-accessible Previous/Next image navigation, original selection
-  intent, and unchanged-request no-ops. Styled or hidden
-  content, enabled locks, transforms, other stories and ambiguous structures are refused; neither
+  intent, and unchanged-request no-ops. Hidden content, enabled locks, transforms, other stories and ambiguous structures are refused; neither
   snapshot context nor enabled availability proves eligibility. Broad image rendering/editing,
   native image handles/insertion/paste, broad table rendering, and external round-trip
   qualification remain open. See the [exact image action scope](../../packages/lyra-docs/README.md#selected-existing-image-actions).
@@ -204,9 +203,9 @@ Exit: corpus-backed fidelity results and bounded layout work, including large-do
 
 ### 5. Agent-friendly document operations
 
-- [ ] (Partial: `outline()`, `inspectDocument()` and revision-scoped identifiers with `expectedRevision` guards exist; fragment reads and ranges do not.) Expose compact outlines, selected ranges and requested document fragments with stable
+- [ ] (Partial: `outline()`, `inspectDocument()` and revision-scoped identifiers with `expectedRevision` guards exist, with bounded `readFragment()` reads and `selectionBlock()`.) Expose compact outlines, selected ranges and requested document fragments with stable
   addresses and revisions; avoid requiring complete document XML or engine snapshots in prompts.
-- [ ] (Not implemented; single typed actions with revision checks exist.) Add typed, bounded edit batches with validation, revision/conflict checks, preview and grouped
+- [ ] (Partial: `applyEdits()` runs atomic formatting batches and block moves with one undo; prose insert/replace steps and a preview do not exist.) Add typed, bounded edit batches with validation, revision/conflict checks, preview and grouped
   undo. Report unsupported or partial operations explicitly and avoid duplicate application on retry.
 - [ ] (Not implemented.) Compose existing evidence, citation, comparison and approval controls for proposed edits.
   Keep model calls, credentials, business policy and approval authority in the host application.
@@ -260,15 +259,15 @@ planned; completing one phase does not imply completion of the entire editor pro
 ### Bounded local image insertion
 
 The experimental companion includes a separate local image picker and
-`canInsertImage()` / `insertImage()` facade. One PNG, JPEG without APP1 metadata,
-or single-frame GIF can be inserted at its original plain body caret after
-bounded package validation. The normalized default document plus ordinary
-body typing is supported; imported documents outside the finite profile refuse
+`canInsertImage()` / `insertImage()` facade. One PNG, JPEG (its APP1 camera metadata is
+removed) or single-frame GIF can be inserted at its original caret in a body paragraph or a
+plain table cell after bounded package validation; documents outside the finite profile refuse
 unchanged. Width and height use explicit point dimensions, with optional bounded
 title and description. The picker retains the original intent across reading and
 draft editing, discards canceled or stale reads, and closes on dispatch while
-insertion activity gates other operations. Broader imported-document insertion,
-replacement, floating images, clipboard/drop and remote sources remain open.
+insertion activity gates other operations. `canReplaceImage()` / `replaceImage()` swap the raster of
+a selected eligible picture and keep its size, title and description. Broader imported-document
+insertion, floating images, clipboard/drop and remote sources remain open.
 
 Native keyboard, narrow RTL, zoomed dialog accessibility, cancellation and
 round-trip qualification accompany this increment; those checks do not establish

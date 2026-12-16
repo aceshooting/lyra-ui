@@ -110,7 +110,8 @@ later text renders normally.
   accessible name or description. Both linked modes preserve authored relationships on the trigger
   and its first focusable descendant.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
-  attribute presence, including an explicitly empty value. When the attribute is absent, an
+  attribute presence, including an explicitly empty value; a whitespace-only one counts as absent.
+  When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
 - `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent target for the closes
   that return focus: Escape while focus is inside actionable content, a forced close that strands

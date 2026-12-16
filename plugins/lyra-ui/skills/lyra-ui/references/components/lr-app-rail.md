@@ -782,8 +782,8 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   and the disclosure, while each keeps its own activation, focus order and focus ring. An
   unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
   current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
-  fill of a current item mixes from its own current fill. A disabled row paints no hover fill of
-  its own, but its disclosure, which stays operable, keeps one.
+  fill of a current item mixes from its own current fill. A disabled row and its disclosure paint
+  no hover fill.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The

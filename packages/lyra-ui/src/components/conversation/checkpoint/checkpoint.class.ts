@@ -63,7 +63,7 @@ function bookmarkIcon(): SVGTemplateResult {
  *   border color while hovered or pressed.
  * @cssprop [--lr-checkpoint-button-hover-color=var(--lr-color-brand)] - Restore button text color
  *   while hovered or pressed.
- * @cssprop [--lr-checkpoint-button-active-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Restore button background while pressed.
+ * @cssprop [--lr-checkpoint-button-active-bg=color-mix(in oklab, var(--lr-checkpoint-button-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Restore button background while pressed.
  * @cssprop [--lr-checkpoint-confirm-bg=var(--lr-color-brand-quiet)] - Confirm button background.
  * @cssprop [--lr-checkpoint-confirm-color=var(--lr-color-brand)] - Confirm button text color.
  * @cssprop [--lr-checkpoint-confirm-border-color=var(--lr-color-brand)] - Confirm button border color.

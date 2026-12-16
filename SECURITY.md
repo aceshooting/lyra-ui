@@ -14,6 +14,8 @@ package receives security fixes.
 | `@aceshooting/lyra-translations` | Latest release only |
 | `@aceshooting/lyra-map` | Latest release only |
 | `@aceshooting/lyra-3d` | Latest release only |
+| `@aceshooting/lyra-gen` | Latest release only |
+| `@aceshooting/lyra-cdn` | Latest release only |
 
 Older versions will not receive backported patches. Please upgrade to the latest release before
 reporting an issue.

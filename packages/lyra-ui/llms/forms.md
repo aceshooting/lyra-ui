@@ -1075,7 +1075,8 @@ row shows its plain `label`.
   </lr-select>
   ```
 - `searchText: string = ''` (attribute `search-text` — extra text the filter matches beyond the
-  visible label)
+  visible label). Removing the `value`, `title`, `group`, `search-text`, `sub` or `dot-color`
+  attribute restores `''`
 - `sub: string = ''` (optional secondary line rendered under the label, e.g. a status/date summary)
 - `dotColor: string = ''` (attribute `dot-color` — optional CSS color for a small leading status
   dot; invalid values, declaration-breaking input, and `url()` render the dot transparently)
@@ -2598,7 +2599,8 @@ listener reaches both editors at once, so the same gesture's `lr-change` keeps i
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
 hint and error (see External descriptions in the forms guide). While the field matches
-`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
+`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`. It also publishes
+`disabled`, `required`, `optional`, `valid`, `invalid` and `user-valid`, like every form control.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 
@@ -5133,7 +5135,7 @@ autofill or back/forward restore.
 `--lr-color-surface`, `--lr-shadow-s` (handles), `--lr-opacity-disabled` (`:host(:disabled)`
 dimming, including ancestor-fieldset disablement), plus (for `presets`) `--lr-color-text`,
 `--lr-color-on-brand` (the active preset
-button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-fast`,
+button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-interactive`,
 `--lr-focus-ring-*`.
 
 Three component-local properties recolor the **selected** preset button independently of the
@@ -5735,7 +5737,8 @@ slot), `error`, and `hint` / `form-control-help-text` on the supporting-text wra
 **Themeable custom properties:** `--lr-checkbox-box-size` and `--lr-checkbox-label-indent` (both
 below), plus shared tokens — `--lr-space-s`, `--lr-icon-button-size`,
 `--lr-color-border/-surface/-on-brand/-brand/-text/-danger`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
+`--lr-transition-interactive`, `--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`,
+`--lr-opacity-disabled`.
 State paint is independently themeable through `--lr-checkbox-hover-border-color`,
 `--lr-checkbox-active-border-color`, `--lr-checkbox-active-ring-color`, `--lr-checkbox-invalid-border-color`,
 `--lr-checkbox-checked-bg`, and `--lr-checkbox-checked-border-color`; every default preserves the
@@ -8168,7 +8171,8 @@ become visible only after an explicit `groups` assignment. The search field matc
 `name` and every `shortcodes` entry, case-insensitively. Its accessible name is the localized
 `emojiPickerSearchLabel` string; its visible placeholder is the separate localized
 `emojiPickerSearchPlaceholder` string (English `'Search emoji…'`), overridable per instance with
-`searchPlaceholder?: string` (attribute `search-placeholder`). A blank placeholder, from the property
+`searchPlaceholder?: string` (attribute `search-placeholder`). The field turns autocorrection and
+spelling checks off. A blank placeholder, from the property
 or the string, falls back to the search label, so the field never renders empty; the placeholder
 never changes the accessible name. Consumer group labels render verbatim.
 Groups returned by the built-in loader carry private provenance, letting their fixed emojibase
@@ -8583,7 +8587,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   compact list without an input.
 - `autocomplete: string = 'off'`, `inputMode: string = ''` (attribute `inputmode`),
   `enterKeyHint: string = ''` (attribute `enterkeyhint`), `spellcheck: boolean = false`,
-  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter.
+  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter. The
+  filter carries no `autocorrect` hint until one is set, and writes also take the
+  `'off'`/`'false'` strings.
   The readonly `input: HTMLInputElement | null` exposes it in searchable mode. After directly
   editing `input.value`, dispatch a native `input` event to update the matches.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-popover>`:
@@ -10665,8 +10671,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 
-**Custom states:** `blank`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid`,
-`readonly`, `loading`, `unavailable`.
+**Custom states:** `blank`, `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`,
+`user-invalid`, `readonly`, `loading`, `unavailable`.
 
 **Tokens:** `--lr-rich-text-editor-fill`, `--lr-rich-text-editor-border-color`,
 `--lr-rich-text-editor-hover-border-color`, `--lr-rich-text-editor-focus-border-color`,

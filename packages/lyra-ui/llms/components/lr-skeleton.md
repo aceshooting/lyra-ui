@@ -25,8 +25,7 @@ with `text`/`circle`/`rect` geometry and opt-in `pulse`/`sheen` effects.
   exported as `LyraSkeletonShape`.
 - `effect: 'pulse'|'sheen'|'none' = 'none'` (not reflected; the live value is exposed as
   `data-effect` on `[part="base"]`) — animation is opt-in.
-- `width?: string`
-- `height?: string`
+- `width?: string` and `height?: string` — CSS lengths; any other value is ignored
 - `label?: string` — text announced when `announce` is set. Only absence uses the localized
   loading default; every explicit caller value—including `label="Loading…"`—is preserved
   literally. Prefer a description of what's actually loading, e.g. `label="Loading chart"`.

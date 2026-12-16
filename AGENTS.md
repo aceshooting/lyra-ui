@@ -78,7 +78,7 @@ ordering, incidents: **[docs/agents/ci-and-gates.md](docs/agents/ci-and-gates.md
 
 ```bash
 pnpm install        # workspace install
-pnpm build          # -r; lyra-ui's build chains check:build-artifacts
+pnpm build          # lyra-ui (with its map and 3D companions) first, then the other packages
 pnpm test           # -r; builds lyra-ui first, then wtr
 pnpm lint           # -r; full contract-policy chain + every tsc contract
 pnpm lint:oxlint    # oxlint: type-aware over src, syntax-only over the .mjs tooling (also a contract-policy gate)
@@ -181,7 +181,8 @@ Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions
 - A state paints from its own private var (public token folded in), never through the resting
   public token, and mixes hover/press from its own fill; an unqualified pointer token applies in
   every state, a state-named one owns its state (`check-interaction-states` rule 4,
-  `state-fallback-ok:`).
+  `state-fallback-ok:`). A press mixes from the public `*-hover-bg` token its hover paints (rule 5,
+  `press-base-ok:`).
 - Assert rendered CSS (`getComputedStyle`/hit test), never stylesheet text; only pseudo-classes
   follow `::part(x)`, so encode state in the part name; recursive self-rendering forwards every
   documented part via `exportparts`.
@@ -269,7 +270,8 @@ Full rules: **[docs/agents/form-controls.md](docs/agents/form-controls.md)**.
 Security-sensitive; ungated. Full rules:
 **[docs/agents/peers-and-remote-content.md](docs/agents/peers-and-remote-content.md)**.
 
-- Consumer `src`: `safeFetchUrl()` → `readResponseArrayBuffer`/`readResponseText` byte ceilings
+- Consumer `src`: `safeFetchUrlFor(this, url)` (judged by the owner document, never the global
+  `location`) → `readResponseArrayBuffer`/`readResponseText` byte ceilings
   and entry/row caps → unconditional `DOMPurify.sanitize()` → generation-token guard after every
   `await`.
 - Peer loaders validate the needed capability (named API, then default; `mod.default ?? mod`); a
@@ -290,7 +292,7 @@ Release blockers for new components, bugs in existing ones. Full rules:
 - Roving tabindex skips disabled and inert (`closest('[inert]')`) targets, never zero tab stops.
 - Tooltip-class disclosures open on keyboard focus only (`isKeyboardFocusEvent()`), described on
   any focus; editing popups, self-reveals, value feedback exempt.
-- Announce via `acquireAnnouncementSink()` (`src/internal/announcer.ts`), never a shadow-root
+- Announce via `AnnouncementSinkController` (`src/internal/announcer.ts`), never a shadow-root
   live region.
 - Native wrappers forward meaningful native attributes, expose focus/selection/editing methods
   that keep value/validity in sync, and specify the event contract before implementation.
@@ -345,7 +347,9 @@ Full rules and incidents: **[docs/agents/testing.md](docs/agents/testing.md)**.
 - Never let a failing assertion carry a DOM node (the file hangs); compare ids/lengths.
 - `?attr=${false}` can't reset a `true` default; use `.prop=${false}`.
 - No `@sinonjs/fake-timers` under wtr; real timers with margins.
-- Save and restore any stubbed browser global.
+- Save and restore any stubbed browser global; use the shared `test/` helpers (`withClipboard()`,
+  `enterForcedColors()`, `restoreLyraLocaleAfterEach()`), never a local copy
+  (`check:test-assertions`).
 - A new opt-in property gets an explicit unset-regression test.
 - SSR-relevant behavior gets a hydrated case in `test/hydration/` via `ssrFixture()` (import it first;
   `pnpm build` then `pnpm test:hydration-fixtures`, three engines); unfixed defects use `knownDefect`.

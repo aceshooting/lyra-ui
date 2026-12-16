@@ -1001,7 +1001,7 @@ jobs:
       # core-bundle budget, to catch a PR that silently drags something heavy into the eager
       # import graph -- see bundleEntries.button in scripts/check-packed-consumer.mjs.
       # Runs every packed-consumer check except ATTW. The exhaustive ATTW matrix below checks the
-      # same tarball surface in sixteen disjoint shards; the ordinary local command remains unsharded.
+      # same tarball surface in four disjoint shards; the ordinary local command remains unsharded.
       # Migrated consumers render in fresh Chromium, Firefox, and WebKit contexts against the
       # installed tarball, using the matching binaries supplied by the container.
       - name: Run packed consumer contracts

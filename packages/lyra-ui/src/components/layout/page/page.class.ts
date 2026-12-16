@@ -181,14 +181,14 @@ export interface LyraPageEventMap {
  *   hovered skip link.
  * @cssprop [--lr-page-skip-to-content-hover-color=var(--lr-color-brand)] - Text color of the
  *   hovered skip link.
- * @cssprop [--lr-page-skip-to-content-active-bg=color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of the pressed skip link.
+ * @cssprop [--lr-page-skip-to-content-active-bg=color-mix(in oklab, var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of the pressed skip link.
  * @cssprop [--lr-page-skip-to-content-active-color=var(--lr-color-brand)] - Text color of the
  *   pressed skip link.
  * @cssprop [--lr-page-navigation-toggle-hover-bg=var(--lr-color-brand-quiet)] - Background of a
  *   hovered default or slotted navigation toggle.
  * @cssprop [--lr-page-navigation-toggle-hover-color=var(--lr-color-brand)] - Text color of a
  *   hovered default or slotted navigation toggle.
- * @cssprop [--lr-page-navigation-toggle-active-bg=color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed default or slotted navigation toggle.
+ * @cssprop [--lr-page-navigation-toggle-active-bg=color-mix(in oklab, var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed default or slotted navigation toggle.
  * @cssprop [--lr-page-navigation-toggle-active-color=var(--lr-color-brand)] - Text color of a
  *   pressed default or slotted navigation toggle.
  * @cssprop [--lr-page-navigation-backdrop-bg=var(--lr-color-overlay)] - Background of the open

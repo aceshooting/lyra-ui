@@ -35,7 +35,7 @@ similarly named component in another library.
 | Cross-cutting topics | `references/shared/<topic>.md`: `imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md` |
 | Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
-| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `references/shared/v29-to-v30-migration.md` |
+| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `references/shared/v36-to-v37-migration.md`, `references/shared/v29-to-v30-migration.md` |
 
 <!-- plugin-only:start -->
 If the project has lyra-ui installed, prefer `node_modules/@aceshooting/lyra-ui/llms/`: the same

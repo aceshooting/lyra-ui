@@ -19,8 +19,11 @@ This file is a short index. The primary documentation lives on the sites linked 
 - **[Root README](../README.md)** — monorepo overview and the companion packages:
   [flag assets](../packages/lyra-flags/README.md),
   [experimental DOCX editor](../packages/lyra-docs/README.md),
-  [editor data (`@aceshooting/lyra-ide`)](../packages/lyra-ide/README.md) and
-  [locale catalogs (`@aceshooting/lyra-translations`)](../packages/lyra-translations/README.md).
+  [generated views (`@aceshooting/lyra-gen`)](../packages/lyra-gen/README.md),
+  [map renderer](../packages/lyra-map/README.md), [3D engines](../packages/lyra-3d/README.md),
+  [editor data (`@aceshooting/lyra-ide`)](../packages/lyra-ide/README.md),
+  [locale catalogs (`@aceshooting/lyra-translations`)](../packages/lyra-translations/README.md) and the
+  [script-tag build (`@aceshooting/lyra-cdn`)](../packages/lyra-cdn/README.md).
 - **[llms.txt](../packages/lyra-ui/llms.txt)** — the entry index for AI coding assistants, pointing
   into `packages/lyra-ui/llms/`: one reference file per component (`llms/components/<tag>.md`), plus
   the library-wide contracts, design tokens, optional peers, and `wa-*`/`sl-*` migration tables.
@@ -31,7 +34,7 @@ This file is a short index. The primary documentation lives on the sites linked 
 
 - **[Release history](../packages/lyra-ui/CHANGELOG.md)** — the package changelog; older majors in
   the [archive](changelog/).
-- **[Roadmap](roadmap.md)** — shipped releases, standing contracts, release gates and open work;
+- **[Roadmap](roadmap.md)** — open work, standing contracts and release gates;
   [native document editing](roadmap/document-editing.md) has its own delivery sequence.
 
 ## Contributing & policies

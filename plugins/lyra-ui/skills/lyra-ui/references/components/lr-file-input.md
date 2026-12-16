@@ -293,7 +293,7 @@ What this changes for you:
 
 Further CSS parts: `remove-button__button`: Web Awesome-named alias on the same remove button.
 
-**CSS custom states:** `blank` and `dragging`, plus the shared validity states `required`,
+**CSS custom states:** `blank`, `dragging` and `disabled`, plus the shared validity states `required`,
 `optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`. As on every other form-associated
 control, `valid`/`invalid` and `user-valid`/`user-invalid` stop matching entirely while the control
 is barred from constraint validation (its own `disabled`, or an ancestor `<fieldset disabled>`),

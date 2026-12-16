@@ -1594,7 +1594,7 @@ to opt out entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`). Unset, all four resolve to the rule's previous literal paint.
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,
-`--lr-color-border/-border-subtle/-text-quiet/-text/-brand`, `--lr-transition-fast`, `--lr-radius`,
+`--lr-color-border/-border-subtle/-text-quiet/-text/-brand`, `--lr-transition-interactive`, `--lr-radius`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 **Optional peer deps:** none.
@@ -1847,7 +1847,7 @@ assistive technology.
 `--lr-stepper-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-stepper-hover-color` (default
 `var(--lr-color-text)`) style a hovered non-disabled step. `--lr-stepper-active-bg` (default
-`color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner)
+`color-mix(in oklab, var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner)
 var(--lr-color-mix-active))`) and `--lr-stepper-active-color` (default `var(--lr-color-text)`)
 style a pressed non-disabled step. `--lr-stepper-current-color` (default `var(--lr-color-text)`) —
 text color of the `current` step. `--lr-stepper-current-font-weight` (default
@@ -2596,7 +2596,7 @@ after `::part()` — which previously left hijacking the library-wide
 `--lr-color-surface`/`--lr-color-text` tokens as the only way to restyle a selected segment,
 repainting every other element that read them.
 
-`--lr-segmented-active-bg` (default `color-mix(in oklab, transparent,
+`--lr-segmented-active-bg` (default `color-mix(in oklab, var(--lr-segmented-hover-bg, transparent),
 var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
 `--lr-segmented-active-color` (default
 `var(--lr-segmented-hover-color, var(--lr-color-text))`) style a pressed segment that is neither
@@ -3940,8 +3940,8 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   and the disclosure, while each keeps its own activation, focus order and focus ring. An
   unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
   current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
-  fill of a current item mixes from its own current fill. A disabled row paints no hover fill of
-  its own, but its disclosure, which stays operable, keeps one.
+  fill of a current item mixes from its own current fill. A disabled row and its disclosure paint
+  no hover fill.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The
@@ -5427,7 +5427,8 @@ while open; changes made while closed remain quiet, and the notice appears on th
   open to update the results. An accepted close clears it. Typing and the clear button emit a
   bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent, and
   the search field always shows the current value, including when an `lr-query-change` listener
-  reverts it. A non-string write is treated as an empty query.
+  reverts it. A non-string write is treated as an empty query. The field turns spelling checks,
+  autocorrection, capitalization and autocomplete off.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
   `commands` when ranked results arrive. An empty array shows the empty state.
@@ -6968,12 +6969,12 @@ form. The following interaction and overlay paints are inherited inline fallback
 ancestor may retheme only the named state: `--lr-page-skip-to-content-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-page-skip-to-content-hover-color` (default
 `var(--lr-color-brand)`), `--lr-page-skip-to-content-active-bg` (default `color-mix(in oklab,
-var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-skip-to-content-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-toggle-hover-bg` (default `var(--lr-color-brand-quiet)`),
 `--lr-page-navigation-toggle-hover-color` (default `var(--lr-color-brand)`),
-`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab, var(--lr-color-brand-quiet),
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab,
+var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-navigation-toggle-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-backdrop-bg` (default `var(--lr-color-overlay)`),
 `--lr-page-navigation-drawer-bg` (default `var(--lr-overlay-surface, var(--lr-color-surface-container-highest))`), and
@@ -7810,7 +7811,7 @@ a localized accessible name on its interactive element and supply its tooltip.
 collapsed-layout toggle's `--lr-navigation-menu-toggle-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-toggle-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-toggle-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`) and
+the toggle's hover background toward `--lr-color-mix-partner`) and
 `--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed),
 `--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
 `mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
@@ -7935,7 +7936,7 @@ never below `--lr-icon-button-size`), `--lr-navigation-menu-item-font-size` (def
 `var(--lr-font-weight-medium)`), `--lr-navigation-menu-item-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-item-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-item-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
+the item's hover background toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
 (default `var(--lr-color-brand-quiet)`; unless the hover or active background is set, hovering or
 pressing an open trigger mixes from this fill, and under forced colors an open trigger keeps a
 system-colour outline), `--lr-navigation-menu-item-active-color` (default

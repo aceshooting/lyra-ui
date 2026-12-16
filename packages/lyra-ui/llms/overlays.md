@@ -220,7 +220,8 @@ controls remain keyboard-reachable even with long localized content.
 
 While it holds at least one `lr-toast-item`, the stack is a `role="region"` landmark named by the
 localized `toastRegion` message (English `Notifications`), so visible toasts and their action and
-close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name. It is
+close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name; a
+whitespace-only one is ignored. It is
 never a live region: messages are still announced through the shared light-DOM sink. An empty stack
 exposes no landmark.
 
@@ -318,8 +319,8 @@ accent color.
 
 The close button's four inherited state hooks are `--lr-toast-close-button-hover-bg` (default
 `transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-color-text)`),
-`--lr-toast-close-button-active-bg` (default `color-mix(in oklab, transparent,
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
+`--lr-toast-close-button-active-bg` (default `color-mix(in oklab,
+var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-toast-close-button-active-color` (default `var(--lr-color-text)`). Each is an inline fallback
 at the relevant state, so setting one on the item or an ancestor rethemes only that close-button
 state rather than the item surface, other close states, or the region stack.
@@ -553,8 +554,7 @@ with `text`/`circle`/`rect` geometry and opt-in `pulse`/`sheen` effects.
   exported as `LyraSkeletonShape`.
 - `effect: 'pulse'|'sheen'|'none' = 'none'` (not reflected; the live value is exposed as
   `data-effect` on `[part="base"]`) — animation is opt-in.
-- `width?: string`
-- `height?: string`
+- `width?: string` and `height?: string` — CSS lengths; any other value is ignored
 - `label?: string` — text announced when `announce` is set. Only absence uses the localized
   loading default; every explicit caller value—including `label="Loading…"`—is preserved
   literally. Prefer a description of what's actually loading, e.g. `label="Loading chart"`.
@@ -1414,7 +1414,7 @@ plus shared tokens (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-fill-loud`/`-fill-quiet`, `--lr-color-surface`, `--lr-color-border`, `--lr-color-text`,
 `--lr-color-mix-active`,
 `--lr-icon-button-size`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Chip height — a floor and an exact cap:**
 
@@ -1517,7 +1517,7 @@ re-pointing shared tokens. Left unset, rendering is unchanged. Otherwise shared 
 (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-border`, `--lr-color-surface`, `--lr-color-text-quiet`, `--lr-color-text`,
 `--lr-color-brand`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Optional peer deps:** none.
 
@@ -2258,7 +2258,8 @@ later text renders normally.
   accessible name or description. Both linked modes preserve authored relationships on the trigger
   and its first focusable descendant.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
-  attribute presence, including an explicitly empty value. When the attribute is absent, an
+  attribute presence, including an explicitly empty value; a whitespace-only one counts as absent.
+  When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
 - `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent target for the closes
   that return focus: Escape while focus is inside actionable content, a forced close that strands
@@ -3329,8 +3330,8 @@ relays, or delegated native methods.
 **Themeable custom properties:** the close button's two state hooks are
 `--lr-alert-close-hover-bg` (its `:hover` surface; default `color-mix(in oklab, transparent,
 var(--lr-color-mix-partner) var(--lr-color-mix-hover))`) and `--lr-alert-close-active-bg` (its
-`:active` surface, scoped independently from the hover property; default `color-mix(in oklab,
-transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`). Each is an inline fallback
+`:active` surface; default `color-mix(in oklab, var(--lr-alert-close-hover-bg, transparent),
+var(--lr-color-mix-partner) var(--lr-color-mix-active))`, so a custom hover surface carries into the press). Each is an inline fallback
 at the relevant state, so setting one on the alert or an ancestor rethemes only that close-button
 state.
 
@@ -3646,7 +3647,7 @@ states stop matching even though a required-and-unrated control is still `invali
 restore (`formStateRestoreCallback`) reinstates the previously submitted numeric value; a
 non-string restored state falls back to `0` rather than producing NaN geometry.
 
-**Custom states:** `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
+**Custom states:** `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
 `lr-rating:state(user-invalid)` is the one to paint red. Plain `invalid` matches a pristine
 `required` rating that has never been set.
 

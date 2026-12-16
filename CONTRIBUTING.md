@@ -61,10 +61,11 @@ pnpm lint         # -r: for @aceshooting/lyra-ui this is NOT just tsc --noEmit �
                   #     then tsc --noEmit, then a type-level test suite. A green `pnpm lint` failing
                   #     for a reason that has nothing to do with TypeScript types is expected, not a
                   #     tooling bug — see AGENTS.md's Dev commands section for the full chain.
-pnpm build        # -r: per package -> dist/. For @aceshooting/lyra-ui this is
+pnpm build        # lyra-ui first, then the other packages -> dist/. For @aceshooting/lyra-ui this is
                   #     scripts/build.mjs: tsc -p tsconfig.build.json (tsconfig.json with
                   #     source maps off — the tarball ships dist, not src, so a .js.map's
                   #     paths would dangle), the CSS asset copy, then check:build-artifacts
+                  #     and check:theme-bootstrap
 pnpm docs         # Storybook docs site at localhost:6006, demos every component live
 ```
 
@@ -84,13 +85,13 @@ Chrome, Edge, Firefox (two shards) and Safari. `.github/workflows/ci.yml` is the
 [`docs/agents/ci-and-gates.md`](./docs/agents/ci-and-gates.md) documents the local aggregate and
 its prerequisites.
 
-The complete Firefox/WebKit suite also runs in eight deterministic shards per engine from the scheduled and
-manually dispatchable `.github/workflows/full-engine.yml` workflow. To reproduce a shard locally,
+The complete Firefox/WebKit suite also runs in deterministic shards (ten for Firefox, six for WebKit)
+from the scheduled and manually dispatchable `.github/workflows/full-engine.yml` workflow. To reproduce a shard locally,
 build first, install the relevant Playwright browser, then run:
 
 ```bash
 WTR_BROWSER=firefox WTR_STRICT_CONSOLE=1 \
-  WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=8 \
+  WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=10 \
   pnpm --filter @aceshooting/lyra-ui test:full-engine-shard
 ```
 

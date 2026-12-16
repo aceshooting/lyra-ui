@@ -65,7 +65,8 @@ listener reaches both editors at once, so the same gesture's `lr-change` keeps i
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
 hint and error (see External descriptions in the forms guide). While the field matches
-`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
+`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`. It also publishes
+`disabled`, `required`, `optional`, `valid`, `invalid` and `user-valid`, like every form control.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 

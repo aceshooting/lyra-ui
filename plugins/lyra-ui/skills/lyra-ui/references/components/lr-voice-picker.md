@@ -169,7 +169,7 @@ outer pair. One bubbling/composed `lr-invalid` alias fires when native validity 
 `--lr-form-control-required-offset`; and while the picker is barred from
 constraint validation (own `disabled` or `readonly`, or an ancestor `<fieldset disabled>`) it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`.
+`:state(user-invalid)`. A disabled picker matches `:state(disabled)`.
 
 **Shared field tokens.** As on `lr-model-select`: `--lr-form-control-touch-font-size-min` (default
 `16px`; `0px` disables it) floors the editable text surface's font size under a coarse or

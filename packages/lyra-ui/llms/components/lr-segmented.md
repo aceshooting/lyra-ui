@@ -209,7 +209,7 @@ after `::part()` — which previously left hijacking the library-wide
 `--lr-color-surface`/`--lr-color-text` tokens as the only way to restyle a selected segment,
 repainting every other element that read them.
 
-`--lr-segmented-active-bg` (default `color-mix(in oklab, transparent,
+`--lr-segmented-active-bg` (default `color-mix(in oklab, var(--lr-segmented-hover-bg, transparent),
 var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
 `--lr-segmented-active-color` (default
 `var(--lr-segmented-hover-color, var(--lr-color-text))`) style a pressed segment that is neither

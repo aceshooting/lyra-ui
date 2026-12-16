@@ -70,7 +70,7 @@ backgrounded circle around the button; only rendered once loaded and error-free)
 `--lr-media-card-max-height`), `--lr-animated-image-control-box-bg` (default
 `color-mix(in srgb, var(--lr-color-surface) 78%, transparent)` — the resting scrim behind the
 button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-play-button-active-bg`
-(defaults: the opaque surface, and that surface mixed toward `--lr-color-mix-partner` by
+(defaults: the opaque surface, and the hover background mixed toward `--lr-color-mix-partner` by
 `--lr-color-mix-active`) for the hovered and pressed button.
 
 **Optional peer deps:** none.

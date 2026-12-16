@@ -32,12 +32,12 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`, `lr-gantt`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Following minors** | minor | [Test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
 | **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
 ### Open library work (prioritized)
 
-Work below is sequenced for the 36.x minors.
+Work below is sequenced for the 37.x minors.
 
 1. **`@aceshooting/lyra-docs` → `1.0.0` qualification** ([document-editing.md](roadmap/document-editing.md)):
    complete the real-world DOCX corpus and Word/LibreOffice round-trip matrix, retained-memory
@@ -49,16 +49,10 @@ Work below is sequenced for the 36.x minors.
    run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
    Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
    A2UI v1.0 once upstream stabilizes.
-3. **Planned new components and high-value extensions:**
-   - **`lr-rich-text-editor`:** lightweight, form-associated WYSIWYG editor bridging
-     `lr-markdown-editor` and `lr-docx-editor`, composable with `lr-mention-popover`,
-     `lr-selection-toolbar`, and `DOMPurify`.
-   - **`lr-gantt` (resource timeline):** extending beyond the `lr-scheduler` day/week time grid
-     and read-only `lr-time-strip`.
-4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2):**
+3. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2):**
    ship the reusable generic network-monitoring showcase. The [map adoption guide](roadmap/map-adoption.md)
    covers moving from the raw engine to `lr-map`.
-5. **[Test health](roadmap/test-health.md):**
+4. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
 
@@ -81,7 +75,7 @@ Work below is sequenced for the 36.x minors.
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
 | [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and open geospatial showcase work. |
-| [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-1x) | 100k-node progressive graph layout behind a real-GPU performance gate, and optional WebXR presentation only on demand. |
+| [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and
 maintained consumers are upgraded afterwards as described in

@@ -5902,7 +5902,7 @@
             "name": "--lr-alert-close-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab,transparent,var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab,var(--lr-alert-close-hover-bg,transparent),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-alert-close-hover-bg",
@@ -6307,7 +6307,7 @@
             "name": "--lr-animated-image-play-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-animated-image-play-button-hover-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-animated-image-play-button-hover-bg",
@@ -10743,7 +10743,7 @@
             "name": "--lr-attachment-chip-action-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-attachment-chip-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-attachment-chip-action-hover-bg",
@@ -30334,7 +30334,7 @@
             "name": "--lr-checkpoint-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-checkpoint-button-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-checkpoint-button-bg",
@@ -44592,7 +44592,7 @@
             "name": "--lr-conversation-item-pressed-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-conversation-item-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-icon-button-active-bg",
@@ -106233,7 +106233,7 @@
             "name": "--lr-map-popup-close-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-map-popup-close-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-map-popup-close-button-active-color",
@@ -111440,7 +111440,7 @@
             "name": "--lr-media-card-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-media-card-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-media-card-active-border-color",
@@ -120806,7 +120806,7 @@
             "name": "--lr-navigation-menu-toggle-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab,var(--lr-navigation-menu-toggle-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-navigation-menu-toggle-active-color",
@@ -121142,7 +121142,7 @@
             "name": "--lr-navigation-menu-item-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab,var(--lr-navigation-menu-item-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-navigation-menu-item-active-color",
@@ -127516,7 +127516,7 @@
             "name": "--lr-page-navigation-toggle-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-page-navigation-toggle-active-color",
@@ -127540,7 +127540,7 @@
             "name": "--lr-page-skip-to-content-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-page-skip-to-content-active-color",
@@ -160343,7 +160343,7 @@
             "name": "--lr-segmented-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-segmented-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-segmented-active-color",
@@ -171338,7 +171338,7 @@
             "name": "--lr-stepper-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-stepper-active-color",
@@ -189675,7 +189675,7 @@
             "name": "--lr-toast-close-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-toast-close-button-active-color",
@@ -202648,7 +202648,7 @@
             "name": "--lr-video-playlist-item-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+            "default": "color-mix(in oklab, var(--lr-video-playlist-item-hover-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-video-playlist-item-current-bg",

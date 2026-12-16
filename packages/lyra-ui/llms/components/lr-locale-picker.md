@@ -95,7 +95,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   compact list without an input.
 - `autocomplete: string = 'off'`, `inputMode: string = ''` (attribute `inputmode`),
   `enterKeyHint: string = ''` (attribute `enterkeyhint`), `spellcheck: boolean = false`,
-  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter.
+  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter. The
+  filter carries no `autocorrect` hint until one is set, and writes also take the
+  `'off'`/`'false'` strings.
   The readonly `input: HTMLInputElement | null` exposes it in searchable mode. After directly
   editing `input.value`, dispatch a native `input` event to update the matches.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-popover>`:

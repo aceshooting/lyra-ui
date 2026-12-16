@@ -50,6 +50,7 @@ generated framework members are removed rather than retained as aliases.
   date string, which `type: Number` conversion turns into `NaN`), while `status` is `running`, this
   component captures `Date.now()` itself the moment `status` becomes `running` and counts from there
   instead — an invalid value is treated identically to "unset", never rendered as literal `"NaNs"`.
+  Server-rendered markup shows zero for a running clock until it hydrates.
 - `tokenCount?: number` (attribute `token-count`) — finite values are rounded to a non-negative
   integer; unset/non-finite values omit the `tokens` segment entirely.
 - `tokensPerSecond?: number` (attribute `tokens-per-second`) — finite values are clamped to zero or
@@ -73,7 +74,7 @@ tokens/throughput text color), `--lr-color-text` (the elapsed segment's higher-c
 and the stop-button's icon color), `--lr-space-s` (stop-button margin), `--lr-icon-button-size`
 (stop-button minimum sizing; the full shared hit floor applies), `--lr-color-border`/`-surface`/`-brand`
 (stop-button border/background/hover), `--lr-focus-ring-width`/`-color`/`-offset`,
-`--lr-transition-fast`.
+`--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 

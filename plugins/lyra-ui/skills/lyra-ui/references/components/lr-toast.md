@@ -60,7 +60,8 @@ controls remain keyboard-reachable even with long localized content.
 
 While it holds at least one `lr-toast-item`, the stack is a `role="region"` landmark named by the
 localized `toastRegion` message (English `Notifications`), so visible toasts and their action and
-close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name. It is
+close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name; a
+whitespace-only one is ignored. It is
 never a live region: messages are still announced through the shared light-DOM sink. An empty stack
 exposes no landmark.
 
@@ -158,8 +159,8 @@ accent color.
 
 The close button's four inherited state hooks are `--lr-toast-close-button-hover-bg` (default
 `transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-color-text)`),
-`--lr-toast-close-button-active-bg` (default `color-mix(in oklab, transparent,
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
+`--lr-toast-close-button-active-bg` (default `color-mix(in oklab,
+var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-toast-close-button-active-color` (default `var(--lr-color-text)`). Each is an inline fallback
 at the relevant state, so setting one on the item or an ancestor rethemes only that close-button
 state rather than the item surface, other close states, or the region stack.

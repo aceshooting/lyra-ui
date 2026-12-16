@@ -8,7 +8,7 @@ their full acceptance criteria and are not a blanket completion or release claim
 deferred capabilities remain labeled explicitly. Priority applies within the stated stage, not
 as a calendar estimate.
 
-`@aceshooting/lyra-gen` is published as the stable 1.0.0 companion in `packages/lyra-gen`. It depends on the
+`@aceshooting/lyra-gen` is published as a stable 2.x companion in `packages/lyra-gen`. It depends on the
 qualified public Lyra UI surface; `lyra-ui` never imports it. Lyra Markup is a restricted,
 validated model-facing syntax, not permission to render arbitrary HTML. Stable widget-v2
 contracts remain fail-closed. Any future opt-in safe-region recovery (not part of 1.0) must never override identity, security or

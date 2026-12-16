@@ -104,8 +104,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 
-**Custom states:** `blank`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid`,
-`readonly`, `loading`, `unavailable`.
+**Custom states:** `blank`, `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`,
+`user-invalid`, `readonly`, `loading`, `unavailable`.
 
 **Tokens:** `--lr-rich-text-editor-fill`, `--lr-rich-text-editor-border-color`,
 `--lr-rich-text-editor-hover-border-color`, `--lr-rich-text-editor-focus-border-color`,

@@ -186,7 +186,7 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  *   hovered collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-toggle-hover-color=var(--lr-color-brand)] - Text colour of the
  *   hovered collapsed-layout toggle.
- * @cssprop [--lr-navigation-menu-toggle-active-bg=color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-navigation-menu-toggle-active-bg=color-mix(in oklab,var(--lr-navigation-menu-toggle-hover-bg,var(--lr-color-brand-quiet)),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of the pressed collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-gap=var(--lr-space-xs)] - Gap between items, in both layouts.
  * @cssprop [--lr-navigation-menu-auto-collapse-margin=var(--lr-space-m)] - With

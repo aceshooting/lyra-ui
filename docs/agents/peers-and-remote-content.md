@@ -5,9 +5,14 @@
 Every viewer follows all of this. Skipping any of it reopens an SSRF/XSS/DoS/race surface that no
 automated gate catches.
 
-- **Fetching and injecting a consumer-supplied `src`:** (1) gate the URL through `safeFetchUrl()`
-  (`src/internal/safe-url.ts`) before ever calling `fetch()` — never a naive
-  `startsWith('http')` check, which a smuggled scheme can defeat. (2) Read the response through
+- **Fetching and injecting a consumer-supplied `src`:** (1) gate the URL through `safeFetchUrlFor(this, url)`
+  (`src/internal/safe-url.ts`; `safeMediaSrcFor()` for a media `src`) before ever calling `fetch()` —
+  never a naive `startsWith('http')` check, which a smuggled scheme can defeat. The `For` forms judge
+  the URL by the owner document, which differs from the global `location` after adoption into an iframe
+  or popup. A helper that takes an optional `documentLocation` resolves it with
+  `passedLocation(arguments.length, index, documentLocation)` (or `optionLocation(options)`) before
+  forwarding it: only an omitted location falls back to the current document, and an explicit
+  `undefined` means none. (2) Read the response through
   `readResponseArrayBuffer`/`readResponseText` (`src/internal/resource-loader.ts`), which enforce
   a byte ceiling *before* any parser or decompressor sees the payload — never raw
   `response.arrayBuffer()`/`.text()`/`.json()` — and add your own entry/row cap when parsing can

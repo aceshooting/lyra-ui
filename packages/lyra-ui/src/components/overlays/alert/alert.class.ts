@@ -127,8 +127,8 @@ interface AlertAutoHideTimer {
  *   The close button's hover background, scoped so a consumer can retint just this control
  *   without touching the shared `--lr-color-mix-partner`/`--lr-color-mix-hover` tokens every
  *   other interactive surface in the library also reads.
- * @cssprop [--lr-alert-close-active-bg=color-mix(in oklab,transparent,var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
- *   The close button's pressed background, independently scoped from `--lr-alert-close-hover-bg`.
+ * @cssprop [--lr-alert-close-active-bg=color-mix(in oklab,var(--lr-alert-close-hover-bg,transparent),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ *   The close button's pressed background; unset, it mixes from `--lr-alert-close-hover-bg`.
  * @cssprop [--lr-alert-actions-gap=var(--lr-space-s)] - Space between the actions, and between the
  *   message and the actions when they wrap below it.
  * @cssprop [--lr-alert-actions-message-min-size=14rem] - Width the message keeps beside the

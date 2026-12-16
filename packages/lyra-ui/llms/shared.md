@@ -57,8 +57,9 @@ for theme migration.
 `since` records when a tag first appeared, not later changes. Before upgrading, read the
 package's [CHANGELOG.md](../CHANGELOG.md) (current major, including minor and patch).
 Family-wide breaking-change summaries open each authored `llms/<family>.md`, and each generated
-`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers only
-`wa-*`/`sl-*` renames, not Lyra release history.
+`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers `wa-*`/`sl-*`
+renames and the Lyra majors that have a migration profile. The
+[v36-to-v37 guide](./shared/v36-to-v37-migration.md) covers the current major.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
@@ -405,7 +406,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@30/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@37/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }
@@ -1167,8 +1168,10 @@ required field still matches `:state(required)`. Style the barred case through
 
 The states are published the same way whether a control uses the `FormAssociated` mixin or drives
 `ElementInternals` directly, so a rule written against `lr-input` behaves identically on
-`lr-checkbox`. `lr-button` is the form-associated exception noted above: it has no value and
-therefore no validity to publish. `lr-icon-button` is not form-associated at all. Where an engine
+`lr-checkbox`. `lr-button` publishes the same six states, with two differences: `valid` and `invalid`
+are also absent while it is loading or a link, and the `user-*` pair starts after a click, a failed
+form submission, or `reportValidity()` on the button or its form. `lr-icon-button` is not
+form-associated at all. Where an engine
 cannot register a custom state, the styling hook is simply absent — validity, submission blocking
 and `checkValidity()`/`reportValidity()` are unaffected, so never make a `:state()` rule the only
 signal that a field is wrong.
@@ -3709,10 +3712,12 @@ reads, from `:lang()` rules to spellcheck to a screen reader's pronunciation —
 The side-effect-free `@aceshooting/lyra-ui/localization.js` entry exports
 `registerLyraLocale`, `registerLyraLocaleDelta`, `setLyraLocale`, `getLyraLocale`, `getLyraLocaleDirection`,
 `getRegisteredLyraLocales`, `getRegisteredLyraLocaleKeys`, `subscribeLyraLocaleRegistry`,
-`subscribeLyraLocale`, `bridgeLyraLocale`, `resolveLyraLocale`, `resolveLyraDirection`,
-`resolveLyraString`, `resolveLyraScopedString`, `LYRA_DEFAULT_STRINGS`, and the types
+`subscribeLyraLocale`, `bridgeLyraLocale`, `createLocaleLoader`, `resolveLyraLocale`,
+`resolveLyraDirection`, `resolveLyraString`, `resolveLyraScopedString`, `localizedGemstoneName`,
+`LYRA_DEFAULT_STRINGS` (a frozen catalog: change messages with `registerLyraLocale()` or `.strings`), and the types
 `LyraLocaleStrings`, `LyraLocaleMeta`, `LyraLocaleDirection`, `LyraMessageKey`, `LyraMessage`,
-`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions` and `LyraLocaleBridgeCleanup`.
+`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions`, `LyraLocaleBridgeCleanup`,
+`LyraLocaleLoader` and `LyraLocaleLoaderOptions`.
 The package root continues to re-export the runtime for compatibility and remains registration-free;
 use the dedicated entry when the application only needs locale setup and the narrower import graph.
 **`LYRA_DEFAULT_STRINGS` is the authoritative key list** (matching the `LyraMessageKey` union) —

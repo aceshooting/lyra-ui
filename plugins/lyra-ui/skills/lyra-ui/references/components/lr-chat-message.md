@@ -177,7 +177,7 @@ declared on `:host`, so the host cannot shadow an inherited value.
 Plus shared tokens `--lr-space-xs/-m`, `--lr-color-border-subtle`, `--lr-color-surface`,
 `--lr-color-brand-quiet`, `--lr-color-brand`, `--lr-color-text-quiet`, `--lr-color-danger`,
 `--lr-color-danger-quiet`, `--lr-radius`, `--lr-icon-button-size`, `--lr-focus-ring-*`,
-`--lr-transition-fast`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
+`--lr-transition-interactive`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
 streaming-indicator pulse animation's cycle, the same shared compound token
 `<lr-typing-indicator>` uses.
 

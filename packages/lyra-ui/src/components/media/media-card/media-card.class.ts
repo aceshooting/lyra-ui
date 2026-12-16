@@ -163,7 +163,7 @@ function detectKind(mimeType: unknown): LyraMediaCardKind {
  * drops the fill entirely.
  * @cssprop [--lr-media-card-hover-border-color=var(--lr-color-brand)] - Hovered border color for image/file card actions (an outline under `frame="plain"`).
  * @cssprop [--lr-media-card-active-border-color=color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed border color for image/file card actions.
- * @cssprop [--lr-media-card-active-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background color for image/file card actions.
+ * @cssprop [--lr-media-card-active-bg=color-mix(in oklab, var(--lr-media-card-bg, var(--lr-color-surface)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background color for image/file card actions.
  *
  * **Chrome escape hatch.** `frame="plain"` drops `[part="base"]`'s border, background,
  * padding, and corner radius — for a dense list/feed of cards (this component's own documented

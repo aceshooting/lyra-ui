@@ -29,7 +29,7 @@ similarly named component in another library.
 | Cross-cutting topics | `node_modules/@aceshooting/lyra-ui/llms/shared/<topic>.md`: `imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md` |
 | Design tokens / optional peers | `node_modules/@aceshooting/lyra-ui/llms/tokens.md` / `node_modules/@aceshooting/lyra-ui/llms/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `node_modules/@aceshooting/lyra-ui/llms/migration.md` |
-| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `node_modules/@aceshooting/lyra-ui/llms/shared/v29-to-v30-migration.md` |
+| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `node_modules/@aceshooting/lyra-ui/llms/shared/v36-to-v37-migration.md`, `node_modules/@aceshooting/lyra-ui/llms/shared/v29-to-v30-migration.md` |
 
 Without local references, use the public HTTP and MCP surfaces in [online-api.md](online-api.md)
 instead of guessing.

@@ -117,8 +117,8 @@ relays, or delegated native methods.
 **Themeable custom properties:** the close button's two state hooks are
 `--lr-alert-close-hover-bg` (its `:hover` surface; default `color-mix(in oklab, transparent,
 var(--lr-color-mix-partner) var(--lr-color-mix-hover))`) and `--lr-alert-close-active-bg` (its
-`:active` surface, scoped independently from the hover property; default `color-mix(in oklab,
-transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`). Each is an inline fallback
+`:active` surface; default `color-mix(in oklab, var(--lr-alert-close-hover-bg, transparent),
+var(--lr-color-mix-partner) var(--lr-color-mix-active))`, so a custom hover surface carries into the press). Each is an inline fallback
 at the relevant state, so setting one on the alert or an ancestor rethemes only that close-button
 state.
 

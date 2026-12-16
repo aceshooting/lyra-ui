@@ -104,10 +104,12 @@ reads, from `:lang()` rules to spellcheck to a screen reader's pronunciation —
 The side-effect-free `@aceshooting/lyra-ui/localization.js` entry exports
 `registerLyraLocale`, `registerLyraLocaleDelta`, `setLyraLocale`, `getLyraLocale`, `getLyraLocaleDirection`,
 `getRegisteredLyraLocales`, `getRegisteredLyraLocaleKeys`, `subscribeLyraLocaleRegistry`,
-`subscribeLyraLocale`, `bridgeLyraLocale`, `resolveLyraLocale`, `resolveLyraDirection`,
-`resolveLyraString`, `resolveLyraScopedString`, `LYRA_DEFAULT_STRINGS`, and the types
+`subscribeLyraLocale`, `bridgeLyraLocale`, `createLocaleLoader`, `resolveLyraLocale`,
+`resolveLyraDirection`, `resolveLyraString`, `resolveLyraScopedString`, `localizedGemstoneName`,
+`LYRA_DEFAULT_STRINGS` (a frozen catalog: change messages with `registerLyraLocale()` or `.strings`), and the types
 `LyraLocaleStrings`, `LyraLocaleMeta`, `LyraLocaleDirection`, `LyraMessageKey`, `LyraMessage`,
-`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions` and `LyraLocaleBridgeCleanup`.
+`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions`, `LyraLocaleBridgeCleanup`,
+`LyraLocaleLoader` and `LyraLocaleLoaderOptions`.
 The package root continues to re-export the runtime for compatibility and remains registration-free;
 use the dedicated entry when the application only needs locale setup and the narrower import graph.
 **`LYRA_DEFAULT_STRINGS` is the authoritative key list** (matching the `LyraMessageKey` union) —

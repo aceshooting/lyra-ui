@@ -46,7 +46,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month in month and agenda views, and the displayed Gregorian year in year view. An unparseable
-  value falls back to the current month.
+  value falls back to the current month. When it is unset, server-rendered markup hydrates on the
+  server's month, then switches to the browser's clock.
 - `year: number = new Date().getFullYear()` — reads the Gregorian year of `viewDate`, which
   starts in the current local year. Set `year` or the `year` attribute to an integer from 0 to
   9999 to change `viewDate` to January 1 of that year. Blank and invalid assignments are ignored.
@@ -75,10 +76,9 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
   activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
   contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
-- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an empty
-  string set as a property leaves it unnamed,
-  whether authored as the host attribute or set programmatically; unset, the section keeps the
-  localized purpose name
+- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an explicit
+  empty string leaves it unnamed, whether authored as the host attribute or set programmatically;
+  unset or whitespace-only, the section keeps the localized purpose name
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that

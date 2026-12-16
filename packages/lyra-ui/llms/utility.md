@@ -1267,7 +1267,7 @@ entry sets `disabled`. `--lr-mention-popover-option-active-color` (default `var(
 row padding/gap), `--lr-radius`
 (row corners — the popup's own corner is the overlay family's, below),
 `--lr-transition-fast` (open/close
-transition),
+transition), `--lr-transition-interactive` (row paint),
 `--lr-color-text-quiet`/`--lr-color-text` (description text, full-contrast on the active
 row), and `--lr-popover-viewport-clamp` (default `92vw`) — the shared narrow-viewport ceiling the
 popup's max-inline-size is `min()`ed against, alongside its own `24rem` cap and the positioner's
@@ -2084,6 +2084,8 @@ wrapped in semantic `<time datetime="…">`. Date input accepts primitive string
 genuine `Date`; arbitrary objects are rejected without calling their `valueOf()`, `toString()`, or
 other conversion hooks.
 
+Server-rendered text switches to the browser's clock and time zone right after hydration.
+
 **Slots:** default — fallback content for an invalid/unparseable `date`.
 
 ## `lr-format-bytes`
@@ -2168,7 +2170,8 @@ are as described under `lr-format-number` above.
 Valid output is semantic `<time datetime="…">`. **Slots:** none — an unparseable `date` renders the
 empty string, with no fallback-content hook (unlike the four `lr-format-*` components above).
 Date input accepts primitive strings/numbers or a genuine `Date`; arbitrary objects are rejected
-without calling their conversion hooks.
+without calling their conversion hooks. Server-rendered text switches to the browser's clock right
+after hydration.
 
 ## `lr-known-date`
 
@@ -2206,7 +2209,7 @@ paint on hover and press.
   focus anchor; defaults to the first visible day/month/year field in locale order, never the
   hidden `valueInput` mirror. Settable to override which element the popup anchors to
 - `min: string = ''`, `max: string = ''` — inclusive `YYYY-MM-DD` bounds, surfaced as
-  `rangeUnderflow`/`rangeOverflow`
+  `rangeUnderflow`/`rangeOverflow`; the validation messages show them as localized dates
 - `readonly: boolean = false` (reflected) — also suspends all validity flags
 - `appearance: 'filled' | 'outlined' | 'filled-outlined' = 'outlined'` (reflected) — field fill and
   border treatment; `pill: boolean = false` (reflected) rounds every field fully
@@ -2519,7 +2522,7 @@ When the tour ends, focus returns to the element that held it when the tour star
   `[0, steps.length - 1]` as a finite integer, including for a direct property/attribute write that
   bypasses `goToStep()`; fractions floor and non-finite values fall back to `0`
 - `placement: Placement = 'bottom'` (reflected) — tour-level Floating UI default, overridable per
-  step; resolved through `rtlAwarePlacement()`
+  step; resolved through `rtlAwarePlacement()`. An unsupported or blank value reads as `'bottom'`
 - `distance: number = 12` — px offset between target and popover. Tour-level only (no per-step
   override); may be negative for overlap
 - `spotlightPadding: number | string = 4` (attribute `spotlight-padding`) — extra space between the

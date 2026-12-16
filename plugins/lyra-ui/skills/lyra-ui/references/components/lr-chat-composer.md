@@ -37,7 +37,8 @@ The inner textarea mirrors `required` through native `required`/`aria-required`.
 `aria-invalid` remains false until the textarea has been blurred, then follows the host's
 `ElementInternals` validity as `value` or `required` changes. Calling `reportValidity()` or attempting submission also
 reveals the invalid state. A direct `checkValidity()` keeps the field pristine, and `form.reset()`
-clears the touched presentation.
+clears the touched presentation. A disabled composer, also one in a disabled fieldset, matches
+`:state(disabled)` and, like a read-only one, reports no `aria-invalid="true"` for a custom error it keeps.
 
 **Properties (own):**
 

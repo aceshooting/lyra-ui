@@ -2872,7 +2872,7 @@ geometry and foreground overrides remain available through the existing public p
   `--lr-map-popup-close-button-hover-color` (default `var(--lr-color-brand)`) — hover background
   and foreground of `popup-close-button`.
 - `--lr-map-popup-close-button-active-bg` (default `color-mix(in oklab,
-var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
+var(--lr-map-popup-close-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
   `--lr-map-popup-close-button-active-color` (default `var(--lr-color-brand)`) — pressed
   background and foreground of `popup-close-button`.
 - Shared tokens — `--lr-space-xs/-s`, `--lr-color-surface`, `--lr-color-border` (the navigation
@@ -4184,7 +4184,7 @@ What this changes for you:
 
 Further CSS parts: `remove-button__button`: Web Awesome-named alias on the same remove button.
 
-**CSS custom states:** `blank` and `dragging`, plus the shared validity states `required`,
+**CSS custom states:** `blank`, `dragging` and `disabled`, plus the shared validity states `required`,
 `optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`. As on every other form-associated
 control, `valid`/`invalid` and `user-valid`/`user-invalid` stop matching entirely while the control
 is barred from constraint validation (its own `disabled`, or an ancestor `<fieldset disabled>`),
@@ -4735,9 +4735,9 @@ specifically while the compact density and `thumbnail-only` together actually hi
 for an image-mime attachment — reduced from the compact padding above, since the lone thumbnail no
 longer needs inline padding sized for a text row that isn't rendering. It has no effect for a
 non-image chip, where `[part='meta']` stays visible and the ordinary compact padding still applies.
-Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
+Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, var(--lr-attachment-chip-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
 `--lr-radius`, `--lr-color-text`, `--lr-color-danger`, `--lr-icon-button-size`,
-`--lr-transition-fast`, `--lr-transition-base`, `--lr-focus-ring-width`,
+`--lr-transition-interactive`, `--lr-transition-base`, `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`.
 
 **Optional peer deps:** none.
@@ -4992,7 +4992,7 @@ pressed state, so values on a chat or attachment-list ancestor inherit into ever
 being shadowed by host defaults. Plus shared tokens
 `--lr-space-xs`/`-s`, `--lr-color-border`, `--lr-color-surface`, `--lr-color-text`/`-text-quiet`,
 `--lr-color-brand` (hover border), `--lr-radius`, `--lr-icon-button-size` (video's `open-button`
-sizing), `--lr-focus-ring-*`, `--lr-transition-fast`.
+sizing), `--lr-focus-ring-*`, `--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -5163,7 +5163,7 @@ as noted under `size` above.
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
 `-text-quiet`, `--lr-icon-button-size-scope`, `--lr-theme-icon-button-size`, `--lr-focus-ring-*`,
-`--lr-opacity-disabled`, `--lr-radius`, `--lr-transition-fast`.
+`--lr-opacity-disabled`, `--lr-radius`, `--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -5383,7 +5383,7 @@ backgrounded circle around the button; only rendered once loaded and error-free)
 `--lr-media-card-max-height`), `--lr-animated-image-control-box-bg` (default
 `color-mix(in srgb, var(--lr-color-surface) 78%, transparent)` — the resting scrim behind the
 button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-play-button-active-bg`
-(defaults: the opaque surface, and that surface mixed toward `--lr-color-mix-partner` by
+(defaults: the opaque surface, and the hover background mixed toward `--lr-color-mix-partner` by
 `--lr-color-mix-active`) for the hovered and pressed button.
 
 **Optional peer deps:** none.
@@ -6802,8 +6802,8 @@ are not playlist items.
 its hover and press mix from the current background rather than the plain-row surface. Other rows
 take `--lr-video-playlist-item-hover-bg`, `--lr-video-playlist-item-hover-border-color` (default
 `var(--lr-color-border-strong)`) and `--lr-video-playlist-item-active-bg` under the pointer; the
-background defaults are the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`
-and `--lr-color-mix-active`.
+hover default is the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`, and the
+pressed default mixes the hover background (else the surface) by `--lr-color-mix-active`.
 
 Only the active child is visible and loaded. Before another child is activated, the outgoing native
 player is synchronously paused, stripped of its private source/track clones, and reloaded into an

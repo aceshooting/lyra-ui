@@ -248,7 +248,8 @@ exactly as they do on `lr-input` (see `llms/shared.md` → "The required-field m
 is nothing to mark and no stray glyph is rendered. Correspondingly, while the picker is barred from
 constraint validation — its own `disabled` or `readonly`, or an ancestor `<fieldset disabled>` — it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing.
+`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing. A disabled
+picker matches `:state(disabled)`.
 
 **Shared field tokens.** `--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables
 it) floors the font size of the editable text surface under a coarse or hover-less pointer so

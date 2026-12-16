@@ -181,17 +181,17 @@ Approximate sizes from the repository benchmark's `heuristic-v1` counter (not a 
 use it only to compare variants of the same content). The full dashboard overlay exceeds the default
 65,536-character prompt budget and is measured with a raised `maxCharacters`:
 
-| Catalog | Previous prompt | Compact prompt | Signature | Signature + examples | Previous schema | Schema with `$defs` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| full reviewed | 13,493 | 11,407 | 3,688 | 5,655 | 120,908 | 30,973 |
-| `chat` | 5,421 | 4,627 | 1,833 | 2,907 | 47,321 | 14,157 |
-| `forms` | 6,921 | 6,004 | 2,252 | 3,312 | 70,351 | 18,383 |
-| `data` | 6,499 | 5,428 | 2,022 | 2,882 | 43,181 | 13,059 |
-| `retrieval` | 4,603 | 3,937 | 1,625 | 2,516 | 39,624 | 12,175 |
-| `agent-ops` | 6,903 | 5,766 | 2,146 | 3,075 | 47,286 | 14,125 |
-| answer blocks | 15,554 | 13,265 | 4,230 | 6,547 | 132,407 | 34,842 |
-| `liveDashboardCatalog` | 20,455 | 16,601 | 4,950 | 7,876 | 161,895 | 40,187 |
-| full dashboard overlay | 62,627 | 52,236 | 14,191 | 24,091 | 455,743 | 112,438 |
+| Catalog | Compact prompt | Signature | Signature + examples | Schema with `$defs` | Schema with `inline: true` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| full reviewed | 12,566 | 4,134 | 6,085 | 32,312 | 204,145 |
+| `chat` | 4,728 | 1,951 | 3,019 | 15,086 | 73,420 |
+| `forms` | 6,148 | 2,381 | 3,435 | 18,606 | 112,930 |
+| `data` | 7,012 | 2,629 | 3,481 | 14,982 | 75,384 |
+| `retrieval` | 3,990 | 1,728 | 2,605 | 12,760 | 58,690 |
+| `agent-ops` | 7,350 | 2,753 | 3,674 | 16,063 | 82,120 |
+| answer blocks | 14,526 | 4,710 | 7,071 | 36,248 | 222,158 |
+| `liveDashboardCatalog` | 21,482 | 6,528 | 10,145 | 48,134 | 326,033 |
+| full dashboard overlay | 61,084 | 17,034 | 28,110 | 129,732 | 880,736 |
 
 `estimatePromptTokens()` from `@aceshooting/lyra-gen/provider-tools.js` applies the same counter.
 

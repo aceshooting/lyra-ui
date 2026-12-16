@@ -90,7 +90,7 @@ referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-brand`/`-brand-quiet`, `--lr-color-success`/`-success-quiet`,
 `--lr-color-danger`/`-danger-quiet`, `--lr-color-warning`/`-warning-quiet`, `--lr-color-text`,
 `--lr-space-xs/-s/-m`, `--lr-radius-pill`, `--lr-shadow-m`, `--lr-focus-ring-*`,
-`--lr-transition-fast`.
+`--lr-transition-interactive`.
 
 > Retheming a group of chips from outside `<lr-tool-call-chip>` (e.g. per-tool or per-status
 > colors)? Set the component hooks above on their ancestor wrapper. Use `--lr-theme-*` instead only

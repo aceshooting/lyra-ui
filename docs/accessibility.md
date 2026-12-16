@@ -29,7 +29,7 @@ that row means — this table summarizes, the script decides.
 | No axe-core `wcag2a`/`wcag2aa` violation on a curated set of representative story renderings in the built docs site | `storybook:check` | CI `docs-and-storybook` |
 | Every `--lr-color-<variant>-on-<emphasis>` token clears 4.5:1 against the `-fill-` token it pairs with (WCAG 2.2 SC 1.4.3), and the border tokens that identify a control clear 3:1 against the page surface (SC 1.4.11) — in **both** the light and dark palettes | [`check-contrast.mjs`](../packages/lyra-ui/scripts/check-contrast.mjs) | `pnpm lint` |
 | Categorical chart series stay distinguishable after protanopia/deuteranopia/tritanopia simulation (OKLab distance ≥ 0.10) | [`check-contrast.mjs`](../packages/lyra-ui/scripts/check-contrast.mjs) | `pnpm lint` |
-| Every icon-sized interactive control resolves to at least 40px × 40px — above WCAG 2.2 SC 2.5.8's 24px minimum | `check:hit-area` | `pnpm lint` |
+| Every icon-sized interactive control resolves to at least 36px × 36px, and 44px on touch devices — above WCAG 2.2 SC 2.5.8's 24px minimum | `check:hit-area` | `pnpm lint` |
 | Every part that reacts to `:hover` also reacts to `:active`, or carries a written `no-pressed-state:` justification | `check:interaction-states` | `pnpm lint` |
 | No `::part()` selector that parses but can never match (dead focus/hover styling) | `check:part-reachability` | `pnpm lint` |
 | Every built-in user-facing string — including `aria-*`, `title`, `placeholder`, `alt` — is translatable and has a default entry | `check:default-strings`, `check:translations`, `check:source-policy` | `pnpm lint` |

@@ -139,7 +139,8 @@ slot), `error`, and `hint` / `form-control-help-text` on the supporting-text wra
 **Themeable custom properties:** `--lr-checkbox-box-size` and `--lr-checkbox-label-indent` (both
 below), plus shared tokens — `--lr-space-s`, `--lr-icon-button-size`,
 `--lr-color-border/-surface/-on-brand/-brand/-text/-danger`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
+`--lr-transition-interactive`, `--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`,
+`--lr-opacity-disabled`.
 State paint is independently themeable through `--lr-checkbox-hover-border-color`,
 `--lr-checkbox-active-border-color`, `--lr-checkbox-active-ring-color`, `--lr-checkbox-invalid-border-color`,
 `--lr-checkbox-checked-bg`, and `--lr-checkbox-checked-border-color`; every default preserves the

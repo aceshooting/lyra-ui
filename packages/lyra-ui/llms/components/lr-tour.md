@@ -40,7 +40,7 @@ When the tour ends, focus returns to the element that held it when the tour star
   `[0, steps.length - 1]` as a finite integer, including for a direct property/attribute write that
   bypasses `goToStep()`; fractions floor and non-finite values fall back to `0`
 - `placement: Placement = 'bottom'` (reflected) — tour-level Floating UI default, overridable per
-  step; resolved through `rtlAwarePlacement()`
+  step; resolved through `rtlAwarePlacement()`. An unsupported or blank value reads as `'bottom'`
 - `distance: number = 12` — px offset between target and popover. Tour-level only (no per-step
   override); may be negative for overlap
 - `spotlightPadding: number | string = 4` (attribute `spotlight-padding`) — extra space between the

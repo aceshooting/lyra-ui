@@ -25,7 +25,7 @@ For the rename button, set `--lr-icon-button-radius` for the corners. The fill, 
 
 Set `disabled` to disable selection and renaming. Disabling a row discards an open rename draft.
 
-Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`.
+Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`, which by default mixes from the hover background.
 
 A selectable row representing one chat session in a history sidebar list. Usable standalone or as the
 `renderItem()` payload of `<lr-virtual-list>`; has no dependency on that (or any) other component.
@@ -47,7 +47,8 @@ after composition.
   number; invalid and TimeClip-out-of-range input is treated as unset (no `<time>` rendered).
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default absolute-time
   rendering (clock time for same-day timestamps, otherwise a calendar date). Not a fuzzy "2 hours ago"
-  relative string — bucketed relative grouping is a list-level concern, not this row's job.
+  relative string — bucketed relative grouping is a list-level concern, not this row's job. A
+  server-rendered timestamp switches to the reader's day and time zone right after hydration.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
 - `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
@@ -165,7 +166,7 @@ reliably single-line (no excerpt, no wrapping title) alongside a taller trailing
 it would misalign every existing multi-line row.
 
 Plus shared tokens — `--lr-space-xs/-s/-m`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
+`--lr-transition-interactive`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-icon-button-size`.
 
 **Optional peer deps:** none.

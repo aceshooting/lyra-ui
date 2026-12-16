@@ -313,7 +313,7 @@ Hover and active states mix the resting fill toward a partner colour rather than
 | --- | --- | --- |
 | `--lr-color-mix-hover` | `12%` | How far a hover moves from the resting fill |
 | `--lr-color-mix-active` | `22%` | How far an active/pressed state moves |
-| `--lr-color-mix-partner` | `var(--lr-color-text)` | What both states mix *toward* |
+| `--lr-color-mix-partner` | `#737373` | What both states mix *toward*; looks can set their own |
 
 ```css
 /* What a component's own stylesheet does with them: mix the fill it actually
@@ -325,8 +325,9 @@ Hover and active states mix the resting fill toward a partner colour rather than
 );
 ```
 
-Because the partner follows the text colour, the direction is automatic: on a light surface the text
-is dark so a hover darkens, and on a dark surface the same declaration lightens. `brightness()`
+The default partner is a mid grey, so the direction is automatic: on a light surface a hover darkens,
+and on a dark surface the same declaration lightens. The `lyra` look sets a near-text colour per mode,
+and the `material` look uses `currentColor`. `brightness()`
 never had that property — it multiplies every channel, does nothing at all to a pure white or pure
 black fill, and, because `filter` applies to descendants, drags the control's text and icons along
 with its background.
@@ -340,7 +341,7 @@ reads it any more.
 
 ## Tokens with a contract attached
 
-- **`--lr-theme-icon-button-size`** (default `2.5rem`) backs `--lr-icon-button-size`, the tappable
+- **`--lr-theme-icon-button-size`** (default `2.25rem`, with a `2.75rem` floor on touch devices) backs `--lr-icon-button-size`, the tappable
   box of **every** icon-only control in the library — `<lr-icon-button>` itself, and the
   expand/clear/toggle affordances inside `<lr-date-input>`, `<lr-combobox>`, `<lr-input>` and
   `<lr-select>`. It is a *floor*, not a fixed size, and the default leaves headroom. Keep the

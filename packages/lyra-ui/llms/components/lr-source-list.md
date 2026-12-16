@@ -80,8 +80,7 @@ at that size. All four are inline `var()`
 fallbacks at their point of use, so any can be set on the element or an ancestor. Otherwise shared
 tokens — `--lr-color-border`, `--lr-color-surface`,
 `--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius-container`,
-`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-transition-fast`,
-`--lr-focus-ring-*`.
+`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-focus-ring-*`.
 
 **Optional peer deps:** none.
 

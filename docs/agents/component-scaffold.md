@@ -15,8 +15,9 @@ doubled prefix or enroll an upstream-branded tag. `--family` must name one of th
 
 ## What the command creates
 
-The scaffold writes a sibling class, registration, styles, test, and Storybook story under
-`packages/lyra-ui/src/components/<family>/<name>/`. The starter test renders populated slotted
+The scaffold writes a sibling class, styles, test, and Storybook story under
+`packages/lyra-ui/src/components/<family>/<name>/`, and the registration entry
+`packages/lyra-ui/src/components/lr-<name>.ts`. The starter test renders populated slotted
 content, asserts the public `base` part and real slot assignment, and runs axe against that
 populated state. The story is populated as well; an empty tag is not sufficient coverage.
 

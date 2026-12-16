@@ -302,8 +302,10 @@ required field still matches `:state(required)`. Style the barred case through
 
 The states are published the same way whether a control uses the `FormAssociated` mixin or drives
 `ElementInternals` directly, so a rule written against `lr-input` behaves identically on
-`lr-checkbox`. `lr-button` is the form-associated exception noted above: it has no value and
-therefore no validity to publish. `lr-icon-button` is not form-associated at all. Where an engine
+`lr-checkbox`. `lr-button` publishes the same six states, with two differences: `valid` and `invalid`
+are also absent while it is loading or a link, and the `user-*` pair starts after a click, a failed
+form submission, or `reportValidity()` on the button or its form. `lr-icon-button` is not
+form-associated at all. Where an engine
 cannot register a custom state, the styling hook is simply absent — validity, submission blocking
 and `checkValidity()`/`reportValidity()` are unaffected, so never make a `:state()` rule the only
 signal that a field is wrong.

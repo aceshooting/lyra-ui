@@ -18,7 +18,7 @@ npm install @aceshooting/lyra-ui
 is required to render a button, a form, a table or a dialog.
 
 Everything heavier than that is an **optional peer dependency** — Chart.js for `<lr-chart>`,
-MapLibre for `<lr-map>`, PDF.js for `<lr-pdf-viewer>`, and so on. Component-facing peers are normally
+`@aceshooting/lyra-map` for `<lr-map>`, PDF.js for `<lr-pdf-viewer>`, and so on. Component-facing peers are normally
 loaded on demand and fail closed with a localized error if unavailable; `<lr-phone-input>` instead
 accepts a consumer-built phone-number adapter, while the React/Vue/Svelte peers are types-only. You
 only install the peers for surfaces you actually use. See the
@@ -166,7 +166,8 @@ can avoid a flash of undefined content. `{ events: true }` enables bubbling/comp
 `lr-autoload-preload`, `lr-autoload-loaded`, and `lr-autoload-error` events. Failed imports clear
 their marker and can be retried by a later scan.
 
-Optional-peer tags are excluded unless every required package is explicitly allowed:
+A tag that cannot work without an optional peer is skipped unless you allow every package it needs. A
+peer that only adds a feature never holds a tag back:
 
 ```ts
 await start(document, {
@@ -304,8 +305,8 @@ logical sizing and overflow, text/prose, typography (the `lr-typography` scope w
 follow `<lr-page view="mobile|desktop">`, which is derived from that Page's allocated inline size;
 they do not consult the viewport.
 
-Both files declare the same order as `theme.css`: `lr-base`, `lr-theme`, `lr-theme-preset`,
-`lr-utilities`, then `lr-overrides`. Native styles live in `lr-base` and utility classes in `lr-utilities`, so ordinary
+Both files declare the same order as `theme.css`: `lr-reservations`, `lr-base`, `lr-theme`,
+`lr-theme-preset`, `lr-utilities`, then `lr-overrides`. Native styles live in `lr-base` and utility classes in `lr-utilities`, so ordinary
 unlayered application CSS remains authoritative regardless of import order. All design values come
 from Lyra tokens; the complete class inventory and bundle-specific override hooks are in
 
@@ -349,7 +350,7 @@ Install only what you use:
 
 ```bash
 npm install chart.js          # <lr-chart> and its typed subclasses
-npm install maplibre-gl       # <lr-map>
+npm install @aceshooting/lyra-map  # <lr-map> (or maplibre-gl with engine="maplibre")
 npm install dompurify         # <lr-include>, and the viewers that render remote HTML
 ```
 

@@ -145,7 +145,7 @@ autofill or back/forward restore.
 `--lr-color-surface`, `--lr-shadow-s` (handles), `--lr-opacity-disabled` (`:host(:disabled)`
 dimming, including ancestor-fieldset disablement), plus (for `presets`) `--lr-color-text`,
 `--lr-color-on-brand` (the active preset
-button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-fast`,
+button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-interactive`,
 `--lr-focus-ring-*`.
 
 Three component-local properties recolor the **selected** preset button independently of the

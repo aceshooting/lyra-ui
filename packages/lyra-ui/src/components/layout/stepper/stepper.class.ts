@@ -355,7 +355,7 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * @cssprop [--lr-stepper-step-color=var(--lr-color-text-quiet)] - Resting step text color.
  * @cssprop [--lr-stepper-hover-color=var(--lr-color-text)] - Text color of a hovered,
  *   non-disabled step.
- * @cssprop [--lr-stepper-active-bg=color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed, non-disabled step.
+ * @cssprop [--lr-stepper-active-bg=color-mix(in oklab, var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of a pressed, non-disabled step.
  * @cssprop [--lr-stepper-active-color=var(--lr-color-text)] - Text color of a pressed,
  *   non-disabled step.
  * @cssprop [--lr-stepper-current-color=var(--lr-color-text)] - Text color of the `current` step.

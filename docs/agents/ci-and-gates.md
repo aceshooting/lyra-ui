@@ -125,7 +125,8 @@ keeps `regen` from falling behind. It derives the required generators from the g
 same-file `--check`/write argument pair, a gate's backtick-quoted `pnpm run <name>` remedy text, or
 a gate importing/naming a generator file) and requires each to be reachable from `regen` or to
 carry a one-line reasoned entry in its `EXEMPTIONS` map; an exemption without a reason fails the
-gate. Read `EXEMPTIONS` for the current list and reasons.
+gate. It also requires every generator `regen` reaches to be reached by `scripts/regen.sh` and
+`scripts/upgrade.sh`. Read `EXEMPTIONS` for the current list and reasons.
 
 ### Hosted preparation (`prepare-artifacts.yml`)
 
@@ -208,8 +209,10 @@ reviewed re-measurement.
 ## CI: `.github/workflows/ci.yml` is authoritative
 
 `ci.yml` is the authoritative gate list and reproduction sequence: read it, and reproduce a CI
-failure locally with the same commands in the same order. Six primary check families are split along
-real data dependencies, so a red check names the phase to reproduce:
+failure locally with the same commands in the same order. A `changes` job first classifies the pushed
+paths (`scripts/ci-change-scope.mjs`; an unknown path or unreadable diff runs everything), and an
+aggregate accepts a skipped lane only when that job ruled it out. Six primary check families are split
+along real data dependencies, so a red check names the phase to reproduce:
 
 1. **`lint`** aggregates three `lint / lane N/3` runners, each running
    `pnpm --filter @aceshooting/lyra-ui run lint:ci-shard --shard N/3`: a deterministic weighted
@@ -224,8 +227,10 @@ real data dependencies, so a red check names the phase to reproduce:
    three-lane partition on one host; without it, every inventory command becomes its own job,
    longest measured first, on every core but two (`scripts/local-parallelism.mjs`, capped at 2 GiB
    of available memory per worker), printing failing output whole and reporting every failure in
-   one pass. No lane needs Playwright or a build.
-2. **`static-checks`** needs neither a library build nor a docs build: workflow syntax and security,
+   one pass. No lane needs Playwright or lyra-ui's `dist/`; each CI lane first builds only the map and
+   3D companions.
+2. **`static-checks`** builds neither the library nor the docs; it downloads the shared library and map
+   `dist/` for the companion packages' tests and lint. It runs workflow syntax and security,
    spelling, Markdown link, shell script, workspace-dependency, lockfile and SBOM-generator checks ([below](#repository-hygiene-checks)),
    the generated release-qualification manifest, release-integrity, public-API, pinned-upstream,
    other-package, dead-code and secret checks, then regenerate-and-diff of registrations, the manifest, editor data,
@@ -574,7 +579,8 @@ Five lanes (`chromium`, `firefox`, `webkit`, `visual`, `workspace`) run as paral
 processes after one shared `pnpm build` when the host can fit them. A low page budget or
 `--serial` runs the lanes one at a time. Lane steps keep their
 order (the `chromium` lane is `check:component-quality:built` -> `test:ssr` -> `test:hydration` ->
-`test:hydration-fixtures` -> `test:coverage` -> `check:coverage-floors`). Each lane logs to its own file (path printed at start)
+`test:hydration-fixtures` -> `test:coverage` -> `check:coverage-floors` -> `test:scale` ->
+`check:scale-budgets`). Each lane logs to its own file (path printed at start)
 and the end of a failing lane's log is printed after the summary. Interrupting the sweep stops every lane
 with its browsers and servers and keeps the logs.
 
@@ -1026,6 +1032,24 @@ Defer to `ci.yml` and `package.json#scripts` for when each runs.
   blocking parts of `contract-policy`.
 - A generator orders its output with `compareCodeUnits()` (`scripts/lib/compare-code-units.mjs`), never
   `localeCompare()`, whose order depends on the machine's locale.
+- `style-policy` and `check:interaction-states` read the stylesheets of lyra-ui, lyra-gen and
+  lyra-docs. `style-policy` rejects raw colours and dimensions, a documented custom property declared
+  by the component itself, an inline-size query container without `contain-intrinsic-inline-size`, a
+  forced-colors `:hover`/`:active` outline that does not exclude `:focus-visible`, a
+  `--lr-transition-*` token in a `*-duration` property, and a second timing function beside such a
+  token. Only the condition of an `@media`/`@container` rule is exempt from the literal checks. The
+  interaction-state rules are in [a11y-responsive-motion.md](a11y-responsive-motion.md) and
+  [coding-conventions.md](coding-conventions.md).
+- `check:dead-code` runs knip twice, over the production graph and then the whole workspace. A file
+  that is started by name, copied or spawned is an `entry` in `knip.config.js`; an exception there
+  carries its reason in a comment.
+- `skill:check` also enforces `scripts/task-context-budgets.json`, a UTF-8 byte ceiling for each
+  documentation route an agent reads (`scripts/check-task-context-budgets.mjs` defines the routes).
+  When reviewed reference text outgrows a ceiling, set it to the exact new measurement and state the
+  reason in that route's `$comment`.
+- lyra-translations exports name exactly the catalogs that `locales.json` lists. After adding a locale
+  or family, run `pnpm --filter @aceshooting/lyra-translations sync-exports`; the package's `lint`
+  fails on a stale list.
 - `check:duplication` accepts another patch release of `jscpd`; a minor or major one needs a reviewed
   baseline.
 - `check:script-paths` fails a `package.json` script that names a literal source path which no longer

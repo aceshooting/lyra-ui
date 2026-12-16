@@ -167,7 +167,7 @@ a localized accessible name on its interactive element and supply its tooltip.
 collapsed-layout toggle's `--lr-navigation-menu-toggle-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-toggle-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-toggle-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`) and
+the toggle's hover background toward `--lr-color-mix-partner`) and
 `--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed),
 `--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
 `mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
@@ -292,7 +292,7 @@ never below `--lr-icon-button-size`), `--lr-navigation-menu-item-font-size` (def
 `var(--lr-font-weight-medium)`), `--lr-navigation-menu-item-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-item-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-item-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
+the item's hover background toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
 (default `var(--lr-color-brand-quiet)`; unless the hover or active background is set, hovering or
 pressing an open trigger mixes from this fill, and under forced colors an open trigger keeps a
 system-colour outline), `--lr-navigation-menu-item-active-color` (default

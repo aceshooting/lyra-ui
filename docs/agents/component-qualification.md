@@ -32,9 +32,9 @@ query, or local fixture helper. Merely mentioning a tag somewhere in the directo
 another test, checking a sibling instance, or checking only an empty default does not qualify.
 Tests in `check-qualification.test.mjs` pin those evasion cases.
 
-The current exceptions are `lr-skeleton` and `lr-spinner`: neither exposes a distinct data-bearing
-or open state. Their default rendered state is their complete state model. The records explicitly
-say that an automated source audit, not a human accessibility review, accepted that narrow scope.
+The only current exception is `lr-spinner`: it exposes no distinct data-bearing or open state, so its
+default rendered state is its complete state model. The record explicitly says that an automated
+source audit, not a human accessibility review, accepted that narrow scope.
 Delete an exception as soon as a meaningful state exists or qualifying evidence lands; the gate
 reports stale, removed-tag, duplicate, and unused exceptions.
 

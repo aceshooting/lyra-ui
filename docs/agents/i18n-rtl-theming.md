@@ -15,7 +15,8 @@ treat a gap in any of them as a bug, not a missing feature.
   inherently caller-supplied data (file names, arbitrary API/user text, `Intl`-formatted
   numbers/dates) isn't an i18n concern — don't route data through `localize()`, only the
   library's own copy.
-- Message keys live in `localization.ts`'s `LyraMessageKey` union + `DEFAULT_STRINGS`. **Reuse an
+- Message keys live in the `LyraMessageKey` union (`src/internal/localization-types.ts`) and
+  `DEFAULT_STRINGS` (`src/internal/localization.ts`). **Reuse an
   existing key before adding a new one** (grep `DEFAULT_STRINGS` first), but don't force a reuse
   where the wording genuinely differs — a component-name-prefixed key (e.g. `dockPanelResize`,
   `chartTrendIncreasing`) beats bending an unrelated generic key like `noData` to a different
@@ -211,7 +212,7 @@ Rules when you touch tokens:
   and style-axes tooling read and write, and `verifyRuntimeTokenParity()` /
   `verifyRecordPartition()` keep them equal to canonical data, but no component adopts them. The
   runtime is the generated module: `LyraElement.styles` is `host-tokens.styles.ts` (host-local
-  names plus the preference arms) and the 12 specialist consumers adopt
+  names plus the preference arms) and the specialist consumers (charts, graphs and similar) adopt
   `specialist-host-tokens.styles.ts`.
 - **Never declare a layer name in a component sheet.** `check:host-token-declarations` (CSS-parser
   based) fails it, apart from the host-local set, the generated preference arms and the listed glass

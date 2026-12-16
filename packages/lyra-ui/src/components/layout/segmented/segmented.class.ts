@@ -245,7 +245,7 @@ function snapshotSegmentedItems(
  * @cssprop [--lr-segmented-hover-shadow=none] - Box shadow of a hovered segment that is neither
  *   checked nor disabled. Undeclared by default, matching the segment's own resting absence of a
  *   shadow.
- * @cssprop [--lr-segmented-active-bg=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-segmented-active-bg=color-mix(in oklab, var(--lr-segmented-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background of a pressed segment that is neither checked nor disabled.
  * @cssprop [--lr-segmented-active-color=var(--lr-segmented-hover-color, var(--lr-color-text))] -
  *   Text color of a pressed segment that is neither checked nor disabled. Its default follows

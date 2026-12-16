@@ -56,7 +56,8 @@ while open; changes made while closed remain quiet, and the notice appears on th
   open to update the results. An accepted close clears it. Typing and the clear button emit a
   bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent, and
   the search field always shows the current value, including when an `lr-query-change` listener
-  reverts it. A non-string write is treated as an empty query.
+  reverts it. A non-string write is treated as an empty query. The field turns spelling checks,
+  autocorrection, capitalization and autocomplete off.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
   `commands` when ranked results arrive. An empty array shows the empty state.

@@ -75,8 +75,8 @@ are not playlist items.
 its hover and press mix from the current background rather than the plain-row surface. Other rows
 take `--lr-video-playlist-item-hover-bg`, `--lr-video-playlist-item-hover-border-color` (default
 `var(--lr-color-border-strong)`) and `--lr-video-playlist-item-active-bg` under the pointer; the
-background defaults are the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`
-and `--lr-color-mix-active`.
+hover default is the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`, and the
+pressed default mixes the hover background (else the surface) by `--lr-color-mix-active`.
 
 Only the active child is visible and loaded. Before another child is activated, the outgoing native
 player is synchronously paused, stripped of its private source/track clones, and reloaded into an

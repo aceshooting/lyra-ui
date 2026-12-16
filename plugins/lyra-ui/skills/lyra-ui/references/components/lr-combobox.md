@@ -844,7 +844,8 @@ row shows its plain `label`.
   </lr-select>
   ```
 - `searchText: string = ''` (attribute `search-text` — extra text the filter matches beyond the
-  visible label)
+  visible label). Removing the `value`, `title`, `group`, `search-text`, `sub` or `dot-color`
+  attribute restores `''`
 - `sub: string = ''` (optional secondary line rendered under the label, e.g. a status/date summary)
 - `dotColor: string = ''` (attribute `dot-color` — optional CSS color for a small leading status
   dot; invalid values, declaration-breaking input, and `url()` render the dot transparently)

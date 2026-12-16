@@ -194,7 +194,7 @@ export interface LyraAttachmentChipEventMap {
  *   the preview image or file glyph.
  * @cssprop [--lr-attachment-chip-action-hover-bg=color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)] -
  * Hovered retry, preview, and remove button background.
- * @cssprop [--lr-attachment-chip-action-active-bg=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ * @cssprop [--lr-attachment-chip-action-active-bg=color-mix(in oklab, var(--lr-attachment-chip-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  * Pressed retry, preview, and remove button background.
  * @cssprop [--lr-attachment-chip-compact-thumbnail-size=var(--lr-size-1-75rem)] - Thumbnail size
  * at the compact density (`size="s"` and below), rethemeable independently of

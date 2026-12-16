@@ -48,7 +48,11 @@ it does not validate an archive. Explicit admission rejections throw `DocxZipAdm
 code `invalid-document`, `resource-limit`, or `aborted`; a malformed UTF-8 entry name is an
 `invalid-document` rejection. An archive whose end-record comment hides another end-record
 signature is rejected as `invalid-document`, because ZIP readers that open the last such signature
-would otherwise read an archive these checks never inspected.
+would otherwise read an archive these checks never inspected. The DOCX, PPTX, XLSX and EPUB viewers
+also refuse a ZIP that a sequential and a directory-based reader could read differently: the first
+entry must start at byte zero, entries and the central directory must follow each other without gaps,
+and local headers and data descriptors must agree with the central directory. `lr-archive-viewer`
+still lists an archive with a gap before its directory, such as a signed Android or Java archive.
 `DOCX_ZIP_LIMITS` publishes the shared input, entry, expansion, XML, node, and depth ceilings.
 
 Every rendered heading's slug (the same GitHub-slugger-style algorithm `<lr-markdown>` uses) is

@@ -20,6 +20,7 @@ Read it end to end only if you genuinely need everything. Otherwise:
 | know what to `npm install` | `llms/peers.md` |
 | port `wa-*`/`sl-*` markup | `llms/migration.md` (per-tag classification, safe rewrites, and warnings) |
 | upgrade Lyra v29 to v30 | `llms/shared/v29-to-v30-migration.md` (identity collections: assign a new array to update) |
+| upgrade Lyra v36 to v37 | `llms/shared/v36-to-v37-migration.md` (closed theme and translation paths, lazy dialogs, empty copy strings, stricter Markdown) |
 
 Prefer stable tag-shaped registration imports such as
 `@aceshooting/lyra-ui/components/lr-input.js`; each registers its tag as a side effect without
@@ -112,8 +113,9 @@ for theme migration.
 `since` records when a tag first appeared, not later changes. Before upgrading, read the
 package's [CHANGELOG.md](./CHANGELOG.md) (current major, including minor and patch).
 Family-wide breaking-change summaries open each authored `llms/<family>.md`, and each generated
-`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers only
-`wa-*`/`sl-*` renames, not Lyra release history.
+`llms/components/<tag>.md` header links its family summary. `llms/migration.md` covers `wa-*`/`sl-*`
+renames and the Lyra majors that have a migration profile. The
+[v36-to-v37 guide](./llms/shared/v36-to-v37-migration.md) covers the current major.
 
 The [archived v23-to-v24 migration guide](https://github.com/aceshooting/lyra-ui/blob/main/docs/archive/llms/shared/v23-to-v24-migration.md) gives the removed routes, ordered consumer
 cleanup and retained-profile instructions. Use stable tag-shaped registration entries, a component's
@@ -460,7 +462,7 @@ each package's own dependencies, so map only the entries you import:
 <script type="importmap">
   {
     "imports": {
-      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@30/",
+      "@aceshooting/lyra-ui/": "https://esm.sh/@aceshooting/lyra-ui@37/",
       "lit": "https://esm.sh/lit@3",
       "lit/": "https://esm.sh/lit@3/"
     }
@@ -1222,8 +1224,10 @@ required field still matches `:state(required)`. Style the barred case through
 
 The states are published the same way whether a control uses the `FormAssociated` mixin or drives
 `ElementInternals` directly, so a rule written against `lr-input` behaves identically on
-`lr-checkbox`. `lr-button` is the form-associated exception noted above: it has no value and
-therefore no validity to publish. `lr-icon-button` is not form-associated at all. Where an engine
+`lr-checkbox`. `lr-button` publishes the same six states, with two differences: `valid` and `invalid`
+are also absent while it is loading or a link, and the `user-*` pair starts after a click, a failed
+form submission, or `reportValidity()` on the button or its form. `lr-icon-button` is not
+form-associated at all. Where an engine
 cannot register a custom state, the styling hook is simply absent — validity, submission blocking
 and `checkValidity()`/`reportValidity()` are unaffected, so never make a `:state()` rule the only
 signal that a field is wrong.
@@ -3764,10 +3768,12 @@ reads, from `:lang()` rules to spellcheck to a screen reader's pronunciation —
 The side-effect-free `@aceshooting/lyra-ui/localization.js` entry exports
 `registerLyraLocale`, `registerLyraLocaleDelta`, `setLyraLocale`, `getLyraLocale`, `getLyraLocaleDirection`,
 `getRegisteredLyraLocales`, `getRegisteredLyraLocaleKeys`, `subscribeLyraLocaleRegistry`,
-`subscribeLyraLocale`, `bridgeLyraLocale`, `resolveLyraLocale`, `resolveLyraDirection`,
-`resolveLyraString`, `resolveLyraScopedString`, `LYRA_DEFAULT_STRINGS`, and the types
+`subscribeLyraLocale`, `bridgeLyraLocale`, `createLocaleLoader`, `resolveLyraLocale`,
+`resolveLyraDirection`, `resolveLyraString`, `resolveLyraScopedString`, `localizedGemstoneName`,
+`LYRA_DEFAULT_STRINGS` (a frozen catalog: change messages with `registerLyraLocale()` or `.strings`), and the types
 `LyraLocaleStrings`, `LyraLocaleMeta`, `LyraLocaleDirection`, `LyraMessageKey`, `LyraMessage`,
-`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions` and `LyraLocaleBridgeCleanup`.
+`LyraPluralMessage`, `LyraPluralCategory`, `LyraLocaleBridgeOptions`, `LyraLocaleBridgeCleanup`,
+`LyraLocaleLoader` and `LyraLocaleLoaderOptions`.
 The package root continues to re-export the runtime for compatibility and remains registration-free;
 use the dedicated entry when the application only needs locale setup and the narrower import graph.
 **`LYRA_DEFAULT_STRINGS` is the authoritative key list** (matching the `LyraMessageKey` union) —
@@ -10300,7 +10306,8 @@ row shows its plain `label`.
   </lr-select>
   ```
 - `searchText: string = ''` (attribute `search-text` — extra text the filter matches beyond the
-  visible label)
+  visible label). Removing the `value`, `title`, `group`, `search-text`, `sub` or `dot-color`
+  attribute restores `''`
 - `sub: string = ''` (optional secondary line rendered under the label, e.g. a status/date summary)
 - `dotColor: string = ''` (attribute `dot-color` — optional CSS color for a small leading status
   dot; invalid values, declaration-breaking input, and `url()` render the dot transparently)
@@ -11823,7 +11830,8 @@ listener reaches both editors at once, so the same gesture's `lr-change` keeps i
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
 hint and error (see External descriptions in the forms guide). While the field matches
-`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`.
+`:state(user-invalid)`, both editors take `--lr-form-control-invalid-border-color`. It also publishes
+`disabled`, `required`, `optional`, `valid`, `invalid` and `user-valid`, like every form control.
 
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 
@@ -14358,7 +14366,7 @@ autofill or back/forward restore.
 `--lr-color-surface`, `--lr-shadow-s` (handles), `--lr-opacity-disabled` (`:host(:disabled)`
 dimming, including ancestor-fieldset disablement), plus (for `presets`) `--lr-color-text`,
 `--lr-color-on-brand` (the active preset
-button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-fast`,
+button's text), `--lr-radius`, `--lr-space-xs/-s`, `--lr-transition-interactive`,
 `--lr-focus-ring-*`.
 
 Three component-local properties recolor the **selected** preset button independently of the
@@ -14960,7 +14968,8 @@ slot), `error`, and `hint` / `form-control-help-text` on the supporting-text wra
 **Themeable custom properties:** `--lr-checkbox-box-size` and `--lr-checkbox-label-indent` (both
 below), plus shared tokens — `--lr-space-s`, `--lr-icon-button-size`,
 `--lr-color-border/-surface/-on-brand/-brand/-text/-danger`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
+`--lr-transition-interactive`, `--lr-transition-fast`, `--lr-focus-ring-width/-color/-offset`,
+`--lr-opacity-disabled`.
 State paint is independently themeable through `--lr-checkbox-hover-border-color`,
 `--lr-checkbox-active-border-color`, `--lr-checkbox-active-ring-color`, `--lr-checkbox-invalid-border-color`,
 `--lr-checkbox-checked-bg`, and `--lr-checkbox-checked-border-color`; every default preserves the
@@ -17393,7 +17402,8 @@ become visible only after an explicit `groups` assignment. The search field matc
 `name` and every `shortcodes` entry, case-insensitively. Its accessible name is the localized
 `emojiPickerSearchLabel` string; its visible placeholder is the separate localized
 `emojiPickerSearchPlaceholder` string (English `'Search emoji…'`), overridable per instance with
-`searchPlaceholder?: string` (attribute `search-placeholder`). A blank placeholder, from the property
+`searchPlaceholder?: string` (attribute `search-placeholder`). The field turns autocorrection and
+spelling checks off. A blank placeholder, from the property
 or the string, falls back to the search label, so the field never renders empty; the placeholder
 never changes the accessible name. Consumer group labels render verbatim.
 Groups returned by the built-in loader carry private provenance, letting their fixed emojibase
@@ -17808,7 +17818,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   compact list without an input.
 - `autocomplete: string = 'off'`, `inputMode: string = ''` (attribute `inputmode`),
   `enterKeyHint: string = ''` (attribute `enterkeyhint`), `spellcheck: boolean = false`,
-  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter.
+  `autocapitalize: string = ''`, `autocorrect: boolean = true` — native guidance for the filter. The
+  filter carries no `autocorrect` hint until one is set, and writes also take the
+  `'off'`/`'false'` strings.
   The readonly `input: HTMLInputElement | null` exposes it in searchable mode. After directly
   editing `input.value`, dispatch a native `input` event to update the matches.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-popover>`:
@@ -19889,8 +19901,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 
-**Custom states:** `blank`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid`,
-`readonly`, `loading`, `unavailable`.
+**Custom states:** `blank`, `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`,
+`user-invalid`, `readonly`, `loading`, `unavailable`.
 
 **Tokens:** `--lr-rich-text-editor-fill`, `--lr-rich-text-editor-border-color`,
 `--lr-rich-text-editor-hover-border-color`, `--lr-rich-text-editor-focus-border-color`,
@@ -25490,7 +25502,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
 - `value: string = ''` — the selected ISO date
 - `viewDate: string` (attribute `view-date`, defaults to the 1st of the current month) — the visible
   month in month and agenda views, and the displayed Gregorian year in year view. An unparseable
-  value falls back to the current month.
+  value falls back to the current month. When it is unset, server-rendered markup hydrates on the
+  server's month, then switches to the browser's clock.
 - `year: number = new Date().getFullYear()` — reads the Gregorian year of `viewDate`, which
   starts in the current local year. Set `year` or the `year` attribute to an integer from 0 to
   9999 to change `viewDate` to January 1 of that year. Blank and invalid assignments are ignored.
@@ -25519,10 +25532,9 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
   activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
   contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
-- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an empty
-  string set as a property leaves it unnamed,
-  whether authored as the host attribute or set programmatically; unset, the section keeps the
-  localized purpose name
+- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an explicit
+  empty string leaves it unnamed, whether authored as the host attribute or set programmatically;
+  unset or whitespace-only, the section keeps the localized purpose name
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —
   `(date: Date, context: LyraCalendarDayContext) => unknown`, where `context` is
   `{ date (ISO), outside, today, selected, events }` (`events` holds every caller event on that
@@ -26379,7 +26391,8 @@ previous caller-owned object cannot change the builder's assigned snapshots.
 `setCustomValidity(message)` (new in 8.0.0) is the standard channel for a server-side rejection
 ("no graph is loaded for that tenant") that neither of the control's own constraints can express. A
 non-empty `message` raises `customError` and becomes `validationMessage`, so the builder fails
-`checkValidity()`, blocks submission and matches `:state(invalid)`; `''` clears it. Clearing
+`checkValidity()`, blocks submission and matches `:state(invalid)`; `''` clears it. The builder
+matches `:state(disabled)` while disabled, also by a fieldset. Clearing
 restores the control's own computed validity rather than forcing it valid — a query with no
 `startId` stays `valueMissing` — and the custom error survives both intrinsic recomputation (every
 field edit) and `form.reset()`, exactly like a native control, where only another
@@ -28712,7 +28725,9 @@ segment per day.
 - `view: 'day' | 'week' | 'work-week' = 'week'` (reflected) — `work-week` drops the locale's
   weekend days (from `Intl.Locale` week data; Saturday and Sunday when unavailable).
 - `viewDate: string = ''` (attribute `view-date`) — ISO day the view shows or contains; empty or
-  invalid means today in `timeZone`. Navigation writes it.
+  invalid means today in `timeZone`. Navigation writes it. When it is empty, server-rendered markup
+  hydrates on the server's day, then switches to the browser's clock; the current-time line appears
+  after hydration.
 - `firstDayOfWeek: 'auto' | 'sun' … 'sat' = 'auto'` (attribute `first-day-of-week`) — as in
   `lr-calendar`.
 - `timeZone: string = ''` (attribute `time-zone`) — IANA zone for positions, labels, today and the
@@ -28735,8 +28750,8 @@ segment per day.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
 - `accessibleLabel?: string` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler" (also for a whitespace-only value); an empty string set as a property
-  leaves the scheduler unnamed.
+  localized "Scheduler" (also for a whitespace-only value); an explicit empty string leaves the
+  scheduler unnamed.
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).
@@ -30621,7 +30636,7 @@ to opt out entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
 `var(--lr-focus-ring-offset)`). Unset, all four resolve to the rule's previous literal paint.
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,
-`--lr-color-border/-border-subtle/-text-quiet/-text/-brand`, `--lr-transition-fast`, `--lr-radius`,
+`--lr-color-border/-border-subtle/-text-quiet/-text/-brand`, `--lr-transition-interactive`, `--lr-radius`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 **Optional peer deps:** none.
@@ -30874,7 +30889,7 @@ assistive technology.
 `--lr-stepper-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-stepper-hover-color` (default
 `var(--lr-color-text)`) style a hovered non-disabled step. `--lr-stepper-active-bg` (default
-`color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner)
+`color-mix(in oklab, var(--lr-stepper-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner)
 var(--lr-color-mix-active))`) and `--lr-stepper-active-color` (default `var(--lr-color-text)`)
 style a pressed non-disabled step. `--lr-stepper-current-color` (default `var(--lr-color-text)`) —
 text color of the `current` step. `--lr-stepper-current-font-weight` (default
@@ -31623,7 +31638,7 @@ after `::part()` — which previously left hijacking the library-wide
 `--lr-color-surface`/`--lr-color-text` tokens as the only way to restyle a selected segment,
 repainting every other element that read them.
 
-`--lr-segmented-active-bg` (default `color-mix(in oklab, transparent,
+`--lr-segmented-active-bg` (default `color-mix(in oklab, var(--lr-segmented-hover-bg, transparent),
 var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
 `--lr-segmented-active-color` (default
 `var(--lr-segmented-hover-color, var(--lr-color-text))`) style a pressed segment that is neither
@@ -32966,8 +32981,8 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   and the disclosure, while each keeps its own activation, focus order and focus ring. An
   unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
   current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
-  fill of a current item mixes from its own current fill. A disabled row paints no hover fill of
-  its own, but its disclosure, which stays operable, keeps one.
+  fill of a current item mixes from its own current fill. A disabled row and its disclosure paint
+  no hover fill.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The
@@ -34453,7 +34468,8 @@ while open; changes made while closed remain quiet, and the notice appears on th
   open to update the results. An accepted close clears it. Typing and the clear button emit a
   bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent, and
   the search field always shows the current value, including when an `lr-query-change` listener
-  reverts it. A non-string write is treated as an empty query.
+  reverts it. A non-string write is treated as an empty query. The field turns spelling checks,
+  autocorrection, capitalization and autocomplete off.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
   `commands` when ranked results arrive. An empty array shows the empty state.
@@ -35994,12 +36010,12 @@ form. The following interaction and overlay paints are inherited inline fallback
 ancestor may retheme only the named state: `--lr-page-skip-to-content-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-page-skip-to-content-hover-color` (default
 `var(--lr-color-brand)`), `--lr-page-skip-to-content-active-bg` (default `color-mix(in oklab,
-var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+var(--lr-page-skip-to-content-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-skip-to-content-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-toggle-hover-bg` (default `var(--lr-color-brand-quiet)`),
 `--lr-page-navigation-toggle-hover-color` (default `var(--lr-color-brand)`),
-`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab, var(--lr-color-brand-quiet),
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
+`--lr-page-navigation-toggle-active-bg` (default `color-mix(in oklab,
+var(--lr-page-navigation-toggle-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`),
 `--lr-page-navigation-toggle-active-color` (default `var(--lr-color-brand)`),
 `--lr-page-navigation-backdrop-bg` (default `var(--lr-color-overlay)`),
 `--lr-page-navigation-drawer-bg` (default `var(--lr-overlay-surface, var(--lr-color-surface-container-highest))`), and
@@ -36836,7 +36852,7 @@ a localized accessible name on its interactive element and supply its tooltip.
 collapsed-layout toggle's `--lr-navigation-menu-toggle-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-toggle-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-toggle-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`) and
+the toggle's hover background toward `--lr-color-mix-partner`) and
 `--lr-navigation-menu-toggle-active-color` (default `var(--lr-color-text)`, while pressed),
 `--lr-navigation-menu-auto-collapse-margin` (default `var(--lr-space-m)`; with
 `mobile-breakpoint="auto"`, the extra inline size a collapsed menu needs beyond the one-row natural
@@ -36961,7 +36977,7 @@ never below `--lr-icon-button-size`), `--lr-navigation-menu-item-font-size` (def
 `var(--lr-font-weight-medium)`), `--lr-navigation-menu-item-hover-bg` (default
 `var(--lr-color-brand-quiet)`), `--lr-navigation-menu-item-hover-color` (default
 `var(--lr-color-brand)`), `--lr-navigation-menu-item-active-bg` (default a `color-mix()` of
-`--lr-color-brand-quiet` toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
+the item's hover background toward `--lr-color-mix-partner`), `--lr-navigation-menu-item-open-bg`
 (default `var(--lr-color-brand-quiet)`; unless the hover or active background is set, hovering or
 pressing an open trigger mixes from this fill, and under forced colors an open trigger keeps a
 system-colour outline), `--lr-navigation-menu-item-active-color` (default
@@ -37232,7 +37248,8 @@ controls remain keyboard-reachable even with long localized content.
 
 While it holds at least one `lr-toast-item`, the stack is a `role="region"` landmark named by the
 localized `toastRegion` message (English `Notifications`), so visible toasts and their action and
-close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name. It is
+close controls sit inside a landmark (axe `region`). A host `aria-label` overrides that name; a
+whitespace-only one is ignored. It is
 never a live region: messages are still announced through the shared light-DOM sink. An empty stack
 exposes no landmark.
 
@@ -37330,8 +37347,8 @@ accent color.
 
 The close button's four inherited state hooks are `--lr-toast-close-button-hover-bg` (default
 `transparent`), `--lr-toast-close-button-hover-color` (default `var(--lr-color-text)`),
-`--lr-toast-close-button-active-bg` (default `color-mix(in oklab, transparent,
-var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
+`--lr-toast-close-button-active-bg` (default `color-mix(in oklab,
+var(--lr-toast-close-button-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and
 `--lr-toast-close-button-active-color` (default `var(--lr-color-text)`). Each is an inline fallback
 at the relevant state, so setting one on the item or an ancestor rethemes only that close-button
 state rather than the item surface, other close states, or the region stack.
@@ -37565,8 +37582,7 @@ with `text`/`circle`/`rect` geometry and opt-in `pulse`/`sheen` effects.
   exported as `LyraSkeletonShape`.
 - `effect: 'pulse'|'sheen'|'none' = 'none'` (not reflected; the live value is exposed as
   `data-effect` on `[part="base"]`) — animation is opt-in.
-- `width?: string`
-- `height?: string`
+- `width?: string` and `height?: string` — CSS lengths; any other value is ignored
 - `label?: string` — text announced when `announce` is set. Only absence uses the localized
   loading default; every explicit caller value—including `label="Loading…"`—is preserved
   literally. Prefer a description of what's actually loading, e.g. `label="Loading chart"`.
@@ -38426,7 +38442,7 @@ plus shared tokens (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-fill-loud`/`-fill-quiet`, `--lr-color-surface`, `--lr-color-border`, `--lr-color-text`,
 `--lr-color-mix-active`,
 `--lr-icon-button-size`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Chip height — a floor and an exact cap:**
 
@@ -38529,7 +38545,7 @@ re-pointing shared tokens. Left unset, rendering is unchanged. Otherwise shared 
 (`--lr-space-xs`, `--lr-space-s`,
 `--lr-color-border`, `--lr-color-surface`, `--lr-color-text-quiet`, `--lr-color-text`,
 `--lr-color-brand`, `--lr-focus-ring-width`, `--lr-focus-ring-color`,
-`--lr-focus-ring-offset`, `--lr-transition-fast`).
+`--lr-focus-ring-offset`, `--lr-transition-interactive`).
 
 **Optional peer deps:** none.
 
@@ -39270,7 +39286,8 @@ later text renders normally.
   accessible name or description. Both linked modes preserve authored relationships on the trigger
   and its first focusable descendant.
 - `accessibleLabel: string = ''` (attribute **`aria-label`**) — a host `aria-label` wins by
-  attribute presence, including an explicitly empty value. When the attribute is absent, an
+  attribute presence, including an explicitly empty value; a whitespace-only one counts as absent.
+  When the attribute is absent, an
   actionable popup with no property label uses the localized `popover` string.
 - `returnFocusTo: HTMLElement | (() => HTMLElement | null | undefined) | null = null` (property only) — persistent target for the closes
   that return focus: Escape while focus is inside actionable content, a forced close that strands
@@ -40341,8 +40358,8 @@ relays, or delegated native methods.
 **Themeable custom properties:** the close button's two state hooks are
 `--lr-alert-close-hover-bg` (its `:hover` surface; default `color-mix(in oklab, transparent,
 var(--lr-color-mix-partner) var(--lr-color-mix-hover))`) and `--lr-alert-close-active-bg` (its
-`:active` surface, scoped independently from the hover property; default `color-mix(in oklab,
-transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`). Each is an inline fallback
+`:active` surface; default `color-mix(in oklab, var(--lr-alert-close-hover-bg, transparent),
+var(--lr-color-mix-partner) var(--lr-color-mix-active))`, so a custom hover surface carries into the press). Each is an inline fallback
 at the relevant state, so setting one on the alert or an ancestor rethemes only that close-button
 state.
 
@@ -40658,7 +40675,7 @@ states stop matching even though a required-and-unrated control is still `invali
 restore (`formStateRestoreCallback`) reinstates the previously submitted numeric value; a
 non-string restored state falls back to `0` rather than producing NaN geometry.
 
-**Custom states:** `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
+**Custom states:** `disabled`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid` —
 `lr-rating:state(user-invalid)` is the one to paint red. Plain `invalid` matches a pristine
 `required` rating that has never been set.
 
@@ -42255,7 +42272,7 @@ entry sets `disabled`. `--lr-mention-popover-option-active-color` (default `var(
 row padding/gap), `--lr-radius`
 (row corners — the popup's own corner is the overlay family's, below),
 `--lr-transition-fast` (open/close
-transition),
+transition), `--lr-transition-interactive` (row paint),
 `--lr-color-text-quiet`/`--lr-color-text` (description text, full-contrast on the active
 row), and `--lr-popover-viewport-clamp` (default `92vw`) — the shared narrow-viewport ceiling the
 popup's max-inline-size is `min()`ed against, alongside its own `24rem` cap and the positioner's
@@ -43072,6 +43089,8 @@ wrapped in semantic `<time datetime="…">`. Date input accepts primitive string
 genuine `Date`; arbitrary objects are rejected without calling their `valueOf()`, `toString()`, or
 other conversion hooks.
 
+Server-rendered text switches to the browser's clock and time zone right after hydration.
+
 **Slots:** default — fallback content for an invalid/unparseable `date`.
 
 ## `lr-format-bytes`
@@ -43156,7 +43175,8 @@ are as described under `lr-format-number` above.
 Valid output is semantic `<time datetime="…">`. **Slots:** none — an unparseable `date` renders the
 empty string, with no fallback-content hook (unlike the four `lr-format-*` components above).
 Date input accepts primitive strings/numbers or a genuine `Date`; arbitrary objects are rejected
-without calling their conversion hooks.
+without calling their conversion hooks. Server-rendered text switches to the browser's clock right
+after hydration.
 
 ## `lr-known-date`
 
@@ -43194,7 +43214,7 @@ paint on hover and press.
   focus anchor; defaults to the first visible day/month/year field in locale order, never the
   hidden `valueInput` mirror. Settable to override which element the popup anchors to
 - `min: string = ''`, `max: string = ''` — inclusive `YYYY-MM-DD` bounds, surfaced as
-  `rangeUnderflow`/`rangeOverflow`
+  `rangeUnderflow`/`rangeOverflow`; the validation messages show them as localized dates
 - `readonly: boolean = false` (reflected) — also suspends all validity flags
 - `appearance: 'filled' | 'outlined' | 'filled-outlined' = 'outlined'` (reflected) — field fill and
   border treatment; `pill: boolean = false` (reflected) rounds every field fully
@@ -43507,7 +43527,7 @@ When the tour ends, focus returns to the element that held it when the tour star
   `[0, steps.length - 1]` as a finite integer, including for a direct property/attribute write that
   bypasses `goToStep()`; fractions floor and non-finite values fall back to `0`
 - `placement: Placement = 'bottom'` (reflected) — tour-level Floating UI default, overridable per
-  step; resolved through `rtlAwarePlacement()`
+  step; resolved through `rtlAwarePlacement()`. An unsupported or blank value reads as `'bottom'`
 - `distance: number = 12` — px offset between target and popover. Tour-level only (no per-step
   override); may be negative for overlap
 - `spotlightPadding: number | string = 4` (attribute `spotlight-padding`) — extra space between the
@@ -47142,7 +47162,7 @@ geometry and foreground overrides remain available through the existing public p
   `--lr-map-popup-close-button-hover-color` (default `var(--lr-color-brand)`) — hover background
   and foreground of `popup-close-button`.
 - `--lr-map-popup-close-button-active-bg` (default `color-mix(in oklab,
-var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
+var(--lr-map-popup-close-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
   `--lr-map-popup-close-button-active-color` (default `var(--lr-color-brand)`) — pressed
   background and foreground of `popup-close-button`.
 - Shared tokens — `--lr-space-xs/-s`, `--lr-color-surface`, `--lr-color-border` (the navigation
@@ -48454,7 +48474,7 @@ What this changes for you:
 
 Further CSS parts: `remove-button__button`: Web Awesome-named alias on the same remove button.
 
-**CSS custom states:** `blank` and `dragging`, plus the shared validity states `required`,
+**CSS custom states:** `blank`, `dragging` and `disabled`, plus the shared validity states `required`,
 `optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`. As on every other form-associated
 control, `valid`/`invalid` and `user-valid`/`user-invalid` stop matching entirely while the control
 is barred from constraint validation (its own `disabled`, or an ancestor `<fieldset disabled>`),
@@ -49005,9 +49025,9 @@ specifically while the compact density and `thumbnail-only` together actually hi
 for an image-mime attachment — reduced from the compact padding above, since the lone thumbnail no
 longer needs inline padding sized for a text row that isn't rendering. It has no effect for a
 non-image chip, where `[part='meta']` stays visible and the ordinary compact padding still applies.
-Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
+Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, var(--lr-attachment-chip-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
 `--lr-radius`, `--lr-color-text`, `--lr-color-danger`, `--lr-icon-button-size`,
-`--lr-transition-fast`, `--lr-transition-base`, `--lr-focus-ring-width`,
+`--lr-transition-interactive`, `--lr-transition-base`, `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`.
 
 **Optional peer deps:** none.
@@ -49262,7 +49282,7 @@ pressed state, so values on a chat or attachment-list ancestor inherit into ever
 being shadowed by host defaults. Plus shared tokens
 `--lr-space-xs`/`-s`, `--lr-color-border`, `--lr-color-surface`, `--lr-color-text`/`-text-quiet`,
 `--lr-color-brand` (hover border), `--lr-radius`, `--lr-icon-button-size` (video's `open-button`
-sizing), `--lr-focus-ring-*`, `--lr-transition-fast`.
+sizing), `--lr-focus-ring-*`, `--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -49433,7 +49453,7 @@ as noted under `size` above.
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
 `-text-quiet`, `--lr-icon-button-size-scope`, `--lr-theme-icon-button-size`, `--lr-focus-ring-*`,
-`--lr-opacity-disabled`, `--lr-radius`, `--lr-transition-fast`.
+`--lr-opacity-disabled`, `--lr-radius`, `--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -49653,7 +49673,7 @@ backgrounded circle around the button; only rendered once loaded and error-free)
 `--lr-media-card-max-height`), `--lr-animated-image-control-box-bg` (default
 `color-mix(in srgb, var(--lr-color-surface) 78%, transparent)` — the resting scrim behind the
 button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-play-button-active-bg`
-(defaults: the opaque surface, and that surface mixed toward `--lr-color-mix-partner` by
+(defaults: the opaque surface, and the hover background mixed toward `--lr-color-mix-partner` by
 `--lr-color-mix-active`) for the hovered and pressed button.
 
 **Optional peer deps:** none.
@@ -51072,8 +51092,8 @@ are not playlist items.
 its hover and press mix from the current background rather than the plain-row surface. Other rows
 take `--lr-video-playlist-item-hover-bg`, `--lr-video-playlist-item-hover-border-color` (default
 `var(--lr-color-border-strong)`) and `--lr-video-playlist-item-active-bg` under the pointer; the
-background defaults are the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`
-and `--lr-color-mix-active`.
+hover default is the surface mixed toward `--lr-color-mix-partner` by `--lr-color-mix-hover`, and the
+pressed default mixes the hover background (else the surface) by `--lr-color-mix-active`.
 
 Only the active child is visible and loaded. Before another child is activated, the outgoing native
 player is synchronously paused, stripped of its private source/track clones, and reloaded into an
@@ -56352,7 +56372,7 @@ Plus shared tokens
 `--lr-color-border` (action buttons and the progress ring), `--lr-color-border-subtle` (the frame
 and header rule), `--lr-radius`, `--lr-color-surface`, `--lr-space-s/-m/-l/-xs`,
 `--lr-color-text`, `--lr-color-text-quiet`, `--lr-color-danger`, `--lr-color-brand`,
-`--lr-color-on-brand`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-fast`.
+`--lr-color-on-brand`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-interactive`.
 Region highlight action buttons accept `--lr-document-preview-action-bg` (default `var(--lr-color-surface)`), `--lr-document-preview-action-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-document-preview-action-active-bg`.
 
 **Optional peer deps:** none directly — the `unsupported` slot is commonly used to compose
@@ -56732,7 +56752,11 @@ it does not validate an archive. Explicit admission rejections throw `DocxZipAdm
 code `invalid-document`, `resource-limit`, or `aborted`; a malformed UTF-8 entry name is an
 `invalid-document` rejection. An archive whose end-record comment hides another end-record
 signature is rejected as `invalid-document`, because ZIP readers that open the last such signature
-would otherwise read an archive these checks never inspected.
+would otherwise read an archive these checks never inspected. The DOCX, PPTX, XLSX and EPUB viewers
+also refuse a ZIP that a sequential and a directory-based reader could read differently: the first
+entry must start at byte zero, entries and the central directory must follow each other without gaps,
+and local headers and data descriptors must agree with the central directory. `lr-archive-viewer`
+still lists an archive with a gap before its directory, such as a signed Android or Java archive.
 `DOCX_ZIP_LIMITS` publishes the shared input, entry, expansion, XML, node, and depth ceilings.
 
 Every rendered heading's slug (the same GitHub-slugger-style algorithm `<lr-markdown>` uses) is
@@ -61318,7 +61342,7 @@ declared on `:host`, so the host cannot shadow an inherited value.
 Plus shared tokens `--lr-space-xs/-m`, `--lr-color-border-subtle`, `--lr-color-surface`,
 `--lr-color-brand-quiet`, `--lr-color-brand`, `--lr-color-text-quiet`, `--lr-color-danger`,
 `--lr-color-danger-quiet`, `--lr-radius`, `--lr-icon-button-size`, `--lr-focus-ring-*`,
-`--lr-transition-fast`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
+`--lr-transition-interactive`, and `--lr-transition-ambient` (default `1.8s ease-in-out`) — the
 streaming-indicator pulse animation's cycle, the same shared compound token
 `<lr-typing-indicator>` uses.
 
@@ -61522,7 +61546,8 @@ The inner textarea mirrors `required` through native `required`/`aria-required`.
 `aria-invalid` remains false until the textarea has been blurred, then follows the host's
 `ElementInternals` validity as `value` or `required` changes. Calling `reportValidity()` or attempting submission also
 reveals the invalid state. A direct `checkValidity()` keeps the field pristine, and `form.reset()`
-clears the touched presentation.
+clears the touched presentation. A disabled composer, also one in a disabled fieldset, matches
+`:state(disabled)` and, like a read-only one, reports no `aria-invalid="true"` for a custom error it keeps.
 
 **Properties (own):**
 
@@ -61886,7 +61911,7 @@ For the rename button, set `--lr-icon-button-radius` for the corners. The fill, 
 
 Set `disabled` to disable selection and renaming. Disabling a row discards an open rename draft.
 
-Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`.
+Customize the appearance with `--lr-conversation-item-hover-bg` and, for the press of an inactive row, `--lr-conversation-item-pressed-bg`, which by default mixes from the hover background.
 
 A selectable row representing one chat session in a history sidebar list. Usable standalone or as the
 `renderItem()` payload of `<lr-virtual-list>`; has no dependency on that (or any) other component.
@@ -61908,7 +61933,8 @@ after composition.
   number; invalid and TimeClip-out-of-range input is treated as unset (no `<time>` rendered).
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default absolute-time
   rendering (clock time for same-day timestamps, otherwise a calendar date). Not a fuzzy "2 hours ago"
-  relative string — bucketed relative grouping is a list-level concern, not this row's job.
+  relative string — bucketed relative grouping is a list-level concern, not this row's job. A
+  server-rendered timestamp switches to the reader's day and time zone right after hydration.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
 - `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
@@ -62026,7 +62052,7 @@ reliably single-line (no excerpt, no wrapping title) alongside a taller trailing
 it would misalign every existing multi-line row.
 
 Plus shared tokens — `--lr-space-xs/-s/-m`, `--lr-radius`,
-`--lr-transition-fast`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
+`--lr-transition-interactive`, `--lr-color-text/-text-quiet/-brand/-brand-quiet/-surface`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-icon-button-size`.
 
 **Optional peer deps:** none.
@@ -62318,7 +62344,8 @@ exactly as they do on `lr-input` (see `llms/shared.md` → "The required-field m
 is nothing to mark and no stray glyph is rendered. Correspondingly, while the picker is barred from
 constraint validation — its own `disabled` or `readonly`, or an ancestor `<fieldset disabled>` — it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing.
+`:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing. A disabled
+picker matches `:state(disabled)`.
 
 **Shared field tokens.** `--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables
 it) floors the font size of the editable text surface under a coarse or hover-less pointer so
@@ -62768,6 +62795,7 @@ generated framework members are removed rather than retained as aliases.
   date string, which `type: Number` conversion turns into `NaN`), while `status` is `running`, this
   component captures `Date.now()` itself the moment `status` becomes `running` and counts from there
   instead — an invalid value is treated identically to "unset", never rendered as literal `"NaNs"`.
+  Server-rendered markup shows zero for a running clock until it hydrates.
 - `tokenCount?: number` (attribute `token-count`) — finite values are rounded to a non-negative
   integer; unset/non-finite values omit the `tokens` segment entirely.
 - `tokensPerSecond?: number` (attribute `tokens-per-second`) — finite values are clamped to zero or
@@ -62791,7 +62819,7 @@ tokens/throughput text color), `--lr-color-text` (the elapsed segment's higher-c
 and the stop-button's icon color), `--lr-space-s` (stop-button margin), `--lr-icon-button-size`
 (stop-button minimum sizing; the full shared hit floor applies), `--lr-color-border`/`-surface`/`-brand`
 (stop-button border/background/hover), `--lr-focus-ring-width`/`-color`/`-offset`,
-`--lr-transition-fast`.
+`--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 
@@ -63075,7 +63103,7 @@ and `--lr-code-block-language-color` (default `var(--lr-color-brand)`) — the h
 background and text color, independent of the active-line outline above — plus shared tokens
 `--lr-color-border-subtle`, `--lr-radius`,
 `--lr-color-surface`, `--lr-space-xs/-s/-m`, `--lr-font`, `--lr-color-text-quiet`,
-`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-fast`,
+`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-interactive`,
 `--lr-focus-ring-width/-color/-offset`. `body`, the scroll container, also honors the opt-in
 theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
 hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set
@@ -64683,7 +64711,7 @@ pane driving `activeConversationId`, `lr-chat-viewport` + `lr-chat-composer` in 
 
 ## `lr-checkpoint`
 
-Customize the checkpoint gap and restore button with `--lr-checkpoint-gap`, `--lr-checkpoint-button-bg`, `--lr-checkpoint-button-color`, `--lr-checkpoint-button-border-color`, `--lr-checkpoint-button-radius` and `--lr-checkpoint-button-padding-inline`; its hover and press with `--lr-checkpoint-button-hover-border-color`, `--lr-checkpoint-button-hover-color` and `--lr-checkpoint-button-active-bg`. The confirm and cancel buttons take `--lr-checkpoint-confirm-bg`, `--lr-checkpoint-confirm-color`, `--lr-checkpoint-confirm-border-color`, `--lr-checkpoint-confirm-hover-bg`, `--lr-checkpoint-confirm-active-bg`, `--lr-checkpoint-cancel-bg`, `--lr-checkpoint-cancel-color`, `--lr-checkpoint-cancel-hover-bg` and `--lr-checkpoint-cancel-active-bg`. All three actions are at least `--lr-icon-button-size` in both axes.
+Customize the checkpoint gap and restore button with `--lr-checkpoint-gap`, `--lr-checkpoint-button-bg`, `--lr-checkpoint-button-color`, `--lr-checkpoint-button-border-color`, `--lr-checkpoint-button-radius` and `--lr-checkpoint-button-padding-inline`; its hover and press with `--lr-checkpoint-button-hover-border-color`, `--lr-checkpoint-button-hover-color` and `--lr-checkpoint-button-active-bg` (by default mixed from `--lr-checkpoint-button-bg`). The confirm and cancel buttons take `--lr-checkpoint-confirm-bg`, `--lr-checkpoint-confirm-color`, `--lr-checkpoint-confirm-border-color`, `--lr-checkpoint-confirm-hover-bg`, `--lr-checkpoint-confirm-active-bg`, `--lr-checkpoint-cancel-bg`, `--lr-checkpoint-cancel-color`, `--lr-checkpoint-cancel-hover-bg` and `--lr-checkpoint-cancel-active-bg`. All three actions are at least `--lr-icon-button-size` in both axes.
 
 An inline conversation restore point: a labeled marker between messages whose Restore affordance
 confirms inline, then hands the host a `lr-restore` event. This component persists and restores
@@ -65170,7 +65198,7 @@ outer pair. One bubbling/composed `lr-invalid` alias fires when native validity 
 `--lr-form-control-required-offset`; and while the picker is barred from
 constraint validation (own `disabled` or `readonly`, or an ancestor `<fieldset disabled>`) it
 reports no violation and publishes neither `:state(invalid)` nor
-`:state(user-invalid)`.
+`:state(user-invalid)`. A disabled picker matches `:state(disabled)`.
 
 **Shared field tokens.** As on `lr-model-select`: `--lr-form-control-touch-font-size-min` (default
 `16px`; `0px` disables it) floors the editable text surface's font size under a coarse or
@@ -66621,7 +66649,7 @@ referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-brand`/`-brand-quiet`, `--lr-color-success`/`-success-quiet`,
 `--lr-color-danger`/`-danger-quiet`, `--lr-color-warning`/`-warning-quiet`, `--lr-color-text`,
 `--lr-space-xs/-s/-m`, `--lr-radius-pill`, `--lr-shadow-m`, `--lr-focus-ring-*`,
-`--lr-transition-fast`.
+`--lr-transition-interactive`.
 
 > Retheming a group of chips from outside `<lr-tool-call-chip>` (e.g. per-tool or per-status
 > colors)? Set the component hooks above on their ancestor wrapper. Use `--lr-theme-*` instead only
@@ -67377,7 +67405,7 @@ four-longhand outline shape: `--lr-thinking-panel-body-hover-outline-width` (def
 paint. Plus shared
 `--lr-color-border`/`-border-subtle`/`-surface`/`-text`/`-text-quiet`/`-brand`/`-brand-quiet`,
 `--lr-space-xs`/`-s`/`-m`, `--lr-radius`, `--lr-focus-ring-width`/`-color`/`-offset`,
-`--lr-transition-fast`/`-base`.
+`--lr-transition-interactive`, `--lr-transition-base`.
 
 **Optional peer deps:** none.
 
@@ -67916,7 +67944,7 @@ value-serialization failure.
 - `setCustomValidity(message: string): void` — the standard channel for a rejection the schema
   cannot express ("the tool rejected these arguments"). A non-empty `message` raises `customError`
   and becomes `validationMessage`, so the form fails `checkValidity()`, blocks submission, and
-  matches `:state(invalid)`; `''` clears it. Two independent layers: this control already raises
+  matches `:state(invalid)`; `''` clears it. A disabled form matches `:state(disabled)`. Two independent layers: this control already raises
   `customError` intrinsically for a malformed schema or an unsupported field type, and
   `setCustomValidity('')` clears only the consumer's layer — a still-malformed schema stays invalid
   with its own message restored, and clearing never forces a form with an unmet `required` property
@@ -72916,7 +72944,7 @@ disambiguated identity that never collides with any other edge.
 
 The first replacement of `items` confirms or expires a keyboard reorder. Disconnecting expires it. Set `--lr-node-palette-item-hover-bg` to customize the hovered control background.
 
-Its native search field honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
+Its native search field turns spelling checks and autocorrection off and honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
 
 The searchable, categorized node library for workflow editors: drag an item onto a canvas, or place
 it by keyboard. Never creates nodes or touches a canvas's data itself — the drop/place handshake ends
@@ -74307,8 +74335,7 @@ at that size. All four are inline `var()`
 fallbacks at their point of use, so any can be set on the element or an ancestor. Otherwise shared
 tokens — `--lr-color-border`, `--lr-color-surface`,
 `--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius-container`,
-`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-transition-fast`,
-`--lr-focus-ring-*`.
+`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-focus-ring-*`.
 
 **Optional peer deps:** none.
 

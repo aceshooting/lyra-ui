@@ -70,7 +70,8 @@ previous caller-owned object cannot change the builder's assigned snapshots.
 `setCustomValidity(message)` (new in 8.0.0) is the standard channel for a server-side rejection
 ("no graph is loaded for that tenant") that neither of the control's own constraints can express. A
 non-empty `message` raises `customError` and becomes `validationMessage`, so the builder fails
-`checkValidity()`, blocks submission and matches `:state(invalid)`; `''` clears it. Clearing
+`checkValidity()`, blocks submission and matches `:state(invalid)`; `''` clears it. The builder
+matches `:state(disabled)` while disabled, also by a fieldset. Clearing
 restores the control's own computed validity rather than forcing it valid — a query with no
 `startId` stays `valueMissing` — and the custom error survives both intrinsic recomputation (every
 field edit) and `form.reset()`, exactly like a native control, where only another

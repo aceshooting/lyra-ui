@@ -30,7 +30,7 @@ model is `lr-map`: the tag stays in Lyra UI and its engine loads on demand from 
   | `@aceshooting/lyra-3d/graph` | `lr-graph`, `lr-knowledge-graph-explorer` (3D force graph) |
   | `@aceshooting/lyra-3d/points` | `lr-embedding-explorer`, the 3D scatter chart, point-cloud files |
   | `@aceshooting/lyra-3d/panorama` | `lr-image-viewer` (360° photos), `lr-video` (360° video) |
-  | `@aceshooting/lyra-3d/model` | `lr-model-viewer` (glTF/GLB, STL, OBJ) |
+  | `@aceshooting/lyra-3d/model` | `lr-model-viewer` (glTF/GLB, STL, OBJ, PLY, XYZ, PCD) |
 
   Three.js and all 3D code live there and are never reachable from any Lyra UI entry point.
 - Components stay Lyra UI tags. An application opts in per element; the component then loads the
@@ -51,7 +51,7 @@ Not in scope:
   this plan proposed it; it is withdrawn. Those engines already load on demand, so a move would not
   reduce any application's download, while every graph, flow and mind-map user would face a
   migration.
-- 3D bar and pie charts (perspective distorts the values they encode), volume rendering, AR/VR.
+- 3D bar and pie charts (perspective distorts the values they encode), volume rendering, and AR/VR beyond the optional immersive 3D points presentation.
 - Maps: `lr-map` already renders with WebGL through `@aceshooting/lyra-map`; see
   [map-adoption.md](map-adoption.md).
 
@@ -124,7 +124,7 @@ lyra-3d 1.0.0.
 Phases 0 to 6 (specification, foundation, graph, points, panorama, model viewer and release
 qualification) are complete; their checklists are [archived](../archive/roadmap/lyra-3d.md#delivery-phases-100).
 
-### Later (lyra-3d 1.x)
+### Later (lyra-3d 2.x)
 
 - [ ] 100k graph nodes with progressive layout and a real-GPU performance gate.
 - [ ] Expand optional WebXR presentation beyond unlabeled 3D points, only on demand and separately

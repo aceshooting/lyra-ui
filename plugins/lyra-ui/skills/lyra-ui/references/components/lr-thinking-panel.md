@@ -105,7 +105,7 @@ four-longhand outline shape: `--lr-thinking-panel-body-hover-outline-width` (def
 paint. Plus shared
 `--lr-color-border`/`-border-subtle`/`-surface`/`-text`/`-text-quiet`/`-brand`/`-brand-quiet`,
 `--lr-space-xs`/`-s`/`-m`, `--lr-radius`, `--lr-focus-ring-width`/`-color`/`-offset`,
-`--lr-transition-fast`/`-base`.
+`--lr-transition-interactive`, `--lr-transition-base`.
 
 **Optional peer deps:** none.
 

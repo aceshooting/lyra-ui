@@ -4,7 +4,9 @@
 > follows these — deviating needs a strong reason.
 
 - **Extend `LyraElement`** (`src/internal/lyra-element.ts`), not `LitElement` directly. It
-  supplies the token CSS layer (`static styles = [tokens]`) and `this.emit()`.
+  supplies the host-local token styles, adopts the document token layer
+  ([theming](i18n-rtl-theming.md#the-document-token-layer--one-route-into-dark-mode-resolved-at-theme-scopes))
+  and provides `this.emit()`.
 - **Never hard-code `"lr-"`.** Tag names go through `tag(name)`; register via
   `defineElement(name, ctor)` (`src/internal/prefix.ts`, idempotent — safe to import twice). The
   prefix is a single constant (`LYRA_PREFIX`) so a rename stays cheap. `check:source-policy`'s
@@ -90,16 +92,15 @@
   24-unit viewBox. `pnpm run check:icon-centring` checks both and honours an
   `icon-centring-exempt:` comment; `src/icon-centring.test.ts` measures the rendered result.
 - **`rel` is settable; the `target`-derived guard is not removable.** A property that can set a real
-  anchor's `target` must guarantee that setting `target` alone still produces
-  `noopener noreferrer` — a consumer who sets only `target="_blank"` and gets an anchor with no
-  `rel` has a live reverse-tabnabbing vector, not a style nit. The guarantee is implemented by
-  *merging* rather than by refusing author input: take the author's tokens, always drop `opener`
-  (the one token that re-opens the vector), and force-add `noopener` + `noreferrer` whenever
-  `target` is set. `resolveGuardedRel()` in `src/internal/link-rel.ts` is the one implementation:
-  the `resolvedRel` getters in `button`, `icon-button`, `breadcrumb-item`, `card` and `menu-item`
-  all delegate to it (it also strips `opener` in any letter case and de-duplicates tokens), so a new
-  author-`rel` anchor calls it instead of re-typing the merge.
-  `app-rail-item.class.ts` also has an author `rel` and calls it directly in its template. Never let `target` alone produce an anchor with no guard.
+  anchor's `target` must guarantee that setting `target` alone still produces `noopener noreferrer`
+  — a consumer who sets only `target="_blank"` and gets an anchor with no `rel` has a live
+  reverse-tabnabbing vector, not a style nit. The guarantee is implemented by *merging* rather than
+  by refusing author input: take the author's tokens, always drop `opener` (the one token that
+  re-opens the vector), and force-add `noopener` + `noreferrer` whenever `target` is set.
+  `resolveGuardedRel()` in `src/internal/link-rel.ts` is the one implementation (it also strips
+  `opener` in any letter case and de-duplicates tokens); every component that renders an
+  author-`rel` anchor calls it, from a `resolvedRel` getter or directly in its template. Never let
+  `target` alone produce an anchor with no guard.
 - **Resolve CSS colors before assigning `ctx.fillStyle`/`strokeStyle`.** Canvas 2D's setter is a
   spec'd silent no-op on an unparseable string: it keeps the previous value, usually black, with
   no error. Any canvas path deriving a color from a `--lr-*` property, a consumer callback, or a
@@ -116,15 +117,14 @@
 - **Resolve token units live; never hardcode `rem = 16px`.** A helper that reads a `--lr-*` size
   token via `getComputedStyle(...).getPropertyValue(...)` for layout or canvas math resolves the
   live pixel value for whatever unit the token carries —
-  `getComputedStyle(document.documentElement).fontSize` for `rem`,
-  `getComputedStyle(this).fontSize` for `em`. A hardcoded `* 16` gives systematically wrong
-  geometry under a non-16px root font size, a common accessibility setting. `table.class.ts`'s
-  `minimumResizeWidth()` is the reference; `mind-map.class.ts`'s `ringGapPx()` the
-  counter-example. Related but distinct: `rem` means something different in `@media` vs.
-  `@container` at the CSS level — `@media` resolves `rem` against the browser's *initial* font
-  size and ignores `html { font-size }` entirely, while `@container` follows the root's
-  *computed* size. Any feature offering a "viewport" vs. "container" breakpoint basis must pick
-  its `rem`-resolution path to match.
+  `getComputedStyle(document.documentElement).fontSize` for `rem`, `getComputedStyle(this).fontSize`
+  for `em`. A hardcoded `* 16` gives systematically wrong geometry under a non-16px root font size,
+  a common accessibility setting. Use the shared `resolveCssTokenLength()`, as `mind-map.class.ts`'s
+  `ringGapPx()` does. Related but distinct: `rem` means something different in `@media` vs.
+  `@container` at the CSS level — `@media` resolves `rem` against the browser's *initial* font size
+  and ignores `html { font-size }` entirely, while `@container` follows the root's *computed* size.
+  Any feature offering a "viewport" vs. "container" breakpoint basis must pick its `rem`-resolution
+  path to match.
 - **A `var()` fallback chain is not a live formula across a shadow boundary.** CSS inheritance
   passes a descendant's `:host`-level custom property the ancestor's already-*resolved* value,
   not a formula it re-evaluates per instance — so a per-element override meant to win only when
@@ -135,8 +135,9 @@
   different namespace (SVG-clone helpers, sanitizer round-trips) checks
   `node.localName.includes('-')` — or `customElements.get(...)` — before calling
   `createElementNS`: re-creating a custom element that way yields an inert node with the right
-  tag name that never upgrades, silently. `lr-icon`'s `cloneSvgNode()` is the counter-example to
-  avoid repeating.
+  tag name that never upgrades, silently. Clone slotted SVG with `cloneSafeSvg()`
+  (`src/internal/safe-svg.ts`), which drops custom elements and unsafe content and bounds depth and
+  node count.
 - **A shadow root is not an `Element`, so `parentElement` is `null` for every top-level template
   node.** `ShadowRoot` extends `DocumentFragment`; `parentElement` returns only an `Element` parent.
   So for any node rendered directly into a component's own shadow root — which is most of what a
@@ -242,6 +243,19 @@
   token for it, and that token owns that state (`--lr-radio-button-checked-hover-*`,
   `--lr-pagination-current-hover-bg`, `--lr-time-input-column-selected-hover-bg`). Unset, either
   token's default starts from the fill of the state being painted.
+- **A press steps from the authored hover fill.** When a `:hover` rule paints a public
+  `--lr-*-hover-bg` token, the `:active` rule's `activeFill()` base names the same token; otherwise a
+  theme that sets only the hover colour sees the press snap back to the default. Rule 5 of
+  `scripts/check-interaction-states.mjs` gates it, including the `outlinedActionStyles()` and
+  `iconActionStyles()` options; an exception records `/* press-base-ok: <reason> */`.
+- **Detect a listener's write with `VetoWriteGuard`** (`src/internal/veto-write-guard.ts`), never a
+  hand-rolled boolean or a before/after value comparison: a listener that vetoes and writes back the
+  same value looks like no write at all. `check:veto-write-guard` reports a local copy
+  (`veto-write-guard-allow: <reason>`).
+- **Read caller-supplied nodes through brand-checked getters.** A `<form>` can shadow `localName`,
+  `attributes` or `firstChild` with a named control, and another window's element fails `instanceof`.
+  A walker over slotted or sanitized DOM uses `src/internal/safe-dom-read.ts` and the predicates in
+  `src/internal/dom-guards.ts`.
 - **Watch for silently-inert CSS.** A declaration that never applies looks identical to one that
   works, and nothing in the toolchain flags it — not `tsc`, not the style policy, not a test that
   greps stylesheet text. Known shapes: `:host(:has(> lr-x))`

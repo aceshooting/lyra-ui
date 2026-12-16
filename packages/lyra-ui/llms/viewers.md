@@ -214,7 +214,7 @@ Plus shared tokens
 `--lr-color-border` (action buttons and the progress ring), `--lr-color-border-subtle` (the frame
 and header rule), `--lr-radius`, `--lr-color-surface`, `--lr-space-s/-m/-l/-xs`,
 `--lr-color-text`, `--lr-color-text-quiet`, `--lr-color-danger`, `--lr-color-brand`,
-`--lr-color-on-brand`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-fast`.
+`--lr-color-on-brand`, `--lr-focus-ring-width/-color/-offset`, `--lr-transition-interactive`.
 Region highlight action buttons accept `--lr-document-preview-action-bg` (default `var(--lr-color-surface)`), `--lr-document-preview-action-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-document-preview-action-active-bg`.
 
 **Optional peer deps:** none directly — the `unsupported` slot is commonly used to compose
@@ -594,7 +594,11 @@ it does not validate an archive. Explicit admission rejections throw `DocxZipAdm
 code `invalid-document`, `resource-limit`, or `aborted`; a malformed UTF-8 entry name is an
 `invalid-document` rejection. An archive whose end-record comment hides another end-record
 signature is rejected as `invalid-document`, because ZIP readers that open the last such signature
-would otherwise read an archive these checks never inspected.
+would otherwise read an archive these checks never inspected. The DOCX, PPTX, XLSX and EPUB viewers
+also refuse a ZIP that a sequential and a directory-based reader could read differently: the first
+entry must start at byte zero, entries and the central directory must follow each other without gaps,
+and local headers and data descriptors must agree with the central directory. `lr-archive-viewer`
+still lists an archive with a gap before its directory, such as a signed Android or Java archive.
 `DOCX_ZIP_LIMITS` publishes the shared input, entry, expansion, XML, node, and depth ceilings.
 
 Every rendered heading's slug (the same GitHub-slugger-style algorithm `<lr-markdown>` uses) is

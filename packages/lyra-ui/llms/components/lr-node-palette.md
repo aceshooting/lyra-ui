@@ -18,7 +18,7 @@
 
 The first replacement of `items` confirms or expires a keyboard reorder. Disconnecting expires it. Set `--lr-node-palette-item-hover-bg` to customize the hovered control background.
 
-Its native search field honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
+Its native search field turns spelling checks and autocorrection off and honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
 
 The searchable, categorized node library for workflow editors: drag an item onto a canvas, or place
 it by keyboard. Never creates nodes or touches a canvas's data itself — the drop/place handshake ends

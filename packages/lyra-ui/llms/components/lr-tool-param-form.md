@@ -147,7 +147,7 @@ value-serialization failure.
 - `setCustomValidity(message: string): void` — the standard channel for a rejection the schema
   cannot express ("the tool rejected these arguments"). A non-empty `message` raises `customError`
   and becomes `validationMessage`, so the form fails `checkValidity()`, blocks submission, and
-  matches `:state(invalid)`; `''` clears it. Two independent layers: this control already raises
+  matches `:state(invalid)`; `''` clears it. A disabled form matches `:state(disabled)`. Two independent layers: this control already raises
   `customError` intrinsically for a malformed schema or an unsupported field type, and
   `setCustomValidity('')` clears only the consumer's layer — a still-malformed schema stays invalid
   with its own message restored, and clearing never forces a form with an unmet `required` property

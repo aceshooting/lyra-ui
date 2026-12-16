@@ -101,7 +101,7 @@ email.setCustomValidity('');    // clears it
 
 ### Styling validity: the six `:state()` hooks
 
-Every form-associated control publishes the same six CSS custom states, so you can style validation
+Every form-associated control publishes the same six CSS custom states for validity, so you can style validation
 from outside without reaching into a shadow root:
 
 | State | Matches while |
@@ -128,8 +128,11 @@ makes the control pristine again and the `user-*` states stop matching.
 All six are published by every control that carries a value, whether it uses the shared mixin or
 drives `ElementInternals` itself. That uniformity is the point: a stylesheet written against
 `:state(user-invalid)` cannot work on one control and silently do nothing on another.
-(`<lr-button>` and `<lr-icon-button>` are form-associated only so `type="submit"` / `type="reset"`
-works; they carry no validated value and publish no validity states.)
+`<lr-button>` publishes them too; its `user-*` states start after a click, a failed form submission or
+`reportValidity()`. (`<lr-icon-button>` is not form-associated and publishes no validity states.)
+
+A control barred from validation, such as a disabled one, matches neither `valid` nor `invalid`. Form
+controls also match `:state(disabled)` while disabled, including by an ancestor `<fieldset disabled>`.
 
 ## Enter to submit
 

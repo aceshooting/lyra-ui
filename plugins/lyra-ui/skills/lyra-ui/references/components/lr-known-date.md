@@ -51,7 +51,7 @@ paint on hover and press.
   focus anchor; defaults to the first visible day/month/year field in locale order, never the
   hidden `valueInput` mirror. Settable to override which element the popup anchors to
 - `min: string = ''`, `max: string = ''` — inclusive `YYYY-MM-DD` bounds, surfaced as
-  `rangeUnderflow`/`rangeOverflow`
+  `rangeUnderflow`/`rangeOverflow`; the validation messages show them as localized dates
 - `readonly: boolean = false` (reflected) — also suspends all validity flags
 - `appearance: 'filled' | 'outlined' | 'filled-outlined' = 'outlined'` (reflected) — field fill and
   border treatment; `pill: boolean = false` (reflected) rounds every field fully

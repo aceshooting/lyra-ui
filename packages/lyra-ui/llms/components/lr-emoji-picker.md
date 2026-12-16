@@ -80,7 +80,8 @@ become visible only after an explicit `groups` assignment. The search field matc
 `name` and every `shortcodes` entry, case-insensitively. Its accessible name is the localized
 `emojiPickerSearchLabel` string; its visible placeholder is the separate localized
 `emojiPickerSearchPlaceholder` string (English `'Search emoji…'`), overridable per instance with
-`searchPlaceholder?: string` (attribute `search-placeholder`). A blank placeholder, from the property
+`searchPlaceholder?: string` (attribute `search-placeholder`). The field turns autocorrection and
+spelling checks off. A blank placeholder, from the property
 or the string, falls back to the search label, so the field never renders empty; the placeholder
 never changes the accessible name. Consumer group labels render verbatim.
 Groups returned by the built-in loader carry private provenance, letting their fixed emojibase

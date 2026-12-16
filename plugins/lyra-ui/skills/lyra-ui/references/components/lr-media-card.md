@@ -128,7 +128,7 @@ pressed state, so values on a chat or attachment-list ancestor inherit into ever
 being shadowed by host defaults. Plus shared tokens
 `--lr-space-xs`/`-s`, `--lr-color-border`, `--lr-color-surface`, `--lr-color-text`/`-text-quiet`,
 `--lr-color-brand` (hover border), `--lr-radius`, `--lr-icon-button-size` (video's `open-button`
-sizing), `--lr-focus-ring-*`, `--lr-transition-fast`.
+sizing), `--lr-focus-ring-*`, `--lr-transition-interactive`.
 
 **Optional peer deps:** none.
 

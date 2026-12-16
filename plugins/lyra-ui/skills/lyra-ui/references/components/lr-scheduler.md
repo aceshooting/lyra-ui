@@ -48,7 +48,9 @@ segment per day.
 - `view: 'day' | 'week' | 'work-week' = 'week'` (reflected) — `work-week` drops the locale's
   weekend days (from `Intl.Locale` week data; Saturday and Sunday when unavailable).
 - `viewDate: string = ''` (attribute `view-date`) — ISO day the view shows or contains; empty or
-  invalid means today in `timeZone`. Navigation writes it.
+  invalid means today in `timeZone`. Navigation writes it. When it is empty, server-rendered markup
+  hydrates on the server's day, then switches to the browser's clock; the current-time line appears
+  after hydration.
 - `firstDayOfWeek: 'auto' | 'sun' … 'sat' = 'auto'` (attribute `first-day-of-week`) — as in
   `lr-calendar`.
 - `timeZone: string = ''` (attribute `time-zone`) — IANA zone for positions, labels, today and the
@@ -71,8 +73,8 @@ segment per day.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
 - `accessibleLabel?: string` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler" (also for a whitespace-only value); an empty string set as a property
-  leaves the scheduler unnamed.
+  localized "Scheduler" (also for a whitespace-only value); an explicit empty string leaves the
+  scheduler unnamed.
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).

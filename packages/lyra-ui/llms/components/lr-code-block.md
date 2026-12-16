@@ -245,7 +245,7 @@ and `--lr-code-block-language-color` (default `var(--lr-color-brand)`) — the h
 background and text color, independent of the active-line outline above — plus shared tokens
 `--lr-color-border-subtle`, `--lr-radius`,
 `--lr-color-surface`, `--lr-space-xs/-s/-m`, `--lr-font`, `--lr-color-text-quiet`,
-`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-fast`,
+`--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-interactive`,
 `--lr-focus-ring-width/-color/-offset`. `body`, the scroll container, also honors the opt-in
 theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
 hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set

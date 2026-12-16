@@ -10,6 +10,24 @@ An unpressed middle-button release can paste Linux primary-selection text into a
 Do not mix the shared helper with `@web/test-runner-commands` mouse imports, which bypass its
 button tracking. Keyboard commands such as `sendKeys` continue using that package.
 
+Shared helpers live in `packages/lyra-ui/test/`; look there before writing one.
+`check:test-assertions` (`check-test-helper-definitions.mjs`) fails a local copy of the names it
+lists, a raw mouse import, and a test file that moves the mouse without calling `resetMouse()`. It also
+fails a new fixed wait of 100 ms or more without a `wait-reason:` comment. Those most often
+re-invented:
+
+- `roundedCenterOf()` (`geometry.ts`): an element's centre in whole pixels, as `sendMouse()` takes it.
+- `withClipboard()` / `stubClipboard()` (`clipboard.ts`): replace `navigator.clipboard` and restore it.
+- `enterForcedColors()` (`wtr-media.ts`): returns `false` where the engine cannot emulate forced
+  colors, so the test skips; after `true`, restore with `setForcedColors('none')`.
+- `restoreLyraLocaleAfterEach()` (`active-locale.ts`): call once at the top level of a file that uses
+  `setLyraLocale()`, so a failing test cannot leak its locale.
+- `withSelectedRange()` (`shadow-selection.ts`): a programmatic selection inside a shadow tree, on
+  every engine.
+- `expectDevWarning()`, `captureDevWarnings()` and `rearmDevWarnings()` (`expected-dev-warnings.ts`):
+  seed, capture or re-arm a once-per-page development warning. Deprecations have
+  their own pair, described below.
+
 - **Stack:** `@web/test-runner` (`wtr`) + `@web/test-runner-playwright` (Chromium launcher) +
   `@open-wc/testing` (`fixture`, `expect`, `oneEvent`, and axe accessibility assertions via
   `expect(el).to.be.accessible()`).
@@ -38,7 +56,7 @@ button tracking. Keyboard commands such as `sendKeys` continue using that packag
   open a keyboard-gated surface (the focused-element check rejects them); a test whose subject is
   not focus drives the ungated hover path (`mouseenter`/`pointerenter`) instead. A test that spies
   on `window.addEventListener` must pre-arm with `trackInputModality(document)` or connect a
-  fixture first, because the first connected Lyra element arms three permanent window listeners.
+  fixture first, because the first connected Lyra element arms permanent window listeners.
 - Every component gets at least one axe check in addition to behavior tests, **run against the
   exact instance of its own tag mounted by that test** — not a sibling or a separate fixture.
   `check:qualification` enforces same-test, same-instance evidence, or a narrowly scoped recorded
@@ -178,10 +196,10 @@ button tracking. Keyboard commands such as `sendKeys` continue using that packag
 - **WebKit silently drops a programmatic `window.getSelection().addRange(range)`** when the
   range's boundary nodes live inside a shadow tree — `rangeCount` stays `0`, no error. Chromium
   and Firefox both accept it, and `ShadowRoot.getSelection()` is Chromium-only, so there's no
-  WebKit-side workaround; only real drag-selection works there. Grep `getComposedRanges\|addRange`
-  under `src --include=*.test.ts` for files building a selection this way — guard each with `if
-  (selection.rangeCount === 0) this.skip()` (see `archive-viewer.test.ts`) before adding any of
-  them to `test:platform`'s file list, or the Firefox/WebKit CI job reddens immediately.
+  native WebKit equivalent; only real drag-selection works there. Run the assertion inside
+  `withSelectedRange()` (`test/shadow-selection.ts`), which stands in a selection reporting the range
+  when the engine refuses it, or guard with `if (selection.rangeCount === 0) this.skip()` (see
+  `archive-viewer.test.ts`); otherwise the WebKit CI jobs redden.
 - **`Blob.text()` silently strips a leading UTF-8 BOM, so it cannot verify one is present.** It
   decodes through the WHATWG Encoding Standard's UTF-8 decoder, whose default `ignoreBOM: false`
   removes a genuine `U+FEFF` at the start of the stream. A test asserting on `await blob.text()`
@@ -223,8 +241,8 @@ button tracking. Keyboard commands such as `sendKeys` continue using that packag
   restore in `afterEach`). A leaked stub bleeds into later, unrelated tests and produces
   state-dependent failures.
 - **Deprecated usage is seeded or captured, never left to warn.** A component that observes a
-  deprecated usage (property/attribute set, tag connect, alias veto; never slotted content — that
-  detection ships in every production bundle, so `lr-stat`/`lr-menu` slot deprecations stay silent) calls `warnDeprecatedUsage(host, kind, name, replacement)`
+  deprecated usage (property/attribute set, tag connect, alias veto; never slotted content, because
+  that detection would ship in every production bundle) calls `warnDeprecatedUsage(host, kind, name, replacement)`
   (`src/internal/dev-mode-attribute-warning.ts`; `kind`/`name` are the deprecation record's). The
   WTR page always installs Lit's dev-mode store, and under `WTR_STRICT_CONSOLE=1` — set by the
   full-engine, Test All Browsers and platform lanes, not by a plain local `wtr` run — the first

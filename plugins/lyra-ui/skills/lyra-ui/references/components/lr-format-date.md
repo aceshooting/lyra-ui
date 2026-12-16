@@ -43,4 +43,6 @@ wrapped in semantic `<time datetime="…">`. Date input accepts primitive string
 genuine `Date`; arbitrary objects are rejected without calling their `valueOf()`, `toString()`, or
 other conversion hooks.
 
+Server-rendered text switches to the browser's clock and time zone right after hydration.
+
 **Slots:** default — fallback content for an invalid/unparseable `date`.
