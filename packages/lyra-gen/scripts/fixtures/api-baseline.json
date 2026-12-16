@@ -665,12 +665,12 @@
       "default": "./dist/dashboard-binding.js",
       "profile": "supported",
       "exports": {
-        "bindDashboardSelection": "dashboard-binding.d.ts#bindDashboardSelection",
+        "bindDashboardSelection": "dashboard-selection.d.ts#bindDashboardSelection",
         "DashboardGridBinding": "dashboard-binding.d.ts#DashboardGridBinding",
         "DashboardGridBindingOptions": "dashboard-binding.d.ts#DashboardGridBindingOptions",
         "DashboardGridPanel": "dashboard-binding.d.ts#DashboardGridPanel",
         "DashboardLayoutState": "dashboard-binding.d.ts#DashboardLayoutState",
-        "DashboardSelectionBindingOptions": "dashboard-binding.d.ts#DashboardSelectionBindingOptions"
+        "DashboardSelectionBindingOptions": "dashboard-selection.d.ts#DashboardSelectionBindingOptions"
       },
       "globals": [
         "dashboard-binding.d.ts#global"
@@ -710,6 +710,18 @@
       },
       "globals": [
         "dashboard-plan.d.ts#global"
+      ]
+    },
+    "./dashboard-selection.js": {
+      "types": "./dist/dashboard-selection.d.ts",
+      "default": "./dist/dashboard-selection.js",
+      "profile": "supported",
+      "exports": {
+        "bindDashboardSelection": "dashboard-selection.d.ts#bindDashboardSelection",
+        "DashboardSelectionBindingOptions": "dashboard-selection.d.ts#DashboardSelectionBindingOptions"
+      },
+      "globals": [
+        "dashboard-selection.d.ts#global"
       ]
     },
     "./dashboard.js": {
@@ -2481,16 +2493,12 @@
       "hash": "8eb0af6903cd7ed0c76737510246efa2639ee397fbef62d9d22fc63e7940a293",
       "profile": "supported"
     },
-    "dashboard-binding.d.ts#bindDashboardSelection": {
-      "hash": "c817f61f4bd7ab841f4a7e1406c26fb999206e1aab027814fd172427ed213b14",
-      "profile": "supported"
-    },
     "dashboard-binding.d.ts#DashboardGridBinding": {
       "hash": "b02c67772e9131d2921f9e35674a8c3e11baac00fbdbde7db78cf953cf8fe325",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardGridBindingOptions": {
-      "hash": "316f8363118cf3889a8ac938420a1a8bfdd5cc505aaac589d73dba676ef76903",
+      "hash": "a5b271530472cbf7e419f7889816e2e91d7dca6b7c1022df219291539c77e522",
       "profile": "supported"
     },
     "dashboard-binding.d.ts#DashboardGridPanel": {
@@ -2501,12 +2509,8 @@
       "hash": "2afa850ac1c9d926263ff95e777ef485e63067df7bc1585e2cd91f43edac12d0",
       "profile": "supported"
     },
-    "dashboard-binding.d.ts#DashboardSelectionBindingOptions": {
-      "hash": "137df4e395cef1e0e71bfde2d20c35283ba4cad602b43d23ebb6109db7b54fc4",
-      "profile": "supported"
-    },
     "dashboard-binding.d.ts#global": {
-      "hash": "cfd77474ebc070d7043c7073ae5f93ea3398a83bbebab743cbd22cf3a777de49",
+      "hash": "885d76861338e7c9c318ecb83325262f894cca1f39687c73f830db713d9cd6ad",
       "profile": "supported"
     },
     "dashboard-copy.d.ts#copyDashboardPanel": {
@@ -2579,6 +2583,18 @@
     },
     "dashboard-plan.d.ts#planDashboard": {
       "hash": "61928122f66abd8bb252c994b130cc8af7e9fb2605d15ff959918ed397f2b04f",
+      "profile": "supported"
+    },
+    "dashboard-selection.d.ts#bindDashboardSelection": {
+      "hash": "5614f32d68d9b118d61db614c2742f25c5aac4deabd87a77a32d81f389bf74ed",
+      "profile": "supported"
+    },
+    "dashboard-selection.d.ts#DashboardSelectionBindingOptions": {
+      "hash": "6dc311381522b370d64dbc84acd9b010234deadc2b6032ed4c72afb870dcf5c8",
+      "profile": "supported"
+    },
+    "dashboard-selection.d.ts#global": {
+      "hash": "1773120ab41c73ceb02db449459d9b7715cacb77db5ad4c6c20e9f8e26069b99",
       "profile": "supported"
     },
     "dashboard.d.ts#constrainDashboardLayout": {
@@ -2714,7 +2730,7 @@
       "profile": "supported"
     },
     "devtools-strings.d.ts#LYRA_GEN_DEVTOOLS_STRINGS": {
-      "hash": "70fac4426b5e88a88ebd9c8a8a8cdaa3c57dfb91f0317b1d5de0e482577e7763",
+      "hash": "95b690f8ff5d772db7c862fd004d224bbd4a585053e659afe5df93dc2bfa350c",
       "profile": "supported"
     },
     "devtools-strings.d.ts#LyraGenDevtoolsStringKey": {
@@ -2738,7 +2754,7 @@
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsElement": {
-      "hash": "55b341dda73e51d2f3b1a1d8b532dbacc106c6a727597b6b10a7e1a1244fb238",
+      "hash": "f36c1e5fcda79f0608b900ef33710f30814130a0c10ae3bd1104c5b0d20cf02b",
       "profile": "supported"
     },
     "devtools.class.d.ts#LyraGenDevtoolsTab": {
