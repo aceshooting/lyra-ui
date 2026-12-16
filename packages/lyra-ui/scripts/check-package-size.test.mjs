@@ -718,7 +718,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_567, 3_574, 3_575]) {
+  for (const fileCount of [3_568, 3_575, 3_576]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -731,7 +731,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_575 ? ['fileCount 3,575 exceeds hard budget 3,574'] : [],
+      fileCount === 3_576 ? ['fileCount 3,576 exceeds hard budget 3,575'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
