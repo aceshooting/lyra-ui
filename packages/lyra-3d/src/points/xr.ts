@@ -6,6 +6,7 @@ import type { ViewportXrPreparation } from '../core/viewport-xr.js';
 import { createXrPresentationController } from '../xr/controller.js';
 import type { XrPreparationLease } from '../xr/coordinator.js';
 import { createThreeXrNativeOwner } from '../xr/three-native-owner.js';
+import { xrEnvironmentOf, xrSystemOf } from '../xr/environment.js';
 import { Lyra3dXrError, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
 import { configureLineBatchXr, configurePointBatchXr } from './batches.js';
 import { disposeLineBatchResources, disposePointBatchResources, type LineBatchResources, type PointBatchResources } from './resources.js';
@@ -14,7 +15,7 @@ import { disposePointsLabelResources, type PointsLabelResources } from './label-
 import { disposePointsXrLabelResources, type PointsXrLabelResources } from './xr-label-resources.js';
 
 export { createPointsXrProfile } from './xr-profile.js';
-export { isLyra3dXrSupported } from '../xr/support.js';
+export { isXrSupportedIn } from '../xr/support.js';
 export { createPointsXrAllocationAccount } from './xr-label-layout.js';
 export { preparePointsXrLabels } from './xr-labels.js';
 
@@ -115,8 +116,10 @@ function afterRenderer(resources: ViewportResourceRecord): () => void {
 /** All native callbacks are constructed in resource-only scopes. */
 export function createPointsXrPresentation(input: PointsXrPresentationInput): Lyra3dXrPresentation {
   const resources = input.scene.viewportResources;
-  const xr = navigator.xr;
-  if (!xr || typeof xr.requestSession !== 'function') throw new Lyra3dXrError('unavailable');
+  // The session belongs to the window that owns the canvas, which differs from this module's global
+  // inside an iframe or a pop-out.
+  const xr = xrSystemOf(xrEnvironmentOf(resources.canvas));
+  if (!xr) throw new Lyra3dXrError('unavailable');
   const owner = createThreeXrNativeOwner({
     xr, renderer: resources.renderer, canvas: resources.canvas, scene: resources.scene, camera: resources.camera,
     stopInline: entryCommit(input.entry, input.scene), prepareFrame: nativeFrame(input.scene),

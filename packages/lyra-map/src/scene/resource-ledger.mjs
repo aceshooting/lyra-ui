@@ -92,38 +92,39 @@ export function createSceneResourceLedger(options) {
   const cap = ceiling(options);
   const live = new Map();
   const references = new Map();
-  let current = summarize(live, cap);
+  // Running totals keep every reservation and release proportional to its own resources.
+  let knownBytes = 0;
+  const totals = Object.fromEntries(pools.map(pool => [pool, 0]));
   return Object.freeze({
     get usage() {
-      return Object.freeze({ knownBytes: current.knownBytes, pools: Object.freeze({ ...current.pools }) });
+      return Object.freeze({ knownBytes, pools: Object.freeze({ ...totals }) });
     },
     reserve(resources) {
       const requested = declarations(resources);
-      const candidate = new Map(live);
-      for (const [key, data] of requested) {
-        const previous = candidate.get(key);
-        if (previous && !sameShape(previous, data)) fail();
-        candidate.set(key, data);
-      }
-      if (candidate.size > 100000) fail();
-      const nextReferences = new Map([...requested.keys()].map(key => [key, add(references.get(key) ?? 0, 1)]));
+      let candidateBytes = knownBytes, candidateSize = live.size;
       // Validate the complete installed/candidate/scratch union before changing any live reference.
-      const next = summarize(candidate, cap);
       for (const [key, data] of requested) {
-        live.set(key, data);
-        references.set(key, nextReferences.get(key));
+        const previous = live.get(key);
+        if (previous) { if (!sameShape(previous, data)) fail(); continue; }
+        candidateSize++; candidateBytes = add(candidateBytes, data.bytes);
       }
-      current = next;
+      if (candidateSize > 100000 || candidateBytes > cap) fail();
+      for (const [key, data] of requested) {
+        if (!live.has(key)) { live.set(key, data); totals[data.pool] += data.bytes; }
+        references.set(key, (references.get(key) ?? 0) + 1);
+      }
+      knownBytes = candidateBytes;
       let released = false;
       return Object.freeze({ release() {
         if (released) return;
         released = true;
         for (const key of requested.keys()) {
           const count = references.get(key);
-          if (count === 1) { references.delete(key); live.delete(key); }
-          else references.set(key, count - 1);
+          if (count > 1) { references.set(key, count - 1); continue; }
+          const data = live.get(key);
+          references.delete(key); live.delete(key);
+          knownBytes -= data.bytes; totals[data.pool] -= data.bytes;
         }
-        current = summarize(live, cap);
       } });
     }
   });

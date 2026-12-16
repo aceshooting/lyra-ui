@@ -19,10 +19,10 @@ import '@aceshooting/lyra-ui/components/lr-combobox.js';
 import '@aceshooting/lyra-ui/components/lr-number-input.js';
 import '@aceshooting/lyra-ui/components/lr-popover.js';
 import '@aceshooting/lyra-ui/components/lr-input.js';
-import '@aceshooting/lyra-ui/components/lr-command-palette.js';
 
 provideDocumentControls({
   checkbox: () => import('@aceshooting/lyra-ui/components/lr-checkbox.js'),
+  'command-palette': () => import('@aceshooting/lyra-ui/components/lr-command-palette.js'),
   'color-picker': () => import('@aceshooting/lyra-ui/components/lr-color-picker.js'),
   'lite-chart': () => import('@aceshooting/lyra-ui/components/lr-lite-chart.js'),
   'swatch-picker': () => import('@aceshooting/lyra-ui/components/lr-swatch-picker.js'),

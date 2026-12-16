@@ -40,7 +40,9 @@ function sameMembership(previous: ReadonlySet<number>, next: ReadonlySet<number>
 
 /** Snapshot caller sets before comparing them; identical state keeps its existing owned identity. */
 export function snapshotVisualState(next: Lyra3dState, previous: Lyra3dState, count: number) {
-  const state: Lyra3dState = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) };
+  // Only the four state fields are read, each once; extra caller properties are not retained.
+  const selected = new Set(next.selected), dimmed = new Set(next.dimmed), hover = next.hover, focus = next.focus;
+  const state: Lyra3dState = Object.freeze({ selected, dimmed, hover, focus });
   const changed = !Object.is(previous.hover, state.hover) || !Object.is(previous.focus, state.focus)
     || !sameOrder(previous.selected, state.selected) || !sameMembership(previous.dimmed, state.dimmed);
   return { state: changed ? state : previous, changed, rows: changed ? changedVisualRows(previous, state, count) : [] };

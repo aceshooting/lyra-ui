@@ -1,7 +1,7 @@
 import { ModelAdmissionError } from '../admission.js';
 import { MODEL_LIMITS } from '../limits.js';
 import { decodeModelText, ModelLineCursor } from '../model-text-work.js';
-import { createModelGeneratorWork, type ModelWorkGenerator } from '../model-work-generator.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from '../model-work-generator.js';
 import type { ModelAttributeDescriptor, ModelDescriptor, ModelPreparedDecoder } from '../model-prepared-types.js';
 
 export const createPreparedXyz: ModelPreparedDecoder = (input, services) => {
@@ -15,15 +15,15 @@ export const createPreparedXyz: ModelPreparedDecoder = (input, services) => {
       if (!line || line.startsWith('#')) continue;
       const row = line.split(/\s+/).map(Number);
       if (index >= count) throw new ModelAdmissionError('invalid');
-      for (let axis = 0; axis < 3; axis++) { yield 'scalars'; positions[index * 3 + axis] = row[axis]!; }
+      yield modelWorkBatch('scalars', 3, (axis) => { positions[index * 3 + axis] = row[axis]!; });
       if (row.length === 6 && !colors) {
         yield 'records'; colors = services.allocateAttribute('f64', count * 3) as Float64Array;
         yield 'records'; authoredRows = services.allocateAttribute('u8', count) as Uint8Array;
-        for (let earlier = 0; earlier < index * 3; earlier++) { yield 'scalars'; colors[earlier] = 1; }
+        const target = colors; yield modelWorkBatch('scalars', index * 3, (earlier) => { target[earlier] = 1; });
       }
       if (colors) {
         if (row.length === 6) { yield 'scalars'; authoredRows![index] = 1; }
-        for (let axis = 0; axis < 3; axis++) { yield 'scalars'; colors[index * 3 + axis] = row.length === 6 ? row[axis + 3]! / 255 : 1; }
+        const target = colors; yield modelWorkBatch('scalars', 3, (axis) => { target[index * 3 + axis] = row.length === 6 ? row[axis + 3]! / 255 : 1; });
       }
       index++;
     }

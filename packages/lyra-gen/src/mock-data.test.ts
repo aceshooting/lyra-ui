@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dashboardCatalog, createCatalog } from './catalog.js';
-import { validateSchema } from './schema.js';
+import { snapshotJson, validateSchema } from './schema.js';
 import { validateView } from './runtime.js';
 import { createMockQueryProvider, mockLiveData, mockQueryResult } from './mock-data.js';
 import type { JsonValue, LyraGenCatalog, LyraGenNode, LyraGenSchema, LyraGenView } from './types.js';
@@ -85,4 +85,22 @@ test('the mock query provider answers declared queries and rejects unknown or ab
   const pending = slow({ name: 'kpis', params: {}, signal: late.signal });
   late.abort();
   await assert.rejects(pending);
+});
+
+test('mock live data never builds sparse or oversized arrays and ignores a NaN item count', () => {
+  const catalog: LyraGenCatalog = { id: 'mock-arrays', version: '1', components: { stat: { tag: 'span', properties: { value: { type: 'number' } } }, stack: { tag: 'div', properties: {}, children: true } } };
+  const view: LyraGenView = { version: '1', catalog: { id: 'mock-arrays', version: '1' }, surfaceId: 's', revision: 0, root: { id: 'root', type: 'stack', children: [
+    { id: 'a', type: 'stat', liveReads: { value: '/huge/99999999/v' } },
+    { id: 'b', type: 'stat', liveReads: { value: '/list/2/v' } },
+  ] } as LyraGenNode };
+  const data = mockLiveData(view, catalog) as Record<string, JsonValue>;
+  assert.equal(snapshotJson(data).ok, true);
+  const huge = data['huge'];
+  assert.ok(!Array.isArray(huge) || huge.length <= 50);
+  const list = data['list'] as JsonValue[];
+  assert.equal(list.length, 3);
+  assert.deepEqual(list.slice(0, 2), [null, null]);
+  const repeat: LyraGenView = { ...view, root: { id: 'root', type: 'stack', repeat: { items: '/rows', key: '/id' }, children: [{ id: 'row', type: 'stat', itemReads: { value: '/v' } }] } as LyraGenNode };
+  const rows = (mockLiveData(repeat, catalog, { itemCount: Number.NaN }) as Record<string, JsonValue[]>)['rows']!;
+  assert.equal(rows.length, 4);
 });

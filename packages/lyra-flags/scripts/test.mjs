@@ -540,3 +540,11 @@ assert.deepEqual([...compactBulkGraph].map(file => path.relative(pkgDir, file)).
 const standardBulkGraph = collectModuleGraph(path.join(pkgDir, 'standard-bulk.js'));
 assert.deepEqual([...standardBulkGraph].map(file => path.relative(pkgDir, file)).sort(),
   ['bulk-loader.js', 'flags/eager.js', 'standard-bulk.js']);
+
+// lyra-ui's one-import bulk registrations must take these narrow entries: the full tier entry would
+// make a bundler emit every per-country loader chunk beside the single shared table.
+for (const tier of ['standard', 'compact']) {
+  const registration = path.join(pkgDir, `../lyra-ui/src/components/media/flag/flag-peer-bulk-${tier}.ts`);
+  const imported = [...readFileSync(registration, 'utf8').matchAll(/import\('(@aceshooting\/lyra-flags[^']*)'\)/g)].map((match) => match[1]);
+  assert.deepEqual(imported, [`@aceshooting/lyra-flags/${tier}/bulk`]);
+}

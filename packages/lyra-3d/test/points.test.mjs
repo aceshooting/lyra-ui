@@ -193,6 +193,35 @@ test('mount reentrancy cannot resurrect a disposed points engine', async () => {
   assert.equal(released, 1); await assert.rejects(engine.mount({}, {}));
 });
 
+test('a mount whose viewport setup throws releases the viewport and its frame subscription', async () => {
+  const { engine, viewport, host } = harness();
+  engine.setData(input({ labels: ['a', 'b'] }), 0);
+  const failure = new Error('setup failure');
+  viewport.setStyle = () => { throw failure; };
+  await assert.rejects(engine.mount({}, host), failure);
+  assert.equal(viewport.disposed, true);
+  assert.equal(viewport.world.children.length, 0);
+  const second = harness();
+  second.engine.setData(input(), 0);
+  second.viewport.onFrame = () => { throw failure; };
+  await assert.rejects(second.engine.mount({}, second.host), failure);
+  assert.equal(second.viewport.disposed, true);
+  assert.equal(second.engine.pick(1, 1), null);
+});
+
+test('points owns a style snapshot and keeps only the four visual state fields', async () => {
+  const { engine, viewport, host } = harness();
+  engine.setData(input(), 0);
+  const style = { ...DEFAULT_LYRA_3D_STYLE, accent: '#ff0000', palette: ['#00ff00'] };
+  engine.setStyle(style);
+  style.accent = '#0000ff'; style.palette[0] = '#000000';
+  await engine.mount({}, host);
+  assert.deepEqual([viewport.style.accent.r, viewport.style.accent.b, viewport.style.palette[0].g], [1, 0, 1]);
+  let reads = 0;
+  engine.setState({ get selected() { reads++; return new Set([1]); }, dimmed: new Set(), hover: -1, focus: -1, secret: {} });
+  assert.equal(reads, 1);
+});
+
 test('one million point rows retain the last row pick identity without matrices or decimation', async () => {
   const { createPointBatch } = await import('../dist/points/batches.js');
   const admitted = admitPointsData({ positions: new Float32Array(1_000_000 * 3) });
@@ -284,6 +313,34 @@ test('points admission snapshots each column once, accepts cross-realm arrays an
   assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0]), categories: new Uint16Array(resizable, 0, 1) }), RangeError);
   assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0]), colors: new Float32Array(resizable, 0, 3) }), RangeError);
   assert.throws(() => admitPointsData({ positions: new Float32Array([0, 0, 0, 1, 0, 0]), segments: new Uint32Array(resizable, 0, 2) }), RangeError);
+});
+
+test('points label, axis and tick admission never runs iterators and reads each field once', () => {
+  const positions = new Float32Array(6);
+  let iterated = 0;
+  const labels = ['a', 'b'];
+  labels[Symbol.iterator] = function* () { iterated++; yield* ['a', 'b', 'c', 'd']; };
+  const admitted = admitPointsData({ positions, labels });
+  assert.equal(iterated, 0); assert.deepEqual(admitted.labels, ['a', 'b']);
+  const reads = { axis: 0, min: 0, max: 0, ticks: 0, value: 0, label: 0 };
+  const tick = { get value() { reads.value++; return reads.value === 1 ? 1 : 1e12; }, get label() { reads.label++; return reads.label === 1 ? 'one' : 7; } };
+  const ticks = [tick]; ticks[Symbol.iterator] = function* () { iterated++; for (let i = 0; i < 1000; i++) yield tick; };
+  const axis = {
+    get axis() { reads.axis++; return reads.axis === 1 ? 'x' : 'q'; },
+    get min() { reads.min++; return reads.min === 1 ? 0 : Number.NaN; },
+    get max() { reads.max++; return reads.max === 1 ? 2 : -1; },
+    get ticks() { reads.ticks++; return ticks; },
+  };
+  const axes = [axis]; axes[Symbol.iterator] = function* () { iterated++; yield axis; yield axis; yield axis; yield axis; };
+  const withAxes = admitPointsData({ positions, axes });
+  assert.equal(iterated, 0);
+  assert.deepEqual(reads, { axis: 1, min: 1, max: 1, ticks: 1, value: 1, label: 1 });
+  assert.deepEqual(withAxes.axes, [{ axis: 'x', min: 0, max: 2, ticks: [{ value: 1, label: 'one' }], label: undefined, grid: false }]);
+  const accessorRow = ['a', 'b']; Object.defineProperty(accessorRow, 1, { get: () => 'b' });
+  assert.throws(() => admitPointsData({ positions, labels: accessorRow }), RangeError);
+  assert.throws(() => admitPointsData({ positions, labels: ['a', , ] }), RangeError);
+  assert.throws(() => admitPointsData(null), TypeError);
+  assert.throws(() => admitPointsData(7), TypeError);
 });
 
 test('point axes labels follow RTL style direction when configured', async () => {

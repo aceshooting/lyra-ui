@@ -469,7 +469,8 @@ export function connectScriptedConversation<TCopy>(conversation: LyraGenScripted
     let active = owner.activeElement;
     let inside = false;
     while (active) {
-      if ((view instanceof Node && view.contains(active)) || options.focusScope?.contains(active)) inside = true;
+      // A capability check, not instanceof Node: a view from another realm (an iframe) is still a node.
+      if ((typeof (view as { contains?: unknown }).contains === 'function' && (view as unknown as Node).contains(active)) || options.focusScope?.contains(active)) inside = true;
       const nested = active.shadowRoot?.activeElement;
       if (!nested) break;
       active = nested;

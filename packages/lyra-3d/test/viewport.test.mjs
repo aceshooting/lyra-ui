@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW } from '../dist/core/orbit.js';
 import { encodePickId } from '../dist/core/picking.js';
-import { Lyra3dUnsupportedError, createLyra3dViewport, probeSoftwareRendering } from '../dist/core/viewport.js';
+import { LYRA_3D_MAX_BACKING_PIXELS, Lyra3dUnsupportedError, cappedPixelRatio, createLyra3dViewport, probeSoftwareRendering } from '../dist/core/viewport.js';
 import { FakeCanvas, createFakeGl, installFakeBrowser, pointerEvent, wheelEvent } from './fake-browser.mjs';
 
 /** A viewport on the fake browser, with every host callback recorded. */
@@ -162,6 +162,43 @@ test('resize rounds, clamps to one pixel and ignores non-finite sizes; the pixel
   assert.equal(resolved.devicePixelRatio, 2);
   assert.equal(viewport.style, resolved);
   assert.deepEqual([canvas.width, canvas.height], [400, 200]);
+});
+
+test('the backing store stays within the GPU edge limit and a pixel budget while CSS sizes stay logical', (t) => {
+  const { viewport, canvas } = setup(t, {}, {}, { parameters: { MAX_TEXTURE_SIZE: 16384, MAX_RENDERBUFFER_SIZE: 16384 } });
+  viewport.setStyle({ devicePixelRatio: 2 });
+  viewport.resize(20000, 1000);
+  assert.deepEqual([viewport.width, viewport.height], [20000, 1000]);
+  assert.ok(canvas.width <= 8192 && canvas.height <= 8192, `${canvas.width}x${canvas.height}`);
+  near(canvas.width / canvas.height, 20, 0.05);
+  viewport.setStyle({ devicePixelRatio: 4 });
+  viewport.resize(4000, 3000);
+  assert.ok(canvas.width * canvas.height <= 33_554_432, `${canvas.width}x${canvas.height}`);
+  assert.ok(canvas.width > 4000, 'a large viewport still uses more than one device pixel per CSS pixel');
+  viewport.resize(640, 480);
+  assert.deepEqual([canvas.width, canvas.height], [2560, 1920]);
+});
+
+test('the backing ratio stays capped for sizes whose area overflows, and no edge of a thin viewport collapses', (t) => {
+  for (const [width, height] of [[1e160, 1e160], [Number.MAX_VALUE, Number.MAX_VALUE], [Number.POSITIVE_INFINITY, 10], [1e160, 1]]) {
+    const ratio = cappedPixelRatio(width, height, 4);
+    const edges = [width, height].map((size) => Math.min(size, Number.MAX_VALUE) * ratio);
+    assert.ok(ratio > 0 && Math.max(...edges) <= 8192.001 && edges[0] * edges[1] <= LYRA_3D_MAX_BACKING_PIXELS * 1.001, `${width}x${height}: ${ratio}`);
+  }
+  const { viewport, canvas } = setup(t);
+  for (const [width, height] of [[20000, 1], [1, 20000], [1e160, 1]]) {
+    viewport.resize(width, height);
+    assert.deepEqual([viewport.width, viewport.height], [width, height]);
+    assert.ok(canvas.width >= 1 && canvas.width <= 8192 && canvas.height >= 1 && canvas.height <= 8192, `${width}x${height}: ${canvas.width}x${canvas.height}`);
+  }
+});
+
+test('a GPU reporting a smaller edge limit lowers the backing store ratio further', (t) => {
+  const { viewport, canvas } = setup(t, {}, {}, { parameters: { MAX_TEXTURE_SIZE: 4096, MAX_RENDERBUFFER_SIZE: 16384 } });
+  viewport.setStyle({ devicePixelRatio: 2 });
+  viewport.resize(3000, 1500);
+  assert.deepEqual([viewport.width, viewport.height], [3000, 1500]);
+  assert.ok(canvas.width <= 4096 && canvas.width >= 4095 && canvas.height <= 2048 && canvas.height >= 2047, `${canvas.width}x${canvas.height}`);
 });
 
 test('the clear color follows the style background, including its alpha', (t) => {
@@ -427,6 +464,37 @@ test('a click activates the item under the pointer, in canvas coordinates, with 
     { item: 4, shift: false, ctrl: true, double: false },
     { item: 4, shift: false, ctrl: true, double: false },
   ]);
+});
+
+test('a CSS-transformed canvas maps client coordinates into its layout size for picking, hover and panning', (t) => {
+  const picked = [];
+  const { browser, calls, canvas, viewport } = setup(t, { pick: (x, y) => { picked.push([x, y]); return 3; } });
+  viewport.resize(200, 100);
+  canvas.left = 10; canvas.top = 20;
+  // transform: scale(2) doubles the visual box while the layout size stays 200 by 100.
+  canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 200 });
+  canvas.dispatchEvent(pointerEvent('pointerdown', { clientX: 210, clientY: 120 }));
+  canvas.dispatchEvent(pointerEvent('pointerup', { clientX: 210, clientY: 120 }));
+  canvas.dispatchEvent(pointerEvent('dblclick', { clientX: 410, clientY: 220 }));
+  canvas.dispatchEvent(pointerEvent('pointermove', { clientX: 110, clientY: 70 }));
+  browser.flushFrames();
+  assert.deepEqual(picked, [[100, 50], [200, 100], [50, 25]]);
+  assert.deepEqual(calls.pick.map(({ item }) => item), [3, 3]);
+  // A pan of 60 client pixels moves the target exactly as an untransformed pan of 30 layout pixels.
+  const start = viewport.orbit;
+  const pan = (fromX, toX) => {
+    canvas.dispatchEvent(pointerEvent('pointerdown', { clientX: fromX, clientY: 100, pointerId: 7, shiftKey: true }));
+    canvas.dispatchEvent(pointerEvent('pointermove', { clientX: toX, clientY: 100, pointerId: 7 }));
+    canvas.dispatchEvent(pointerEvent('pointerup', { clientX: toX, clientY: 100, pointerId: 7 }));
+    browser.flushFrames();
+    const moved = viewport.orbit.target.x - start.target.x;
+    viewport.setOrbit(start);
+    return moved;
+  };
+  const scaled = pan(100, 160);
+  canvas.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 });
+  const plain = pan(100, 130);
+  assert.ok(Math.abs(scaled - plain) < 1e-9 && plain !== 0, `${scaled} !== ${plain}`);
 });
 
 test('cancelled gestures and secondary-button releases do not activate anything', (t) => {

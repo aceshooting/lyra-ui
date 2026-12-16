@@ -115,3 +115,20 @@ test('resource-only pick hook preserves inline and cropped camera sizes without 
   assert.deepEqual(material.uniforms.viewportSize.value.toArray(), [768, 432]);
   assert.deepEqual(resources.geometry.getAttribute('pointSize').array, sizes);
 });
+
+test('point sizes share the admitted column and segment lines match interleaved endpoints', async () => {
+  const { createPointBatch, createLineBatch, createSegmentLineBatch } = await import('../dist/points/batches.js');
+  const { admitPointsData } = await import('../dist/points/data.js');
+  const data = admitPointsData({ positions: new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]), sizes: new Float32Array([1, 2, 3]),
+    segments: new Uint32Array([0, 2, 1, 0]) });
+  const points = createPointBatch(data);
+  try { assert.equal(points.mesh.geometry.getAttribute('pointSize').array, data.sizes); } finally { points.dispose(); }
+  const interleaved = new Float32Array([0, 1, 2, 6, 7, 8, 3, 4, 5, 0, 1, 2]);
+  const direct = createSegmentLineBatch(data.positions, data.segments), copied = createLineBatch(interleaved);
+  try {
+    for (const name of ['lineStart', 'lineEnd']) {
+      assert.deepEqual([...direct.mesh.geometry.getAttribute(name).array], [...copied.mesh.geometry.getAttribute(name).array], name);
+    }
+    assert.deepEqual([...direct.mesh.geometry.getAttribute('lineEnd').array], [6, 7, 8, 0, 1, 2]);
+  } finally { direct.dispose(); copied.dispose(); }
+});

@@ -1,6 +1,7 @@
 import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenSchema } from '../types.js';
 import { array, documentation, label, object, string } from './shared.js';
 import { escapePointerSegment } from '../schema.js';
+import { freeze } from '../catalog-core.js';
 
 /** A host-reviewed region set generated content may colour by id; geometry never comes from content. */
 export interface LyraGenMapRegions {
@@ -35,7 +36,8 @@ function admitRegions(regions: LyraGenMapRegions): AdmittedRegions {
     const id = feature?.properties?.[regions.idProperty];
     if (feature?.type !== 'Feature' || typeof id !== 'string' || !id || id.length > 128 || ids.has(id)) throw new TypeError('Every map region needs a unique string id.');
     ids.set(id, index);
-    return Object.freeze(structuredClone(feature) as Record<string, unknown>);
+    // Deep-frozen: the same admitted geometry is handed to every render.
+    return freeze(structuredClone(feature) as Record<string, unknown>);
   });
   return Object.freeze({ features: Object.freeze(copies), ids, idProperty: regions.idProperty, palette: Object.freeze([...palette]) });
 }

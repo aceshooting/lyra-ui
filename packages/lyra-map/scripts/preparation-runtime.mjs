@@ -13,14 +13,38 @@ export function createPreparationRuntime({
   validateStyleAndEmit,
   snapshotFeatureRequirements
 }) {
-  function snapshotStyle(value) {
-    if (Array.isArray(value)) return value.map(snapshotStyle);
-    if (value && typeof value === 'object') {
+  // Style JSON never nests this deeply; the bound keeps hostile input from exhausting the stack.
+  const styleDepthLimit = 256;
+  /** Detaches plain style data without running caller accessors. */
+  function snapshotStyle(value, ancestors = new Set()) {
+    if (!value || typeof value !== 'object') return value;
+    const array = Array.isArray(value);
+    if (!array) {
       const prototype = Object.getPrototypeOf(value);
-      if (prototype === null || Object.getPrototypeOf(prototype) === null)
-        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, snapshotStyle(item)]));
+      if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return value;
     }
-    return value;
+    if (ancestors.has(value) || ancestors.size >= styleDepthLimit) throw new TypeError('Map style is cyclic or too deeply nested.');
+    const read = descriptor => {
+      if (!descriptor || !Object.hasOwn(descriptor, 'value')) throw new TypeError('Map style must contain only data properties.');
+      return snapshotStyle(descriptor.value, ancestors);
+    };
+    ancestors.add(value);
+    let result;
+    if (array) {
+      result = [];
+      const length = Object.getOwnPropertyDescriptor(value, 'length').value;
+      for (let index = 0; index < length; index++) result.push(read(Object.getOwnPropertyDescriptor(value, index)));
+    } else {
+      const entries = [];
+      for (const key of Reflect.ownKeys(value)) {
+        if (typeof key !== 'string') continue;
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (descriptor?.enumerable) entries.push([key, read(descriptor)]);
+      }
+      result = Object.fromEntries(entries);
+    }
+    ancestors.delete(value);
+    return result;
   }
 
   async function prepareReplacement(style, json, options, controller) {
@@ -33,9 +57,9 @@ export function createPreparationRuntime({
 
   async function prepareMapFeatures(map, requirements, options = {}) {
     options.signal?.throwIfAborted();
+    const state = snapshotFeatureRequirements(requirements);
     map._lazyInitEmptyStyle();
     const style = map.style;
-    const state = snapshotFeatureRequirements(requirements);
     const controller = new AbortController();
     const abort = () => controller.abort();
     options.signal?.addEventListener('abort', abort, { once: true });
@@ -74,6 +98,7 @@ export function createPreparationRuntime({
   }
 
   async function prepareTransaction(style, state, controller) {
+    const { layers = [], sources = {} } = state;
     try {
       const signal = controller.signal;
       await abortable(prepareStyle(state), signal);
@@ -82,8 +107,8 @@ export function createPreparationRuntime({
       await Promise.all(actors.map(actor => actor.sendAsync({
         type: MessageType.prepareFeatures,
         data: {
-          layers: derefLayers(state.layers).map(layer => ({ type: layer.type })),
-          sources: Object.values(state.sources).map(s => s.type)
+          layers: derefLayers(layers).map(layer => ({ type: layer.type })),
+          sources: Object.values(sources).map(s => s.type)
         }
       }, controller)));
       signal.throwIfAborted();

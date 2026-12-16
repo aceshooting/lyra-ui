@@ -215,6 +215,10 @@
       "types": "./dist/dashboard-binding.d.ts",
       "default": "./dist/dashboard-binding.js"
     },
+    "./dashboard-selection.js": {
+      "types": "./dist/dashboard-selection.d.ts",
+      "default": "./dist/dashboard-selection.js"
+    },
     "./answer-migrations.js": {
       "types": "./dist/answer-migrations.d.ts",
       "default": "./dist/answer-migrations.js"
@@ -316,7 +320,7 @@
     "@web/dev-server-esbuild": "^2.0.1",
     "@web/test-runner": "^1.0.1",
     "@web/test-runner-commands": "^1.1.0",
-    "ai": "7.1.5",
+    "ai": "7.1.7",
     "ajv": "8.20.0",
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",

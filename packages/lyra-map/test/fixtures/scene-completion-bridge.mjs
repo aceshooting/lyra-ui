@@ -8,6 +8,7 @@ const events = () => {
   const callbacks = new Map();
   return { add(name, callback) { if (!callbacks.has(name)) callbacks.set(name, new Set()); callbacks.get(name).add(callback); },
     remove(name, callback) { callbacks.get(name)?.delete(callback); },
+    count(name) { return callbacks.get(name)?.size ?? 0; },
     emit(name, event = {}) { for (const callback of [...callbacks.get(name) ?? []]) callback(event); } };
 };
 

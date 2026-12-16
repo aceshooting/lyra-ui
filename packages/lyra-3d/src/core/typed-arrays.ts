@@ -93,6 +93,20 @@ export function inspectTypedArray<Name extends NumericTypedArrayName>(
   return { tag: tag as Name, buffer, byteOffset, byteLength, length, view: value as NumericTypedArrayFor<Name> };
 }
 
+/**
+ * Intrinsic length of an attached view of exactly `kind` over a fixed-length ordinary ArrayBuffer,
+ * or undefined. Reads only cached intrinsic getters, so it never invokes caller code or allocates.
+ */
+export function checkedTypedArrayLength(value: unknown, kind: NumericTypedArrayName): number | undefined {
+  try {
+    if (typedTagGetter.call(value) !== kind) return undefined;
+    if (!isFixedArrayBuffer(typedBufferGetter.call(value))) return undefined;
+    return typedLengthGetter.call(value) as number;
+  } catch {
+    return undefined;
+  }
+}
+
 export function viewTypedArray<Name extends NumericTypedArrayName>(
   admitted: AdmittedTypedArray<Name>,
 ): NumericTypedArrayFor<Name> {

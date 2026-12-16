@@ -30,14 +30,12 @@ const unavailable = (): never => { throw new Error('Borrowed graphics capability
 export function createBorrowedRendererEpoch(host: BorrowedThreeHost, budget: OwnedGlBudget): BorrowedRendererEpoch {
   if (!host || typeof host.isCurrent !== 'function' || typeof host.withThreeState !== 'function') throw new TypeError('Invalid graphics host');
   let owner: OwnedGlEpoch | undefined, renderer: WebGLRenderer | undefined, epochNumber: number | undefined;
-  let lost = false, disposed = false, disposing = false, rendererDisposed = false, rendererDisposeFailed = false;
+  let lost = false, disposed = false, disposing = false, rendererDisposed = false;
   const currentOwner = () => owner ?? unavailable();
   const cpuDispose = () => {
-    if (!rendererDisposed) {
-      rendererDisposed = true;
-      try { renderer?.dispose(); } catch { rendererDisposeFailed = true; }
-    }
-    if (rendererDisposeFailed) return unavailable();
+    if (rendererDisposed) return;
+    // An interrupted teardown stays pending, so a later admitted retirement can finish it.
+    renderer?.dispose(); rendererDisposed = true;
   };
   const retirement: BorrowedRendererEpoch = Object.freeze({
     get handles() { return currentOwner().handles; },

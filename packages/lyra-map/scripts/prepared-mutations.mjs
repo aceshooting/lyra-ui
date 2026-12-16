@@ -122,12 +122,24 @@ export async function addPreparedFeatures(map, input, options = {}) {
       const outgoing = names.map(() => []), incoming = names.map(() => 0);
       const edge = (from, to) => { outgoing[from].push(to); incoming[to]++; };
       for (let index = 1; index < existing.length; index++) edge(index - 1, index);
+      // Each chain of `before` references ends directly beneath one existing layer, or above them all.
+      const floors = new Map();
       for (const entry of layers) {
+        const chain = [];
+        let floor, step = entry;
+        while (floor === undefined) {
+          if (chain.length > layers.length) fail('cycle');
+          chain.push(step);
+          if (step.before === undefined) { floor = existing.length; break; }
+          const target = ranks.get(step.before); if (target === undefined) fail('missing-anchor');
+          if (target < existing.length) { floor = target; break; }
+          step = byId.get(step.before); floor = floors.get(step);
+        }
+        for (const item of chain) floors.set(item, floor);
         const rank = ranks.get(entry.layer.id);
-        if (entry.before !== undefined) {
-          const target = ranks.get(entry.before); if (target === undefined) fail('missing-anchor');
-          edge(rank, target);
-        } else if (existing.length) edge(existing.length - 1, rank);
+        if (entry.before !== undefined) edge(rank, ranks.get(entry.before));
+        // Without this lower bound an overlay could sort beneath layers its anchor already covers.
+        if (floor > 0) edge(floor - 1, rank);
       }
       const heap = [];
       const push = rank => {

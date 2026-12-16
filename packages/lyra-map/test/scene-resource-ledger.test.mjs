@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { planSceneAllocations, createSceneResourceLedger } from '../src/scene/resource-ledger.mjs';
 
 const bytes = (key, byteLength, pool = 'cpu-buffer') => ({ kind: 'bytes', key, pool, byteLength });
@@ -74,4 +75,12 @@ test('invalid unknown image resources, unsafe arithmetic and descriptor accessor
   Object.defineProperty(resource, 'byteLength', { get() { reads++; return 0; } });
   assert.throws(() => planSceneAllocations([resource], { bytes: 100 }));
   assert.equal(reads, 0);
+});
+
+test('descriptors created in another realm are admitted while subclass records are refused', () => {
+  const ledger = createSceneResourceLedger(runInNewContext('({ bytes: 100 })'));
+  const lease = ledger.reserve(runInNewContext("[{ kind: 'bytes', key: 'frame', pool: 'cpu-buffer', byteLength: 40 }]"));
+  assert.equal(ledger.usage.knownBytes, 40); lease.release();
+  class Record { constructor() { Object.assign(this, bytes('subclass', 1)); } }
+  assert.throws(() => ledger.reserve([new Record()])); assert.equal(ledger.usage.knownBytes, 0);
 });

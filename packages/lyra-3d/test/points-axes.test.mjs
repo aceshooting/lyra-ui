@@ -33,8 +33,10 @@ test('plain point/axis text shares one capped texture with caching and resource 
   assert.equal(calls[0][0], 'Length (m)'); assert.equal(calls[1][0], '<b>Plain</b>');
   const texture = viewport.scene.children[0].material.uniforms.labels.value;
   const version = texture.version; labels.update(state); assert.equal(texture.version, version);
-  viewport.width = 5000; viewport.height = 5000; labels.update(state);
+  viewport.width = 5000; viewport.height = 5000; let replaced = 0; texture.addEventListener('dispose', () => replaced++); labels.update(state);
+  const resized = viewport.scene.children[0].material.uniforms.labels.value;
+  assert.notEqual(resized, texture, 'a resized canvas needs fresh texture storage'); assert.equal(replaced, 1);
   assert.ok(canvas.width <= 2048 && canvas.height <= 2048);
-  let disposed = 0; texture.addEventListener('dispose', () => disposed++);
-  labels.dispose(); assert.equal(disposed, 1); assert.equal(canvas.width, 1); assert.equal(viewport.scene.children.length, 0);
+  let disposed = 0; resized.addEventListener('dispose', () => disposed++);
+  labels.dispose(); assert.equal(disposed, 1); assert.equal(replaced, 1); assert.equal(canvas.width, 1); assert.equal(viewport.scene.children.length, 0);
 });

@@ -7,6 +7,7 @@ import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 const packageDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const registrationEntries = ['dist/dashboard-binding.js', 'dist/devtools.js', 'dist/gen-view.js'];
+const pureEntries = ['dist/index.js', 'dist/dashboard-selection.js'];
 const normalize = file => file.replaceAll('\\', '/');
 
 /** Inspect emitted code, including its actual eager import graph, rather than compiler settings. */
@@ -40,14 +41,15 @@ export function findGenArtifactFindings(files, read, manifest) {
   const declared = manifest.sideEffects;
   if (!Array.isArray(declared) || JSON.stringify([...declared].map(value => value.replace(/^\.\//u, '')).sort()) !== JSON.stringify(registrationEntries)) findings.push('sideEffects must mark exactly the registration, devtools and dashboard binding entries');
   for (const entry of registrationEntries) if (!inventory.has(entry)) findings.push(`${entry}: registration entry is missing`);
-  if (!inventory.has('dist/index.js')) findings.push('dist/index.js: root module is missing');
-  const pending = ['dist/index.js'];
+  // The root and the selection helper are registration-free: importing them defines no element.
+  for (const entry of pureEntries) if (!inventory.has(entry)) findings.push(`${entry}: registration-free module is missing`);
+  const pending = [...pureEntries];
   const reached = new Set();
   while (pending.length) {
     const entry = pending.pop();
     if (reached.has(entry)) continue;
     reached.add(entry);
-    if (registrationEntries.includes(entry) || /^@aceshooting\/lyra-ui(?:$|\/components\/lr-)/u.test(entry)) findings.push(`root import eagerly reaches registration entry ${entry}`);
+    if (registrationEntries.includes(entry) || /^@aceshooting\/lyra-ui(?:$|\/components\/lr-)/u.test(entry)) findings.push(`registration-free import eagerly reaches registration entry ${entry}`);
     pending.push(...(graph.get(entry) ?? []));
   }
   return findings;

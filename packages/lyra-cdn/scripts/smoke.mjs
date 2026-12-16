@@ -33,6 +33,19 @@ const pages = {
   '/sr-latn.html': '<!doctype html><html lang="sr-Latn-RS"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
   '/zh-hant.html': '<!doctype html><html lang="zh-Hant-TW"><lr-copy-button id="copy" value="x"></lr-copy-button><script type="module" src="/lyra-ui.loader.js"></script></html>',
   '/preset-flag.html': `<!doctype html>${PRESET_FLAG_RESOLVER}<lr-flag id="flag" country="fr"></lr-flag><script type="module" src="/lyra-ui.loader.js"></script>`,
+  // A bare earlier tag and a classic one never shadow the tag that configures the loader.
+  '/shadowed.html': '<!doctype html><lr-button id="b">Go</lr-button><script src="/lyra-ui.loader.js?classic" data-lyra-autoload="true"></script><script type="module" src="/lyra-ui.loader.js"></script><script type="module" src="/lyra-ui.loader.js" data-lyra-loader data-lyra-autoload="false"></script>',
+  '/shadowed-unmarked.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script><script type="MODULE" src="/lyra-ui.loader.js" data-lyra-no-autoload></script>',
+  '/uppercase.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="MODULE" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
+  // Inline imports have no tag of their own; an unrelated module script is not the loader's.
+  '/inline-import.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module">import "/lyra-ui.loader.js";</script>',
+  '/unrelated-module.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/app.js"></script><script type="module" src="/latest/lyra-ui.loader.js" data-lyra-autoload="false"></script>',
+  '/narrow-discover.html': '<!doctype html><lr-button id="b">Go</lr-button><script type="module" src="/lyra-ui.loader.js"></script><script type="module">import { discover } from "/lyra-ui.loader.js"; window.discoverOnce = discover;</script>',
+  '/no-peers.html': '<!doctype html><lr-button id="b">Go</lr-button><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="NONE"></script>',
+  '/one-peer.html': '<!doctype html><lr-flag id="flag" country="fr"></lr-flag><lr-docx-editor></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers="@aceshooting/lyra-flags"></script>',
+  '/blank-peers.html': '<!doctype html><lr-docx-editor id="docx"></lr-docx-editor><script type="module" src="/lyra-ui.loader.js" data-lyra-optional-peers=" , "></script>',
+  '/early-discover.html': '<!doctype html><lr-gen-devtools id="gen"></lr-gen-devtools><script type="module" async>import { discover } from "/lyra-ui.loader.js"; window.early = document.readyState; await discover(document); window.defined = customElements.get("lr-gen-devtools") !== undefined;</script><script src="/slow.js"></script>',
+  '/locale-switch.html': '<!doctype html><html lang="en"><script type="module">import { stop } from "/lyra-ui.loader.js"; window.stopLoader = stop;</script></html>',
   '/late.html': '<!doctype html><script type="module" src="/lyra-ui.loader.js"></script><script>document.addEventListener("DOMContentLoaded",()=>document.body.append(document.createElement("lr-badge")))</script>',
 };
 const requested = [];
@@ -45,6 +58,15 @@ const server = createServer((request, response) => {
   }
   if (path === '/custom-flag.svg') {
     response.writeHead(200, { 'content-type': types['.svg'] }).end(CUSTOM_FLAG);
+    return;
+  }
+  if (path === '/app.js') {
+    response.writeHead(200, { 'content-type': types['.js'] }).end('export {};');
+    return;
+  }
+  // Holds the parser, and so DOMContentLoaded, while an async module already runs.
+  if (path === '/slow.js') {
+    setTimeout(() => response.writeHead(200, { 'content-type': types['.js'] }).end(''), 2000);
     return;
   }
   // An unpinned CDN URL that redirects to the versioned file.
@@ -188,6 +210,100 @@ try {
     [],
     'an unavailable optional companion does not fail sibling requests or throw uncaught page errors',
   );
+
+  for (const path of ['/shadowed.html', '/shadowed-unmarked.html', '/uppercase.html', '/unrelated-module.html']) {
+    const shadowed = await open(path);
+    await shadowed.page.waitForFunction(() => document.readyState === 'complete');
+    // wait-reason: attributes read from the wrong tag would define lr-button within this window.
+    await shadowed.page.waitForTimeout(500);
+    assert.equal(await shadowed.page.evaluate(() => customElements.get('lr-button') === undefined), true, `${path}: the configuring tag is the loader's`);
+    await shadowed.page.close();
+  }
+  const inline = await open('/inline-import.html');
+  await inline.page.waitForFunction(() => customElements.get('lr-button') !== undefined, undefined, { timeout: 15000 });
+  assert.deepEqual(inline.failures, []);
+
+  requested.length = 0;
+  const companionChunk = /\/(?:chunks\/(?:editor|devtools|gen-view)-|vendor\/lyra-flags\/)/;
+  const noPeers = await open('/no-peers.html');
+  await noPeers.page.waitForFunction(() => customElements.get('lr-button') !== undefined && customElements.get('lr-flag') !== undefined, undefined, { timeout: 15000 });
+  await noPeers.page.waitForLoadState('networkidle');
+  assert.equal(await noPeers.page.evaluate(() => customElements.get('lr-docx-editor') === undefined), true, 'no peers means no companion elements');
+  assert.deepEqual(requested.filter((path) => companionChunk.test(path)), [], 'no peers means no companion or flag requests');
+  const onePeer = await open('/one-peer.html');
+  await onePeer.page.waitForFunction(() => document.getElementById('flag').shadowRoot?.querySelector('img')?.naturalWidth > 0, undefined, { timeout: 15000 });
+  await onePeer.page.waitForLoadState('networkidle');
+  assert.equal(await onePeer.page.evaluate(() => customElements.get('lr-docx-editor') === undefined), true, 'an unlisted companion stays unloaded');
+  const blankPeers = await open('/blank-peers.html');
+  await blankPeers.page.waitForFunction(() => customElements.get('lr-docx-editor') !== undefined, undefined, { timeout: 20000 });
+
+  // One scan's peers are its own: the watcher the page started keeps every companion.
+  const narrow = await open('/narrow-discover.html');
+  await narrow.page.waitForFunction(() => window.discoverOnce !== undefined && customElements.get('lr-button') !== undefined, undefined, { timeout: 15000 });
+  const narrowed = await narrow.page.evaluate(async () => {
+    const container = document.createElement('div');
+    container.append(document.createElement('lr-docx-editor'));
+    await window.discoverOnce(container, { optionalPeers: [] });
+    const skipped = customElements.get('lr-docx-editor') === undefined;
+    const refused = await window.discoverOnce(container, { optionalPeers: [''] }).then(() => 'accepted', (error) => error.name);
+    document.body.append(document.createElement('lr-gen-devtools'));
+    return { skipped, refused };
+  });
+  assert.deepEqual(narrowed, { skipped: true, refused: 'TypeError' });
+  await narrow.page.waitForFunction(() => customElements.get('lr-gen-devtools') !== undefined, undefined, { timeout: 20000 });
+
+  const early = await open('/early-discover.html');
+  await early.page.waitForFunction(() => window.defined !== undefined, undefined, { timeout: 20000 });
+  assert.deepEqual(await early.page.evaluate(() => [window.early, window.defined]), ['loading', true], 'a scan before DOMContentLoaded loads companions');
+
+  const catalogPage = async () => {
+    const opened = await open('/locale-switch.html');
+    opened.errors = [];
+    opened.page.on('console', (message) => { if (message.type() === 'error') opened.errors.push(message.text()); });
+    await opened.page.waitForFunction(() => window.stopLoader !== undefined && document.readyState === 'complete');
+    requested.length = 0;
+    return opened;
+  };
+  const catalogRequests = () => requested.filter((path) => /\/chunks\//.test(path)).length;
+  const stopped = await catalogPage();
+  await stopped.page.evaluate(() => { document.documentElement.lang = 'de'; });
+  for (let attempt = 0; attempt < 100 && catalogRequests() === 0; attempt++) await stopped.page.waitForTimeout(50);
+  await stopped.page.waitForLoadState('networkidle');
+  assert.ok(catalogRequests() > 0, 'a language change loads its catalog');
+  requested.length = 0;
+  await stopped.page.evaluate(() => { window.stopLoader(); document.documentElement.lang = 'fr'; });
+  // wait-reason: a leaked observer would request the French catalog within this window.
+  await stopped.page.waitForTimeout(500);
+  assert.equal(catalogRequests(), 0, 'stop() also ends the language watch');
+  assert.deepEqual(stopped.errors, []);
+
+  // Every chunk is refused after a delay: each tried catalog is reported, best candidate first.
+  const refuseChunks = (page) => page.route(/\/chunks\/[^/]+\.js$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await route.fulfill({ status: 503, body: 'Unavailable' });
+  });
+  const reported = ({ errors }) => errors.filter((text) => text.includes('[lr-loader]')).map((text) => /the "([^"]+)" catalog/.exec(text)?.[1]);
+  const unavailable = await catalogPage();
+  await refuseChunks(unavailable.page);
+  await unavailable.page.evaluate(() => { document.documentElement.lang = 'de-CH'; });
+  for (let attempt = 0; attempt < 100 && reported(unavailable).length < 2; attempt++) await unavailable.page.waitForTimeout(50);
+  assert.deepEqual(reported(unavailable), ['de-CH', 'de'], 'failed catalog requests are reported');
+
+  const raced = await catalogPage();
+  await refuseChunks(raced.page);
+  await raced.page.evaluate(async () => {
+    document.documentElement.lang = 'de-CH';
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    document.documentElement.lang = 'en';
+  });
+  // wait-reason: a superseded load would try its next candidate within this window.
+  await raced.page.waitForTimeout(1000);
+  assert.deepEqual(reported(raced), ['de-CH'], 'a newer language ends the older load');
+
+  const unshipped = await catalogPage();
+  await unshipped.page.evaluate(() => { document.documentElement.lang = 'tlh-Latn'; });
+  await unshipped.page.waitForTimeout(300);
+  assert.deepEqual(reported(unshipped), [], 'an unshipped language is not an error');
 
   requested.length = 0;
   const textLocales = await open('/text-locales.html');

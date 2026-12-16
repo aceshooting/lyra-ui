@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createCatalog } from './catalog.js';
-import { DevtoolsEventLog, catalogRoles, flattenTree, nodeById, redactJson, sensitivePointers, summarizeDetail } from './devtools-model.js';
+import { DevtoolsEventLog, branchIds, catalogRoles, flattenTree, formatJson, nodeById, redactJson, sensitivePointers, summarizeDetail } from './devtools-model.js';
 import type { LyraGenNode } from './types.js';
 
 const tree: LyraGenNode = {
@@ -95,5 +95,33 @@ describe('devtools catalog roles', () => {
     const roles = catalogRoles(catalog);
     assert.deepEqual(roles.components.map(role => [role.name, role.tag, role.fieldPurpose]), [['alpha', 'input', 'general'], ['zeta', 'p', undefined]]);
     assert.deepEqual(roles.actions, [{ name: 'save', confirm: true }]);
+  });
+});
+
+describe('devtools hostile input', () => {
+  it('walks rejected documents with non-array children and stray entries without throwing', () => {
+    const hostile = { id: 'root', type: 'stack', children: 'oops' } as unknown as LyraGenNode;
+    assert.deepEqual(flattenTree(hostile, new Set(['root'])).map(row => row.id), ['root']);
+    const mixed = { id: 'root', type: 'stack', children: [null, 7, { id: 'a', type: 'text' }] } as unknown as LyraGenNode;
+    assert.deepEqual(flattenTree(mixed, new Set(['root'])).map(row => row.id), ['root', 'a']);
+    assert.deepEqual(branchIds(hostile), []);
+    assert.equal(nodeById(mixed, 'a')?.type, 'text');
+    const cyclic = { id: 'loop', type: 'stack', children: [] as LyraGenNode[] };
+    cyclic.children.push(cyclic);
+    assert.deepEqual(flattenTree(cyclic, new Set(['loop'])).map(row => row.id), ['loop']);
+  });
+
+  it('formats unserializable values with a fallback instead of throwing', () => {
+    const cyclic = Object.create(null) as Record<string, unknown>;
+    cyclic['self'] = cyclic;
+    assert.equal(formatJson(cyclic, 100, 'unreadable'), 'unreadable');
+  });
+
+  it('masks numeric secret copies and state-shaped payloads by path', () => {
+    const pointers = new Set(['/pin', '/flag']);
+    const summary = summarizeDetail({ name: 'submit', payload: { flag: true, other: 1 }, copy: 9876 }, { pin: 9876, flag: true }, pointers, '***');
+    assert.ok(!summary.includes('9876'));
+    assert.ok(!summary.includes('true'));
+    assert.ok(summary.includes('"other": 1'));
   });
 });

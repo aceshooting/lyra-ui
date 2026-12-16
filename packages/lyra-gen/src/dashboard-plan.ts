@@ -1,7 +1,7 @@
 import { exportableRoles } from './data-export.js';
-import { readPointer } from './references.js';
+import { parsePointer, readPointer } from './references.js';
 import { createSurfaceState, validateView } from './runtime.js';
-import { snapshotJson, validateSchema } from './schema.js';
+import { HARD_LIMITS, snapshotJson, validateSchema } from './schema.js';
 import type { JsonValue, LyraGenCatalog, LyraGenLimits, LyraGenNode, LyraGenView } from './types.js';
 
 /** A static finding about a panel; `nodeId` names the panel it belongs to. */
@@ -242,7 +242,8 @@ export function planDashboard(view: LyraGenView, catalog: LyraGenCatalog, option
       controls: freeze(inside), warnings: freeze(warnings)
     }));
   };
-  walk(view.root, node => { if (node !== view.root && (topLevel.has(node.id) || isPanelNode(node))) build(node); });
+  // A root that queries, repeats or reads live data is a panel too, so its sources and failures are never dropped.
+  walk(view.root, node => { if (topLevel.has(node.id) || isPanelNode(node)) build(node); });
   const reported = new Set(panels.flatMap(panel => panel.warnings));
   // A board child that is not itself a plan panel still reports its layout warning at plan level.
   const layoutOnly = [...layout.values()].filter(warning => !reported.has(warning));
@@ -265,7 +266,7 @@ export interface LyraDashboardDryRunOptions {
   /** Initial values of bound state, as `lr-gen-view.bindingState`. */
   readonly bindingState?: JsonValue;
   readonly signal?: AbortSignal;
-  /** Per-query ceiling in milliseconds (default 10000). */
+  /** Per-query ceiling in milliseconds (default 10000; longer values clamp to the 2147483647 ms timer maximum). */
   readonly timeoutMs?: number;
   /** At most this many queries run (default 50); the rest fail. */
   readonly maxQueries?: number;
@@ -295,6 +296,27 @@ export interface LyraDashboardDryRun {
   readonly panels: readonly LyraDashboardDryRunPanel[];
 }
 
+/** Whether the view could show the live value at `pointer`: present but inadmissible data is told apart from missing data. */
+function liveValueState(data: JsonValue, pointer: string): 'ok' | 'missing' | 'unreadable' {
+  const read = readPointer(data, pointer);
+  if (read.ok) return snapshotJson(read.value, HARD_LIMITS).ok ? 'ok' : 'unreadable';
+  const path = parsePointer(pointer);
+  if (!path.ok) return 'missing';
+  // A read fails alike for an absent member and an accessor; only the latter is unreadable.
+  let current: unknown = data;
+  try {
+    for (const segment of path.value) {
+      if (current === null || typeof current !== 'object') return 'missing';
+      const descriptor = Object.getOwnPropertyDescriptor(current, segment);
+      if (!descriptor) return 'missing';
+      if (!('value' in descriptor)) return 'unreadable';
+      current = descriptor.value;
+    }
+  } catch { return 'unreadable'; }
+  return 'missing';
+}
+/** The longest delay a timer honours; longer delays overflow and fire immediately. */
+const MAX_TIMEOUT_MS = 2_147_483_647;
 const SEVERITY: Readonly<Record<LyraDashboardDryRunStatus, number>> = { ok: 0, empty: 1, oversized: 2, 'invalid-result': 3, failed: 4 };
 const MESSAGES: Readonly<Record<LyraDashboardDryRunStatus, string | undefined>> = {
   ok: undefined, empty: 'The data source returned nothing to show.', failed: 'The data source could not be read.',
@@ -336,7 +358,8 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
   const supplied = snapshotJson(options.bindingState ?? {}, options.limits);
   let values: JsonValue = {};
   try { if (supplied.ok) values = createSurfaceState(accepted, supplied.value, options.limits).values; } catch { values = {}; }
-  const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 10_000;
+  // Timers overflow past 2^31 - 1 ms and would fire at once, so longer ceilings clamp to it.
+  const timeoutMs = typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0 ? Math.min(options.timeoutMs, MAX_TIMEOUT_MS) : 10_000;
   const maxQueries = typeof options.maxQueries === 'number' && Number.isFinite(options.maxQueries) && options.maxQueries >= 0 ? Math.floor(options.maxQueries) : 50;
   const outcomes = new Map<string, Outcome>();
   let started = 0;
@@ -347,8 +370,9 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     if (isEmptyValue(value)) return 'empty';
     if (reads.length > 0 && reads.every(pointer => !readPointer(value, pointer).ok)) return 'empty';
     if (node.repeat && node.repeat.from !== 'state') {
+      // A missing or non-array item list repeats nothing, exactly like an empty one.
       const items = readPointer(value, node.repeat.items);
-      if (items.ok && Array.isArray(items.value) && items.value.length === 0) return 'empty';
+      if (!items.ok || !Array.isArray(items.value) || items.value.length === 0) return 'empty';
     }
     return 'ok';
   };
@@ -389,7 +413,9 @@ export async function dryRunDashboard(view: LyraGenView, catalog: LyraGenCatalog
     });
     if (!node.dataQuery && options.liveData !== undefined && !names.length) {
       const reads = Object.values(node.liveReads ?? {});
-      if (reads.length > 0 && reads.every(pointer => !readPointer(options.liveData!, pointer).ok)) worsen('empty');
+      // Like the view, only the values this panel reads are judged, whatever else the host publishes.
+      const states = reads.map(pointer => liveValueState(options.liveData!, pointer));
+      if (reads.length > 0 && !states.includes('ok')) worsen(states.includes('unreadable') ? 'invalid-result' : 'empty');
     }
     const message = MESSAGES[status];
     return freeze({ nodeId: panel.nodeId, role: panel.role, ...(panel.label !== undefined ? { label: panel.label } : {}), status, queries: freeze(names), ...(message !== undefined ? { message } : {}) });

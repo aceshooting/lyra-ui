@@ -1,5 +1,5 @@
 import { createTargetProjection, nextPaintSerial, readCompletionInput } from './completion-data.mjs';
-import { exactArray, isFiniteNumber, isPositiveInteger, ownDataField } from './validation.mjs';
+import { exactArray, isFiniteNumber, isPlainPrototype, isPositiveInteger, ownDataField } from './validation.mjs';
 
 const fail = () => { throw new TypeError('Scene completion unavailable.'); };
 const positive = isPositiveInteger;
@@ -35,7 +35,7 @@ function frameData(value, input) {
   if (!allocation) fail();
   const ownerToken = field(source, 'ownerToken');
   if (!object(ownerToken) || !Object.isFrozen(ownerToken) || Reflect.ownKeys(ownerToken).length !== 0 ||
-      ![Object.prototype, null].includes(Object.getPrototypeOf(ownerToken))) fail();
+      !isPlainPrototype(Object.getPrototypeOf(ownerToken))) fail();
   stamp.ownerToken = ownerToken;
   for (const key of ['contextEpoch', 'styleRevision', 'samplingViewRevision', 'layoutRevision', 'allocationRevision',
     'acceptedSceneRevision', 'installedSceneRevision', 'placementRevision', 'paintRevision']) {
@@ -87,7 +87,7 @@ export function createSceneCompletionDiagnostics(report) {
     try {
       const publicationToken = field(input, 'publicationToken');
       if (!positive(scopeGeneration) || !object(publicationToken) || !Object.isFrozen(publicationToken) ||
-          Reflect.ownKeys(publicationToken).length !== 0 || ![Object.prototype, null].includes(Object.getPrototypeOf(publicationToken))) return;
+          Reflect.ownKeys(publicationToken).length !== 0 || !isPlainPrototype(Object.getPrototypeOf(publicationToken))) return;
       if (latest?.input.deref() === input && latest.publicationToken === publicationToken && latest.scopeGeneration === scopeGeneration) return;
       record = Object.freeze({ input: new WeakRef(input), publicationToken, scopeGeneration, code: 'completion-unavailable' });
     } catch { return; }

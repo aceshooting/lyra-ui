@@ -100,6 +100,13 @@ viewportCases['viewport-constrain-disposal-stops-transition'] = () => {
   viewport.transitionTo({ ...before, yaw: 1 }); viewport.renderNow();
   return { passed: callsToConstrain === 1 && viewport.disposed && viewport.orbit === before && active.calls.camera.length === 0 };
 };
+viewportCases['viewport-css-transform-picking'] = () => {
+  const points = [], { viewport, container } = mount({ pick: (x, y) => { points.push([x, y]); return 1; } });
+  container.style.transformOrigin = '0 0'; container.style.transform = 'scale(0.5)';
+  const at = { bubbles: true, pointerId: 1, button: 0, clientX: 120, clientY: 80 };
+  viewport.canvas.dispatchEvent(new PointerEvent('pointerdown', at)); viewport.canvas.dispatchEvent(new PointerEvent('pointerup', at));
+  return { passed: points.length === 1 && Math.abs(points[0][0] - 240) < 0.5 && Math.abs(points[0][1] - 160) < 0.5, points };
+};
 viewportCases['viewport-frame-errors-propagate'] = () => {
   const { viewport, calls } = mount(); const marker = new Error('frame callback');
   viewport.onFrame(() => { throw marker; });

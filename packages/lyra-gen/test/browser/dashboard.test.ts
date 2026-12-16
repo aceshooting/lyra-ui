@@ -387,6 +387,29 @@ describe('controlled generated dashboard composition', () => {
     } finally { dashboard.dispose(); }
   });
 
+  it('skips no-op layout saves, ignores setKeys after disposal and reports only changed table selections', async () => {
+    const saved: unknown[] = [];
+    const dashboard = await mounted({ persist: async next => { saved.push(next); return true; } });
+    const shared = new SharedDashboardState(() => true);
+    const reported: string[][] = [];
+    const linked = bindDashboardSelection({ table: table(dashboard), chart: chart(dashboard), shared, scope: 'noop', rowId: row => row.c0, keys: ['North', 'South'], onSelection: snapshot => { reported.push([...snapshot.selection]); } });
+    try {
+      reported.length = 0;
+      const pinned = dashboard.binding.state.panels[0]!.pinned === true;
+      expect(await dashboard.binding.setPinned(dashboard.binding.state.panels[0]!.id, pinned)).to.equal(true);
+      expect(saved.length).to.equal(0);
+      expect(dashboard.binding.state.revision).to.equal(0);
+      const fire = (keys: string[]): void => { table(dashboard).dispatchEvent(new CustomEvent('lr-selection-change', { detail: { selectedRowKeys: new Set(keys) } })); };
+      fire(['North']);
+      fire(['North']);
+      table(dashboard).dispatchEvent(new CustomEvent('lr-selection-change', { detail: null }));
+      expect(reported).to.deep.equal([['North']]);
+      linked.dispose();
+      linked.setKeys(['South'], new Set(['South']));
+      expect(shared.snapshot('noop').selection).to.deep.equal(['North']);
+    } finally { linked.dispose(); shared.dispose(); dashboard.dispose(); }
+  });
+
   it('does not apply a failed conditional save or a late save after disposal', async () => {
     const response = deferred<boolean>();
     const dashboard = await mounted({ persist: () => response.promise });

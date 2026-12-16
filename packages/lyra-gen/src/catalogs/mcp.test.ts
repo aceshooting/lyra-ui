@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCatalog, initialCatalog } from '../catalog.js';
+import { createCatalog, initialCatalog, mcpAppCatalog } from '../catalog.js';
 import { buildCatalogPrompt } from '../prompts.js';
 import { createAction, validateView } from '../runtime.js';
 import { mcpAppActions, mcpAppComponents, mcpToolCallAction, type LyraGenMcpAppOptions } from './mcp.js';
@@ -84,4 +84,39 @@ test('input is offered only while a resource accepts it', () => {
   assert.equal(buildCatalogPrompt(catalog).includes('optionally pass bounded scalar input'), false);
   assert.ok(buildCatalogPrompt(build()).includes('optionally pass bounded scalar input'));
   assert.throws(() => props({ resources: { a: { uri: 'ui://x', html: 'x', input: 'no' as unknown as boolean } } }), TypeError);
+});
+
+test('an app declared input:false never receives generated input, even when another app accepts it', () => {
+  const catalog = build({ resources: { quiet: { uri: 'ui://reports/quiet', html: '<p>q</p>', input: false }, open: { uri: 'ui://reports/open', html: '<p>o</p>' } } });
+  const component = catalog.components['mcp-app']!;
+  const quiet = component.prepareProperties!({ app: 'quiet', label: 'Quiet', input: { q: 'x' } }) as { resource: Record<string, unknown> };
+  assert.equal(Object.hasOwn(quiet.resource, 'metadata'), false);
+  const open = component.prepareProperties!({ app: 'open', label: 'Open', input: { q: 'x' } }) as { resource: { metadata?: unknown } };
+  assert.deepEqual(open.resource.metadata, { toolInput: { q: 'x' } });
+});
+
+test('resource src must be a bounded relative or HTTP(S) URL', () => {
+  for (const src of ['javascript:alert(1)', 'data:text/html,<script>1</script>', `https://apps.example.com/${'a'.repeat(3000)}`, '//evil.example/x', 'https://apps.example.com/‮x']) {
+    assert.throws(() => mcpAppComponents(initialCatalog, { resources: { app: { uri: 'ui://a/b', src } } }), TypeError, src);
+  }
+  assert.doesNotThrow(() => mcpAppComponents(initialCatalog, { resources: { app: { uri: 'ui://a/b', src: '/apps/a.html' } } }));
+  assert.doesNotThrow(() => mcpAppComponents(initialCatalog, { resources: { app: { uri: 'ui://a/b', src: 'http://localhost:8080/a' } } }));
+});
+
+test('mcpAppCatalog refuses to overwrite a base tool-call action and admits options once', () => {
+  const base = createCatalog({ ...initialCatalog, id: 'with-action', actions: { ...initialCatalog.actions, [mcpToolCallAction]: { payload: { type: 'object', properties: {}, additionalProperties: false } } } });
+  assert.throws(() => mcpAppCatalog(base, options), TypeError);
+  let reads = 0;
+  const counted = { get resources() { reads++; return options.resources; }, tools: options.tools };
+  mcpAppCatalog(initialCatalog, counted as LyraGenMcpAppOptions);
+  assert.ok(reads <= 3, `resources read ${reads} times`);
+});
+
+test('admitted resources and host capabilities are deep-frozen', () => {
+  const csp = { connectDomains: ['https://api.example.com'] };
+  const capabilities = { nested: { list: ['a'] } };
+  const catalog = build({ resources: { chart: { uri: 'ui://r/c', html: '<p>c</p>', csp } }, protocol: 'mcp-apps', hostCapabilities: capabilities });
+  const prepared = catalog.components['mcp-app']!.prepareProperties!({ app: 'chart', label: 'C' }) as { resource: { csp: { connectDomains: string[] } }; hostCapabilities: { nested: { list: string[] } } };
+  assert.equal(Object.isFrozen(prepared.resource.csp.connectDomains), true);
+  assert.equal(Object.isFrozen(prepared.hostCapabilities.nested.list), true);
 });

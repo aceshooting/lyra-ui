@@ -64,6 +64,28 @@ describe('generated view render performance', () => {
     expect(readyEvents).to.equal(1);
   });
 
+  it('does a bounded amount of checking for one live update, whatever else the live data holds', async () => {
+    const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .catalog=${catalog()} .liveData=${live(500, 'first')}></lr-gen-view>`);
+    const ready = oneEvent(element, 'lr-gen-ready');
+    element.document = view(500);
+    await ready;
+    let inspected = 0, weakSets = 0;
+    const counted = <T extends object>(target: T): T => new Proxy(target, {
+      ownKeys(value) { const keys = Reflect.ownKeys(value); inspected += keys.length; return keys; },
+      getOwnPropertyDescriptor(value, key) { inspected++; return Reflect.getOwnPropertyDescriptor(value, key); },
+    });
+    const originalWeakSet = globalThis.WeakSet;
+    globalThis.WeakSet = new Proxy(originalWeakSet, { construct(target, args, self) { weakSets++; return Reflect.construct(target, args, self) as object; } });
+    try {
+      const next = live(500, 'second') as Record<string, JsonValue>;
+      element.liveData = counted({ ...next, values: counted(next['values'] as object) as JsonValue });
+      await waitUntil(() => node(element, 'item-490').title === 'second', 'The live update renders', { timeout: 10000 });
+    } finally { globalThis.WeakSet = originalWeakSet; }
+    // Fifty nodes follow a two-step pointer each; the 450 values no node shows are never inspected.
+    expect(inspected, 'live members inspected').to.be.at.most(100);
+    expect(weakSets, 'cycle sets allocated').to.be.at.most(2);
+  });
+
   it('re-prepares only nodes that read changed sources and keeps every element across a live tick', async () => {
     const prepared: unknown[] = [];
     // Every item computes a label from a literal, so a host function call marks each node preparation.

@@ -15,7 +15,7 @@ export interface LyraGenValidationOptions {
   /**
    * With `recovery: 'isolate'`, the most independent components that may be replaced by a marker
    * before the whole view is rejected (`isolation.limit`, an error, so a repair round runs). Unset
-   * keeps today's unlimited isolation.
+   * or `Infinity` keeps unlimited isolation; `NaN` or a non-number allows none.
    */
   readonly maxIsolated?: number;
   /**

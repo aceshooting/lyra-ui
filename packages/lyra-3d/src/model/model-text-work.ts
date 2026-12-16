@@ -22,6 +22,17 @@ export function* decodeModelText(bytes: Uint8Array): ModelWorkGenerator<string[]
   return chunks;
 }
 
+/** Advances to the next newline, or to the end, spending one unit per byte read. */
+export function* scanModelLine(bytes: Uint8Array, start: number): ModelWorkGenerator<number> {
+  let offset = start; let found = false;
+  yield { unit: 'bytes', run(limit) {
+    const window = bytes.subarray(offset, offset + limit); const newline = window.indexOf(10);
+    found = newline >= 0; offset += found ? newline : window.length;
+    return { used: found ? newline + 1 : window.length, done: found || offset === bytes.length };
+  } };
+  return offset;
+}
+
 export class ModelTextCursor {
   private chunk = 0;
   private offset = 0;

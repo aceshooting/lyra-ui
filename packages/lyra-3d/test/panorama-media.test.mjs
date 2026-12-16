@@ -37,18 +37,17 @@ test('drawable canvases and bitmaps are admitted as still images; anything else 
   assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: { width: 10, height: 10 } }), /Unsupported panorama image/u);
 });
 
-test('media from another window is recognised by that window\'s own constructors', (t) => {
+test('a claimed document or window never vouches for media, even where this realm lacks an interface', (t) => {
   class ForeignCanvas extends Canvas {}
   class ForeignVideo extends Video {}
-  withGlobals(t, {});
-  const window = { HTMLCanvasElement: ForeignCanvas, HTMLVideoElement: ForeignVideo };
-  const canvas = Object.assign(new ForeignCanvas(64, 32), { ownerDocument: { defaultView: window } });
+  withGlobals(t, { HTMLCanvasElement: Canvas });
+  const owned = { ownerDocument: { defaultView: { HTMLVideoElement: ForeignVideo, OffscreenCanvas: Object, ImageBitmap: Object } } };
+  assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: { width: 64, height: 32, ...owned } }), /Unsupported panorama image/u);
+  assert.throws(() => inspectPanoramaMedia({ kind: 'video', video: Object.assign(new ForeignVideo(), owned) }), /decoded frame/u);
+  // The claim is not even read.
+  const canvas = new ForeignCanvas(64, 32);
+  Object.defineProperty(canvas, 'ownerDocument', { get() { throw new Error('ownerDocument was read'); } });
   assert.equal(inspectPanoramaMedia({ kind: 'image', image: canvas }).width, 64);
-  const video = Object.assign(new ForeignVideo(), { ownerDocument: { defaultView: window } });
-  assert.equal(inspectPanoramaMedia({ kind: 'video', video }).height, 200);
-  // A document without a window falls back to the global constructors, which do not match.
-  const orphan = Object.assign(new ForeignCanvas(64, 32), { ownerDocument: { defaultView: null } });
-  assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: orphan }), /Unsupported panorama image/u);
 });
 
 test('dimensions must be positive whole pixels within the texture budget', (t) => {
@@ -112,4 +111,22 @@ test('null media payloads and missing documents are refused without uncaught Typ
   assert.throws(() => inspectPanoramaMedia({ kind: 'video', video: null }), /decoded frame/u);
   withGlobals(t, { document: undefined });
   assert.throws(() => probePanoramaMedia({ kind: 'image', element: {}, width: 4, height: 2 }), /validation is unavailable/u);
+});
+
+test('with platform interfaces present, media is recognised by brand, not by a claimed owner window or own properties', (t) => {
+  // Brand-checked accessors, like WebIDL attributes: a non-instance throws from the getter.
+  class BrandedCanvas { #width; #height; constructor(width, height) { this.#width = width; this.#height = height; }
+    get width() { return this.#width; } get height() { return this.#height; } }
+  class BrandedImage { #complete; constructor(complete) { this.#complete = complete; }
+    get naturalWidth() { return this.#complete ? 640 : 0; } get naturalHeight() { return this.#complete ? 320 : 0; } get complete() { return this.#complete; } }
+  withGlobals(t, { HTMLCanvasElement: BrandedCanvas, HTMLImageElement: BrandedImage });
+  const forged = { width: 64, height: 32, complete: true, naturalWidth: 64, naturalHeight: 32,
+    ownerDocument: { defaultView: { HTMLImageElement: Object, HTMLCanvasElement: Object } } };
+  assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: forged }), /Unsupported panorama image/u);
+  const canvas = new BrandedCanvas(128, 64);
+  Object.defineProperty(canvas, 'width', { value: 1 });
+  assert.deepEqual([inspectPanoramaMedia({ kind: 'image', image: canvas }).width, inspectPanoramaMedia({ kind: 'image', image: canvas }).height], [128, 64],
+    'dimensions come from the interface, not a shadowing own property');
+  assert.equal(inspectPanoramaMedia({ kind: 'image', image: new BrandedImage(true) }).width, 640);
+  assert.throws(() => inspectPanoramaMedia({ kind: 'image', image: new BrandedImage(false) }), /already be loaded/u);
 });

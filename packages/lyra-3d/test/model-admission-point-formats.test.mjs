@@ -159,7 +159,7 @@ test('binary STL measures facets exactly and refuses non-finite floats', () => {
 test('OBJ polygons accept the slash forms and are bounded and checked against the declared data', () => {
   const base = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n';
   for (const face of ['f 1 2 3', 'f 1/1 2/1 3/1', 'f 1//1 2//1 3//1', 'f 1/1/1 2/1/1 3/1/1', 'f -3 -2 -1']) assert.equal(admitModel(utf8(`${base}${face}\n`), 'obj').vertices, 3, face);
-  assert.equal(admitModel(utf8('v 0 0 0 0.5 0.5 0.5\nv 1 0 0\nv 0 1 0\nf 1 2 3\ns off\ng group\no object\n'), 'obj').vertices, 3);
+  assert.equal(admitModel(utf8('v 0 0 0 0.5 0.5 0.5\nv 1 0 0 1 1 1\nv 0 1 0 0 0 0\nf 1 2 3\ns off\ng group\no object\n'), 'obj').vertices, 3);
   assert.equal(admitModel(utf8('# comment only\n\nv 0 0 0\n'), 'obj').vertices, 1);
   const bad = (face, code) => refused(() => admitModel(utf8(`${base}${face}\n`), 'obj'), code);
   bad('f 1 2');
@@ -178,5 +178,5 @@ test('OBJ polygons accept the slash forms and are bounded and checked against th
   bad('f 1 2 3 # trailing comment', 'unsupported');
   bad('f 1 2 3 \\', 'unsupported');
   bad(`f ${Array.from({ length: 257 }, () => '1').join(' ')}`, 'limit');
-  assert.equal(admitModel(utf8(`${base}l 1/1 2/1\np 1 2 3\n`), 'obj').vertices, 5);
+  assert.equal(admitModel(utf8(`${base}o edges\nl 1/1 2/1\no corners\np 1 2 3\n`), 'obj').vertices, 5);
 });

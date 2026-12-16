@@ -4,9 +4,15 @@ interface XrSupportEnvironment {
 }
 
 /** Queries immersive-vr support without requesting permission or creating a session. */
-export async function isLyra3dXrSupported(): Promise<boolean> {
+export function isLyra3dXrSupported(): Promise<boolean> {
+  return isXrSupportedIn(globalThis);
+}
+
+/** {@link isLyra3dXrSupported} for a specific window, such as the one that owns an engine canvas. */
+export async function isXrSupportedIn(view: object | null): Promise<boolean> {
   try {
-    const environment: XrSupportEnvironment = globalThis;
+    if (!view) return false;
+    const environment: XrSupportEnvironment = view;
     if (environment.isSecureContext !== true) return false;
     const navigator = environment.navigator;
     if (!isObject(navigator)) return false;

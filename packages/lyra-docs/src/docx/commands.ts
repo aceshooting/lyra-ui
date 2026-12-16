@@ -63,7 +63,9 @@ export function normalizeDocxAction(value: unknown): DocxResult<DocxAction> {
         const description = text(action['description'], DOCX_LIMITS.imageDescription, true);
         if (!description.ok) return description;
         if (!isDocxXmlText(title.value) || !isDocxXmlText(description.value)) return invalid;
-        return success(Object.freeze({ type, title: title.value, description: description.value }));
+        // A stored carriage return would make every later image insertion refuse the document.
+        const lines = (value: string) => value.replace(/\r\n?/g, '\n');
+        return success(Object.freeze({ type, title: lines(title.value), description: lines(description.value) }));
       }
       case 'delete-image':
         return keys(action, ['type']) ? success(Object.freeze({ type })) : invalid;

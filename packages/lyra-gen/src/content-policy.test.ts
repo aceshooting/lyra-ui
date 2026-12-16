@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCatalog, initialCatalog, subsetCatalog } from './catalog.js';
-import { validateContentProperties, validateNavigationDestination } from './content-policy.js';
+import { assertComponentContentPolicy, isReviewedUrl, validateContentProperties, validateNavigationDestination } from './content-policy.js';
+import * as admission from './json-admission.js';
+const { jsonEqual } = admission;
+import { snapshotJson, validateSchema } from './schema.js';
 import { validateView } from './runtime.js';
-import type { JsonValue, LyraGenCatalog, LyraGenFieldPolicy, LyraGenNode } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenFieldPolicy, LyraGenNode, LyraGenSchema } from './types.js';
 
 const field: LyraGenNode = { id: 'secret', type: 'input', props: { label: 'Verification code', value: '' }, bindings: { value: '/code' } };
 const view = (catalog: LyraGenCatalog, root = field, surfaceId = 'checkout') => ({ version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId, revision: 0, root });
@@ -107,4 +110,90 @@ test('shallow-frozen host registries cannot retain mutable approval references',
   mutable.props.label = 'Changed';
   assert.equal(catalog.fieldPolicy?.approvedFields?.[0]?.node.props?.['label'], 'Reviewed');
   assert.equal(validateView(view(catalog, mutable), catalog).ok, false);
+});
+
+test('createCatalog freezes policy data below an already frozen component shell', () => {
+  const origins = ['https://media.example'];
+  const component = Object.freeze({ tag: 'img', properties: { src: { type: 'string' }, alt: { type: 'string' } }, urlSinks: { src: { kind: 'media', origins } } });
+  createCatalog({ id: 'frozen-shell', version: '1', components: { image: component } } as unknown as LyraGenCatalog);
+  assert.equal(Object.isFrozen(origins), true);
+  assert.equal(Object.isFrozen(component.urlSinks.src), true);
+});
+
+test('the field policy is read once and its snapshot is what gets validated', () => {
+  let reads = 0;
+  const definition = { id: 'policy-read', version: '1', components: { input: initialCatalog.components['input']! }, get fieldPolicy() { return reads++ === 0 ? { approvedFields: 'not-an-array' } : { requireApprovedFields: true }; } };
+  assert.throws(() => createCatalog(definition as unknown as LyraGenCatalog), TypeError);
+  assert.throws(() => createCatalog({ id: 'policy-array', version: '1', components: { input: initialCatalog.components['input']! }, fieldPolicy: [] } as unknown as LyraGenCatalog), TypeError);
+  assert.throws(() => createCatalog({ id: 'policy-null-entry', version: '1', components: { input: initialCatalog.components['input']! }, fieldPolicy: { approvedFields: [null] } } as unknown as LyraGenCatalog), TypeError);
+});
+
+test('reviewed URLs refuse encoded dot segments, bidi controls, empty userinfo and oversized values', () => {
+  for (const value of ['/a/%2e%2e/b', '/a/%2E./b', '/a/.%2e', '/a/%2e/b', '/files/\u202eexe.png', 'https://media.example/a/%2e%2e/b', 'https://media.example/a/../b']) assert.equal(isReviewedUrl(value), false, value);
+  assert.equal(isReviewedUrl('/a/b%2ec/d'), true);
+  const policy = { origins: ['https://media.example'] };
+  assert.equal(validateNavigationDestination('https://@media.example/x', policy).ok, false);
+  assert.equal(validateNavigationDestination(`https://media.example/${'a'.repeat(3000)}`, policy).ok, false);
+  assert.equal(validateNavigationDestination('https://media.example/x', policy).ok, true);
+});
+
+test('open-map URL inspection fails closed past its bounds and on cyclic schemas', () => {
+  let schema = { type: 'object', properties: {}, additionalProperties: { type: 'string' } } as unknown as LyraGenSchema;
+  let value: JsonValue = { href: 'https://evil.example' };
+  for (let level = 0; level < 40; level++) {
+    schema = { anyOf: [{ type: 'object', properties: { n: schema } }] } as LyraGenSchema;
+    value = { n: value };
+  }
+  const component = { tag: 'div', properties: { data: schema } } as unknown as LyraGenComponent;
+  assert.ok(validateContentProperties({ data: value }, component).some(item => item.code === 'content.url-profile'));
+  const cyclic: { type: 'object'; properties: Record<string, unknown> } = { type: 'object', properties: {} };
+  cyclic.properties['self'] = cyclic;
+  assert.throws(() => assertComponentContentPolicy({ tag: 'div', properties: { data: cyclic } } as unknown as LyraGenComponent), TypeError);
+});
+
+test('JSON equality and admission treat negative zero as zero, like a JSON round trip', () => {
+  assert.equal(jsonEqual(-0, 0), true);
+  assert.equal(jsonEqual([-0], [0]), true);
+  assert.equal(jsonEqual({ a: -0 }, { a: 0 }), true);
+  assert.equal(jsonEqual([1, 2], { 0: 1, 1: 2 }), false);
+  const admitted = snapshotJson({ value: -0 });
+  assert.equal(admitted.ok && Object.is((admitted.value as { value: number }).value, 0), true);
+});
+
+test('a schema validated under many different limits keeps a bounded number of compiled entries', () => {
+  const schema = Object.freeze({ type: 'string', maxLength: 8 }) as LyraGenSchema;
+  for (let bytes = 100; bytes < 140; bytes++) assert.equal(validateSchema('ok', schema, { maxBytes: bytes }).ok, true);
+  const entries = (admission as { compiledSchemaEntries?: (schema: object) => number }).compiledSchemaEntries?.(schema) ?? Infinity;
+  assert.ok(entries <= 8, String(entries));
+});
+
+/** Sets allocated while `work` runs: a machine-independent measure of the per-value policy work. */
+function weakSetsDuring(work: () => void): number {
+  const original = globalThis.WeakSet;
+  let count = 0;
+  globalThis.WeakSet = new Proxy(original, { construct(target, args, self) { count++; return Reflect.construct(target, args, self) as object; } });
+  try { work(); } finally { globalThis.WeakSet = original; }
+  return count;
+}
+
+test('checking a value again against a frozen schema does not walk the schema again', () => {
+  const catalog = createCatalog({ id: 'work', version: '1', components: { item: { tag: 'p', properties: {
+    title: { type: 'string' },
+    rows: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' } } } },
+  } } } } as LyraGenCatalog);
+  const component = catalog.components['item']!;
+  const props = { title: 'A', rows: [{ name: 'B' }] };
+  assert.deepEqual(validateContentProperties(props, component), []);
+  assert.equal(validateSchema('A', component.properties['title']!).ok, true);
+  assert.equal(weakSetsDuring(() => { for (let index = 0; index < 100; index++) validateContentProperties(props, component); }), 0);
+  assert.equal(weakSetsDuring(() => { for (let index = 0; index < 100; index++) validateSchema('A', component.properties['title']!); }), 0);
+});
+
+test('a remembered schema verdict never hides a nested URL added to a schema that can still change', () => {
+  const inner: { type: 'object'; properties: Record<string, LyraGenSchema> } = { type: 'object', properties: {} };
+  // Frozen at the top only: what lies below can still change.
+  const component = { tag: 'div', properties: { data: Object.freeze({ type: 'array', items: inner }) } } as unknown as LyraGenComponent;
+  assert.deepEqual(validateContentProperties({ data: [] }, component), []);
+  inner.properties['href'] = { type: 'string' };
+  assert.ok(validateContentProperties({ data: [] }, component).some(item => item.code === 'content.url-profile'));
 });

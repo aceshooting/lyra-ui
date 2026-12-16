@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group, PerspectiveCamera, Scene } from 'three';
+import { Group, Matrix4, PerspectiveCamera, Scene } from 'three';
 import { createPanoramaEngine } from '../dist/panorama/engine.js';
 import { normalizePanoramaCamera, panoramaOrbit, panoramaPoint, projectPanoramaPoint } from '../dist/panorama/camera.js';
 import { DEFAULT_ORBIT_CAMERA, orbitCameraPose } from '../dist/core/orbit.js';
@@ -127,6 +127,21 @@ test('paused seek refreshes on completion and on its presented frame without sta
   watcher.dispose();
 });
 
+test('video observation follows the visibility of the document presenting the canvas', async () => {
+  const { engine, viewport, host } = harness();
+  const presenting = new OwnerDocument(); viewport.canvas = { ownerDocument: presenting };
+  const video = new Video(); video.ownerDocument = new OwnerDocument();
+  engine.setData({ source: { kind: 'video', video } }, 0); await engine.mount({}, host);
+  assert.equal(video.frames.size, 1);
+  presenting.hidden = true; presenting.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(video.frames.size, 0, 'a hidden presenting document stops observation');
+  presenting.hidden = false; presenting.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(video.frames.size, 1);
+  video.ownerDocument.hidden = true; video.ownerDocument.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(video.frames.size, 1, 'the video element document does not govern presentation');
+  engine.dispose(); assert.equal(video.frames.size, 0);
+});
+
 test('video context loss and source replacement retire active fallback observation', async () => {
   const { engine, viewport, host, callbacks } = harness();
   const video = new Video(); video.currentTime = 0; video.ownerDocument = new OwnerDocument();
@@ -152,7 +167,7 @@ test('video context loss and source replacement retire active fallback observati
 });
 
 test('failed replacement preserves revision and hotspots; disposal during rendering callback retires viewport', async () => {
-  const { engine, viewport, host } = harness();
+  const { engine, host } = harness();
   engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 0]) }, 0);
   assert.throws(() => engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 2]) }, 1));
   engine.setData({ source: source(), hotspotAngles: new Float32Array([0.5, 0]) }, 1);
@@ -175,6 +190,80 @@ test('retained image dimension drift fails once and preserves caller media owner
   original.viewport.tick(0); dimensions = 800; original.viewport.tick(1); original.viewport.tick(2);
   assert.equal(lost, 1); assert.equal(engine.pick(10, 10), null); assert.equal(engine.project(0), null);
   engine.dispose(); assert.equal(closed, 0);
+});
+
+test('pointer picks refresh the field of view and hotspots first and stop after a media failure', async () => {
+  let dimensions = 400, reads = 0, fovAtRead;
+  const original = harness();
+  original.viewport.pickAt = () => { reads++; fovAtRead = original.viewport.camera.fov; return 0; };
+  let options;
+  const engine = createPanoramaEngine({ viewport(_container, _host, nextOptions) { options = nextOptions; return original.viewport; },
+    inspectMedia(input) { return { kind: 'image', element: input.image, width: dimensions, height: 200 }; }, probe() {} });
+  engine.setData({ source: { kind: 'image', image: {} }, hotspotAngles: new Float32Array([0, 0]) }, 0);
+  await engine.mount({}, original.host);
+  original.viewport.tick(0);
+  engine.setCamera({ yaw: 0, pitch: 0, fieldOfView: 40 });
+  assert.equal(typeof options.pick, 'function');
+  assert.equal(options.pick(320, 240), 0); assert.equal(reads, 1); assert.equal(fovAtRead, 40);
+  dimensions = 800;
+  assert.equal(options.pick(320, 240), null); assert.equal(options.pick(320, 240), null); assert.equal(reads, 1);
+  engine.dispose();
+});
+
+test('a direct pick that discovers the media failure issues no GPU read', async () => {
+  let dimensions = 400, reads = 0, lost = 0;
+  const original = harness();
+  original.viewport.pickAt = () => { reads++; return 0; };
+  const engine = createPanoramaEngine({ viewport: () => original.viewport,
+    inspectMedia(input) { return { kind: 'image', element: input.image, width: dimensions, height: 200 }; }, probe() {} });
+  engine.setData({ source: { kind: 'image', image: {} }, hotspotAngles: new Float32Array([0, 0]) }, 0);
+  await engine.mount({}, { ...original.host, lost() { lost++; } });
+  assert.equal(engine.pick(320, 240), 0); assert.equal(reads, 1);
+  dimensions = 800;
+  assert.equal(engine.pick(320, 240), null); assert.equal(reads, 1); assert.equal(lost, 1);
+  engine.dispose();
+});
+
+test('panorama owns a style snapshot and repaints hotspots only for a changed state', async () => {
+  const { engine, viewport, host } = harness();
+  engine.setData({ source: source(), hotspotAngles: new Float32Array([0, 0, 0.4, 0.2]) }, 0);
+  const style = { accent: '#ff0000', palette: ['#00ff00'] };
+  engine.setStyle(style);
+  style.accent = '#0000ff'; style.palette[0] = '#000000';
+  await engine.mount({}, host);
+  assert.deepEqual([viewport.style.accent.r, viewport.style.accent.b], [1, 0]);
+  assert.deepEqual([viewport.style.palette[0].g], [1]);
+  viewport.tick(0);
+  const hotspots = viewport.world.children[0];
+  const version = () => hotspots.instanceColor.version;
+  const before = version();
+  const state = { selected: new Set([1]), dimmed: new Set(), hover: -1, focus: -1, extra: 'x' };
+  engine.setState(state); viewport.tick(1);
+  const painted = version(); assert.ok(painted > before);
+  engine.setState({ ...state, selected: new Set([1]) }); viewport.tick(2);
+  assert.equal(version(), painted, 'an identical state repaints nothing');
+  engine.dispose();
+});
+
+test('hotspot frames evaluate camera trigonometry once per frame and keep projected sizes', async () => {
+  const { engine, viewport, host } = harness();
+  const count = 200, angles = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) { angles[i * 2] = (i / count) * 2 - 1; angles[i * 2 + 1] = ((i % 7) - 3) / 10; }
+  engine.setData({ source: source(), hotspotAngles: angles }, 0);
+  await engine.mount({}, host); viewport.tick(0);
+  engine.setCamera({ yaw: 0.2, pitch: 0.1, fieldOfView: 50 });
+  const sin = Math.sin, cos = Math.cos; let calls = 0;
+  Math.sin = (value) => { calls++; return sin(value); }; Math.cos = (value) => { calls++; return cos(value); };
+  try { viewport.tick(1); } finally { Math.sin = sin; Math.cos = cos; }
+  assert.ok(calls < 20, `${calls} trigonometric calls for ${count} hotspots`);
+  const hotspots = viewport.world.children[0], matrix = new Matrix4(), camera = { yaw: 0.2, pitch: 0.1, fieldOfView: 50 };
+  for (const i of [0, 57, 199]) {
+    hotspots.getMatrixAt(i, matrix);
+    const point = engine.positionOf(i), projected = projectPanoramaPoint(point, camera, viewport);
+    const radius = projected ? Math.min(256, viewport.style.pointSize) / (2 * projected.scale) : 0;
+    assert.ok(Math.abs(matrix.elements[0] - radius) < 1e-6 && Math.abs(matrix.elements[12] - point.x) < 1e-6, `hotspot ${i}`);
+  }
+  engine.dispose();
 });
 
 test('panorama source admission rejects unloaded, oversized and unsupported native media', async () => {

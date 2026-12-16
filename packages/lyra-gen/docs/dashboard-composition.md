@@ -26,8 +26,9 @@ tile. It caps requested pages at 100 records and retains only the current page.
 
 The shared category filter resets the requested offset and updates both the table and chart from
 the same authorized response. A table's independent local filter and the personal note remain
-untouched. `bindDashboardSelection()` uses the canonical chart activation event once and maps
-stable record identities to table selection. `setKeys(keys)` changes the plotted projection while
+untouched. `bindDashboardSelection()` (also on the registration-free `dashboard-selection.js`
+entry) uses the canonical chart activation event once and maps stable record identities to table
+selection. `setKeys(keys)` changes the plotted projection while
 preserving off-page selections; supply a complete `availableIds` set as its second argument only
 when the host knows which records still exist.
 
@@ -174,6 +175,9 @@ host approval for each text/property literal. Actions and runtime bindings are o
 required values or names reject the export. Arbitrary host `prepareProperties` callbacks reject.
 The canonical table adapter has a fixed reviewed export that creates the public table column
 `cell` callbacks from admitted column keys; it never serializes a callback supplied by content.
+The computed `timeZone` of a `format-date` node is exported only when the mapping lists `timeZone`
+and the policy allows it; otherwise it is omitted with an `export.redacted` warning. A `tracker`
+category that names a `variant` needs its live adapter, so that node rejects static export.
 The returned module exports `dashboardTemplate` and token-backed `dashboardStyles`.
 
 The browser fixtures compile that module as an ES module and compare populated table cells,

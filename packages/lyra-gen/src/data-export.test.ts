@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerBlocksCatalog, catalogPresets, dashboardCatalog, initialCatalog, mapCatalog } from './catalog.js';
-import { canExportNode, exportPrintableHtml, exportableNodes, exportableRoles, exportViewData, toCsv } from './data-export.js';
+import { canExportNode, exportPrintableHtml, exportableNodes, exportableRoles, exportViewData, neutralizeCsvFormula, toCsv } from './data-export.js';
 import { createSurfaceState, validateView } from './runtime.js';
 import type { LyraGenComponent, LyraGenNode, LyraGenView } from './types.js';
 
@@ -368,4 +368,44 @@ test('roles and excludeRoles filter the exported tables without hiding nested on
   assert.deepEqual(ids({ roles: ['gauge', 'table'] }), ['g', 't']);
   assert.deepEqual(ids({ roles: ['gauge'], excludeRoles: ['gauge'] }), []);
   assert.deepEqual(exportableNodes(board, undefined, { excludeRoles: ['stat', 'gauge'] }).map(node => node.nodeId), ['t']);
+});
+
+test('formula neutralization covers line feeds, leading blanks or NUL and full-width triggers', () => {
+  for (const value of ['\n=1+1', ' =1+1', '\t@SUM(A1)', '\0=cmd', '  +1', '\uff1dHYPERLINK("x")']) assert.equal(neutralizeCsvFormula(value), `'${value}`, JSON.stringify(value));
+  for (const value of ['plain', 'a=b', '12', ' 12']) assert.equal(neutralizeCsvFormula(value), value);
+});
+
+test('localized CSV keeps non-finite spellings and prints negative zero as zero', () => {
+  const csv = ok(toCsv({ columns: ['v'], rows: [[-0], [-Infinity], [1.5]] }, { locale: 'de-DE', delimiter: ';' }));
+  assert.equal(csv, 'v\r\n0\r\n-Infinity\r\n1,5\r\n');
+});
+
+test('a NaN cap falls back to its default bound instead of disabling it', async () => {
+  const wide = { columns: ['v'], rows: Array.from({ length: 10 }, () => ['x'.repeat(1_000_000)]) };
+  assert.equal(toCsv(wide, { maxLength: Number.NaN }).ok, false);
+  const many = wrap(...Array.from({ length: 300 }, (_, index) => ({ id: `s${index}`, type: 'stat', props: { label: `S${index}`, value: index } } as LyraGenNode)));
+  assert.equal(exportViewData(many, undefined, { maxTables: Number.NaN }).ok, false);
+  assert.equal((await exportPrintableHtml(`<p>${'x'.repeat(10_000_001)}</p>`, { maxBytes: Number.NaN })).ok, false);
+});
+
+test('printable markup ends raw-text elements at their first end tag and honours abrupt comments', async () => {
+  const raw = ok(await exportPrintableHtml('<textarea><textarea></textarea><p>After textarea</p><script>"<script>"</script><p>After script</p>'));
+  assert.match(raw, /After textarea/u);
+  assert.match(raw, /After script/u);
+  const comments = ok(await exportPrintableHtml('<p>One</p><!--><p>Two</p><!---><p>Three</p><!-- x --!><p>Four</p>'));
+  for (const word of ['One', 'Two', 'Three', 'Four']) assert.match(comments, new RegExp(word, 'u'));
+  const nested = ok(await exportPrintableHtml('<template><template></template>hidden</template><p>Shown</p>'));
+  assert.doesNotMatch(nested, /hidden/u);
+  assert.match(nested, /Shown/u);
+});
+
+test('timeline rows resolve their items against bound state, and printing takes one snapshot', async () => {
+  const timeline: LyraGenNode = { id: 'tl', type: 'timeline', props: { label: 'T' }, children: [{ id: 'e', type: 'timeline-item', props: { timestamp: '2026-01-01T00:00:00Z' }, reads: { timestamp: '/when' }, text: 'Down' } as LyraGenNode] } as LyraGenNode;
+  const v = wrap(timeline);
+  const tables = ok(exportViewData(v, { ...createSurfaceState(v), values: { when: '2026-02-02T00:00:00Z' } }));
+  assert.deepEqual(tables[0]!.rows, [['2026-02-02T00:00:00Z', 'Down', null]]);
+  let snapshots = 0;
+  const element = { exportSnapshot: () => { snapshots++; return wrap({ id: 'b', type: 'bar-list', props: { label: 'B', items: [{ label: 'A', value: 1 }] } } as LyraGenNode); } };
+  ok(await exportPrintableHtml(element));
+  assert.equal(snapshots, 1);
 });

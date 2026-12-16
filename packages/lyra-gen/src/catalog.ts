@@ -11,7 +11,7 @@ export { dashboardPanelRole, dashboardRoleNames } from './catalogs/dashboard.js'
 export type { LyraGenDashboardPanelOptions } from './catalogs/dashboard.js';
 import { mapComponents, type LyraGenMapOptions } from './catalogs/geo.js';
 import { mediaComponents, type LyraGenMediaOptions } from './catalogs/answers-media.js';
-import { mcpAppActions, mcpAppComponents, type LyraGenMcpAppOptions } from './catalogs/mcp.js';
+import { admitMcpAppOptions, mcpAppActions, mcpAppComponents, mcpToolCallAction, type LyraGenMcpAppOptions } from './catalogs/mcp.js';
 export type { LyraGenMcpAppOptions, LyraGenMcpAppResource } from './catalogs/mcp.js';
 export { mcpToolCallAction } from './catalogs/mcp.js';
 export type { LyraGenMapOptions, LyraGenMapRegions } from './catalogs/geo.js';
@@ -179,5 +179,9 @@ export function mediaCatalog(base: LyraGenCatalog, options: LyraGenMediaOptions)
  * bounded input, and app tool requests surface as a confirmed `mcp-tool-call` action for the host.
  */
 export function mcpAppCatalog(base: LyraGenCatalog, options: LyraGenMcpAppOptions): LyraGenCatalog {
-  return createCatalog({ ...base, id: `${base.id}+mcp-app`, version: base.version, components: { ...base.components, ...withRoleIndex(mcpAppComponents(base, options)) }, actions: { ...base.actions, ...mcpAppActions(options) } });
+  // One admission feeds both the role and the action, so they cannot see different options.
+  const admitted = admitMcpAppOptions(options);
+  const actions = mcpAppActions(options, admitted);
+  if (base.actions && Object.keys(actions).some(name => Object.hasOwn(base.actions!, name))) throw new TypeError(`The base catalog already defines ${mcpToolCallAction}.`);
+  return createCatalog({ ...base, id: `${base.id}+mcp-app`, version: base.version, components: { ...base.components, ...withRoleIndex(mcpAppComponents(base, options, admitted)) }, actions: { ...base.actions, ...actions } });
 }

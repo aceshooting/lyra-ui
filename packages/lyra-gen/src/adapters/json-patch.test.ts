@@ -140,3 +140,28 @@ test('view changes become position-addressed RFC 6902 operations that round-trip
   assert.ok(same.ok);
   assert.deepEqual(same.value, []);
 });
+
+test('added member keys count toward the patch byte budget, so a later copy cannot overshoot it', () => {
+  const base = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'r', type: 'stack', props: {} } } as unknown as LyraGenView;
+  const operations = [
+    { op: 'add', path: `/root/props/${'a'.repeat(1500)}`, value: 1 },
+    { op: 'add', path: `/root/props/${'b'.repeat(1500)}`, value: 1 },
+    { op: 'copy', from: '/root/props', path: '/root/state' },
+  ];
+  const result = jsonPatchToScopedPatch(base, operations, { maxBytes: 4000 });
+  assert.equal(result.ok, false);
+  assert.equal(result.ok ? '' : result.diagnostics[0]!.code, 'limit.bytes');
+  const fits = jsonPatchToScopedPatch(base, operations.slice(0, 1), { maxBytes: 4000 });
+  assert.equal(fits.ok, true);
+});
+
+test('wide sibling lists translate with anchors in one pass', () => {
+  const children = Array.from({ length: 1500 }, (_, index) => ({ id: `c${index}`, type: 'text', text: String(index) }));
+  const base = { version: '1', catalog: { id: 'c', version: '1' }, surfaceId: 's', revision: 1, root: { id: 'r', type: 'stack', children: children.filter((_, index) => index % 2 === 0) } } as unknown as LyraGenView;
+  const operations = [{ op: 'replace', path: '/root/children', value: children }];
+  const result = jsonPatchToScopedPatch(base, operations, { maxBytes: 4_000_000, maxNodes: 100_000, maxArrayLength: 10_000 });
+  assert.equal(result.ok, true);
+  const patch = result.ok ? result.value : null;
+  const inserts = (patch?.operations ?? []).filter(operation => operation.op === 'insert');
+  assert.ok(inserts.every(operation => operation.before === undefined || Number(operation.before.slice(1)) % 2 === 0));
+});

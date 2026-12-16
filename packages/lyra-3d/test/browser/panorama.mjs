@@ -94,7 +94,8 @@ async function mount(source = { kind: 'image', image: atlas() }, extras = {}, pr
   return record;
 }
 async function read(record, point = { x: WIDTH / 2, y: HEIGHT / 2 }, state = emptyState()) {
-  record.engine.setState(state);
+  // An unchanged state requests no frame, and the drawing buffer is not preserved between frames.
+  record.engine.setState(state); record.engine.resize(WIDTH, HEIGHT);
   return new Promise((resolve) => requestAnimationFrame(() => {
     const buffer = new Uint8Array(4);
     record.gl.readPixels(Math.floor(point.x), HEIGHT - 1 - Math.floor(point.y), 1, 1, record.gl.RGBA, record.gl.UNSIGNED_BYTE, buffer);
@@ -246,6 +247,25 @@ export const panoramaCases = {
       record.engine.dispose();
       return { ...result, passed: result.passed && bitmap.width === 1024 && bitmap.height === 512, sourceRetained: bitmap.width === 1024 };
     } finally { bitmap.close(); }
+  },
+  async 'panorama-media-from-another-window'() {
+    const view = document.createElement('iframe'); document.documentElement.append(view);
+    try {
+      const foreign = view.contentWindow, canvas = foreign.document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 512; canvas.getContext('2d').drawImage(atlas(), 0, 0);
+      const fromCanvas = await orientation(await mount({ kind: 'image', image: canvas }));
+      const bitmap = await foreign.createImageBitmap(canvas, { imageOrientation: 'none' });
+      try {
+        const foreignBitmap = !(bitmap instanceof ImageBitmap);
+        const fromBitmap = await orientation(await mount({ kind: 'image', image: bitmap }));
+        const engine = createEngine(); let refused = false;
+        try {
+          engine.setData({ source: { kind: 'image', image: { complete: true, naturalWidth: 4, naturalHeight: 2, width: 4, height: 2,
+            ownerDocument: { defaultView: { HTMLImageElement: Object, HTMLCanvasElement: Object, OffscreenCanvas: Object, ImageBitmap: Object }, createElement: (name) => document.createElement(name) } } } }, 0);
+        } catch (error) { refused = error instanceof TypeError && error.message === 'Unsupported panorama image'; } finally { engine.dispose(); }
+        return { passed: fromCanvas.passed && fromBitmap.passed && refused, fromCanvas, fromBitmap, foreignBitmap, refused };
+      } finally { bitmap.close(); }
+    } finally { view.remove(); }
   },
   async 'panorama-hotspot-state-camera'() {
     const record = await mount(undefined, { hotspotAngles: new Float32Array([0, 0, 0.35, 0.2, -0.35, -0.2]), hotspotSizes: new Float32Array([24, 24, 0]) });

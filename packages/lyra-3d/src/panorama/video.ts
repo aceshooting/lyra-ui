@@ -1,15 +1,25 @@
-/** Owns frame observation only; playback and the video element remain caller-owned. */
+interface FrameScheduler {
+  requestAnimationFrame?(callback: FrameRequestCallback): number;
+  cancelAnimationFrame?(id: number): void;
+  setTimeout?(callback: () => void, delay: number): number;
+  clearTimeout?(id: number): void;
+}
+/**
+ * Owns frame observation only; playback and the video element remain caller-owned. `document` is
+ * the document presenting the panorama, whose visibility gates observation and whose window
+ * schedules fallback frames; a document without a window falls back to the current global.
+ */
 export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, update: () => void) {
   let disposed = false, visible = true, blocked = false, generation = 0;
-  const view = document.defaultView;
+  const view: FrameScheduler = (document.defaultView ?? globalThis) as unknown as FrameScheduler;
   const native = typeof video.requestVideoFrameCallback === 'function' && typeof video.cancelVideoFrameCallback === 'function';
   let pending: number | undefined, animation: number | undefined, watchdog: number | undefined;
   let lastTime = video.currentTime;
   const readable = () => video.readyState >= 2 && !video.seeking;
   const eligible = () => !disposed && visible && !document.hidden && !blocked && !video.paused && !video.ended && readable();
   const cancelFallback = () => {
-    if (animation !== undefined) view?.cancelAnimationFrame(animation);
-    if (watchdog !== undefined) view?.clearTimeout(watchdog);
+    if (animation !== undefined) view.cancelAnimationFrame?.(animation);
+    if (watchdog !== undefined) view.clearTimeout?.(watchdog);
     animation = undefined; watchdog = undefined;
   };
   const cancel = () => {
@@ -20,7 +30,7 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
   const fallback = () => {
     if (animation !== undefined || !eligible()) return;
     const token = generation;
-    animation = view?.requestAnimationFrame(() => {
+    animation = view.requestAnimationFrame?.(() => {
       if (token !== generation) return;
       // A delivered request is spent even when ineligible, so a later start can schedule again.
       animation = undefined;
@@ -43,7 +53,7 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
     });
     // Some media pipelines expose frame callbacks without delivering them. Keep one request
     // outstanding and observe advancing playback through animation frames until it recovers.
-    watchdog = view?.setTimeout(() => {
+    watchdog = view.setTimeout?.(() => {
       if (token !== generation || !eligible()) return;
       watchdog = undefined; fallback();
     }, 250);
@@ -52,7 +62,8 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
   // A seek can complete before its frame is ready to upload, and a paused video schedules no
   // further frames, so a paused seek also updates once its frame is presented.
   const settle = () => {
-    if (!video.paused) return;
+    // Hidden or off-screen observation is refreshed by visibility changes instead.
+    if (disposed || !visible || document.hidden || !video.paused) return;
     const token = generation;
     if (native) {
       if (pending === undefined) pending = video.requestVideoFrameCallback(() => {
@@ -61,13 +72,13 @@ export function watchPanoramaVideo(video: HTMLVideoElement, document: Document, 
       });
       // Paused media may not deliver a native notification. Retry once and release the
       // outstanding request without starting a polling loop for a stationary video.
-      if (watchdog === undefined) watchdog = view?.setTimeout(() => {
+      if (watchdog === undefined) watchdog = view.setTimeout?.(() => {
         if (token !== generation) return;
         watchdog = undefined;
         if (video.paused) { cancel(); refresh(); } else fallback();
       }, 250);
     } else if (animation === undefined) {
-      animation = view?.requestAnimationFrame(() => { if (token === generation) { animation = undefined; refresh(); } });
+      animation = view.requestAnimationFrame?.(() => { if (token === generation) { animation = undefined; refresh(); } });
     }
   };
   const resume = () => { blocked = false; refresh(); };

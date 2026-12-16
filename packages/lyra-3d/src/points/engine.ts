@@ -1,15 +1,16 @@
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
 import { disposeAll } from '../core/dispose.js';
 import { boundsOfPositions, DEFAULT_ORBIT_CAMERA, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
-import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle } from '../core/style.js';
+import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { admitPointsData, type AdmittedPointsData } from './data.js';
-import { createLineBatch, createPointBatch } from './batches.js';
+import { createLineBatch, createPointBatch, createSegmentLineBatch } from './batches.js';
 import { createPointsLabels, pointsAxes } from './axes.js';
 import type { PointsEngine } from './types.js';
 import { snapshotVisualState } from '../core/visual-state.js';
 import { acquireXrPreparation, releaseXrPreparation, type XrPreparationLease } from '../xr/coordinator.js';
 import { xrDocumentScope } from '../xr/document-scope.js';
+import { xrEnvironmentOf } from '../xr/environment.js';
 import { observeXrRelease } from '../xr/release-observer.js';
 import { Lyra3dXrError, xrStateCallback, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
 import { captureViewportXrPreparation, getViewportXrLifetimeStamp, getViewportXrResources, handoffViewportXr,
@@ -29,6 +30,8 @@ interface PreparationCell {
   labels: PreparedPointsXrLabels | undefined;
   options: Lyra3dXrOptions | undefined;
   entry: PointsXrEntryCell | undefined;
+  /** The window owning the inline canvas, queried for support instead of this module's global. */
+  environment: object | null;
 }
 interface PointsPreparation {
   cell: PreparationCell;
@@ -53,7 +56,7 @@ function clearPreparationCell(cell: PreparationCell, reason = cell.failure): voi
   cell.failure = reason; cell.job = undefined; cell.labels = undefined;
   cell.inspect = undefined; cell.beginLabels = undefined; cell.complete = undefined; cell.validate = undefined; cell.options = undefined;
   if (cell.entry) { cell.entry.commitApplication = undefined; cell.entry.viewport = undefined; cell.entry.preparation = undefined; }
-  cell.entry = undefined;
+  cell.entry = undefined; cell.environment = null;
   try { job?.cancel(reason); } catch (error) { reportApplicationError(error); }
   try { labels?.dispose(); } catch (error) { reportApplicationError(error); }
 }
@@ -97,7 +100,7 @@ function importContinuation(cell: PreparationCell): (module: PointsXrModule) => 
   return module => {
     if (!cell.inspect) throw new Lyra3dXrError(cell.failure);
     cell.inspect(module);
-    return module.isLyra3dXrSupported().then(supportContinuation(cell, module));
+    return module.isXrSupportedIn(cell.environment).then(supportContinuation(cell, module));
   };
 }
 function preparationFailure(cell: PreparationCell, lease: XrPreparationLease): (error: unknown) => never {
@@ -175,15 +178,11 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
   const build = () => {
     clear(); if (!viewport || !data) return;
     points = createPointBatch(data); viewport.world.add(points.mesh); viewport.pickWorld.add(points.pick);
-    const addLines = (positions: Float32Array, axis: boolean) => {
-      if (!positions.length) return;
-      const batch = createLineBatch(positions); batch.mesh.userData['axis'] = axis; lines.push(batch); viewport!.world.add(batch.mesh);
+    const addBatch = (batch: ReturnType<typeof createLineBatch>, axis: boolean) => {
+      batch.mesh.userData['axis'] = axis; lines.push(batch); viewport!.world.add(batch.mesh);
     };
-    if (data.segments) {
-      const positions = new Float32Array(data.segments.length * 3);
-      for (let i = 0; i < data.segments.length; i += 1) positions.set(data.positions.subarray(data.segments[i]! * 3, data.segments[i]! * 3 + 3), i * 3);
-      addLines(positions, false);
-    }
+    const addLines = (positions: Float32Array, axis: boolean) => { if (positions.length) addBatch(createLineBatch(positions), axis); };
+    if (data.segments?.length) addBatch(createSegmentLineBatch(data.positions, data.segments), false);
     const axes = pointsAxes(data); addLines(axes.lines, true); addLines(axes.grid, false);
     labels = createPointsLabels(viewport, data, axes.labels, services.labelCanvas);
     paint();
@@ -199,13 +198,25 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
       pick: (item, modifiers) => { if (!disposed) host?.pick(item, modifiers); },
       camera: value => { if (!disposed) { camera = constrain(normalizeOrbitCamera(value)); host?.camera(value); } },
       lost: (reason, detail) => { if (!disposed) host?.lost(reason, detail); },
-      restored: () => { if (!disposed) { frame(); host?.restored?.(); } },
+      restored: () => {
+        if (disposed) return;
+        // An inline return still waiting for its first draw reports restoration only after that draw.
+        if (awaitingRestoredDraw) { try { completeRestoredDraw(); } catch (error) { failRecovery(error); } return; }
+        frame(); host?.restored?.();
+      },
       rendering: info => { if (!disposed) host?.rendering?.(info); },
     }, { constrain, primaryPan: () => data?.mode === '2d' });
     if (disposed) { current.dispose(); return undefined; }
-    viewport = current; current.setStyle(style); current.setOrbit(constrain(camera));
-    if (recover) current.resize(width, height);
-    unframe = current.onFrame(frame); build();
+    viewport = current;
+    try {
+      current.setStyle(style); current.setOrbit(constrain(camera));
+      if (recover) current.resize(width, height);
+      unframe = current.onFrame(frame); build();
+    } catch (error) {
+      // A viewport that never finished its setup is released before the failure reaches the caller.
+      if (viewport === current) { try { retireInline(); } catch (cleanupError) { reportApplicationError(cleanupError); } }
+      throw error;
+    }
     return current;
   };
   const validatePreparation = (): Lyra3dXrErrorCode | null => {
@@ -299,7 +310,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     try { if (!disposed) host?.lost('error'); } catch (callbackError) { reportApplicationError(callbackError); }
   };
   const completeRestoredDraw = (): void => {
-    if (!awaitingRestoredDraw || !viewport || disposed || width === 0 || height === 0) return;
+    // A context lost before the first draw keeps waiting; its restored notification completes the draw.
+    if (!awaitingRestoredDraw || !viewport || disposed || viewport.lost || width === 0 || height === 0) return;
     drawRestoredViewport(viewport);
     awaitingRestoredDraw = false;
     try { if (!disposed) host?.restored?.(); } catch (error) { reportApplicationError(error); }
@@ -328,7 +340,8 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
         try {
           const snapshot = captureViewportXrPreparation(viewport, false);
           const cell: PreparationCell = { inspect: inspectPreparation, beginLabels: beginLabelPreparation, complete: completePreparation,
-            validate: validatePreparation, failure: 'aborted', job: undefined, labels: undefined, options: capturedOptions, entry: undefined };
+            validate: validatePreparation, failure: 'aborted', job: undefined, labels: undefined, options: capturedOptions, entry: undefined,
+            environment: xrEnvironmentOf(viewport.canvas) };
           const record: PointsPreparation = { cell, lease, viewport, snapshot, stamp: getViewportXrLifetimeStamp(viewport), mount: mountEpoch,
             epoch: profileEpoch, identity: Object.freeze({}), hasLabels: false, profile: undefined,
             gate: { allowed: true, transferred: false }, presentation: undefined, removeRelease: undefined };
@@ -350,9 +363,9 @@ export function createPointsEngine(services: PointsEngineServices = {}): PointsE
     },
     setStyle(next) {
       if (disposed) return;
-      resolveLyra3dStyle(next);
-      closeNativeDraw(); style = next; profileEpoch++;
-      try { viewport?.setStyle(next); paint(); }
+      const owned = snapshotLyra3dStyle(next);
+      closeNativeDraw(); style = owned; profileEpoch++;
+      try { viewport?.setStyle(owned); paint(); }
       finally { cancelPendingLabels(); }
       exitNative();
     },

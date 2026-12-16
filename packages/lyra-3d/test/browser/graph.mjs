@@ -106,6 +106,47 @@ export const graphCases = {
       points.every((point, index) => record.engine.pick(point.x, point.y) === index) && record.calls.rendering.length === 1,
     labelPixels: yellowPixels(painted), arrow, withoutArrow, software: record.calls.rendering[0]?.software };
   },
+  async 'graph-labels-survive-canvas-resize'() {
+    const record = await mount(data({ labels: ['Node', 'Target'], nodeLabels: 'always', directed: new Uint8Array([0]) }));
+    const inked = async (width, height, devicePixelRatio) => {
+      record.engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#000000', foreground: '#ffff00', muted: '#ffffff', palette: ['#00ff00'], reducedMotion: true, devicePixelRatio });
+      record.engine.resize(width, height);
+      return new Promise((resolve) => requestAnimationFrame(() => {
+        const size = [record.gl.drawingBufferWidth, record.gl.drawingBufferHeight], result = new Uint8Array(size[0] * size[1] * 4);
+        record.gl.readPixels(0, 0, ...size, record.gl.RGBA, record.gl.UNSIGNED_BYTE, result); resolve(yellowPixels(result));
+      }));
+    };
+    const direct = await inked(WIDTH, HEIGHT, 1), small = await inked(320, 240, 1), grown = await inked(WIDTH, HEIGHT, 1), dense = await inked(WIDTH, HEIGHT, 2);
+    const error = record.gl.getError();
+    return { passed: direct > 10 && small > 5 && Math.abs(grown - direct) <= direct * 0.1 && dense > direct * 2 && error === record.gl.NO_ERROR,
+      direct, small, grown, dense, error };
+  },
+  async 'graph-labels-with-glow-before-first-frame'() {
+    cleanupGraph();
+    const container = document.createElement('div');
+    container.style.cssText = `position:absolute;left:0;top:0;width:${WIDTH}px;height:${HEIGHT}px`;
+    document.body.replaceChildren(container);
+    const engine = createEngine(), lost = [];
+    active = { engine, container };
+    engine.setData(data({ labels: ['Node', 'Target'], nodeLabels: 'always', directed: new Uint8Array([0]) }), 0);
+    engine.setStyle({ ...DEFAULT_LYRA_3D_STYLE, background: '#000000', foreground: '#ffff00', muted: '#ffffff', palette: ['#00ff00'], reducedMotion: true, devicePixelRatio: 1 });
+    engine.setCamera(DEFAULT_ORBIT_CAMERA);
+    await engine.mount(container, { hover() {}, pick() {}, camera() {}, lost: (reason) => lost.push(reason) });
+    // The glow pass uploads the default-sized label canvas before the first frame resizes it.
+    engine.resize(WIDTH, HEIGHT);
+    await engine.setGlow(true);
+    const gl = container.querySelector('canvas').getContext('webgl2');
+    await nextFrame(); await nextFrame();
+    const inked = await new Promise((resolve) => {
+      engine.setCamera({ ...DEFAULT_ORBIT_CAMERA, target: { ...DEFAULT_ORBIT_CAMERA.target } });
+      requestAnimationFrame(() => {
+        const result = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, result); resolve(yellowPixels(result));
+      });
+    });
+    const error = gl.getError();
+    return { passed: inked > 10 && error === gl.NO_ERROR && lost.length === 0, inked, error, lost };
+  },
   async 'graph-selection-camera-parity'() {
     const record = await mount();
     const point = record.engine.project(0);
@@ -251,7 +292,7 @@ export const graphPointerCases = {
       position.x === -30 && position.y === 15 && record.calls.pick.length === 0, position };
   },
   async 'graph-orbit'() {
-    const record = await mount();
+    await mount();
     return { setup: { start: { x: 320, y: 420 }, end: { x: 420, y: 390 } }, camera: DEFAULT_ORBIT_CAMERA };
   },
   async 'graph-orbit:verify'() {

@@ -848,9 +848,24 @@ export function createGraphPresentationWork(input: GraphPresentationWorkInput, c
   function* prepare(): Generator<PresentationCost, typeof PRESENTATION_TRANSFER> {
     const source = state.input!;
     const prepared = boundary(() => source.prepared), presentation = boundary(() => source.presentation);
-    const width = boundary(() => source.width), height = boundary(() => source.height), rawOrbit = boundary(() => source.orbit);
-    const orbit: Lyra3dOrbitCamera = { yaw: rawOrbit.yaw, pitch: rawOrbit.pitch, distance: rawOrbit.distance,
-      target: { x: rawOrbit.target.x, y: rawOrbit.target.y, z: rawOrbit.target.z } };
+    const width = boundary(() => source.width), height = boundary(() => source.height), rawOrbit: unknown = boundary(() => source.orbit);
+    // Each orbit scalar is an own data value read once inside the cancellation fences.
+    const orbitField = (owner: unknown, key: string): unknown => {
+      if (!objectLike(owner)) throw new RangeError('Invalid graph presentation inputs');
+      const record = owner, descriptor = boundary(() => Object.getOwnPropertyDescriptor(record, key));
+      if (!descriptor || !('value' in descriptor)) throw new RangeError('Invalid graph presentation inputs');
+      return descriptor.value as unknown;
+    };
+    const finiteOrbit = (owner: unknown, key: string): number => {
+      const value = orbitField(owner, key);
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new RangeError('Invalid graph presentation inputs');
+      return value;
+    };
+    const yaw = finiteOrbit(rawOrbit, 'yaw'), pitch = finiteOrbit(rawOrbit, 'pitch'), distance = finiteOrbit(rawOrbit, 'distance');
+    const rawTarget = orbitField(rawOrbit, 'target');
+    const target = { x: finiteOrbit(rawTarget, 'x'), y: finiteOrbit(rawTarget, 'y'), z: finiteOrbit(rawTarget, 'z') };
+    if (!(distance > 0)) throw new RangeError('Invalid graph presentation inputs');
+    const orbit: Lyra3dOrbitCamera = { yaw, pitch, distance, target };
     const fittedDistance = boundary(() => source.fittedDistance), revision = boundary(() => source.revision);
     const firstOwner = boundary(() => source.firstOwner), dependencies = boundary(() => source.dependencies);
     const previous = boundary(() => source.previousStorage), hostBuffers = boundary(() => source.retainedHostBuffers);

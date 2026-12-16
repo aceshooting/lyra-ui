@@ -70,7 +70,8 @@ export function harness() {
     save: () => saved(), destroy() { destroyCount++; },
   } as unknown as DocxEditorInstance;
   const packageState = {};
-  Object.defineProperty(engine, 'surface', { configurable: true, writable: true, value: { session: { packageRevision: () => revision, currentPackage: () => packageState }, flushPendingInput() { flushHook(); } } });
+  Object.defineProperty(engine, 'surface', { configurable: true, writable: true, value: { session: { packageRevision: () => revision, currentPackage: () => packageState }, flushPendingInput() { flushHook(); },
+    state: () => ({ selection: { anchor: { paragraphId: 'p', offset: 0 }, head: { paragraphId: 'p', offset: 0 } }, cellSelection: null }) } });
   let prepare = async (_features: readonly string[]) => {};
   const loader = async () => ({ prepareFeatures: (features: readonly string[]) => prepare(features),
     prepareCommandFeatures: (command: Parameters<DocxEditorInstance['exec']>[0]) => prepare([command.type]), createDocxEditor(config: DocxEditorConfig) {
@@ -90,6 +91,12 @@ export function harness() {
 export type MutableEngineModule = { -readonly [K in keyof DocxEngineModule]: DocxEngineModule[K] };
 
 export const settled = (): DocxResult<void> => ({ ok: true, value: undefined });
+
+/** A search the adapter answered with matches rather than a refusal. */
+export function found<T extends object>(result: T | Readonly<{ ok: false; code: string }>): T {
+  assert(!('ok' in result), JSON.stringify(result));
+  return result as T;
+}
 
 /** Opens the fake engine and subscribes, as the facade does before native input is enabled. */
 export async function openSubscribed(h: ReturnType<typeof harness>, options: { readOnly?: boolean; owned?: () => boolean } = {}) {

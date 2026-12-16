@@ -99,9 +99,9 @@ function assertIndependent(batch, data, presentation, metadata) {
     const item = data.nodeCount + edge, source = data.source[edge], target = data.target[edge];
     const a = point(data, source), b = row.dangling ? [a[0] + 28, a[1] - 28, a[2]] : point(data, target);
     const radius = row.loop ? (data.sizes?.[source] ?? style.pointSize) / 2 * 1.6 : 0;
-    const selected = state.selected.has(item) || state.hover === item;
+    const focused = state.focus === item, selected = focused || state.selected.has(item) || state.hover === item;
     const raw = appearance.edgeColors;
-    const rgba = selected ? style.accent : style.forcedColors ? style.foreground : raw
+    const rgba = focused ? style.focus : selected ? style.accent : style.forcedColors ? style.foreground : raw
       ? { r: raw[edge * 4], g: raw[edge * 4 + 1], b: raw[edge * 4 + 2], a: raw[edge * 4 + 3] } : style.muted;
     const alpha = rgba.a * (!style.forcedColors && state.dimmed.has(item) ? appearance.dimmedOpacity ?? 0.35 : 1);
     const width = appearance.edgeWidths?.[edge] ?? style.lineWidth;

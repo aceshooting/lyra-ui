@@ -83,8 +83,6 @@ async function prepareDEMWorkerSource(): Promise<void> {
     }).catch(error => { demWorkerLoad = undefined; throw error; }));
 }
 
-import { replaceExact } from './transform-utils.mjs';
-
 /**
  * Loads an external script`
   );

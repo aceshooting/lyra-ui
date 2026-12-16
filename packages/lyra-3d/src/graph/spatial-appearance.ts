@@ -1,4 +1,4 @@
-import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
+import { checkedTypedArrayLength, copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { admitGraphNodeMeshes, createGraphNodeMeshWork, type GraphNodeMesh, type GraphNodeMeshData } from './node-mesh.js';
 import { createGraphDashAdmission, graphCurvatureValue, graphSpatialDimmedOpacity, graphSpatialLabelLimit, graphSpatialSizeLimit, graphSpatialSizeUnits, GRAPH_DASH_LENGTH_LIMIT, isGraphCurvatureValue, isGraphDashValue, isGraphSpatialFloatValue, isGraphSpatialMaskValue, isGraphSpatialSizeValue, type GraphSpatialColumnName } from './spatial-appearance-admission.js';
 
@@ -67,13 +67,26 @@ export function admitGraphSpatialAppearance(value: GraphSpatialAppearance, nodes
   const rawEdgeDashes = value.edgeDashes;
   let edgeDashes: readonly (readonly number[])[] | undefined;
   if (rawEdgeDashes !== undefined) {
-    if (!Array.isArray(rawEdgeDashes) || rawEdgeDashes.length !== edges) throw new RangeError('Invalid graph dash rows');
-    const admitDash = createGraphDashAdmission();
-    edgeDashes = Array.from(rawEdgeDashes, (dash) => {
-      if (!Array.isArray(dash) || dash.length > GRAPH_DASH_LENGTH_LIMIT || !Array.from(dash).every(isGraphDashValue)) throw new RangeError('Invalid graph dash pattern');
-      admitDash(dash);
-      return Object.freeze([...dash]);
-    });
+    if (!Array.isArray(rawEdgeDashes)) throw new RangeError('Invalid graph dash rows');
+    const rows = rawEdgeDashes as readonly unknown[];
+    if (rows.length !== edges) throw new RangeError('Invalid graph dash rows');
+    const admitDash = createGraphDashAdmission(), owned = new Array<readonly number[]>(edges);
+    // Indexed single reads into owned rows: iterators and getters cannot extend, repeat or change
+    // a pattern between validation and the copy that fills the dash atlas.
+    for (let row = 0; row < edges; row++) {
+      const dash: unknown = rows[row];
+      if (!Array.isArray(dash)) throw new RangeError('Invalid graph dash pattern');
+      const values = dash as readonly unknown[], length = values.length;
+      if (!Number.isSafeInteger(length) || length > GRAPH_DASH_LENGTH_LIMIT) throw new RangeError('Invalid graph dash pattern');
+      const pattern = new Array<number>(length);
+      for (let index = 0; index < length; index++) {
+        const value = values[index];
+        if (!isGraphDashValue(value)) throw new RangeError('Invalid graph dash pattern');
+        pattern[index] = value as number;
+      }
+      admitDash(pattern); owned[row] = Object.freeze(pattern);
+    }
+    edgeDashes = owned;
   }
   const descriptor = Object.getOwnPropertyDescriptor(value, 'nodeMeshes');
   if (descriptor && !('value' in descriptor)) throw new TypeError('Invalid graph node meshes');
@@ -121,13 +134,6 @@ type AppearanceGenerator<Value> = Generator<AppearanceWorkCost | undefined, Valu
 type AppearanceRefusal = () => never;
 const appearanceFields = ['edgeCurvatures', 'sizeUnits', 'dimmedOpacity', 'labelLimit', 'edgeDashes', 'nodeMeshes', 'nodeShapes', 'nodeColors', 'expandable', 'edgeColors', 'edgeWidths', 'dangling'] as const;
 type CapturedAppearance = Record<typeof appearanceFields[number], unknown>;
-const typedPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const typedLength = Object.getOwnPropertyDescriptor(typedPrototype, 'length')!.get!;
-const typedBuffer = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer')!.get!;
-const typedName = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)!.get!;
-const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
-const typedValues = Uint8Array.prototype.values;
 
 function invalidAppearance(): never { throw new TypeError('Invalid graph spatial appearance'); }
 function invalidDashRows(): never { throw new RangeError('Invalid graph dash rows'); }
@@ -169,14 +175,8 @@ function* captureAppearance(state: AppearanceWorkState): AppearanceGenerator<Cap
   return captured;
 }
 function appearanceColumnLength(state: AppearanceWorkState, value: unknown, name: AppearanceColumnName, kind: AppearanceColumnKind): number {
-  return appearanceRead(state, () => {
-    if (typedName.call(value) !== kind) return invalidColumn(name, kind);
-    const buffer: unknown = typedBuffer.call(value);
-    bufferLength.call(buffer);
-    if (bufferResizable?.call(buffer)) return invalidColumn(name, kind);
-    typedValues.call(value as Uint8Array);
-    return typedLength.call(value) as number;
-  }, () => invalidColumn(name, kind));
+  const length = appearanceRead(state, () => checkedTypedArrayLength(value, kind), () => invalidColumn(name, kind));
+  return length === undefined ? invalidColumn(name, kind) : length;
 }
 function checkAppearanceColumn(state: AppearanceWorkState): void {
   const column = state.column;

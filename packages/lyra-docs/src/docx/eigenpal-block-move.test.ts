@@ -126,3 +126,11 @@ test('moves refuse to carry content across or move a paragraph-level section bre
   const plain = move(documentPackage([paragraph('A'), paragraph('B'), sectioned, '<w:sectPr/>']), 0, 1, 2);
   assert.equal(plain.ok, true, 'a move that stays before the break');
 });
+
+test('a move that would leave a table as the last body block is refused', () => {
+  const pkg = documentPackage([paragraph('A'), '<w:tbl/>', paragraph('B'), '<w:sectPr/>']);
+  assert.deepEqual(move(pkg, 1, 2, 3), { ok: false, code: 'unsupported' }, 'table moved to the end');
+  assert.deepEqual(move(pkg, 2, 3, 1), { ok: false, code: 'unsupported' }, 'trailing paragraph moved ahead of the table');
+  const allowed = move(pkg, 0, 1, 3);
+  assert(allowed.ok && allowed.value, 'a move that keeps a final paragraph is prepared');
+});

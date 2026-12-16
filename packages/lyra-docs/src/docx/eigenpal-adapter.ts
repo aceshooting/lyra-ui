@@ -108,7 +108,12 @@ export async function openEigenpalDocument(
   const listeners = new Set<(event: DocxEngineEvent) => void>();
   const releases: (() => void)[] = [];
   let image: ImageCopy | null = null;
-  const pins = new Map<object, { pin: SelectionPin; image: ImageIntent | null; epoch: number }>();
+  const pins = new Map<object, { pin: SelectionPin; image: ImageIntent | null; epoch: number; position: SelectionPosition | null }>();
+  /** Focus moving to a control may re-report an unchanged selection, so a retained one is compared by position, not by event. */
+  const pinnedSelection = (token: object, active: DocxEditorInstance) => {
+    const retained = pins.get(token);
+    return !!retained && sameSelection(retained.position, selectionPosition(active));
+  };
   const current = () => {
     if (!editor || destroyed || fault) throw new Error('Engine unavailable');
     return editor;
@@ -174,7 +179,8 @@ export async function openEigenpalDocument(
     scheduleResourceRefresh();
   };
   const editing = createEigenpalEditing(current, action => {
-    if (nativeDispatching()) return { ok: false, code: 'busy' };
+    // Unsettled native input has not reached the document model, so match offsets may be stale.
+    if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
     muteSelection++;
     let result: DocxResult<void>;
     try { result = action(); }
@@ -188,7 +194,7 @@ export async function openEigenpalDocument(
   }, () => {
     if (destroyed) return { ok: false, code: 'destroyed' };
     if (fault) return { ok: false, code: 'engine-failed' };
-    if (saving || executingGuarded || nativeDispatching()) return { ok: false, code: 'busy' };
+    if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
     if (composing) return { ok: false, code: 'composing' };
     if (operation.readOnly) return { ok: false, code: 'read-only' };
     if (!owned()) return { ok: false, code: 'destroyed' };
@@ -289,7 +295,7 @@ export async function openEigenpalDocument(
       nativeSettlementTimer = setTimeout(() => {
         if (destroyed || version !== nativeSettlementVersion) return;
         clearNativeSettlement();
-        if (owned() && !destroyed) refreshState();
+        if (owned() && !destroyed && !saving && !executingGuarded && !fault) refreshState();
       }, 0);
     }, 0);
   }, true);
@@ -640,6 +646,8 @@ export async function openEigenpalDocument(
             try {
               return runBlockMove(active, move.value, unchanged, facade);
             } finally {
+              // The session inspects and publishes once after the batch; drop the queued change refresh.
+              pendingState = false;
               if (owned() && editor === active) {
                 viewport.scrollTop = scrollTop;
                 viewport.scrollLeft = scrollLeft;
@@ -657,7 +665,9 @@ export async function openEigenpalDocument(
             fault = true;
             clearResourceRefresh();
             emit('state');
-          } else if (!destroyed) refreshState();
+          }
+          // The session inspects and publishes once after the batch; drop the queued change refresh.
+          pendingState = false;
           return run.result;
         } finally { suppressSelection--; executingGuarded = false; }
       },
@@ -824,18 +834,24 @@ export async function openEigenpalDocument(
           const ready = editReadiness();
           if (!ready.ok) return ready;
           if (!module.tableReaders || !validateSettled) return { ok: false, code: 'unsupported' };
-          if (token && !pins.has(token)) return { ok: false, code: 'stale-selection' };
+          if (token && !pinnedSelection(token, current())) return { ok: false, code: 'stale-selection' };
           executingGuarded = true;
           suppressSelection++;
           try {
             const active = current(), surface = active.surface;
             if (!surface) return { ok: false, code: 'unsupported' };
+            const before = selectionPosition(active);
             // Capture listeners suspend input without inert/blur or a mode/layout change.
             surface.flushPendingInput();
             clearNativeSettlement();
             refreshState();
-            const settled = validateSettled();
+            // Flushing input can start a composition, fault or tear the engine down; qualify nothing then.
+            const settled = guardedSettlement();
             if (!settled.ok) return settled;
+            // Pending text may advance the caret inside its paragraph; a caret in another one may be another cell or table.
+            const after = selectionPosition(active);
+            if (editor !== active || before?.anchor !== after?.anchor || before?.head !== after?.head ||
+              before?.cells !== after?.cells) return { ok: false, code: 'stale-selection' };
             const epoch = selectionEpoch;
             const qualified = qualifyTableCommand(active, module.tableReaders, command);
             if (!qualified.ok) return qualified;
@@ -846,8 +862,8 @@ export async function openEigenpalDocument(
                 (token && !pins.has(token))) return { ok: false, code: 'stale-selection' };
               return { ok: true, value: undefined };
             };
-            const before = validate();
-            if (!before.ok) return before;
+            const ready = validate();
+            if (!ready.ok) return ready;
             if (qualified.value.unchanged) return { ok: true, value: undefined };
             await module.prepareFeatures(['tables']);
             const prepared = validate();
@@ -855,8 +871,8 @@ export async function openEigenpalDocument(
             let result;
             if (qualified.value.command) {
               const capable = active.can(qualified.value.command);
-              const after = validate();
-              if (!after.ok) return after;
+              const accepted = validate();
+              if (!accepted.ok) return accepted;
               if (!capable.ok) return { ok: false, code: 'unsupported' };
               result = active.exec(qualified.value.command);
             } else {
@@ -869,7 +885,7 @@ export async function openEigenpalDocument(
         const ready = editReadiness();
         if (!ready.ok) return ready;
         if (!validateSettled) return { ok: false, code: 'unsupported' };
-        if (token && !pins.has(token)) return { ok: false, code: 'stale-selection' };
+        if (token && !pinnedSelection(token, current())) return { ok: false, code: 'stale-selection' };
         const active = current(), surface = active.surface, epoch = selectionEpoch;
         if (!surface) return { ok: false, code: 'unsupported' };
         const session = surface.session, generation = active.mountGeneration, revision = session.packageRevision();
@@ -1022,12 +1038,19 @@ export async function openEigenpalDocument(
       selectedImageElement() {
         if (destroyed || saving || executingGuarded || !image?.supported || !owned()) return null;
         for (const node of mount.querySelectorAll('[data-drawing-node-id]'))
-          if (node.getAttribute('data-drawing-node-id') === image.id) return node instanceof HTMLElement ? node : null;
+          if (node.getAttribute('data-drawing-node-id') === image.id) {
+            // The mount may live in another frame; brand-check against its own realm's constructor.
+            const HtmlElement = node.ownerDocument?.defaultView?.HTMLElement;
+            return HtmlElement && node instanceof HtmlElement ? node : null;
+          }
         return null;
       },
       paragraphStyles: editing.paragraphStyles,
       fontFamilies: editing.fontFamilies,
-      find: editing.find,
+      find(query, options) {
+        if (saving || executingGuarded || nativeSettling || nativeDispatching()) return { ok: false, code: 'busy' };
+        return editing.find(query, options);
+      },
       selectMatch: editing.selectMatch,
       replaceMatch(token, text) {
         const result = editing.replaceMatch(token, text);
@@ -1048,7 +1071,7 @@ export async function openEigenpalDocument(
           throw new Error('Selection changed');
         }
         const token = {};
-        pins.set(token, { pin, image: intent, epoch });
+        pins.set(token, { pin, image: intent, epoch, position: selectionPosition(active) });
         return token;
       },
       releaseSelection(token) {
@@ -1062,6 +1085,9 @@ export async function openEigenpalDocument(
         const hadFocus = mount.contains(mountFocus(mount));
         const wasInert = mount.inert;
         saving = true;
+        // The engine's save finalizes pending native input itself; its state refresh waits until the save has ended.
+        const unsettled = nativeSettling;
+        clearNativeSettlement();
         mount.inert = true;
         try {
           // The pinned engine's public save finalizes pending edits, serializes under
@@ -1084,7 +1110,10 @@ export async function openEigenpalDocument(
               }
             }
           }
-          finally { saving = false; }
+          finally {
+            saving = false;
+            if (unsettled && !destroyed && !fault && owned()) refreshState();
+          }
         }
       },
       destroy,
@@ -1094,6 +1123,21 @@ export async function openEigenpalDocument(
     destroy();
     return { ok: false, code: operation.signal.aborted ? 'aborted' : 'open-failed' };
   }
+}
+
+interface SelectionPosition {
+  readonly anchor: string; readonly anchorOffset: number; readonly head: string; readonly headOffset: number; readonly cells: string;
+}
+/** A copied semantic selection: paragraph ids, offsets and the selected cells. */
+function selectionPosition(editor: DocxEditorInstance): SelectionPosition | null {
+  const state = editor.surface?.state();
+  if (!state) return null;
+  const { anchor, head } = state.selection;
+  return { anchor: anchor.paragraphId, anchorOffset: anchor.offset, head: head.paragraphId, headOffset: head.offset,
+    cells: state.cellSelection?.cellIds.join('\n') ?? '' };
+}
+function sameSelection(a: SelectionPosition | null, b: SelectionPosition | null): boolean {
+  return a?.anchor === b?.anchor && a?.anchorOffset === b?.anchorOffset && a?.head === b?.head && a?.headOffset === b?.headOffset && a?.cells === b?.cells;
 }
 
 /** How long an open may go without visible progress before it fails. */

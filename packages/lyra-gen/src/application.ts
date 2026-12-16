@@ -23,10 +23,23 @@ export interface DashboardApplicationOptions {
 }
 export type DashboardNavigationResult = 'mounted' | 'cancelled' | 'superseded';
 
-/** Lifecycle controller for host-owned routes; persisted content cannot choose application URLs. */
+/**
+ * Lifecycle controller for host-owned routes; persisted content cannot choose application URLs.
+ *
+ * The latest request wins, but a request only supersedes earlier ones once it is committed: after
+ * `beforeLeave` approves it and, for `openLink`, after its route resolves. A navigation the leave
+ * guard cancels, or a share link that does not resolve, leaves an earlier navigation still loading
+ * untouched. `refresh()` reports `'superseded'` while another navigation is loading or after the
+ * route changed during its leave prompt, so it never re-mounts a route the viewer already left.
+ */
 export class DashboardApplication {
   readonly #options: DashboardApplicationOptions;
-  #generation = 0;
+  /** Every navigate/openLink/refresh/revoke call takes the next ticket. */
+  #ticket = 0;
+  /** Ticket of the latest committed request; any earlier ticket is superseded. */
+  #committed = 0;
+  /** Ticket of the committed navigation still loading, if any. */
+  #loading: number | undefined;
   #controller: AbortController | undefined;
   #cleanup: (() => void) | undefined;
   #route: DashboardRoute | undefined;
@@ -37,34 +50,41 @@ export class DashboardApplication {
 
   async navigate(route: DashboardRoute): Promise<DashboardNavigationResult> {
     if (this.#disposed) throw new DashboardError('invalid', 'The dashboard application has been disposed.');
-    return this.#navigate(route, ++this.#generation);
+    return this.#navigate(route, ++this.#ticket);
   }
-  async #navigate(route: DashboardRoute, generation: number, confirmed = false): Promise<DashboardNavigationResult> {
+  #superseded(ticket: number): boolean { return this.#disposed || this.#committed > ticket; }
+  async #navigate(route: DashboardRoute, ticket: number, confirmed = false): Promise<DashboardNavigationResult> {
     const selected = { documentId: route.documentId, ...(route.policy ? { policy: { ...route.policy } } : {}) };
-    const isCurrent = (): boolean => generation === this.#generation && !this.#disposed;
+    const superseded = (): boolean => this.#superseded(ticket);
     try {
-      if (!isCurrent()) return 'superseded';
-      if (!confirmed && this.#options.beforeLeave && !await this.#options.beforeLeave()) return isCurrent() ? 'cancelled' : 'superseded';
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
+      if (!confirmed && this.#options.beforeLeave && !await this.#options.beforeLeave()) return superseded() ? 'superseded' : 'cancelled';
+      if (superseded()) return 'superseded';
+      // Committing supersedes every earlier request; its #clear() aborts their controller.
+      this.#committed = ticket;
+      this.#loading = ticket;
       this.#clear();
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       const controller = new AbortController();
       this.#controller = controller;
       const context = await this.#options.context();
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       const dashboard = await this.#options.store.resolve(context, selected.documentId, selected.policy);
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       const cleanup = await this.#options.mount({ dashboard, context, signal: controller.signal });
-      if (!isCurrent()) { cleanup(); return 'superseded'; }
+      if (superseded()) { cleanup(); return 'superseded'; }
       this.#cleanup = cleanup;
       this.#route = selected;
       this.#current = dashboard;
+      if (this.#loading === ticket) this.#loading = undefined;
       this.#options.onChange?.(dashboard);
-      return isCurrent() ? 'mounted' : 'superseded';
+      return superseded() ? 'superseded' : 'mounted';
     } catch (error) {
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       this.#clear();
       throw error;
+    } finally {
+      if (this.#loading === ticket) this.#loading = undefined;
     }
   }
   /** Gallery metadata is filtered by the same current-viewer permissions as direct reads. */
@@ -75,17 +95,17 @@ export class DashboardApplication {
   async openLink(link: string): Promise<DashboardNavigationResult> {
     if (this.#disposed) throw new DashboardError('invalid', 'The dashboard application has been disposed.');
     if (!this.#options.resolveLink) throw new DashboardError('invalid', 'The host has not configured share-link resolution.');
-    const generation = ++this.#generation;
-    const isCurrent = (): boolean => generation === this.#generation && !this.#disposed;
+    const ticket = ++this.#ticket;
+    const superseded = (): boolean => this.#superseded(ticket);
     try {
       const context = await this.#options.context();
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       const route = await this.#options.resolveLink(link, context);
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       if (!route) throw new DashboardError('missing', 'The dashboard link is unavailable.');
-      return this.#navigate(route, generation);
+      return this.#navigate(route, ticket);
     } catch (error) {
-      if (!isCurrent()) return 'superseded';
+      if (superseded()) return 'superseded';
       throw error;
     }
   }
@@ -93,15 +113,18 @@ export class DashboardApplication {
   async refresh(): Promise<DashboardNavigationResult> {
     if (!this.#route) return 'cancelled';
     const route = this.#route;
+    const ticket = ++this.#ticket;
+    // Another committed navigation is loading: it replaces the route this refresh would reload.
+    const stale = (): boolean => this.#superseded(ticket) || this.#route !== route || this.#loading !== undefined;
+    if (stale()) return 'superseded';
     // Leaving is confirmed before anything is revoked, so a "stay" answer keeps the screen and route intact.
-    const before = this.#generation;
-    if (this.#options.beforeLeave && !await this.#options.beforeLeave()) return before === this.#generation && !this.#disposed ? 'cancelled' : 'superseded';
-    if (before !== this.#generation || this.#disposed) return 'superseded';
+    if (this.#options.beforeLeave && !await this.#options.beforeLeave()) return stale() ? 'superseded' : 'cancelled';
+    if (stale()) return 'superseded';
     this.revoke();
-    const generation = ++this.#generation;
-    const restore = (): void => { if (generation === this.#generation && !this.#disposed && !this.#route) this.#route = route; };
+    const next = ++this.#ticket;
+    const restore = (): void => { if (!this.#superseded(next) && !this.#route) this.#route = route; };
     try {
-      const result = await this.#navigate(route, generation, true);
+      const result = await this.#navigate(route, next, true);
       if (result === 'cancelled') restore();
       return result;
     } catch (error) {
@@ -110,7 +133,7 @@ export class DashboardApplication {
     }
   }
   /** Invoke on session, tenant, or grant changes to remove already-mounted private content. */
-  revoke(): void { ++this.#generation; this.#route = undefined; this.#clear(); }
+  revoke(): void { this.#committed = ++this.#ticket; this.#loading = undefined; this.#route = undefined; this.#clear(); }
   dispose(): void { this.#disposed = true; this.revoke(); }
   #clear(): void {
     this.#controller?.abort();

@@ -3,11 +3,18 @@ import { assertComponentContentPolicy, isContentUrlProperty, snapshotFieldPolicy
 import { validateSchema } from './schema.js';
 import { markCreatedCatalog } from './catalog-trust.js';
 
-export function freeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    // Freezing before descending marks the object visited, so a cycle terminates.
+/**
+ * Deep-freeze a trusted definition. An object that is already frozen is still descended into, so a
+ * shallowly frozen shell cannot keep a mutable policy below it; the visited set ends cycles.
+ */
+export function freeze<T>(value: T, seen: WeakSet<object> = new WeakSet()): T {
+  if (value && typeof value === 'object' && !seen.has(value)) {
+    seen.add(value);
     Object.freeze(value);
-    for (const child of Object.values(value)) freeze(child);
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (descriptor && 'value' in descriptor) freeze(descriptor.value, seen);
+    }
   }
   return value;
 }

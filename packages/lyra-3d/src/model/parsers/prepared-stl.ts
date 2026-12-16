@@ -1,6 +1,6 @@
 import { ModelAdmissionError } from '../admission.js';
-import type { ModelWorkUnit } from '../model-work.js';
-import { createModelGeneratorWork } from '../model-work-generator.js';
+import { scanModelLine } from '../model-text-work.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from '../model-work-generator.js';
 import type { ModelAttributeDescriptor, ModelDescriptor, ModelGeometryDescriptor, ModelMaterialDescriptor, ModelPreparedDecoder } from '../model-prepared-types.js';
 
 const identity = (): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -8,25 +8,19 @@ const identity = (): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
 export const createPreparedStl: ModelPreparedDecoder = (input, services) => {
   if (input.plan.format !== 'stl' || input.input.format !== 'stl') throw new ModelAdmissionError('unsupported');
   const plan = input.plan;
-  function* decode(): Generator<ModelWorkUnit, ModelDescriptor> {
+  function* decode(): ModelWorkGenerator<ModelDescriptor> {
     const bytes = input.input.bytes;
-    // The native loader probes its binary face count before checking the ASCII prefix.
-    if (bytes.length < 84) throw new ModelAdmissionError('invalid');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    yield 'scalars'; const binaryFacets = view.getUint32(80, true);
-    let variant = plan.variant;
-    if (84 + binaryFacets * 50 === bytes.length) variant = 'binary';
-    else {
-      let asciiPrefix = false;
-      for (let offset = 0; offset < 5; offset++) {
-        yield 'records';
-        if (bytes[offset] === 115 && bytes[offset + 1] === 111 && bytes[offset + 2] === 108 && bytes[offset + 3] === 105 && bytes[offset + 4] === 100) asciiPrefix = true;
-      }
-      variant = asciiPrefix ? 'ascii' : 'binary';
+    // Admission validated the records of exactly one variant, so nothing is probed again here.
+    const variant = plan.variant;
+    let binaryFacets = 0;
+    if (variant === 'binary') {
+      if (bytes.length < 84) throw new ModelAdmissionError('invalid');
+      yield 'scalars'; binaryFacets = view.getUint32(80, true);
     }
     const facets = variant === 'binary' ? binaryFacets : plan.facets;
-    // Native binary probing can select a different route than admission; refuse its oversized output before allocation.
-    if (facets * 3 > input.counts.vertices || (variant === 'binary' && facets > 0 && 84 + facets * 50 - 2 > bytes.length)) throw new ModelAdmissionError('invalid');
+    // A plan that does not describe its own bytes is refused before allocation.
+    if (facets * 3 > input.counts.vertices || (variant === 'binary' && 84 + facets * 50 > bytes.length)) throw new ModelAdmissionError('invalid');
     const count = facets * 9;
     yield 'records'; const positions = services.allocateAttribute('f32', count) as Float32Array;
     yield 'records'; const normals = services.allocateAttribute('f32', count) as Float32Array;
@@ -35,37 +29,33 @@ export const createPreparedStl: ModelPreparedDecoder = (input, services) => {
     const groups: { start: number; count: number; materialIndex: number }[] = [];
     const groupNames: string[] = [];
     if (variant === 'binary') {
-      let defaultColor: [number, number, number] | undefined;
-      for (let index = 0; index <= 70; index++) {
-        yield 'bytes';
+      const header: { color?: [number, number, number]; alpha?: number } = {};
+      yield modelWorkBatch('bytes', 71, (index) => {
         if (view.getUint32(index, false) === 0x434f4c4f && view.getUint8(index + 4) === 0x52 && view.getUint8(index + 5) === 0x3d) {
-          defaultColor = [view.getUint8(index + 6) / 255, view.getUint8(index + 7) / 255, view.getUint8(index + 8) / 255];
-          alpha = view.getUint8(index + 9) / 255;
+          header.color = [view.getUint8(index + 6) / 255, view.getUint8(index + 7) / 255, view.getUint8(index + 8) / 255];
+          header.alpha = view.getUint8(index + 9) / 255;
         }
-      }
+      });
+      const defaultColor = header.color; alpha = header.alpha;
       if (defaultColor) {
-        if (facets > 0 && 84 + facets * 50 > bytes.length) throw new ModelAdmissionError('invalid');
-        yield 'records'; colors = services.allocateAttribute('f64', count) as Float64Array; }
-      for (let face = 0; face < facets; face++) {
-        const start = 84 + face * 50;
-        let color = defaultColor;
-        if (color) {
-          yield 'scalars'; const packed = view.getUint16(start + 48, true);
-          if (!(packed & 0x8000)) color = [(packed & 31) / 31, ((packed >> 5) & 31) / 31, ((packed >> 10) & 31) / 31];
-        }
-        for (let vertex = 0; vertex < 3; vertex++) for (let axis = 0; axis < 3; axis++) {
-          const target = face * 9 + vertex * 3 + axis;
-          yield 'scalars'; positions[target] = view.getFloat32(start + 12 + vertex * 12 + axis * 4, true);
-          yield 'scalars'; normals[target] = view.getFloat32(start + axis * 4, true);
-          if (colors && color) { yield 'scalars'; colors[target] = color[axis]!; }
-        }
+        yield 'records'; colors = services.allocateAttribute('f64', count) as Float64Array;
       }
+      let color = defaultColor;
+      yield modelWorkBatch('scalars', count, (target) => {
+        const corner = target % 9; const axis = corner % 3; const start = 84 + (target - corner) / 9 * 50;
+        if (corner === 0 && defaultColor) {
+          const packed = view.getUint16(start + 48, true);
+          color = packed & 0x8000 ? defaultColor : [(packed & 31) / 31, ((packed >> 5) & 31) / 31, ((packed >> 10) & 31) / 31];
+        }
+        positions[target] = view.getFloat32(start + 12 + corner * 4, true);
+        normals[target] = view.getFloat32(start + axis * 4, true);
+        if (colors && color) colors[target] = color[axis]!;
+      });
     } else {
       const decoder = new TextDecoder(); let start = 0; let output = 0; let groupStart = 0;
       let normal = [0, 0, 0]; let pendingName = -1;
-      for (let offset = 0; offset <= bytes.length; offset++) {
-        if (offset < bytes.length) { yield 'bytes'; if (bytes[offset] !== 10) continue; }
-        if (offset === bytes.length && start === offset) break;
+      while (start < bytes.length) {
+        const offset = yield* scanModelLine(bytes, start);
         yield 'records';
         const line = decoder.decode(bytes.subarray(start, offset)); start = offset + 1;
         const row = line.trim().split(/\s+/);
@@ -79,10 +69,9 @@ export const createPreparedStl: ModelPreparedDecoder = (input, services) => {
           if (line.endsWith('solid')) pendingName = groupNames.length - 1;
         }
         else if (row[0] === 'facet') normal = row.slice(2).map(Number);
-        else if (row[0] === 'vertex') for (let axis = 0; axis < 3; axis++) {
-          yield 'scalars'; positions[output] = Number(row[axis + 1]);
-          yield 'scalars'; normals[output++] = normal[axis]!;
-        }
+        else if (row[0] === 'vertex') yield modelWorkBatch('scalars', 3, (axis) => {
+          positions[output] = Number(row[axis + 1]); normals[output++] = normal[axis]!;
+        });
         else if (row[0] === 'endsolid') groups.push({ start: groupStart, count: output / 3 - groupStart, materialIndex: groups.length });
       }
     }

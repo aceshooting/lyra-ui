@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { imageInsertionAborted, listenImageInsertionAbort, normalizeImageInsertion, normalizeImageReplacement } from './image-insertion-input.js';
 import { imageFixture } from '../../test/corpus.js';
 import { unzipSync } from 'fflate';
@@ -161,4 +162,16 @@ test('abort observation uses the native signal members and can be detached', () 
   listenImageInsertionAbort(forged.signal, () => { forgedCalls++; });
   forged.abort();
   assert.equal(forgedCalls, 1);
+});
+
+test('plain source and option records from another realm are accepted; their inherited shapes are not', () => {
+  const realm = (code: string) => runInNewContext(code) as Record<string, unknown>;
+  const foreign = Object.assign(realm('({})'), source());
+  assert.equal(Object.getPrototypeOf(foreign) === Object.prototype, false);
+  const options = Object.assign(realm('({})'), { expectedRevision: realm('({ documentId: "doc", value: 1 })') });
+  const result = normalizeImageInsertion(foreign, options, valid);
+  assert(result.ok, JSON.stringify(result));
+  assert.deepEqual(result.value.options.expectedRevision, { documentId: 'doc', value: 1 });
+  const inherited = Object.assign(Object.create(realm('({})')), source());
+  assert.deepEqual(normalizeImageInsertion(inherited, {}, valid), { ok: false, code: 'invalid-option' });
 });

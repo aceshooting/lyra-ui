@@ -21,7 +21,7 @@ interface Node { readonly uri: string; readonly name: string; readonly attribute
 function tree(xml: string): Node | null {
   if (xml.length > LIMITS.bytes) return null;
   const parser = new SaxesParser({ xmlns: true });
-  const root: Node = { uri: '', name: '#root', attributes: {}, children: [], text: '' };
+  const root: Node = { uri: '', name: '#root', attributes: Object.create(null), children: [], text: '' };
   const stack: Node[] = [root];
   let nodes = 0, failed = false;
   const fail = () => { failed = true; };
@@ -31,18 +31,20 @@ function tree(xml: string): Node | null {
   parser.on('opentag', tag => {
     if (failed) return;
     if (++nodes > LIMITS.nodes || stack.length > LIMITS.depth) { fail(); return; }
-    const attributes: Record<string, string> = {};
+    const attributes: Record<string, string> = Object.create(null);
     for (const attribute of Object.values(tag.attributes)) if (!attribute.uri) attributes[attribute.local] = attribute.value;
     const node: Node = { uri: tag.uri, name: tag.local, attributes, children: [], text: '' };
     stack.at(-1)!.children.push(node);
     stack.push(node);
   });
   // Keep enough of a node's text for surrounding whitespace to trim away, however many chunks deliver it.
-  parser.on('text', text => {
+  const append = (text: string) => {
     if (failed || stack.length < 2) return;
     const node = stack.at(-1)!;
     node.text += text.slice(0, Math.max(0, LIMITS.text * 2 - node.text.length));
-  });
+  };
+  parser.on('text', append);
+  parser.on('cdata', append);
   parser.on('closetag', () => { if (!failed) stack.pop(); });
   try { parser.write(xml).close(); } catch { return null; }
   // Without a failure the parser has seen exactly one root element: a missing one is an error it reports.
@@ -60,11 +62,16 @@ function descendants(node: Node | undefined, uri: string, name: string, found: N
 }
 const clip = (text: string) => clipText(text.trim(), LIMITS.text);
 
-/** Cached points (`c:strCache`/`c:numCache`) keyed by their declared index. */
+/** Cached points (`c:strCache`/`c:numCache`) keyed by their declared index. A multi-level category
+ * cache contributes only its first `c:lvl`, the leaf labels; outer grouping levels would overwrite them. */
 function points(reference: Node | undefined): Map<number, string> {
   const values = new Map<number, string>();
-  for (const point of descendants(reference, C, 'pt')) {
-    const index = Number(point.attributes['idx']);
+  const multiLevel = descendants(reference, C, 'multiLvlStrCache')[0];
+  const source = multiLevel ? child(multiLevel, C, 'lvl') : reference;
+  for (const point of descendants(source, C, 'pt')) {
+    const declared = point.attributes['idx'] ?? '';
+    if (!/^\d{1,9}$/.test(declared)) continue;
+    const index = Number(declared);
     const value = child(point, C, 'v');
     if (Number.isSafeInteger(index) && index >= 0 && index < LIMITS.points && value) values.set(index, value.text);
   }
@@ -98,7 +105,10 @@ export function parseDocxChart(xml: string): DocxChartModel | null {
   })) }));
   if (data.every(entry => entry.data.every(value => value === null))) return null;
   const grouping = child(group, C, 'grouping')?.attributes['val'] ?? '';
-  const titleRuns = descendants(child(chart, C, 'title'), A, 't').map(run => run.text).join('');
+  const title = child(chart, C, 'title');
+  // Rich text runs first; a title linked to a cell keeps its cached value in `c:strRef`.
+  const titleRuns = descendants(title, A, 't').map(run => run.text).join('') ||
+    descendants(child(child(child(title, C, 'tx'), C, 'strRef'), C, 'strCache'), C, 'v')[0]?.text || '';
   return Object.freeze({
     type: BAR.has(group.name) ? 'bar' : 'line',
     stacked: BAR.has(group.name) && (grouping === 'stacked' || grouping === 'percentStacked'),

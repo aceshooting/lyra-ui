@@ -61,3 +61,23 @@ test('divide and round are bounded, finite-number built-ins', () => {
     assert.equal(result.diagnostics[0]!.severity, 'error');
   }
 });
+
+test('sum fails instead of overflowing, and registered contracts are deep-frozen', () => {
+  const functions = createDefaultFunctions();
+  assert.equal(functions.call({ name: 'sum', arguments: [1.7e308, 1.7e308], locale: 'en' }).diagnostics[0]?.code, 'function.failure');
+  const schema = { type: 'array', items: { type: 'number' } } as const;
+  new LyraGenFunctionRegistry(new Map([['f', { arguments: schema, result: { type: 'number' }, run: () => 1 }]]));
+  assert.equal(Object.isFrozen(schema.items), true);
+});
+
+test('formatNumber and pluralCategory reuse one formatter per locale', () => {
+  const functions = createDefaultFunctions();
+  const original = Intl.NumberFormat;
+  let created = 0;
+  const counting = function (this: unknown, ...args: ConstructorParameters<typeof Intl.NumberFormat>) { created++; return new original(...args); } as unknown as typeof Intl.NumberFormat;
+  Object.defineProperty(Intl, 'NumberFormat', { value: counting, configurable: true, writable: true });
+  try {
+    for (let index = 0; index < 5; index++) assert.equal(functions.call({ name: 'formatNumber', arguments: 1234, locale: 'fr-CA' }).ok, true);
+  } finally { Object.defineProperty(Intl, 'NumberFormat', { value: original, configurable: true, writable: true }); }
+  assert.ok(created <= 1, `created ${created}`);
+});

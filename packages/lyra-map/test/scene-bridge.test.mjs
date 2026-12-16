@@ -747,3 +747,109 @@ test('view invalidations reuse the terrain sampler GPU resources instead of real
   assert.ok(item.gpu.draws.some(draw => hasUniform(draw, [4096, 4096, 217])));
   sanitized(item); item.stop();
 });
+
+const timedOut = item => item.gpu.setFenceStatus(item.gl.TIMEOUT_EXPIRED);
+
+test('a view event during a pending readback reports nothing, re-registers and reuses the sampler storage', async () => {
+  const item = fixture(); item.start(); await item.ready(); timedOut(item);
+  await item.frames(1);
+  assert.equal(callsNamed(item, 'fenceSync').length, 1);
+  const boundary = item.gpu.calls.length, repaints = item.calls.repaint;
+  for (const name of ['move', 'resize', 'terrain', 'projectiontransition']) item.nativeEvents.emit(name);
+  item.nativeEvents.emit('sourcedata', { sourceId: 'dem' });
+  assert.deepEqual(item.errors, []);
+  assert.equal(item.gpu.calls.slice(boundary).some(call => call[0] === 'deleteSync' || call[0] === 'bindBuffer'), false);
+  assert.ok(item.calls.repaint > repaints, 'the view change still requests a frame');
+  await item.callback('prerender');
+  assert.equal(callsNamed(item, 'deleteSync').length, 1, 'the stale fence is deleted by the next sampling pass');
+  assert.equal(callsNamed(item, 'fenceSync').length, 2);
+  item.gpu.setFenceStatus(undefined); await item.frames();
+  assert.equal(callsNamed(item, 'createTexture').length, 2); assert.ok(item.gpu.draws.length > 0);
+  sanitized(item); item.stop(); assert.equal(ownedLive(item, 'Sync').length, 0);
+});
+
+test('fence polls and buffer readback query no state beyond the pack buffer', async () => {
+  const item = fixture(); item.start(); await item.ready(); timedOut(item);
+  await item.callback('prerender');
+  const before = item.gl.getParameter(item.gl.PIXEL_PACK_BUFFER_BINDING);
+  for (const status of [item.gl.TIMEOUT_EXPIRED, item.gl.CONDITION_SATISFIED]) {
+    item.gpu.setFenceStatus(status);
+    const boundary = item.gpu.calls.length;
+    await item.callback('prerender');
+    const names = item.gpu.calls.slice(boundary).map(call => call[0]).filter(name => name !== 'isContextLost');
+    assert.ok(names.includes('clientWaitSync')); assert.ok(names.length < 10, names.join());
+    for (const name of ['getIndexedParameter', 'getVertexAttrib', 'activeTexture', 'bindVertexArray', 'pixelStorei']) assert.equal(names.includes(name), false, name);
+    assert.equal(item.gl.getParameter(item.gl.PIXEL_PACK_BUFFER_BINDING), before);
+  }
+  sanitized(item); item.stop();
+});
+
+test('disposal inside a native terrain hook defers GL cleanup until the callback returns', async () => {
+  const item = fixture(); item.start(); await item.ready();
+  const sample = item.args.renderTerrainHeightMap; let duringDisposal;
+  item.args.renderTerrainHeightMap = target => {
+    sample(target);
+    const boundary = item.gpu.calls.length;
+    item.bridge.dispose();
+    duringDisposal = item.gpu.calls.slice(boundary).map(call => call[0]).filter(name => name.startsWith('delete'));
+  };
+  await item.callback('prerender');
+  assert.deepEqual(duringDisposal, []);
+  for (const kind of ['Texture', 'Framebuffer', 'Buffer', 'Sync', 'Program', 'VertexArray']) {
+    assert.equal(item.gpu.calls.filter(call => call[0] === `create${kind}`).length, item.gpu.calls.filter(call => call[0] === `delete${kind}`).length, kind);
+  }
+  assert.deepEqual(item.errors, []); assert.equal(item.canvasEvents.count(), 0);
+});
+
+test('hiding inside a native terrain hook retires its sampler and a later show samples again', async () => {
+  const item = fixture(); item.start(); await item.ready();
+  const sample = item.args.renderTerrainHeightMap; let hidden = false;
+  item.args.renderTerrainHeightMap = target => { sample(target); if (!hidden) { hidden = true; item.bridge.setVisible(false); } };
+  await item.callback('prerender');
+  assert.equal(ownedLive(item, 'Texture').length, 0); assert.equal(ownedLive(item, 'Framebuffer').length, 0);
+  const reported = item.errors.length;
+  item.bridge.setVisible(true); item.replace(packet({ presentationRevision: 2 })); await item.ready(); await item.frames();
+  assert.equal(item.errors.length, reported); assert.ok(item.gpu.draws.length > 0); item.stop();
+});
+
+test('context restoration keeps a pending style barrier, and a spurious restoration is ignored', async () => {
+  const item = fixture(); item.start(); await item.ready(); await item.frames();
+  const captures = item.calls.capture;
+  item.canvasEvents.emit('webglcontextrestored'); await item.ready();
+  assert.equal(item.calls.capture, captures); assert.equal(item.calls.add.length, 1);
+  item.bridge.invalidateStyle(); item.layers.clear();
+  item.loss(); await item.ready(); item.restore(); await item.ready();
+  assert.equal(item.calls.add.length, 1, 'the replaced style is not installed against');
+  item.nativeEvents.emit('style.load'); await item.ready();
+  assert.equal(item.calls.add.length, 2); assert.equal(latest(item).state, 'installed'); item.stop();
+});
+
+test('a registration refused part way through a view change leaves every committed marker sampled', async () => {
+  for (let refusal = 1; refusal <= 24; refusal++) {
+    const at = lng => ({ position: { lngLat: [lng, 0], altitude: 7, altitudeReference: 'terrain' } });
+    const item = fixture({ input: packet({ markers: [marker('west', at(-170)), marker('far-west', at(-160))] }) });
+    item.start(); await item.ready(); await item.frames();
+    const isCurrent = item.host.isCurrent; let reads = 0;
+    item.host.isCurrent = () => ++reads !== refusal && isCurrent();
+    // The new center moves both markers to another world copy, so both coordinates are requested again.
+    item.view({ center: { lng: 170, lat: 0 } });
+    item.host.isCurrent = isCurrent;
+    await item.ready(); const samples = sampleCalls(item); await item.frames();
+    assert.equal(sampleCalls(item) - samples, 2, `refusal ${refusal}`);
+    item.stop();
+  }
+});
+
+test('two thousand terrain markers register, invalidate and dispose within a linear budget', async () => {
+  const markers = Array.from({ length: 2000 }, (_, index) => marker(`m-${index}`, { position: { lngLat: [index / 20 - 50, 10], altitude: 0, altitudeReference: 'terrain' } }));
+  const item = fixture({ input: packet({ markers }) });
+  const sort = Array.prototype.sort; let sorted = 0;
+  Array.prototype.sort = function (...args) { sorted += this.length; return sort.apply(this, args); };
+  try {
+    item.start(); await item.ready();
+    assert.equal(latest(item).state, 'installed');
+    item.view({ center: { lng: 170, lat: 0 } }); await item.ready();
+    item.stop();
+  } finally { Array.prototype.sort = sort; }
+  assert.ok(sorted < 20000, `sorted ${sorted} entries`); assert.deepEqual(item.errors, []);
+});

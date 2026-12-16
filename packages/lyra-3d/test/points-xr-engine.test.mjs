@@ -276,3 +276,42 @@ test('a failed inline reconstruction after native release reports the failure an
   assert.equal(count(r, 'restored'), 0); assert.equal(r.container.children.length, 0, 'no partial inline canvas remains');
   r.engine.dispose(); assert.deepEqual(f.queues(), { inline: 0, native: 0 });
 });
+
+test('a zero-size inline return survives a recoverable context loss and reports one restored notification', async t => {
+  const f = await createFixture(t), r = f.record;
+  const restoreContext = viewport => {
+    const gl = viewport.renderer.getContext(); gl.state.lost = false; gl.canvas.dispatchEvent(new Event('webglcontextrestored'));
+  };
+  // Lost while waiting for a size, then sized while still lost: the return waits for restoration.
+  let active = await present(f); r.engine.resize(0, 0);
+  let next = await finish(f, active, false);
+  assert.equal(count(r, 'restored'), 0);
+  f.lose(r); r.engine.resize(640, 480); await f.settle();
+  assert.equal(r.viewport, next, 'the recoverable loss keeps the returned viewport');
+  assert.notDeepEqual(r.callbacks.filter(value => value[0] === 'lost').at(-1), ['lost', 'error']);
+  restoreContext(next); await f.settle();
+  assert.equal(count(r, 'restored'), 1);
+  // Lost and restored while still zero-sized: one notification, after the first sized draw.
+  active = await present(f); r.engine.resize(0, 0);
+  next = await finish(f, active, false);
+  f.lose(r); restoreContext(next); await f.settle();
+  assert.equal(count(r, 'restored'), 1, 'no notification before the restored draw');
+  r.engine.resize(640, 480); await f.settle();
+  assert.equal(count(r, 'restored'), 2);
+  assert.equal(r.callbacks.filter(value => value[0] === 'lost' && value[1] === 'error').length, 0);
+});
+
+test('points presentation queries the canvas window for immersive support, never the module global', async t => {
+  const f = await createFixture(t), r = f.record, owner = document;
+  let queries = 0;
+  const xr = { requestSession() { throw new Error('support must not enter'); }, isSessionSupported() { queries++; return Promise.resolve(false); } };
+  owner.defaultView = { isSecureContext: true, navigator: { xr } };
+  try {
+    await assert.rejects(r.engine.prepareXrPresentation(), { code: 'unavailable' });
+    assert.equal(queries, 1); assert.equal(f.supportQueries.length, 0, 'the module global is not queried');
+    owner.defaultView = null;
+    await assert.rejects(r.engine.prepareXrPresentation(), { code: 'unavailable' });
+    assert.equal(queries, 1); assert.equal(f.supportQueries.length, 0);
+  } finally { delete owner.defaultView; }
+  assert.equal(count(r, 'lost'), 0);
+});

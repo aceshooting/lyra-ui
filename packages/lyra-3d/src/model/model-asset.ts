@@ -26,6 +26,19 @@ export interface PreparedModelAsset {
   dispose(): void;
 }
 export interface ModelInstance { readonly object: Object3D; dispose(): void }
+const invalid = (): never => { throw new ModelAdmissionError('invalid'); };
+/** Reads a caller's lease once, so later bookkeeping cannot observe different members. */
+export function snapshotModelLease(value: unknown): ModelStorageLease {
+  if (value === null || typeof value !== 'object') return invalid();
+  const lease = value as { readonly key?: unknown; readonly release?: unknown };
+  const release = lease.release;
+  if (typeof release !== 'function') return invalid();
+  const retire = (): void => { Reflect.apply(release, value, []); };
+  let key: unknown;
+  try { key = lease.key; } catch (error) { try { retire(); } catch { /* Preserve the refusal. */ } throw error; }
+  if (typeof key !== 'string' || !key) { try { retire(); } catch { /* Preserve the refusal. */ } return invalid(); }
+  return { key, release: retire };
+}
 interface AssetState {
   admitted?: AdmittedModelInput;
   descriptor?: ModelDescriptor;
@@ -36,27 +49,25 @@ interface AssetState {
   retired: boolean;
 }
 const assets = new WeakMap<PreparedModelAsset, AssetState>();
-const invalid = (): never => { throw new ModelAdmissionError('invalid'); };
 let nextOwner = 0;
 
 function allocationOwner(budget: ModelPreparationBudget, signal?: AbortSignal) {
   if (nextOwner === Number.MAX_SAFE_INTEGER) invalid();
   const owner = ++nextOwner;
   const leases: ModelStorageLease[] = [], receipts: ModelStorageReceipt[] = [];
-  let released = false;
+  let released = false, scratches = 0;
   const hooks: ModelAllocationHooks = { reserve(purpose, byteLength) {
     aborted(signal);
     if (released || !Number.isSafeInteger(byteLength) || byteLength < 0) invalid();
-    const lease = budget.reserve(Object.freeze({ token: `model-${owner}-${leases.length}`, purpose, byteLength }));
+    const lease = snapshotModelLease(budget.reserve(Object.freeze({ token: `model-${owner}-${leases.length}`, purpose, byteLength })));
     leases.push(lease);
-    if (typeof lease.key !== 'string' || !lease.key || typeof lease.release !== 'function') invalid();
     receipts.push(Object.freeze({ key: lease.key, byteLength, purpose }));
     aborted(signal);
   } };
   return { hooks, receipts, scratch(byteLength: number) {
     aborted(signal);
     if (released || !Number.isSafeInteger(byteLength) || byteLength < 0) invalid();
-    const lease = budget.reserve(Object.freeze({ token: `model-${owner}-scratch`, purpose: 'scratch', byteLength }));
+    const lease = snapshotModelLease(budget.reserve(Object.freeze({ token: `model-${owner}-scratch-${scratches++}`, purpose: 'scratch', byteLength })));
     let scratchReleased = false;
     const storage = { release() { if (scratchReleased) return; scratchReleased = true; lease.release(); } };
     try { aborted(signal); } catch (error) { storage.release(); throw error; }

@@ -61,6 +61,33 @@ function finiteNumber(value, name) {
   return value;
 }
 
+/**
+ * Orders a prepared batch as the renderer does: every `before` chain ends directly beneath one
+ * existing layer or above them all, and descriptors keep input order unless an anchor requires otherwise.
+ */
+function preparedLayerOrder(existing, layers) {
+  const batch = new Map(layers.map(entry => [entry.layer.id, entry.before]));
+  const gaps = new Map([...existing, undefined].map(id => [id, []]));
+  for (const id of batch.keys()) {
+    let anchor = id;
+    for (let step = 0; batch.has(anchor); step++) {
+      if (step > batch.size) throw new Error('Cyclic layer order: ' + id);
+      anchor = batch.get(anchor);
+    }
+    if (!gaps.has(anchor)) throw new Error('Unknown layer: ' + anchor);
+    gaps.get(anchor).push(id);
+  }
+  return [...gaps].flatMap(([anchor, waiting]) => {
+    const ordered = [];
+    while (waiting.length) {
+      // A layer follows every remaining layer anchored beneath it.
+      const next = waiting.findIndex(id => !waiting.some(other => batch.get(other) === id));
+      ordered.push(...waiting.splice(next, 1));
+    }
+    return anchor === undefined ? ordered : [...ordered, anchor];
+  });
+}
+
 export class FakeMap extends FakeEvents {
   #sources = new Map();
   #layers = new Map();
@@ -120,13 +147,16 @@ export class FakeMap extends FakeEvents {
       const layer = entry?.layer;
       if (!layer || typeof layer.id !== 'string') throw new TypeError('Expected prepared layer descriptor');
       if (this.#layers.has(layer.id) || pendingLayers.has(layer.id)) throw new Error('Duplicate layer: ' + layer.id);
-      if (entry.before !== undefined && !this.#layers.has(entry.before) && !pendingLayers.has(entry.before)) {
-        throw new Error('Unknown layer: ' + entry.before);
-      }
       pendingLayers.add(layer.id);
     }
+    const order = preparedLayerOrder([...this.#layers.keys()], layers);
     for (const [id, spec] of sources) this.addSource(id, spec);
-    for (const { layer, before } of layers) this.addLayer(layer, before);
+    const descriptorsById = new Map(layers.map(entry => [entry.layer.id, entry.layer]));
+    let above;
+    for (const id of order.reverse()) {
+      if (descriptorsById.has(id)) this.addLayer(descriptorsById.get(id), above);
+      above = id;
+    }
     return this;
   }
   getCenter() { return { ...this.#center }; }

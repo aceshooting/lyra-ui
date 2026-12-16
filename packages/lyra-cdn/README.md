@@ -53,16 +53,20 @@ They share the loader's chunks, so a page still has one Lit and one element regi
 ## Script attributes
 
 - `data-lyra-optional-peers="dompurify,marked"`: enable only these peers' components (`none` disables
-  them all). The default is every bundled peer.
+  them all). The default is every bundled peer, also for a value that names none. The list governs the
+  companion entries too: `@aceshooting/lyra-gen` for `<lr-gen-view>` and `<lr-gen-devtools>`,
+  `@aceshooting/lyra-docs` for `<lr-docx-editor>` and `@aceshooting/lyra-flags` for flag artwork.
 - `data-lyra-autoload-events`: emit the autoloader's lifecycle events.
 - `data-lyra-autoload="false"` (alias `data-lyra-no-autoload`): load the module without starting it;
   it re-exports `start`, `stop` and `discover` for manual control, and the companion elements and
-  flag artwork still load when a manual scan discovers them.
+  flag artwork still load when a manual scan discovers them, also before the document is ready. A
+  scan's own `optionalPeers` option replaces the script's list for that scan only. `stop()`
+  ends the language watch too.
 - `data-lyra-cloak-timeout="2000"`: maximum time in milliseconds before the loader clears cloak
   markers. The default is 2000; a blank or invalid value keeps it.
 - `data-lyra-loader`: marks the loader's own tag. The loader finds its tag by URL, also when the
-  CDN redirects an unpinned URL; add the marker when the page loads several module scripts from the
-  same origin, so the attributes above are read from the right tag.
+  CDN redirects an unpinned URL; of several tags for the same URL the one that configures the loader
+  is used. Add the marker when that choice would be ambiguous.
 
 Link `dist/utilities.css` and add `class="lr-cloak"` to hide a container while any descendant is
 undefined. The sheet also reveals the container after `--lr-cloak-timeout` (3s by default).

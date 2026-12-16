@@ -85,9 +85,11 @@ export const createPreparedPly: ModelPreparedDecoder = (input: AdmittedModelInpu
     reader?.dispose(); reader = undefined; source = undefined; outputs = []; attributes = {}; indices = null; narrowed = undefined;
     row = {}; faceValues = []; vertexProperties = [];
   };
+  // An allocation hook may dispose the work it is called from.
+  const inactive = (): Error => new Error('Model decoder work is no longer active');
   return {
     step(budget) {
-      if (phase === 'done' || phase === 'disposed' || !source) throw new Error('Model decoder work is no longer active');
+      if (!source) throw inactive();
       const meter = new ModelWorkMeter(budget);
       for (;;) {
         if (phase === 'setup') {
@@ -115,13 +117,13 @@ export const createPreparedPly: ModelPreparedDecoder = (input: AdmittedModelInpu
           if (allocation < outputs.length) {
             if (!meter.take('records')) break;
             const target = outputs[allocation++]!;
-            target.array = services.allocateAttribute(target.kind, vertexCount * target.size);
+            target.array = services.allocateAttribute(target.kind, vertexCount * target.size); if (!source) throw inactive();
             attributes[target.name] = { array: target.array, itemSize: target.size, normalized: target.name === 'color', count: vertexCount, stride: target.size, offset: 0,
               ...(target.name === 'color' ? { colorConversion: { space: 'srgb' as const, scale: 255 as const, output: 'u8-normalized' as const } } : {}) };
           } else {
             if (source.counts.indices > 0) {
               if (!meter.take('records')) break;
-              indices = services.allocateIndex('u32', source.counts.indices);
+              indices = services.allocateIndex('u32', source.counts.indices); if (!source) throw inactive();
             }
             phase = 'vertices';
           }
@@ -145,7 +147,7 @@ export const createPreparedPly: ModelPreparedDecoder = (input: AdmittedModelInpu
             modelAdmissionCheck(indexOffset === source.counts.indices);
             if (indices && maximumIndex < 65535) {
               if (!meter.take('records')) break;
-              narrowed = services.allocateIndex('u16', indices.length); phase = 'narrow';
+              narrowed = services.allocateIndex('u16', indices.length); if (!source) throw inactive(); phase = 'narrow';
             } else phase = 'finish';
             continue;
           }

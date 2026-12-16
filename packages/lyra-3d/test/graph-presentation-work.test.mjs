@@ -321,7 +321,7 @@ function tracked(values, events, label, boundary = () => {}) {
     get return() { hit('return-get'); return function () { assert.equal(this, iterator); hit('return-call'); return {}; }; },
   };
   const source = { get [Symbol.iterator]() { hit('iterator-get'); return function () { assert.equal(this, source); hit('iterator-call'); return iterator; }; },
-    get size() { assert.fail('iteration must not read a collection size'); } };
+    get size() { return assert.fail('iteration must not read a collection size'); } };
   return source;
 }
 function watchedSource(events, boundary) {

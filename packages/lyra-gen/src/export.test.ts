@@ -83,3 +83,27 @@ test('data-grid export keeps unformatted columns and refuses formatted ones', as
   assert.equal(formatted.ok, false);
   assert.ok(formatted.diagnostics.some(diagnostic => diagnostic.message.includes('host locale')));
 });
+
+test('a computed format-date time zone passes the export allowlist and policy', async () => {
+  const { answerBlocksCatalog, dashboardCatalog, initialCatalog } = await import('./catalog.js');
+  const find = (role: string) => [initialCatalog, answerBlocksCatalog(), dashboardCatalog()].map(source => source.components[role]).find(Boolean)!;
+  const catalog: LyraGenCatalog = { id: 'dates', version: '1', components: { 'format-date': find('format-date') } };
+  const document: LyraGenView = { version: '1', catalog: { id: 'dates', version: '1' }, surfaceId: 'dates', revision: 0, root: { id: 'due', type: 'format-date', props: { date: '2026-12-01' } } };
+  const component = { tag: 'lr-format-date', import: '@aceshooting/lyra-ui/components/lr-format-date.js' };
+  const denied = exportLyraTemplate(document, catalog, { components: { 'format-date': { ...component, properties: ['date', 'timeZone'] } }, allowText: () => true, allowProperty: (_node, name) => name !== 'timeZone' });
+  assert.equal(denied.ok, true);
+  assert.doesNotMatch(denied.ok ? denied.value.code : '', /timeZone/u);
+  const unlisted = exportLyraTemplate(document, catalog, { components: { 'format-date': { ...component, properties: ['date'] } }, allowText: () => true, allowProperty: () => true });
+  assert.doesNotMatch(unlisted.ok ? unlisted.value.code : '', /timeZone/u);
+  const allowed = exportLyraTemplate(document, catalog, { components: { 'format-date': { ...component, properties: ['date', 'timeZone'] } }, allowText: () => true, allowProperty: () => true });
+  assert.match(allowed.ok ? allowed.value.code : '', /\.timeZone=/u);
+});
+
+test('a tracker category naming both a variant and a colour is not exported as written', async () => {
+  const { answerBlocksCatalog, dashboardCatalog, initialCatalog } = await import('./catalog.js');
+  const tracker = [initialCatalog, answerBlocksCatalog(), dashboardCatalog()].map(source => source.components['tracker']).find(Boolean)!;
+  const catalog: LyraGenCatalog = { id: 'strip', version: '1', components: { tracker } };
+  const document: LyraGenView = { version: '1', catalog: { id: 'strip', version: '1' }, surfaceId: 'strip', revision: 0, root: { id: 'uptime', type: 'tracker', props: { label: 'Uptime', categories: [{ id: 'up', variant: 'success', color: 'var(--lr-color-danger)', label: 'Up' }], items: [{ id: 'd1', categoryId: 'up', label: 'Day 1' }] } } };
+  const result = exportLyraTemplate(document, catalog, { components: { tracker: { tag: 'lr-sequence-strip', import: '@aceshooting/lyra-ui/components/lr-sequence-strip.js', properties: ['label', 'categories', 'items'] } }, allowText: () => true, allowProperty: () => true });
+  assert.equal(result.ok, false);
+});

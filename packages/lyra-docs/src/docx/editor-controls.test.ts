@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as controls from './editor-controls.js';
 import { loadDocumentControls, provideDocumentControls, replacementSearchIndex } from './editor-controls.js';
 const base = { query: 'cat', replacement: 'dog', before: ' ', after: ' ', matchCase: false,
   wholeWord: false, previousCount: 2, nextCount: 1, index: 0, truncated: false };
@@ -78,4 +79,14 @@ test('concurrent requests share one load attempt, and a loader that throws synch
     [[true], [true, false]]);
   assert.equal(calls, 1);
   assert.deepEqual(await loadDocumentControls('unprovided-control'), [true], 'a control without a loader is left to its page');
+});
+
+test('only a plain, unhandled Enter submits a field group', () => {
+  const { isSubmitKey } = controls;
+  assert.equal(typeof isSubmitKey, 'function');
+  const key = (init: Partial<KeyboardEvent> = {}) => ({ key: 'Enter', isComposing: false, keyCode: 13, defaultPrevented: false, repeat: false,
+    ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...init }) as KeyboardEvent;
+  assert.equal(isSubmitKey(key()), true);
+  for (const init of [{ key: ' ' }, { isComposing: true }, { keyCode: 229 }, { defaultPrevented: true }, { repeat: true },
+    { ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }]) assert.equal(isSubmitKey(key(init)), false, JSON.stringify(init));
 });

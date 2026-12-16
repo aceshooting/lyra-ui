@@ -391,3 +391,23 @@ test('a table whose first row has no cells and which declares no grid has no wid
   children(h.rows[0]!).length = 0;
   assert.deepEqual(h.qualify(), { ok: false, code: 'unsupported' });
 });
+
+test('cell shading compares the visible pattern, not only the fill', () => {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const node = (localName: string, attributes: Record<string, string> = {}, nodes: OoxmlElement[] = []) => ({ kind: 'generic', id: localName, localName, namespaceUri: W,
+    attributes: Object.entries(attributes).map(([name, value]) => ({ namespaceUri: W, localName: name, value })), namespaceBindings: [], children: nodes }) as unknown as OoxmlElement;
+  const unchanged = (shading: Record<string, string> | null, color: string | null) => {
+    const cell = node('tc', {}, [node('tcPr', {}, shading ? [node('shd', shading)] : [])]);
+    const result = qualifyTableFormatting({ type: 'table-cell-shading', color }, node('tbl'), [], [cell], [], cell);
+    assert(result.ok);
+    return result.value.unchanged;
+  };
+  assert.equal(unchanged({ val: 'solid', color: '000000', fill: 'FFFFFF' }, '#FFFFFF'), false, 'solid paints the foreground color');
+  assert.equal(unchanged({ val: 'pct50', color: 'FF0000', fill: 'FFFFFF' }, '#FFFFFF'), false, 'a pattern mixes in the foreground');
+  assert.equal(unchanged({ val: 'solid', color: 'FF0000' }, null), false, 'a solid pattern without fill is visible shading');
+  assert.equal(unchanged({ val: 'pct25', color: '000000' }, null), false, 'a percentage pattern without fill is visible shading');
+  assert.equal(unchanged({ val: 'clear', color: 'auto', fill: 'FFFFFF' }, '#FFFFFF'), true);
+  assert.equal(unchanged({ val: 'clear', color: 'auto', fill: 'auto' }, null), true);
+  assert.equal(unchanged(null, null), true);
+  assert.equal(unchanged({ val: 'nil' }, null), true);
+});

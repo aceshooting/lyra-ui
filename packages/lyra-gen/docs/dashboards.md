@@ -127,7 +127,10 @@ export function mountDashboards(
 ```
 
 Call `.navigate({ documentId, policy: { mode: 'follow' } })` from the host router. `.refresh()`
-reauthorizes the selected route and update policy. Call `.revoke()` immediately on logout, tenant
+reauthorizes the selected route and update policy; it reports `'superseded'` instead of reloading
+when another navigation is still loading or the route changed while its leave prompt was open. A
+navigation replaces earlier ones only once it commits: a leave prompt answered "stay", or a share
+link that does not resolve, leaves an earlier navigation that is still loading in place. Call `.revoke()` immediately on logout, tenant
 change or grant revocation to remove mounted content; call `.dispose()` when the host page closes.
 Wire data and action handlers under the mount's `signal`, and release subscriptions in cleanup.
 The helper does not register browser routes or generate share URLs.
@@ -203,9 +206,14 @@ handles as dates in the reader locale.
 `dashboard-binding.js` is the browser integration entry. `DashboardGridBinding` connects keyed
 `lr-gen-view` panels to the existing controlled `lr-dashboard-grid`, preserves those view elements
 during panel updates, and accepts host conditional layout persistence. Rejected saves retain the
-previous layout; pending saves receive an abort signal. `bindDashboardSelection()` connects real
+previous layout; pending saves receive an abort signal. A proposal that constrains back to the current
+geometry is no change: it neither bumps the revision nor calls `persist`. Grid cells carry the
+constraints' `minWidth`/`minHeight` as `minW`/`minH`. `bindDashboardSelection()` connects real
 chart activation and stable table row selection through shared state without replacing independent
-filters. Import this entry only in a browser composition: it registers the grid/view dependencies.
+filters; `onSelection` runs only when a table selection changed shared state, and `setKeys()` does
+nothing after `dispose()`. A `SharedDashboardState` listener unsubscribed during a dispatch is not
+notified, and `clearDangling()` with nothing dangling leaves the scope untouched. Import this entry only in a browser composition: it registers the grid/view dependencies. `bindDashboardSelection()` is also exported alone from `dashboard-selection.js`, which
+registers no element, for a page that links a table and chart without the grid.
 
 The [live dashboard example](../examples/dashboard.ts) wires these adapters to refresh/cancel/pin
 controls, bounded data, freshness/provenance metadata and a pull queue. Its tests exercise an

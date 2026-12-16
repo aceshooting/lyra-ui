@@ -373,6 +373,7 @@ test('charts are read once per package revision and withheld from an orphaned or
 test('the painted node of the selected image is offered only while the session can honour it', async () => {
   class PaintedNode {
     constructor(readonly drawing: string | null) {}
+    get ownerDocument() { return { defaultView: { HTMLElement: PaintedNode } }; }
     getAttribute(name: string) { return name === 'data-drawing-node-id' ? this.drawing : null; }
   }
   const declared = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
@@ -600,4 +601,17 @@ test('a failed native image selection reports ownership loss or engine failure a
   assert(readsAtAttempt >= 0, 'the native selection was attempted');
   assert.equal(reads, readsAtAttempt, 'an orphaned session does not read the selection back');
   orphaned.port.destroy();
+});
+
+test('the painted image node of a document in another frame is recognized by that frame\'s HTMLElement', async () => {
+  class FrameElement {
+    constructor(readonly drawing: string) {}
+    get ownerDocument() { return { defaultView: { HTMLElement: FrameElement } }; }
+    getAttribute(name: string) { return name === 'data-drawing-node-id' ? this.drawing : null; }
+  }
+  const h = await imageHarness();
+  const painted = new FrameElement(h.image.id);
+  Object.assign(h.child, { querySelectorAll: () => [painted] });
+  assert.equal(h.port.selectedImageElement!(), painted);
+  h.port.destroy();
 });

@@ -243,3 +243,34 @@ test('a frame delivered while observation is ineligible does not block later obs
   assert.ok(updates > before);
   f.watcher.dispose();
 });
+
+test('a document without a window schedules fallback frames on the current global', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  const frames = new Map(); let next = 0, updates = 0;
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, writable: true, value: callback => { const id = ++next; frames.set(id, callback); return id; } });
+  try {
+    const video = Object.assign(new EventTarget(), { paused: false, ended: false, readyState: 2, currentTime: 0 });
+    const document = Object.assign(new EventTarget(), { hidden: false, defaultView: null });
+    const watcher = watchPanoramaVideo(video, document, () => updates++);
+    assert.equal(frames.size, 1, 'observation is scheduled instead of stalling');
+    video.currentTime = 1; const [[id, callback]] = frames; frames.delete(id); callback();
+    assert.equal(updates, 1); assert.equal(frames.size, 1);
+    watcher.dispose();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'requestAnimationFrame', previous); else delete globalThis.requestAnimationFrame;
+  }
+});
+
+test('a paused seek while hidden or off-screen requests no frame until observation is visible again', () => {
+  let updates = 0;
+  const f = fixture(() => updates++);
+  f.video.paused = true; f.video.dispatchEvent(new Event('pause'));
+  f.document.hidden = true; f.document.dispatchEvent(new Event('visibilitychange'));
+  f.video.dispatchEvent(new Event('seeked'));
+  assert.equal(f.native.size + f.frames.size + f.timers.size, 0); assert.equal(updates, 0);
+  f.document.hidden = false; f.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(updates, 1, 'becoming visible refreshes the paused frame');
+  f.watcher.setVisible(false); f.video.dispatchEvent(new Event('seeked'));
+  assert.equal(f.native.size + f.frames.size + f.timers.size, 0);
+  f.watcher.dispose();
+});

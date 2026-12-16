@@ -1,25 +1,39 @@
 import { Matrix4, Vector3 } from 'three';
-import { inspectTypedArray, typedArrayTag, type NumericTypedArrayName } from '../core/typed-arrays.js';
+import { arrayBufferByteLength, inspectTypedArray, typedArrayBuffer, typedArrayTag, type NumericTypedArrayFor, type NumericTypedArrayName } from '../core/typed-arrays.js';
 import { MODEL_LIMITS as LIMIT } from './limits.js';
 import { modelAdmissionCheck as check } from './model-admission-policy.js';
 import type { AdmittedModelInput, ModelAttributeDescriptor, ModelDescriptor, ModelNumericArray } from './model-prepared-types.js';
-import { createModelGeneratorWork, type ModelWorkGenerator } from './model-work-generator.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from './model-work-generator.js';
 
 function record(value: unknown): Record<string, unknown> { check(value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)); return value as Record<string, unknown>; }
-function fields(value: unknown, names: readonly string[]): Record<string, unknown> { const result = record(value); for (const key in result) if (Object.hasOwn(result, key)) { check(names.includes(key)); check(Object.hasOwn(Object.getOwnPropertyDescriptor(result, key)!, 'value')); } return result; }
+function ownValue(value: object, key: string): unknown { const descriptor = Object.getOwnPropertyDescriptor(value, key); check(descriptor !== undefined && descriptor.enumerable === true && Object.hasOwn(descriptor, 'value')); return descriptor.value; }
+function fields(value: unknown, names: readonly string[]): Record<string, unknown> {
+  const result = record(value);
+  for (const key of Reflect.ownKeys(result)) { check(typeof key === 'string' && names.includes(key)); ownValue(result, key); }
+  return result;
+}
 function integer(value: unknown, max: number): number { check(typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max); return value; }
 function finite(value: unknown): number { check(typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= LIMIT.coordinate); return value; }
 function boolean(value: unknown): void { check(typeof value === 'boolean'); }
-function list(value: unknown, max: number): unknown[] { check(Array.isArray(value) && value.length <= max); return value; }
+function list(value: unknown, max: number): unknown[] {
+  check(Array.isArray(value) && value.length <= max && Object.getPrototypeOf(value) === Array.prototype && Reflect.ownKeys(value).length === value.length + 1);
+  for (let index = 0; index < value.length; index++) ownValue(value, String(index));
+  return value;
+}
 function tuple(value: unknown, length: number): void { const values = list(value, length); check(values.length === length); for (let index = 0; index < length; index++) finite(values[index]); }
 function name(value: unknown): void { check(typeof value === 'string' && value.length <= 16384); }
 function reference(value: unknown, length: number): number { return integer(value, length - 1); }
 const arrays: readonly NumericTypedArrayName[] = ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float32Array', 'Float64Array'];
-function numericArray(value: unknown): ModelNumericArray {
-  const checked = inspectTypedArray(value, arrays);
-  check(checked !== null);
-  return checked.view as ModelNumericArray;
+const arrayPrototypes: ReadonlySet<unknown> = new Set([Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array].map(constructor => constructor.prototype));
+const arrayMembers = ['buffer', 'byteOffset', 'byteLength', 'length', 'constructor', 'BYTES_PER_ELEMENT'];
+/** Later stages and the renderer read these members by name, so none may be shadowed. */
+function numericArray<Name extends NumericTypedArrayName>(value: unknown, allowed: readonly Name[]): NumericTypedArrayFor<Name> {
+  const checked = inspectTypedArray(value, allowed);
+  check(checked !== null && arrayPrototypes.has(Object.getPrototypeOf(checked.view)) && !arrayMembers.some(member => Object.hasOwn(checked.view, member))
+    && Object.getPrototypeOf(checked.buffer) === ArrayBuffer.prototype && !Object.hasOwn(checked.buffer, 'byteLength'));
+  return checked.view;
 }
+const attributeFields = ['array', 'itemSize', 'normalized', 'count', 'stride', 'offset', 'colorConversion'];
 function component(attribute: ModelAttributeDescriptor, row: number, axis: number): number {
   const value = attribute.array[row * attribute.stride + attribute.offset + axis]!;
   if (!attribute.normalized || attribute.colorConversion) return value;
@@ -42,10 +56,10 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
   const materials = list(data['materials'], LIMIT.entries * 3); const textures = list(data['textures'], LIMIT.entries * 6);
   const roots = list(data['roots'], LIMIT.entries + 1); reference(data['selectedRoot'], nodes.length);
   const buffers = new Set<ArrayBuffer>(); let bytes = 0;
-  const charge = (array: ModelNumericArray): void => { const buffer = array.buffer as ArrayBuffer; if (buffers.has(buffer)) return; buffers.add(buffer); bytes += buffer.byteLength; check(bytes <= admitted.counts.decodedBytes && bytes <= LIMIT.decodedBytes); };
+  const charge = (array: ModelNumericArray): void => { const buffer = typedArrayBuffer(array) as ArrayBuffer; if (buffers.has(buffer)) return; buffers.add(buffer); bytes += arrayBufferByteLength(buffer); check(bytes <= admitted.counts.decodedBytes && bytes <= LIMIT.decodedBytes); };
   const attribute = function* (value: unknown, count: number): ModelWorkGenerator<ModelAttributeDescriptor> {
-    yield 'records'; const entry = fields(value, ['array', 'itemSize', 'normalized', 'count', 'stride', 'offset', 'colorConversion']);
-    const array = numericArray(entry['array']); charge(array);
+    yield 'records'; const entry = fields(value, attributeFields);
+    const array: ModelNumericArray = numericArray(entry['array'], arrays); charge(array);
     const size = integer(entry['itemSize'], 4); check(size >= 1); boolean(entry['normalized']); check(entry['count'] === count);
     const stride = integer(entry['stride'], array.length + 4); const offset = integer(entry['offset'], array.length + 4);
     check(stride >= size && offset + size <= stride && array.length === count * stride);
@@ -54,10 +68,9 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       check(size === 3 && stride === 3 && offset === 0 && count * 3 === array.length);
       check(conversion['space'] === 'srgb');
       if (conversion['authoredRows'] !== undefined) {
-        check(admitted.input.format === 'xyz'); const mask = conversion['authoredRows'];
-        const checkedMask = inspectTypedArray(mask, ['Uint8Array']);
-        check(checkedMask !== null && checkedMask.length === count); charge(checkedMask.view);
-        for (let row = 0; row < checkedMask.view.length; row++) { yield 'scalars'; check(checkedMask.view[row] === 0 || checkedMask.view[row] === 1); if (checkedMask.view[row] === 0) check(array[row * 3] === 1 && array[row * 3 + 1] === 1 && array[row * 3 + 2] === 1); }
+        check(admitted.input.format === 'xyz'); const mask = numericArray(conversion['authoredRows'], ['Uint8Array']);
+        check(mask.length === count); charge(mask);
+        yield modelWorkBatch('scalars', count, (row) => { check(mask[row] === 0 || mask[row] === 1); if (mask[row] === 0) check(array[row * 3] === 1 && array[row * 3 + 1] === 1 && array[row * 3 + 2] === 1); });
       }
       const tag = typedArrayTag(array);
       if (admitted.input.format === 'ply') check(tag === 'Uint8Array' && conversion['scale'] === 255 && conversion['output'] === 'u8-normalized' && entry['normalized'] === true);
@@ -65,7 +78,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
       else { check(['obj', 'stl', 'xyz'].includes(admitted.input.format)); check(tag === 'Float64Array' && conversion['scale'] === 1 && conversion['output'] === 'f32' && entry['normalized'] === false); }
     }
     const result = entry as unknown as ModelAttributeDescriptor;
-    for (let row = 0; row < count; row++) for (let axis = 0; axis < size; axis++) { yield 'scalars'; finite(component(result, row, axis)); }
+    yield modelWorkBatch('scalars', count * size, (scalar) => { const axis = scalar % size; finite(component(result, (scalar - axis) / size, axis)); });
     return result;
   };
   const positions: ModelAttributeDescriptor[] = []; const indexCounts: number[] = [];
@@ -73,7 +86,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
     yield 'records'; const geometry = fields(raw, ['attributes', 'index', 'indexAttribute', 'groups', 'drawRange', 'groupNames', 'hasColors', 'alpha']);
     check(geometry['index'] === null || geometry['indexAttribute'] === undefined);
     const attributes = fields(geometry['attributes'], ['position', 'normal', 'color', 'uv', 'uv1', 'tangent']);
-    const position = record(attributes['position']); check(position['itemSize'] === 3); const count = integer(position['count'], LIMIT.vertices);
+    const position = fields(attributes['position'], attributeFields); check(position['itemSize'] === 3); const count = integer(position['count'], LIMIT.vertices);
     let found: ModelAttributeDescriptor | undefined;
     for (const key in attributes) {
       if (!Object.hasOwn(attributes, key)) continue;
@@ -90,17 +103,15 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
     check(found); positions.push(found);
     let indexCount = 0;
     if (geometry['index'] !== null) {
-      const checkedIndex = inspectTypedArray(geometry['index'], ['Uint8Array', 'Uint16Array', 'Uint32Array']);
-      check(checkedIndex !== null);
-      const index = checkedIndex.view; charge(index); indexCount = index.length; check(indexCount <= LIMIT.indices);
-      for (const item of index) { yield 'scalars'; reference(item, count); }
+      const index = numericArray(geometry['index'], ['Uint8Array', 'Uint16Array', 'Uint32Array']); charge(index); indexCount = index.length; check(indexCount <= LIMIT.indices);
+      yield modelWorkBatch('scalars', indexCount, (row) => { reference(index[row], count); });
     }
     if (geometry['indexAttribute'] !== undefined) {
-      const raw = record(geometry['indexAttribute']); indexCount = integer(raw['count'], LIMIT.indices);
+      const raw = fields(geometry['indexAttribute'], attributeFields); indexCount = integer(raw['count'], LIMIT.indices);
       const parsed = yield* attribute(raw, indexCount);
       const indexTag = typedArrayTag(parsed.array);
       check(parsed.itemSize === 1 && !parsed.normalized && parsed.colorConversion === undefined && (indexTag === 'Uint8Array' || indexTag === 'Uint16Array' || indexTag === 'Uint32Array'));
-      for (let row = 0; row < indexCount; row++) { yield 'scalars'; reference(component(parsed, row, 0), count); }
+      yield modelWorkBatch('scalars', indexCount, (row) => { reference(component(parsed, row, 0), count); });
     }
     const drawLength = geometry['index'] !== null || geometry['indexAttribute'] !== undefined ? indexCount : count;
     indexCounts.push(indexCount);
@@ -161,6 +172,8 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
   const parents = new Int32Array(nodes.length); parents.fill(-1); let vertices = 0; let indices = 0; let drawables = 0;
   for (let index = 0; index < nodes.length; index++) {
     yield 'records'; const node = fields(nodes[index], ['kind', 'name', 'matrix', 'children', 'geometry', 'materials']); name(node['name']); tuple(node['matrix'], 16);
+    // Transforms are affine; a projective row would make bounds and picking disagree with the drawing.
+    const matrix = node['matrix'] as number[]; check(matrix[3] === 0 && matrix[7] === 0 && matrix[11] === 0 && matrix[15] === 1);
     check(typeof node['kind'] === 'string' && ['object', 'group', 'mesh', 'points', 'line', 'line-segments', 'line-loop'].includes(node['kind']));
     const ids = list(node['materials'], LIMIT.entries);
     for (const id of ids) { yield 'records'; reference(id, materials.length); }
@@ -187,7 +200,7 @@ function* validateModelDescriptor(value: unknown, admitted: AdmittedModelInput, 
     matrix.elements.forEach(finite); matrices[index] = matrix; active.delete(index);
     if (node['geometry'] !== null) {
       const position = positions[node['geometry'] as number]!;
-      for (let row = 0; row < position.count; row++) { yield 'records'; point.set(component(position, row, 0), component(position, row, 1), component(position, row, 2)).applyMatrix4(matrix); finite(point.x); finite(point.y); finite(point.z); }
+      yield modelWorkBatch('records', position.count, (row) => { point.set(component(position, row, 0), component(position, row, 1), component(position, row, 2)).applyMatrix4(matrix); finite(point.x); finite(point.y); finite(point.z); });
     }
     return matrix;
   };

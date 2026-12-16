@@ -236,20 +236,20 @@ test('unsupported offscreen color policy permits constructor target proof withou
 });
 
 
-test('failed renderer CPU teardown remains failed across admitted recovery and loss cleanup', () => {
+for (const lost of [false, true]) test(`an interrupted renderer teardown is finished by a later ${lost ? 'loss' : 'admitted'} retirement`, () => {
   let armed = false, probes = 0;
   const f = fixture({ publication() { if (armed && ++probes === 2) f.expire(); } });
   const epoch = createBorrowedRendererEpoch(f.host, f.budget);
   armed = true;
   assert.throws(() => epoch.dispose());
   assert.equal(probes >= 2, true, 'invalidation occurs after run admission, in the first listener teardown predicate');
-  armed = false; f.setCurrent(true);
-  assert.throws(() => epoch.dispose(), 'retry must preserve the original CPU teardown failure');
-  assert.ok(Object.values(epoch.handles.live).every(value => value === 0));
+  armed = false;
+  if (lost) epoch.lose(); else f.setCurrent(true);
   const count = f.calls.length;
-  epoch.lose();
-  assert.throws(() => epoch.dispose()); assert.throws(() => epoch.dispose());
-  assert.equal(f.calls.length, count); assert.equal(f.leases.size, 0); assert.equal(f.expiredEntryCalls, 0);
+  epoch.dispose(); epoch.dispose();
+  if (lost) assert.equal(f.calls.length, count, 'a lost context receives no native work');
+  assert.ok(Object.values(epoch.handles.live).every(value => value === 0));
+  assert.equal(f.leases.size, 0); assert.equal(f.expiredEntryCalls, 0);
 });
 
 test('a host without the epoch predicate or state envelope is rejected before any native work', () => {

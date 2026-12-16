@@ -2,7 +2,8 @@ import { BackSide, ClampToEdgeWrapping, Color, InstancedMesh, LinearFilter, Matr
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle } from '../core/contract.js';
 import { createPickColors, createPickMaterial } from '../core/picking.js';
 import type { Lyra3dOrbitCamera } from '../core/orbit.js';
-import { DEFAULT_LYRA_3D_STYLE } from '../core/style.js';
+import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle } from '../core/style.js';
+import { snapshotVisualState } from '../core/visual-state.js';
 import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
 import { normalizePanoramaCamera, panoramaOrbit, panoramaPoint, projectPanoramaPoint } from './camera.js';
@@ -67,6 +68,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   let hotspots: InstancedMesh<SphereGeometry, MeshBasicMaterial> | undefined, picks: InstancedMesh<SphereGeometry, MeshBasicMaterial> | undefined;
   let watcher: ReturnType<typeof watchPanoramaVideo> | undefined, observer: IntersectionObserver | undefined, unframe: (() => void) | undefined;
   const scratchMatrix = new Matrix4();
+  let hotspotPoints = new Float64Array();
   const scratchColor = new Color();
   let matricesDirty = true, colorsDirty = true;
   let lastYaw = Number.NaN, lastPitch = Number.NaN, lastFov = Number.NaN, lastWidth = -1, lastHeight = -1;
@@ -97,12 +99,17 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     if (!updateMatrices && !updateColors) return;
     const currentStyle = viewport.style;
     const count = data.angles.length / 2;
+    // The camera terms of projectPanoramaPoint, evaluated once per frame for every hotspot.
+    const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw), sp = Math.sin(camera.pitch), cp = Math.cos(camera.pitch);
+    const tanHalf = Math.tan(camera.fieldOfView * Math.PI / 360), visibleView = viewport.width > 0 && viewport.height > 0;
+    const xyz = hotspotPoints;
     for (let i = 0; i < count; i++) {
       if (updateMatrices) {
-        const point = positionOf(i)!; const projected = projectPanoramaPoint(point, camera, viewport);
+        const x = xyz[i * 3]!, y = xyz[i * 3 + 1]!, z = xyz[i * 3 + 2]!;
+        const depth = x * sy * cp - y * sp - z * cy * cp;
         const size = data.sizes?.[i] ?? Math.min(256, currentStyle.pointSize);
-        const radius = projected ? size / (2 * projected.scale) : 0;
-        scratchMatrix.makeScale(radius, radius, radius); scratchMatrix.setPosition(point.x, point.y, point.z);
+        const radius = depth <= 0.01 || !visibleView ? 0 : size / (2 * (viewport.height / (2 * tanHalf * depth)));
+        scratchMatrix.makeScale(radius, radius, radius); scratchMatrix.setPosition(x, y, z);
         hotspots.setMatrixAt(i, scratchMatrix); picks.setMatrixAt(i, scratchMatrix);
       }
       if (updateColors) {
@@ -123,8 +130,11 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   };
   const startVideo = () => {
     stopVideo(); if (!viewport || !data || data.media.kind !== 'video' || failed || disposed || viewport.lost) return;
-    const token = generation; const current = data;
-    watcher = watchPanoramaVideo(current.media.element as HTMLVideoElement, (current.media.element as HTMLVideoElement).ownerDocument, () => {
+    const token = generation; const current = data, video = current.media.element as HTMLVideoElement;
+    // The canvas document presents the panorama: its visibility and window govern observation.
+    const presenting = viewport.canvas.ownerDocument as Document | undefined;
+    const owner = presenting && typeof presenting.addEventListener === 'function' ? presenting : video.ownerDocument;
+    watcher = watchPanoramaVideo(video, owner, () => {
       if (token !== generation || disposed || failed) return;
       try { const next = inspect(current.input.source); if (next.width !== current.media.width || next.height !== current.media.height) { fail(); return; } if (texture) texture.needsUpdate = true; viewport?.invalidate(); } catch { fail(); }
     });
@@ -151,6 +161,12 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
         }` });
     sphere = new Mesh(new SphereGeometry(100, 64, 32), material); sphere.renderOrder = -1; viewport.scene.add(sphere);
     const geometry = new SphereGeometry(1, 12, 8), count = data.angles.length / 2;
+    // Hotspot directions are fixed for a revision; only their screen-constant radius follows the camera.
+    hotspotPoints = new Float64Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const point = positionOf(i)!;
+      hotspotPoints[i * 3] = point.x; hotspotPoints[i * 3 + 1] = point.y; hotspotPoints[i * 3 + 2] = point.z;
+    }
     hotspots = new InstancedMesh(geometry, new MeshBasicMaterial(), count); picks = new InstancedMesh(geometry, createPickMaterial(), count);
     hotspots.frustumCulled = false; picks.frustumCulled = false;
     const colors = createPickColors(count), color = new Color();
@@ -160,6 +176,15 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   const constrain = (orbit: Lyra3dOrbitCamera) => {
     camera = normalizePanoramaCamera({ yaw: -orbit.yaw, pitch: orbit.pitch, fieldOfView: 360 / Math.PI * Math.atan(Math.tan(camera.fieldOfView * Math.PI / 360) * orbit.distance) });
     return panoramaOrbit(camera);
+  };
+  /**
+   * Picks run outside a frame, so they first bring the field of view and hotspot matrices up to
+   * date. That refresh can detect a media failure, after which no GPU read is issued.
+   */
+  const pickAt = (x: number, y: number): number | null => {
+    if (failed || disposed || !viewport) return null;
+    frame();
+    return failed || disposed ? null : viewport?.pickAt(x, y) ?? null;
   };
   const writeCamera = (next: typeof camera) => { camera = normalizePanoramaCamera(next); matricesDirty = true; viewport?.setOrbit(panoramaOrbit(camera)); viewport?.invalidate(); return camera; };
   return {
@@ -172,7 +197,10 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
         rendering: (info) => { if (!disposed) host?.rendering?.(info); },
         lost: (reason, detail) => { if (!disposed) { stopVideo(); host?.lost(reason, detail); } },
         restored: () => { if (!disposed && !failed) { if (texture) texture.needsUpdate = true; matricesDirty = true; colorsDirty = true; startVideo(); frame(); host?.restored?.(); } },
-      }, { constrain });
+      }, {
+        constrain,
+        pick: pickAt,
+      });
       if (disposed) { current.dispose(); return; }
       viewport = current;
       try {
@@ -202,14 +230,19 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       data = next; revision = nextRevision; failed = false;
       try { build(); } catch { clear(); fail(); }
     },
-    setStyle(next: Lyra3dStyle) { if (!disposed) { style = next; matricesDirty = true; colorsDirty = true; viewport?.setStyle(next); viewport?.invalidate(); } },
-    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; colorsDirty = true; viewport?.invalidate(); } },
+    setStyle(next: Lyra3dStyle) { if (!disposed) { style = snapshotLyra3dStyle(next); matricesDirty = true; colorsDirty = true; viewport?.setStyle(style); viewport?.invalidate(); } },
+    setState(next) {
+      if (disposed) return;
+      const update = snapshotVisualState(next, state, (data?.angles.length ?? 0) / 2);
+      if (!update.changed) return;
+      state = update.state; colorsDirty = true; viewport?.invalidate();
+    },
     setCamera(next) { if (!disposed) writeCamera(next); },
     fit() { return disposed ? camera : writeCamera(normalizePanoramaCamera({})); },
     focus(item, zoom) { if (disposed || !data || !positionOf(item)) return null; return writeCamera({ yaw: data.angles[item * 2]!, pitch: data.angles[item * 2 + 1]!, fieldOfView: zoom ?? camera.fieldOfView }); },
     positionOf,
     project(item) { const point = positionOf(item); return point && viewport && !failed ? projectPanoramaPoint(point, camera, viewport) : null; },
-    pick(x, y) { if (failed || disposed) return null; frame(); return viewport?.pickAt(x, y) ?? null; },
+    pick: pickAt,
     resize(width, height) { matricesDirty = true; viewport?.resize(width, height); viewport?.invalidate(); },
     dispose() { if (disposed) return; disposed = true; observer?.disconnect(); unframe?.(); clear(); viewport?.dispose(); viewport = undefined; data = undefined; host = undefined; },
   };

@@ -404,3 +404,101 @@ test('omitted host.reducedMotion falls back to matchMedia prefers-reduced-motion
     else globalThis.matchMedia = original;
   }
 });
+
+async function renders(item, count = 4) { for (let index = 0; index < count; index++) { item.fire('render'); await flush(); } }
+
+test('a failed installation is reported once and never retried by later renders', async () => {
+  for (const arrange of [
+    map => { map.prepareFeatures = () => Promise.reject(new Error('chunk')); },
+    map => { map.addLayer = () => { throw new Error('refused'); }; }
+  ]) {
+    const item = fixture({ styleLoaded: false });
+    arrange(item.map);
+    let attempts = 0;
+    const { prepareFeatures } = item.map;
+    item.map.prepareFeatures = (...args) => { attempts++; return prepareFeatures(...args); };
+    await flush(); item.setStyleLoaded(true); await renders(item);
+    assert.equal(attempts, 1); assert.deepEqual(item.states.filter(state => state.startsWith('unavailable')), ['unavailable/engine']);
+    // An explicit style epoch is the way back.
+    item.handle.invalidateStyle(); item.fire('style.load'); await flush();
+    assert.equal(attempts, 2); item.handle.dispose();
+  }
+});
+
+test('a preparation that fails after its style became unready leaves no live attempt behind', async () => {
+  const item = fixture({ styleLoaded: false }); let signal, refuse;
+  item.map.prepareFeatures = (_requirements, options) => { signal = options.signal; return new Promise((_resolve, reject) => { refuse = reject; }); };
+  await flush(); item.setStyleLoaded(true); item.fire('render'); await flush();
+  item.setStyleLoaded(false); refuse(new Error('chunk')); await flush();
+  assert.equal(signal.aborted, true); item.handle.dispose();
+});
+
+test('native lookups that throw stay isolated from render events and mount completion', async () => {
+  const item = fixture({ styleLoaded: false, layer: { before: 'labels' } }), rejections = [];
+  const record = error => rejections.push(error); process.on('unhandledRejection', record);
+  try {
+    await flush();
+    const { isStyleLoaded, getLayer } = item.map;
+    item.map.isStyleLoaded = () => { throw new Error('removed'); };
+    assert.doesNotThrow(() => item.fire('render'));
+    item.map.isStyleLoaded = isStyleLoaded; item.setStyleLoaded(true);
+    let failing = true;
+    item.map.getLayer = id => { if (failing && id === 'labels') throw new Error('removed'); return getLayer(id); };
+    assert.doesNotThrow(() => item.fire('render')); await flush();
+    assert.ok(item.states.at(-1) === 'unavailable/engine' || item.layers.size === 0);
+    failing = false; item.map.getLayer = () => { throw new Error('removed'); };
+    item.handle.invalidateStyle(); item.fire('style.load'); await flush();
+    assert.doesNotThrow(() => item.fire('render'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(rejections, []);
+  } finally { process.off('unhandledRejection', record); item.handle.dispose(); }
+});
+
+test('an unusable native pixel ratio falls back to one', async () => {
+  for (const ratio of [0, -2, Number.NaN, Infinity, undefined]) {
+    const item = fixture(); item.map.getPixelRatio = () => ratio;
+    await flush(); item.render(); await flush();
+    const [frame] = item.instances[0].frames;
+    assert.deepEqual([frame.width, frame.height, frame.pixelRatio], [800, 600, 1]); item.handle.dispose();
+  }
+});
+
+test('invalid interaction input keeps the last accepted state, and an empty one clears it', async () => {
+  const received = [], item = fixture({ instance: { setInteraction(state) { received.push(state); } } });
+  await flush(); item.render(); await flush();
+  item.handle.setInteraction({ hoveredId: 'c' });
+  for (const value of [null, 7, { hoveredId: 42 }, { get focusedId() { throw new Error('read'); } }]) item.handle.setInteraction(value);
+  assert.deepEqual(received, [{ hoveredId: 'c' }]);
+  item.handle.invalidateStyle(); item.fire('style.load'); await flush(); item.render(); await flush();
+  assert.deepEqual(received, [{ hoveredId: 'c' }, { hoveredId: 'c' }]);
+  item.handle.setInteraction({}); assert.deepEqual(received.at(-1), {}); item.handle.dispose();
+});
+
+test('reduced motion follows the window that shows the canvas', async () => {
+  const original = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  try {
+    const item = fixture();
+    item.map.getCanvas().ownerDocument = { defaultView: { matchMedia(query) { assert.equal(this, item.map.getCanvas().ownerDocument.defaultView); return { matches: query.includes('reduce') }; } } };
+    await flush(); item.render(); await flush();
+    assert.equal(item.instances[0].frames[0].reducedMotion, true); item.handle.dispose();
+  } finally { if (original === undefined) delete globalThis.matchMedia; else globalThis.matchMedia = original; }
+});
+
+test('a style replacement that starts during context loss delays the remount to its own load', async () => {
+  const item = fixture(); await flush(); item.render(); await flush();
+  item.loseContext(true); item.canvas('webglcontextlost'); item.handle.invalidateStyle();
+  item.loseContext(false); item.canvas('webglcontextrestored'); await flush();
+  assert.equal(item.calls.prepare, 1, 'the outgoing style gets no new layer');
+  item.fire('style.load'); await flush(); item.render(); await flush();
+  assert.equal(item.calls.prepare, 2); assert.equal(item.instances.length, 2); assert.equal(item.instances[0].disposed, 1);
+  assert.equal(item.states.at(-1), 'ready'); item.handle.dispose();
+});
+
+test('context restoration waits for a pending style replacement', async () => {
+  const item = fixture(); await flush(); item.render(); await flush();
+  item.handle.invalidateStyle(); item.loseContext(true); item.canvas('webglcontextlost');
+  item.loseContext(false); item.canvas('webglcontextrestored'); await flush();
+  assert.equal(item.calls.prepare, 1);
+  item.fire('style.load'); await flush(); assert.equal(item.calls.prepare, 2); item.handle.dispose();
+});

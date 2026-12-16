@@ -1,6 +1,6 @@
 import { disposeAll } from '../core/dispose.js';
 import type { GraphNodeMeshData } from './node-mesh.js';
-import { graphNodeMeshStorage } from './node-mesh-storage.js';
+import { graphNodeMeshStorage, graphStorageBudgetError } from './node-mesh-storage.js';
 import { createGraphSpatialMeshPick, graphSpatialMeshVertexChunk, graphSpatialMeshFragment, packGraphMeshFace } from './spatial-node-meshes.js';
 import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
 import { markAttributeFull, markAttributeRanges, markAttributeRows } from '../core/attribute-updates.js';
@@ -34,7 +34,7 @@ void main() {
   meshNormal=vec3(0.0,0.0,1.0); meshPaint=vec4(0.0);
   offset=vec2(0.0); radius=0.0; shape=0.0; flags=vec2(0.0); pickDepth=0.0;
   fill=vec4(0.0); ring=vec4(0.0); marker=vec4(0.0);
-  tint=vec4(0.0); pattern=vec2(0.0); arrowUv=vec3(0.0); cap=vec3(0.0); strokeRadius=0.0; depthEnds=vec2(0.0);
+  tint=vec4(0.0); pattern=vec2(0.0); patternRow=0.0; arrowUv=vec3(0.0); cap=vec3(0.0); strokeRadius=0.0; depthEnds=vec2(0.0);
   if (primitiveKind > 1.5) graphSpatialMeshVertex(payload0,payload1,payload2,payload3,payload4);
   else if (primitiveKind > 0.5) graphSpatialNodeVertex(payload0.xyz, payload0.w, payload1.x, payload1.yz, payload2, payload3, payload4, vec3(0.0));
   else graphSpatialEdgeVertex(payload0.xyz, payload1.xyz, vec4(payload0.w, payload1.w, payload3.xy), vec3(payload3.z, 0.0, payload3.w), payload2, vec3(0.0), payload4.x, payload4.y);
@@ -419,7 +419,7 @@ function createCompositeController(nodes: ReturnType<typeof createGraphSpatialNo
           scratchBytes: (storage.loopOffsets ? customCount * 8 : 0) + transientCustomScratchBytes });
         const ordinaryCpu = ordinaryCount * 180 + (storage.loopOffsets ? ordinaryCount * 8 : 0) + baseGeometryBytes;
         const addedCpu = cpuBytes - ordinaryCpu + custom.payloadBytes * 2 + nodeCount * 16 + transientCustomScratchBytes;
-        if (addedCpu > customStorage.cpuBytes || customCount * 160 > customStorage.gpuBytes) throw new RangeError('Graph custom allocations exceed planned storage');
+        if (addedCpu > customStorage.cpuBytes || customCount * 160 > customStorage.gpuBytes) throw graphStorageBudgetError('Graph custom allocations exceed planned storage');
       }
       return { buffers, cpuBytes, baseGeometryBytes, customStorage, transientCustomScratchBytes,
         gpuAttributeBytes: count * 80 + customCount * 80, sortKeyBytes: storage.keys.byteLength };

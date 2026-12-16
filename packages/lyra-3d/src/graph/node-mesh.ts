@@ -1,3 +1,4 @@
+import { checkedTypedArrayLength } from '../core/typed-arrays.js';
 /** A bounded, node-local triangle mesh. Normals are one outward unit vector per face. */
 export interface GraphNodeMesh {
   readonly positions: Float32Array;
@@ -26,12 +27,6 @@ export class GraphNodeMeshAdmissionError extends Error {
   }
 }
 
-const typedPrototype = Object.getPrototypeOf(Float32Array.prototype) as object;
-const typedLength = Object.getOwnPropertyDescriptor(typedPrototype, 'length')!.get!;
-const typedBuffer = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer')!.get!;
-const typedName = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)!.get!;
-const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
 const copyFloats = Float32Array.prototype.set;
 const NODE_LIMIT = 200_000;
 const CUSTOM_NODE_LIMIT = 16_384;
@@ -110,13 +105,9 @@ function* exactArray(state: MeshWorkState, input: unknown, length: number, row?:
   return array;
 }
 function floats(state: MeshWorkState, input: unknown, row: number): { array: Float32Array; length: number } {
-  if (!read(state, () => ArrayBuffer.isView(input), row) || read(state, () => typedName.call(input) as unknown, row) !== 'Float32Array') return invalid(row);
-  const length = read(state, () => typedLength.call(input) as number, row);
-  const buffer = read(state, () => typedBuffer.call(input) as ArrayBuffer, row);
-  // Intrinsic getters reject shared/proxied buffers without reading shadowed public properties.
-  read(state, () => bufferLength.call(buffer) as number, row);
-  if (bufferResizable && read(state, () => bufferResizable.call(buffer) as boolean, row)) return invalid(row);
-  read(state, () => new Uint8Array(buffer, 0, 0), row);
+  // Intrinsic getters reject shared, resizable, detached and proxied buffers without allocation.
+  const length = read(state, () => checkedTypedArrayLength(input, 'Float32Array'), row);
+  if (length === undefined) return invalid(row);
   return { array: input as Float32Array, length };
 }
 function checkCurrentBuffers(state: MeshWorkState): void {

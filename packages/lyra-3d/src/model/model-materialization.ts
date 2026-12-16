@@ -1,9 +1,11 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Line, LineBasicMaterial, LineLoop, LineSegments, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, LinearSRGBColorSpace, Mesh, MeshPhongMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter, NearestMipmapNearestFilter, NoColorSpace, Object3D, Points, PointsMaterial, RepeatWrapping, ClampToEdgeWrapping, Sphere, SRGBColorSpace, Texture, Vector3, type Material } from 'three';
+import { arrayBufferByteLength, typedArrayBuffer } from '../core/typed-arrays.js';
 import { MODEL_LIMITS } from './limits.js';
 import { ModelAdmissionError } from './admission.js';
 import { aborted, type ParsedModel } from './model-parser-common.js';
-import type { AdmittedModelInput, ModelAllocationHooks, ModelAttributeDescriptor, ModelDescriptor, ModelMaterialDescriptor, ModelPreparedResource } from './model-prepared-types.js';
-import { createModelGeneratorWork, type ModelWorkGenerator } from './model-work-generator.js';
+import type { AdmittedModelInput, ModelAllocationHooks, ModelAttributeDescriptor, ModelDescriptor, ModelMaterialDescriptor, ModelNumericArray, ModelPreparedResource } from './model-prepared-types.js';
+import type { ModelIncrementalWork } from './model-work.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from './model-work-generator.js';
 
 export interface ModelImageServices {
   readonly decodeImage?: (resource: ModelPreparedResource, signal?: AbortSignal) => Promise<ImageBitmap>;
@@ -26,7 +28,7 @@ export async function decodePreparedImages(admitted: AdmittedModelInput, signal?
   } catch (error) { for (const image of images.values()) try { image.close(); } catch { /* Release every owned image. */ } throw error; }
 }
 
-export function createModelMaterialization(descriptor: ModelDescriptor, admitted: AdmittedModelInput, images: Map<number, ImageBitmap>, options: { readonly closeImages?: boolean; readonly allocations?: ModelAllocationHooks } = {}) {
+export function createModelMaterialization(descriptor: ModelDescriptor, admitted: AdmittedModelInput, images: Map<number, ImageBitmap>, options: { readonly closeImages?: boolean; readonly allocations?: ModelAllocationHooks } = {}): ModelIncrementalWork<ParsedModel> {
   const geometries: BufferGeometry[] = []; const materials: Material[] = []; const textures: Texture[] = []; const nodes: Object3D[] = [];
   let disposed = false; let published = false;
   const textureSources = new Map<number, Texture>();
@@ -52,15 +54,15 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
       allocation += source.count * 3 * size; if (allocation > admitted.counts.decodedBytes) throw new ModelAdmissionError('limit');
       yield 'records'; options.allocations?.reserve('color-conversion', source.count * 3 * size);
       const output = conversion.output === 'f32' ? new Float32Array(source.count * 3) : new Uint8Array(source.count * 3);
-      for (let row = 0; row < source.count; row++) {
-        yield 'records'; const offset = row * 3;
-        if (conversion.authoredRows && conversion.authoredRows[row] === 0) { output[offset] = array[offset]!; output[offset + 1] = array[offset + 1]!; output[offset + 2] = array[offset + 2]!; continue; }
+      yield modelWorkBatch('records', source.count, (row) => {
+        const offset = row * 3;
+        if (conversion.authoredRows && conversion.authoredRows[row] === 0) { output[offset] = array[offset]!; output[offset + 1] = array[offset + 1]!; output[offset + 2] = array[offset + 2]!; return; }
         color.setRGB(array[offset]! / conversion.scale, array[offset + 1]! / conversion.scale, array[offset + 2]! / conversion.scale, conversion.space === 'srgb' ? SRGBColorSpace : LinearSRGBColorSpace);
         output[offset] = conversion.output === 'u8-normalized' ? Math.round(color.r * 255) : color.r;
         output[offset + 1] = conversion.output === 'u8-normalized' ? Math.round(color.g * 255) : color.g;
         output[offset + 2] = conversion.output === 'u8-normalized' ? Math.round(color.b * 255) : color.b;
         for (let axis = 0; axis < 3; axis++) if (!Number.isFinite(output[offset + axis]) || Math.abs(output[offset + axis]!) > MODEL_LIMITS.coordinate) throw new ModelAdmissionError('invalid');
-      }
+      });
       array = output;
     }
     let result: BufferAttribute | InterleavedBufferAttribute;
@@ -92,12 +94,17 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
   const wraps = { 33071: ClampToEdgeWrapping, 33648: MirroredRepeatWrapping, 10497: RepeatWrapping } as const;
   const work = createModelGeneratorWork(function* (): ModelWorkGenerator<ParsedModel> {
     try {
+      // Storage is read intrinsically: a caller's buffer may carry its own `byteLength`.
+      const charge = (array: ModelNumericArray) => {
+        const buffer = typedArrayBuffer(array) as ArrayBuffer;
+        if (!buffers.has(buffer)) { buffers.add(buffer); allocation += arrayBufferByteLength(buffer); }
+      };
       for (const geometry of descriptor.geometries) {
         for (const source of Object.values(geometry.attributes)) {
           yield 'records';
-          for (const array of [source.array, source.colorConversion?.authoredRows]) if (array && !buffers.has(array.buffer)) { buffers.add(array.buffer); allocation += array.buffer.byteLength; }
+          for (const array of [source.array, source.colorConversion?.authoredRows]) if (array) charge(array);
         }
-        for (const array of [geometry.index, geometry.indexAttribute?.array]) if (array) { yield 'records'; if (!buffers.has(array.buffer)) { buffers.add(array.buffer); allocation += array.buffer.byteLength; } }
+        for (const array of [geometry.index, geometry.indexAttribute?.array]) if (array) { yield 'records'; charge(array); }
       }
       if (allocation > admitted.counts.decodedBytes) throw new ModelAdmissionError('limit');
       for (const source of descriptor.textures) {
@@ -117,9 +124,9 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
         if (source.hasColors !== undefined) (geometry as BufferGeometry & { hasColors: boolean }).hasColors = source.hasColors;
         if (source.alpha !== undefined) (geometry as BufferGeometry & { alpha: number }).alpha = source.alpha;
         const position = geometry.getAttribute('position'); const bounds = new Box3();
-        for (let row = 0; row < position.count; row++) { yield 'records'; point.fromBufferAttribute(position, row); bounds.expandByPoint(point); }
+        yield modelWorkBatch('records', position.count, (row) => { point.fromBufferAttribute(position, row); bounds.expandByPoint(point); });
         geometry.boundingBox = bounds; const center = bounds.getCenter(new Vector3()); let radiusSquared = 0;
-        for (let row = 0; row < position.count; row++) { yield 'records'; point.fromBufferAttribute(position, row); radiusSquared = Math.max(radiusSquared, center.distanceToSquared(point)); }
+        yield modelWorkBatch('records', position.count, (row) => { point.fromBufferAttribute(position, row); radiusSquared = Math.max(radiusSquared, center.distanceToSquared(point)); });
         geometry.boundingSphere = new Sphere(center, Math.sqrt(radiusSquared));
       }
       for (const source of descriptor.nodes) {
@@ -136,10 +143,21 @@ export function createModelMaterialization(descriptor: ModelDescriptor, admitted
         yield 'records'; const node = selectedNodes.pop()!; for (const child of node.children) { yield 'records'; selectedNodes.push(child); }
         if (!('geometry' in node)) continue;
         const geometry = (node as Mesh).geometry; const position = geometry.getAttribute('position'); vertices += position.count; indices += geometry.index?.count ?? 0;
-        for (let row = 0; row < position.count; row++) { yield 'records'; point.fromBufferAttribute(position, row).applyMatrix4(node.matrixWorld); bounds.expandByPoint(point); }
+        yield modelWorkBatch('records', position.count, (row) => { point.fromBufferAttribute(position, row).applyMatrix4(node.matrixWorld); bounds.expandByPoint(point); });
       }
       published = true; return { object: selected, bounds: bounds.isEmpty() ? null : bounds, vertices, indices, dispose };
     } finally { if (!published) dispose(); }
   });
-  return { step: work.step, dispose() { work.dispose(); if (!published) dispose(); } };
+  let transferred = false; let stepping = false;
+  return {
+    step(budget) {
+      if (stepping) return work.step(budget);
+      stepping = true;
+      try { const step = work.step(budget); transferred = step.done; return step; }
+      // A model finished by a step that was cancelled meanwhile never reached a caller.
+      catch (error) { if (!transferred) dispose(); throw error; }
+      finally { stepping = false; }
+    },
+    dispose() { try { work.dispose(); } finally { if (!stepping && !transferred) dispose(); } },
+  };
 }

@@ -18,9 +18,10 @@ export function createTerrainNativeBatch(options = {}) {
     const accepted = isCurrent();
     return accepted && !disposed && active === current && current.generation === generation && !lost();
   }
-  function guard(work) {
+  /** `sample` draws through the native hook; `readback` and `dispose` touch only owned handles and the pack buffer. */
+  function guard(kind, work) {
     if (inGuard) return work();
-    return withState(() => { inGuard = true; try { return work(); } finally { inGuard = false; } });
+    return withState(() => { inGuard = true; try { return work(); } finally { inGuard = false; } }, kind);
   }
   function cleanup() {
     if (cleaning || !owned.size) return;
@@ -41,7 +42,7 @@ export function createTerrainNativeBatch(options = {}) {
         }
         const eligible = [...owned].filter(record => record.retired && !attempted.has(record));
         if (!eligible.length) break;
-        guard(() => {
+        guard('dispose', () => {
           for (const record of eligible) {
             attempted.add(record);
             for (const [key, method] of [['fence', 'deleteSync'], ['pbo', 'deleteBuffer'], ['framebuffer', 'deleteFramebuffer'], ['atlas', 'deleteTexture'], ['scratch', 'deleteTexture']]) {
@@ -87,19 +88,12 @@ export function createTerrainNativeBatch(options = {}) {
     resource = null;
   }
   function cancel() { markRetired(); if (!running) cleanup(); }
-  function deletePendingFence() {
-    if (!resource?.fence || lost()) return;
-    try { gl.deleteSync(resource.fence); resource.fence = null; }
-    catch { markRetired(); }
-  }
-  /** Cancels only the active sampling batch so owned GPU textures, FBO and PBO can be reused. */
-  function reset() {
-    active = null; generation++;
-    if (!running && !cleaning && resource?.fence && !lost()) {
-      try { guard(deletePendingFence); } catch { markRetired(); }
-      if (!running) cleanup();
-    }
-  }
+  /**
+   * Cancels only the active sampling batch so owned GPU textures, FBO and PBO can be reused.
+   * Resets arrive from view events outside native callbacks, where no GL work is admitted; the one
+   * stale fence stays owned until the next sampling pass or retirement deletes it.
+   */
+  function reset() { active = null; generation++; }
   function allocate(current) {
     if (resource) return resource;
     const key = `${prefix}-${++allocation}`;
@@ -154,7 +148,7 @@ export function createTerrainNativeBatch(options = {}) {
         const start = now();
         if (!live(current)) markRetired();
         else {
-          guard(() => {
+          guard(current.waiting ? 'readback' : 'sample', () => {
             if (!live(current)) return;
             if (current.waiting) {
               const record = resource, status = gl.clientWaitSync(record.fence, 0, 0);

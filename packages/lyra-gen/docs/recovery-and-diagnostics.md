@@ -134,7 +134,8 @@ isolation marker, the diagnostics are warnings, and the view still becomes `read
 clears when the document, catalog, limits or recovery change.
 
 Isolation budgets keep a mostly defective view from passing as a page of empty markers:
-`maxIsolated: n` rejects once more than `n` components are isolated (`isolation.limit`), and
+`maxIsolated: n` rejects once more than `n` components are isolated (`isolation.limit`; `NaN` or a
+non-number allows none, `Infinity` is unlimited), and
 `requireIntactSection: true` rejects when every top-level section of the root holds an isolated
 component (`isolation.no-intact-section`). Both rejections are `ok: false` with the underlying
 repairable diagnostics plus one error at path `''`, so a repair round runs. Unset, isolation is

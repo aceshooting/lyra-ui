@@ -17,6 +17,8 @@ export function runModelWork<T>(work: ModelIncrementalWork<T>, signal?: AbortSig
       try {
         do {
           aborted(signal); const step = work.step(budget);
+          // An abort raised inside the step already settled the operation; release what the step built.
+          if (terminal) { work.dispose(); return; }
           if (step.done) { terminal = true; cleanup(); resolve(step.value); return; }
           if (step.used.bytes + step.used.scalars + step.used.records === 0) throw new Error('Model work made no progress');
         } while (performance.now() < deadline);

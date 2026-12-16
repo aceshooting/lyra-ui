@@ -37,13 +37,31 @@ test('OBJ work has independent cursors and disposal cannot publish partial geome
   assert.equal(drain(right, 2).value.nodes.length, 2);
 });
 
-test('OBJ partial authored colors retain the loader mismatch for independent validation', async () => {
-  const bytes = encode('v 0 0 0 .5 .2 1\nv 1 0 0\nv 0 1 0 .1 1 .2\nf 1 2 3\n');
-  const { admission, prepared } = isolatedInput(bytes, 'obj');
-  await assert.rejects(parseModel(admission), { name: 'ModelAdmissionError' });
-  const output = drain(createPreparedObj(prepared, services()), 1).value;
-  assert.equal(output.geometries[0].attributes.position.count, 3);
-  assert.equal(output.geometries[0].attributes.color.count, 2);
+test('OBJ sections of different primitive kinds never share a material', async () => {
+  const bytes = encode(vertices + 'o mesh\nf 1 2 3\no points\np 1 2 3\no lines\nl 1 2 3\no again\nf 1 3 4\n');
+  const result = await assertParity(bytes, 'obj', createPreparedObj, 7);
+  assert.deepEqual(result.materials.map(material => material.kind), ['mesh-phong', 'points', 'line-basic']);
+  const parsed = await parseModel(admitModel(bytes, 'obj'));
+  try {
+    const [mesh, points, lines, again] = parsed.object.children.map(child => child.material);
+    assert.ok(mesh.isMeshPhongMaterial && points.isPointsMaterial && lines.isLineBasicMaterial); assert.equal(again, mesh);
+  } finally { parsed.dispose(); }
+});
+
+test('OBJ records that one geometry cannot represent are refused by admission', () => {
+  const color = 'v 0 0 0 .5 .2 1\nv 1 0 0\nv 0 1 0 .1 1 .2\nv 1 1 0 1 1 1\n';
+  const attributes = vertices + 'vt 0 0\nvn 0 0 1\n';
+  for (const text of [
+    vertices + 'f 1 2 3\np 1\n', vertices + 'o a\nl 1 2\nf 1 2 3\n', vertices + 'p 1\no named\nl 1 2\n',
+    color + 'f 1 2 3\n', color + 'f 1 3 4\nf 2 2 2\n', color + 'p 1 2\n', color + 'p -4 -3\n', color,
+    attributes + 'f 1/1 2 3\n', attributes + 'f 1//1 2//1 3\n', attributes + 'f 1/1/1 2//1 3/1/1\n',
+  ]) assert.throws(() => admitModel(encode(text), 'obj'), { name: 'ModelAdmissionError', code: 'unsupported' }, text);
+});
+
+test('OBJ sections may each choose their own kind, colors and face attributes', async () => {
+  const color = 'v 0 0 0 .5 .2 1\nv 1 0 0\nv 0 1 0 .1 1 .2\nv 1 1 0 1 1 1\n';
+  for (const text of [color + 'o a\nf 1 3 4\no b\np 2\n', color + 'l 1 2 3\n', color + 'o a\no b\n', vertices + 'vt 0 0\nf 1 2/1 3/1\nf 1/1 2/1 3/1\n'])
+    await assertParity(encode(text), 'obj', createPreparedObj, 7);
 });
 
 test('OBJ raw color transport retains main-realm color settings', async () => {

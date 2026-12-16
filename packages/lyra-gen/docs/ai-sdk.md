@@ -146,7 +146,11 @@ The bridge validates every selected complete payload against its trusted catalog
 hard-capped limits. Its `maxBytes` also bounds the combined serialized documents and part identities
 retained for stable references. A rejected update cannot displace an admitted view. Unchanged
 snapshots return the same validated document object. Changed content under the same part must
-advance the same surface's revision; two parts cannot own the same surface. Unknown data/tool
+advance the same surface's revision; two parts cannot own the same surface. A transient
+`resolveData()` chunk must also pass every earlier transient revision of its surface, so a part that
+registers later as owner cannot reopen revisions already shown; a chunk that cannot be read as plain
+own data (an accessor or revoked proxy) is not selected. An interrupted part keeps the isolation
+metadata of its retained view. Unknown data/tool
 names delegate to the ordinary renderer. Invalid catalog, unsafe properties, ambiguous identity,
 unsupported components and budget breaches return diagnostics without an executable document.
 

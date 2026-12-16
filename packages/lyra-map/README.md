@@ -127,8 +127,9 @@ await map.addPreparedFeatures({
 The shorthand snapshots bounded plain data before preparation, waits for renderer and worker
 registration, then calls native synchronous source/layer methods. Source dependencies and `before`
 anchors may refer to existing resources or entries in the same batch. Forward anchors are ordered
-automatically; missing anchors, cycles, duplicate IDs and existing ID collisions reject. Input order
-is preserved where constraints permit. Canvas handles and plain custom-layer `render`, `prerender`,
+automatically, and each layer lands between its anchor and the existing layer under that anchor;
+missing anchors, cycles, duplicate IDs and existing ID collisions reject. Input order is preserved
+where constraints permit. Canvas handles and plain custom-layer `render`, `prerender`,
 `onAdd` and `onRemove` callbacks retain identity; other non-data handles/accessors are rejected.
 Limits are 64 sources, 256 layers, 1024 code units per ID, 100000 copied nodes, depth 32 and 4194304 UTF-16
 code units across string values and keys; batches adding layers cap existing and new layers together at 4096 for ordering.
@@ -146,11 +147,17 @@ Prepare again before introducing a different layer/source family, projection, or
 prepared mutations and ordinary camera, query, image, and interaction methods stay synchronous.
 `prepareFeatures(requirements, { signal })` accepts an AbortSignal. Removal or style replacement
 also cancels pending map preparations. Global `prepareStyle(style)` only warms renderer modules;
-use the per-map method for worker and empty-style readiness.
+use the per-map method for worker and empty-style readiness. Before anything else happens, the
+call copies only the metadata it uses: each source's `type`, each layer's `id`, `ref` and `type`, the
+projection and whether terrain is set. Accessors and values that are not strings reject without
+changing the map. A missing entry in `layers` is skipped, and a projection expression may nest 32
+levels deep.
 
 Canvas source objects keep their canvas identity. Style snapshots copy plain containers so caller
-mutation during loading cannot change the admitted style. A replacement diff is calculated from
+mutation during loading cannot change the admitted style; accessors, sparse arrays, cycles and
+nesting deeper than 256 levels reject. A replacement diff is calculated from
 the current style after preparation, including imperative edits made while modules were loading.
+A diff that a newer style replaced leaves the recorded style URL and fonts unchanged.
 
 ## Compatibility and worker delivery
 
@@ -308,7 +315,7 @@ a sea-level marker. Terrain must be configured on the native map; the bridge doe
 
 `requestFrame()` requests a repaint, and `setVisible(false)` pauses the owned layer. Call
 `invalidateStyle()` before `map.setStyle(...)`; the bridge waits for `style.load` before reinstalling.
-Call the idempotent `dispose()` before `map.remove()`. Aborting the host signal also disposes the
+A restored WebGL context waits for a pending `style.load` too. Call the idempotent `dispose()` before `map.remove()`. Aborting the host signal also disposes the
 bridge. The subscription must return a function that removes its listener.
 
 Status reports contain `state` (`pending`, `installed`, `empty`, or `unavailable`),
@@ -365,7 +372,10 @@ disposes the previous instance. Call `invalidateStyle()` before `map.setStyle(..
 work and reports `unavailable` with `context-lost`; restoration remounts. States are `loading`,
 `ready` after the first completed draw, and `unavailable` with `invalid`, `engine`, `render`,
 `context-lost`, or a layer-reported `terrain`/`resource` code. Once a layer reports its own state,
-that report stands until the layer reports `ready`. A collapsed canvas skips frames without retiring
+that report stands until the layer reports `ready`. A failed installation is reported once and is
+retried only by the next style, context restoration or explicit call, never on every frame. An
+invalid `setInteraction()` value leaves the last accepted hover and selection in place; a blank or
+omitted id clears it. A collapsed canvas skips frames without retiring
 the instance. `pick(point)` asks the current instance and resolves `null` while hidden or for a
 stale view, epoch or native removal. `dispose()` is idempotent and removes the
 native layer. Native rendering resets cached GL state after each custom-layer callback.
@@ -397,7 +407,8 @@ unsubscribe handle. Use `off()`, `once()` or `fire(type, data)` to control event
 layer-scoped event matches the supplied feature's `layer.id`. Assign fixture features to
 `map.features` for hit queries and seed `loadImage(url)` with `addImage(url, data)`. Projection
 is an identity mapping between longitude/latitude and x/y. Camera calls update state
-synchronously. Rendering, animations, requests and automatic camera events are outside the fixture.
+synchronously. Prepared batches use the renderer's layer order and reject unknown anchors and cycles.
+Rendering, animations, requests and automatic camera events are outside the fixture.
 
 `createFakeLyraMapHost({ document, map })` returns a div in the supplied document. Without a DOM
 it returns a Node EventTarget. Both expose `map`, ready promises, `drawMode`, drawing preferences,

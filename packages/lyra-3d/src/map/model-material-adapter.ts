@@ -68,7 +68,7 @@ function attribute(value: unknown, components: readonly number[]): Attribute {
   fields(value, ['array', 'itemSize', 'normalized', 'count', 'stride', 'offset', 'colorConversion']);
   if (own(value, 'colorConversion', true) !== undefined) return fail();
   const size = integer(own(value, 'itemSize'), 4), count = integer(own(value, 'count'));
-  const stride = integer(own(value, 'stride'), 64), offset = integer(own(value, 'offset'), 64);
+  const stride = integer(own(value, 'stride'), 252), offset = integer(own(value, 'offset'), 252);
   const normalized = own(value, 'normalized');
   if (!components.includes(size) || count === 0 || stride < size || offset + size > stride || typeof normalized !== 'boolean') return fail();
   const { values, tag } = numeric(own(value, 'array'));
@@ -136,11 +136,11 @@ export function validateModelMaterialChannels(input: {
   const uv = optional('uv', [2]), uv1 = optional('uv1', [2]);
   if (normal.count !== position.count || (own(material, 'vertexColors') && !color)) return fail();
   for (let row = 0; row < position.count; row++) {
-    const n = [normal.read(row, 0), normal.read(row, 1), normal.read(row, 2)], length = Math.hypot(...n);
+    const nx = normal.read(row, 0), ny = normal.read(row, 1), nz = normal.read(row, 2), length = Math.hypot(nx, ny, nz);
     if (length < 1e-12) return fail();
     if (tangent) {
-      const t = [tangent.read(row, 0), tangent.read(row, 1), tangent.read(row, 2)], size = Math.hypot(...t);
-      if (size < 1e-12 || Math.abs(n.reduce((sum, value, axis) => sum + value * t[axis]!, 0) / (length * size)) > 1e-3 || Math.abs(Math.abs(tangent.read(row, 3)) - 1) > 1e-6) return fail();
+      const tx = tangent.read(row, 0), ty = tangent.read(row, 1), tz = tangent.read(row, 2), size = Math.hypot(tx, ty, tz);
+      if (size < 1e-12 || Math.abs((nx * tx + ny * ty + nz * tz) / (length * size)) > 1e-3 || Math.abs(Math.abs(tangent.read(row, 3)) - 1) > 1e-6) return fail();
     }
   }
   let index: Attribute | undefined;
@@ -202,14 +202,15 @@ export function validateModelMaterialChannels(input: {
   for (let row = start; row < start + count; row += 3) {
     const a = vertex(row), b = vertex(row + 1), c = vertex(row + 2);
     if (flat) {
-      const ab = [0, 1, 2].map(axis => position.read(b, axis) - position.read(a, axis));
-      const ac = [0, 1, 2].map(axis => position.read(c, axis) - position.read(a, axis));
-      const cross = [ab[1]! * ac[2]! - ab[2]! * ac[1]!, ab[2]! * ac[0]! - ab[0]! * ac[2]!, ab[0]! * ac[1]! - ab[1]! * ac[0]!];
-      const length = Math.hypot(...cross);
+      const px = position.read(a, 0), py = position.read(a, 1), pz = position.read(a, 2);
+      const abx = position.read(b, 0) - px, aby = position.read(b, 1) - py, abz = position.read(b, 2) - pz;
+      const acx = position.read(c, 0) - px, acy = position.read(c, 1) - py, acz = position.read(c, 2) - pz;
+      const x = aby * acz - abz * acy, y = abz * acx - abx * acz, z = abx * acy - aby * acx, length = Math.hypot(x, y, z);
       if (!Number.isFinite(length) || length < 1e-12) return fail();
-      for (const id of [a, b, c]) {
-        const n = [0, 1, 2].map(axis => normal.read(id, axis)), size = Math.hypot(...n);
-        if (n.reduce((sum, value, axis) => sum + value * cross[axis]!, 0) / (size * length) < 1 - 1e-4) return fail();
+      for (let corner = 0; corner < 3; corner++) {
+        const id = corner === 0 ? a : corner === 1 ? b : c;
+        const nx = normal.read(id, 0), ny = normal.read(id, 1), nz = normal.read(id, 2);
+        if ((nx * x + ny * y + nz * z) / (Math.hypot(nx, ny, nz) * length) < 1 - 1e-4) return fail();
       }
     }
     if (normalMap && !tangent) {
@@ -227,7 +228,7 @@ export function validateModelMaterialChannels(input: {
 }
 
 function source(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 1048576) return fail();
+  if (typeof value !== 'string' || value.length === 0 || value.length > 1048576 || value.includes('\0')) return fail();
   return value;
 }
 function once(text: string, token: string): void {
@@ -237,12 +238,15 @@ function once(text: string, token: string): void {
 /** Patches owned pinned Three mesh sources only; no live renderer or material is installed here. */
 export function patchModelMaterialShader(input: { readonly vertexShader: string; readonly fragmentShader: string }, frame: GeographicShader, profile: MaterialChannelProfile) {
   if (!profiles.has(profile)) return fail();
+  // A whole ShaderLib entry is accepted; its uniforms stay unread.
+  fields(input, ['vertexShader', 'fragmentShader', 'uniforms']);
+  fields(frame, ['key', 'vertexPrelude', 'fragmentPrelude', 'defines', 'positionEncoding', 'projectFunction', 'horizonPositionFunction', 'horizonOccludedFunction', 'horizonMode', 'uniforms']);
   const vertex = source(own(input, 'vertexShader')), fragment = source(own(input, 'fragmentShader'));
   const approved = approvedSources[profile.kind];
   if (vertex !== approved.vertexShader || fragment !== approved.fragmentShader) return fail();
   const vertexPrelude = source(own(frame, 'vertexPrelude')), fragmentPrelude = source(own(frame, 'fragmentPrelude'));
   const defines = own(frame, 'defines');
-  if (typeof defines !== 'string' || defines.length > 65536 || own(frame, 'positionEncoding') !== 'tile-xy-meters-z' ||
+  if (typeof defines !== 'string' || defines.length > 65536 || defines.includes('\0') || own(frame, 'positionEncoding') !== 'tile-xy-meters-z' ||
     own(frame, 'projectFunction') !== 'lrProjectPosition' || own(frame, 'horizonPositionFunction') !== 'lrHorizonPosition' || own(frame, 'horizonOccludedFunction') !== 'lrHorizonOccluded') return fail();
   const marker = profile.kind === 'mesh-standard' ? '#define STANDARD' : '#define PHONG';
   if (!vertex.includes(marker) || !fragment.includes(marker)) return fail();

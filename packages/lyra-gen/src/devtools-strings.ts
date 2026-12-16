@@ -14,6 +14,7 @@ export const LYRA_GEN_DEVTOOLS_STRINGS = Object.freeze({
   genDevtoolsSelected: 'Selected node',
   genDevtoolsNoSelection: 'Select a node to inspect it.',
   genDevtoolsNotRendered: 'This node is not rendered in the current revision.',
+  genDevtoolsUnreadable: 'This value cannot be displayed.',
   genDevtoolsClearSelection: 'Clear selection',
   genDevtoolsNodeId: 'Id',
   genDevtoolsNodeType: 'Type',

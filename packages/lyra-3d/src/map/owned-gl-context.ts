@@ -63,14 +63,15 @@ export function createOwnedGlEpoch(input: {
   let phase: 'live' | 'lost' | 'lost-cleanup' | 'retired' = 'live';
   let active: ThreeGlEntry | undefined, entering = false, sweeping = false, serial = 0, callbackDepth = 0, releaseFailures = 0;
   let terminalResult: Readonly<{ failed: number }> | undefined;
-  let drawBinding: WebGLFramebuffer | null = null, readBinding: WebGLFramebuffer | null = null;
+  // Cached target state is undefined while unknown: a setter that throws may still have taken effect.
+  let drawBinding: WebGLFramebuffer | null | undefined = null, readBinding: WebGLFramebuffer | null | undefined = null;
   let arrayBuffer: Handle | null = null, vertexArray: Handle | null = null, currentProgram: Handle | null = null;
   // A prior entry may still hold this native program until the host restores state.
   const retainedPrograms = new Set<Handle>();
   let maxAttributes: number | undefined;
-  let viewport: readonly number[] = [], scissor: readonly number[] = [], depthRange: readonly number[] = [];
-  let drawSelections: readonly number[] = [], readSelection: number | undefined;
-  let scissorTest = false, depthFunction: number | undefined;
+  let viewport: readonly number[] | undefined, scissor: readonly number[] | undefined, depthRange: readonly number[] | undefined;
+  let drawSelections: readonly number[] | undefined, readSelection: number | undefined;
+  let scissorTest: boolean | undefined = false, depthFunction: number | undefined;
   const uniformLocations = new Map<object, UniformLocation>();
   const callback = <T>(work: () => T): T => { callbackDepth++; try { return work(); } finally { callbackDepth--; } };
   let width = input.canvas.width, height = input.canvas.height;
@@ -137,8 +138,14 @@ export function createOwnedGlEpoch(input: {
     check(); record.status = 'retiring';
     const method = deleteMethods[record.kind];
     if (!method) { record.status = 'live'; return refuse(); }
+    // Deleting a bound framebuffer reverts that binding to the default framebuffer.
+    const boundDraw = drawBinding === record.native, boundRead = readBinding === record.native;
+    if (boundDraw) drawBinding = undefined;
+    if (boundRead) readBinding = undefined;
     try { native(method, [record.native]); }
     catch (error) { if (record.status === 'retiring') record.status = 'live'; throw error; }
+    if (boundDraw) drawBinding = null;
+    if (boundRead) readBinding = null;
     if (record.status !== 'retiring') return;
     if (modelDraw && ['buffer', 'vao', 'shader', 'program'].includes(record.kind)) {
       record.status = 'live'; record.deleteRequested = true;
@@ -153,11 +160,20 @@ export function createOwnedGlEpoch(input: {
   };
   const deletes: Record<string, GlHandleKind> = { deleteTexture: 'texture', deleteFramebuffer: 'framebuffer', deleteBuffer: 'buffer', deleteProgram: 'program', deleteShader: 'shader', deleteVertexArray: 'vao', deleteRenderbuffer: 'renderbuffer', deleteSampler: 'sampler' };
   const nullBinds = new Set(['bindBuffer', 'bindFramebuffer', 'bindRenderbuffer', 'bindSampler', 'bindTexture', 'bindVertexArray', 'useProgram']);
-  const scalar = new Set(['enable', 'disable', 'blendEquation', 'blendFunc', 'blendFuncSeparate', 'blendColor', 'colorMask', 'clearColor', 'depthMask', 'depthFunc', 'clearDepth', 'stencilMask', 'stencilFunc', 'stencilOp', 'clearStencil', 'cullFace', 'frontFace', 'polygonOffset', 'lineWidth', 'scissor', 'viewport', 'pixelStorei', 'drawBuffers', 'readBuffer', 'depthRange']);
+  // Exact argument counts; the capability never forwards missing or surplus arguments.
+  const scalar = new Map(Object.entries({ enable: 1, disable: 1, blendEquation: 1, blendFunc: 2, blendFuncSeparate: 4, blendColor: 4, colorMask: 4, clearColor: 4, depthMask: 1, depthFunc: 1, clearDepth: 1, stencilMask: 1, stencilFunc: 3, stencilOp: 3, clearStencil: 1, cullFace: 1, frontFace: 1, polygonOffset: 2, lineWidth: 1, scissor: 4, viewport: 4, pixelStorei: 2, drawBuffers: 1, readBuffer: 1, depthRange: 2 }));
   const reads = ['VERSION', 'MAX_COMBINED_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_IMAGE_UNITS', 'MAX_VERTEX_TEXTURE_IMAGE_UNITS', 'MAX_TEXTURE_SIZE', 'MAX_CUBE_MAP_TEXTURE_SIZE', 'MAX_VERTEX_ATTRIBS', 'MAX_VERTEX_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_SAMPLES', 'SAMPLES', 'MAX_UNIFORM_BUFFER_BINDINGS', 'SCISSOR_BOX', 'VIEWPORT'];
   const integer = (value: unknown, maximum = Number.MAX_SAFE_INTEGER): number => {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > maximum) return refuse();
     return value;
+  };
+  const selectionSnapshot = (value: unknown): number[] => {
+    if (!Array.isArray(value) || value.length > 32) return refuse();
+    return Array.from({ length: value.length }, (_, index) => {
+      const field = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!field || !Object.hasOwn(field, 'value')) return refuse();
+      return integer(field.value);
+    });
   };
   const call = (method: string, args: unknown[]): unknown => { const value = native(method, args); check(); return value; };
   const name = (value: unknown): string => {
@@ -278,11 +294,14 @@ export function createOwnedGlEpoch(input: {
       output();
       if (args.length !== 3 || !enumIs(args[2], ['STATIC_DRAW'])) return refuse();
       const record = boundBuffer(args[0]), data = record.buffer!;
-      const size = typeof args[1] === 'number' ? integer(args[1]) : typed(args[1], ['Float32Array', 'Uint32Array']).bytes;
+      const source = typeof args[1] === 'number' ? undefined : typed(args[1], ['Float32Array', 'Uint32Array']);
+      const size = source ? source.bytes : integer(args[1]);
       const reservation = reserve(() => input.budget.reservePayload({ kind: 'bytes', key: `buffer-${input.epoch}-${serial++}`, pool: 'gpu-buffer', byteLength: size }));
+      // The reservation callback may have detached the caller's storage.
+      if (source && source.values.byteLength !== size) { releaseAll([reservation]); return refuse(); }
       const previous = [...data.payloads];
       record.reservations.push(reservation); data.payloads.push(reservation); pending.delete(reservation); data.confirmed = false;
-      call(method, args);
+      call(method, [args[0], source ? source.values : size, args[2]]);
       const actual = integer(call('getBufferParameter', [args[0], raw['BUFFER_SIZE']]));
       if (actual !== size) return refuse();
       data.size = size; data.confirmed = true; data.payloads = [reservation];
@@ -300,7 +319,7 @@ export function createOwnedGlEpoch(input: {
       const requested = args.length > 4 ? integer(args[4]) : 0;
       const length = requested || source.length - start;
       if (length > source.length - start || offset > data.size || length > Math.floor((data.size - offset) / 4)) return refuse();
-      return call(method, args);
+      return call(method, [args[0], offset, source.values, ...args.slice(3)]);
     }
     if (method === 'getBufferParameter') {
       if (!enumIs(args[1], ['BUFFER_SIZE'])) return refuse();
@@ -447,7 +466,7 @@ export function createOwnedGlEpoch(input: {
       const storage = confirmedBuffer(owned(attribute.buffer.native, 'buffer'));
       if (attribute.offset > storage.size || attribute.size * 4 > storage.size - attribute.offset) return refuse();
     }
-    const matches = (actual: readonly number[], expected: readonly number[]) => actual.length === expected.length && actual.every((value, index) => value === expected[index]);
+    const matches = (actual: readonly number[] | undefined, expected: readonly number[]) => actual !== undefined && actual.length === expected.length && actual.every((value, index) => value === expected[index]);
     if (drawBinding !== entry.target.draw || readBinding !== entry.target.read || !matches(viewport, entry.target.viewport) ||
         !matches(scissor, entry.target.scissor) || scissorTest !== entry.target.scissorTest ||
         !matches(depthRange, entry.target.depthRange) || depthFunction !== entry.target.depthFunc ||
@@ -502,10 +521,12 @@ export function createOwnedGlEpoch(input: {
       return Object.freeze(copy);
     }
     if (method === 'bindTexture') {
-      if (!enumIs(args[0], ['TEXTURE_2D', 'TEXTURE_CUBE_MAP', 'TEXTURE_2D_ARRAY', 'TEXTURE_3D'])) return refuse();
+      if (args.length !== 2 || !enumIs(args[0], ['TEXTURE_2D', 'TEXTURE_CUBE_MAP', 'TEXTURE_2D_ARRAY', 'TEXTURE_3D'])) return refuse();
       const target = args[0] as number, record = args[1] === null ? null : owned(args[1], 'texture');
-      if (record) { if (record.target !== undefined && record.target !== target) return refuse(); record.target = target; }
-      native(method, args); bindings.set(target, record); return;
+      if (record && record.target !== undefined && record.target !== target) return refuse();
+      bindings.delete(target); native(method, args);
+      if (record) record.target = target;
+      bindings.set(target, record); return;
     }
     if (method === 'texParameteri') {
       if (bindings.get(args[0] as number)?.status !== 'live' || !enumIs(args[1], ['TEXTURE_MIN_FILTER', 'TEXTURE_MAG_FILTER']) || !enumIs(args[2], ['NEAREST'])) return refuse();
@@ -520,24 +541,30 @@ export function createOwnedGlEpoch(input: {
       const offset = method === 'texImage3D' ? 1 : 0;
       const pixels = inspectTypedArray(args[8 + offset], ['Uint8Array']);
       if (args.length !== 9 + offset || args[1] !== 0 || !enumIs(args[2], ['RGBA']) || args[3] !== 1 || args[4] !== 1 || (offset && args[5] !== 1) || args[5 + offset] !== 0 || !enumIs(args[6 + offset], ['RGBA']) || !enumIs(args[7 + offset], ['UNSIGNED_BYTE']) || !pixels || pixels.byteLength !== 4) return refuse();
+      const values = viewTypedArray(pixels);
       const bit = cube ? 1 << face : 1; if (record.faces & bit) return refuse();
       if (!record.storage) {
         const reservation = reserve(() => input.budget.reservePayload({ kind: 'texture', key: `fallback-${input.epoch}-${serial++}`, pool: 'gpu-texture', width: 1, height: 1, layers: 1, faces: cube ? 6 : 1, bytesPerPixel: 4, mipLevels: 1 }));
         record.reservations.push(reservation); pending.delete(reservation); record.storage = true;
       }
-      native(method, args); record.faces |= bit; return;
+      // The reservation callback may have detached the caller's storage.
+      if (values.byteLength !== 4) return refuse();
+      native(method, [...args.slice(0, -1), values]); record.faces |= bit; return;
     }
     if (method === 'activeTexture') { if (!enumIs(args[0], ['TEXTURE0'])) return refuse(); return native(method, args); }
     if (method === 'bindVertexArray' || method === 'useProgram') { if (args[0] !== null) return refuse(); return native(method, args); }
     if (method === 'bindFramebuffer') {
-      if (!enumIs(args[0], ['FRAMEBUFFER', 'DRAW_FRAMEBUFFER', 'READ_FRAMEBUFFER'])) return refuse();
+      if (args.length !== 2 || !enumIs(args[0], ['FRAMEBUFFER', 'DRAW_FRAMEBUFFER', 'READ_FRAMEBUFFER'])) return refuse();
       if (args[1] !== null && args[1] !== entry.target.draw && args[1] !== entry.target.read) owned(args[1], 'framebuffer');
+      const draws = enumIs(args[0], ['FRAMEBUFFER', 'DRAW_FRAMEBUFFER']), readsBack = enumIs(args[0], ['FRAMEBUFFER', 'READ_FRAMEBUFFER']);
+      if (draws) drawBinding = undefined;
+      if (readsBack) readBinding = undefined;
       const result = native(method, args);
-      if (enumIs(args[0], ['FRAMEBUFFER', 'DRAW_FRAMEBUFFER'])) drawBinding = args[1] as WebGLFramebuffer | null;
-      if (enumIs(args[0], ['FRAMEBUFFER', 'READ_FRAMEBUFFER'])) readBinding = args[1] as WebGLFramebuffer | null;
+      if (draws) drawBinding = args[1] as WebGLFramebuffer | null;
+      if (readsBack) readBinding = args[1] as WebGLFramebuffer | null;
       return result;
     }
-    if (!scalar.has(method)) return refuse();
+    if (!scalar.has(method) || args.length !== scalar.get(method)) return refuse();
     if (modelDraw && method === 'frontFace' && !enumIs(args[0], ['CW', 'CCW'])) return refuse();
     if ((method === 'enable' || method === 'disable') && !enumIs(args[0], ['BLEND', 'CULL_FACE', 'DEPTH_TEST', 'POLYGON_OFFSET_FILL', 'SCISSOR_TEST', 'STENCIL_TEST', 'SAMPLE_ALPHA_TO_COVERAGE'])) return refuse();
     if (method === 'pixelStorei') {
@@ -548,19 +575,34 @@ export function createOwnedGlEpoch(input: {
       else if (enumIs(name, ['PACK_ROW_LENGTH', 'PACK_SKIP_PIXELS', 'PACK_SKIP_ROWS', 'UNPACK_ROW_LENGTH', 'UNPACK_IMAGE_HEIGHT', 'UNPACK_SKIP_PIXELS', 'UNPACK_SKIP_ROWS', 'UNPACK_SKIP_IMAGES'])) { if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return refuse(); }
       else return refuse();
     }
-    if (method === 'drawBuffers') { const values = args[0]; if (!Array.isArray(values) || !(drawBinding === null && values.length === 1 && enumIs(values[0], ['BACK'])) && (drawBinding !== entry.target.draw || values.length !== entry.target.drawBuffers.length || !values.every((value, i) => value === entry.target.drawBuffers[i]) || drawBinding !== null && values.some(value => enumIs(value, ['BACK'])))) return refuse(); }
+    let selections: readonly number[] | undefined;
+    if (method === 'drawBuffers') {
+      const values = selectionSnapshot(args[0]); selections = values; args = [values];
+      if (!(drawBinding === null && values.length === 1 && enumIs(values[0], ['BACK'])) && (drawBinding !== entry.target.draw || values.length !== entry.target.drawBuffers.length || !values.every((value, i) => value === entry.target.drawBuffers[i]) || drawBinding !== null && values.some(value => enumIs(value, ['BACK'])))) return refuse();
+    }
     else if (method === 'readBuffer') { if (readBinding !== entry.target.read || args[0] !== entry.target.readBuffer) return refuse(); }
     else if (method === 'depthRange') { if (args[0] !== entry.target.depthRange[0] || args[1] !== entry.target.depthRange[1]) return refuse(); }
-    else if (!args.every(value => typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value))) return refuse();
+    else if (method !== 'pixelStorei') {
+      const flags = method === 'colorMask' || method === 'depthMask';
+      if (!args.every(value => flags ? typeof value === 'boolean' : typeof value === 'number' && Number.isFinite(value))) return refuse();
+    }
+    const scissorToggle = (method === 'enable' || method === 'disable') && enumIs(args[0], ['SCISSOR_TEST']);
+    if (method === 'viewport') viewport = undefined;
+    else if (method === 'scissor') scissor = undefined;
+    else if (method === 'depthRange') depthRange = undefined;
+    else if (method === 'depthFunc') depthFunction = undefined;
+    else if (method === 'drawBuffers') drawSelections = undefined;
+    else if (method === 'readBuffer') readSelection = undefined;
+    else if (scissorToggle) scissorTest = undefined;
     const result = modelDraw ? call(method, args) : native(method, args);
     if (modelDraw) {
       if (method === 'viewport') viewport = args as number[];
       else if (method === 'scissor') scissor = args as number[];
       else if (method === 'depthRange') depthRange = args as number[];
       else if (method === 'depthFunc') depthFunction = args[0] as number;
-      else if (method === 'drawBuffers') drawSelections = [...args[0] as number[]];
+      else if (method === 'drawBuffers') drawSelections = selections;
       else if (method === 'readBuffer') readSelection = args[0] as number;
-      else if ((method === 'enable' || method === 'disable') && enumIs(args[0], ['SCISSOR_TEST'])) scissorTest = method === 'enable';
+      else if (scissorToggle) scissorTest = method === 'enable';
     }
     return result;
   };
@@ -575,7 +617,7 @@ export function createOwnedGlEpoch(input: {
   });
   const constants = new Set(('TEXTURE0 TEXTURE_2D TEXTURE_CUBE_MAP TEXTURE_CUBE_MAP_POSITIVE_X TEXTURE_CUBE_MAP_NEGATIVE_X TEXTURE_CUBE_MAP_POSITIVE_Y TEXTURE_CUBE_MAP_NEGATIVE_Y TEXTURE_CUBE_MAP_POSITIVE_Z TEXTURE_CUBE_MAP_NEGATIVE_Z TEXTURE_2D_ARRAY TEXTURE_3D RGBA UNSIGNED_BYTE TEXTURE_MIN_FILTER TEXTURE_MAG_FILTER NEAREST FRAMEBUFFER DRAW_FRAMEBUFFER READ_FRAMEBUFFER BACK VIEWPORT SCISSOR_BOX VERSION VERTEX_SHADER FRAGMENT_SHADER HIGH_FLOAT MEDIUM_FLOAT DEPTH_TEST CULL_FACE BLEND POLYGON_OFFSET_FILL SCISSOR_TEST STENCIL_TEST SAMPLE_ALPHA_TO_COVERAGE LEQUAL LESS CCW FUNC_ADD ONE ZERO ALWAYS KEEP PACK_ALIGNMENT UNPACK_ALIGNMENT UNPACK_FLIP_Y_WEBGL UNPACK_PREMULTIPLY_ALPHA_WEBGL UNPACK_COLORSPACE_CONVERSION_WEBGL BROWSER_DEFAULT_WEBGL PACK_ROW_LENGTH PACK_SKIP_PIXELS PACK_SKIP_ROWS UNPACK_ROW_LENGTH UNPACK_IMAGE_HEIGHT UNPACK_SKIP_PIXELS UNPACK_SKIP_ROWS UNPACK_SKIP_IMAGES MAX_COMBINED_TEXTURE_IMAGE_UNITS MAX_TEXTURE_IMAGE_UNITS MAX_VERTEX_TEXTURE_IMAGE_UNITS MAX_TEXTURE_SIZE MAX_CUBE_MAP_TEXTURE_SIZE MAX_VERTEX_ATTRIBS MAX_VERTEX_UNIFORM_VECTORS MAX_VARYING_VECTORS MAX_FRAGMENT_UNIFORM_VECTORS MAX_SAMPLES SAMPLES MAX_UNIFORM_BUFFER_BINDINGS FUNC_SUBTRACT FUNC_REVERSE_SUBTRACT MIN MAX SRC_COLOR ONE_MINUS_SRC_COLOR SRC_ALPHA ONE_MINUS_SRC_ALPHA DST_ALPHA ONE_MINUS_DST_ALPHA DST_COLOR ONE_MINUS_DST_COLOR SRC_ALPHA_SATURATE CONSTANT_COLOR ONE_MINUS_CONSTANT_COLOR CONSTANT_ALPHA ONE_MINUS_CONSTANT_ALPHA REPEAT CLAMP_TO_EDGE MIRRORED_REPEAT LINEAR NEAREST_MIPMAP_NEAREST LINEAR_MIPMAP_NEAREST NEAREST_MIPMAP_LINEAR LINEAR_MIPMAP_LINEAR NEVER EQUAL GREATER NOTEQUAL GEQUAL').split(' '));
   const methods = new Map<string, (...args: unknown[]) => unknown>();
-  const allowed = new Set([...Object.keys(deletes), ...scalar, ...nullBinds, 'createTexture', 'createFramebuffer', 'getParameter', 'getContextAttributes', 'getShaderPrecisionFormat', 'isContextLost', 'getExtension', 'getSupportedExtensions', 'texParameteri', 'texImage2D', 'texImage3D', 'activeTexture']);
+  const allowed = new Set([...Object.keys(deletes), ...scalar.keys(), ...nullBinds, 'createTexture', 'createFramebuffer', 'getParameter', 'getContextAttributes', 'getShaderPrecisionFormat', 'isContextLost', 'getExtension', 'getSupportedExtensions', 'texParameteri', 'texImage2D', 'texImage3D', 'activeTexture']);
   if (modelDraw) {
     for (const method of drawMethods) allowed.add(method);
     for (const name of 'ARRAY_BUFFER ELEMENT_ARRAY_BUFFER STATIC_DRAW BUFFER_SIZE FLOAT UNSIGNED_INT UNSIGNED_SHORT TRIANGLES LINES COMPILE_STATUS LINK_STATUS ACTIVE_UNIFORMS ACTIVE_ATTRIBUTES FLOAT_VEC2 FLOAT_VEC3 FLOAT_VEC4 FLOAT_MAT2 FLOAT_MAT3 FLOAT_MAT4 INT BOOL CW COLOR_ATTACHMENT0'.split(' ')) constants.add(name);

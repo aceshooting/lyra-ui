@@ -162,3 +162,16 @@ graphSpatialCases['graph-spatial-css-loop-translucent-order'] = async () => {
   const rgba = pixel(await pixels(record), record.engine.project(1));
   return { passed: record.lost.length === 0 && rgba[2] > 30 && rgba[0] > rgba[2] + 30, rgba, midpoint, position };
 };
+
+// Thirty-one hidden patterns push the visible edge's dash to the first entry of the second atlas
+// row, where an interpolated row index could round onto the previous row's zero padding.
+graphSpatialCases['graph-spatial-dash-atlas-row-boundary'] = async () => {
+  const edges = 32, widths = new Float32Array(edges); widths[edges - 1] = 2;
+  const dashes = Array.from({ length: edges }, (_, edge) => edge === edges - 1 ? [8, 8] : [edge + 1, 1]);
+  const record = await mount(data({ source: new Uint32Array(edges), target: new Uint32Array(edges).fill(1),
+    spatialAppearance: { sizeUnits: 'world', edgeColors: new Float32Array(edges * 4).fill(1), edgeWidths: widths, edgeDashes: dashes } }));
+  const buffer = await pixels(record), a = record.engine.project(0), b = record.engine.project(1);
+  let painted = 0, gaps = 0;
+  for (let x = a.x + 35; x < b.x - 35; x++) { const rgba = pixel(buffer, { x, y: a.y }); if (white(rgba)) painted++; if (black(rgba)) gaps++; }
+  return { passed: record.lost.length === 0 && painted > 10 && gaps > 10, painted, gaps };
+};

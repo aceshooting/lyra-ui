@@ -33,7 +33,7 @@ test('genuine metallic/roughness UV variants share a Source without multiplying 
   document.materials = [0.25, 0.75].map(roughnessFactor => ({ pbrMetallicRoughness: { roughnessFactor, metallicRoughnessTexture: { index: 0, texCoord: 1 } } }));
   document.meshes[0].primitives = [0, 1].map(material => ({ attributes: { POSITION: 0 }, material }));
   const { admitted, descriptor } = fixture(document);
-  assert.equal(descriptor.textures.length, 5); assert.equal(admitted.counts.imagePixels, 4); validate(descriptor, admitted);
+  assert.equal(descriptor.textures.length, 1); assert.equal(admitted.counts.imagePixels, 4); validate(descriptor, admitted);
   const resource = admitted.resources.findIndex(value => value.kind === 'image');
   const parsed = drainModelWork(createModelMaterialization(descriptor, admitted, new Map([[resource, { width: 1, height: 1, close() {} }]])));
   try { const sources = new Set(); parsed.object.traverse(node => { if (node.material) { sources.add(node.material.metalnessMap.source); sources.add(node.material.roughnessMap.source); } }); assert.equal(sources.size, 1); } finally { parsed.dispose(); }

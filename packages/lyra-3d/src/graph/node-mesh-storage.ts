@@ -18,6 +18,11 @@ export interface GraphNodeMeshStorage {
   readonly primitiveCount: number;
 }
 
+/** A storage refusal that hosts classify by its own data property `reason: 'budget'`. */
+export function graphStorageBudgetError(message: string): RangeError & { readonly reason: 'budget' } {
+  return Object.assign(new RangeError(message), { reason: 'budget' as const });
+}
+
 const FIELDS = ['nodeCount', 'customNodeCount', 'triangleCount', 'ordinaryPrimitiveCount', 'sortKeyBytesBefore', 'sortKeyBytesAfter', 'scratchBytes'] as const;
 const CPU_LIMIT = 32 * 1024 * 1024;
 const GPU_LIMIT = 16 * 1024 * 1024;
@@ -29,10 +34,7 @@ const GPU_LIMIT = 16 * 1024 * 1024;
  */
 export function graphNodeMeshStorage(input: GraphNodeMeshStorageInput): GraphNodeMeshStorage {
   const invalid = (): never => { throw new RangeError('Invalid graph node mesh storage'); };
-  const budget = (): never => {
-    const error = Object.assign(new RangeError('Graph node mesh storage budget exceeded'), { reason: 'budget' as const });
-    throw error;
-  };
+  const budget = (): never => { throw graphStorageBudgetError('Graph node mesh storage budget exceeded'); };
   const values: number[] = [];
   try {
     if (!input || typeof input !== 'object' || Reflect.ownKeys(input).length !== FIELDS.length) return invalid();

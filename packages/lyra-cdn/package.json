@@ -63,10 +63,10 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
+    "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm --filter @aceshooting/lyra-translations --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build && node scripts/build.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "node scripts/check-package.mjs",
-    "test": "node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs",
+    "test": "node scripts/build.mjs && node --test scripts/build.test.mjs scripts/check-package.test.mjs scripts/coverage.test.mjs && node scripts/smoke.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },
   "devDependencies": {
@@ -75,6 +75,7 @@
     "@aceshooting/lyra-flags": "workspace:*",
     "@aceshooting/lyra-gen": "workspace:*",
     "@aceshooting/lyra-map": "workspace:*",
+    "@aceshooting/lyra-translations": "workspace:*",
     "@aceshooting/lyra-ui": "workspace:*",
     "playwright": "^1.66.0"
   }

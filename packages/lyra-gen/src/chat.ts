@@ -78,6 +78,9 @@ export interface LyraGenChatSnapshot {
 }
 export type LyraGenChatAskResult = 'accepted' | 'duplicate' | 'disabled' | 'unknown' | 'failed';
 
+/** Properties of an authorized citation or source card that only the host source registry sets. */
+const AUTHORIZED_SOURCE_PROPERTIES: ReadonlySet<string> = new Set(['sourceId', 'label', 'heading', 'status', 'href', 'disabled']);
+const SOURCE_DIRECTIVES = ['bindings', 'reads', 'liveReads', 'itemReads', 'computes'] as const;
 const identity = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/;
 /** Structural equality for plain JSON trees: identity first, then a short-circuiting walk. Key order
  * is significant, matching the serialized comparison it replaces. */
@@ -221,7 +224,8 @@ export class LyraGenChatController {
   /** Revalidate viewer source availability without reparsing or replacing unrelated control ids. */
   refreshSources(): LyraGenChatSnapshot {
     if (this.disposed) return this.current;
-    this.previews = new WeakMap();
+    // A preview that no longer validates must not fall back to one authorized before the refresh.
+    this.previews = new WeakMap(); this.shownPreviews.clear();
     for (const [partId, raw] of this.rawViews) this.admit(partId, raw, true);
     return this.current = this.sourceReleased ? this.projectReleased() : this.project();
   }
@@ -315,9 +319,25 @@ export class LyraGenChatController {
             ...(node.slot ? { slot: node.slot } : {}) };
         }
         const props = Object.fromEntries(Object.entries(node.props ?? {}).filter(([key]) => !['status', 'href'].includes(key)));
-        return { ...node, props: { ...props, sourceId: source.id,
-          [node.type === 'citation' ? 'label' : 'heading']: source.label },
-          ...(node.children ? { children: node.children.map(rewrite) } : {}) };
+        // Generated reads, live reads, item reads, computations and bindings render after props,
+        // so none may target a host-authorized property; the a11y label could also rename it.
+        const authorized: Record<string, unknown> = { ...node };
+        for (const key of SOURCE_DIRECTIVES) {
+          const map = node[key];
+          delete authorized[key];
+          if (map === undefined) continue;
+          const kept = Object.fromEntries(Object.entries(map).filter(([property]) => !AUTHORIZED_SOURCE_PROPERTIES.has(property)));
+          if (Object.keys(kept).length) authorized[key] = kept;
+        }
+        delete authorized['a11y'];
+        if (node.a11y) {
+          const accessibility: Record<string, unknown> = { ...node.a11y };
+          delete accessibility['label'];
+          if (Object.keys(accessibility).length) authorized['a11y'] = accessibility;
+        }
+        authorized['props'] = { ...props, sourceId: source.id, [node.type === 'citation' ? 'label' : 'heading']: source.label };
+        if (node.children) authorized['children'] = node.children.map(rewrite);
+        return authorized as unknown as LyraGenNode;
       }
       return node.children ? { ...node, children: node.children.map(rewrite) } : node;
     };
@@ -436,13 +456,14 @@ export function moveChatSurface(surface: HTMLElement, host: HTMLElement, before:
   while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
   let owner: Node | null = focused;
   let restore = false;
+  // Realm-neutral checks: nodes of an iframe or adopted document fail the parent's instanceof tests.
   while (owner) {
     if (owner === surface) { restore = true; break; }
     const root = owner.getRootNode();
-    owner = owner.parentNode ?? (root instanceof ShadowRoot ? root.host : null);
+    owner = owner.parentNode ?? (root.nodeType === 11 && 'host' in root ? (root as ShadowRoot).host : null);
   }
   const target = host as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void };
   if (target.moveBefore && surface.isConnected && host.isConnected && surface.ownerDocument === host.ownerDocument) target.moveBefore(surface, before);
   else host.insertBefore(surface, before);
-  if (restore && focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
+  if (restore && focused?.isConnected && typeof (focused as HTMLElement).focus === 'function') (focused as HTMLElement).focus({ preventScroll: true });
 }

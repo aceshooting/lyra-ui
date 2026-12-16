@@ -61,7 +61,7 @@ function preservationRefusal(blocks: readonly OoxmlNode[], start: number, end: n
 
 export type DocxPackageEdit = (current: OoxmlPackage) => OoxmlPackage;
 
-/** Prepare one immutable body permutation, or null when the requested order is already in place. */
+/** Prepare one immutable body permutation, or null when the requested order is already in place. A permutation that would end the body content with a table is refused. */
 export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): DocxResult<DocxPackageEdit | null> {
   const part = pkg.parts.get(pkg.mainDocumentPart), root = part?.root;
   if (!part || root?.kind !== 'document') return { ok: false, code: 'unsupported' };
@@ -85,6 +85,9 @@ export function prepareBlockMove(pkg: OoxmlPackage, edit: DocxMoveBlocksEdit): D
   const left = Math.min(start, before), right = Math.max(end, before);
   const middle = before < start ? start : end;
   const ordered = [...blocks.slice(0, left), ...blocks.slice(middle, right), ...blocks.slice(left, middle), ...blocks.slice(right)];
+  // The body keeps a final caret paragraph after a table; a move never leaves a table as its last block.
+  const last = ordered[count - 1];
+  if (last && last.namespaceUri === WORD_NS && last.localName === 'tbl') return { ok: false, code: 'unsupported' };
   let position = 0;
   const children = Object.freeze(body.children.map(node => isElement(node) ? ordered[position++]! : node));
   const nextBody = Object.freeze({ ...body, children });

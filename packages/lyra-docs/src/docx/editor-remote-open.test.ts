@@ -107,3 +107,32 @@ test('a URL is not requested by an element without a connected mount or a fetchi
     assert.equal(h.requests.length, 0, state);
   }
 });
+
+test('malformed or hostile options are refused before any request or supersession', async () => {
+  const signalGetter = {};
+  Object.defineProperty(signalGetter, 'signal', { enumerable: true, get() { throw new Error('getter ran'); } });
+  const hostileSignal = { aborted: false, addEventListener() { throw new Error('listener ran'); }, removeEventListener() {} };
+  for (const [label, options] of [
+    ['a getter', signalGetter],
+    ['a duck-typed signal', { signal: hostileSignal }],
+    ['a non-string name', { name: 42 }],
+    ['an unknown key', { signal: undefined, credentials: 'include' }],
+    ['a non-object', 'nope'],
+  ] as const) {
+    const h = remote(() => new Response(new Uint8Array([1])));
+    const before = h.i['sourceReadSequence'];
+    assert.deepEqual(await h.openUrl('https://x.test/a.docx', options as never), { ok: false, code: 'invalid-option' }, label);
+    assert.equal(h.requests.length, 0, label);
+    assert.equal(h.i['sourceReadSequence'], before, `${label}: a refused call does not cancel the current source`);
+  }
+});
+
+test('the custom-scheme origin rule reads the owner window location, not the module realm', async () => {
+  const h = remote(() => new Response(new Uint8Array([1])), 'app://host/editor/');
+  const view = (h.i['ownerDocument'] as unknown as { defaultView: Record<string, unknown> }).defaultView;
+  view['location'] = { protocol: 'app:', host: 'host', origin: 'app://host', href: 'app://host/editor/' };
+  assert.equal((globalThis as { location?: unknown }).location, undefined);
+  assert.deepEqual(await h.openUrl('files/a.docx'), { ok: true, value: { documentId: 'remote', value: 0 } });
+  assert.equal(h.requests[0]!.url, 'app://host/editor/files/a.docx');
+  assert.deepEqual(await h.openUrl('app://other/a.docx'), { ok: false, code: 'invalid-option' });
+});

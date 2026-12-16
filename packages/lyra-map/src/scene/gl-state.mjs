@@ -97,6 +97,7 @@ function rasterOperations(gl, state) {
  */
 export function createSceneGlEnvelope(gl, options) {
   if (options?.profile === 'three-model' || options?.profile === 'terrain-point') return createCompleteEnvelope(gl, options);
+  if (options?.profile === 'terrain-readback') return createReadbackEnvelope(gl, options);
   if (options?.profile !== 'point' || typeof options.isCurrent !== 'function' ||
       typeof gl?.isContextLost !== 'function' || typeof gl.bindVertexArray !== 'function' ||
       typeof gl.getQuery !== 'function') fail();
@@ -157,6 +158,35 @@ export function createSceneGlEnvelope(gl, options) {
       }
       if (failed) fail();
       return result;
+    },
+    dispose() { disposed = true; }
+  });
+}
+
+/**
+ * Restores only the pack-buffer binding. Fence polls, buffer readback and deletion of owned,
+ * unbound handles touch no other context state, so they skip the complete inventory.
+ */
+function createReadbackEnvelope(gl, options) {
+  const isCurrent = options.isCurrent;
+  if (typeof isCurrent !== 'function' || typeof gl?.isContextLost !== 'function') fail();
+  const { liveContext, invoke } = createContextGuard(gl, false);
+  let disposed = false, running = false;
+  const check = () => { if (disposed || !liveContext() || !isCurrent() || disposed || !liveContext()) fail(); };
+  return Object.freeze({
+    run(work) {
+      if (running || disposed || typeof work !== 'function') fail();
+      running = true;
+      try {
+        check();
+        const packBuffer = invoke('getParameter', gl.PIXEL_PACK_BUFFER_BINDING);
+        try {
+          const result = work();
+          rejectThenable(result); check();
+          return result;
+        } finally { if (liveContext()) invoke('bindBuffer', gl.PIXEL_PACK_BUFFER, packBuffer); }
+      } catch { return fail(); }
+      finally { running = false; }
     },
     dispose() { disposed = true; }
   });

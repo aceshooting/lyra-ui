@@ -15,7 +15,7 @@ view.queryProvider = createMockQueryProvider(catalog, { seed: 1, latencyMs: 200 
 - `mockQueryResult(catalog, name, params, { seed })` returns sample JSON for a declared query. It satisfies the query's `result` schema: string lengths, numeric ranges, integer rounding, `minItems`/`maxItems`, enums, `anyOf` and bounded maps. A query without a `result` schema takes its shape from the nodes that display it when you pass `{ view }`, otherwise it is `{}`. An undeclared name returns `undefined`.
 - `mockLiveData(view, catalog, { seed })` builds the object for `lr-gen-view.liveData` from every `liveReads` pointer of nodes without a `dataQuery`, shaped by the target property schemas, and from live `repeat` lists (items carry unique keys and every `itemReads` pointer in the template subtree).
 - `createMockQueryProvider(catalog, options)` returns a function usable as `queryProvider`. It rejects undeclared queries, honours `signal` and can simulate `latencyMs`.
-- Output depends only on the seed, the catalog and the inputs; `itemCount` (default 4) sets array sizes within their declared bounds. Mock data is for development: it respects schemas, not business meaning.
+- Output depends only on the seed, the catalog and the inputs; `itemCount` (default 4, also used for a non-finite value) sets array sizes within their declared bounds. A pointer index into an array fills earlier items with `null` and is ignored at or beyond 50, so a pointer cannot build a sparse or huge array. Mock data is for development: it respects schemas, not business meaning.
 
 ## Telemetry
 

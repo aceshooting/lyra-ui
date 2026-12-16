@@ -1,34 +1,43 @@
 // Entry of the single-script-tag build (`dist/lyra-ui.loader.js`). Bundled by
 // scripts/build.mjs; the imports below resolve against the workspace `dist` trees.
 import { installAutoloaderIntegrations } from '../../lyra-ui/dist/internal/autoloader-integrations.js';
-import { start } from '../../lyra-ui/dist/autoloader.js';
+import { discover as discoverCore, start as startCore, stop as stopCore } from '../../lyra-ui/dist/autoloader.js';
 import { tag } from '../../lyra-ui/dist/utilities/prefix.js';
 import { loadLyraLocale } from '../../lyra-ui/dist/locale-loader.js';
 import { getFlagResolverGeneration } from '../../lyra-ui/dist/components/media/flag/flag-url-resolver.js';
 
-/** Entries unique to this distribution, resolved once when an instance is discovered. */
+/** Entries unique to this distribution: the component, the optional peer it needs, and its module. */
 const INTEGRATIONS = [
-  ['gen-view', () => import('../../lyra-gen/dist/gen-view.js')],
-  ['gen-devtools', () => import('../../lyra-gen/dist/devtools.js')],
-  ['docx-editor', () => import('../../lyra-docs/dist/docx/editor.js')],
-  ['flag', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
+  ['gen-view', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/gen-view.js')],
+  ['gen-devtools', '@aceshooting/lyra-gen', () => import('../../lyra-gen/dist/devtools.js')],
+  ['docx-editor', '@aceshooting/lyra-docs', () => import('../../lyra-docs/dist/docx/editor.js')],
+  ['flag', '@aceshooting/lyra-flags', () => import('../../lyra-ui/dist/components/media/flag/flag-peer.js')],
 ];
 
 const CLOAK = 'lr-cloak';
 const DEFAULT_CLOAK_TIMEOUT_MS = 2000;
 
+const LOADER_ATTRIBUTES = [
+  'data-lyra-autoload', 'data-lyra-no-autoload', 'data-lyra-autoload-events', 'data-lyra-cloak-timeout', 'data-lyra-optional-peers',
+];
+const fileName = (url) => url.pathname.slice(url.pathname.lastIndexOf('/') + 1);
+
 /**
- * The loader's own `<script>`: the one marked `data-lyra-loader`, else the script whose `src` is
- * this module's URL. A CDN may redirect an unpinned URL to a versioned one, so the module URL then
- * differs from the tag's `src`; the only module script loaded from this module's origin is taken
- * in that case.
+ * The loader's own `<script>`: the one marked `data-lyra-loader`, else the module script whose `src`
+ * is this module's URL. A CDN may redirect an unpinned URL to a versioned one, so the module URL then
+ * differs from the tag's `src`; a single module script of this origin that names the loader file or
+ * carries a loader attribute is taken in that case. Where several tags match the URL, one that
+ * configures the loader wins over a bare one.
  */
 function ownScript() {
+  const marked = document.querySelector('script[data-lyra-loader]');
+  if (marked) return marked;
   const moduleUrl = new URL(import.meta.url);
-  const sameOrigin = [];
+  const configured = (script) => LOADER_ATTRIBUTES.some((name) => script.hasAttribute(name));
+  const exact = [];
+  const redirected = [];
   for (const script of document.scripts) {
-    if (script.hasAttribute('data-lyra-loader')) return script;
-    if (!script.src) continue;
+    if (script.type.trim().toLowerCase() !== 'module' || !script.src) continue;
     let url;
     try {
       url = new URL(script.src, document.baseURI);
@@ -36,40 +45,52 @@ function ownScript() {
       // A malformed src on an unrelated script is not ours.
       continue;
     }
-    if (url.href === moduleUrl.href) return script;
-    if (script.type === 'module' && url.origin === moduleUrl.origin) sameOrigin.push(script);
+    if (url.href === moduleUrl.href) exact.push(script);
+    else if (url.origin === moduleUrl.origin && (fileName(url) === fileName(moduleUrl) || configured(script))) redirected.push(script);
   }
-  return sameOrigin.length === 1 ? sameOrigin[0] : undefined;
+  if (exact.length > 0) return exact.find(configured) ?? exact[0];
+  return redirected.length === 1 ? redirected[0] : undefined;
 }
 
-function registerIntegrations() {
-  installAutoloaderIntegrations(document, new Map(INTEGRATIONS.map(([name, load]) => {
+const pendingIntegrations = new Map();
+
+/**
+ * Offers every companion and flag entry to the scans of this document. Each scan applies the peers it
+ * names; one that names none follows the loader tag, so a narrow scan never strips a running one.
+ */
+function registerIntegrations(script = ownScript()) {
+  const peers = optionalPeers(script);
+  installAutoloaderIntegrations(document, new Map(INTEGRATIONS.map(([name, peer, load]) => {
     const tagName = tag(name);
-    let pending;
     const discover = () => {
       if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
       // The flag entry only installs the bundled artwork resolver; a resolver the page registered
       // first is kept.
-      if (name === 'flag' && pending === undefined && getFlagResolverGeneration() > 0) return Promise.resolve();
-      pending ??= load().then(() => {}).catch((error) => {
-        pending = undefined;
-        console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
-      });
-      return pending;
+      if (name === 'flag' && !pendingIntegrations.has(name) && getFlagResolverGeneration() > 0) return Promise.resolve();
+      if (!pendingIntegrations.has(name)) {
+        pendingIntegrations.set(name, load().then(() => {}).catch((error) => {
+          pendingIntegrations.delete(name);
+          console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
+        }));
+      }
+      return pendingIntegrations.get(name);
     };
-    return [tagName, discover];
-  })));
+    return [tagName, { peer, load: discover }];
+  })), peers === 'all' ? 'all' : new Set(peers));
 }
 
 /**
  * Every optional peer is bundled, so every component is enabled by default. A page may still
- * narrow the set with `data-lyra-optional-peers="dompurify,marked"`; `none` disables them all.
+ * narrow the set with `data-lyra-optional-peers="dompurify,marked"`; `none` disables them all. The
+ * two keywords ignore case, and a value that names no peer keeps the default.
  */
 function optionalPeers(script) {
   const value = script?.dataset.lyraOptionalPeers?.trim();
-  if (!value || value === 'all') return 'all';
-  if (value === 'none') return [];
-  return value.split(',').map((peer) => peer.trim()).filter(Boolean);
+  const keyword = value?.toLowerCase();
+  if (!keyword || keyword === 'all') return 'all';
+  if (keyword === 'none') return [];
+  const peers = value.split(',').map((peer) => peer.trim()).filter(Boolean);
+  return peers.length > 0 ? peers : 'all';
 }
 
 /**
@@ -105,27 +126,43 @@ function localeCandidates(lang) {
   return [...new Set(tags)].filter((tag) => !target.script || likely(tag)?.script === target.script);
 }
 
+let localeObserver;
+let localeGeneration = 0;
+
+function stopLocale() {
+  localeGeneration++;
+  localeObserver?.disconnect();
+  localeObserver = undefined;
+}
+
 /**
  * Loads the bundled catalog for the document's `lang`, now and whenever it changes: the first
  * shipped candidate from `localeCandidates()` (`fr-FR` uses `fr`). English and unshipped languages
- * keep the built-in English strings.
+ * keep the built-in English strings. A newer language, or `stop()`, ends an older load before its
+ * next candidate.
  */
 function watchDocumentLocale() {
+  stopLocale();
   const root = document.documentElement;
   if (!root) return Promise.resolve();
   const load = async () => {
+    const generation = ++localeGeneration;
     const lang = root.lang.trim();
     if (!lang) return;
     for (const tag of localeCandidates(lang)) {
       try {
         await loadLyraLocale(tag);
         return;
-      } catch {
-        // Not shipped; try the next candidate.
+      } catch (error) {
+        // A tag no catalog ships for is refused with a RangeError before any request; anything else
+        // is a catalog that failed to load. Either way the next candidate is tried.
+        if (!(error instanceof RangeError)) console.error(`[lr-loader] Unable to load the "${tag}" catalog.`, error);
       }
+      if (generation !== localeGeneration) return;
     }
   };
-  new MutationObserver(() => void load()).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  localeObserver = new MutationObserver(() => void load());
+  localeObserver.observe(root, { attributes: true, attributeFilter: ['lang'] });
   return load();
 }
 
@@ -144,13 +181,12 @@ function uncloak() {
 
 function run() {
   const script = ownScript();
-  // The companion and flag entries apply to a manual `start()`/`discover()` too.
-  registerIntegrations();
   // Opt out with `data-lyra-autoload="false"` (or `data-lyra-no-autoload`) and drive
   // `start()`/`discover()` yourself from the module's exports.
   if (script?.dataset.lyraAutoload === 'false' || script?.hasAttribute('data-lyra-no-autoload')) return;
+  registerIntegrations(script);
   const locale = watchDocumentLocale();
-  const core = start(document, {
+  const core = startCore(document, {
     optionalPeers: optionalPeers(script),
     events: script?.hasAttribute('data-lyra-autoload-events') === true,
   }).catch((error) => {
@@ -172,5 +208,24 @@ if (typeof document !== 'undefined') {
   else run();
 }
 
-export { start, stop, discover } from '../../lyra-ui/dist/autoloader.js';
+// The companion and flag entries apply to a manual scan too, also one that runs before the document is ready.
+
+/** Scans `root` and keeps watching it, as `start` of `@aceshooting/lyra-ui/autoloader.js` does. */
+export async function start(root, options) {
+  registerIntegrations();
+  return startCore(root, options);
+}
+
+/** Scans `root` once, as `discover` of `@aceshooting/lyra-ui/autoloader.js` does. */
+export async function discover(root, options) {
+  registerIntegrations();
+  return discoverCore(root, options);
+}
+
+/** Stops watching the document, its language included, and drops pending discovery work. */
+export function stop() {
+  stopLocale();
+  stopCore();
+}
+
 export { loadLyraLocale };

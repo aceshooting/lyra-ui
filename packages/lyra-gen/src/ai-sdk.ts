@@ -78,6 +78,8 @@ export class LyraGenAiSdkBridge {
   private readonly owners = new Map<string, string>();
   /** Latest transient revision per reconciliation key; transient views never replace retained ones. */
   private readonly transientRevisions = new Map<string, number>();
+  /** Latest transient revision per surface, over every key that carried one. */
+  private readonly transientSurfaceRevisions = new Map<string, number>();
   /** Deep-frozen inputs already validated for this bridge's catalog, limits and recovery mode. */
   private readonly validatedCache = new WeakMap<object, LyraGenValidationResult>();
   private retainedBytes = 0;
@@ -92,7 +94,7 @@ export class LyraGenAiSdkBridge {
     this.limits = resolveLimits(options.limits);
   }
 
-  reset(): void { this.retained.clear(); this.owners.clear(); this.transientRevisions.clear(); this.retainedBytes = 0; }
+  reset(): void { this.retained.clear(); this.owners.clear(); this.transientRevisions.clear(); this.transientSurfaceRevisions.clear(); this.retainedBytes = 0; }
 
   /** Undefined delegates to the ordinary renderer. Returned states need host-localized labels. */
   resolve(part: MessagePart): LyraGenAiSdkPart | undefined {
@@ -108,7 +110,7 @@ export class LyraGenAiSdkBridge {
     const key = part.type === 'data' ? reconciliationKey(part.name!, part.id) : 'tool\u0000' + part.id;
     const previous = this.retained.get(key);
     if (part.state === 'interrupted') {
-      return { ...result('interrupted', [], previous?.document), resumable: part.interruption?.resumable ?? false,
+      return { ...result('interrupted', [], previous?.document, previous?.isolated), resumable: part.interruption?.resumable ?? false,
         ...(part.interruption?.reason ? { reason: part.interruption.reason } : {}) };
     }
     let input: unknown;
@@ -150,39 +152,54 @@ export class LyraGenAiSdkBridge {
 
   /**
    * Resolve a raw `onData` chunk. A persistent chunk needs an id and reconciles exactly like the
-   * matching message part. A transient chunk is validated and must advance past both the retained
-   * part and earlier transient views for its name and id (or, without an id, for the part owning
-   * its surface); it never replaces the retained part, so replayed history stays valid.
+   * matching message part. A transient chunk is validated and must advance past the retained part,
+   * earlier transient views for its name and id (or, without an id, for the part owning its surface)
+   * and every earlier transient view of the same surface; it never replaces the retained part, so
+   * replayed history stays valid. A chunk whose members cannot be read as own data properties (an
+   * accessor, a revoked proxy) is not an authorized data chunk.
    * Undefined delegates: the chunk is not an authorized data chunk.
    */
   resolveData(chunk: unknown): LyraGenAiSdkPart | undefined {
     if (chunk === null || typeof chunk !== 'object') return undefined;
-    const own = (name: string): unknown => { const descriptor = Object.getOwnPropertyDescriptor(chunk, name); return descriptor && 'value' in descriptor ? descriptor.value : undefined; };
-    const type = own('type');
-    if (typeof type !== 'string' || !type.startsWith('data-') || !this.dataNames.has(type.slice(5)) || !Object.hasOwn(chunk, 'data')) return undefined;
+    // Every member is read once, as an own data property; a revoked or throwing proxy is not a data chunk.
+    let type: unknown, id: unknown, transient: boolean, data: unknown;
+    try {
+      const own = (name: string): { readonly value: unknown } | undefined => { const descriptor = Object.getOwnPropertyDescriptor(chunk, name); return descriptor && 'value' in descriptor ? { value: descriptor.value } : undefined; };
+      type = own('type')?.value;
+      if (typeof type !== 'string' || !type.startsWith('data-') || !this.dataNames.has(type.slice(5))) return undefined;
+      const payload = own('data');
+      if (!payload) return undefined;
+      data = payload.value;
+      id = own('id')?.value;
+      transient = own('transient')?.value === true;
+    } catch { return undefined; }
     const name = type.slice(5);
-    const id = own('id');
-    const transient = own('transient') === true;
     const failure = (partId: string, code: string, message: string): LyraGenAiSdkPart => ({ messageId: this.options.messageId, partId, status: 'error', diagnostics: [{ code, message, path: '', severity: 'error' }] });
     if (id !== undefined && (typeof id !== 'string' || !id || id.length > 1024)) return failure('', 'identity.invalid', 'A generated part needs a bounded explicit identity.');
     if (!transient) {
       if (id === undefined) return failure('', 'identity.invalid', 'A persistent generated data chunk needs an explicit identity.');
-      return this.resolve({ id, type: 'data', name, data: own('data'), state: 'complete' });
+      return this.resolve({ id, type: 'data', name, data, state: 'complete' });
     }
-    const checked = validateView(own('data'), this.options.catalog, { limits: this.limits, recovery: this.options.recovery });
+    const checked = validateView(data, this.options.catalog, { limits: this.limits, recovery: this.options.recovery });
     if (!checked.ok) return { messageId: this.options.messageId, partId: id ?? '', status: 'error', diagnostics: checked.diagnostics };
     const owner = this.owners.get(checked.value.surfaceId);
-    const key = id !== undefined ? reconciliationKey(name, id) : owner ?? reconciliationKey(name, '\u0000' + checked.value.surfaceId);
+    const key = id !== undefined ? reconciliationKey(name, id) : owner ?? anonymousTransientKey(name, checked.value.surfaceId);
     const partId = id ?? (owner !== undefined ? this.retained.get(owner)?.partId : undefined) ?? checked.value.surfaceId;
     if (owner !== undefined && owner !== key) return failure(partId, 'identity.conflict', 'A generated surface must belong to exactly one message part.');
     const retained = this.retained.get(key)?.document;
     if (retained && retained.surfaceId !== checked.value.surfaceId) return failure(partId, 'revision.conflict', 'A changed part must retain its surface identity and advance its revision.');
-    const baseline = Math.max(retained?.revision ?? -1, this.transientRevisions.get(key) ?? -1);
+    // Earlier transient views of the same surface count too, whichever key carried them, so a part
+    // that registers later as the surface owner cannot reopen revisions an id-less chunk already passed.
+    const surfaceId = checked.value.surfaceId;
+    const baseline = Math.max(retained?.revision ?? -1, this.transientRevisions.get(key) ?? -1, this.transientSurfaceRevisions.get(surfaceId) ?? -1);
     if (checked.value.revision <= baseline) return failure(partId, 'revision.conflict', 'A transient view must advance its revision.');
-    if (!this.transientRevisions.has(key) && this.transientRevisions.size >= this.limits.maxNodes) return failure(partId, 'limit.bytes', 'Generated SDK parts exceed the retained-content limit.');
+    if ((!this.transientRevisions.has(key) && this.transientRevisions.size >= this.limits.maxNodes) || (!this.transientSurfaceRevisions.has(surfaceId) && this.transientSurfaceRevisions.size >= this.limits.maxNodes)) return failure(partId, 'limit.bytes', 'Generated SDK parts exceed the retained-content limit.');
     this.transientRevisions.set(key, checked.value.revision);
+    this.transientSurfaceRevisions.set(surfaceId, checked.value.revision);
     return { messageId: this.options.messageId, partId, status: 'ready', diagnostics: [], document: checked.value, ...(checked.isolated ? { isolated: checked.isolated } : {}), transient: true };
   }
 }
 
 const reconciliationKey = (name: string, id: string): string => 'data-' + name + '\u0000' + id;
+/** Id-less transient chunks live in their own namespace, so no explicit id can collide with one. */
+const anonymousTransientKey = (name: string, surfaceId: string): string => 'transient-' + name + '\u0000' + surfaceId;

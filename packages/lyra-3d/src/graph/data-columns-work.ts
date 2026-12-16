@@ -1,3 +1,4 @@
+import { checkedTypedArrayLength } from '../core/typed-arrays.js';
 import { LYRA_3D_WORLD_LIMIT } from '../core/orbit.js';
 import { validateGraphLayoutInputProgress } from './layout-admission.js';
 import type { GraphLayoutInput, GraphLayoutOptions } from './types.js';
@@ -28,13 +29,6 @@ interface BorrowedColumn { readonly name: ColumnName; readonly kind: ColumnKind;
 interface CapturedColumns { readonly nodeCount: number; readonly columns: BorrowedColumn[]; options?: GraphLayoutOptions }
 type OwnedColumns = { -readonly [Key in keyof GraphDataColumns]: GraphDataColumns[Key] };
 
-const typedPrototype = Object.getPrototypeOf(Uint32Array.prototype) as object;
-const lengthGetter = Object.getOwnPropertyDescriptor(typedPrototype, 'length')!.get!;
-const bufferGetter = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer')!.get!;
-const tagGetter = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)!.get!;
-const bufferLengthGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const resizableGetter = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
-const typedValues = Uint32Array.prototype.values;
 const optionNames: readonly (keyof GraphLayoutOptions)[] = [
   'seed', 'charge', 'linkStrength', 'linkDistance', 'centerStrength', 'theta', 'softening',
   'damping', 'maxSpeed', 'maxSteps', 'cooling', 'minAlpha', 'tolerance', 'stableSteps',
@@ -56,15 +50,9 @@ function field(value: object, name: string): unknown {
   } catch { return invalidType(); }
 }
 function columnLength(value: unknown, kind: ColumnKind): number {
-  try {
-    if (tagGetter.call(value) !== kind) return invalidType();
-    const buffer: unknown = bufferGetter.call(value);
-    bufferLengthGetter.call(buffer);
-    if (resizableGetter?.call(buffer)) return invalidType();
-    // Native iterator creation rejects even an empty detached view without reading user methods.
-    typedValues.call(value as Uint32Array);
-    return lengthGetter.call(value) as number;
-  } catch { return invalidType(); }
+  // Intrinsic getters only: a detached, resizable, shared or proxied view is refused without allocation.
+  const length = checkedTypedArrayLength(value, kind);
+  return length === undefined ? invalidType() : length;
 }
 
 function capture(input: GraphDataColumnInput): CapturedColumns {

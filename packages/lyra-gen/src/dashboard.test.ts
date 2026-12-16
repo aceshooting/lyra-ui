@@ -145,3 +145,36 @@ test('panel add and remove edits keep every other panel in place and respect pin
   assert.throws(() => editDashboardLayout(added, { type: 'remove', id: 'kpi' }, constraints), /Pinned/u);
   assert.throws(() => editDashboardLayout(added, { type: 'remove', id: 'missing' }, constraints), /Unknown/u);
 });
+
+test('a listener unsubscribed by an earlier listener during dispatch is not notified', () => {
+  const state = new SharedDashboardState(() => true);
+  const calls: string[] = [];
+  let offSecond = (): void => undefined;
+  state.subscribe('sales', 'first', () => { calls.push('first'); offSecond(); });
+  offSecond = state.subscribe('sales', 'second', () => { calls.push('second'); });
+  state.update('sales', 'host', { selection: ['a'] });
+  assert.deepEqual(calls, ['first']);
+});
+
+test('clearing dangling selection with nothing dangling neither validates nor spends a scope', () => {
+  let validations = 0;
+  const state = new SharedDashboardState(() => { validations++; return true; }, 1);
+  state.update('used', 'host', { selection: [] });
+  validations = 0;
+  assert.equal(state.clearDangling('other', new Set(['a'])), false);
+  assert.equal(validations, 0);
+});
+
+test('the panel count is read from the admitted copy, never from the caller array', () => {
+  const panels = [{ id: 'a', column: 0, row: 0, width: 1, height: 1 }];
+  let lengthReads = 0;
+  const proxied = new Proxy(panels, { get(target, key, receiver) { if (key === 'length') lengthReads++; return Reflect.get(target, key, receiver); } });
+  assert.equal(constrainDashboardLayout(proxied, constraints).length, 1);
+  assert.equal(lengthReads, 0);
+});
+
+test('grid cells carry the constraint minimum sizes', () => {
+  const layout = toLyraDashboardLayout([{ id: 'panel', column: 0, row: 0, width: 2, height: 2 }], { ...constraints, minWidth: 2, minHeight: 2 });
+  assert.equal(layout[0]?.minW, 2);
+  assert.equal(layout[0]?.minH, 2);
+});

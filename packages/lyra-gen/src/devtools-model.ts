@@ -1,11 +1,11 @@
 import { pointerSegment } from './json-admission.js';
-import { findViewNode } from './json-bytes.js';
+import { snapshotJson } from './schema.js';
 import { parsePointer, readPointer } from './references.js';
 import { hasFieldBindings } from './binding-kinds.js';
 import { isSensitiveNode } from './field-hints.js';
 
 export { isSensitiveNode };
-import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenNode } from './types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenFieldPurpose, LyraGenLimits, LyraGenNode } from './types.js';
 
 /** One visible row of the inspector's view tree. */
 export interface DevtoolsTreeRow {
@@ -24,34 +24,79 @@ export interface DevtoolsTreeRow {
 
 /** Default cap on rendered tree rows, so a pathological view cannot freeze the inspector. */
 const DEVTOOLS_MAX_ROWS = 2000;
+/** Most nodes any inspector walk visits, so a rejected or hostile document cannot stall it. */
+const DEVTOOLS_MAX_NODES = 10_000;
+/** Deepest nesting any inspector walk descends. */
+const DEVTOOLS_MAX_DEPTH = 64;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A node-shaped object: the inspector shows rejected documents too, so nothing about them is assumed. */
+const isNodeLike = (value: unknown): value is LyraGenNode => isRecord(value) && typeof value['id'] === 'string' && typeof value['type'] === 'string';
+/** The node-shaped children of a node; a non-array `children` member has none. */
+function childrenOf(node: LyraGenNode): readonly LyraGenNode[] {
+  const children: unknown = node.children;
+  return Array.isArray(children) ? children.filter(isNodeLike) : [];
+}
+
+/**
+ * The inspectable copy of a target's `document`: a bounded JSON snapshot (no accessors, cycles or
+ * unbounded nesting), or `undefined` when there is none or it cannot be read as JSON. Its `root`
+ * is absent unless it is node-shaped. Rejected documents are inspected too, so every member is optional.
+ */
+export function inspectableDocument(document: unknown): { readonly surfaceId?: string; readonly revision?: number; readonly root?: LyraGenNode } | undefined {
+  if (document === undefined || document === null) return undefined;
+  const admitted = snapshotJson(document);
+  if (!admitted.ok || !isRecord(admitted.value)) return undefined;
+  const value = admitted.value;
+  return {
+    ...(typeof value['surfaceId'] === 'string' ? { surfaceId: value['surfaceId'] } : {}),
+    ...(typeof value['revision'] === 'number' ? { revision: value['revision'] } : {}),
+    ...(isNodeLike(value['root']) ? { root: value['root'] } : {}),
+  };
+}
 
 /** Depth-first rows for the expanded part of a view tree, bounded to `maxRows`. */
 export function flattenTree(root: LyraGenNode, expanded: ReadonlySet<string>, maxRows = DEVTOOLS_MAX_ROWS): readonly DevtoolsTreeRow[] {
   const rows: DevtoolsTreeRow[] = [];
+  const visited = new WeakSet<object>();
   const visit = (node: LyraGenNode, level: number, position: number, setSize: number, parentId: string | undefined): void => {
-    if (rows.length >= maxRows) return;
-    const children = node.children ?? [];
+    if (rows.length >= maxRows || level > DEVTOOLS_MAX_DEPTH || visited.has(node)) return;
+    visited.add(node);
+    const children = childrenOf(node);
     const open = children.length > 0 && expanded.has(node.id);
     rows.push({ id: node.id, type: node.type, node, level, position, setSize, hasChildren: children.length > 0, expanded: open, parentId });
     if (open) children.forEach((child, index) => visit(child, level + 1, index + 1, children.length, node.id));
   };
-  visit(root, 1, 1, 1, undefined);
+  if (isNodeLike(root)) visit(root, 1, 1, 1, undefined);
   return rows;
+}
+
+/** Visit node-shaped descendants once each, depth- and count-bounded. */
+function walkNodes(root: LyraGenNode, visit: (node: LyraGenNode) => boolean | void): void {
+  if (!isNodeLike(root)) return;
+  const visited = new WeakSet<object>();
+  const stack: [LyraGenNode, number][] = [[root, 1]];
+  let budget = DEVTOOLS_MAX_NODES;
+  while (stack.length && budget-- > 0) {
+    const [node, depth] = stack.pop()!;
+    if (visited.has(node)) continue;
+    visited.add(node);
+    if (visit(node) === true) return;
+    if (depth < DEVTOOLS_MAX_DEPTH) for (const child of childrenOf(node)) stack.push([child, depth + 1]);
+  }
 }
 
 /** Ids of every node that has children, for an "expand all" initial state. */
 export function branchIds(root: LyraGenNode): readonly string[] {
   const ids: string[] = [];
-  const stack = [root];
-  while (stack.length) {
-    const node = stack.pop()!;
-    if (node.children?.length) { ids.push(node.id); stack.push(...node.children); }
-  }
+  walkNodes(root, node => { if (childrenOf(node).length) ids.push(node.id); });
   return ids;
 }
 
 export function nodeById(root: LyraGenNode, id: string): LyraGenNode | undefined {
-  return findViewNode(root, id);
+  let found: LyraGenNode | undefined;
+  walkNodes(root, node => { if (node.id === id) { found = node; return true; } return false; });
+  return found;
 }
 
 /** Event types the inspector records. */
@@ -115,13 +160,14 @@ export class DevtoolsEventLog {
 export function sensitivePointers(root: LyraGenNode | undefined, catalog: LyraGenCatalog): ReadonlySet<string> {
   const pointers = new Set<string>();
   if (!root) return pointers;
-  const stack = [root];
-  while (stack.length) {
-    const node = stack.pop()!;
-    if (isSensitiveNode(node, Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined))
-      for (const pointer of Object.values(node.bindings ?? {})) pointers.add(pointer);
-    if (node.children) stack.push(...node.children);
-  }
+  walkNodes(root, node => {
+    const props: unknown = node.props;
+    const bindings: unknown = node.bindings;
+    if (!isRecord(bindings)) return;
+    const safe = isRecord(props) ? node : { ...node, props: {} };
+    if (isSensitiveNode(safe, Object.hasOwn(catalog.components, node.type) ? catalog.components[node.type] : undefined))
+      for (const pointer of Object.values(bindings)) if (typeof pointer === 'string') pointers.add(pointer);
+  });
   return pointers;
 }
 
@@ -144,9 +190,11 @@ export function redactJson(value: JsonValue, pointers: ReadonlySet<string>, mask
   return walk(value, '');
 }
 
-/** Replace any string leaf equal to one of `secrets`; catches values copied into payloads. */
+/** Replace any string or number leaf equal to one of `secrets`; catches values copied into payloads. */
 function maskCopies(value: unknown, secrets: ReadonlySet<string>, mask: string): unknown {
   if (typeof value === 'string') return secrets.has(value) ? mask : value;
+  // A numeric secret (a PIN or card number held as a number) is masked wherever it is copied.
+  if (typeof value === 'number') return secrets.has(String(value)) ? mask : value;
   if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map(item => maskCopies(item, secrets, mask));
   const result: Record<string, unknown> = {};
@@ -168,24 +216,35 @@ function sensitiveStrings(state: JsonValue, pointers: ReadonlySet<string>): Read
   return secrets;
 }
 
-/** Display-ready JSON with a known size ceiling. */
-export function formatJson(value: unknown, maxLength = 20000): string {
+/**
+ * Display-ready JSON with a known size ceiling. A value that cannot be serialized (a cycle, a
+ * throwing accessor or a revoked proxy) shows `fallback` instead of throwing.
+ */
+export function formatJson(value: unknown, maxLength = 20000, fallback = ''): string {
   let text: string;
-  try { text = JSON.stringify(value, null, 2) ?? String(value); } catch { text = String(value); }
+  try { text = JSON.stringify(value, null, 2) ?? String(value); } catch { text = fallback; }
   return text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
 }
 
 /**
  * An event detail rendered for the log: sensitive state paths are masked wherever the detail
- * carries a `values` object, and copies of sensitive values anywhere else are masked too.
+ * carries a `values` or `payload` object, and copies of sensitive string or number values anywhere
+ * else are masked too.
  */
-export function summarizeDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, mask: string): string {
-  if (pointers.size === 0) return formatJson(detail, 4000);
-  let current: unknown = detail;
-  if (current !== null && typeof current === 'object' && !Array.isArray(current) && 'values' in current)
-    current = { ...current, values: redactJson((current as { values: JsonValue }).values, pointers, mask) };
+export function summarizeDetail(detail: unknown, state: JsonValue, pointers: ReadonlySet<string>, mask: string, fallback = '', limits?: Partial<LyraGenLimits>): string {
+  // Masking walks the detail, so it is read once as bounded JSON; an unreadable detail shows `fallback`.
+  const admitted = snapshotJson(detail, limits);
+  if (!admitted.ok) return fallback;
+  if (pointers.size === 0) return formatJson(admitted.value, 4000, fallback);
+  let current: JsonValue = admitted.value;
+  // State-shaped members (a state change's `values`, a submit action's `payload`) are masked by path.
+  if (isRecord(current)) {
+    const record: Record<string, JsonValue> = { ...current };
+    for (const key of ['values', 'payload']) if (Object.hasOwn(record, key)) record[key] = redactJson(record[key]!, pointers, mask);
+    current = record;
+  }
   const secrets = sensitiveStrings(state, pointers);
-  return formatJson(secrets.size ? maskCopies(current, secrets, mask) : current, 4000);
+  return formatJson(secrets.size ? maskCopies(current, secrets, mask) : current, 4000, fallback);
 }
 
 interface DevtoolsRole {

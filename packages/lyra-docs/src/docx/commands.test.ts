@@ -223,3 +223,8 @@ test('formatting toggles and paragraph edits normalize to frozen copies with exa
     assert.deepEqual(normalizeDocxAction(action), invalid, JSON.stringify(action));
   }
 });
+
+test('image descriptions store line feeds for carriage returns, which image insertion could not accept', () => {
+  assert.deepEqual(normalizeDocxAction({ type: 'image-description', title: 'a\rb\r\nc', description: '\r\r\nnext\n' }),
+    { ok: true, value: { type: 'image-description', title: 'a\nb\nc', description: '\n\nnext\n' } });
+});

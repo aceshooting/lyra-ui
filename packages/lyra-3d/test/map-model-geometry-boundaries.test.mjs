@@ -23,7 +23,8 @@ test('channel work requires a disposable Object3D instance', async () => {
 test('a storage lease without a usable key or release refuses the work and releases what it can', async () => {
   const api = await channelApi(), source = await prepare(), reserve = source.budget.reserve;
   try {
-    for (const broken of [lease => ({ ...lease, key: '' }), lease => ({ key: lease.key, release: 'release' })]) {
+    for (const broken of [lease => ({ ...lease, key: '' }), lease => ({ key: lease.key, release: 'release' }), () => null, () => 'lease',
+      lease => { let reads = 0; return { get key() { return reads++ ? lease.key : ''; }, release: lease.release }; }]) {
       const leases = [];
       source.budget.reserve = request => { const lease = reserve(request); leases.push(lease); return broken(lease); };
       const instance = { object: source.instance.object, dispose() {} };

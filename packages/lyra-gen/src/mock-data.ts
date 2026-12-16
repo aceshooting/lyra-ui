@@ -81,7 +81,7 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
     case 'array': {
       const min = Math.max(0, Math.trunc(finite(shape['minItems'], 0)));
       const max = Math.min(MAX_ITEMS, Math.max(min, Math.trunc(finite(shape['maxItems'], MAX_ITEMS))));
-      const count = Math.min(max, Math.max(min, Math.trunc(options.itemCount)));
+      const count = Math.min(max, Math.max(min, Math.trunc(finite(options.itemCount, 4))));
       return Array.from({ length: count }, () => sample(shape['items'] as LyraGenSchema, random, options, depth + 1));
     }
     case 'object': {
@@ -118,6 +118,19 @@ function writeAt(root: JsonValue | undefined, pointer: string, value: JsonValue)
     if (!safeKey(part)) return root;
     const last = index === parts.length - 1;
     const bag = container as Record<string, JsonValue>;
+    if (Array.isArray(container)) {
+      // Arrays take `-` (append) or an index below the item ceiling; earlier missing items are filled
+      // with null, so a pointer can neither leave holes nor force a huge sparse array.
+      const position = part === '-' ? container.length : /^(?:0|[1-9]\d*)$/u.test(part) ? Number(part) : -1;
+      if (position < 0 || position >= MAX_ITEMS) return root;
+      while (container.length < position) container.push(null);
+      if (last) { container[position] = value; break; }
+      const existing = position < container.length ? container[position] : undefined;
+      const child = existing !== null && typeof existing === 'object' ? existing : fresh(parts[index + 1]!);
+      container[position] = child;
+      container = child as Record<string, JsonValue> | JsonValue[];
+      continue;
+    }
     if (last) { bag[part] = value; break; }
     const existing = Object.hasOwn(bag, part) ? bag[part] : undefined;
     const child = existing !== null && typeof existing === 'object' ? existing : fresh(parts[index + 1]!);
@@ -152,7 +165,7 @@ function buildReads(nodes: readonly LyraGenNode[], catalog: LyraGenCatalog, rand
     const template = node.children?.[0];
     if (repeat && repeat.from !== 'state' && template) {
       const max = Math.min(MAX_ITEMS, Math.max(1, Math.trunc(finite(repeat.max, MAX_ITEMS))));
-      const count = Math.min(max, Math.max(1, Math.trunc(options.itemCount)));
+      const count = Math.min(max, Math.max(1, Math.trunc(finite(options.itemCount, 4))));
       const items: JsonValue[] = [];
       for (let index = 0; index < count; index++) {
         let item: JsonValue | undefined;

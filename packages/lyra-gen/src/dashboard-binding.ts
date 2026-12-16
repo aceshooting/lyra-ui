@@ -1,9 +1,9 @@
-import { LyraDashboardGrid, type LyraDashboardCell, type LyraDashboardLayoutChangeDetail } from '@aceshooting/lyra-ui/components/lr-dashboard-grid.js';
-import type { LyraTable } from '@aceshooting/lyra-ui/components/lr-table.js';
-import type { LyraLiteChart } from '@aceshooting/lyra-ui/components/lr-lite-chart.js';
+// Registers the grid this binding drives; the grid class itself is only a type here.
+import '@aceshooting/lyra-ui/components/lr-dashboard-grid.js';
+import type { LyraDashboardGrid, LyraDashboardCell, LyraDashboardLayoutChangeDetail } from '@aceshooting/lyra-ui/components/lr-dashboard-grid.js';
 import { LyraGenViewElement } from './gen-view.js';
-import { constrainDashboardLayout, editDashboardLayout, SharedDashboardState, toLyraDashboardLayout } from './dashboard.js';
-import type { DashboardLayoutConstraints, DashboardPanel, DashboardSharedSnapshot } from './dashboard.js';
+import { constrainDashboardLayout, editDashboardLayout, toLyraDashboardLayout } from './dashboard.js';
+import type { DashboardLayoutConstraints, DashboardPanel } from './dashboard.js';
 import { snapshotJson } from './schema.js';
 import { validateView } from './runtime.js';
 import type { LyraGenCatalog, LyraGenView } from './types.js';
@@ -27,6 +27,14 @@ function layoutState(input: DashboardLayoutState, constraints: DashboardLayoutCo
   const value = admitted.value as unknown as DashboardLayoutState;
   if (!value || value.version !== 1 || !Number.isSafeInteger(value.revision) || value.revision < 0 || !Array.isArray(value.panels) || Object.keys(value).some(key => !['version', 'revision', 'panels'].includes(key))) throw new Error('Invalid dashboard layout state');
   return Object.freeze({ version: 1, revision: value.revision, panels: Object.freeze(constrainDashboardLayout(value.panels, constraints).map(panel => Object.freeze(panel))) });
+}
+
+function samePanels(left: readonly DashboardPanel[], right: readonly DashboardPanel[]): boolean {
+  return left.length === right.length && left.every((panel, index) => {
+    const other = right[index]!;
+    return panel.id === other.id && panel.column === other.column && panel.row === other.row && panel.width === other.width
+      && panel.height === other.height && Boolean(panel.pinned) === Boolean(other.pinned);
+  });
 }
 
 /** Binds the existing controlled grid to keyed generated-view children and a serializable layout. */
@@ -114,6 +122,8 @@ export class DashboardGridBinding {
     if (this.disposed || this.options.readonly || this.pending) return false;
     const previous = this.current;
     const next = layoutState({ version: 1, revision: previous.revision + 1, panels }, this.options.constraints);
+    // A proposal that constrains back to the current geometry is no change: no revision, no save.
+    if (samePanels(next.panels, previous.panels)) { this.display(); return true; }
     const signal = new AbortController();
     this.pending = signal;
     this.display();
@@ -142,39 +152,6 @@ export class DashboardGridBinding {
   }
 }
 
-export interface DashboardSelectionBindingOptions<T> {
-  readonly table: LyraTable<T, string>;
-  readonly chart: LyraLiteChart;
-  readonly shared: SharedDashboardState;
-  readonly scope: string;
-  readonly rowId: (row: T) => string;
-  /** Chart category index to stable record id; update after host pagination/filter changes.
-   * setKeys preserves off-page selection unless a complete availableIds set is supplied. */
-  readonly keys: readonly string[];
-  readonly onSelection?: (snapshot: DashboardSharedSnapshot) => void;
-}
-/** Uses the canonical chart event once; programmatic selection writes do not republish events. */
-export function bindDashboardSelection<T>(options: DashboardSelectionBindingOptions<T>): { readonly setKeys: (keys: readonly string[], availableIds?: ReadonlySet<string>) => void; readonly dispose: () => void } {
-  let keys = [...options.keys];
-  options.table.rowKey = options.rowId;
-  options.table.selectionMode = 'single';
-  const apply = (snapshot: DashboardSharedSnapshot) => { options.table.selectedRowKeys = new Set(snapshot.selection); options.onSelection?.(snapshot); };
-  // Only the bound table's and chart's own events select; a nested component's bubbling events do not.
-  const table = (event: Event) => {
-    if (event.target !== options.table) return;
-    const selected = (event as CustomEvent<{ readonly selectedRowKeys: ReadonlySet<string> }>).detail.selectedRowKeys;
-    options.shared.update(options.scope, 'table', { selection: [...selected] });
-    options.onSelection?.(options.shared.snapshot(options.scope));
-  };
-  const chart = (event: Event) => {
-    if (event.target !== options.chart) return;
-    const index = (event as CustomEvent<{ readonly index: number }>).detail.index;
-    const id = Number.isSafeInteger(index) ? keys[index] : undefined;
-    if (id !== undefined) options.shared.update(options.scope, 'chart', { selection: [id] });
-  };
-  const off = options.shared.subscribe(options.scope, 'table', event => apply(event.snapshot));
-  options.table.addEventListener('lr-selection-change', table);
-  options.chart.addEventListener('lr-datum-activate', chart);
-  apply(options.shared.snapshot(options.scope));
-  return { setKeys(next, availableIds) { keys = [...next]; if (availableIds) options.shared.clearDangling(options.scope, availableIds); }, dispose() { off(); options.table.removeEventListener('lr-selection-change', table); options.chart.removeEventListener('lr-datum-activate', chart); } };
-}
+// Kept on this entry for existing imports; `dashboard-selection.js` loads it without registering elements.
+export { bindDashboardSelection } from './dashboard-selection.js';
+export type { DashboardSelectionBindingOptions } from './dashboard-selection.js';

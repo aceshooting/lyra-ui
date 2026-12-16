@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { DOCX_BATCH_LIMITS, DOCX_FRAGMENT_LIMITS, normalizeDocxBatch, normalizeFragmentRequest } from './document-operations.js';
 
 const revision = { documentId: 'doc', value: 3 };
@@ -83,4 +84,15 @@ test('a structural move is copied and accepts one exact revision-scoped step', (
   assert.deepEqual(normalizeDocxBatch([{ edit, target: 'paragraph' }], options), { ok: false, code: 'invalid-option', step: 0 });
   assert.deepEqual(normalizeDocxBatch([{ edit: 'bold' }, { edit }], options), { ok: false, code: 'unsupported', step: 1 });
   assert.deepEqual(normalizeDocxBatch([{ edit }, { edit }], options), { ok: false, code: 'unsupported', step: 0 });
+});
+
+test('a batch from another realm is accepted while array subclasses stay refused', () => {
+  const foreign = runInNewContext('[{ edit: "bold" }]') as unknown[];
+  assert.equal(Object.getPrototypeOf(foreign) === Array.prototype, false);
+  const result = normalizeDocxBatch(foreign, { expectedRevision: runInNewContext('({ documentId: "doc", value: 3 })') });
+  assert(result.ok, JSON.stringify(result));
+  assert.deepEqual(result.value.steps, [{ edit: 'bold' }]);
+  class Steps extends Array {}
+  const subclass = Steps.from([{ edit: 'bold' }]);
+  assert.deepEqual(normalizeDocxBatch(subclass, { expectedRevision: revision }), { ok: false, code: 'invalid-option', step: null });
 });

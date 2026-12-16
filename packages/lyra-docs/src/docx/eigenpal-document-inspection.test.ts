@@ -201,3 +201,10 @@ test('attribute values count against the text budget like text does', () => {
   assert.deepEqual(beyond.outline(), { ok: false, code: 'resource-limit' });
   assert.deepEqual(beyond.inspectDocument(), { ok: false, code: 'resource-limit' });
 });
+
+test('the first heading may start at any level; only later jumps are reported', () => {
+  const steady = fixture([paragraph('Section', 2), paragraph('Sub', 3)]).helper.inspectDocument(); assert(steady.ok);
+  assert.deepEqual(steady.value.diagnostics.filter(item => item.rule === 'heading-level-skipped'), []);
+  const skipped = fixture([paragraph('Section', 2), paragraph('Deep', 4)]).helper.inspectDocument(); assert(skipped.ok);
+  assert.deepEqual(skipped.value.diagnostics.filter(item => item.rule === 'heading-level-skipped').map(item => item.data), [{ previousLevel: 2, level: 4 }]);
+});

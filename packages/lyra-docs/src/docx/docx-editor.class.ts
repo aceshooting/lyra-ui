@@ -1,15 +1,15 @@
 import { nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
-import { resolveLyraScopedString } from '@aceshooting/lyra-ui/localization.js';
 import { tag } from '@aceshooting/lyra-ui/utilities/prefix.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { formatNumber } from '@aceshooting/lyra-ui/utilities/format.js';
 import { nextId } from '@aceshooting/lyra-ui/utilities/a11y.js';
 import { createDocxSession } from './create-session.js';
-import { loadDocumentControls, replacementSearchIndex } from './editor-controls.js';
+import { isSubmitKey, loadDocumentControls, replacementSearchIndex } from './editor-controls.js';
 import { internalDocxCharts, internalDocxParagraphIndexes, internalDocxSelectedImageElement, refreshInternalDocxTableLabels, setInternalDocxZoom } from './session.js';
 import type { DocxChartPlacement } from './eigenpal-charts.js';
 import type { DocxChartModel } from './chart-model.js';
@@ -27,8 +27,9 @@ import { captureImageInsertionIntent, imageInsertionDefaults, imageInsertionDraf
 import { AvailabilityMemo } from './availability-memo.js';
 import { returnFocusAfterHide, trackDeferredFocusReturn } from './deferred-focus-return.js';
 import { inspectDocxImageForInsertion } from './image-bytes.js';
-import { fetchDocxBytes } from './remote-source.js';
-import { isArrayBuffer, isUint8Array } from './realm-brands.js';
+import { fetchDocxBytesIn, type DocxDocumentLocation } from './remote-source.js';
+import { isAbortSignal, isArrayBuffer, isUint8Array } from './realm-brands.js';
+import { ownDataRecord } from './own-data-record.js';
 import type {
   DocxAction, DocxCommand, DocxEdit, DocxRefusalCode, DocxResult, DocxRevision, DocxSaveReceipt, DocxSerializationOptions,
   DocxSelectionLease, DocxSession, DocxSnapshot, DocxSource, DocxSearchResults, DocxTableAction,
@@ -220,8 +221,16 @@ const errorMessages: Partial<Record<DocxRefusalCode, string>> = {
   'invalid-document': 'docxEditorErrorInvalid', 'invalid-mount': 'docxEditorErrorMount',
   'engine-unavailable': 'docxEditorErrorEngine', destroyed: 'docxEditorDisconnected',
 };
-/** Inner control events stay inside the editor, which documents only its own events. */
-const innerEvents = ['lr-input', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+/**
+ * Inner control events stay inside the editor, which documents only its own events: every composed
+ * `lr-*` event the editor's own controls (buttons, fields, pickers, panels, tooltips, the command
+ * palette, chart painters and icons) can raise. Events from consumer-slotted icons pass through.
+ */
+const innerEvents = ['lr-input', 'lr-input-settled', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide',
+  'lr-after-hide', 'lr-activate', 'lr-select', 'lr-filter', 'lr-create', 'lr-clear', 'lr-invalid', 'lr-checkbox-toggle-request',
+  'lr-option-change', 'lr-options-request', 'lr-options-error', 'lr-source-error', 'lr-retry-request', 'lr-query-change',
+  'lr-close', 'lr-close-request', 'lr-error', 'lr-load', 'lr-zoom', 'lr-category-activate', 'lr-datum-activate', 'lr-point-activate',
+  'lr-legend-visibility-change', 'lr-legend-visibility-change-request', 'lr-source-category-select', 'lr-source-point-select'];
 const stopEvent = (event: Event) => event.stopPropagation();
 const chartDatasets = new WeakMap<DocxChartModel, readonly object[]>();
 function datasets(model: DocxChartModel): readonly object[] {
@@ -488,12 +497,8 @@ const refused = <T>(code: DocxRefusalCode): DocxResult<T> => ({ ok: false, code 
 export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   static override styles = [LyraElement.styles, styles];
 
-  /** Lyra's own resolution (overrides, registered locales), then the editor's English defaults. */
-  protected override localize(key: string, fallback?: string, values?: Record<string, string | number>): string {
-    const message = super.localize(key, fallback, values);
-    return message === key && Object.hasOwn(DOCX_EDITOR_STRINGS, key)
-      ? resolveLyraScopedString(this, key, DOCX_EDITOR_STRINGS, DOCX_EDITOR_STRINGS, undefined, values) : message;
-  }
+  /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
+  protected static readonly defaultStrings = DOCX_EDITOR_STRINGS;
 
   /** Applied when the next document is opened. The session fixes this value at creation. */
   @property({ type: Boolean, attribute: 'read-only', reflect: true }) readOnly = false;
@@ -627,6 +632,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   @state() private imagePreview: (ImageFrame & { widthPoints: number; heightPoints: number }) | null = null;
   private imageDrag: ImageDrag | null = null;
   private imageFrameRequest = 0;
+  /** The session that last requested the chart painter, so a frame never requests it twice. */
+  private chartControlSession: DocxSession | null = null;
   private imageFrameObserver: ResizeObserver | null = null;
   private observedImage: HTMLElement | null = null;
   @state() private chartLayer: ChartLayer | null = null;
@@ -651,7 +658,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       this.hint = hint;
       this.append(mount, hint);
     }
-    for (const type of innerEvents) this.renderRoot.addEventListener(type, stopEvent);
+    for (const type of innerEvents) this.renderRoot.addEventListener(type, this.stopInnerEvent);
     this.mount.addEventListener('pointerdown', this.onDocumentPress, true);
     this.addEventListener('keydown', this.onHostKeyDown, { capture: true });
     this.addEventListener('scroll', this.scheduleImageFrame, { capture: true, passive: true });
@@ -659,7 +666,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   override disconnectedCallback(): void {
     this.supersedeSource();
-    for (const type of innerEvents) this.renderRoot.removeEventListener(type, stopEvent);
+    for (const type of innerEvents) this.renderRoot.removeEventListener(type, this.stopInnerEvent);
     this.stopImageFieldScroll?.();
     this.stopImageFieldScroll = undefined;
     for (const cancel of [...this.activeFocusReturns]) cancel();
@@ -701,6 +708,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    // Open palette rows follow a new catalog in this same update rather than a second one.
+    if (this.commandsOpen && (changed.has('strings') || changed.has('locale'))) this.refreshCommands();
     // Reflow can synchronously publish a selection snapshot. Render it in this update.
     this.applyZoom();
   }
@@ -725,10 +734,6 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.commandsOpen && (changed.has('strings') || changed.has('locale'))) {
-      this.refreshCommands();
-      this.requestUpdate();
-    }
     this.refreshTableLabels();
     const keys = changed as Map<PropertyKey, unknown>;
     const overlayOnly = [...keys.keys()].every(key => key === 'imageClip' || key === 'chartLayer');
@@ -800,6 +805,10 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.tableColumns = '2';
     this.tableLabelState = null;
     void this.tablePopover()?.hide({ focusTrigger: false });
+    // Tool panels belong to the document they were opened for; none survives a new document or a disconnect.
+    for (const part of ['text-color-popover', 'highlight-popover', 'line-spacing-popover', 'link-popover'])
+      void this.findEditorPopover(part)?.hide({ focusTrigger: false });
+    this.openPanelTrigger = null;
     this.pickerFocusReturn = false;
     this.paragraphStyleItems = [];
     this.fontFamilyItems = [];
@@ -882,7 +891,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       if (!current()) return;
     }
     // Only an external loss reaches this listener; the element unsubscribes before destroying its own session.
-    const failure = next.status === 'destroyed' ? 'destroyed' : next.status === 'error' ? next.error?.code : undefined;
+    // A cancelled open settles as `aborted` without an error report, as the open() result itself says.
+    const failure = next.status === 'destroyed' ? 'destroyed' :
+      next.status === 'error' && next.error?.code !== 'aborted' ? next.error?.code : undefined;
     if (failure && (previous?.status !== next.status || previous.error?.code !== next.error?.code)) {
       this.emit('lr-error', { code: failure });
       if (!current()) return;
@@ -897,6 +908,12 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       size: formatNumber(maxInputBytes / 1048576, this.effectiveLocale, { style: 'unit', unit: 'megabyte' }),
       elements: formatNumber(DOCX_LIMITS.xmlNodes, this.effectiveLocale),
     });
+  }
+
+  /** The session's own snapshot already reported its failure (`lr-error` from `syncSession()`). */
+  private sessionReportedFailure(): boolean {
+    const status = this.snapshot()?.status;
+    return status === 'error' || status === 'destroyed';
   }
 
   private reportError(code: DocxRefusalCode): void {
@@ -959,7 +976,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     else if (result.code === 'aborted') {
       this.disposeSession();
       this.currentSnapshot = null;
-    } else if (this.snapshot()?.status !== 'error') this.reportError(result.code);
+      this.emit('lr-change', { snapshot: null });
+    } else if (!this.sessionReportedFailure()) this.reportError(result.code);
     return result;
   }
 
@@ -1004,29 +1022,45 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
    * with the owner window's `fetch()` and same-origin credentials. The response is read with the 16 MiB
    * input ceiling, then admitted like any other bytes. A newer open, new document or disconnect cancels
    * the request. Failures show the localized error state; `fetch-failed` covers network errors and
-   * non-OK responses, `invalid-option` an unsafe URL.
+   * non-OK responses, `invalid-option` an unsafe URL or options that are not plain own `signal`
+   * (an `AbortSignal`) and `name` (a string) data, refused before any current source is cancelled.
+   * A custom-scheme document (`app://host/`) may fetch its own origin, judged by the owner window's location.
    */
   async openUrl(url: string, options: { signal?: AbortSignal; name?: string } = {}): Promise<DocxResult<DocxRevision>> {
+    // Options are read once, as own data, before anything is cancelled: a getter or a look-alike
+    // signal cannot run caller code mid-request or supersede the current source.
+    const checked = ownDataRecord(options);
+    const rawSignal = checked?.['signal'], rawName = checked?.['name'];
+    if (!checked || Object.keys(checked).some(key => key !== 'signal' && key !== 'name') ||
+        (rawSignal !== undefined && !isAbortSignal(rawSignal)) || (rawName !== undefined && typeof rawName !== 'string')) {
+      this.reportError('invalid-option');
+      return refused('invalid-option');
+    }
+    const signal = rawSignal as AbortSignal | undefined, name = rawName as string | undefined;
     const sourceRead = this.supersedeSource();
     const view = this.ownerDocument?.defaultView;
     if (!this.isConnected || !this.mount || !view || typeof view.fetch !== 'function') return refused('invalid-mount');
-    if (options.signal?.aborted) return refused('aborted');
+    if (signal?.aborted) return refused('aborted');
     const controller = new AbortController();
     const abort = () => controller.abort();
-    options.signal?.addEventListener('abort', abort, { once: true });
+    signal?.addEventListener('abort', abort, { once: true });
     this.remoteLoad = controller;
     this.openingFile = true;
     try {
-      const fetched = await fetchDocxBytes(url, { signal: controller.signal, baseUrl: this.ownerDocument.baseURI,
-        fetch: view.fetch.bind(view) });
-      if (options.signal?.aborted || sourceRead !== this.sourceReadSequence || !this.isConnected) return refused('aborted');
+      // The owner window's location decides the custom-scheme origin rule, as its fetch performs the request.
+      let place: DocxDocumentLocation | null = null;
+      try { place = view.location ?? null; }
+      catch { place = null; }
+      const fetched = await fetchDocxBytesIn(url, { signal: controller.signal, baseUrl: this.ownerDocument.baseURI,
+        fetch: view.fetch.bind(view) }, place);
+      if (signal?.aborted || sourceRead !== this.sourceReadSequence || !this.isConnected) return refused('aborted');
       if (!fetched.ok) {
         if (fetched.code !== 'aborted') this.reportError(fetched.code);
         return fetched;
       }
-      return await this.load({ kind: 'docx', bytes: fetched.value }, options.name ?? '', options.signal);
+      return await this.load({ kind: 'docx', bytes: fetched.value }, name ?? '', signal);
     } finally {
-      options.signal?.removeEventListener('abort', abort);
+      signal?.removeEventListener('abort', abort);
       if (this.remoteLoad === controller) this.remoteLoad = null;
       if (sourceRead === this.sourceReadSequence) this.openingFile = false;
     }
@@ -1163,7 +1197,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.syncSession();
     if (this.session !== session) return refused('destroyed');
     if (result.ok) this.localError = null;
-    else if (this.snapshot()?.status !== 'error' &&
+    else if (!this.sessionReportedFailure() &&
       ['save-failed', 'engine-failed', 'resource-limit'].includes(result.code)) this.reportError(result.code);
     return result;
   }
@@ -1201,6 +1235,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   private reportEditRefusal(code: DocxRefusalCode): void {
     this.editError = code;
+    // A lost session reported `destroyed` once already; an edit it refuses afterwards is not a second loss.
+    if (code === 'destroyed' && this.snapshot()?.status === 'destroyed') return;
     this.emit('lr-error', { code });
     if (this.announcementsArmed) this.assertiveSink?.announce(this.localize('docxEditorEditUnavailable'));
   }
@@ -1268,19 +1304,45 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   /** Swatch state and the closing panel follow only an edit that applied. */
   private async settlePopoverEdit(edit: DocxEdit, close: string | null): Promise<void> {
-    this.pickerFocusReturn = close !== null;
     if (!await this.runEdit(edit, false)) return;
     if (edit.type === 'text-color' && edit.color !== 'auto') this.lastTextColor = edit.color;
     if (edit.type === 'highlight' && edit.color !== 'none') this.lastHighlight = edit.color;
-    if (close) void this.toolPanel(close)?.hide({ focusTrigger: false });
+    // Only a pick that applied returns focus to the document as its panel closes; a refused one
+    // leaves the panel open, and closing it later leaves focus wherever the user put it.
+    if (close) {
+      this.pickerFocusReturn = true;
+      void this.toolPanel(close)?.hide({ focusTrigger: false });
+    }
   }
 
-  /** Palette clicks and Enter/Space apply; arrow keys only move between swatches. */
+  /**
+   * A click on an enabled swatch, or a plain Enter/Space on one, applies; arrow keys only move between
+   * swatches, and a click on the picker's padding or gaps applies nothing.
+   */
   private onSwatchActivation(event: Event, apply: (value: string) => void): void {
-    if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
-    const value = (event.currentTarget as HTMLElement & { value: string | null }).value;
-    if (event instanceof KeyboardEvent) event.preventDefault();
+    const picker = event.currentTarget as (HTMLElement & { value: string | null; disabled?: boolean }) | null;
+    if (event.type === 'keydown') {
+      const key = event as KeyboardEvent;
+      if ((key.key !== 'Enter' && key.key !== ' ') || key.defaultPrevented || key.isComposing || key.keyCode === 229 ||
+          key.repeat || key.ctrlKey || key.metaKey || key.altKey || key.shiftKey) return;
+    } else if (event.type !== 'click') return;
+    const swatch = event.composedPath().find(node => {
+      const element = node as Partial<Element>;
+      return typeof element.getAttribute === 'function' && (element.getAttribute('part') ?? '').split(/\s+/u).includes('swatch');
+    }) as Element | undefined;
+    if (!picker || picker.disabled || !swatch || swatch.hasAttribute('disabled')) return;
+    if (event.type === 'keydown') event.preventDefault();
+    const value = picker.value;
     if (value) apply(value);
+  }
+
+  /** A palette closed without applying shows the last applied color again when it reopens. */
+  private resetPaletteDrafts(): void {
+    for (const [part, value] of [['text-color-swatches', this.lastTextColor], ['highlight-swatches', this.lastHighlight],
+      ['text-color-custom', this.lastTextColor]] as const) {
+      const picker = this.renderRoot.querySelector?.<HTMLElement & { value: string | null }>(`[part~="${part}"]`);
+      if (picker && picker.value !== value) picker.value = value;
+    }
   }
 
   private onCustomColorChange(event: Event): void {
@@ -1290,6 +1352,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   private onPickerClosed(): void {
     this.releaseToolbarSelection();
+    this.resetPaletteDrafts();
     if (this.pickerFocusReturn) {
       this.pickerFocusReturn = false;
       queueMicrotask(() => { if (this.isConnected) this.focusEditor(); });
@@ -1304,10 +1367,16 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   private closeLinkEditor(returnFocus = true): void {
     const popover = this.findEditorPopover('link-popover');
-    void popover?.hide({ focusTrigger: false }).then(() => {
+    if (!popover) return;
+    const owner = this.session, sequence = this.sourceReadSequence;
+    // Focus returns only while the same document is open and the user has not moved focus meanwhile.
+    const focus = returnFocus ? this.trackFocusReturn() : null;
+    void popover.hide({ focusTrigger: false }).then(() => {
       this.releaseToolbarSelection();
-      if (returnFocus) this.focusEditor();
-    });
+      const current = focus !== null && !focus.cancelled && this.commandOwnerCurrent(owner, sequence) && !popover.open;
+      focus?.cancel();
+      if (current) this.focusEditor();
+    }, () => { focus?.cancel(); });
   }
 
   private applyLink(): void { void this.settleLink(this.linkEdit()); }
@@ -1342,7 +1411,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const ready = this.currentSnapshot?.status === 'ready';
     const zoom = zoomConverter.fromAttribute(String(this.zoom));
     const levels = zoom === 'fit' || zoomLevels.includes(zoom as typeof zoomLevels[number]) ? zoomLevels : [...zoomLevels, zoom].sort((a, b) => a - b);
-    return html`<${selectTag} part="zoom" size="s" aria-label=${this.localize('docxEditorZoom')} ?disabled=${!ready}
+    return html`<${selectTag} .strings=${this.strings} part="zoom" size="s" aria-label=${this.localize('docxEditorZoom')} ?disabled=${!ready}
       .value=${String(zoom)}
       @lr-change=${(event: CustomEvent<{ value: string | string[] }>) => {
         if (typeof event.detail.value === 'string') this.zoom = zoomConverter.fromAttribute(event.detail.value);
@@ -1926,7 +1995,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private syncCharts(): void {
     if (!this.isConnected) return;
     const placements = this.currentSnapshot?.status === 'ready' ? internalDocxCharts(this.session) : [];
-    if (placements.length) void loadDocumentControls('lite-chart').then(() => { if (this.isConnected && this.chartLayer) this.scheduleImageFrame(); });
+    // The chart painter is requested once per session while it is undefined; only a load that just
+    // defined it schedules a re-measure. A defined or failed painter never re-arms the frame loop.
+    const session = this.session;
+    if (placements.length && session && this.chartControlSession !== session && !customElements.get(tag('lite-chart'))) {
+      this.chartControlSession = session;
+      void loadDocumentControls('lite-chart').then(([loaded]) => {
+        if (loaded && this.isConnected && this.session === session && this.chartLayer && customElements.get(tag('lite-chart'))) this.scheduleImageFrame();
+      });
+    }
     const surface = placements.length ? this.mount?.querySelector('[data-lr-docx-surface]') ?? null : null;
     if (surface !== this.observedSurface) {
       this.surfaceObserver?.disconnect();
@@ -1986,7 +2063,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         return html`<div part="chart" data-chart-type=${model.type} data-drawing-id=${drawingId}
         style=${styleMap({ left: px(frame.left), top: px(frame.top), width: px(frame.width), height: px(frame.height) })}>
         ${model.title ? html`<div class="chart-title">${model.title}</div>` : nothing}
-        <${liteChartTag} type=${model.type} ?stacked=${model.stacked} ?with-legend=${model.series.length > 1}
+        <${liteChartTag} .strings=${this.strings} type=${model.type} ?stacked=${model.stacked} ?with-legend=${model.series.length > 1}
           height=${px(Math.max(32, frame.height - reserved))}
           label=${model.title || this.localize('docxEditorChart')} .labels=${model.labels}
           .datasets=${datasets(model)}></${liteChartTag}>
@@ -2091,8 +2168,10 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     </div>`;
   }
 
+  /** The command palette once its element is defined; it loads on the first `openCommands()`. */
   private palette(): EditorCommandPalette | null {
-    return this.renderRoot.querySelector<EditorCommandPalette>('[part="command-palette"]');
+    const palette = this.renderRoot.querySelector<EditorCommandPalette>('[part="command-palette"]');
+    return palette && typeof palette.openPalette === 'function' ? palette : null;
   }
 
   private resetCommands(): void {
@@ -2172,8 +2251,13 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.selectedCommand = null;
     this.refreshCommands();
     const generation = ++this.commandGeneration;
-    void this.updateComplete.then(() => {
-      if (generation !== this.commandGeneration || !this.isConnected || !this.commandsOpen) return;
+    const active = () => generation === this.commandGeneration && this.isConnected && this.commandsOpen;
+    void Promise.all([this.updateComplete, loadDocumentControls('command-palette')]).then(async ([, [loaded]]) => {
+      if (!active()) return;
+      // The palette loads on first use; a failed load leaves the commands closed and retries next time.
+      if (!loaded || !this.palette()) { this.resetCommands(); return; }
+      await (this.palette() as EditorCommandPalette & { updateComplete?: Promise<unknown> }).updateComplete;
+      if (!active()) return;
       const palette = this.palette();
       // Return the modal to its command trigger; refocusing the document can collapse its retained selection.
       this.renderRoot.querySelector<HTMLElement>('[part="commands-button"]')?.focus({ preventScroll: true });
@@ -2284,6 +2368,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const match = results?.matches[index];
     if (!owner || !match || !results) return;
     const query = this.query, matchCase = this.matchCase, wholeWord = this.wholeWord, replacement = this.replacement;
+    const fromFindBar = Boolean(this.ownFocus()?.closest('[part="find"]'));
     const result = this.replaceMatch(match.id, replacement, { expectedRevision: results.revision });
     if (!this.isConnected || this.session !== owner) return;
     if (!result.ok) { this.reportEditRefusal(result.code); return; }
@@ -2302,6 +2387,30 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       if (next >= 0) this.chooseMatch(next);
     }
     if (this.announcementsArmed) this.politeSink?.announce(this.localize('docxEditorReplaced'));
+    // The engine focuses the document to edit it, where the next Enter would type into the text. Keep
+    // focus on the button, or in the query once replacing the last match has disabled the button.
+    if (fromFindBar) this.recoverLostFocus(['[part="find-replace-button"]:not([disabled])', '[part="find-query"]'], () => this.findOpen, true);
+  }
+
+  /**
+   * After the next render, focus the first of `selectors` that is present when focus was dropped
+   * (to the page or a now-disabled control, or with `fromDocument` to the editing surface) and `still()` holds.
+   */
+  private recoverLostFocus(selectors: readonly string[], still: () => boolean, fromDocument = false): void {
+    const owner = this.session, sequence = this.sourceReadSequence, doc = this.ownerDocument;
+    void this.updateComplete.then(() => {
+      if (!this.commandOwnerCurrent(owner, sequence) || this.ownerDocument !== doc || !still()) return;
+      const active = doc.activeElement;
+      let lost = !active || active === doc.body || active === doc.documentElement || (fromDocument && Boolean(this.mount?.contains(active)));
+      // A composed control disables its inner element only in its own later render, so every level is checked.
+      for (let level = active; level && !lost; level = level.shadowRoot?.activeElement ?? null)
+        lost = Boolean(level.matches?.(':disabled')) || Boolean(level.closest?.('[disabled]'));
+      if (!lost) return;
+      for (const selector of selectors) {
+        const target = this.renderRoot.querySelector<HTMLElement>(selector);
+        if (target) { target.focus(); return; }
+      }
+    });
   }
 
   private findActionAvailable(replacing = false): boolean {
@@ -2331,53 +2440,58 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         event.preventDefault(); event.stopPropagation(); void this.save(); return;
       }
     }
+    // A held modifier shapes the drag itself, so Escape ends the drag whatever else is pressed.
     if (event.key === 'Escape' && this.imageDrag) {
       event.preventDefault(); event.stopPropagation(); this.cancelImageDrag(); return;
     }
-    if (event.key === 'Escape' && !event.isComposing && event.keyCode !== 229 && (this.insertionPhase === 'reading' || this.insertionPhase === 'draft') &&
+    // One press answers one layer: a held key must not run on into the prompt or the toolbar behind it.
+    const escape = event.key === 'Escape' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    if (escape && (this.insertionPhase === 'reading' || this.insertionPhase === 'draft') &&
         event.composedPath().some(node => node instanceof HTMLElement && node.getAttribute('part') === 'image-insert-dialog')) {
       event.preventDefault(); event.stopPropagation(); this.cancelImageInsertion(true); return;
     }
-    if (event.key === 'Escape' && this.insertionPhase === 'idle' && this.insertionIntent) this.cancelImageInsertion(false);
-    if (event.key === 'Escape' && (this.imageReplacementPhase === 'idle' || this.imageReplacementPhase === 'reading') &&
+    if (escape && this.insertionPhase === 'idle' && this.insertionIntent) this.cancelImageInsertion(false);
+    if (escape && (this.imageReplacementPhase === 'idle' || this.imageReplacementPhase === 'reading') &&
       this.imageReplacementIntent) this.resetImageReplacement();
     if (isToolActivationKey(event)) this.handoffImageInsertion(event);
-    if (event.altKey && event.key === 'F10') {
+    if (event.altKey && event.key === 'F10' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
       this.retainToolbarSelection();
       const targets = this.enabledToolbarButtons();
       const first = targets.find(target => target.getAttribute('data-tool-key') === 'bold') ?? targets[0];
-      (first ?? this.renderRoot.querySelector<HTMLElement>('[part="new-button"]'))?.focus();
+      // Without an enabled editing tool, the first file or navigation button is the way into the toolbar.
+      (first ?? this.enabledToolbarButtons(['file-actions', 'navigation-tools'].flatMap(part =>
+        [...this.renderRoot.querySelectorAll<HTMLElement>(`[part="${part}"] > ${tag('button')}`)]))[0])?.focus();
       if (first) this.toolbarKey = first.getAttribute('data-tool-key') ?? 'bold';
       return;
     }
     if ((event.isComposing || event.keyCode === 229) && event.composedPath().some(node => node instanceof HTMLElement &&
       ['table-insert-popover', 'table-format-popover', 'image-resize-popover', 'image-description-popover', 'image-insert-dialog'].includes(node.getAttribute('part') ?? ''))) return;
-    if (event.key === 'Escape' && this.imageDialog && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && this.imageDialog && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === `image-${this.imageDialog}-popover`)) {
       event.preventDefault(); event.stopPropagation(); this.closeImageDialog(false); return;
     }
-    if (event.key === 'Escape' && this.tableDialogOpen && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && this.tableDialogOpen && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'table-insert-popover')) {
       event.preventDefault();
       event.stopPropagation();
       this.closeTableDialog(false);
       return;
     }
-    if (event.key === 'Escape' && this.pendingAction) {
+    if (escape && this.pendingAction && !this.overlayOpen()) {
       event.preventDefault();
       this.pendingAction = null;
       this.focusEditor();
       return;
     }
-    if (event.key === 'Escape' && event.composedPath().some(node => node instanceof HTMLElement &&
-      node.getAttribute('part') === 'link-popover')) {
+    if (escape && event.composedPath().some(node => node instanceof HTMLElement &&
+      node.getAttribute('part') === 'link-popover' && (node as HTMLElement & { open?: boolean }).open === true)) {
       event.preventDefault();
       this.closeLinkEditor();
       return;
     }
-    if (event.key === 'Escape' && this.findOpen && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && this.findOpen && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'find')) {
       event.preventDefault();
       this.findOpen = false;
@@ -2385,13 +2499,14 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       return;
     }
     const openPanel = this.documentPanel;
-    if (event.key === 'Escape' && openPanel && event.composedPath().some(node => node instanceof HTMLElement &&
+    if (escape && openPanel && event.composedPath().some(node => node instanceof HTMLElement &&
       node.getAttribute('part') === 'document-panel')) {
       event.preventDefault();
       this.closeDocumentPanel();
       this.renderRoot.querySelector<HTMLElement>(`#tool-${openPanel}`)?.focus();
       return;
     }
+    // A picker or panel closes itself on any Escape, so these two only record where focus goes afterwards.
     if (event.key === 'Escape' && event.composedPath().some(node => node instanceof HTMLElement &&
       ['paragraph-style', 'font-family'].includes(node.getAttribute('part') ?? '') &&
       Boolean((node as HTMLElement & { open?: boolean }).open))) {
@@ -2422,12 +2537,32 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       }
       return;
     }
-    if (event.key === 'Escape' && this.ownFocus()?.closest('[part="toolbar"]')) {
+    // An open tooltip or popup takes Escape first (it closes without moving focus); the next Escape leaves the toolbar.
+    if (escape && !this.overlayOpen() && this.ownFocus()?.closest('[part="toolbar"]')) {
       event.preventDefault();
       this.releaseToolbarSelection();
       this.focusEditor();
     }
   };
+
+  /** Contains an event raised by one of the editor's own shadow-tree controls; slotted light-DOM content keeps its events. */
+  private stopInnerEvent = (event: Event): void => {
+    let node = event.composedPath()[0] as Node | undefined;
+    for (let depth = 0; node && depth < 64; depth++) {
+      const root = node.getRootNode();
+      if (root === this.renderRoot) { event.stopPropagation(); return; }
+      node = (root as Partial<ShadowRoot>).host;
+    }
+  };
+
+  /** Whether one of the editor's own popups (a tooltip, panel, picker list or the command palette) is open and owns Escape. */
+  private overlayOpen(): boolean {
+    if (this.commandsOpen) return true;
+    const selector = ['tooltip', 'popover', 'select', 'combobox', 'color-picker'].map(name => tag(name)).join(', ');
+    for (const node of this.renderRoot.querySelectorAll?.(selector) ?? [])
+      if ((node as Element & { open?: unknown }).open === true) return true;
+    return false;
+  }
 
   /** A trigger's tooltip would otherwise cover its open panel and take Escape from it. */
   private onToolbarPanelShow = (event: Event): void => {
@@ -2520,11 +2655,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     else if (action === 'open') this.openFilePicker();
   }
 
+  /** The control that opened the picker can be gone, such as the discard prompt, which drops focus to the page. */
+  private onFilePickerDismissed = (): void => {
+    this.recoverLostFocus(['[part="open-button"]:not([disabled])', '[part="file-actions"] > :not([disabled])',
+      '[part="commands-button"]:not([disabled])'], () => this.pendingAction === null);
+  };
+
   private onFileSelected = (event: Event): void => {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.item(0);
     input.value = '';
-    if (file) {
+    if (!file) this.onFilePickerDismissed();
+    else {
       const sourceRead = this.sourceReadSequence + 1;
       const pending = this.open(file);
       void pending.then(async result => {
@@ -2555,6 +2697,9 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private renderTooltip(name: ToolIcon, content = this.localize(toolIcons[name].label)): TemplateResult {
+    // Image replacement explains its accepted formats in the same bubble, never in a second native title tooltip.
+    if (name === 'image-replace') return html`<${tooltipTag} for="tool-image-replace" top-layer
+      ?disabled=${this.openPanelTrigger === 'tool-image-replace'}>${content}<br>${this.localize('docxEditorReplaceImageHint')}</${tooltipTag}>`;
     return html`<${tooltipTag} for=${`tool-${name}`} content=${content} top-layer
       ?disabled=${this.openPanelTrigger === `tool-${name}`}></${tooltipTag}>`;
   }
@@ -2620,7 +2765,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const swatches = this.swatchItems();
     return html`<div part="editing-tools" role="group" aria-label=${this.localize('docxEditorFormatting')}>
       <div class="font-tools">
-      <${selectTag} part="paragraph-style" data-edit="paragraph-style" size="s" top-layer
+      <${selectTag} .strings=${this.strings} part="paragraph-style" data-edit="paragraph-style" size="s" top-layer
         aria-label=${this.localize('docxEditorParagraphStyle')}
         placeholder=${this.localize('docxEditorParagraphStyle')}
         .value=${formatting?.paragraphStyleId ?? ''} ?disabled=${!editable}
@@ -2632,7 +2777,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           html`<${optionTag} value=${formatting.paragraphStyleId}>${formatting.paragraphStyleId}</${optionTag}>` : nothing}
         ${this.paragraphStyleItems.map(item => html`<${optionTag} value=${item.id}>${item.label}</${optionTag}>`)}
       </${selectTag}>
-      <${comboboxTag} part="font-family" data-edit="font-family" size="s" top-layer allow-custom-value
+      <${comboboxTag} .strings=${this.strings} part="font-family" data-edit="font-family" size="s" top-layer allow-custom-value
         aria-label=${this.localize('docxEditorFontFamily')}
         placeholder=${this.localize('docxEditorFontFamily')}
         .value=${formatting?.fontFamily ?? []} ?disabled=${!editable}
@@ -2644,7 +2789,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           html`<${optionTag} value=${formatting.fontFamily}>${formatting.fontFamily}</${optionTag}>` : nothing}
         ${this.fontFamilyItems.map(family => html`<${optionTag} value=${family}>${family}</${optionTag}>`)}
       </${comboboxTag}>
-      <${numberInputTag} part="font-size" data-edit="font-size" size="s"
+      <${numberInputTag} .strings=${this.strings} part="font-size" data-edit="font-size" size="s"
         aria-label=${this.localize('docxEditorFontSize')}
         placeholder=${this.localize('docxEditorFontSize')}
         min="1" max="1638" step="0.5" inputmode="decimal"
@@ -2665,6 +2810,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         ${this.renderToolPopover('line-spacing', Boolean(editable) && this.available({ type: 'line-spacing', multiple: 1 }), html`
           <div part="line-spacing-options" role="group" aria-label=${this.localize('docxEditorLineSpacing')}>
             ${lineSpacings.map(multiple => html`<${buttonTag} part="line-spacing-option" data-value=${multiple} size="s" appearance="quiet"
+              ?disabled=${!editable}
               @click=${() => this.applyPopoverEdit({ type: 'line-spacing', multiple }, 'line-spacing-popover')}>${formatNumber(multiple, this.effectiveLocale, { minimumFractionDigits: 1 })}</${buttonTag}>`)}
           </div>`)}
       </div>
@@ -2672,20 +2818,21 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         ${this.renderToolPopover('text-color', Boolean(editable), html`
           <div part="text-color-fields" class="color-fields">
             <${swatchPickerTag} part="text-color-swatches" size="s" aria-label=${this.localize('docxEditorTextColor')}
-              .items=${swatches.text} .value=${this.lastTextColor}
+              .items=${swatches.text} .value=${live(this.lastTextColor)} ?disabled=${!editable} .strings=${this.strings}
               @click=${(event: Event) => this.onSwatchActivation(event, color => this.applyPopoverEdit({ type: 'text-color', color }, 'text-color-popover'))}
               @keydown=${(event: Event) => this.onSwatchActivation(event, color => this.applyPopoverEdit({ type: 'text-color', color }, 'text-color-popover'))}></${swatchPickerTag}>
             <${buttonTag} part="color-auto" data-edit="text-color-auto" size="s" appearance="quiet"
               ?disabled=${!this.available({ type: 'text-color', color: 'auto' })}
               @click=${() => this.applyPopoverEdit({ type: 'text-color', color: 'auto' }, 'text-color-popover')}>${this.localize('docxEditorAutomaticColor')}</${buttonTag}>
             <${colorPickerTag} part="text-color-custom" inline size="s" format="hex" without-format-toggle
-              label=${this.localize('docxEditorCustomColor')} .value=${this.lastTextColor}
+              label=${this.localize('docxEditorCustomColor')} .value=${live(this.lastTextColor)} ?disabled=${!editable}
+              .strings=${this.strings}
               @lr-change=${(event: Event) => this.onCustomColorChange(event)}></${colorPickerTag}>
           </div>`, this.lastTextColor)}
         ${this.renderToolPopover('highlight', Boolean(editable), html`
           <div part="highlight-fields" class="color-fields">
             <${swatchPickerTag} part="highlight-swatches" size="s" aria-label=${this.localize('docxEditorHighlight')}
-              .items=${swatches.highlight} .value=${this.lastHighlight}
+              .items=${swatches.highlight} .value=${live(this.lastHighlight)} ?disabled=${!editable} .strings=${this.strings}
               @click=${(event: Event) => this.onSwatchActivation(event, color => this.applyPopoverEdit({ type: 'highlight', color: color as DocxHighlight }, 'highlight-popover'))}
               @keydown=${(event: Event) => this.onSwatchActivation(event, color => this.applyPopoverEdit({ type: 'highlight', color: color as DocxHighlight }, 'highlight-popover'))}></${swatchPickerTag}>
             <${buttonTag} part="highlight-none" size="s" appearance="quiet"
@@ -2700,7 +2847,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   private swatchItems() {
     const text = textColors.map(([color, name]) => ({ value: color, color, label: this.localize(`docxEditorColor${name}`) }));
     const highlight = highlightColors.map(([value, color, name]) => ({ value, color, label: this.localize(`docxEditorColor${name}`) }));
-    const key = JSON.stringify([text, highlight]);
+    const key = [...text, ...highlight].map(item => item.label).join('\u0000');
     if (this.colorItems?.key !== key) this.colorItems = { key, text, highlight };
     return this.colorItems;
   }
@@ -2756,10 +2903,10 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         ${this.renderToolIcon('link')}
       </${buttonTag}>
       <div part="link-fields">
-        <${inputTag} part="link-href" type="text" inputmode="url" size="s" label=${this.localize('docxEditorLinkUrl')}
+        <${inputTag} .strings=${this.strings} part="link-href" type="text" inputmode="url" size="s" label=${this.localize('docxEditorLinkUrl')}
           hint=${this.localize('docxEditorLinkHint')}
           .value=${this.linkHref} @lr-input=${(event: CustomEvent<{ value: string }>) => { this.linkHref = event.detail.value; }}></${inputTag}>
-        <${inputTag} part="link-text" size="s" label=${this.localize('docxEditorLinkText')}
+        <${inputTag} .strings=${this.strings} part="link-text" size="s" label=${this.localize('docxEditorLinkText')}
           .value=${this.linkText} @lr-input=${(event: CustomEvent<{ value: string }>) => { this.linkText = event.detail.value; }}></${inputTag}>
         <div part="link-actions">
           <${buttonTag} part="link-apply" size="s" ?disabled=${!this.available(this.linkEdit())}
@@ -2799,20 +2946,20 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         @click=${() => this.openImageInsertionPicker()}>${this.renderToolIcon('image-insert')}</${buttonTag}>
       <div part="image-insert-fields" @focusin=${(event: FocusEvent) => this.onImageFieldFocus(event, true)}
         @keydown=${(event: KeyboardEvent) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.composedPath().some(node =>
+          if (isSubmitKey(event) && event.composedPath().some(node =>
             node instanceof HTMLElement && ['image-insert-width', 'image-insert-height', 'image-insert-title'].includes(node.getAttribute('part') ?? ''))) {
             event.preventDefault(); event.stopPropagation(); this.dispatchImageInsertion();
           }
         }}>
         ${reading ? html`<p part="image-insert-hint">${this.localize('docxEditorReadingImage')}</p>` : nothing}
         ${draft ? html`
-          <${numberInputTag} part="image-insert-width" size="s" without-steppers label=${this.localize('docxEditorImageWidth')}
+          <${numberInputTag} .strings=${this.strings} part="image-insert-width" size="s" without-steppers label=${this.localize('docxEditorImageWidth')}
             min="1" max="1440" step="any" inputmode="decimal" .value=${this.insertionWidth} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => this.changeInsertionDimension(event, 'width')}></${numberInputTag}>
-          <${numberInputTag} part="image-insert-height" size="s" without-steppers label=${this.localize('docxEditorImageHeight')}
+          <${numberInputTag} .strings=${this.strings} part="image-insert-height" size="s" without-steppers label=${this.localize('docxEditorImageHeight')}
             min="1" max="1440" step="any" inputmode="decimal" .value=${this.insertionHeight} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => this.changeInsertionDimension(event, 'height')}></${numberInputTag}>
-          <${checkboxTag} part="image-insert-ratio" size="s" .checked=${this.insertionKeepRatio}
+          <${checkboxTag} .strings=${this.strings} part="image-insert-ratio" size="s" .checked=${this.insertionKeepRatio}
             ?disabled=${fieldsDisabled || !this.insertionDefaults?.ratioAvailable}
             @lr-change=${(event: Event) => {
               this.insertionKeepRatio = (event.currentTarget as HTMLElement & { checked: boolean }).checked;
@@ -2821,10 +2968,10 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
             }}>${this.localize('docxEditorImageRatio')}</${checkboxTag}>
           <p part="image-insert-hint">${this.localize(!intentValid ? 'docxEditorImageInsertStale' :
             this.insertionDefaults?.ratioAvailable ? 'docxEditorImageInsertSizeHint' : 'docxEditorImageInsertRatioUnavailable')}</p>
-          <${inputTag} part="image-insert-title" size="s" label=${this.localize('docxEditorImageTitle')}
+          <${inputTag} .strings=${this.strings} part="image-insert-title" size="s" label=${this.localize('docxEditorImageTitle')}
             maxlength="256" .value=${this.insertionTitle} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.insertionTitle = event.detail.value; }}></${inputTag}>
-          <${textareaTag} part="image-insert-description" size="s" with-count label=${this.localize('docxEditorImageDescription')}
+          <${textareaTag} .strings=${this.strings} part="image-insert-description" size="s" with-count label=${this.localize('docxEditorImageDescription')}
             rows="4" resize="vertical" maxlength="2048" .value=${this.insertionDescription} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.insertionDescription = event.detail.value; }}></${textareaTag}>
           <p part="image-insert-hint">${this.localize('docxEditorImageInsertMetadataHint')}</p>
@@ -2906,34 +3053,34 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           ${apply({ type: 'table-header-row', enabled: true }, 'docxEditorTableHeaderOn', 'table-header-on')}
           ${apply({ type: 'table-header-row', enabled: false }, 'docxEditorTableHeaderOff', 'table-header-off')}
         </div>
-        <${selectTag} part="table-vertical" size="s" label=${this.localize('docxEditorTableVertical')} .value=${this.tableVertical}
+        <${selectTag} .strings=${this.strings} part="table-vertical" size="s" label=${this.localize('docxEditorTableVertical')} .value=${this.tableVertical}
           ?disabled=${!valid} @lr-change=${(event: CustomEvent<{ value: string }>) => {
             if (['top', 'center', 'bottom'].includes(event.detail.value)) this.tableVertical = event.detail.value as typeof this.tableVertical;
           }}>${(['top', 'center', 'bottom'] as const).map(value => html`<${optionTag} value=${value}>
             ${this.localize(value === 'top' ? 'docxEditorTableTop' : value === 'center' ? 'docxEditorTableMiddle' : 'docxEditorTableBottom')}</${optionTag}>`)}</${selectTag}>
         ${apply(alignment, 'docxEditorTableApplyAlignment', 'table-alignment-apply')}
-        <${inputTag} part="table-shading" size="s" label=${this.localize('docxEditorTableShading')} .value=${this.tableShading}
+        <${inputTag} .strings=${this.strings} part="table-shading" size="s" label=${this.localize('docxEditorTableShading')} .value=${this.tableShading}
           maxlength="7" ?disabled=${!valid} @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableShading = event.detail.value; }}></${inputTag}>
         <div part="table-format-actions">${apply(shading, 'docxEditorTableApplyShading', 'table-shading-apply')}
           ${apply({ type: 'table-cell-shading', color: null }, 'docxEditorTableClearShading', 'table-shading-clear')}</div>
-        <${numberInputTag} part="table-width" size="s" label=${this.localize('docxEditorTableWidth')} hint=${this.localize('docxEditorTableWidthHint')}
+        <${numberInputTag} .strings=${this.strings} part="table-width" size="s" label=${this.localize('docxEditorTableWidth')} hint=${this.localize('docxEditorTableWidthHint')}
           min="15" max="1440" step="0.05" .value=${this.tableWidth} ?disabled=${!valid}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableWidth = event.detail.value; }}></${numberInputTag}>
         ${apply(width, 'docxEditorTableApplyWidth', 'table-width-apply')}
-        <${selectTag} part="table-border-target" size="s" label=${this.localize('docxEditorTableBorderTarget')} .value=${this.tableBorderTarget}
+        <${selectTag} .strings=${this.strings} part="table-border-target" size="s" label=${this.localize('docxEditorTableBorderTarget')} .value=${this.tableBorderTarget}
           ?disabled=${!valid} @lr-change=${(event: CustomEvent<{ value: string }>) => {
             if (['all', 'outside', 'inside', 'top', 'bottom', 'left', 'right'].includes(event.detail.value)) this.tableBorderTarget = event.detail.value as typeof this.tableBorderTarget;
           }}>${(['all', 'outside', 'inside', 'top', 'bottom', 'left', 'right'] as const).map(value => html`<${optionTag} value=${value}>
             ${this.localize(`docxEditorTableBorder${value[0]!.toUpperCase()}${value.slice(1)}`)}</${optionTag}>`)}</${selectTag}>
-        <${selectTag} part="table-border-style" size="s" label=${this.localize('docxEditorTableBorderStyle')} .value=${this.tableBorderStyle}
+        <${selectTag} .strings=${this.strings} part="table-border-style" size="s" label=${this.localize('docxEditorTableBorderStyle')} .value=${this.tableBorderStyle}
           ?disabled=${!valid} @lr-change=${(event: CustomEvent<{ value: string }>) => {
             if (['none', 'single', 'dashed', 'dotted', 'double', 'triple', 'thick'].includes(event.detail.value)) this.tableBorderStyle = event.detail.value as typeof this.tableBorderStyle;
           }}>${(['none', 'single', 'dashed', 'dotted', 'double', 'triple', 'thick'] as const).map(value => html`<${optionTag} value=${value}>
             ${this.localize(`docxEditorTableBorder${value[0]!.toUpperCase()}${value.slice(1)}`)}</${optionTag}>`)}</${selectTag}>
-        <${numberInputTag} part="table-border-width" size="s" label=${this.localize('docxEditorTableBorderWidth')}
+        <${numberInputTag} .strings=${this.strings} part="table-border-width" size="s" label=${this.localize('docxEditorTableBorderWidth')}
           min="0.25" max="12" step="0.125" .value=${this.tableBorderWidth} ?disabled=${!valid || this.tableBorderStyle === 'none'}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableBorderWidth = event.detail.value; }}></${numberInputTag}>
-        <${inputTag} part="table-border-color" size="s" label=${this.localize('docxEditorTableBorderColor')} maxlength="7"
+        <${inputTag} .strings=${this.strings} part="table-border-color" size="s" label=${this.localize('docxEditorTableBorderColor')} maxlength="7"
           .value=${this.tableBorderColor} ?disabled=${!valid || this.tableBorderStyle === 'none'}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableBorderColor = event.detail.value; }}></${inputTag}>
         ${apply(border, 'docxEditorTableApplyBorders', 'table-border-apply')}
@@ -2960,15 +3107,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           @pointerdown=${() => this.prepareTableIntent()} @focusin=${() => this.prepareTableIntent()}
           @keydown=${(event: KeyboardEvent) => this.onTableActivationKey(event)}>${this.renderToolIcon('table-insert')}</${buttonTag}>
         <div part="table-fields" @keydown=${(event: KeyboardEvent) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.composedPath().some(node => node instanceof HTMLElement &&
+          if (isSubmitKey(event) && event.composedPath().some(node => node instanceof HTMLElement &&
               ['table-rows', 'table-columns'].includes(node.getAttribute('part') ?? ''))) {
             event.preventDefault(); event.stopPropagation(); this.insertTable();
           }
         }}>
-          <${numberInputTag} part="table-rows" size="s" autofocus label=${this.localize('docxEditorTableRows')}
+          <${numberInputTag} .strings=${this.strings} part="table-rows" size="s" autofocus label=${this.localize('docxEditorTableRows')}
             min="1" max="20" step="1" .value=${this.tableRows}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableRows = event.detail.value; }}></${numberInputTag}>
-          <${numberInputTag} part="table-columns" size="s" label=${this.localize('docxEditorTableColumns')}
+          <${numberInputTag} .strings=${this.strings} part="table-columns" size="s" label=${this.localize('docxEditorTableColumns')}
             min="1" max="20" step="1" .value=${this.tableColumns}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.tableColumns = event.detail.value; }}></${numberInputTag}>
           <p part="table-hint">${this.localize(this.tableDialogOpen && !intentValid ? 'docxEditorTableStale' : 'docxEditorTableSizeHint')}</p>
@@ -3116,18 +3263,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           @pointerdown=${() => this.prepareImageIntent()} @focusin=${() => this.prepareImageIntent()}
           @keydown=${(event: KeyboardEvent) => this.onImageActivationKey(event)}>${this.renderToolIcon('image-resize')}</${buttonTag}>
         <div part="image-resize-fields" @focusin=${this.onImageFieldFocus} @keydown=${(event: KeyboardEvent) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.composedPath().some(node =>
+          if (isSubmitKey(event) && event.composedPath().some(node =>
             node instanceof HTMLElement && ['image-width', 'image-height'].includes(node.getAttribute('part') ?? ''))) {
             event.preventDefault(); event.stopPropagation(); this.applyImageResize();
           }
         }}>
-          <${numberInputTag} part="image-width" size="s" autofocus label=${this.localize('docxEditorImageWidth')}
+          <${numberInputTag} .strings=${this.strings} part="image-width" size="s" autofocus label=${this.localize('docxEditorImageWidth')}
             min="1" max="1440" step="any" inputmode="decimal" without-steppers .value=${this.imageWidth} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => this.changeImageDimension(event, 'width')}></${numberInputTag}>
-          <${numberInputTag} part="image-height" size="s" label=${this.localize('docxEditorImageHeight')}
+          <${numberInputTag} .strings=${this.strings} part="image-height" size="s" label=${this.localize('docxEditorImageHeight')}
             min="1" max="1440" step="any" inputmode="decimal" without-steppers .value=${this.imageHeight} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => this.changeImageDimension(event, 'height')}></${numberInputTag}>
-          <${checkboxTag} part="image-ratio" size="s" .checked=${this.imageKeepRatio} ?disabled=${fieldsDisabled}
+          <${checkboxTag} .strings=${this.strings} part="image-ratio" size="s" .checked=${this.imageKeepRatio} ?disabled=${fieldsDisabled}
             @lr-change=${(event: CustomEvent<{ checked: boolean }>) => this.changeImageKeepRatio(event.detail.checked)}>${this.localize('docxEditorImageRatio')}</${checkboxTag}>
           <p part="image-resize-hint">${this.localize(this.imageDialog === 'resize' && !intentValid ? 'docxEditorImageStale' : 'docxEditorImageSizeHint')}</p>
           <div part="image-resize-actions">
@@ -3149,15 +3296,15 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           @pointerdown=${() => this.prepareImageIntent()} @focusin=${() => this.prepareImageIntent()}
           @keydown=${(event: KeyboardEvent) => this.onImageActivationKey(event)}>${this.renderToolIcon('image-description')}</${buttonTag}>
         <div part="image-description-fields" @focusin=${this.onImageFieldFocus} @keydown=${(event: KeyboardEvent) => {
-          if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.composedPath().some(node =>
+          if (isSubmitKey(event) && event.composedPath().some(node =>
             node instanceof HTMLElement && node.getAttribute('part') === 'image-title')) {
             event.preventDefault(); event.stopPropagation(); this.applyImageDescription();
           }
         }}>
-          <${inputTag} part="image-title" size="s" autofocus label=${this.localize('docxEditorImageTitle')}
+          <${inputTag} .strings=${this.strings} part="image-title" size="s" autofocus label=${this.localize('docxEditorImageTitle')}
             maxlength="256" .value=${this.imageTitle} ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.imageTitle = event.detail.value; }}></${inputTag}>
-          <${textareaTag} part="image-description" size="s" rows="4" resize="vertical" with-count
+          <${textareaTag} .strings=${this.strings} part="image-description" size="s" rows="4" resize="vertical" with-count
             label=${this.localize('docxEditorImageDescription')} maxlength="2048" .value=${this.imageDescriptionText}
             ?disabled=${fieldsDisabled}
             @lr-input=${(event: CustomEvent<{ value: string }>) => { this.imageDescriptionText = event.detail.value; }}></${textareaTag}>
@@ -3249,12 +3396,14 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       snapshot?.selection.version === intent.selectionVersion);
   }
 
-  /** Review opens on pointerdown so the selection is captured first; the click that follows is not a second toggle. */
+  /** Review opens on pointerdown so the selection is captured first; the click that follows is not a second toggle,
+   *  but moves focus to the panel again: the press itself focused the toggle after the panel had taken focus. */
   private toggleDocumentPanel(panel: DocumentPanel): void {
     const openedByPointer = this.reviewOpenedByPointer;
     this.reviewOpenedByPointer = false;
     if (this.documentPanel !== panel) this.showDocumentPanel(panel);
-    else if (!(panel === 'review' && openedByPointer)) this.closeDocumentPanel();
+    else if (panel === 'review' && openedByPointer) this.renderRoot.querySelector<HTMLElement>('[part="document-panel-heading"]')?.focus();
+    else this.closeDocumentPanel();
   }
 
   private closeDocumentPanel(): void {
@@ -3422,7 +3571,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     return html`
       ${report.hasUnsupported ? html`<p part="review-unsupported">${this.localize('docxEditorReviewUnsupported')}</p>` : nothing}
       <div part="review-draft">
-        <${inputTag} part="review-author" size="s" label=${this.localize('docxEditorReviewAuthor')} hint=${this.localize('docxEditorReviewAuthorHint')}
+        <${inputTag} .strings=${this.strings} part="review-author" size="s" label=${this.localize('docxEditorReviewAuthor')} hint=${this.localize('docxEditorReviewAuthorHint')}
           maxlength=${DOCX_REVIEW_LIMITS.author} .value=${this.reviewAuthor} ?disabled=${!available}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.reviewAuthor = event.detail.value; }}></${inputTag}>
         ${report.trackingSupported || report.enabled ? html`<${buttonTag} part="review-track" size="s" appearance="quiet" .pressed=${report.enabled}
@@ -3430,7 +3579,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           ${this.localize(report.enabled ? 'docxEditorReviewTrackOff' : 'docxEditorReviewTrackOn')}</${buttonTag}>` : html`<p>${this.localize('docxEditorReviewTrackingUnavailable')}</p>`}
         ${report.enabled ? html`<p>${this.localize('docxEditorReviewTracking', undefined, { author: report.author ?? '' })}</p>` : nothing}
         ${reply ? html`<p>${this.localize('docxEditorReviewReplying', undefined, { author: reply.author })}</p>` : nothing}
-        <${textareaTag} part="review-text" size="s" label=${this.localize('docxEditorReviewText')} maxlength=${DOCX_REVIEW_LIMITS.text}
+        <${textareaTag} .strings=${this.strings} part="review-text" size="s" label=${this.localize('docxEditorReviewText')} maxlength=${DOCX_REVIEW_LIMITS.text}
           .value=${this.reviewText} ?disabled=${!available}
           @lr-input=${(event: CustomEvent<{ value: string }>) => { this.reviewText = event.detail.value; }}></${textareaTag}>
         ${!this.reviewReplyId && !this.intentValid(this.reviewIntent) ? html`<p>${this.localize('docxEditorReviewStale')}</p>` : nothing}
@@ -3439,7 +3588,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         <${buttonTag} part="review-submit" size="s" appearance="quiet" ?disabled=${!draft || !this.reviewActionAvailable(draft)}
           @click=${() => { if (draft) void this.runReviewAction(draft); }}>${this.localize(this.reviewReplyId ? 'docxEditorReviewSend' : 'docxEditorReviewAdd')}</${buttonTag}>
         ${this.reviewReplyId ? html`<${buttonTag} part="review-reply-cancel" size="s" appearance="quiet"
-          @click=${() => { this.reviewReplyId = null; }}>${this.localize('docxEditorCancel')}</${buttonTag}>` : nothing}
+          @click=${() => { this.reviewReplyId = null; this.recoverLostFocus(['[part="review-text"]'], () => this.documentPanel === 'review'); }}>${this.localize('docxEditorCancel')}</${buttonTag}>` : nothing}
       </div>
       ${report.items.length ? html`<ol part="review-items">${report.items.map(item => html`<li>
         <p><strong>${this.localize(item.kind === 'comment' ? 'docxEditorReviewComment' : item.kind === 'insert' ? 'docxEditorReviewInsert' :
@@ -3462,18 +3611,18 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const available = this.findActionAvailable();
     const replaceAvailable = this.findActionAvailable(true);
     return html`<div part="find" role="search" aria-label=${this.localize('docxEditorFind')}>
-      <${inputTag} part="find-query" type="search" size="s" label=${this.localize('docxEditorFindQuery')}
+      <${inputTag} .strings=${this.strings} part="find-query" type="search" size="s" label=${this.localize('docxEditorFindQuery')}
         .value=${this.query} @lr-input=${(event: CustomEvent<{ value: string }>) => {
           this.query = event.detail.value; this.searchResults = null; this.searchIndex = -1;
         }}
         @keydown=${(event: KeyboardEvent) => {
-          if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); this.runFind(); }
+          if (isSubmitKey(event)) { event.preventDefault(); this.runFind(); }
         }}></${inputTag}>
-      <${checkboxTag} part="find-match-case" size="s" .checked=${this.matchCase}
+      <${checkboxTag} .strings=${this.strings} part="find-match-case" size="s" .checked=${this.matchCase}
         @lr-change=${(event: CustomEvent<{ checked: boolean }>) => {
           this.matchCase = event.detail.checked; this.searchResults = null; this.searchIndex = -1;
         }}>${this.localize('docxEditorMatchCase')}</${checkboxTag}>
-      <${checkboxTag} part="find-whole-word" size="s" .checked=${this.wholeWord}
+      <${checkboxTag} .strings=${this.strings} part="find-whole-word" size="s" .checked=${this.wholeWord}
         @lr-change=${(event: CustomEvent<{ checked: boolean }>) => {
           this.wholeWord = event.detail.checked; this.searchResults = null; this.searchIndex = -1;
         }}>${this.localize('docxEditorWholeWord')}</${checkboxTag}>
@@ -3488,7 +3637,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         @click=${() => this.navigateMatch(-1)}>${this.localize('docxEditorPrevious')}</${buttonTag}>
       <${buttonTag} part="find-next" size="s" appearance="quiet" ?disabled=${!count || !available}
         @click=${() => this.navigateMatch(1)}>${this.localize('docxEditorNext')}</${buttonTag}>
-      <${inputTag} part="find-replace" size="s" label=${this.localize('docxEditorReplacement')}
+      <${inputTag} .strings=${this.strings} part="find-replace" size="s" label=${this.localize('docxEditorReplacement')}
         hint=${count && this.searchIndex < 0 ? this.localize('docxEditorFindSelectMatch') : ''}
         .value=${this.replacement} ?disabled=${this.currentSnapshot?.readOnly || !count}
         @lr-input=${(event: CustomEvent<{ value: string }>) => { this.replacement = event.detail.value; }}></${inputTag}>
@@ -3513,11 +3662,12 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
             ${(['outline', 'checks', 'review'] as const).map(panel => html`<${buttonTag} part=${`document-panel-toggle ${panel}-toggle`} size="s" appearance="quiet"
               id=${`tool-${panel}`} aria-label=${this.localize(toolIcons[panel].label)}
               .pressed=${this.documentPanel === panel} ?disabled=${!this.findActionAvailable()}
-              @pointerdown=${(event: PointerEvent) => { if (event.button === 0 && event.isPrimary && panel === 'review' && this.documentPanel !== panel) {
-                this.reviewOpenedByPointer = true; this.showDocumentPanel(panel); } }}
+              @pointerdown=${(event: PointerEvent) => { if (event.button === 0 && event.isPrimary && panel === 'review') {
+                // A press released elsewhere sends no click, so each press states its own outcome.
+                this.reviewOpenedByPointer = this.documentPanel !== panel;
+                if (this.reviewOpenedByPointer) this.showDocumentPanel(panel); } }}
               @click=${() => this.toggleDocumentPanel(panel)}>${this.renderToolIcon(panel)}</${buttonTag}>`)}
       <${buttonTag} part="image-replace-trigger" id="tool-image-replace" size="s" appearance="quiet"
-        title=${this.localize('docxEditorReplaceImageHint')}
         ?disabled=${!this.canReplaceImage().enabled || this.imageReplacementPhase === 'reading' || this.imageReplacementPhase === 'replacing'}
         @pointerdown=${() => this.prepareImageReplacement()} @focusin=${() => this.prepareImageReplacement()}
         @keydown=${(event: KeyboardEvent) => { if (isToolActivationKey(event)) this.prepareImageReplacement(); }}
@@ -3568,7 +3718,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           ${this.renderTooltips(fileTools)}
         </div>
         <input part="file-input" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          tabindex="-1" aria-hidden="true" @change=${this.onFileSelected}>
+          tabindex="-1" aria-hidden="true" @change=${this.onFileSelected} @cancel=${this.onFilePickerDismissed}>
         </div>
         <section part="workspace" aria-label=${layout ? this.editorLabel() : nothing}>
         ${this.pendingAction ? html`
@@ -3581,7 +3731,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
           </div>
         ` : nothing}
         <${commandPaletteTag} part="command-palette" hotkey="" aria-label=${this.localize('docxEditorCommands')}
-          .locale=${this.effectiveLocale} .strings=${this.strings}
+          .locale=${this.renderMessageLocale} .strings=${this.strings}
           .commands=${this.commandRows} @lr-select=${this.onCommandSelected} @lr-after-hide=${this.onCommandsHidden}
           @lr-close=${stopEvent} @lr-close-request=${stopEvent}></${commandPaletteTag}>
         ${this.renderFind()}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { planSceneAllocations } from '../src/scene/resource-ledger.mjs';
 import { createTerrainPointQueue } from '../src/scene/terrain-points.mjs';
 
@@ -206,4 +207,27 @@ test('dispose attempts every owned lease once after a release callback throws', 
   queue.setStamp({}); queue.request('a', [sample(.1)]); queue.request('b', [sample(.2)]);
   assert.throws(() => queue.dispose()); assert.ok(records.every(record => record.releases === 1));
   assert.doesNotThrow(() => queue.dispose()); assert.ok(records.every(record => record.releases === 1));
+});
+
+test('samples, storage and results from another realm are admitted while typed subclasses are refused', () => {
+  const foreign = runInNewContext('({ samples: [{ coordinate: [0.25, 0.5], offsetMeters: 2 }], float: n => new Float32Array(n), double: n => new Float64Array(n), rgba: new Float32Array([5, 0, 0, 1]) })');
+  const { queue } = setup({ allocateFloat64: foreign.double, allocateFloat32: foreign.float });
+  const handle = queue.request('a', foreign.samples), batch = queue.beginBatch();
+  assert.equal(queue.complete(batch.token, { rgba: foreign.rgba, count: 1 }), true);
+  assert.deepEqual(handle.resolve(), { status: 'resolved', altitudes: [7] }); queue.dispose();
+  for (const Base of [Float64Array, runInNewContext('Float64Array')]) {
+    class Custom extends Base {}
+    const refused = setup({ allocateFloat64: length => new Custom(length) });
+    assert.throws(() => refused.queue.request('a', [sample(.1)])); refused.queue.dispose();
+  }
+  class Samples extends Array {}
+  const subclassed = setup(); assert.throws(() => subclassed.queue.request('a', Samples.from([sample(.1)]))); subclassed.queue.dispose();
+});
+
+test('replacing a full owner counts only the points that survive it', () => {
+  const { queue } = setup(), full = (offset, count = 65536) => Array.from({ length: count }, (_, index) => sample(offset + index / 65536));
+  queue.request('full', full(0)); queue.request('shared', [sample(0)]);
+  assert.throws(() => queue.request('full', full(2)), 'the shared point survives the replaced owner');
+  queue.request('full', full(2, 65535)); assert.throws(() => queue.request('extra', [sample(9)]));
+  queue.request('shared', [sample(2)]); queue.request('extra', [sample(9)]); queue.dispose();
 });

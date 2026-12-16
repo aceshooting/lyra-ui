@@ -152,8 +152,26 @@ function plainRecord(input: unknown, allowed: readonly string[]): Record<string,
   return out;
 }
 
+/** Run an adapter-data inspection; a revoked or throwing proxy becomes an `invalid` error, never a raw exception. */
+function inspect<T>(read: () => T): T {
+  try { return read(); }
+  catch (error) {
+    if (error instanceof DashboardError) throw error;
+    return invalid('Dashboard record could not be inspected safely.');
+  }
+}
+
+/** The metadata of an adapter record, read once as an own data property and copied. */
+function copyRecordMetadata(input: unknown): DashboardMetadata {
+  return inspect(() => {
+    if (input === null || typeof input !== 'object' || Array.isArray(input)) invalid('Expected an object.');
+    return object(copyDashboardJson(ownDataProperty(input, 'metadata'))) as unknown as DashboardMetadata;
+  });
+}
+
 /** Validate the record envelope shallowly and snapshot each definition individually so history scales beyond one 4 MB snapshot. */
-function copyDashboardRecord(input: unknown): DashboardRecord {
+function copyDashboardRecord(input: unknown): DashboardRecord { return inspect(() => copyDashboardRecordUnchecked(input)); }
+function copyDashboardRecordUnchecked(input: unknown): DashboardRecord {
   const envelope = plainRecord(input, ['metadata', 'definition', 'history', 'publications']);
   for (const required of ['metadata', 'definition', 'history', 'publications']) {
     if (!Object.hasOwn(envelope, required)) invalid('Incomplete dashboard record.');
@@ -263,7 +281,7 @@ export class DashboardStore {
 
   async #check(context: DashboardContext, operation: DashboardOperation, id?: string, metadata?: DashboardMetadata, source?: string): Promise<void> {
     identifier(context.actorId); identifier(context.tenantId); identifier(context.workspaceId);
-    if (metadata && (metadata.tenantId !== context.tenantId || metadata.workspaceId !== context.workspaceId || metadata.id !== id)) throw new DashboardError('denied', 'Dashboard access denied.');
+    if (metadata !== undefined && (metadata.tenantId !== context.tenantId || metadata.workspaceId !== context.workspaceId || metadata.id !== id)) throw new DashboardError('denied', 'Dashboard access denied.');
     if (!await this.#options.authorize({ context, operation, ...(id === undefined ? {} : { id }), ...(metadata === undefined ? {} : { metadata }), ...(source === undefined ? {} : { source }) })) throw new DashboardError('denied', 'Dashboard access denied.');
   }
   #definition(input: unknown, context: DashboardContext): DashboardDefinition {
@@ -288,7 +306,7 @@ export class DashboardStore {
     await this.#check(context, operation, id);
     const raw = await this.#options.adapter.read(context, id, operation);
     if (!raw) throw new DashboardError('missing', 'Dashboard is unavailable.');
-    const metadata = copyDashboardJson(raw.metadata) as unknown as DashboardMetadata;
+    const metadata = copyRecordMetadata(raw);
     await this.#check(context, operation, id, metadata);
     return metadata;
   }
@@ -317,7 +335,9 @@ export class DashboardStore {
     await this.#check(context, 'list');
     const items: DashboardMetadata[] = [];
     for (const record of page.records) {
-      try { await this.#check(context, 'read', record.metadata.id, record.metadata); items.push(copyDashboardJson(record.metadata) as unknown as DashboardMetadata); }
+      // One copy is both authorized and listed, so a getter cannot show the check one record and the caller another.
+      const metadata = copyRecordMetadata(record);
+      try { await this.#check(context, 'read', metadata.id, metadata); items.push(metadata); }
       catch (error) { if (!(error instanceof DashboardError) || error.code !== 'denied') throw error; }
     }
     return { items, ...(page.cursor === undefined ? {} : { cursor: page.cursor }) };

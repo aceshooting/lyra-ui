@@ -19,7 +19,7 @@ registration-free `gen-view.class.js` and `devtools.class.js` entries.
 Node must satisfy the package's declared engine, and the installed Lyra UI must satisfy its peer
 range. A type-only import of a browser API does not make its runtime server-compatible.
 
-The 1.0 profile covers catalog-bound views, restricted input streams, rendering and state,
+The 2.x profile covers catalog-bound views, restricted input streams, rendering and state,
 chat, repair/replay, and saved/live dashboards through those public entries. It also includes
 [static SSR](ssr.md) under its 13-role `lyra-gen-static-v1` profile, the exact
 [AI SDK integration](ai-sdk.md), and the owned [A2UI processor and AG-UI/A2A host recipes](a2ui.md).
@@ -136,14 +136,14 @@ separate. Views, runtime snapshots and replay formats retain string version `'1'
 format `lyra-dashboard` and instance state use numeric version `1`. The reviewed catalog remains
 `lyra-reviewed` / `'1'`, with its declared roles and the five `chat`, `forms`, `data`, `retrieval`
 and `agent-ops` presets. A catalog role, property, default or preset change needs an explicit catalog
-compatibility decision even if TypeScript still compiles. Package `1.0.0` does not change these
-format values. An SDK or protocol pin change requires qualification of that exact integration;
+compatibility decision even if TypeScript still compiles. Packages `1.0.0` and `2.0.0` did not change
+these format values. An SDK or protocol pin change requires qualification of that exact integration;
 it does not imply support for all upstream versions or automatic migration of stored content.
 
 ## Upgrades
 
 Pin the package version and use a lockfile. Review its release notes, declared Lyra UI peer range
-and exported entry points before upgrading. The 1.x compatibility contract preserves documented
+and exported entry points before upgrading. The 2.x compatibility contract preserves documented
 public APIs, defaults, diagnostic meanings and admission/cancellation behavior across minor and
 patch releases; an incompatible change requires a major release and migration guidance.
 The separately experimental `adapters/a2ui-candidate.js` entry may change incompatibly in a minor
@@ -205,7 +205,7 @@ the exact release candidate. It does not require implementing every conditional 
 Before designating that profile stable, all of the following must hold:
 
 - Every included nonconditional acceptance item has implemented behavior, a documented limit and
-  passing evidence; there are no unresolved P0 defects in that profile. Excluded and deferred
+  passing evidence; there are no unresolved release-blocking defects in that profile. Excluded and deferred
   items remain explicitly listed rather than counted as support.
 - Every catalog role has runtime-validated metadata/examples and populated or open composition
   tests. The complete declared browser workflow passes Chromium, Firefox and WebKit, including
@@ -229,9 +229,9 @@ Before designating that profile stable, all of the following must hold:
   limitations. Candidate fixtures do not count toward stable coverage. No complete-conformance
   claim is made for a deliberately restricted host or protocol profile.
 
-The record must link the corresponding raw results and reproduction commands. 1.0.0 meets this
+The record must link the corresponding raw results and reproduction commands. 1.0.0 met this
 checklist except the numerical timing/memory campaign, which follows release. Opt-in region error
-isolation is not part of 1.0.
+isolation was not part of 1.0; it is available since 1.2.
 
 ## Criteria for promotion into Lyra UI
 

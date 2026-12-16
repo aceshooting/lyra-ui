@@ -150,7 +150,7 @@ function labels(data, view, contextAvailable) {
     if (node ? data.nodeLabels === 'none' || (data.nodeLabels !== 'always' && zoom < 0.5) : !data.withEdgeLabels || zoom < (data.edgeLabelMinZoom ?? 0.6)) return;
     if (!node && appearance && ((appearance.edgeWidths?.[edge] ?? view.style.lineWidth) <= 0 || (appearance.edgeColors?.[edge * 4 + 3] ?? view.style.muted.a) <= 0)) return;
     const text = node ? data.labels?.[item] : data.edgeLabels?.[edge]; if (!text) return;
-    const a = at(data, node ? item : data.source[edge]), b = node ? a : at(data, data.target[edge]);
+    const a = at(data, node ? item : data.source[edge]);
     const anchor = node ? a : pathPoint(data, edge, 0.5, view), projected = project(anchor, view); if (!projected) return;
     let radius = (data.sizes?.[item] ?? view.style.pointSize) / 2;
     if (node && appearance) {
@@ -166,7 +166,9 @@ function labels(data, view, contextAvailable) {
   if (nodesPaint || edgesPaint) {
     result.Q++; paint(view.state.focus);
     if (view.state.hover !== view.state.focus) { result.Q++; paint(view.state.hover); }
-    for (let item = 0; item < data.nodeCount + data.source.length && result.W < limit; item++) {
+    // Only rows of an enabled label class are scanned.
+    const start = nodesPaint ? 0 : data.nodeCount, end = edgesPaint ? data.nodeCount + data.source.length : data.nodeCount;
+    for (let item = start; item < end && result.W < limit; item++) {
       result.Q++; if (item !== view.state.focus && item !== view.state.hover) paint(item);
     }
   }

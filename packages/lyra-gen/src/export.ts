@@ -126,7 +126,11 @@ export function exportLyraTemplate(view: LyraGenView, catalog: LyraGenCatalog, p
       const zone = formatDateProperties(effectiveProps)['timeZone'];
       const index = properties.findIndex(property => property.startsWith(' .timeZone='));
       if (index >= 0) properties.splice(index, 1);
-      if (zone !== undefined) properties.push(` .timeZone=\${${expression(zone)}}`);
+      // The computed zone passes the same allowlist and policy gate as every other property.
+      if (zone !== undefined) {
+        if (approved.properties.includes('timeZone') && !referenceOrSecret(zone) && policy.allowProperty(node, 'timeZone', zone)) properties.push(` .timeZone=\${${expression(zone)}}`);
+        else if (!diagnostics.some(item => item.path === `${path}/props/timeZone`)) diagnostics.push({ code: 'export.redacted', path: `${path}/props/timeZone`, message: 'Property omitted by export policy.', severity: 'warning' });
+      }
     }
     for (const name of component.required ?? []) {
       if (!properties.some(property => property.startsWith(` .${name}=`))) return error(path, 'Required property cannot be exported after redaction or binding removal.');

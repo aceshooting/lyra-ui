@@ -209,7 +209,10 @@ collection purposes and exact field approvals, use the [field policy](security.m
 Source ids and citations are caller data. Resolve them against sources authorized for the current
 viewer; an apparent citation or a source-shaped label does not establish evidence or permission.
 The controller accepts a viewer-authorized `sources` map, replaces generated source labels from
-that map, and turns unavailable citations into inert fallback text. Call `refreshSources()` after
+that map, and turns unavailable citations into inert fallback text. Generated `bindings`, `reads`,
+`liveReads`, `itemReads` and `computes` targeting an authorized node's `sourceId`, `label`,
+`heading`, `status`, `href` or `disabled`, and its `a11y.label`, are dropped so they cannot replace
+the host label at render time. Call `refreshSources()` after
 permissions change, and `resolveCitation(surfaceId, nodeId)` immediately before opening a source.
 `moveChatSurface()` moves an existing shell between transcript and panel; the example leaves a
 return link and reuses the view. Keep host state, focus return and teardown within that lifecycle.

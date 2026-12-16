@@ -54,7 +54,7 @@ export type DocxTableAction =
   | Readonly<{ type: 'table-cell-borders'; target: DocxTableBorderTarget; style: DocxTableBorderStyle; widthPoints: number; color: string }>
   /** Total width: 15–1440 points in twentieth-point steps, at least 15 per column. Columns become equal widths. */
   | Readonly<{ type: 'table-width'; widthPoints: number }>;
-/** Existing plain body inline images; resize uses 1–1440 points on each axis. */
+/** Existing plain body inline images; resize uses 1–1440 points on each axis. CR and CRLF in a title or description are stored as LF. */
 export type DocxImageAction =
   | Readonly<{ type: 'resize-image'; widthPoints: number; heightPoints: number }>
   | Readonly<{ type: 'image-description'; title: string; description: string }>
@@ -219,10 +219,11 @@ export interface DocxSnapshot {
   readonly error: Readonly<{ code: DocxRefusalCode }> | null;
 }
 export interface DocxSelectionLease {
-  /** Release retained selection; repeated calls are safe. */
+  /** Release retained selection; repeated calls are safe. Composition, a selection change or an edit also revokes it. */
   release(): void;
 }
 export interface DocxSerializationOptions {
+  /** An `AbortSignal` from any realm; a signal-like object is refused with `invalid-option`. */
   signal?: AbortSignal;
   expectedRevision?: DocxRevision;
 }
@@ -237,6 +238,7 @@ export interface DocxSession {
   snapshot(): Readonly<DocxSnapshot>;
   /** No initial callback. Read state before and after subscribing. */
   subscribe(listener: () => void): () => void;
+  /** `signal` is an `AbortSignal` from any realm; a signal-like object is refused with `invalid-option`. */
   open(source: DocxSource, options?: { signal?: AbortSignal }): Promise<DocxResult<DocxRevision>>;
   /** Table availability is advisory and pure; execute verifies canonical topology and bounds. */
   can(command: DocxAction): DocxCommandAvailability;

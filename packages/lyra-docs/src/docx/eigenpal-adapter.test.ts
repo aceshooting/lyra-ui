@@ -5,7 +5,7 @@ import { openEigenpalDocument } from './eigenpal-adapter.js';
 import type { DocxEngineEvent } from './engine-port.js';
 import { normalizeImageReplacement } from './image-insertion-input.js';
 import type { DocxResult } from './types.js';
-import { deferred, documentToolsHarness, harness, imageHarness, insertionHarness, replacementHarness, tableHarness } from '../../test/eigenpal-adapter-harness.js';
+import { deferred, documentToolsHarness, found, harness, imageHarness, insertionHarness, replacementHarness, tableHarness } from '../../test/eigenpal-adapter-harness.js';
 
 test('adapter opens an inert surface and observes changes before enabling native input', async () => {
   const h = harness();
@@ -109,7 +109,7 @@ test('command and replacement observers receive formatting finalized after the c
       observed = port.inspect().formatting.alignment;
     });
     if (replace) {
-      const match = port.find('a', { matchCase: false, wholeWord: false, limit: 1 }).matches[0]!;
+      const match = found(port.find('a', { matchCase: false, wholeWord: false, limit: 1 })).matches[0]!;
       assert.equal(port.replaceMatch(match.token, 'replacement').ok, true);
     } else assert.equal((await port.execute({ type: 'alignment', value: 'center' }, undefined, () => ({ ok: true, value: undefined }))).ok, true);
     assert.equal(observed, 'center');
@@ -153,7 +153,7 @@ test('replacement refuses reentrant navigation to another match before writing',
   assert(opened.ok);
   const port = opened.value;
   let nested = false;
-  const matches = port.find('a', { matchCase: false, wholeWord: false, limit: 2 }).matches;
+  const matches = found(port.find('a', { matchCase: false, wholeWord: false, limit: 2 })).matches;
   port.subscribe(event => {
     if (event === 'user-selection' && !nested) { nested = true; port.selectMatch(matches[1]!.token); }
   });
@@ -172,7 +172,7 @@ test('replacement refuses a save started by a selection observer and keeps its i
   h.saveWith(() => pending.promise);
   let saving: Promise<Uint8Array> | undefined;
   port.subscribe(event => { if (event === 'user-selection') saving = port.save(new AbortController().signal); });
-  const match = port.find('a', { matchCase: false, wholeWord: false, limit: 2 }).matches[0]!;
+  const match = found(port.find('a', { matchCase: false, wholeWord: false, limit: 2 })).matches[0]!;
   assert.deepEqual(port.replaceMatch(match.token, 'replacement'), { ok: false, code: 'busy' });
   assert.equal(h.executions(), 0); assert.equal(h.child.inert, true);
   pending.resolve(new ArrayBuffer(0)); await saving;

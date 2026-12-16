@@ -2,6 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '@aceshooting/lyra-translations/fr.js';
 import { answerBlocksCatalog, dashboardCatalog } from '../../src/catalog.js';
 import { LyraGenViewElement } from '../../src/gen-view.js';
+import { numberFormatProperties, numberFormatter } from '../../src/catalogs/number-format.js';
 import type { LyraGenCatalog, LyraGenNode, LyraGenView } from '../../src/types.js';
 
 interface UpdatingElement extends HTMLElement { readonly updateComplete: Promise<boolean> }
@@ -63,5 +64,28 @@ describe('the shared number format in rendered roles', () => {
     expect(text).to.include(squash(new Intl.NumberFormat('fr', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(1200)).slice(0, 2));
     const legendText = subject.shadowRoot!.querySelector('[part~="legend-text"]');
     expect(squash(legendText?.textContent)).to.equal('');
+  });
+});
+
+describe('number formats: signs and the unlocalized fallback', () => {
+  type DurationFormatter = new (locale: string, options: { style: string }) => { format(value: Record<string, number>): string };
+  const DurationFormat = (Intl as unknown as { DurationFormat?: DurationFormatter }).DurationFormat;
+
+  it('lets the locale place the sign of a negative duration', () => {
+    const format = numberFormatter({ style: 'duration', unit: 'hour' }, 'sw');
+    const expected = DurationFormat
+      ? new DurationFormat('sw', { style: 'short' }).format({ hours: -2 })
+      : new Intl.NumberFormat('sw', { style: 'unit', unit: 'hour', unitDisplay: 'short' }).format(-2);
+    expect(format(-2)).to.equal(expected);
+  });
+
+  it('keeps the sign where the locale pattern for the amount drops it', () => {
+    const format = numberFormatter({ style: 'duration', unit: 'hour', unitDisplay: 'long' }, 'he');
+    expect(format(-2)).to.not.equal(format(2));
+  });
+
+  it('formats a role without a view locale in English, not the platform default', () => {
+    const props = numberFormatProperties({ format: { style: 'decimal', maximumFractionDigits: 1 } }) as { valueFormatter: (value: number) => string };
+    expect(props.valueFormatter(1234.5)).to.equal(new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(1234.5));
   });
 });

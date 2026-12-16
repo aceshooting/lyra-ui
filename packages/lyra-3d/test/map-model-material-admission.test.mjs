@@ -111,3 +111,25 @@ for (const [key, value] of [
     assert.ok(patchModelMaterialShader(ShaderLib.standard, frame(), profile).programKey.startsWith('lr-map-material-1:'));
   });
 }
+
+test('interleaved byte attributes may use the widest glTF stride', () => {
+  const input = fixture(); const stride = 252, array = new Uint8Array(stride * 3);
+  for (let row = 0; row < 3; row++) array.set([0, 0, 255, 255], row * stride + 248);
+  input.geometry.attributes.color = { array, itemSize: 4, normalized: true, count: 3, stride, offset: 248 };
+  assert.equal(validateModelMaterialChannels(input).colorComponents, 4);
+  input.geometry.attributes.color.stride = 256;
+  assert.throws(() => validateModelMaterialChannels(input), TypeError);
+});
+
+test('shader patching refuses unexpected members, accessors and NUL bytes', () => {
+  const profile = validateModelMaterialChannels(fixture()); const { vertexShader, fragmentShader } = ShaderLib.standard;
+  const shaders = () => ({ vertexShader, fragmentShader }); let reads = 0;
+  patchModelMaterialShader(shaders(), frame(), profile);
+  const getter = { enumerable: true, get() { reads++; return ''; } };
+  for (const [input, value] of [[shaders(), { ...frame(), extra: 1 }], [Object.create(shaders()), frame()],
+    [Object.assign(Object.create({}), shaders()), frame()], [{ ...shaders(), extra: 1 }, frame()], [{ ...shaders(), [Symbol('extra')]: 1 }, frame()],
+    [Object.defineProperty(shaders(), 'uniforms', getter), frame()],
+    [shaders(), Object.defineProperty(frame(), 'key', getter)], ...['vertexPrelude', 'fragmentPrelude', 'defines'].map(key => [shaders(), { ...frame(), [key]: `${frame()[key]}\0` }])])
+    assert.throws(() => patchModelMaterialShader(input, value, profile), TypeError);
+  assert.equal(reads, 0);
+});

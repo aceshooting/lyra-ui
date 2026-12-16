@@ -33,7 +33,10 @@ Import an individual engine entry to avoid loading the other engines. Component 
 accessible alternatives remain the responsibility of the host.
 
 The panorama engine uses an already-loaded image or the host's existing video element; it does
-not fetch media or create a second player. The model engine accepts model bytes, rejects
+not fetch media or create a second player. In a browser, media is recognised by its platform
+interface, so canvases, bitmaps, images and videos from another window are accepted and look-alike
+objects are refused whatever document they claim; dimensions come from the interface itself. Video
+frame observation follows the visibility and window of the document presenting the canvas. The model engine accepts model bytes, rejects
 external resources before parsing, and enforces the exported `MODEL_LIMITS`. Its `admitModel()`
 helper reports admission failures through `ModelAdmissionError`; it does not fetch URLs.
 
@@ -65,6 +68,16 @@ point (`p`) and line (`l`) records require single ASCII spaces between the direc
 references; repeated internal spaces and tabs are rejected. Positive and negative references
 remain supported. These restrictions keep admission and format-loader token boundaries aligned.
 
+Each OBJ object or group becomes one drawable, so it may hold only one kind of record: faces,
+lines or points. Its faces and points must use vertices that all carry colors or all omit them,
+and every corner of a face must supply the texture coordinate and normal references that its first
+corner supplies. A vertex-only file whose first vertex has a color needs colors on all of them.
+Other combinations are refused as `unsupported`. ASCII STL may be shorter than 84 bytes and may
+start with whitespace; control characters in a solid name are refused. An empty PCD cloud loads as
+an empty model. Strided glTF accessors may cross a stride boundary or omit the padding after the
+last row. Drawables without vertices are not items, an item's position is the center of its own
+geometry without its child nodes, and point colors outside 0 to 1 are clamped.
+
 ## Engine contract
 
 Every engine reports `contract: 1`, and Lyra UI validates the loaded module structurally (the
@@ -90,7 +103,9 @@ import { LYRA_3D_CONTRACT, type Lyra3dEngine, type Lyra3dHost } from '@aceshooti
 Graph, points and panorama numeric columns require typed arrays backed by ordinary `ArrayBuffer`
 objects. Shared-memory buffers are unsupported: admission rejects them before inspecting or copying
 their elements. Accepted numeric columns are copied for the engine revision; application callbacks
-and native media objects remain caller-owned integrations.
+and native media objects remain caller-owned integrations. Points label, axis and tick arrays are
+read by index as own data elements, never through their iterators, and each axis or tick field is
+read once; holes and accessor elements are rejected with a `RangeError`.
 
 Spatial graph presentation accepts `spatialAppearance.edgeCurvatures`, a `Float32Array` with one
 finite signed value per edge. Admission owns a copy and clamps values to `[-1, 1]`; omitted or
@@ -120,7 +135,9 @@ Other engines may omit this optional method. Importing the `xr` entry does not a
 capabilities or load a renderer. Explicitly calling `isLyra3dXrSupported()` queries
 `immersive-vr` support in a secure context; it does not request permission or create a session.
 A positive result does not guarantee that a later request will succeed on a particular browser
-or headset.
+or headset. A prepared points presentation queries support and requests its session from the
+window that owns the engine's canvas (an iframe or pop-out window rather than the module's
+global); a canvas whose document has no window reports `unavailable`.
 
 Prepare the already-mounted engine before the entry gesture. Then call the prepared
 presentation's `enter()` directly from that gesture, with no intervening `await`:
@@ -181,7 +198,8 @@ view. Changes to prepared scene facts require a fresh preparation before entry.
 after the old native ownership and renderer have retired; it does not certify replacement drawing.
 The engine constructs a fresh inline viewport from its latest state and calls the host's
 `restored()` only after a successful default-target draw. Zero-sized allocation waits for a
-nonzero resize. Recovery failure follows the ordinary `lost('error')` fallback. Disposing the
+nonzero resize, and a context lost before that first draw waits for its restoration instead of
+failing; `restored()` is still called once, after the draw. Recovery failure follows the ordinary `lost('error')` fallback. Disposing the
 engine prevents reconstruction and further host callbacks. The host retains responsibility for
 accessible controls and inline alternatives; this entry does not add component XR controls.
 
@@ -325,6 +343,19 @@ keep it disabled. Current effect load/allocation/render failure reports the exis
 lost-error signal, so components use their normal fallback chain. A restored enabled effect must
 be ready before the host receives `restored`.
 
+Disabling glow, changing style, losing the context or disposing the engine while a glow setup
+started by `mount()` is pending supersedes only that setup: the mount still completes and starts
+layout. Budget refusals of custom replacement storage carry an own `reason: 'budget'` property,
+like mesh admission budget errors.
+
+After a lost WebGL context is restored, the graph engine resumes force layout only when the loss
+interrupted a layout that had not settled; a converged layout keeps its coordinates. Layout frames
+must hold exactly one finite xyz row per node, otherwise layout stops with the lost-error signal.
+`setPins` reads each transaction field once and ignores a transaction whose field getter disposes
+or replaces the graph. A spatial edge named by `state.focus` uses the focus color and a two-pixel
+wider stroke, ahead of selection and hover. Label and dash rows are copied by index, so custom array
+iterators are never invoked.
+
 ## Core building blocks
 
 - `createLyra3dViewport(container, host, options)` creates the renderer, a scene whose world
@@ -336,6 +367,11 @@ be ready before the host receives `restored`.
   while an omitted callback or `false` preserves orbiting. A renderer or picker failure stops
   interaction and reports `host.lost('error', 'Rendering failed.')` once; dispose that viewport
   before mounting a replacement. Application callback exceptions remain observable to the caller.
+  Pointer positions are mapped from the canvas's on-screen box into the size passed to `resize()`,
+  so picking, hover and panning stay accurate under a CSS transform such as `scale()`. The backing
+  store lowers its device pixel ratio when needed so that neither edge exceeds 8192 device pixels
+  or the GPU's reported viewport, renderbuffer and texture limits, and its area stays within
+  33,554,432 device pixels; CSS sizes and coordinates are unchanged.
 - `fitOrbitCamera`, `focusOrbitCamera`, `orbitBy`, `panBy`, `zoomBy` and `projectOrbitPoint` use
   the same camera fields (`yaw`, `pitch`, `distance`, `target`) and orientation convention as
   Lyra UI's built-in Canvas 3D renderer. World coordinates are bounded independently of camera
@@ -343,7 +379,10 @@ be ready before the host receives `restored`.
 - `createPickColors`, `createPickMaterial` and `Lyra3dIdPicker` implement GPU id picking: a pick
   costs about the same at any item count.
 - `resolveLyra3dStyle` validates the plain style values (colors, palette, sizes, font, device
-  pixel ratio, reduced motion, forced colors) a component resolves from its design tokens.
+  pixel ratio, reduced motion, forced colors) a component resolves from its design tokens. The
+  palette's first 256 own data entries are read by index, without getters, iterators or array
+  species; a font family longer than 1024 characters falls back to the default. Engines keep their
+  own copy of the style they were given, so later changes to the caller's object have no effect.
 - `startLyra3dTask` runs an iterative kernel in a module worker and transfers typed-array outputs.
   When no worker can start, the same kernel runs on the main thread in short time slices. Create
   the worker at the call site so bundlers find it:
@@ -358,7 +397,10 @@ be ready before the host receives `restored`.
   ```
 
   The worker module calls `serveLyra3dTask(createLayoutKernel)`. Vite, webpack 5 and Rollup with
-  a worker plugin handle this pattern without extra configuration.
+  a worker plugin handle this pattern without extra configuration. A kernel factory, `update()` or
+  `step()` that throws, or an output that cannot be posted, ends the task and reaches `onError` in
+  either mode; a throwing factory in the worker is reported rather than retried on the main thread,
+  and `task.update()` never throws at its caller.
 
   Under a Content-Security-Policy the module workers (graph layout and model preparation) need
   `worker-src` to allow the origin that serves the package's worker files (`'self'` for a bundled

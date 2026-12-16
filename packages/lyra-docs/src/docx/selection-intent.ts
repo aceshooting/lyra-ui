@@ -12,9 +12,10 @@ export class DocxSelectionIntent {
     private readonly qualifies: (snapshot: DocxSnapshot) => boolean,
   ) {}
 
+  /** False once the lease is spent, the revision or selection moved, or an input composition is open. */
   valid(session: DocxSession | null): boolean {
     const snapshot = session?.snapshot();
-    return this.phase === 'owned' && session === this.session && snapshot?.status === 'ready' &&
+    return this.phase === 'owned' && session === this.session && snapshot?.status === 'ready' && !snapshot.composing &&
       snapshot.revision?.documentId === this.revision.documentId && snapshot.revision.value === this.revision.value &&
       snapshot.selection.version === this.selectionVersion && this.qualifies(snapshot);
   }

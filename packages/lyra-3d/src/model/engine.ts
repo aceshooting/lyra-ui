@@ -1,8 +1,9 @@
-import { AmbientLight, Box3, Color, DirectionalLight, Line, LineBasicMaterial, Material, MeshBasicMaterial, Object3D, Points, PointsMaterial, PerspectiveCamera, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
+import { AmbientLight, type BufferGeometry, Color, DirectionalLight, Line, LineBasicMaterial, Material, MeshBasicMaterial, Object3D, Points, PointsMaterial, PerspectiveCamera, Raycaster, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle, type Lyra3dWorldPoint } from '../core/contract.js';
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, LYRA_3D_WORLD_LIMIT, orbitCameraPose, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
-import { DEFAULT_LYRA_3D_STYLE, type Lyra3dRgba } from '../core/style.js';
+import { DEFAULT_LYRA_3D_STYLE, snapshotLyra3dStyle, type Lyra3dRgba } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
+import { snapshotVisualState } from '../core/visual-state.js';
 import { createPointsEngine } from '../points/engine.js';
 import type { PointsEngine, PointsEngineData } from '../points/types.js';
 import { admitModel, ModelAdmissionError } from './admission.js';
@@ -51,6 +52,8 @@ function worldBounds(parsed: ParsedModel): void {
     if (!Number.isFinite(value) || Math.abs(value) > LYRA_3D_WORLD_LIMIT) throw new RangeError('Model exceeds the renderer world range');
   }
 }
+/** Authored colors may exceed the displayable range that the points engine admits. */
+const unit = (value: number): number => Math.min(1, Math.max(0, value));
 function pointData(parsed: ParsedModel): PointsEngineData | null {
   const clouds: Points[] = []; let other = false; let count = 0; let hasColors = false;
   parsed.object.updateMatrixWorld(true);
@@ -73,7 +76,7 @@ function pointData(parsed: ParsedModel): PointsEngineData | null {
       const i = index?.getX(row) ?? row;
       point.fromBufferAttribute(position, i).applyMatrix4(cloud.matrixWorld);
       positions[offset] = point.x; positions[offset + 1] = point.y; positions[offset + 2] = point.z;
-      if (colors) { colors[offset] = (rgb?.getX(i) ?? 1) * tint.r; colors[offset + 1] = (rgb?.getY(i) ?? 1) * tint.g; colors[offset + 2] = (rgb?.getZ(i) ?? 1) * tint.b; }
+      if (colors) { colors[offset] = unit((rgb?.getX(i) ?? 1) * tint.r); colors[offset + 1] = unit((rgb?.getY(i) ?? 1) * tint.g); colors[offset + 2] = unit((rgb?.getZ(i) ?? 1) * tint.b); }
       offset += 3;
     }
   }
@@ -85,6 +88,9 @@ function drawableData(parsed: ParsedModel): { drawables: Drawable[]; objects: Ob
   parsed.object.updateMatrixWorld(true);
   parsed.object.traverse((object) => {
     if (!('geometry' in object) || !('material' in object)) return;
+    // An empty geometry has nothing to select and no position.
+    const geometry = object.geometry as BufferGeometry;
+    if (!geometry.getAttribute('position')?.count) return;
     convert ||= modelGpuAttributesNeedConversion(object);
     const current = object as Object3D & { material: Material | Material[] };
     const original = current.material;
@@ -95,7 +101,9 @@ function drawableData(parsed: ParsedModel): { drawables: Drawable[]; objects: Ob
       const highlight = object instanceof Points ? new PointsMaterial({ size: (material as PointsMaterial).size, sizeAttenuation: (material as PointsMaterial).sizeAttenuation }) : object instanceof Line ? new LineBasicMaterial() : new MeshBasicMaterial({ side: material.side });
       return { material, highlight, opacity: material.opacity, transparent: material.transparent };
     });
-    new Box3().setFromObject(object).getCenter(center);
+    // The drawable's own geometry only: its child nodes are separate items.
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    geometry.boundingBox!.getCenter(center).applyMatrix4(object.matrixWorld);
     objectIndices.set(object, result.length);
     objects.push(object);
     result.push({ object, center: { x: center.x, y: center.y, z: center.z }, paints, array: Array.isArray(current.material), original });
@@ -197,6 +205,8 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       throw error;
     } finally { if (conversion && candidate.conversion === conversion) candidate.conversion = undefined; }
   };
+  /** A host notification cannot undo a committed model. */
+  const notifyProgress = (bytes: number): void => { try { host?.progress?.(bytes, bytes); } catch { /* The model stays installed. */ } };
   const positionOf = (item: number): Lyra3dWorldPoint | null => {
     if (!Number.isSafeInteger(item) || item < 0) return null;
     if (current?.points) return current.points.positionOf?.(item) ?? null;
@@ -208,7 +218,9 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (disposed || mounted) throw new Error('Model engine cannot be mounted twice');
       mounted = true; host = nextHost;
       fitOnLoad = options?.fitOnLoad !== false;
-      const created = (services.viewport ?? createLyra3dViewport)(container, {
+      // A failed mount leaves the engine ready for another attempt.
+      const unmount = (): void => { if (!disposed) { mounted = false; host = undefined; } };
+      const createViewport = (): Lyra3dViewport => (services.viewport ?? createLyra3dViewport)(container, {
         hover: (item) => { if (!disposed) host?.hover(item); },
         pick: (item, modifiers) => { if (!disposed) host?.pick(item, modifiers); },
         camera: (value) => { if (!disposed) { camera = normalizeOrbitCamera(value, camera); authoredCamera = true; host?.camera(camera); } },
@@ -216,6 +228,8 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
         rendering: (info) => { if (!disposed) host?.rendering?.(info); },
         restored: () => { if (!disposed) host?.restored?.(); },
       }, { pick, onRestore: paint });
+      let created: Lyra3dViewport;
+      try { created = createViewport(); } catch (error) { unmount(); throw error; }
       if (disposed) { created.dispose(); return; }
       viewport = created;
       try {
@@ -235,22 +249,26 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
           viewport = undefined;
           created.dispose();
         }
+        unmount();
         throw error;
       }
-      if (pendingProgress && !disposed) { host?.progress?.(...pendingProgress); pendingProgress = undefined; }
+      if (pendingProgress && !disposed) { const pending = pendingProgress; pendingProgress = undefined; notifyProgress(pending[0]); }
       if (pendingFailure && !disposed) { pendingFailure = false; host?.lost('error', 'model-parse-failed'); }
     },
     setData(data, nextRevision) {
       if (disposed) return;
       if (!Number.isSafeInteger(nextRevision) || nextRevision <= revision) throw new RangeError('Model revision must increase');
       const admitted = admitModel(data.bytes, data.format);
+      // Reading caller data can dispose the engine or admit a newer revision.
+      if (disposed) return;
+      if (nextRevision <= revision) throw new RangeError('Model revision must increase');
       revision = nextRevision; pendingFailure = false; pendingProgress = undefined; const expected = ++generation;
       controller?.abort(); controller = new AbortController(); const signal = controller.signal;
       void (services.parse ?? parseModel)(admitted, { signal }).then(async (parsed) => {
         if (disposed || expected !== generation) { release({ parsed, drawables: [], objects: [], objectIndices: new Map() }); return; }
         await install(parsed, expected, undefined, undefined, signal);
         if (!disposed && expected === generation) {
-          if (host) host.progress?.(admitted.encodedBytes, admitted.encodedBytes); else pendingProgress = [admitted.encodedBytes, admitted.encodedBytes];
+          if (host) notifyProgress(admitted.encodedBytes); else pendingProgress = [admitted.encodedBytes, admitted.encodedBytes];
         }
       }).catch(() => {
         if (!disposed && expected === generation) {
@@ -290,7 +308,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
             const candidate = parsed; parsed = undefined;
             await install(candidate, expected, undefined, () => {
               settled = true; cleanup(); resolve();
-              if (host) { try { host.progress?.(owned.bytes.length, owned.bytes.length); } catch { /* A host notification cannot undo a committed model. */ } }
+              if (host) notifyProgress(owned.bytes.length);
               else pendingProgress = [owned.bytes.length, owned.bytes.length];
             }, active.signal);
             if (!settled) throw new DOMException('Model preparation was aborted', 'AbortError');
@@ -306,8 +324,20 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
         void execute();
       });
     },
-    setStyle(next) { if (!disposed) { style = next; viewport?.setStyle(next); paint(); } },
-    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; paintState(); } },
+    setStyle(next) {
+      if (disposed) return;
+      const owned = snapshotLyra3dStyle(next);
+      // Inspecting a proxy can dispose the engine.
+      if (disposed) return;
+      style = owned; viewport?.setStyle(owned); paint();
+    },
+    setState(next) {
+      if (disposed) return;
+      const update = snapshotVisualState(next, state, 0);
+      if (disposed) return;
+      // An equal state still draws a frame, which a caller reading the canvas back relies on.
+      state = update.state; paintState();
+    },
     setCamera(next) { if (!disposed) { authoredCamera = true; camera = normalizeOrbitCamera(next, camera); viewport?.setOrbit(camera); } },
     fit,
     focus(item, distance) {

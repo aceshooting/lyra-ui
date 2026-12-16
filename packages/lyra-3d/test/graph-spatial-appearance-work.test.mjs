@@ -217,8 +217,9 @@ test('legacy spatial getter order and custom dash iterator/join behavior survive
   const dash = [4, 2];
   dash[Symbol.iterator] = function* () { iterations++; yield 7; yield 1; };
   dash.join = () => { joins++; return 'custom key'; };
-  assert.deepEqual(admitGraphSpatialAppearance({ edgeDashes: [dash] }, 0, 1).edgeDashes, [[7, 1]]);
-  assert.equal(iterations, 2); assert.equal(joins, 1);
+  // Synchronous and staged admission both copy indexed elements into owned rows.
+  assert.deepEqual(admitGraphSpatialAppearance({ edgeDashes: [dash] }, 0, 1).edgeDashes, [[4, 2]]);
+  assert.equal(iterations, 0); assert.equal(joins, 0);
   assert.deepEqual(finish(createGraphSpatialAppearanceWork({ edgeDashes: [dash] }, 0, 1)).value.edgeDashes, [[4, 2]]);
-  assert.equal(iterations, 2); assert.equal(joins, 1);
+  assert.equal(iterations, 0); assert.equal(joins, 0);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCatalog } from './catalog.js';
 import {
-  createScriptedConversation, resolveScriptedPath, validateScriptedTree,
+  connectScriptedConversation, createScriptedConversation, resolveScriptedPath, validateScriptedTree,
   type LyraGenScriptedBuildResult, type LyraGenScriptedPath, type LyraGenScriptedSnapshot, type LyraGenScriptedTree,
 } from './scripted-conversation.js';
 import type { JsonValue, LyraGenCatalog } from './types.js';
@@ -295,4 +295,25 @@ test('invalid step controls and an unknown controlsOnNavigate are rejected', () 
   const wide = { ...tree, steps: { ...tree.steps, done: { id: 'done', choices: [], controls: step } } };
   assert.throws(() => createScriptedConversation({ tree: wide, catalog, surfaceId: 'guided', buildStep: body, controls: initial, controlsOnNavigate: 'reset' }), TypeError);
   assert.doesNotThrow(() => createScriptedConversation({ tree: wide, catalog, surfaceId: 'guided', buildStep: body, controls: initial }));
+});
+
+test('connect restores focus through a capability check, so a view from another realm still counts as containing focus', async () => {
+  const inner = { shadowRoot: null, isConnected: true };
+  const body_ = {};
+  class FakeView extends EventTarget {
+    document?: import('./types.js').LyraGenView;
+    catalog = catalog;
+    contains(node: unknown): boolean { return node === inner; }
+  }
+  const view = new FakeView();
+  let focused = 0;
+  const target = { ownerDocument: { activeElement: inner, body: body_ }, focus: () => { focused++; } } as unknown as HTMLElement;
+  const conversation = createScriptedConversation({ tree, catalog, surfaceId: 'realm', buildStep: body });
+  const connection = connectScriptedConversation(conversation, view, { resolveFocus: () => target });
+  conversation.restart(); await settle();
+  const document = view.document!;
+  assert.doesNotThrow(() => view.dispatchEvent(new CustomEvent('lr-gen-ready', { detail: { surfaceId: document.surfaceId, revision: document.revision } })));
+  await settle();
+  assert.equal(focused, 1);
+  connection.disconnect();
 });

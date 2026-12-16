@@ -147,7 +147,7 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
-        const formatters = columns.map(column => column.format === undefined && envelope.locale === undefined ? undefined : tableValueFormatter(column.format, envelope.locale ?? 'und'));
+        const formatters = columns.map(column => column.format === undefined && envelope.locale === undefined ? undefined : tableValueFormatter(column.format, envelope.locale ?? 'en'));
         return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map((column, index) => {
           const formatter = formatters[index];
           return html`<td>${formatter ? formatter(row[column.key], column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined) : plainText(row[column.key])}</td>`;

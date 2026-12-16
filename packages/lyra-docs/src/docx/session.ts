@@ -7,7 +7,7 @@ import type { DocxEngineBatchResult, DocxEngineEvent, DocxEnginePort, DocxEngine
 import { normalizeImageInsertion, normalizeImageReplacement, imageInsertionAborted, listenImageInsertionAbort } from './image-insertion-input.js';
 import { DOCX_LIMITS, isDocxImageAction, isDocxTableAction, normalizeDocxAction, normalizeDocxReplacement, normalizeDocxSearch } from './commands.js';
 import { ownDataRecord } from './own-data-record.js';
-import { isUint8Array } from './realm-brands.js';
+import { isAbortSignal, isUint8Array } from './realm-brands.js';
 import type {
   DocxAction, DocxBatchOptions, DocxBatchResult, DocxBatchStep, DocxCommand, DocxCommandAvailability, DocxRefusalCode, DocxResult, DocxRevision,
   DocxSaveReceipt, DocxSerializationOptions, DocxSelection, DocxSelectionLease, DocxSession,
@@ -44,19 +44,34 @@ function searchRevisionOptions(value: unknown, allowSelection = false): DocxResu
     return revision ? ok({ expectedRevision: revision, ...selection }) : refused('invalid-option');
   } catch { return refused('invalid-option'); }
 }
+const nativeAborted = typeof AbortSignal === 'function' ? Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted')!.get! : null;
+const nativeListen = EventTarget.prototype.addEventListener, nativeUnlisten = EventTarget.prototype.removeEventListener;
+/** An abort signal observed only through the platform's own accessors, so no caller code runs while the session changes state. */
+interface OperationSignal { readonly aborted: () => boolean; listen(onAbort: () => void): () => void }
+function operationSignal(signal: AbortSignal): OperationSignal {
+  return {
+    aborted: () => Reflect.apply(nativeAborted!, signal, []) as boolean,
+    listen(onAbort) {
+      Reflect.apply(nativeListen, signal, ['abort', onAbort, { once: true }]);
+      return () => { Reflect.apply(nativeUnlisten, signal, ['abort', onAbort]); };
+    },
+  };
+}
 /** Snapshot an operation's options once, refusing malformed options or a malformed revision before any state changes.
- * The signal stays duck-typed, as before: a signal from another realm or a caller's own signal-like object is used as given. */
-function operationOptions(value: unknown, allowRevision: boolean): DocxResult<{ signal?: AbortSignal; expectedRevision?: DocxRevision }> {
+ * A signal is any realm's `AbortSignal`; its own properties are never read, so a signal-like object is refused. */
+function operationOptions(value: unknown, allowRevision: boolean): DocxResult<{ signal?: OperationSignal; expectedRevision?: DocxRevision }> {
   try {
     if (value === undefined) return ok({});
     const options = ownDataRecord(value);
     if (!options) return refused('invalid-option');
     const signal = options['signal'], revision = allowRevision ? options['expectedRevision'] : undefined;
+    if (signal !== undefined && !isAbortSignal(signal)) return refused('invalid-option');
     const expectedRevision = revision === undefined ? undefined : normalizeDocxRevision(revision);
     if (expectedRevision === null) return refused('invalid-option');
-    return ok({ ...(signal === undefined ? {} : { signal: signal as AbortSignal }), ...(expectedRevision ? { expectedRevision } : {}) });
+    return ok({ ...(signal === undefined ? {} : { signal: operationSignal(signal) }), ...(expectedRevision ? { expectedRevision } : {}) });
   } catch { return refused('invalid-option'); }
 }
+const typedLength = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype) as object, 'byteLength')!.get!;
 interface Operation {
   kind: 'saving' | 'inserting-image' | 'replacing-image';
   controller: AbortController;
@@ -383,23 +398,24 @@ class InternalDocxSession implements DocxSession {
       if (this.cached !== published) break;
     }
   }
-  private begin(signal?: AbortSignal, kind: Operation['kind'] = 'saving'): Operation {
+  private begin(signal?: OperationSignal, kind: Operation['kind'] = 'saving'): Operation {
     const controller = new AbortController();
     let interrupt!: (code: DocxRefusalCode) => void;
     const interruption = new Promise<DocxResult<never>>(resolve => { interrupt = code => resolve(refused(code)); });
     let terminate!: (code: DocxRefusalCode) => void;
     const termination = new Promise<DocxResult<never>>(resolve => { terminate = code => resolve(refused(code)); });
     const aborted = () => { controller.abort(); interrupt('aborted'); };
-    signal?.addEventListener('abort', aborted, { once: true });
+    const unlisten = signal?.listen(aborted);
     const operation = { kind, controller, interruption, termination,
       interrupt: (code: DocxRefusalCode) => { interrupt(code); if (code !== 'aborted') terminate(code); },
-      cleanup: () => { signal?.removeEventListener('abort', aborted); } };
+      cleanup: () => { unlisten?.(); } };
     this.operation = operation;
     return operation;
   }
   private end(operation: Operation) {
-    operation.cleanup();
+    // Release ownership first: a failing cleanup must never leave the session busy.
     if (this.operation === operation) this.operation = null;
+    safely(() => operation.cleanup());
   }
   private current(operation: Operation) { return this.operation === operation; }
   private destroyed() { return this.status === 'destroyed'; }
@@ -449,7 +465,7 @@ class InternalDocxSession implements DocxSession {
     const checked = operationOptions(options, false);
     if (!checked.ok) return checked;
     const { signal } = checked.value;
-    if (signal?.aborted) return refused('aborted');
+    if (signal?.aborted()) return refused('aborted');
     // Read the caller's source once, so a getter cannot pass the size check and then supply other bytes.
     let copy: DocxSource;
     try {
@@ -457,10 +473,15 @@ class InternalDocxSession implements DocxSession {
       const bytes: unknown = kind === 'docx' ? (source as { bytes?: unknown }).bytes : undefined;
       if (kind === 'blank') copy = { kind: 'blank' };
       else if (kind === 'docx' && isUint8Array(bytes)) {
-        if (bytes.byteLength > maxInputBytes) return refused('resource-limit');
+        // The intrinsic length is what a copy allocates; an own `byteLength` property cannot shrink it.
+        if ((Reflect.apply(typedLength, bytes, []) as number) > maxInputBytes) return refused('resource-limit');
         copy = { kind: 'docx', bytes: new Uint8Array(bytes) };
       } else return refused('invalid-option');
     } catch { return refused('invalid-option'); }
+    // Reading the caller's source may have run caller code that destroyed or reused this session.
+    if (!this.owned()) return refused('destroyed');
+    if (this.operation) return refused('busy');
+    if (this.status !== 'idle') return refused('already-open');
     const operation = this.begin(signal);
     this.status = 'opening'; this.publish();
     if (!this.owned() || !this.current(operation)) return refused('destroyed');
@@ -511,7 +532,12 @@ class InternalDocxSession implements DocxSession {
   }
   private engineEvent(emitter: DocxEnginePort, event: DocxEngineEvent) {
     if (this.status !== 'ready' || this.engine !== emitter) return;
-    if (event === 'change' && this.batch?.armed) { this.batch.changes++; return; }
+    if (this.batch?.armed) {
+      // An armed batch publishes once, after it commits or reverts; a mid-batch snapshot would pair
+      // mutated content with the previous revision, dirty flag and save receipt.
+      if (event === 'change') this.batch.changes++;
+      return;
+    }
     // Record the committed change even when its subsequent inspection fails.
     if (event === 'change') {
       this.revision = Object.freeze({ documentId: this.revision!.documentId, value: this.revision!.value + 1 });
@@ -525,13 +551,15 @@ class InternalDocxSession implements DocxSession {
       this.clearSearch();
     }
     if (!this.owned()) return;
+    // A composition that revokes a retained selection changes it, even when the caret kind is unchanged.
+    const revoked = event === 'composition' && this.lease !== null;
     if (event === 'change' || event === 'user-selection' || event === 'composition') this.releaseLease();
     if (!this.owned() || !this.engine || this.status !== 'ready') return;
     let state;
     try { state = this.engine.inspect(); }
     catch { this.failEngine(); return; }
     if (!this.owned() || this.status !== 'ready') return;
-    if (event === 'user-selection' || state.selection !== this.selectionKind) this.selectionVersion++;
+    if (event === 'user-selection' || revoked || state.selection !== this.selectionKind) this.selectionVersion++;
     this.selectionKind = state.selection; this.composing = state.composing;
     this.updateFormatting(state.formatting);
       this.updateTable(state.table ?? null);
@@ -771,6 +799,7 @@ class InternalDocxSession implements DocxSession {
       const result = engine.find(normalized.value.query, normalized.value);
       const failure = this.readFailure(engine, revision);
       if (failure) return refused(failure);
+      if ('ok' in result) return refused(result.code);
       if (generation !== this.searchVersion) return refused('stale-search');
       const matches = result.matches.map(match => {
         const id = randomId();
@@ -1101,7 +1130,9 @@ class InternalDocxSession implements DocxSession {
     const checked = operationOptions(options, true);
     if (!checked.ok) return checked;
     const { signal, expectedRevision } = checked.value;
-    if (signal?.aborted) return refused('aborted');
+    if (signal?.aborted()) return refused('aborted');
+    const regate = this.gate();
+    if (regate) return refused(regate);
     if (expectedRevision && !equalRevision(expectedRevision, this.revision)) return refused('stale-revision');
     if (purpose === 'save') this.receipt = null;
     const revision = this.revision!;
@@ -1133,7 +1164,7 @@ class InternalDocxSession implements DocxSession {
   }
   acknowledgeSaved(receipt: DocxSaveReceipt): DocxResult<void> {
     if (!this.owned()) return refused('destroyed');
-    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image') return refused('busy');
+    if (this.operation?.kind === 'inserting-image' || this.operation?.kind === 'replacing-image' || this.batch) return refused('busy');
     if (!receipt || this.receipt !== receipt || !equalRevision(receipt.revision, this.revision)) return refused('stale-save');
     this.dirty = false;
     this.publish();

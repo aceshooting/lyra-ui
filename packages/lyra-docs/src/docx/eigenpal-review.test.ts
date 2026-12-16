@@ -473,3 +473,17 @@ test('ambiguous comment identifiers receive synthetic identities that never coll
   assert.equal(new Set(result.items.map(item => store.reviewItemKey(item))).size, 3);
   assert(result.items.every(item => item.kind === 'comment' && item.orphaned));
 });
+
+test('a refused tracking change keeps the previous author in the engine and the report', () => {
+  for (const refuse of ['guard', 'exec'] as const) {
+    const h = harness();
+    assert.equal(h.helper.setTracking(true, 'First').ok, true);
+    let guards = 0;
+    if (refuse === 'guard') h.state.guard = () => ++guards > 1 ? { ok: false, code: 'composing' } : { ok: true, value: undefined };
+    else h.state.result = { ok: false, reason: 'unsupported' } as unknown as typeof h.state.result;
+    assert.equal(h.helper.setTracking(false, 'Second').ok, false, refuse);
+    assert.equal(h.state.author, 'First', refuse);
+    h.state.result = { ok: true, changed: true } as typeof h.state.result;
+    assert.equal(h.helper.query().author, 'First', refuse);
+  }
+});

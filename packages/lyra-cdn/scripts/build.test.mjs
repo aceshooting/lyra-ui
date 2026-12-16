@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -156,6 +157,14 @@ test('buildCdn produces a self-contained single-tslib bundle atomically and clea
   writeFileSync(join(broken, 'dist', 'sentinel.txt'), 'kept');
   await assert.rejects(() => buildCdn(broken, uiDir));
   assert.equal(readFileSync(join(broken, 'dist', 'sentinel.txt'), 'utf8'), 'kept');
+  assert.deepEqual(readdirSync(broken), ['dist'], 'no staging directory or notices remain');
+
+  // The catalogs are the compact ones npm consumers get, never lyra-ui's raw build output.
+  const chunks = readdirSync(join(scratch, 'dist', 'chunks')).map(name => readFileSync(join(scratch, 'dist', 'chunks', name), 'utf8'));
+  const bundled = chunks.filter(text => text.includes('Kopiraj'));
+  assert.ok(bundled.length > 0, 'the Serbian Latin catalog is bundled');
+  assert.ok(bundled.some(text => /\.split\(" "\)/u.test(text)), 'in its compact form');
+  assert.deepEqual(readdirSync(scratch).sort(), ['THIRD_PARTY_NOTICES.md', 'dist', 'scripts']);
 });
 
 test('buildMissingCompanions builds only companions whose dist directory is absent', context => {
@@ -166,12 +175,44 @@ test('buildMissingCompanions builds only companions whose dist directory is abse
   const built = [];
   buildMissingCompanions(dir, (cmd, args) => built.push([cmd, ...args]));
   assert.deepEqual(built, [
+    ['pnpm', '--filter', '@aceshooting/lyra-translations', 'build'],
     ['pnpm', '--filter', '@aceshooting/lyra-docs', 'build'],
     ['pnpm', '--filter', '@aceshooting/lyra-3d', 'build'],
   ]);
 });
 
-test('build CLI builds the package dist and prints a summary', () => {
-  const out = execFileSync(process.execPath, [join(packageDir, 'scripts', 'build.mjs')], { encoding: 'utf8' });
-  assert.match(out, /^Single-script CDN build: \d+ JavaScript files, [\d,]+ bytes in dist\.\n$/u);
+test('a build of another checkout reads nothing from this workspace', async context => {
+  const other = mkdtempSync(join(tmpdir(), 'lyra-cdn-other-'));
+  context.after(() => rmSync(other, { recursive: true, force: true }));
+  const packages = join(other, 'packages');
+  const ui = join(packages, 'lyra-ui');
+  const root = join(packages, 'lyra-cdn');
+  for (const directory of [ui, root]) mkdirSync(directory, { recursive: true });
+  writeFileSync(join(ui, 'package.json'), '{}');
+  const built = [];
+  await assert.rejects(() => buildCdn(root, ui, { run: (_command, args, { cwd }) => built.push([args[1], cwd]) }),
+    error => error.code === 'ENOENT' && error.path === join(packages, 'lyra-flags', 'package.json'));
+  assert.deepEqual([...new Set(built.map(([, cwd]) => cwd))], [packages], 'missing companions are built beside that checkout');
+  assert.equal(built.length, 5);
+
+  mkdirSync(join(packages, 'lyra-flags'));
+  writeFileSync(join(packages, 'lyra-flags', 'package.json'), '{"exports":{}}');
+  assert.throws(() => createRequire(join(ui, 'package.json')).resolve('tslib/package.json'));
+  await assert.rejects(() => buildCdn(root, ui, { run: () => {} }), { code: 'MODULE_NOT_FOUND' }, 'npm packages resolve from that checkout');
+  assert.deepEqual(readdirSync(root), []);
+});
+
+test('build CLI builds the named package directory and leaves the workspace package alone', context => {
+  const scratch = mkdtempSync(join(tmpdir(), 'lyra-cdn-cli-'));
+  context.after(() => rmSync(scratch, { recursive: true, force: true }));
+  symlinkSync(join(packageDir, 'scripts'), join(scratch, 'scripts'), 'junction');
+  const stamp = () => ['dist', 'THIRD_PARTY_NOTICES.md'].map(name => {
+    const file = join(packageDir, name);
+    return existsSync(file) ? `${statSync(file).ino}:${statSync(file).mtimeMs}` : undefined;
+  });
+  const before = stamp();
+  const out = execFileSync(process.execPath, [join(packageDir, 'scripts', 'build.mjs'), scratch], { encoding: 'utf8' });
+  assert.match(out, /^Single-script CDN build: \d+ JavaScript files, [\d,]+ bytes in dist\.\n$/mu);
+  assert.equal(existsSync(join(scratch, 'dist', 'lyra-ui.loader.js')), true);
+  assert.deepEqual(stamp(), before);
 });

@@ -62,13 +62,16 @@ export interface LyraGenAgUiViewReducer {
 const INITIAL: LyraGenAgUiViewState = Object.freeze({ status: 'idle', diagnostics: Object.freeze([]) });
 type Container = { view?: JsonValue; liveData?: JsonValue; bindingState?: JsonValue };
 
-const stringMember = (source: object, key: string): string | undefined => {
-  const descriptor = Object.getOwnPropertyDescriptor(source, key);
-  return descriptor && 'value' in descriptor && typeof descriptor.value === 'string' ? descriptor.value : undefined;
-};
+/** An own data member, or undefined for an accessor, a missing member or a revoked or throwing proxy. */
 const member = (source: object, key: string): { readonly value: unknown } | undefined => {
-  const descriptor = Object.getOwnPropertyDescriptor(source, key);
-  return descriptor && 'value' in descriptor ? { value: descriptor.value } : undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    return descriptor && 'value' in descriptor ? { value: descriptor.value } : undefined;
+  } catch { return undefined; }
+};
+const stringMember = (source: object, key: string): string | undefined => {
+  const found = member(source, key);
+  return typeof found?.value === 'string' ? found.value : undefined;
 };
 
 /**

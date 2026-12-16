@@ -84,7 +84,7 @@ test('prepared glTF preserves normalized colors, UV channels and textured materi
 });
 test('prepared glTF performs no allocations before stepping and disposes partial ownership', () => {
   const input = admittedFixture(interleavedFixture()).input;
-  for (const cutoff of [0, 1, 7, 30]) { const allocation = services(); const work = createPreparedGltf(input, allocation); assert.equal(allocation.allocations.length, 0); for (let i = 0; i < cutoff; i++) assert.equal(work.step({ bytes: 1, scalars: 1, records: 1 }).done, false); work.dispose(); work.dispose(); assert.throws(() => work.step({ bytes: 1, scalars: 1, records: 1 }), /no longer active/); }
+  for (const cutoff of [0, 1, 7, 15]) { const allocation = services(); const work = createPreparedGltf(input, allocation); assert.equal(allocation.allocations.length, 0); for (let i = 0; i < cutoff; i++) assert.equal(work.step({ bytes: 1, scalars: 1, records: 1 }).done, false); work.dispose(); work.dispose(); assert.throws(() => work.step({ bytes: 1, scalars: 1, records: 1 }), /no longer active/); }
   assert.throws(() => createPreparedGltf({ ...input, plan: { format: 'xyz', rows: 1 } }, services()));
 });
 

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, InterleavedBufferAttribute, Material, Object3D } from 'three';
-import { instantiatePreparedModel, type ModelInstance, type ModelPreparationBudget, type ModelStorageLease, type ModelStorageReceipt, type PreparedModelAsset } from '../model/model-asset.js';
+import { instantiatePreparedModel, snapshotModelLease, type ModelInstance, type ModelPreparationBudget, type ModelStorageLease, type ModelStorageReceipt, type PreparedModelAsset } from '../model/model-asset.js';
 import { ModelAdmissionError } from '../model/model-admission-error.js';
 import { MODEL_LIMITS } from '../model/limits.js';
 import { aborted } from '../model/model-parser-common.js';
@@ -117,12 +117,11 @@ export function createMapModelChannelWork(input: ChannelInput): ModelIncremental
     current();
     const byteLength = length * 4;
     if (!Number.isSafeInteger(length) || length < 0 || !Number.isSafeInteger(byteLength)) return limited();
-    const lease = budget.reserve(Object.freeze({ token: `map-channel-${owner}-${allocation++}`, purpose, byteLength }));
+    const lease = snapshotModelLease(budget.reserve(Object.freeze({ token: `map-channel-${owner}-${allocation++}`, purpose, byteLength })));
     const entry: Reservation = { lease, receipt: Object.freeze({ key: lease.key, byteLength, purpose }), released: false };
     // A reserve callback can retire the work before returning its new lease.
     if (retired) { release(entry); current(); }
     reservations.add(entry);
-    if (typeof lease.key !== 'string' || !lease.key || typeof lease.release !== 'function') return invalid();
     current();
     const array = kind === 'float' ? new Float32Array(length) : kind === 'index' ? new Uint32Array(length) : new Int32Array(length);
     current();

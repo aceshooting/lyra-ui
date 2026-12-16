@@ -114,3 +114,15 @@ test('the reducer needs a surface identity and a safe state path', () => {
   assert.throws(() => createAgUiViewReducer({ catalog, surfaceId: '' }), TypeError);
   assert.throws(() => createAgUiViewReducer({ catalog, surfaceId: 'board', statePath: '/__proto__' }), TypeError);
 });
+
+test('revoked or throwing proxies are ignored instead of escaping the reducer', () => {
+  const { initial, reduce } = reducer();
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  assert.equal(reduce(initial, revoked.proxy), initial);
+  const hostile = new Proxy({ type: 'STATE_SNAPSHOT' }, { getOwnPropertyDescriptor() { throw new Error('trap'); } });
+  assert.equal(reduce(initial, hostile), initial);
+  const inner = Proxy.revocable({}, {});
+  inner.revoke();
+  assert.doesNotThrow(() => reduce(initial, { type: 'STATE_SNAPSHOT', snapshot: inner.proxy }));
+});

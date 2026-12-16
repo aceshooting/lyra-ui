@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { nextPaintSerial } from '../src/scene/completion-data.mjs';
 import { createSceneCompletionDiagnostics } from '../src/scene/completion.mjs';
 import { completionOwnerFixture } from './fixtures/scene-completion-owner.mjs';
@@ -215,4 +216,11 @@ test('hidden expired and disposed owners suppress work and retire pending native
 test('unavailable same issue camera facts remain absent instead of guessing control eligibility', () => {
   const h = watched(); h.hooks.camera = () => undefined;
   const frame = h.paint(); assert.ok(frame); assert.equal(frame.cameraProfile, undefined); h.close();
+});
+
+test('diagnostics accept a publication token frozen in another realm', () => {
+  const reports = [], diagnostics = createSceneCompletionDiagnostics((input, code) => reports.push([input, code]));
+  const input = { publicationToken: runInNewContext('Object.freeze({})') };
+  diagnostics.unavailable(input, 1); assert.deepEqual(reports, [[input, 'completion-unavailable']]);
+  diagnostics.unavailable({ publicationToken: Object.freeze(new (class Token {})()) }, 1); assert.equal(reports.length, 1);
 });

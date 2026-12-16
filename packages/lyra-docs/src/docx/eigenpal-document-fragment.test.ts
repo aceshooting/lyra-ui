@@ -264,3 +264,28 @@ test('paragraph style entries share fragment heading levels for authored, inheri
   assert(editing.paragraphStyles().items.every(item => item.outlineLevel === null));
   assert.equal(read(h.helper).blocks[0]!.headingLevel, null);
 });
+
+test('fragment text omits deleted, moved-away and fallback content', () => {
+  const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
+  const fallback = { ...el('Fallback', [run(t('fallback copy'))]), namespaceUri: MC } as unknown as OoxmlNode;
+  const choice = { ...el('Choice', [run(t(' chosen'))]), namespaceUri: MC } as unknown as OoxmlNode;
+  const alternate = { ...el('AlternateContent', [choice, fallback]), namespaceUri: MC } as unknown as OoxmlNode;
+  const block = el('p', [run(t('kept')), el('del', [run(el('tab'), el('br'), el('delText', [text('gone')]))]),
+    el('moveFrom', [run(t('moved'))]), el('moveTo', [run(t(' moved'))]), el('r', [alternate])]);
+  const h = fixture([block]);
+  assert.deepEqual(read(h.helper).blocks.map(entry => entry.text), ['kept moved chosen']);
+});
+
+test('a cyclic block subtree is refused instead of walked until the budget runs out', () => {
+  const looping = run(t('loop'));
+  (looping.children as OoxmlNode[]).push(looping as unknown as OoxmlNode);
+  const h = fixture([el('p', [looping])]);
+  assert.equal(h.helper.fragment({ maxBlocks: 16, maxText: 8192 }).ok, false);
+});
+
+test('a block clipped at a surrogate pair by the remaining text budget ends the slice', () => {
+  const h = fixture([el('sdt', [run(t('ab\u{1F600}'))]), paragraph('next')]);
+  const fragment = read(h.helper, { maxText: 3 });
+  assert.deepEqual(fragment.blocks.map(entry => [entry.text, entry.textTruncated]), [['ab', true]]);
+  assert.equal(fragment.next, 1);
+});

@@ -48,7 +48,7 @@ export async function runEditorContracts(page, check, { createEditor }) {
     await remove(id);
   });
 
-  await check('an abort signal that throws when observed is refused once as open-failed and leaves the editor usable', async () => {
+  await check('a look-alike abort signal is refused once, before it is observed, and leaves the editor usable', async () => {
     const id = 'contracts-bad-signal';
     await page.evaluate(id => {
       const element = document.createElement('lr-docx-editor');
@@ -62,7 +62,7 @@ export async function runEditorContracts(page, check, { createEditor }) {
       const refused = await element.newDocument({ signal });
       return { refused, status: element.snapshot()?.status ?? null, errors: [...errors] };
     });
-    assert.deepEqual(outcome, { refused: { ok: false, code: 'open-failed' }, status: 'idle', errors: ['open-failed'] });
+    assert.deepEqual(outcome, { refused: { ok: false, code: 'invalid-option' }, status: 'idle', errors: ['invalid-option'] });
     const reopened = await host(id).evaluate(element => element.newDocument());
     assert.equal(reopened.ok, true, JSON.stringify(reopened));
     await page.waitForFunction(id => document.getElementById(id).snapshot()?.status === 'ready', id);
@@ -77,6 +77,8 @@ export async function runEditorContracts(page, check, { createEditor }) {
     await page.keyboard.press('ArrowRight');
     assert.equal(await host(id).evaluate(element => element.shadowRoot.activeElement?.getAttribute('data-command')), 'italic');
     await page.keyboard.press('Escape');
+    // An Escape that closed an open tooltip leaves focus in the toolbar; the next one returns it to the document.
+    if (await host(id).evaluate(element => element.shadowRoot.activeElement !== null)) await page.keyboard.press('Escape');
     await host(id).evaluate(element => {
       window.__disabledFlips = 0;
       window.__flipObserver = new MutationObserver(records => { window.__disabledFlips += records.length; });
@@ -171,7 +173,7 @@ export async function runEditorContracts(page, check, { createEditor }) {
     await host(id).evaluate(element => {
       window.__escaped = [];
       window.__escapeListener = event => { if (event.composedPath()[0] !== element) window.__escaped.push(event.type); };
-      for (const type of ['lr-input', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'])
+      for (const type of ['lr-input', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-clear', 'lr-filter', 'lr-invalid'])
         document.addEventListener(type, window.__escapeListener);
     });
     await host(id).locator('[part="find-toggle"]').click();
@@ -186,13 +188,21 @@ export async function runEditorContracts(page, check, { createEditor }) {
         element.shadowRoot.querySelector(`[part~="${part}"]`)?.dispatchEvent(new CustomEvent('lr-change-request', {
           bubbles: true, composed: true, cancelable: true, detail: {}
         }));
+      for (const type of ['lr-clear', 'lr-filter', 'lr-invalid'])
+        element.shadowRoot.querySelector('[part="font-family"]').dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
+      // An icon the application slots in is its own content: its events still reach it.
+      const icon = document.createElement('span');
+      icon.slot = 'bold-icon';
+      element.append(icon);
+      icon.dispatchEvent(new CustomEvent('lr-clear', { bubbles: true, composed: true, detail: 'slotted' }));
+      icon.remove();
     });
     await paints(page);
     assert.deepEqual(await page.evaluate(() => {
-      for (const type of ['lr-input', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'])
+      for (const type of ['lr-input', 'lr-change', 'lr-change-request', 'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-clear', 'lr-filter', 'lr-invalid'])
         document.removeEventListener(type, window.__escapeListener);
       return window.__escaped;
-    }), []);
+    }), ['lr-clear'], 'only the slotted icon event leaves the editor');
     await remove(id);
   });
 }

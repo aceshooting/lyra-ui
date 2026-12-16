@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, Scene } from 'three';
 import { createModelEngine } from '../dist/model/engine.js';
-import { admitModel, ModelAdmissionError } from '../dist/model/admission.js';
+import { admitModel } from '../dist/model/admission.js';
 import { parseModel } from '../dist/model/model-parsers.js';
 import { DEFAULT_ORBIT_CAMERA } from '../dist/core/orbit.js';
 import { resolveLyra3dStyle } from '../dist/core/style.js';

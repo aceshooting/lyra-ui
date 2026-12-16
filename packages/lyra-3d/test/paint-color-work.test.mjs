@@ -97,11 +97,11 @@ for (const authored of [false, true]) for (const forcedColors of [false, true]) 
             assert.deepEqual([...attr(nodes, name).slice(row * 4, row * 4 + 4)], rgba(value, nodeDim));
           }
           const item = count + row;
-          const edgeBase = next.selected.has(item) || next.hover === item ? view.style.accent : forcedColors ? view.style.foreground : authored ? authoredColor : view.style.muted;
-          assert.deepEqual([...attr(edges, 'edgeColor').slice(row * 4, row * 4 + 4)], rgba(edgeBase, !forcedColors && next.dimmed.has(item) ? 0.4 : 1), 'focus alone does not change spatial edge paint');
+          const edgeBase = next.focus === item ? view.style.focus : next.selected.has(item) || next.hover === item ? view.style.accent : forcedColors ? view.style.foreground : authored ? authoredColor : view.style.muted;
+          assert.deepEqual([...attr(edges, 'edgeColor').slice(row * 4, row * 4 + 4)], rgba(edgeBase, !forcedColors && next.dimmed.has(item) ? 0.4 : 1), 'a focused spatial edge uses the focus color ahead of selection and hover');
         }
       }
-      const expected = forcedColors ? 4 : authored ? count * 2 + 1 : 5;
+      const expected = forcedColors ? 5 : authored ? count * 2 + 1 : 6;
       for (const calls of observations) assert.equal(calls.get(three.SRGBColorSpace), expected, 'authored RGB stays per row; each used style color is converted once per batch paint');
     } finally { nodes.dispose(); edges.dispose(); }
   });

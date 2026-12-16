@@ -213,15 +213,15 @@ export function createLayerLifetime(map, host, services) {
     if (!current(entry)) { retire(entry); return; }
     try { await services.prepare(entry.layer, entry.controller.signal); }
     catch {
-      if (current(entry)) { notifyError(entry.descriptor.id, 'engine'); retire(entry); }
-      return;
+      if (current(entry)) notifyError(entry.descriptor.id, 'engine');
+      retire(entry); return;
     }
     if (!current(entry) || desired !== wanted) { retire(entry); return; }
-    // The request stays desired for a retry; this attempt's epoch ends.
-    if (entry.descriptor.before && !map.getLayer(entry.descriptor.before) || map.getLayer(entry.descriptor.id)) {
-      retire(entry, false, false); return;
-    }
     try {
+      // The request stays desired for a retry; this attempt's epoch ends.
+      if (entry.descriptor.before && !map.getLayer(entry.descriptor.before) || map.getLayer(entry.descriptor.id)) {
+        retire(entry, false, false); return;
+      }
       entry.adding = true;
       map.addLayer(entry.layer, entry.descriptor.before);
       entry.adding = false;

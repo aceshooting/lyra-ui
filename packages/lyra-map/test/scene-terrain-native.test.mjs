@@ -55,7 +55,7 @@ function setup(options = {}) {
   gl.getBufferSubData = (_target, _offset, target) => { check('getBufferSubData'); assert.ok(signaled, 'read only after signaled fence'); for (let i = 0; i < target.length; i += 4) { target[i] = options.readHeight?.() ?? 0; target[i + 3] = 1; } options.onRead?.(); };
   const reserve = request => { const plan = planSceneAllocations(request, { bytes: Number.MAX_SAFE_INTEGER }); const record = { resources: request, bytes: plan.knownBytes, texturePixels: request.filter(value => value.kind === 'texture').reduce((sum, value) => sum + value.width * value.height * value.layers * value.faces, 0), released: false }; reservations.push(record); calls.push('reserve'); options.onReserve?.(); return { release() { assert.equal(record.released, false);
     assert.ok(lost || ![...attachments.values()].some(value => value?.kind === 'Texture'), 'known owned attachments retain their payload lease'); record.released = true; calls.push('release'); options.onRelease?.(); } }; };
-  const withState = work => { assert.equal(guarded, false); assert.equal(lost, false); const savedDraw = drawFramebuffer, savedRead = readFramebuffer; guarded = true; calls.push('guard-enter'); try { options.onGuard?.(); return work(); } finally { calls.push(lost ? 'guard-lost' : 'guard-restore'); if (!lost) { drawFramebuffer = savedDraw; readFramebuffer = savedRead; } guarded = false; options.onAfterGuard?.(); } };
+  const withState = (work, kind) => { assert.equal(guarded, false); assert.equal(lost, false); const savedDraw = drawFramebuffer, savedRead = readFramebuffer; guarded = true; calls.push('guard-enter'); try { options.onGuard?.(kind); return work(); } finally { calls.push(lost ? 'guard-lost' : 'guard-restore'); if (!lost) { drawFramebuffer = savedDraw; readFramebuffer = savedRead; } guarded = false; options.onAfterGuard?.(); } };
   const native = { renderTerrainHeightMap(value) { check('native-height'); assert.equal(value.width, 1); assert.equal(value.height, 1); assert.ok(value.bounds.every(Number.isFinite)); assert.ok(value.bounds[0] < value.bounds[2] && value.bounds[1] < value.bounds[3]); scratch = value.texture; gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, nativeFramebuffer);
     gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, scratch, 0);
     elapsed += options.drawMs ?? 0; options.onDraw?.(value);
@@ -454,20 +454,31 @@ test('normal native detachment allows repeated batches on the same scratch witho
   f.service.dispose(); assert.equal(f.reservations[0].released, true);
 });
 
-test('reset cancels an in-flight batch and deletes its pending fence while retaining textures, FBO and PBO for reuse', () => {
+test('reset cancels an in-flight batch without GL work, and the next pass deletes its stale fence while reusing textures, FBO and PBO', () => {
   const f = setup();
   assert.equal(f.service.submit(f.batch(1)), true);
   f.service.prerender(f.native);
   const texturesBefore = f.calls.filter(name => name === 'createTexture').length;
+  const boundary = f.calls.length;
   f.service.reset();
-  assert.equal(f.calls.filter(name => name === 'deleteSync').length, 1);
+  assert.equal(f.calls.length, boundary, 'a reset outside native callbacks issues no GL call');
   assert.equal(f.calls.filter(name => name === 'deleteTexture').length, 0);
   assert.equal(f.calls.filter(name => name === 'deleteFramebuffer').length, 0);
   assert.equal(f.calls.filter(name => name === 'deleteBuffer').length, 0);
   assert.equal(f.reservations.length, 1); assert.equal(f.reservations[0].released, false);
   assert.equal(f.service.submit(f.batch(1)), true);
-  f.service.prerender(f.native); f.signal(); f.service.prerender(f.native);
+  f.service.prerender(f.native);
+  assert.equal(f.calls.filter(name => name === 'deleteSync').length, 1);
+  f.signal(); f.service.prerender(f.native);
   assert.equal(f.calls.filter(name => name === 'createTexture').length, texturesBefore);
   assert.equal(f.completions.length, 1);
   f.service.dispose(); assert.equal(f.reservations[0].released, true);
+});
+
+test('only native sampling asks for the complete state guard', () => {
+  const kinds = [];
+  const f = setup({ onGuard: kind => kinds.push(kind) });
+  f.service.submit(f.batch(1)); f.service.prerender(f.native); f.service.prerender(f.native);
+  f.signal(); f.service.prerender(f.native); f.service.dispose();
+  assert.deepEqual(kinds, ['sample', 'readback', 'readback', 'dispose']);
 });

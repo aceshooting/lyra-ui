@@ -105,7 +105,8 @@ const OTHER = 0, VIEW = 1, NODE = 2, CHILDREN = 3;
  * fall back to plain admission to report it.
  */
 export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeAdmissions?: NodeAdmissions, trackFrozen = false): JsonAdmission {
-  const ancestors = new WeakSet<object>();
+  // Allocated for the first object only: most admitted values are single primitives.
+  let ancestors: WeakSet<object> | undefined;
   const segments: string[] = [];
   let nodes = 0;
   let bytes = 0;
@@ -152,10 +153,11 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
     if (typeof value === 'number') {
       if (!Number.isFinite(value)) fail('json.number', 'Numbers must be finite.');
       count(String(value).length);
-      return value;
+      // JSON has no negative zero: the admitted copy matches its own serialization round trip.
+      return value === 0 ? 0 : value;
     }
     if (typeof value !== 'object' || value === null) return fail('json.type', 'Only JSON values are permitted.');
-    if (ancestors.has(value)) return fail('json.cycle', 'Cyclic values are not permitted.');
+    if (ancestors?.has(value)) return fail('json.cycle', 'Cyclic values are not permitted.');
     const array = Array.isArray(value);
     const prototype: unknown = Object.getPrototypeOf(value);
     if (!array && prototype !== Object.prototype && prototype !== null) {
@@ -164,7 +166,7 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
     if (array && prototype !== Array.prototype) return fail('json.prototype', 'Arrays must have the standard prototype.');
     if (trackFrozen && frozen && !Object.isFrozen(value)) frozen = false;
     const keys = Reflect.ownKeys(value);
-    ancestors.add(value);
+    (ancestors ??= new WeakSet()).add(value);
     if (array) {
       const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length');
       const length: unknown = lengthDescriptor?.value;
@@ -180,7 +182,7 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
         result.push(visit(descriptor.value, depth + 1, itemRole));
         segments.pop();
       }
-      ancestors.delete(value);
+      ancestors!.delete(value);
       return Object.freeze(result);
     }
     if (keys.length > limits.maxObjectKeys) return fail('limit.keys', 'Object exceeds the property limit.');
@@ -198,7 +200,7 @@ export function admitJson(input: unknown, limits: Readonly<LyraGenLimits>, nodeA
       result[key] = visit(descriptor.value, depth + 1, childRole);
       segments.pop();
     }
-    ancestors.delete(value);
+    ancestors!.delete(value);
     return Object.freeze(result);
   };
   try {
@@ -214,6 +216,11 @@ type CompiledSchema = { readonly ok: true; readonly value: LyraGenSchema; readon
  * kept: its admission and structural inspection cannot change between calls.
  */
 const compiledSchemas = new WeakMap<object, Map<string, CompiledSchema>>();
+const MAX_COMPILED_PER_SCHEMA = 8;
+/** Test seam: how many limit resolutions one schema currently retains. */
+export function compiledSchemaEntries(schema: object): number {
+  return compiledSchemas.get(schema)?.size ?? 0;
+}
 function compileSchema(schema: LyraGenSchema, limits: Readonly<LyraGenLimits>): CompiledSchema {
   const cacheable = schema !== null && typeof schema === 'object';
   const key = cacheable ? limitsKey(limits) : '';
@@ -227,6 +234,8 @@ function compileSchema(schema: LyraGenSchema, limits: Readonly<LyraGenLimits>): 
   if (cacheable && admitted.frozen) {
     let byLimits = compiledSchemas.get(schema);
     if (!byLimits) compiledSchemas.set(schema, byLimits = new Map());
+    // A long-lived schema validated under ever-changing limits keeps only its most recent entries.
+    if (byLimits.size >= MAX_COMPILED_PER_SCHEMA) byLimits.delete(byLimits.keys().next().value!);
     byLimits.set(key, compiled);
   }
   return compiled;
@@ -389,8 +398,15 @@ function inspectSchema(value: JsonValue, limits: LyraGenLimits): boolean {
 
 /** Structural equality of JSON trees. Object member order does not matter; array order does. */
 export function jsonEqual(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
+  // `===` rather than Object.is: negative zero serializes as `0`, so JSON cannot tell them apart.
+  if (left === right) return true;
   if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object' || Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left)) {
+    const other = right as readonly unknown[];
+    if (left.length !== other.length) return false;
+    for (let index = 0; index < left.length; index++) if (!jsonEqual(left[index], other[index])) return false;
+    return true;
+  }
   const a = left as Record<string, unknown>, b = right as Record<string, unknown>;
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && jsonEqual(a[key], b[key]));

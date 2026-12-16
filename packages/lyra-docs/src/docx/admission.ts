@@ -17,8 +17,17 @@ const OFFICE_REL = `${OFFICE_REL_NS}/`;
 /** SVG content that can run script, load or embed foreign content, or animate a reference into a navigation. */
 const ACTIVE_SVG = new Set(['script', 'foreignobject', 'handler', 'listener', 'iframe', 'object', 'embed', 'animate', 'set',
   'animatemotion', 'animatetransform', 'animatecolor', 'discard']);
-const SVG_ATTR_EXTERNAL = /url\s*\(\s*['"]?\s*[^#'"\s)]|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(/i;
-const SVG_CSS_EXTERNAL = /@import|url\s*\(\s*['"]?\s*[^#'"\s)]|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(/i;
+// A url() is inert only when its first character, after CSS whitespace and one opening quote, is
+// `#`: a same-document fragment. Anything else, including an empty or quoted relative URL, fetches.
+// JavaScript's `\s` also matches characters such as a no-break space, which start a relative URL.
+const SVG_ATTR_EXTERNAL = /url\s*\((?![ \t\n\f\r]*["']?#)|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(|(?:^|[^a-z0-9_-])src\s*\(/i;
+const SVG_CSS_EXTERNAL = /@import|url\s*\((?![ \t\n\f\r]*["']?#)|(?:^|[^a-z0-9_-])(?:-webkit-)?image-set\s*\(|(?:^|[^a-z0-9_-])src\s*\(/i;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+/** Attributes that name a resource to fetch or a navigation, whatever element or namespace carries them. */
+const SVG_URL_ATTRIBUTES = new Set(['srcset', 'poster', 'action', 'formaction', 'ping', 'background', 'codebase', 'data', 'lowsrc', 'dynsrc', 'longdesc', 'manifest']);
+/** Relationship parts are recognized by name in any letter case, as OPC part names compare case-insensitively. */
+const isRelationshipsPart = (name: string) => /\.rels$/i.test(name);
 /** Strip CSS block comments in a single linear scan so split tokens cannot hide external fetches. */
 function stripCssComments(css: string): string {
   let out = '';
@@ -34,9 +43,9 @@ function stripCssComments(css: string): string {
   return out;
 }
 /** Reject CSS external fetches, including escapes or comment splits inside SVG stylesheets and style attributes. */
-function inspectSvgCss(css: string): void {
+function inspectSvgCss(css: string, pattern = SVG_CSS_EXTERNAL): void {
   const stripped = stripCssComments(css);
-  if (css.includes('\\') || SVG_CSS_EXTERNAL.test(css) || SVG_CSS_EXTERNAL.test(stripped)) reject('external-resource');
+  if (css.includes('\\') || pattern.test(css) || pattern.test(stripped)) reject('external-resource');
 }
 const isWordPart = (name: string) => name.slice(0, 5).toLowerCase() === 'word/';
 /** A content type without parameters such as `; charset=utf-8`, which never change the XML family. */
@@ -91,7 +100,7 @@ function internalTarget(part: string, target: string): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//') || target.includes('\\')) reject('external-resource');
   if (target.includes('%') || /[\x00-\x20\x7f]/.test(target)) reject();
   const path = target.split('#')[0]!;
-  const source = part === '_rels/.rels' ? [] : part.replace(/_rels\/([^/]+)\.rels$/, '$1').split('/').slice(0, -1);
+  const source = /^_rels\/\.rels$/i.test(part) ? [] : part.replace(/_rels\/([^/]+)\.rels$/i, '$1').split('/').slice(0, -1);
   const parts = resolveOoxmlSegments(source, path);
   if (!parts) reject();
   return parts.join('/');
@@ -102,6 +111,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   let depth = 0, root = false, styleChars = 0;
   const styleBuffers: string[][] = [];
   const ids = new Set<string>();
+  const relationships = isRelationshipsPart(name);
   const parser = new SaxesParser({ xmlns: true });
   parser.on('error', () => reject());
   parser.on('doctype', () => reject());
@@ -111,8 +121,10 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
     if (!root) {
       root = true;
       if (name === '[Content_Types].xml' && (node.local !== 'Types' || node.uri !== TYPE_NS)) reject();
-      if (name.endsWith('.rels') && (node.local !== 'Relationships' || node.uri !== REL_NS)) reject();
+      if (relationships && (node.local !== 'Relationships' || node.uri !== REL_NS)) reject();
       if (name === 'word/document.xml' && (node.local !== 'document' || node.uri !== WORD_NS)) reject();
+      // A picture is an SVG document: an XHTML or foreign root would be parsed as active markup when opened on its own.
+      if (svg && (node.local !== 'svg' || node.uri !== SVG_NS)) reject();
     }
     const attr = (key: string): string => node.attributes[key]?.value ?? '';
     if (name === '[Content_Types].xml' && depth === 2) {
@@ -130,7 +142,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
         info.overrides.set(key, type);
       } else reject();
     }
-    if (name.endsWith('.rels') && depth > 1) {
+    if (relationships && depth > 1) {
       if (depth !== 2 || node.uri !== REL_NS || node.local !== 'Relationship') reject();
       const id = attr('Id'), type = attr('Type'), target = attr('Target'), mode = attr('TargetMode');
       if (!id || ids.has(id) || !type || !target || (mode && mode !== 'External' && mode !== 'Internal')) reject();
@@ -145,19 +157,25 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
         // Any story part, wherever it lives, can reference a picture the engine resolves and paints.
         if (kind === 'image') info.images.add(resolved);
         if (ACTIVE_INTERNAL.has(kind)) reject();
-        if (name === '_rels/.rels' && type === OFFICE_REL + 'officeDocument') {
+        if (/^_rels\/\.rels$/i.test(name) && type === OFFICE_REL + 'officeDocument') {
           if (resolved !== 'word/document.xml' || info.officeDocument) reject();
           info.officeDocument = true;
         }
       }
     }
+    // XHTML inside a picture would be live HTML (refresh, srcset, forms) once the picture opens as a document.
+    if (svg && node.uri === XHTML_NS) reject();
     // Inline legacy image references can bypass OPC relationships.
     for (const attribute of Object.values(node.attributes)) {
       if (['src', 'href'].includes(attribute.local) && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && attribute.value && !attribute.value.startsWith('#')) reject('external-resource');
       // A picture opened on its own (for example in a new tab) is a document: event handlers would run.
       if (svg && /^on/i.test(attribute.local)) reject();
-      if (svg && attribute.local.toLowerCase() === 'style') inspectSvgCss(attribute.value);
-      else if (svg && SVG_ATTR_EXTERNAL.test(attribute.value)) reject('external-resource');
+      if (svg && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_URL_ATTRIBUTES.has(attribute.local.toLowerCase())) reject('external-resource');
+      // Un-namespaced attributes are presentation attributes, parsed as CSS values, so escapes and
+      // comments get the style sheet treatment. Namespaced editor metadata (file paths) is not CSS.
+      if (svg && attribute.uri === '')
+        inspectSvgCss(attribute.value, attribute.local.toLowerCase() === 'style' ? SVG_CSS_EXTERNAL : SVG_ATTR_EXTERNAL);
+      else if (svg && attribute.uri !== 'http://www.w3.org/2000/xmlns/' && SVG_ATTR_EXTERNAL.test(attribute.value)) reject('external-resource');
     }
     if (svg && ACTIVE_SVG.has(node.local.toLowerCase())) reject();
     if (svg && node.local.toLowerCase() === 'style') styleBuffers.push([]);
@@ -180,7 +198,7 @@ async function inspectXml(bytes: Uint8Array, name: string, info: PackageInfo, si
   parser.on('comment', countNode);
   // Office writes inert mso-* instructions (for example SharePoint content types) into custom XML parts.
   parser.on('processinginstruction', instruction => {
-    if (svg || isWordPart(name) || name.endsWith('.rels') || name === '[Content_Types].xml' || !instruction.target.startsWith('mso-')) reject();
+    if (svg || isWordPart(name) || relationships || name === '[Content_Types].xml' || !instruction.target.startsWith('mso-')) reject();
   });
   for (let offset = 0; offset < text.length; offset += 16384) {
     if (offset % 262144 === 0) await checkpoint(signal);

@@ -257,3 +257,7 @@ test('an opaque-origin module worker resolves child imports beside its configure
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('the worker source gains no import of the build tooling', () => {
+  for (const [path, code] of transformed) if (code) assert.doesNotMatch(code, /transform-utils|replaceExact/u, path);
+});

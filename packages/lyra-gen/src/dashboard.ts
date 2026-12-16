@@ -55,14 +55,19 @@ export class SharedDashboardState {
     const event: DashboardSharedEvent = Object.freeze({ scope, source, snapshot });
     let failure: { readonly error: unknown } | undefined;
     for (const listener of [...this.listeners]) {
-      if (listener.scope !== scope || listener.source === source) continue;
+      // A listener an earlier listener unsubscribed during this dispatch is not notified.
+      if (listener.scope !== scope || listener.source === source || !this.listeners.has(listener)) continue;
       try { listener.notify(event); } catch (error) { failure ??= { error }; }
     }
     if (failure) throw failure.error;
     return true;
   }
+  /** Drop selected ids missing from `availableIds`; a selection with nothing dangling is left untouched. */
   clearDangling(scope: string, availableIds: ReadonlySet<string>): boolean {
-    return this.update(scope, '', { selection: this.snapshot(scope).selection.filter(id => availableIds.has(id)) });
+    const selection = this.snapshot(scope).selection;
+    const kept = selection.filter(id => availableIds.has(id));
+    if (kept.length === selection.length) return false;
+    return this.update(scope, '', { selection: kept });
   }
   removeScope(scope: string): void {
     this.scopes.delete(scope);
@@ -156,10 +161,12 @@ function overlaps(a: DashboardPanel, b: DashboardPanel): boolean { return a.colu
 /** Pinned cells are installed first; the deterministic pack policy scans rows then logical columns. */
 export function constrainDashboardLayout(panels: readonly DashboardPanel[], constraints: DashboardLayoutConstraints): readonly DashboardPanel[] {
   const { columns, maxRows, maxPanels, minWidth = 1, minHeight = 1 } = constraints;
-  if (![columns, maxRows, maxPanels, minWidth, minHeight].every(value => Number.isSafeInteger(value) && value > 0) || minWidth > columns || minHeight > maxRows || columns > 256 || maxRows > 4096 || maxPanels > 1024 || panels.length > maxPanels || !['reject', 'pack'].includes(constraints.collision)) throw new Error('Invalid layout constraints');
+  if (![columns, maxRows, maxPanels, minWidth, minHeight].every(value => Number.isSafeInteger(value) && value > 0) || minWidth > columns || minHeight > maxRows || columns > 256 || maxRows > 4096 || maxPanels > 1024 || !['reject', 'pack'].includes(constraints.collision)) throw new Error('Invalid layout constraints');
+  // Counted on the admitted copy, never on the caller's (possibly proxied) array.
   const admitted = snapshotJson(panels, { maxArrayLength: 1024 });
   if (!admitted.ok || !Array.isArray(admitted.value)) throw new Error('Invalid layout');
   const safePanels = admitted.value as unknown as readonly DashboardPanel[];
+  if (safePanels.length > maxPanels) throw new Error('Invalid layout constraints');
   const ids = new Set<string>();
   const normalized = safePanels.map(panel => {
     if (!panel || typeof panel.id !== 'string' || !panel.id || ids.has(panel.id) || ![panel.column, panel.row, panel.width, panel.height].every(Number.isSafeInteger)) throw new Error('Invalid panel');
@@ -229,7 +236,10 @@ export function regenerateDashboardLayout(previous: readonly DashboardPanel[], p
   return constrainDashboardLayout([...pinned, ...proposed.filter(panel => !ids.has(panel.id))], constraints);
 }
 
-/** Convert approved panel geometry to the public controlled dashboard-grid layout API. */
+/** Convert approved panel geometry to the public controlled dashboard-grid layout API. The
+ * constraints' `minWidth`/`minHeight` become each cell's `minW`/`minH`, so the grid never offers a
+ * resize the constraints would undo. */
 export function toLyraDashboardLayout(panels: readonly DashboardPanel[], constraints: DashboardLayoutConstraints): readonly LyraDashboardCell[] {
-  return Object.freeze(constrainDashboardLayout(panels, constraints).map(panel => Object.freeze({ cellId: panel.id, x: panel.column, y: panel.row, w: panel.width, h: panel.height, locked: Boolean(panel.pinned) })));
+  const minimum = { ...(constraints.minWidth !== undefined ? { minW: constraints.minWidth } : {}), ...(constraints.minHeight !== undefined ? { minH: constraints.minHeight } : {}) };
+  return Object.freeze(constrainDashboardLayout(panels, constraints).map(panel => Object.freeze({ cellId: panel.id, x: panel.column, y: panel.row, w: panel.width, h: panel.height, ...minimum, locked: Boolean(panel.pinned) })));
 }

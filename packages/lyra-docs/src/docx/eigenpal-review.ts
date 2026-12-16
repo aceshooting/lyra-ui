@@ -196,11 +196,20 @@ export function createEigenpalReview(current: () => DocxEditorInstance, gates: E
         if (!valid(stamp)) return failure('stale-revision');
         if (enabled && !derive(captured.state).trackingSupported) return failure();
         if (!valid(stamp)) return failure('stale-revision');
-        captured.editor.setAuthor(writer); author = writer;
-        const after = gates.guard(); if (!after.ok) return after;
-        if (!valid(stamp)) return failure('stale-revision');
-        const result = captured.editor.exec({ type: 'setEditingMode', mode: enabled ? 'suggesting' : 'editing' });
-        return converted(result);
+        // The engine needs the writer before it enters suggesting mode; a refused change restores the previous author.
+        const previous = author;
+        captured.editor.setAuthor(writer);
+        let result: DocxResult<void> = failure();
+        try {
+          const after = gates.guard(); if (!after.ok) return result = after;
+          if (!valid(stamp)) return result = failure('stale-revision');
+          return result = converted(captured.editor.exec({ type: 'setEditingMode', mode: enabled ? 'suggesting' : 'editing' }));
+        } finally {
+          if (result.ok) author = writer;
+          else if (previous !== writer) {
+            try { captured.editor.setAuthor(previous ?? undefined); } catch { /* The refusal stands. */ }
+          }
+        }
       });
     },
   };

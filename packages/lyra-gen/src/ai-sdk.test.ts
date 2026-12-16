@@ -282,3 +282,31 @@ test('raw onData chunks: persistent chunks reconcile like parts; transient chunk
   selected.reset();
   assert.equal(selected.resolveData({ ...live, data: view(2) })?.status, 'ready');
 });
+
+test('resolveData ignores revoked or throwing chunk proxies', () => {
+  const selected = bridge();
+  const revoked = Proxy.revocable({ type: 'data-view', data: view() }, {});
+  revoked.revoke();
+  assert.equal(selected.resolveData(revoked.proxy), undefined);
+  const hostile = new Proxy({ type: 'data-view', data: view() }, { getOwnPropertyDescriptor() { throw new Error('trap'); } });
+  assert.equal(selected.resolveData(hostile), undefined);
+});
+
+test('an interrupted part keeps the isolated metadata of its retained view', () => {
+  const isolating: LyraGenCatalog = { id: catalog.id, version: catalog.version, components: { ...catalog.components, stack: { tag: 'div', properties: {}, children: true } } };
+  const selected = new LyraGenAiSdkBridge({ ...options(), catalog: isolating, recovery: 'isolate' });
+  const document = { ...view(), root: { id: 'root', type: 'stack', children: [{ id: 'ok', type: 'text', text: 'Fine' }, { id: 'bad', type: 'no-such-role' }] } };
+  const ready = selected.resolve(data(document));
+  assert.equal(ready?.status, 'ready');
+  assert.ok(ready?.isolated?.length);
+  const interrupted = selected.resolve({ ...data(document), state: 'interrupted' });
+  assert.equal(interrupted?.isolated, ready?.isolated);
+});
+
+test('transient revisions cannot roll back when a persistent owner registers later', () => {
+  const selected = bridge();
+  assert.equal(selected.resolveData({ type: 'data-view', transient: true, data: view(5) })?.status, 'ready');
+  assert.equal(selected.resolve(data(view(1), 'persisted'))?.status, 'ready');
+  assert.equal(selected.resolveData({ type: 'data-view', transient: true, data: view(2) })?.status, 'error');
+  assert.equal(selected.resolveData({ type: 'data-view', transient: true, data: view(6) })?.status, 'ready');
+});

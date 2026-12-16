@@ -117,7 +117,9 @@ function members(value: JsonObject, allowed: readonly string[], path: string): v
   for (const key of Object.keys(value)) if (!allowed.includes(key)) invalid(`Member ${key} is outside this profile.`, join(path, key));
 }
 function pointerSegments(path: string, scope: string, at: string, maxDepth: number): string[] {
-  if (path === '' || path === '/') return scope ? pointerSegments(scope, '', at, maxDepth) : [];
+  // `/` is absolute (the data model root); only the empty path means the current template scope.
+  if (path === '/') return [];
+  if (path === '') return scope ? pointerSegments(scope, '', at, maxDepth) : [];
   const absolute = path.startsWith('/') ? path : `${scope}/${path}`;
   const parts = absolute.slice(1).split('/');
   if (parts.length > maxDepth) invalid('JSON Pointer nesting exceeds the limit.', at);
@@ -205,7 +207,7 @@ export function exportA2uiV1Catalog(catalog: A2uiV1Catalog): JsonObject {
     protocolVersion: '1.0', title: 'Lyra candidate processor catalog',
     description: 'Literal values and @path bindings, static or templated children and event actions. Function calls, checks and local actions are rejected.',
     components, functions: {},
-    $defs: { DataBinding: dataBinding, anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${escape(name)}` })) }, anyFunction: { not: {} } },
+    $defs: { DataBinding: dataBinding, anyComponent: { oneOf: Object.keys(components).map(name => ({ $ref: `#/components/${encodeURIComponent(pointerSegment(name))}` })) }, anyFunction: { not: {} } },
   };
 }
 

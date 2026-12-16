@@ -225,3 +225,56 @@ test('reads content-type overrides case-insensitively and without media-type par
   // An extensionless part does not take the type registered for the extension that matches its name.
   assert.deepEqual(await admitDocx(docxFixture({ 'custom/xml': 'not xml' })), accepted);
 });
+
+test('inspects relationship parts whose name or folder uses another letter case', async () => {
+  const subDocument = `<Relationship Id="r9" Type="${OFFICE}/subDocument" Target="https://example.com/a.docx" TargetMode="External"/>`;
+  for (const name of ['word/_rels/document.xml.RELS', 'word/_rels/document.xml.Rels', 'word/_RELS/document.xml.rels']) {
+    assert.deepEqual(await admitDocx(docxFixture({ [name]: relationships(subDocument) })), external, name);
+    assert.deepEqual(await admitDocx(docxFixture({ [name]: '<NotRelationships/>' })), invalid, name);
+  }
+  const hugePng = new Uint8Array(33);
+  hugePng.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  new DataView(hugePng.buffer).setUint32(16, 100_000);
+  new DataView(hugePng.buffer).setUint32(20, 100_000);
+  // Targets resolve against the source part, not against the differently cased relationship folder.
+  const picture = relationships(`<Relationship Id="r1" Type="${OFFICE}/image" Target="media/a.bin"/>`);
+  assert.deepEqual(await admitDocx(docxFixture({ 'word/_RELS/document.xml.RELS': picture, 'word/media/a.bin': hugePng })), limited);
+});
+
+test('refuses SVG pictures that smuggle XHTML or a foreign root, or hide fetches in presentation attributes', async () => {
+  const picture = (bytes: string) => docxFixture({ 'word/media/a.svg': new TextEncoder().encode(bytes),
+    'word/_rels/document.xml.rels': relationship('media/a.svg', 'image', 'Internal') });
+  const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml">${body}</svg>`;
+  for (const [label, bytes, expected] of [
+    ['an XHTML refresh', svg('<h:meta http-equiv="refresh" content="0;url=https://example.com/"/>'), invalid],
+    ['an XHTML srcset', svg('<h:img srcset="https://example.com/a.png 1x"/>'), invalid],
+    ['an XHTML poster', svg('<h:video poster="https://example.com/a.png"/>'), invalid],
+    ['a srcset attribute in another namespace', '<svg xmlns="http://www.w3.org/2000/svg"><image srcset="https://example.com/a.png 1x"/></svg>', external],
+    ['an XHTML root', '<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>', invalid],
+    ['an un-namespaced root', '<svg><rect/></svg>', invalid],
+    ['an escaped url in a presentation attribute', svg('<rect fill="\\75rl(https://example.com/a.png)"/>'), external],
+    ['a comment-split url in a presentation attribute', svg('<rect fill="u/**/rl(https://example.com/a.png)"/>'), external],
+    ['a quoted relative url in a presentation attribute', svg('<rect fill="url(&quot;\'\'/exfil&quot;)"/>'), external],
+    ['a quoted relative url in a style sheet', svg('<style>rect { fill: url("\'\'/exfil") }</style>'), external],
+    ['a quoted relative url in a style attribute', svg('<rect style="fill: url(&quot;\'\'/exfil&quot;)"/>'), external],
+  ] as const) {
+    assert.deepEqual(await admitDocx(picture(bytes)), expected, label);
+  }
+  // Neither CSS nor URL parsing strips these, so the url is relative rather than a fragment.
+  for (const space of ['\u00a0', '\ufeff', '\u3000', '\v']) {
+    const reference = `&#x${space.codePointAt(0)!.toString(16)};`, label = `U+${space.codePointAt(0)!.toString(16)}`;
+    // XML 1.0 itself refuses a vertical tab, in either spelling.
+    const expected = space === '\v' ? invalid : external;
+    for (const before of [`url("${space}#g")`, `url(${space}#g)`, `url(${space}"#g")`]) {
+      const quoted = before.replaceAll('"', '&quot;');
+      assert.deepEqual(await admitDocx(picture(svg(`<rect fill="${quoted}"/>`))), expected, `${label} attribute ${before}`);
+      assert.deepEqual(await admitDocx(picture(svg(`<rect fill="${quoted.replace(space, reference)}"/>`))), expected, `${label} reference ${before}`);
+      assert.deepEqual(await admitDocx(picture(svg(`<rect style="fill:${quoted}"/>`))), expected, `${label} style ${before}`);
+      assert.deepEqual(await admitDocx(picture(svg(`<style>rect { fill: ${before} }</style>`))), expected, `${label} sheet ${before}`);
+    }
+  }
+  assert.deepEqual(await admitDocx(picture(svg('<style>rect { fill: url(\t\n\'#g\' ) }</style>'))), accepted);
+  const metadata = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><metadata><rdf:RDF/></metadata>'
+    + '<defs><linearGradient id="g"/></defs><rect fill="url( \'#g\' )" stroke="url(#g)" style="fill:url(&quot;#g&quot;)"/></svg>';
+  assert.deepEqual(await admitDocx(picture(metadata)), accepted);
+});

@@ -175,7 +175,17 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
     assert.equal(await host(id).locator('[part="find-match"]').count(), 3);
     await assertNoAxeViolations(page, id);
     assert.ok((await host(id).locator('[part="find-match"]').nth(1).textContent()).includes('second'));
-    const fill = () => host(id).locator('[part="find-match"]').nth(2).evaluate(element => getComputedStyle(element).backgroundColor);
+    // The fill eases between states, and a state's transition starts only at the frame after the state
+    // matches: read it once a rendered frame leaves no transition running.
+    const fill = () => host(id).locator('[part="find-match"]').nth(2).evaluate(async element => {
+      for (;;) {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const running = element.getAnimations();
+        if (running.length === 0) break;
+        await Promise.allSettled(running.map(animation => animation.finished));
+      }
+      return getComputedStyle(element).backgroundColor;
+    });
     const resting = await fill(), box = await host(id).locator('[part="find-match"]').nth(2).boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForFunction(() => document.querySelector('#search-excerpts').shadowRoot.querySelectorAll('[part="find-match"]')[2].matches(':hover'));
@@ -185,6 +195,18 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
     const pressed = await fill();
     await page.mouse.up();
     assert.equal(new Set([resting, hovered, pressed]).size, 3, JSON.stringify({ resting, hovered, pressed }));
+    // A defined radius token rounds the excerpt rows; an undefined one silently squares them.
+    assert.ok(parseFloat(await host(id).locator('[part="find-match"]').nth(2).evaluate(element => getComputedStyle(element).borderTopLeftRadius)) > 0,
+      'search excerpts take the extra-small radius');
+    // The toolbar scrollports follow the theme scrollbar colour.
+    const scrollbarColor = await host(id).evaluate(element => {
+      if (!CSS.supports('scrollbar-color', 'auto')) return null;
+      element.style.setProperty('--lr-theme-scrollbar-color', 'rgb(1, 2, 3) rgb(4, 5, 6)');
+      const color = getComputedStyle(element.shadowRoot.querySelector('.toolbar-row')).scrollbarColor;
+      element.style.removeProperty('--lr-theme-scrollbar-color');
+      return color;
+    });
+    if (scrollbarColor !== null) assert.equal(scrollbarColor, 'rgb(1, 2, 3) rgb(4, 5, 6)', 'toolbar rows read the theme scrollbar colour');
     await host(id).locator('[part="find-match"]').nth(1).click();
     assert.equal(await host(id).locator('[part="find-current"]').textContent(), 'Match 2 of 3');
     await host(id).locator('[part="find-replace"]').getByRole('textbox').fill('thread');
@@ -297,7 +319,10 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
       for (const [key, label] of [['commands', 'Command menu'], ['outline', 'Document map'], ['checks', 'Body checks'],
         ['review', 'Document review'], ['image-replace', 'Change picture']]) {
         assert.equal(await host(id).locator(`#tool-${key}`).getByRole('button', { name: label, exact: true }).count(), 1);
-        assert.equal(await host(id).locator(`lr-tooltip[for="tool-${key}"]`).getAttribute('content'), label);
+        const tooltip = host(id).locator(`lr-tooltip[for="tool-${key}"]`);
+        // Image replacement slots its label and accepted formats into one bubble.
+        if (key === 'image-replace') assert.ok((await tooltip.textContent()).trim().startsWith(label));
+        else assert.equal(await tooltip.getAttribute('content'), label);
       }
       const focus = await host(id).evaluate(async element => {
         const outside = document.createElement('input'); outside.id = 'outside-panel-focus';

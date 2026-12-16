@@ -8,8 +8,8 @@ qualification, planned features and conditional work.
 
 The package provides catalog subsets, deterministic JSON generation prompts, a restricted Markup
 parser, view validation, revision-checked patches, local binding state, a browser renderer and host
-persistence contracts. The [compatibility profile](docs/compatibility.md) defines the 1.x contract,
-separately experimental A2UI candidate entry and 1.0 qualification status. Each protocol and
+persistence contracts. The [compatibility profile](docs/compatibility.md) defines the 2.x contract,
+separately experimental A2UI candidate entry and qualification status. Each protocol and
 host integration retains its documented limits; API availability does not establish full protocol
 conformance or qualify an application's deployment.
 
@@ -276,7 +276,10 @@ path that a binding in the same view owns, so a slider bound to `/limit` can dri
 gauge or stat live without a new revision; a read value applies only while it satisfies the
 property schema, otherwise the node's own `props` value stays. A node's `liveReads` maps a property to a
 pointer into the host-published `.liveData`; reassigning `.liveData` updates those properties with
-no new revision or state change, so streamed metrics and freshness indicators stay current. `.controlled` selects host-controlled state; listen for
+no new revision or state change, so streamed metrics and freshness indicators stay current. Each live
+value a node reads is copied and frozen once per assignment (accessors are never invoked, and a value
+that cannot be admitted within the hard limits reads as missing, so the node keeps its `props`); assign
+new data instead of changing it in place. `.controlled` selects host-controlled state; listen for
 `lr-gen-state-change` and supply the accepted state. The read-only `.surfaceState` is the frozen
 current state of the accepted `.acceptedView` (surface id, revision, values, dirty pointers): it follows
 edits, resets and revision reconciliation, and in controlled mode reflects `.bindingState`, not
@@ -294,7 +297,8 @@ with `{ diagnostics, rejected, isolated }`: `rejected` is `false` only for an ac
 the event as a failure. Rendering never performs the application's action. `reset()` resets the
 rendered native forms and every bound control outside them (filters, sliders, ranges, selections)
 to their accepted defaults: the host `bindingState` value, else the node's `props` value, else the
-element's initial value. `resetState(pointers?)` resets only the named owned state paths, or all
+element's initial value; its proposals (one per form, then one for the controls outside forms) chain,
+so a controlled host that accepts each one synchronously still receives all of them. `resetState(pointers?)` resets only the named owned state paths, or all
 of them, and publishes one `lr-gen-state-change` proposal, so a "Reset filters" button needs no
 host bookkeeping. Preserve surface and node identities when replacing a view so retained
 state belongs to the same logical controls.
@@ -305,7 +309,8 @@ once after that accepted revision's encountered modules and generated child upda
 `lr-gen-settled` carries `{ surfaceId, revision, outcome }` once per committed document revision when it
 ends: `ready` (after `lr-gen-ready`), `error` (rejected or a load failed), `interrupted` (the element was
 disconnected) or `superseded` (another document replaced it first); `await view.whenSettled(revision?)`
-resolves with the same detail instead of polling `status`.
+resolves with the same detail instead of polling `status`; after a reconnect re-arms an unfinished
+revision it waits for that revision's new outcome rather than answering with `interrupted`.
 `changes` (absent for a surface's first ready revision) lists the node ids `added`, `changed` and
 `removed` since the previous ready revision, as `diffViews(previous, next)` computes; the added
 and changed components also carry the unstyled `changed` part until the next ready revision, so a
@@ -350,15 +355,16 @@ time ranges, filter bars, value formatting, callouts, tags, statistics charts an
 overlay is a reviewed pool, so prompt with a preset or a `subsetCatalog()` of it. `mapCatalog(base,
 { mapStyle, mapStyleDark?, regions? })` adds markers and choropleth regions over a host-owned basemap, and
 `mcpAppCatalog(base, { resources, tools })` embeds a sandboxed MCP App whose tool requests surface as
-a confirmed `mcp-tool-call` action for the host to authorize and run (`input: false` drops the generated
-`input` object when no app reads it). `mediaCatalog(base, { origins })`
+a confirmed `mcp-tool-call` action for the host to authorize and run (`input: false` on a resource
+keeps generated input away from that app; a resource `src` must be a relative or HTTP(S) URL of at
+most 2048 characters; a base catalog that already defines `mcp-tool-call` is refused). `mediaCatalog(base, { origins })`
 adds a `media-card` whose `src` may only use the exact HTTPS origins you approve, and `mediaCatalog(base,
 { assets: { logo: { src: '/media/logo.png', kind: 'image', alt: 'Logo' } } })` lets the model pick a reviewed
 asset id instead of writing an address. The `board` role plans a 3-column desktop grid and `planDashboard()`
 reports `layout.last-row` when the final row stays partly empty. See
 [catalog presets](docs/catalog-presets.md).
 
-Streams render progressively: with `progressive: true` the JSON stream and `createProgressiveMarkupParser()` yield validated, growing partial views, which `lr-gen-view.partial` previews (inert, open nodes marked `partial`) until the commit arrives. Data reaches panels without a new revision. A catalog declares host `queries`; a node names one in
+Streams render progressively: with `progressive: true` the JSON stream and `createProgressiveMarkupParser()` yield validated, growing partial views, which `lr-gen-view.partial` previews (inert, open nodes marked `partial`) until the commit arrives. A preview never changes the committed state: it starts no data query, its missing controls do not drop dirty edits, and the commit is reconciled and revision-checked against the last committed document. Data reaches panels without a new revision. A catalog declares host `queries`; a node names one in
 `dataQuery` (literal `params`, `paramReads` from filters, selection or a time range) and reads the
 result through `liveReads`, while `.queryProvider` runs each distinct argument set once, aborts
 superseded runs and keeps the last result (`query-pending`, `query-failed` parts). `repeat` renders one
@@ -374,10 +380,13 @@ or sensitive-field values. `parseModelContext(input, { view, catalog, private, m
 (`createModelContext(element, options)`, `exportViewData(element, options)`; export reads the
 displayed snapshot, the model context its `acceptedView`, `surfaceState` and catalog), and fail with `model-context.state` or `export.state` while
 nothing is accepted. `exportViewData()`, `toCsv()` and `exportPrintableHtml()` (`data-export.js`)
-export panel data and a script-free printable document (`exportableRoles` lists every role that exports a table, `canExportNode(node, state?)` says whether one node yields rows, and `headings` translates the column keys: `label`, `value`, `index`, `stage`, `comparison`, `unit`, `caption`, `delta`, `min`, `max`, `used`, `limit`, `id`, `parent`, `source`, `target`, `text`, `weight`, `group`, `q1`, `median`, `q3`, `x`, `y`, `radius`, `status`, `kind`, `start`, `end`, `duration`, `time`, `location`, `longitude`, `latitude`; numbers export raw, a column with one fixed currency or unit names it in its header (`Net (EUR)`), and a per-row `currencyKey` column is followed by a `Net (Unit)` column holding each row's effective code (its valid code, else the column `currency`, else empty) unless that key field is itself an exported column; an unlabelled table takes its nearest labelled ancestor's label as title, `roles`/`excludeRoles` filter by role and `untitled: 'empty'` leaves an unlabelled title blank); `copyDashboardPanel()` (`dashboard-copy.js`)
-copies a panel between views as a validated insertion. `planDashboard()` and `dryRunDashboard(view, catalog, { queryProvider })` (`dashboard-plan.js`) describe each panel's data sources and controls and run every bound query once, without actions or state changes, so a host can see which panels are ok, empty, failed or oversized before publishing. Like diagnostics, their `message` text is an English developer explanation; a publishing UI shows localized text keyed by each panel's `status` and each warning's `code`. `import '@aceshooting/lyra-gen/devtools.js'`
+export panel data and a script-free printable document (`neutralizeCsvFormula()` quotes a text cell whose first non-blank character is a formula trigger, full-width forms included, a `NaN` table, cell, length or byte cap falls back to its default, and printable reduction ends raw-text elements such as `textarea` at their first end tag; `exportableRoles` lists every role that exports a table, `canExportNode(node, state?)` says whether one node yields rows, and `headings` translates the column keys: `label`, `value`, `index`, `stage`, `comparison`, `unit`, `caption`, `delta`, `min`, `max`, `used`, `limit`, `id`, `parent`, `source`, `target`, `text`, `weight`, `group`, `q1`, `median`, `q3`, `x`, `y`, `radius`, `status`, `kind`, `start`, `end`, `duration`, `time`, `location`, `longitude`, `latitude`; numbers export raw, a column with one fixed currency or unit names it in its header (`Net (EUR)`), and a per-row `currencyKey` column is followed by a `Net (Unit)` column holding each row's effective code (its valid code, else the column `currency`, else empty) unless that key field is itself an exported column; an unlabelled table takes its nearest labelled ancestor's label as title, `roles`/`excludeRoles` filter by role and `untitled: 'empty'` leaves an unlabelled title blank); `copyDashboardPanel()` (`dashboard-copy.js`)
+copies a panel between views as a validated insertion. `planDashboard()` and `dryRunDashboard(view, catalog, { queryProvider })` (`dashboard-plan.js`) describe each panel's data sources and controls and run every bound query once, without actions or state changes, so a host can see which panels are ok, empty, failed or oversized before publishing. A root node that queries, repeats or reads live data is planned and judged as a panel too, a repeat whose item list is missing or not an array is `empty`, each host `liveData` value a panel reads must be bounded JSON, and `timeoutMs` clamps to the 2147483647 ms timer maximum. Like diagnostics, their `message` text is an English developer explanation; a publishing UI shows localized text keyed by each panel's `status` and each warning's `code`. `import '@aceshooting/lyra-gen/devtools.js'`
 registers `<lr-gen-devtools>`, a read-only development inspector (`inspector.target = view`) that
-production bundles leave out when it is only imported in development builds.
+production bundles leave out when it is only imported in development builds. It reads the target's
+document, state and event details as bounded JSON, so rejected or cyclic inputs show as unreadable
+rather than throwing, masks string and number copies of sensitive values (submit payloads included),
+and forgets a cleared target's records.
 
 `@aceshooting/lyra-gen/scripted-conversation.js` drives a branching, no-model conversation on one
 generated surface: `createScriptedConversation()` takes a validated choice tree and a `buildStep()`

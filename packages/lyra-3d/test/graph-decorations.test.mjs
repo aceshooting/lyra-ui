@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Color, Group, Matrix4, Scene, Vector3 } from 'three';
+import { Color, Group, LinearFilter, Matrix4, Scene, Vector3 } from 'three';
 import { admitGraphDecorations, createGraphDecorations, graphItemColor } from '../dist/graph/decorations.js';
 import { DEFAULT_ORBIT_CAMERA, projectOrbitPoint } from '../dist/core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, resolveLyra3dStyle } from '../dist/core/style.js';
@@ -69,9 +69,28 @@ test('labels are plain text on one bounded texture, cached between particle fram
   viewport.orbit = { ...DEFAULT_ORBIT_CAMERA, distance: 2000 };
   decorations.update(frame); assert.equal(calls.length, 0);
   viewport.width = 10_000; viewport.height = 5000;
+  let replaced = 0, disposed = 0; texture.addEventListener('dispose', () => replaced++);
   decorations.update(frame); assert.ok(canvas.width <= 2048 && canvas.height <= 2048);
-  let disposed = 0; texture.addEventListener('dispose', () => disposed++);
-  decorations.dispose(); assert.equal(disposed, 1); assert.equal(canvas.width, 1); assert.equal(viewport.scene.children.length, 0);
+  // A resized canvas never uploads into the previous texture's immutable storage.
+  const current = viewport.scene.children[0].material.uniforms.labels.value;
+  assert.notEqual(current, texture); assert.equal(replaced, 1); assert.ok(current.version > 0);
+  assert.equal(current.generateMipmaps, false); assert.equal(current.minFilter, LinearFilter);
+  current.addEventListener('dispose', () => disposed++);
+  decorations.dispose(); assert.equal(disposed, 1); assert.equal(replaced, 1); assert.equal(canvas.width, 1); assert.equal(viewport.scene.children.length, 0);
+});
+
+test('a label texture uploaded before the first label pass is replaced when the canvas size changes', () => {
+  for (const uploaded of [false, true]) {
+    const { decorations, viewport, frame } = fixture({ labels: ['first', 'second'] });
+    const initial = viewport.scene.children[0].material.uniforms.labels.value;
+    let disposed = 0; initial.addEventListener('dispose', () => disposed++);
+    // A glow pass renders the scene, and so allocates the texture's storage, before any frame paints labels.
+    if (uploaded) initial.onUpdate(initial);
+    decorations.update(frame);
+    const current = viewport.scene.children[0].material.uniforms.labels.value;
+    assert.deepEqual([current !== initial, disposed], uploaded ? [true, 1] : [false, 0], `uploaded: ${uploaded}`);
+    decorations.dispose();
+  }
 });
 
 test('label budget prioritizes focus while particles remain globally bounded', () => {

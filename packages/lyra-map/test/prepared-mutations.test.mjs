@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getEventListeners } from 'node:events';
 import { addPreparedFeatures } from '../scripts/prepared-mutations.mjs';
+import { createFakeMap } from '../src/testing.mjs';
 
 const source = () => ({ type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 function harness() {
@@ -662,4 +663,27 @@ test('retirement at the end of layer rollback prevents reading source cleanup ca
     assert.equal(sourceCapabilityReads, 0);
     assert.equal(map.sources.has('points'), true);
   }
+});
+
+test('every anchored layer lands directly beneath its anchor in mixed and chained batches', async () => {
+  const layer = (id, before) => ({ layer: { id, type: 'background' }, ...(before ? { before } : {}) });
+  for (const [layers, expected] of [
+    [[layer('over', 'labels'), layer('under', 'water')], ['land', 'under', 'water', 'roads', 'over', 'labels']],
+    [[layer('over', 'labels'), layer('base', 'land')], ['base', 'land', 'water', 'roads', 'over', 'labels']],
+    [[layer('a', 'b'), layer('b', 'labels'), layer('under', 'water')], ['land', 'under', 'water', 'roads', 'a', 'b', 'labels']],
+    [[layer('a', 'top'), layer('top'), layer('under', 'land')], ['under', 'land', 'water', 'roads', 'labels', 'a', 'top']],
+    [[layer('a', 'labels'), layer('b', 'labels')], ['land', 'water', 'roads', 'a', 'b', 'labels']]
+  ]) {
+    const map = harness();
+    map.order.splice(0, 1, 'land', 'water', 'roads', 'labels');
+    for (const id of map.order) map.layers.set(id, { id, type: 'background' });
+    await addPreparedFeatures(map, { layers }); assert.deepEqual(map.order, expected);
+    const fake = createFakeMap({ style: { sources: {}, layers: ['land', 'water', 'roads', 'labels'].map(id => ({ id, type: 'background' })) } });
+    await fake.addPreparedFeatures({ layers });
+    assert.deepEqual(fake.getStyle().layers.map(item => item.id), expected, 'the testing map agrees with the renderer');
+  }
+  const cyclic = { layers: [layer('x'), layer('a', 'b'), layer('b', 'a')] };
+  await assert.rejects(addPreparedFeatures(harness(), cyclic), { code: 'cycle' });
+  const fake = createFakeMap(); await assert.rejects(fake.addPreparedFeatures(cyclic), /Cyclic layer order/);
+  assert.equal(fake.getLayer('x'), undefined);
 });

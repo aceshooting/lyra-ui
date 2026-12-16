@@ -16,6 +16,9 @@ export interface ViewportTransactionGesture {
   y: number;
   moved: boolean;
   pan: boolean;
+  /** Layout pixels per client pixel, captured at the press, so a scaled canvas pans at pointer speed. */
+  scaleX: number;
+  scaleY: number;
 }
 export interface ViewportTransactionPendingEffects {
   readonly lifetime: ViewportXrLifetimeStamp;

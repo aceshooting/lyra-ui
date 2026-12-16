@@ -61,3 +61,38 @@ test('chart placements skip chart-free documents, parse each chart part once and
   assert.equal(first.length, 1);
   assert.equal(second[0]?.model, first[0]!.model);
 });
+
+test('blank or non-integer indexes, outer category levels, CDATA and cell-linked titles keep their meaning', () => {
+  const column = chartXml('column');
+  for (const idx of ['', ' ', '1e1', '-0', '0x1']) {
+    const xml = column.replace('<c:pt idx="2"><c:v>9</c:v></c:pt>', `<c:pt idx="2"><c:v>9</c:v></c:pt><c:pt idx="${idx}"><c:v>99</c:v></c:pt>`);
+    assert.deepEqual(parseDocxChart(xml)!.series[0]!.data, [12, 7, 9], idx);
+  }
+  const multi = '<c:cat><c:multiLvlStrRef><c:f>Sheet1!$A$2:$B$4</c:f><c:multiLvlStrCache><c:ptCount val="3"/>' +
+    '<c:lvl><c:pt idx="0"><c:v>Jan</c:v></c:pt><c:pt idx="1"><c:v>Feb</c:v></c:pt><c:pt idx="2"><c:v>Mar</c:v></c:pt></c:lvl>' +
+    '<c:lvl><c:pt idx="0"><c:v>Q1</c:v></c:pt></c:lvl></c:multiLvlStrCache></c:multiLvlStrRef></c:cat>';
+  const grouped = column.replace(/<c:cat>[\s\S]*?<\/c:cat>/g, multi);
+  assert.deepEqual(parseDocxChart(grouped)!.labels, ['Jan', 'Feb', 'Mar']);
+  const cdata = column.replace('<c:v>North</c:v>', '<c:v><![CDATA[North & <West>]]></c:v>');
+  assert.equal(parseDocxChart(cdata)!.labels[0], 'North & <West>');
+  const linked = column.replace(/<c:title>[\s\S]*?<\/c:title>/, '<c:title><c:tx><c:strRef><c:f>Sheet1!$A$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Linked title</c:v></c:pt></c:strCache></c:strRef></c:tx></c:title>');
+  assert.equal(parseDocxChart(linked)!.title, 'Linked title');
+});
+
+test('chart placements skip markup-compatibility fallbacks and list each drawing once', () => {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', C = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
+  const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  let next = 0;
+  const node = (namespaceUri: string, localName: string, children: unknown[] = [], attributes: unknown[] = []) =>
+    ({ kind: 'generic', id: `n${next++}`, namespaceUri, localName, attributes, namespaceBindings: [], children });
+  const chart = () => node(C, 'chart', [], [{ namespaceUri: R, localName: 'id', value: 'rIdChart' }]);
+  const chosen = node(W, 'drawing', [chart()]), fallback = node(W, 'drawing', [chart()]), doubled = node(W, 'drawing', [chart(), chart()]);
+  const root = node(W, 'document', [node(W, 'body', [node(W, 'p', [node(W, 'r', [
+    node(MC, 'AlternateContent', [node(MC, 'Choice', [chosen]), node(MC, 'Fallback', [fallback])]), doubled])])])]);
+  const name = '/word/document.xml';
+  const pkg = { mainDocumentPart: name, parts: new Map([[name, { name, root }]]),
+    relationships: new Map([[name, [{ id: 'rIdChart', type: `${R}/chart`, rawTarget: 'charts/chart1.xml' }]]]),
+    partBytes: new Map([['/word/charts/chart1.xml', new TextEncoder().encode(chartXml('column'))]]) };
+  const placements = chartPlacements(pkg as unknown as Parameters<typeof chartPlacements>[0]);
+  assert.deepEqual(placements.map(entry => entry.drawingId), [chosen.id, doubled.id]);
+});

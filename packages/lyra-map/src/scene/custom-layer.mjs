@@ -15,17 +15,25 @@ function optionalFunction(value, key) {
   if (result !== undefined && typeof result !== 'function') fail();
   return result;
 }
+/** Copies one valid interaction; a blank identifier clears it, and anything else is no interaction at all. */
 function readInteraction(value) {
-  if (value === null || typeof value !== 'object') return Object.freeze({});
   try {
-    const hoveredId = field(value, 'hoveredId', true), focusedId = field(value, 'focusedId', true);
-    return Object.freeze({ ...(text(hoveredId) ? { hoveredId } : {}), ...(text(focusedId) ? { focusedId } : {}) });
-  } catch { return Object.freeze({}); }
+    const result = {};
+    for (const key of ['hoveredId', 'focusedId']) {
+      const id = field(value, key, true);
+      if (id !== undefined && id !== null && typeof id !== 'string') return undefined;
+      if (text(id)) result[key] = id;
+    }
+    return Object.freeze(result);
+  } catch { return undefined; }
 }
-function readReducedMotion(provider) {
+function readReducedMotion(provider, canvas) {
   if (provider) return Boolean(provider());
-  try { return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches); }
-  catch { return false; }
+  try {
+    // The preference belongs to the window that shows the canvas, which can differ from this realm.
+    const view = canvas.ownerDocument?.defaultView ?? globalThis;
+    return Boolean(view.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+  } catch { return false; }
 }
 
 /** Copies one validated pick result; anything else establishes no hit. */
@@ -60,7 +68,7 @@ export function createSceneLayer(map, layer, host) {
   const canvas = map.getCanvas();
   if (!canvas || typeof canvas.addEventListener !== 'function' || typeof canvas.removeEventListener !== 'function') fail();
   const nativeId = `scene-layer-${++sequence}`, owner = new AbortController(), roots = new Map(), listeners = [];
-  let disposed = false, lost = false, awaitingStyle = false, waiting = false, visible = true;
+  let disposed = false, lost = false, awaitingStyle = false, waiting = false, failed = false, visible = true;
   let viewRevision = 1, requestRevision = 0, request, instance, layout, interaction = Object.freeze({});
 
   function notify(state, code) {
@@ -83,9 +91,10 @@ export function createSceneLayer(map, layer, host) {
   const live = () => !disposed && !lost && !signal.aborted;
   /** The engine clamps its backing store under its maximum canvas size, lowering the effective ratio. */
   function allocation() {
-    const requested = typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : 1;
+    const reported = typeof map.getPixelRatio === 'function' ? map.getPixelRatio() : 1;
+    const requested = finite(reported) && reported > 0 ? reported : 1;
     const cssWidth = canvas.clientWidth, cssHeight = canvas.clientHeight;
-    if (finite(cssWidth) && cssWidth > 0 && finite(cssHeight) && cssHeight > 0 && finite(requested) && requested > 0 &&
+    if (finite(cssWidth) && cssWidth > 0 && finite(cssHeight) && cssHeight > 0 &&
         (canvas.width < Math.floor(cssWidth * requested) || canvas.height < Math.floor(cssHeight * requested))) {
       return { width: cssWidth, height: cssHeight, ratio: Math.min(canvas.width / cssWidth, canvas.height / cssHeight) };
     }
@@ -93,13 +102,15 @@ export function createSceneLayer(map, layer, host) {
   }
   /** A native removal the layer did not request (a style swap without invalidation) retires the instance. */
   const installed = () => { try { return map.getLayer(nativeId) !== undefined; } catch { return false; } };
+  /** Only a completed lookup establishes absence. */
+  const absent = layerId => { try { return map.getLayer(layerId) === undefined; } catch { return false; } };
   const lifetime = createLayerLifetime(map, {
     signal: owner.signal,
     isCurrent: value => live() && value === request,
     // A committed native layer keeps its style; source loading does not revoke it.
     isStyleReady: () => !awaitingStyle && (map.getLayer(nativeId) !== undefined || map.isStyleLoaded() !== false),
     onState: (_id, state, code) => notify(state, code),
-    onError(_id, code) { instance = undefined; notify('unavailable', codes.has(code) ? code : 'render'); }
+    onError(_id, code) { failed = true; instance = undefined; notify('unavailable', codes.has(code) ? code : 'render'); }
   }, {
     prepare: (native, nativeSignal) => typeof map.prepareFeatures === 'function'
       ? map.prepareFeatures({ layers: [native] }, { signal: nativeSignal }) : Promise.resolve(),
@@ -119,7 +130,7 @@ export function createSceneLayer(map, layer, host) {
       let open = true;
       const lease = createGeographicFrameLease({ services, epoch, revision: viewRevision,
         time: performance.now(), width, height, pixelRatio: ratio,
-        reducedMotion: readReducedMotion(reducedMotion), isCurrent: () => open && live() && !nativeSignal.aborted,
+        reducedMotion: readReducedMotion(reducedMotion, canvas), isCurrent: () => open && live() && !nativeSignal.aborted,
         projectionFor(origin) {
           const data = getProjectionData.call(args, { tileID: { canonical: { z: origin.tile.z, x: origin.tile.x, y: origin.tile.y },
             wrap: origin.tile.wrap }, applyGlobeMatrix: true, applyTerrainMatrix: false });
@@ -132,7 +143,7 @@ export function createSceneLayer(map, layer, host) {
   });
   function remount() {
     if (!live()) return;
-    instance = undefined; waiting = false;
+    instance = undefined; waiting = false; failed = false;
     try { readView(); } catch { notify('unavailable', 'engine'); return; }
     const value = request = Object.freeze({ descriptor: Object.freeze({ id: nativeId, label,
       create(context) {
@@ -147,8 +158,9 @@ export function createSceneLayer(map, layer, host) {
       },
       ...(before === undefined ? {} : { before }) }), revision: ++requestRevision, styleRevision: 1 });
     void lifetime.mount(value).then(() => {
-      // A style that was still loading leaves the request desired; the next render retries it.
-      if (request === value && live() && !awaitingStyle && map.getLayer(nativeId) === undefined) waiting = true;
+      // A style or anchor that was still loading leaves the request desired; the next render retries it.
+      // A reported failure would repeat on every frame, so it stays retired until the next explicit epoch.
+      if (request === value && live() && !awaitingStyle && !failed && absent(nativeId)) waiting = true;
     });
   }
   function retire(reason) { instance = undefined; lifetime.invalidate(reason); }
@@ -164,9 +176,10 @@ export function createSceneLayer(map, layer, host) {
     if (!lost) remount();
   }
   function rendered() {
-    if (!waiting || !live() || awaitingStyle || map.isStyleLoaded() === false) return;
+    if (!waiting || !live() || awaitingStyle) return;
+    try { if (map.isStyleLoaded() === false) return; } catch { return; }
     // An absent anchor would fail again; wait for it instead of re-preparing every frame.
-    if (before !== undefined && map.getLayer(before) === undefined) return;
+    if (before !== undefined && absent(before)) return;
     remount();
   }
   function contextLost() {
@@ -175,7 +188,9 @@ export function createSceneLayer(map, layer, host) {
   }
   function contextRestored() {
     if (disposed || signal.aborted || !lost) return;
-    lost = false; viewRevision++; remount();
+    lost = false; viewRevision++;
+    // A pending style replacement remounts from its own style.load.
+    if (!awaitingStyle) remount();
   }
   function dispose() {
     if (disposed) return;
@@ -199,8 +214,10 @@ export function createSceneLayer(map, layer, host) {
 
   return Object.freeze({
     invalidateStyle() {
-      if (!live()) return;
-      awaitingStyle = true; waiting = false; retire('style');
+      if (disposed || signal.aborted) return;
+      // Context loss already retired the instance, but restoration must still wait for the new style.
+      awaitingStyle = true; waiting = false;
+      if (!lost) retire('style');
     },
     styleReady,
     requestFrame() {
@@ -210,7 +227,9 @@ export function createSceneLayer(map, layer, host) {
     setVisible(value) { visible = Boolean(value); lifetime.setVisible(visible); },
     setInteraction(next) {
       if (disposed) return;
-      interaction = readInteraction(next);
+      const accepted = readInteraction(next);
+      if (!accepted) return;
+      interaction = accepted;
       const target = instance;
       if (!live() || !target || !installed() || typeof target.setInteraction !== 'function') return;
       try { target.setInteraction(interaction); } catch { /* Isolate layer interaction callbacks. */ }

@@ -216,6 +216,16 @@ export const pointsCases = {
     spatial, flat, focused, fitted, rotated, cameraEvents: record.calls.camera.length };
   },
 
+  async 'points-labels-survive-canvas-resize'() {
+    const record = await mount(data({ labels: ['Node', 'Target'] }));
+    const direct = yellowPixels(await pixels(record));
+    const sized = async (width, height) => { record.width = width; record.height = height; return yellowPixels(await pixels(record)); };
+    const small = await sized(320, 240), grown = await sized(WIDTH, HEIGHT);
+    record.style = { ...record.style, devicePixelRatio: 2 }; record.engine.setStyle(record.style);
+    const dense = yellowPixels(await pixels(record)), error = record.gl.getError();
+    return { passed: direct > 10 && small > 5 && Math.abs(grown - direct) <= direct * 0.1 && dense > direct * 2 && error === record.gl.NO_ERROR,
+      direct, small, grown, dense, error };
+  },
   async 'points-segments-axes-label-pixels'() {
     const input = data({ positions: new Float32Array([-80, 40, 0, 80, 40, 0]) });
     const record = await mount(input);

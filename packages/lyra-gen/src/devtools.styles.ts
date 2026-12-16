@@ -44,10 +44,13 @@ export const styles = css`
     min-inline-size: var(--lr-icon-button-size);
     padding-inline: var(--lr-space-s);
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
   button:hover:not(:disabled) { background: var(--lr-color-surface-container-high); }
+  button:active:not(:disabled) { background: color-mix(in srgb, var(--lr-color-surface-container-high), var(--lr-color-mix-partner) var(--lr-color-mix-active)); }
   button:disabled { opacity: var(--lr-opacity-disabled); cursor: not-allowed; }
-  button:focus-visible, [role='treeitem']:focus-visible, [part='panel']:focus-visible {
+  /* A focused tree item paints its ring on its row only (below), never a second one around the item. */
+  button:focus-visible, [part='panel']:focus-visible {
     outline: var(--lr-focus-ring);
     outline-offset: var(--lr-focus-ring-offset);
   }
@@ -82,12 +85,15 @@ export const styles = css`
     padding-inline-end: var(--lr-space-xs);
     border-radius: var(--lr-radius-xs);
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
   [part~='tree-row']:hover { background: var(--lr-color-surface-container-high); }
+  [part~='tree-row']:active { background: color-mix(in srgb, var(--lr-color-surface-container-high), var(--lr-color-mix-partner) var(--lr-color-mix-active)); }
   [part~='tree-row-selected'] { background: var(--lr-color-brand-quiet); }
   [part~='tree-row-selected']:hover { background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-hover)); }
   [role='treeitem']:focus-visible > [part~='tree-row'] { outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
-  [part='twisty'] { display: inline-flex; inline-size: 1em; justify-content: center; flex: none; }
+  /* The twisty toggles on pointer activation, so it takes a full hit area rather than its glyph width. */
+  [part='twisty'] { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: stretch; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
   :host(:dir(rtl)) [part='twisty'][data-collapsed] { transform: scaleX(-1); }
   [part='node-type'] { color: var(--lr-color-text-quiet); }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--lr-space-2xs) var(--lr-space-s); margin: 0; }
@@ -104,6 +110,12 @@ export const styles = css`
     background: color-mix(in srgb, var(--lr-color-brand) 10%, transparent);
     border-radius: var(--lr-radius-xs);
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
+  }
+  @media (forced-colors: active) {
+    /* Backgrounds are dropped in forced colours, so selection uses system highlight colours. */
+    [part~='tree-row-selected'], [part~='tree-row-selected']:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    [part~='tree-row-selected'] [part='node-type'] { color: HighlightText; }
+    [part~='tab-selected'] { border-block-end-color: Highlight; }
   }
   @container (max-width: 24rem) {
     dl { grid-template-columns: minmax(0, 1fr); }

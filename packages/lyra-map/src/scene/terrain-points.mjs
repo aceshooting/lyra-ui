@@ -60,8 +60,11 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
       const previous = owners.get(ownerID);
       const previousCounts = new Map();
       for (const point of previous?.points ?? []) previousCounts.set(point, (previousCounts.get(point) ?? 0) + 1);
-      const retained = new Set([...points.values()].filter(point => point.references > (previousCounts.get(point) ?? 0)).map(point => point.key));
-      if (new Set([...retained, ...unique]).size > 65536) fail();
+      // The next live set differs from the current one only by these two owners' points.
+      let size = points.size;
+      for (const [point, count] of previousCounts) if (point.references <= count && !unique.has(point.key)) size--;
+      for (const key of unique) if (!points.has(key)) size++;
+      if (size > 65536) fail();
       const generation = revision, admission = mutation, previousOwner = previous;
       const current = () => !disposed && revision === generation && mutation === admission && owners.get(ownerID) === previousOwner;
       const allocations = [];
@@ -105,7 +108,11 @@ export function createTerrainPointQueue({ reserve, allocateFloat64 = n => new Fl
     },
     beginBatch() {
       if (disposed || batch) return null;
-      const selected = [...points.values()].filter(point => point.state === 'queued').slice(0, 8);
+      const selected = [];
+      for (const point of points.values()) {
+        if (point.state === 'queued') selected.push(point);
+        if (selected.length === 8) break;
+      }
       if (!selected.length) return null;
       const token = Object.freeze({});
       batch = { token, revision, selected };

@@ -82,8 +82,6 @@ export interface SceneBridge {
   invalidateStyle(): void;
   requestFrame(): void;
   setVisible(visible: boolean): void;
-  /** Forwards hovered/focused item identifiers to the current instance and replays across remounts. */
-  setInteraction(state: { readonly hoveredId?: string; readonly focusedId?: string }): void;
   /** Idempotent; call before removing the native map. */
   dispose(): void;
 }

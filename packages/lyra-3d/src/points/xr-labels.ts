@@ -142,11 +142,24 @@ function captureInventory(fonts: FontFaceSet): readonly FaceSnapshot[] {
   return result;
 }
 
+const inventoryIndexes = new WeakMap<readonly FaceSnapshot[], Map<FontFace, FaceSnapshot>>();
+function inventoryIndex(inventory: readonly FaceSnapshot[]): Map<FontFace, FaceSnapshot> {
+  let index = inventoryIndexes.get(inventory);
+  if (!index) {
+    index = new Map();
+    // The first snapshot of a face wins, as a linear search would find it.
+    for (const entry of inventory) if (!index.has(entry.face)) index.set(entry.face, entry);
+    inventoryIndexes.set(inventory, index);
+  }
+  return index;
+}
+
 function inventoryMatches(fonts: FontFaceSet, inventory: readonly FaceSnapshot[]): boolean {
   let count = 0;
+  const index = inventoryIndex(inventory);
   for (const face of fonts) {
     if (++count > inventory.length || face.status !== 'loaded') return false;
-    const prior = inventory.find(entry => entry.face === face);
+    const prior = index.get(face);
     if (!prior || face.status !== prior.status) return false;
     for (let index = 0; index < descriptors.length; index++) {
       if (face[descriptors[index]!] !== prior.values[index]) return false;

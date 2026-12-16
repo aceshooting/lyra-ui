@@ -98,8 +98,10 @@ export async function runImageEditing(page, check, { createEditor, saveEditor })
     const actual = images(saved);
     if (action.type === 'resize-image') assert.deepEqual([actual[0].width, actual[0].height], [action.widthPoints * 12700, action.heightPoints * 12700]);
     if (action.type === 'image-description') {
-      assert.deepEqual([actual[0].title, actual[0].description], [action.title, action.description]);
-      assert.deepEqual(await page.locator(`#${id}`).evaluate(element => element.imageDescription()), { ok: true, value: { title: action.title, description: action.description } });
+      // CR and CRLF are stored as LF; a stored CR would make later image insertion refuse the document.
+      const [title, description] = [action.title, action.description].map(value => value.replace(/\r\n?/g, '\n'));
+      assert.deepEqual([actual[0].title, actual[0].description], [title, description]);
+      assert.deepEqual(await page.locator(`#${id}`).evaluate(element => element.imageDescription()), { ok: true, value: { title, description } });
     }
     if (action.type === 'delete-image') { assert.equal(actual.length, 1); assert.equal(actual[0].title, 'Title 2'); }
     assert.equal((await page.locator(`#${id}`).evaluate(element => element.execute('undo'))).ok, true);

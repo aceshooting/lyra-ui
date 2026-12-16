@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Scene } from 'three';
 import { createModelEngine } from '../dist/model/engine.js';
-import { admitModel, ModelAdmissionError } from '../dist/model/admission.js';
+import { admitModel } from '../dist/model/admission.js';
 import { prepareModel } from '../dist/model/model-preparation.js';
 import { snapshotModelInput } from '../dist/model/model-admission-policy.js';
 import { parseModel } from '../dist/model/model-parsers.js';

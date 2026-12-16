@@ -48,28 +48,30 @@ export const createPreparedPcd: ModelPreparedDecoder = (input: AdmittedModelInpu
   let point = 0; let field = 0; let allocation = 0; let output = 0; let component = 0;
   let floatBits: DataView | undefined;
   const release = (): void => { reader?.dispose(); reader = undefined; source = undefined; outputs = []; attributes = {}; row = {}; floatBits = undefined; };
+  // An allocation hook may dispose the work it is called from.
+  const inactive = (): Error => new Error('Model decoder work is no longer active');
   return {
     step(budget) {
-      if (phase === 'done' || phase === 'disposed' || !source) throw new Error('Model decoder work is no longer active');
+      if (!source) throw inactive();
       const meter = new ModelWorkMeter(budget);
       for (;;) {
         if (phase === 'setup') {
           if (!meter.take('records')) break;
+          outputs.push({ name: 'position', fields: ['x', 'y', 'z'] });
           if (plan.points > 0) {
-            outputs.push({ name: 'position', fields: ['x', 'y', 'z'] });
             if (plan.fields.some(value => value.name === 'normal_x')) outputs.push({ name: 'normal', fields: ['normal_x', 'normal_y', 'normal_z'] });
             if (plan.fields.some(value => value.name === 'rgb')) outputs.push({ name: 'color', fields: ['rgb', 'rgb', 'rgb'] });
           }
-          if (plan.variant === 'ascii' && plan.fields.some(value => value.name === 'rgb' && value.scalar.kind === 'float')) {
+          if (plan.points > 0 && plan.variant === 'ascii' && plan.fields.some(value => value.name === 'rgb' && value.scalar.kind === 'float')) {
             const scratch = services.allocateAttribute('f32', 1);
-            floatBits = new DataView(scratch.buffer, scratch.byteOffset, scratch.byteLength);
+            if (!source) throw inactive(); floatBits = new DataView(scratch.buffer, scratch.byteOffset, scratch.byteLength);
           }
           reader = new PcdValues(source.input.bytes, plan.dataOffset, plan.variant === 'ascii'); phase = 'allocate';
         } else if (phase === 'allocate') {
           if (allocation === outputs.length) { phase = 'read'; continue; }
           if (!meter.take('records')) break;
           const target = outputs[allocation++]!;
-          target.array = services.allocateAttribute(target.name === 'color' ? 'u8' : 'f32', plan.points * 3);
+          target.array = services.allocateAttribute(target.name === 'color' ? 'u8' : 'f32', plan.points * 3); if (!source) throw inactive();
           attributes[target.name] = { array: target.array, itemSize: 3, normalized: false, count: plan.points, stride: 3, offset: 0,
             ...(target.name === 'color' ? { colorConversion: { space: 'srgb' as const, scale: 255 as const, output: 'f32' as const } } : {}) };
         } else if (phase === 'read') {

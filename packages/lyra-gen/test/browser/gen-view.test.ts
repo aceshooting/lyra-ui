@@ -318,3 +318,16 @@ it('recovers from a non-constructed host stylesheet and retains separately adopt
   expect(root.adoptedStyleSheets.includes(replacement)).to.equal(true);
   expect(element.elementForNode('copy')?.textContent).to.equal('Readable');
 });
+
+it('forwards per-instance strings to generated Lyra children, before and after they render', async () => {
+  const strings = { inputClear: 'Vider' };
+  const element = await fixture<LyraGenViewElement>(html`<lr-gen-view .strings=${strings} .document=${view(field('name'))} .catalog=${initialCatalog}></lr-gen-view>`);
+  await waitUntil(() => [...element.shadowRoot!.querySelectorAll('[part="loading"]')].length === 0, 'Generated modules loaded', { timeout: 5000 });
+  await element.updateComplete;
+  const child = node<Control & { strings?: unknown }>(element, 'name');
+  expect(child.strings).to.deep.equal(strings);
+  const next = { inputClear: 'Effacer' };
+  element.strings = next;
+  await element.updateComplete;
+  expect(child.strings).to.deep.equal(next);
+});

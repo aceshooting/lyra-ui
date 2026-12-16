@@ -139,3 +139,7 @@ test('cached metadata refusal is preserved and read-only sessions may read compl
   assert.equal(readonlyIntent.description(readOnly.session).ok, true);
   readonlyIntent.release();
 });
+
+test('description drafts store line feeds for carriage returns', () => {
+  assert.deepEqual(imageDescriptionDraft('a\rb', 'b\r\nc'), { type: 'image-description', title: 'a\nb', description: 'b\nc' });
+});

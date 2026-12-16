@@ -69,7 +69,8 @@ commands retain the original selection while the palette has focus. Actions
 that need entered values remain in their tool panels. Escape closes the palette. **Find**
 (Ctrl+F or Command+F from the document) shows clickable numbered excerpts and the current match.
 **Replace and advance** replaces one selected match, refreshes the bounded results,
-and advances when the fresh match order can be established. Truncated results or
+and advances when the fresh match order can be established. Focus stays in the find bar, so the
+next Enter replaces again rather than typing into the document. Truncated results or
 ambiguous changes require choosing a match again; it does not replace every occurrence.
 
 Custom toolbars can import `DOCX_COMMAND_CATALOG`, `buildDocxCommandAction`, and the
@@ -89,8 +90,9 @@ Refresh a panel after editing; its location identifiers expire with the revision
 
 Text color and highlight are Word-style panels: a palette of Word's standard colors (or
 its highlight colors), **Automatic color** or **No highlight**, and for text an inline
-custom color picker. A palette click or Enter applies and closes the panel; each committed
-custom color applies and keeps it open; Escape closes without editing. Because the engine
+custom color picker. Clicking a swatch, or pressing Enter or Space on one, applies it and closes
+the panel; each committed custom color applies and keeps it open; Escape closes without editing,
+and the panel reopens on the last applied color. Because the engine
 cannot report the current run color, each trigger's bar shows the last applied value, as
 Word's split color buttons do. The host owns saved bytes and
 durable storage. Changes do not send document bytes. A save is explicit, and the
@@ -220,8 +222,12 @@ docxEditorReplaceImageStale, docxEditorReplaceImageRefused
 
 Press **Alt+F10** to move focus from the document to the toolbar. The arrow keys
 move between enabled formatting controls (with RTL-aware direction); **Home**
-and **End** move to the first and last control. **Escape** closes the dirty
-replacement prompt or returns focus from the toolbar to the document.
+and **End** move to the first and last control. While no formatting control is enabled, Alt+F10
+moves to the first enabled file button, else to the first navigation button. **Escape** closes an
+open tooltip, panel, picker list or the command palette first; the next Escape closes the dirty
+replacement prompt or returns focus from the toolbar to the document. Holding Escape, or pressing it
+with a modifier, closes neither the prompt nor the toolbar behind a popup. Dismissing the native
+Open picker returns lost focus to the Open button, else to another file button or the command button.
 
 The table controls insert a rectangular table with a default of 2 rows and 2
 columns. Both dimensions accept whole numbers from 1 to 20. When a table cell
@@ -315,10 +321,13 @@ Apply. The exact scope and limits are in **Selected existing image actions** bel
 | `lr-before-open` | Cancelable; `{ kind, currentRevision }` before replacing a document with unsaved content. Call `preventDefault()` to veto a programmatic New or Open. |
 | `lr-paint` | `{ revision, pageIndexes }` after painted paragraph indexes are updated. |
 | `lr-ready` | `{ revision }` for the opened document. |
-| `lr-change` | `{ snapshot }`, where the snapshot may be `null` after disconnect. It never includes document bytes. |
+| `lr-change` | `{ snapshot }`, where the snapshot may be `null` after disconnect or an aborted open. It never includes document bytes. |
 | `lr-selection-change` | `{ selection }` with selection kind and version. |
 | `lr-error` | `{ code }`, a normalized refusal without document contents or engine error text; `destroyed` when the session is lost while the editor stays connected. |
 | `lr-save` | `{ receipt }`, including the bytes that the host must persist. |
+
+Events raised by the editor's own buttons, fields, pickers, panels and charts stay inside it;
+events from icons that the application slots in pass through.
 
 New and Open from the toolbar or command palette first emit their request event. A host can
 call `preventDefault()` to show its own template chooser or file picker, then call `open()` or
@@ -366,8 +375,10 @@ if (!opened.ok) console.error(opened.code);
 ```
 
 The URL may be relative (resolved against the document's base URL), `https:`, `http:`,
-`blob:` or `data:`; other schemes, such as `javascript:` or `file:`, are refused with
-`invalid-option` before any request. The request uses the owner window's `fetch()` with
+`blob:` or `data:`; other schemes, such as `javascript:` or `file:`, and an `https:` or `http:`
+URL that names no host are refused with `invalid-option` before any request. So are options other
+than a plain object holding an `AbortSignal` `signal` and a string `name`; refused options leave
+a source that is already loading alone. The request uses the owner window's `fetch()` with
 same-origin credentials. The response is read with the 16 MiB input ceiling, checked from
 `Content-Length` first and again while streaming, with at most 65,536 body chunks; a larger
 body is cancelled and refused with `resource-limit`. Network errors, non-OK statuses and
@@ -393,6 +404,9 @@ Do not provide content in that slot or move, remove, or reuse the mount. The
 engine needs a connected, empty element in the document's light DOM; Shadow DOM
 mounts are unsupported. Render `<lr-docx-editor>` itself outside other components'
 shadow roots too: there, every open is refused with `invalid-mount` and a message saying so.
+The engine also works only in the document that loaded this package. To edit inside an
+`<iframe>`, load the package in that frame; an editor moved there from another window's
+bundle refuses to open with `invalid-mount`.
 
 Common formatting, alignment, list, insertion and history actions use icons with localized
 accessible names and keyboard/hover tooltips. Commands, Outline, Checks, Review and Replace
@@ -782,6 +796,8 @@ document inspection methods.
 `inspectDocument()` returns `{ revision, scope: 'body', diagnostics, capabilities,
 truncated }`, with at most 256 diagnostics. Rules are `heading-level-skipped`,
 `image-description-missing`, `table-header-missing`, and `unsupported-content`.
+`heading-level-skipped` compares each heading with the previous body heading; the first may
+use any level.
 A diagnostic has copied substitution `data` and a nullable `locationId`; a null
 location must not be presented as a navigable target. Inspection bounds include
 128 canonical parts, 20,000 nodes, depth 64, 64 attributes per element, one million
@@ -940,7 +956,8 @@ receipt and undo/redo history stay unchanged. A destination strictly inside it i
 A move cannot carry `target` or share a batch with another move or formatting step. Rich
 runs, tables and numbering references remain attached to their blocks. Supported Word
 comment, bookmark, move, permission and custom-XML ranges and complex fields must remain
-intact. Moves that would split those ranges or fields, move a locked content control, or encounter unsupported section properties
+intact. Moves that would split those ranges or fields, leave a table as the last body block,
+move a locked content control, or encounter unsupported section properties
 are refused before writing. A nontrivial move also requires editing mode: turn off Track
 Changes first, or the move returns `unsupported`. One undo reverses the move while retaining earlier history.
 The document stays mounted; text selection follows stable paragraph identities and the
@@ -1081,7 +1098,8 @@ Every PNG, GIF or JPEG under `word/`, and every picture the document references,
 must be a well-formed static image within the pixel limits (trailing bytes after
 the end marker are tolerated). Referenced Windows metafiles (EMF, WMF and their
 compressed forms) are kept and painted as placeholders; referenced SVG must pass
-the XML checks without external references; other formats that browsers would
+the XML checks, have an `<svg>` root in the SVG namespace, contain no HTML elements and refer
+only to its own `#fragment` content; other formats that browsers would
 sniff and decode (WebP, BMP, TIFF) are refused. Unreferenced package metadata,
 such as the Word thumbnail, is never decoded.
 
@@ -1153,8 +1171,8 @@ The session and element accept `resize-image` with both `widthPoints` and
 be finite numbers from 1 to 1440 points, inclusive, independently rounded to
 the nearest EMU (1 point = 12700 EMUs). Title is at most 256 UTF-16 code units
 and description at most 2048; both must be valid XML 1.0 text. Empty strings
-clear metadata. Invalid or over-limit arguments are refused before input
-settlement or engine calls. Nothing is coerced or truncated.
+clear metadata. CR and CRLF are stored as LF. Invalid or over-limit arguments are refused before input
+settlement or engine calls. Nothing else is coerced or truncated.
 
 Typing while a picture is selected leaves the picture selected and the document unchanged.
 Click in the text or use a horizontal arrow key to place the caret before typing.

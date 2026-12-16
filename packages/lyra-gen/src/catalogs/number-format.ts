@@ -97,8 +97,10 @@ function clockFormatter(format: Readonly<Record<string, JsonValue>>, locale: str
   return value => {
     if (!Number.isFinite(value)) return String(value);
     const day = unitMilliseconds['day']!;
-    // A clock repeats every day, so 25 reads as 01:00 and -1 as 23:00.
-    const milliseconds = (((Math.round(value * unitMilliseconds[unit]! / step) * step) % day) + day) % day;
+    // A clock repeats every day, so 25 reads as 01:00 and -1 as 23:00. Reducing modulo one day in
+    // input units first keeps a huge finite input from overflowing to Infinity once scaled.
+    const perDay = day / unitMilliseconds[unit]!;
+    const milliseconds = (((Math.round((value % perDay) * unitMilliseconds[unit]! / step) * step) % day) + day) % day;
     return intl.format(new Date(milliseconds));
   };
 }
@@ -115,24 +117,40 @@ function durationFormatter(format: Readonly<Record<string, JsonValue>>, locale: 
   const list = new Intl.ListFormat(locale, { type: 'unit', style: display });
   const minus = new Intl.NumberFormat(locale).formatToParts(-1).find(part => part.type === 'minusSign')?.value ?? '-';
   const fieldFormatters = new Map<string, Intl.NumberFormat>();
+  const fieldFormatter = (field: string): Intl.NumberFormat => {
+    let formatter = fieldFormatters.get(field);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(locale, { style: 'unit', unit: field, unitDisplay: display });
+      fieldFormatters.set(field, formatter);
+    }
+    return formatter;
+  };
   return value => {
     if (!Number.isFinite(value)) return String(value);
     let remainder = Math.round(Math.abs(value) * unitMilliseconds[unit]! / step) * step;
+    // Beyond exact integer milliseconds the split into fields is meaningless (and overflows to
+    // Infinity for huge inputs), so such a value reads as one amount in its own unit.
+    if (!Number.isSafeInteger(remainder)) return fieldFormatter(unit).format(value);
     const parts: Record<string, number> = {};
     for (const { field, size } of spans) { parts[`${field}s`] = Math.floor(remainder / size); remainder -= (parts[`${field}s`] as number) * size; }
     const present = spans.filter(({ field }) => parts[`${field}s`] !== 0);
     const shown = present.length ? present : [spans[spans.length - 1]!];
-    const sign = value < 0 && present.length ? minus : '';
-    if (native && present.length) return sign + native.format(parts);
-    const unitFormats = shown.map(({ field }) => {
-      let formatter = fieldFormatters.get(field);
-      if (!formatter) {
-        formatter = new Intl.NumberFormat(locale, { style: 'unit', unit: field, unitDisplay: display });
-        fieldFormatters.set(field, formatter);
-      }
-      return formatter.format(parts[`${field}s`] as number);
-    });
-    return sign + list.format(unitFormats);
+    const negative = value < 0 && present.length > 0;
+    // A negative span is formatted signed, so the locale places its sign (Swahili reads "saa -2");
+    // only where a locale's pattern for the amount drops the number, and so the sign, is it prefixed.
+    if (native && present.length) {
+      const unsigned = native.format(parts);
+      if (!negative) return unsigned;
+      const signed = native.format(Object.fromEntries(Object.entries(parts).map(([field, amount]) => [field, amount === 0 ? 0 : -amount])));
+      return signed !== unsigned ? signed : minus + unsigned;
+    }
+    const unitFormats = shown.map(({ field }) => fieldFormatter(field).format(parts[`${field}s`] as number));
+    if (negative) {
+      const first = parts[`${shown[0]!.field}s`] as number;
+      const signed = fieldFormatter(shown[0]!.field).format(-first);
+      unitFormats[0] = signed !== unitFormats[0] ? signed : minus + unitFormats[0];
+    }
+    return list.format(unitFormats);
   };
 }
 
@@ -154,8 +172,9 @@ export function exactNumberText(format: Readonly<Record<string, JsonValue>> | un
   return new Intl.NumberFormat(locale, { ...options, notation: 'standard', minimumFractionDigits: undefined, maximumFractionDigits: 12 }).format(value);
 }
 
-/** The view locale a role adapter formats in; `und` keeps an unlocalized context deterministic. */
-const localeOf = (context?: { readonly locale: string }): string => context?.locale ?? 'und';
+/** The view locale a role adapter formats in; English keeps an unlocalized context deterministic
+ * (`und` would resolve to the platform's default locale, which differs between machines). */
+const localeOf = (context?: { readonly locale: string }): string => context?.locale ?? 'en';
 
 /** Convert a validated `format` into the element's host-owned `valueFormatter` in the generated view's locale. */
 export function numberFormatProperties(

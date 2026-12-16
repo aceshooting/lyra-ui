@@ -101,7 +101,9 @@ export interface DocxEnginePort {
   imageDescription?(): DocxResult<Readonly<DocxImageDescription>>;
   paragraphStyles(): DocxParagraphStyles;
   fontFamilies(): DocxFontFamilies;
-  find(query: string, options: DocxEngineSearchOptions): { readonly matches: readonly DocxEngineMatch[]; readonly truncated: boolean };
+  /** Refuses `busy` while native input has not settled into the document. */
+  find(query: string, options: DocxEngineSearchOptions): { readonly matches: readonly DocxEngineMatch[]; readonly truncated: boolean } |
+    Readonly<{ ok: false; code: DocxRefusalCode }>;
   selectMatch(token: object): DocxResult<void>;
   replaceMatch(token: object, text: string): DocxResult<void>;
   focus(): void;

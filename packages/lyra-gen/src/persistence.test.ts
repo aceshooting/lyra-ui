@@ -464,3 +464,43 @@ test('diffDashboardDefinitions reports nested and array changes in sorted pointe
   assert.deepEqual(diffDashboardDefinitions(left, right).map(change => change.path), ['/dataSources', '/title']);
   assert.deepEqual(diffDashboardDefinitions(left, left), []);
 });
+
+test('hostile adapter records fail as invalid and a listed record is authorized from the copy it returns', async () => {
+  const metadata = { id: 'listed', ownerId: 'owner', tenantId: 'tenant-a', workspaceId: 'workspace', revision: 1 };
+  let reads = 0;
+  const shifty = { get metadata() { return reads++ < 2 ? metadata : { ...metadata, id: 'leaked', tenantId: 'tenant-b' }; }, definition: definition(), history: [], publications: [] };
+  // Throws on every inspection except the promise machinery's own `then` lookup, like a revoked proxy would.
+  const trap = (): never => { throw new TypeError('revoked'); };
+  const hostile = new Proxy({}, { get: (_target, key) => key === 'then' ? undefined : trap(), getOwnPropertyDescriptor: trap, getPrototypeOf: trap, ownKeys: trap, has: trap });
+  const adapter: DashboardHostAdapter = {
+    async read() { return hostile as unknown as DashboardRecord; },
+    async list() { return { records: [shifty as unknown as DashboardRecord] }; },
+    async compareAndSwap() { return { ok: true }; },
+  };
+  const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
+  const items = await store.list(owner).then(result => result.items, () => []);
+  assert.equal(items.some(item => item.tenantId !== 'tenant-a'), false);
+  await assert.rejects(store.delete(owner, 'listed', 1), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+  await assert.rejects(store.read(owner, 'listed'), (error: unknown) => error instanceof DashboardError && error.code === 'invalid');
+});
+
+test('a record whose metadata is not an object is refused before any isolation check can be skipped', async () => {
+  for (const metadata of [null, false, 0, '', 'bad', [], undefined]) {
+    let writes = 0; const operations: string[] = [];
+    const record = { metadata, definition: definition(), history: [], publications: [] } as unknown as DashboardRecord;
+    const adapter: DashboardHostAdapter = {
+      async read() { return record; },
+      async list() { return { records: [record] }; },
+      async compareAndSwap() { writes++; return { ok: true }; },
+    };
+    const store = new DashboardStore({ adapter, catalog, authorize: request => { operations.push(request.operation); return true; }, createId: () => 'x' });
+    await assert.rejects(store.delete(owner, 'x', 1), (error: unknown) => error instanceof DashboardError && error.code === 'invalid', `delete ${JSON.stringify(metadata)}`);
+    assert.equal(writes, 0);
+    assert.deepEqual(operations, ['delete']);
+    await assert.rejects(store.list(owner), (error: unknown) => error instanceof DashboardError && error.code === 'invalid', `list ${JSON.stringify(metadata)}`);
+  }
+  const listed = Object.assign([], { metadata: { id: 'x' } }) as unknown as DashboardRecord;
+  const adapter: DashboardHostAdapter = { async read() { return listed; }, async list() { return { records: [listed] }; }, async compareAndSwap() { return { ok: true }; } };
+  const store = new DashboardStore({ adapter, catalog, authorize: () => true, createId: () => 'x' });
+  await assert.rejects(store.delete(owner, 'x', 1), { code: 'invalid' });
+});

@@ -343,3 +343,31 @@ test('a frozen preparation failure is wrapped with its marker instead of a taggi
     return h.trace;
   });
 });
+
+test('explicit undefined requirement fields prepare like omitted ones, and invalid input creates no style', async () => {
+  for (const requirements of [{ sources: undefined, layers: [{ id: 'a', type: 'circle' }] }, { sources: { s: { type: 'geojson' } }, layers: undefined }, { sources: undefined, layers: undefined }]) {
+    await both(async generated => {
+      const h = harness(generated); await h.operations.prepareMapFeatures(h.map, requirements);
+      return h.trace.find(([name]) => name === 'worker')[1].data;
+    });
+  }
+  await both(async generated => {
+    const h = harness(generated); let created = 0;
+    h.map._lazyInitEmptyStyle = () => { created++; };
+    await assert.rejects(h.operations.prepareMapFeatures(h.map, { layers: 'bad' }), TypeError);
+    assert.equal(created, 0); return created;
+  });
+});
+
+test('style snapshots refuse cycles, excessive depth and accessors without running them', () => {
+  const { snapshotStyle } = createPreparationRuntime({}); let reads = 0;
+  const cyclic = { metadata: {} }; cyclic.metadata.self = [cyclic];
+  let deep = []; for (let index = 0; index < 100000; index++) deep = [deep];
+  const accessor = { get sources() { reads++; return {}; } }, entry = [];
+  Object.defineProperty(entry, 0, { get() { reads++; return {}; }, enumerable: true, configurable: true });
+  for (const value of [cyclic, deep, accessor, { layers: entry }, { layers: new Array(2 ** 32 - 1) }]) assert.throws(() => snapshotStyle(value), TypeError);
+  assert.equal(reads, 0);
+  const shared = { type: 'geojson' }; assert.deepEqual(snapshotStyle({ a: shared, b: shared }), { a: shared, b: shared });
+  let supported = 1; for (let index = 0; index < 128; index++) supported = ['case', supported];
+  assert.deepEqual(snapshotStyle(supported), supported);
+});

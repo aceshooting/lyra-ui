@@ -62,7 +62,12 @@ function normalizeImageInput(source: unknown, options: unknown,
     if (!value || typeof value !== 'object') return invalid();
     const prototype = getPrototypeOf(value), afterPrototype = validate();
     if (!afterPrototype.ok) return afterPrototype;
-    if (prototype !== Object.prototype && prototype !== null) return invalid();
+    // A plain object's prototype is some realm's Object.prototype, the only one whose own prototype is null.
+    if (prototype !== null) {
+      const inherited = getPrototypeOf(prototype), afterInherited = validate();
+      if (!afterInherited.ok) return afterInherited;
+      if (inherited !== null) return invalid();
+    }
     const keys = ownKeys(value), afterKeys = validate();
     if (!afterKeys.ok) return afterKeys;
     if (keys.length > allowed.length || keys.some(key => typeof key !== 'string' || !allowed.includes(key))) return invalid();

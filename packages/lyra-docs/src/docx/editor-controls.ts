@@ -27,6 +27,15 @@ export function loadDocumentControls(...names: string[]): Promise<boolean[]> {
   }));
 }
 
+/**
+ * A plain Enter that submits a field group: not composing, auto-repeating, modified, or already
+ * handled by the focused control.
+ */
+export function isSubmitKey(event: KeyboardEvent): boolean {
+  return event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && !event.defaultPrevented &&
+    !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+}
+
 /** Advance past replacement-created literal matches. A changed match topology requires an explicit new choice. */
 export function replacementSearchIndex(options: Readonly<{
   query: string; replacement: string; before: string; after: string; matchCase: boolean; wholeWord: boolean;

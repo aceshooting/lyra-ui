@@ -116,7 +116,8 @@ export const styles = css`
   }
   .toolbar-row {
     overflow: auto hidden;
-    scrollbar-width: thin;
+    scrollbar-width: var(--lr-theme-scrollbar-width, thin);
+    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     padding: var(--_docx-focus-gutter);
     min-block-size: calc(var(--_docx-control-height) + var(--lr-space-s));
   }
@@ -142,7 +143,8 @@ export const styles = css`
   :host([toolbar-layout='single-row']) [part='toolbar'] {
     flex-wrap: nowrap;
     overflow: auto hidden;
-    scrollbar-width: thin;
+    scrollbar-width: var(--lr-theme-scrollbar-width, thin);
+    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
   }
   :host([toolbar-layout='single-row']) :is(.toolbar-row, [part='editing-tools']) {
     max-inline-size: none;
@@ -318,13 +320,14 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: 0;
-    border-radius: var(--lr-radius-s);
+    border-radius: var(--lr-radius-xs);
     background: var(--_docx-match-fill);
     color: var(--lr-color-text);
     font: inherit;
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
   [part='find-match']:where([aria-current='true']) { --_docx-match-fill: var(--lr-color-brand-quiet); }
   [part='find-match']:where(:hover:not(:disabled)) {
@@ -372,13 +375,14 @@ export const styles = css`
     min-block-size: var(--lr-icon-button-size);
     padding: var(--lr-space-xs) var(--lr-space-s);
     border: 0;
-    border-radius: var(--lr-radius-s);
+    border-radius: var(--lr-radius-xs);
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
     text-align: start;
     overflow-wrap: anywhere;
     cursor: pointer;
+    transition: var(--lr-transition-interactive);
   }
   [part='document-target']:where(:hover:not(:disabled)) { background: var(--lr-color-brand-quiet); }
   [part='document-target']:where(:active:not(:disabled)) {
@@ -511,6 +515,19 @@ export const styles = css`
     [part='image-handle'] { transition: background-color var(--lr-transition-fast); }
   }
 
+  /* Forced colors replace authored fills with Canvas, which would erase the information a fill
+     carries here: the last applied color on the split color buttons, the current find match, the
+     matched text and the image size badge. */
+  @media (forced-colors: active) {
+    .tool-glyph[style]::after { forced-color-adjust: none; box-shadow: 0 0 0 var(--lr-size-1px) CanvasText; }
+    [part='find-match']:where([aria-current='true']) {
+      outline: var(--lr-border-width-thick) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thick));
+    }
+    [part='find-match'] mark { background: Mark; color: MarkText; }
+    [part='image-size'] { border: var(--lr-border-width-thin) solid CanvasText; background: Canvas; color: CanvasText; }
+  }
+
   [part='document']:hover {
     outline: var(--lr-border-width-thin) solid var(--lr-color-border);
     outline-offset: calc(-1 * var(--lr-border-width-thin));
@@ -582,7 +599,8 @@ export const styles = css`
     :host(:not([toolbar-layout='single-row'])) [part='editing-tools'] {
       flex-wrap: nowrap;
       overflow: auto hidden;
-      scrollbar-width: thin;
+      scrollbar-width: var(--lr-theme-scrollbar-width, thin);
+      scrollbar-color: var(--lr-theme-scrollbar-color, auto);
       padding-inline-end: var(--_docx-focus-gutter);
     }
     :host(:not([toolbar-layout='single-row'])) [part='editing-tools'] > * {

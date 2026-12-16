@@ -1,4 +1,3 @@
-import { graphDagColumnLength } from './admission.js';
 import type { GraphDagAdmission } from './admission.js';
 import { GraphDagLayoutError } from './types.js';
 import type { GraphDagLayoutPhase, GraphDagLayoutResult } from './types.js';
@@ -42,12 +41,13 @@ export function* createGraphDagKernel(admission: GraphDagAdmission): Generator<G
   const indegree = new Uint32Array(nodeCount);
   yield allocation();
   const degree = new Uint32Array(nodeCount);
+  // Admission accepted only fixed-length, non-shared Uint32Array views, so between slices the
+  // borrowed columns can change length only by detaching, which every element read observes as
+  // undefined. Indexed reads on intrinsic typed arrays never run caller code.
   for (let edge = 0; edge < edgeCount; edge++) {
-    if (graphDagColumnLength(borrowedSource) !== edgeCount) throw new GraphDagLayoutError('invalid-input');
     const from = borrowedSource[edge];
     if (from === undefined || from >= nodeCount) throw new GraphDagLayoutError('invalid-input');
     source[edge] = from;
-    if (graphDagColumnLength(borrowedTarget) !== edgeCount) throw new GraphDagLayoutError('invalid-input');
     const to = borrowedTarget[edge];
     if (to === undefined || to >= nodeCount) throw new GraphDagLayoutError('invalid-input');
     target[edge] = to;

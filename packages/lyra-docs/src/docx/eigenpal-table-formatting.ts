@@ -56,8 +56,12 @@ export function qualifyTableFormatting(action: FormattingAction, table: OoxmlEle
     case 'table-cell-shading': {
       const shading = child(properties, 'shd');
       const themed = hasAttribute(shading, ['themeFill', 'themeFillTint', 'themeFillShade']);
-      const unchanged = action.color === null ? !themed && !hasAttribute(shading, ['fill']) :
-        !themed && attribute(shading, 'val') !== 'nil' && attribute(shading, 'fill')?.toUpperCase() === action.color.slice(1);
+      // A pattern (`solid`, `pct50`, ...) paints the foreground `w:color` over the fill, so only a clear
+      // pattern lets the fill alone decide the visible shading.
+      const pattern = attribute(shading, 'val'), fill = attribute(shading, 'fill');
+      const patterned = pattern !== undefined && pattern !== 'clear' && pattern !== 'nil';
+      const unchanged = action.color === null ? !shading || (!themed && !patterned && (fill === undefined || fill.toLowerCase() === 'auto')) :
+        !themed && !patterned && pattern !== 'nil' && fill?.toUpperCase() === action.color.slice(1);
       return success({ command: { type: 'setCellFill', color: action.color === null ? null : { kind: 'hex', value: action.color.slice(1) } }, unchanged });
     }
     case 'table-cell-borders': {

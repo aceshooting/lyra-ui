@@ -124,7 +124,7 @@ test('execution descriptors and native signal brand are admitted before pre-abor
   const controller = new AbortController();
   controller.abort();
   let reads = 0;
-  const accessor = Object.defineProperty({ signal: controller.signal }, 'onProgress', { get() { reads++; } });
+  const accessor = Object.defineProperty({ signal: controller.signal }, 'onProgress', { get() { reads++; return undefined; } });
   for (const execution of [null, [], { signal: null }, { signal: {} }, { signal: new Proxy(controller.signal, {}) }, { onProgress: 42 }, accessor]) {
     await assert.rejects(layoutGraphDagAsync(null, null, execution), code('invalid-options'));
   }

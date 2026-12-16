@@ -51,3 +51,23 @@ test('support preserves native receiver and only accepts a true immersive-vr que
     assert.equal(queries, 1); assert.equal(requests, 0);
   }
 });
+
+test('support and the session system are read from the window that owns a canvas', async () => {
+  const { isXrSupportedIn } = await import('../dist/xr/support.js');
+  const { xrEnvironmentOf, xrSystemOf } = await import('../dist/xr/environment.js');
+  let queries = 0;
+  const xr = { requestSession() {}, isSessionSupported() { queries++; return Promise.resolve(true); } };
+  const view = { isSecureContext: true, navigator: { xr } };
+  await environment({}, async () => {
+    // No global navigator at all: the canvas window still answers, without a ReferenceError.
+    assert.equal(xrEnvironmentOf({ ownerDocument: { defaultView: view } }), view);
+    assert.equal(await isXrSupportedIn(xrEnvironmentOf({ ownerDocument: { defaultView: view } })), true);
+    assert.equal(xrSystemOf(view), xr);
+    assert.equal(xrEnvironmentOf({ ownerDocument: { defaultView: null } }), null);
+    assert.equal(await isXrSupportedIn(null), false);
+    assert.equal(xrSystemOf(null), undefined);
+    assert.equal(xrSystemOf({ navigator: { xr: {} } }), undefined);
+    assert.equal(xrEnvironmentOf({ ownerDocument: {} }), globalThis);
+  });
+  assert.equal(queries, 1);
+});

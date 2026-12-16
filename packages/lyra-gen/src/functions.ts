@@ -19,7 +19,8 @@ export class LyraGenFunctionRegistry {
   readonly #functions: ReadonlyMap<string, LyraGenFunction>;
   constructor(functions: ReadonlyMap<string, LyraGenFunction>) {
     if (functions.size > 128 || [...functions.keys()].some(name => !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(name))) throw new TypeError('Invalid function registry.');
-    this.#functions = new Map([...functions].map(([name, definition]) => [name, Object.freeze({ ...definition })]));
+    // Deep-frozen like catalog schemas: a contract cannot change after registration.
+    this.#functions = new Map([...functions].map(([name, definition]) => [name, freeze({ ...definition })]));
   }
   /** The registered functions' contracts in name order, without their implementations. */
   describe(): readonly LyraGenFunctionDescription[] {
@@ -43,6 +44,32 @@ export class LyraGenFunctionRegistry {
   }
 }
 
+/** Freeze a definition and every object below it (functions stay callable); the visited set ends cycles. */
+function freeze<T>(value: T, seen = new WeakSet<object>()): T {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  Object.freeze(value);
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (descriptor && 'value' in descriptor) freeze(descriptor.value, seen);
+  }
+  return value;
+}
+
+/** Locale-keyed formatter caches, bounded so arbitrary locales cannot grow them without limit. */
+const MAX_CACHED_LOCALES = 32;
+function cached<T>(cache: Map<string, T>, locale: string, create: () => T): T {
+  let value = cache.get(locale);
+  if (value === undefined) {
+    value = create();
+    if (cache.size >= MAX_CACHED_LOCALES) cache.delete(cache.keys().next().value!);
+    cache.set(locale, value);
+  }
+  return value;
+}
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const pluralRules = new Map<string, Intl.PluralRules>();
+
 const numericArray: LyraGenSchema = { type: 'array', items: { type: 'number' }, maxItems: 2000 };
 const numberArgument: LyraGenSchema = { type: 'number' };
 const numberTuple = (length: number): LyraGenSchema => ({ type: 'array', items: { type: 'number' }, minItems: length, maxItems: length });
@@ -60,9 +87,9 @@ const finite = (value: number): number => {
  */
 export function createDefaultFunctions(): LyraGenFunctionRegistry {
   return new LyraGenFunctionRegistry(new Map<string, LyraGenFunction>([
-    ['formatNumber', { description: 'locale-formatted text of a number', arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => new Intl.NumberFormat(locale).format(value as number) }],
-    ['pluralCategory', { description: 'CLDR plural category of a number in the locale', arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => new Intl.PluralRules(locale).select(value as number) }],
-    ['sum', { description: 'sum of numbers', arguments: numericArray, result: numberArgument, run: value => (value as readonly number[]).reduce((sum, next) => sum + next, 0) }],
+    ['formatNumber', { description: 'locale-formatted text of a number', arguments: numberArgument, result: { type: 'string', maxLength: 512 }, run: (value, locale) => cached(numberFormats, locale, () => new Intl.NumberFormat(locale)).format(value as number) }],
+    ['pluralCategory', { description: 'CLDR plural category of a number in the locale', arguments: numberArgument, result: { type: 'string', enum: ['zero', 'one', 'two', 'few', 'many', 'other'] }, run: (value, locale) => cached(pluralRules, locale, () => new Intl.PluralRules(locale)).select(value as number) }],
+    ['sum', { description: 'sum of numbers', arguments: numericArray, result: numberArgument, run: value => finite((value as readonly number[]).reduce((sum, next) => sum + next, 0)) }],
     ['count', { description: 'number of items', arguments: { type: 'array', items: { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }, { type: 'null' }] }, maxItems: 2000 }, result: { type: 'integer', minimum: 0 }, run: value => (value as readonly JsonValue[]).length }],
     ['multiply', { description: 'product of 1 to 2000 numbers', arguments: { type: 'array', items: { type: 'number' }, minItems: 1, maxItems: 2000 }, result: numberArgument, run: value => finite((value as readonly number[]).reduce((product, next) => product * next, 1)) }],
     ['percentOf', { description: '[part, whole] as part / whole * 100; a zero whole fails', arguments: numberTuple(2), result: numberArgument, run: value => {

@@ -41,7 +41,8 @@ function scan(parts: readonly OoxmlPart[], limits: Limits): Scan | null {
       parents.set(node, parent);
       if (node.kind === 'textValue') characters += node.value.length;
       else {
-        if (node.children.length > limits.nodes - nodes || node.attributes.length > limits.nodes) return null;
+        // Queued frames count against the budget too, so the stack never outgrows it.
+        if (node.children.length > limits.nodes - nodes - stack.length || node.attributes.length > limits.nodes) return null;
         for (const a of node.attributes) characters += a.value.length;
         for (let index = node.children.length - 1; index >= 0; index--) stack.push({ node: node.children[index]!, parent: node, depth: depth + 1 });
       }
@@ -102,13 +103,16 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
       else parents.set(comment.id, parent);
     }
   }
+  // Each comment's chain is walked once: a chain that reaches a known-sound ancestor stops there.
+  const sound = new Set<string>();
   for (const comment of comments) {
     const path = new Set<string>();
     let at: string | undefined = comment.id;
-    while (at) {
+    while (at && !sound.has(at)) {
       if (path.has(at) || invalid.has(at)) { for (const id of path) invalid.add(id); break; }
       path.add(at); at = parents.get(at);
     }
+    if (!at || sound.has(at)) for (const id of path) sound.add(id);
   }
   // Replies in document order, collected once instead of filtering every comment per comment.
   const replies = new Map<string, string[]>();
@@ -118,11 +122,26 @@ function commentItems(input: ReviewModelInput, parts: readonly OoxmlPart[], deps
     const known = replies.get(parent);
     if (known) known.push(candidate.id); else replies.set(parent, [candidate.id]);
   }
+  // Anchors a reply inherits from its nearest anchored ancestor, resolved once per comment id.
+  const inheritedAnchors = new Map<string, typeof anchors>();
+  const ancestorAnchors = (start: string | undefined): typeof anchors => {
+    const chain: string[] = [];
+    let at = start, inherited: typeof anchors = [];
+    while (at && !invalid.has(at)) {
+      const known = inheritedAnchors.get(at);
+      if (known) { inherited = known; break; }
+      chain.push(at);
+      inherited = anchorIndex.get(at) ?? [];
+      if (inherited.length) break;
+      at = parents.get(at);
+    }
+    for (const id of chain) if (!inheritedAnchors.has(id)) inheritedAnchors.set(id, inherited);
+    return inherited;
+  };
   return comments.map((comment, index) => {
     const found = anchorIndex.get(comment.id) ?? [];
     const parentId = invalid.has(comment.id) ? undefined : parents.get(comment.id);
-    let inherited = found, at = parentId;
-    while (inherited.length === 0 && at && !invalid.has(at)) { inherited = anchorIndex.get(at) ?? []; at = parents.get(at); }
+    const inherited = found.length ? found : ancestorAnchors(parentId);
     const anchor = inherited.length === 1 ? inherited[0] : undefined;
     const orphaned = invalid.has(comment.id) || !anchor || anchor.orphaned || found.length > 1;
     let id = comment.id;

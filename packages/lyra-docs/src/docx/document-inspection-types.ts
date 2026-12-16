@@ -20,6 +20,7 @@ export interface DocxSelectionBlock {
   /** Matches readFragment block indexes. Null when the selection does not map to a body block. */
   readonly index: number | null;
 }
+/** `heading-level-skipped` compares a heading with the previous body heading (`previousLevel` → `level`); the first heading may use any level. */
 export type DocxDocumentDiagnosticRule =
   | 'heading-level-skipped' | 'image-description-missing' | 'table-header-missing' | 'unsupported-content';
 /** Rule data contains bounded scalar substitutions, never engine messages or visible labels. */
@@ -57,8 +58,9 @@ export type DocxFragmentBlockKind = 'paragraph' | 'table' | 'other';
  * One copied top-level body block. `id` is present for paragraphs only; it is revision scoped,
  * selectable with `selectFragmentBlock()` and usable as an edit-batch target until the next
  * content edit. Text is the plain run text: tabs and breaks as `\t`/`\n`; in tables, cells are
- * separated by tabs, rows by line breaks and a cell's paragraphs by spaces. Deleted revision text
- * and field instructions are omitted.
+ * separated by tabs, rows by line breaks and a cell's paragraphs by spaces. Deleted and moved-from
+ * revision content (including its tabs and breaks), field instructions and markup-compatibility
+ * fallbacks are omitted.
  */
 export interface DocxFragmentBlock {
   readonly id: string | null;

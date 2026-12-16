@@ -1,5 +1,5 @@
 import { failure, utf8Bytes } from '../json-bytes.js';
-import { jsonEqual } from '../json-admission.js';
+import { checkJsonBounds, jsonEqual } from '../json-admission.js';
 import { escapePointerSegment, resolveLimits, snapshotJson } from '../schema.js';
 import { isValidatedView, object } from '../isolation.js';
 import { parsePointer } from '../references.js';
@@ -84,17 +84,21 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
       bytes = Math.max(0, bytes - removed) + jsonBytes(value);
       if (bytes > maxBytes) fail('limit.bytes', 'The patched document exceeds the byte limit.');
     };
+    // A member costs its quoted key, colon and separating comma; an array item its comma. Adding and
+    // removing count the same overhead, so the running total tracks the serialized size exactly enough
+    // that repeated add/remove/copy cannot drift below it.
+    const member = (container: Mutable, key: string): number => container === box ? 0 : Array.isArray(container) ? 1 : jsonBytes(key) + 2;
     const add = (pointer: string, value: unknown): void => {
       const { container, key } = locate(pointer);
       if (!Array.isArray(container)) {
         const existing = Object.hasOwn(container, key) ? container[key] : undefined;
-        grow(value, existing === undefined ? 0 : jsonBytes(existing));
+        grow(value, existing === undefined ? -member(container, key) : jsonBytes(existing));
         container[key] = value;
         return;
       }
-      if (key === '-') { grow(value); container.push(value); return; }
+      if (key === '-') { grow(value, -member(container, key)); container.push(value); return; }
       if (!INDEX.test(key) || Number(key) > container.length) fail('patch.path', 'Array insertion index is out of range.');
-      grow(value);
+      grow(value, -member(container, key));
       container.splice(Number(key), 0, value);
     };
     const remove = (pointer: string): unknown => {
@@ -102,7 +106,7 @@ function applyOperations(document: unknown, operations: readonly LyraGenJsonPatc
       const { container, key } = locate(pointer);
       if (Array.isArray(container)) container.splice(Number(key), 1);
       else delete (container as Record<string, unknown>)[key];
-      bytes = Math.max(0, bytes - jsonBytes(value));
+      bytes = Math.max(0, bytes - jsonBytes(value) - member(container, key));
       return value;
     };
     switch (operation.op) {
@@ -186,7 +190,8 @@ function scopedOperations(base: LyraGenNode, next: PlainNode): LyraGenPatchOpera
     if (!sameOwnMembers(old, node) || (old.children === undefined) !== (node['children'] === undefined) || (node['children'] !== undefined && !children)) { replace(node); return; }
     const oldChildren = old.children ?? [];
     const current = children ?? [];
-    const oldIds = new Set(oldChildren.map(child => child.id));
+    const oldById = new Map(oldChildren.map(child => [child.id, child] as const));
+    const oldIds = { has: (id: string): boolean => oldById.has(id) };
     const currentIds = new Set(current.map(child => child['id'] as string));
     const keptOld = oldChildren.filter(child => currentIds.has(child.id)).map(child => child.id);
     const keptNew = current.filter(child => oldIds.has(child['id'] as string)).map(child => child['id'] as string);
@@ -194,13 +199,21 @@ function scopedOperations(base: LyraGenNode, next: PlainNode): LyraGenPatchOpera
       || oldChildren.some(child => !currentIds.has(child.id) && nextIds.has(child.id));
     if (moved || keptOld.some((id, index) => keptNew[index] !== id)) { replace(node); return; }
     for (const child of oldChildren) if (!currentIds.has(child.id)) operations.push({ op: 'remove', nodeId: child.id });
+    // One reverse pass finds each new child's next kept sibling, instead of a scan per child.
+    const anchors: (string | undefined)[] = new Array<string | undefined>(current.length);
+    let following: string | undefined;
+    for (let index = current.length - 1; index >= 0; index--) {
+      anchors[index] = following;
+      const id = current[index]!['id'] as string;
+      if (oldIds.has(id)) following = id;
+    }
     current.forEach((child, index) => {
       if (oldIds.has(child['id'] as string)) return;
-      const anchor = current.slice(index + 1).find(sibling => oldIds.has(sibling['id'] as string));
-      operations.push({ op: 'insert', parentId: old.id, node: child as unknown as LyraGenNode, ...(anchor ? { before: anchor['id'] as string } : {}) });
+      const anchor = anchors[index];
+      operations.push({ op: 'insert', parentId: old.id, node: child as unknown as LyraGenNode, ...(anchor !== undefined ? { before: anchor } : {}) });
     });
     for (const child of current) {
-      const previous = oldChildren.find(candidate => candidate.id === child['id']);
+      const previous = oldById.get(child['id'] as string);
       if (previous) visit(previous, child);
     }
   };
@@ -215,7 +228,8 @@ function scopedOperations(base: LyraGenNode, next: PlainNode): LyraGenPatchOpera
  * fails the whole patch). Only `/root` and its descendants are writable; `version`, `catalog` and
  * `surfaceId` can only be tested, and `/revision` can only be tested or replaced by exactly the next
  * revision. A changed node becomes a `replace`, a new child an anchored `insert`, a vanished child a
- * `remove`; a node whose children moved or were reordered is replaced as a whole.
+ * `remove`; a node whose children moved or were reordered is replaced as a whole. The patched view
+ * must fit every `limits` bound (bytes, nodes, depth, strings, arrays, keys) or the call fails.
  */
 export function jsonPatchToScopedPatch(view: LyraGenView, operations: unknown, limits?: Partial<LyraGenLimits>): LyraGenResult<LyraGenPatch | null> {
   const parsed = parseJsonPatch(operations, limits);
@@ -232,7 +246,11 @@ export function jsonPatchToScopedPatch(view: LyraGenView, operations: unknown, l
     if (operation.op === 'move' && (firstSegment(operation.from) !== 'root' || operation.from === '/root')) return reserved('Only descendants of the root node can be moved.');
   }
   let next: unknown;
-  try { next = applyOperations(JSON.parse(JSON.stringify(view)), parsed.value, resolveLimits(limits).maxBytes); } catch (error) { return patchFailure(error); }
+  const resolved = resolveLimits(limits);
+  try { next = applyOperations(JSON.parse(JSON.stringify(view)), parsed.value, resolved.maxBytes); } catch (error) { return patchFailure(error); }
+  // The patched document is checked against every limit, not only the running byte estimate.
+  const bounds = checkJsonBounds(next as JsonValue, resolved);
+  if (bounds) return { ok: false, diagnostics: [bounds] };
   const document = next as PlainNode;
   for (const key of VIEW_MEMBERS) if (key !== 'revision' && !jsonEqual(document[key], (view as unknown as PlainNode)[key])) return failure('patch.reserved', 'View identity members cannot change.');
   const root = document['root'];
@@ -294,8 +312,9 @@ function positionalOperations(base: LyraGenNode, next: LyraGenNode, path: string
   if (keptOld.some((id, index) => keptNew[index] !== id)) { operations.push({ op: 'replace', path: children, value: next.children as unknown as JsonValue }); return; }
   for (let index = base.children.length - 1; index >= 0; index--) if (!nextIds.has(base.children[index]!.id)) operations.push({ op: 'remove', path: children + '/' + index });
   next.children.forEach((child, index) => { if (!oldIds.has(child.id)) operations.push({ op: 'add', path: children + '/' + index, value: child as unknown as JsonValue }); });
+  const previousById = new Map(base.children.map(child => [child.id, child] as const));
   next.children.forEach((child, index) => {
-    const previous = base.children!.find(candidate => candidate.id === child.id);
+    const previous = previousById.get(child.id);
     if (previous && previous !== child) positionalOperations(previous, child, children + '/' + index, operations);
   });
 }

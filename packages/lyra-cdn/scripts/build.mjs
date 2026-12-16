@@ -5,7 +5,7 @@
 // components it renders. Workers and assets that a library locates through `import.meta.url` are
 // emitted beside the chunk that references them; lyra-flags, whose per-flag modules resolve
 // adjacent SVG files, is copied verbatim under `dist/vendor/`.
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve as resolvePath, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +14,12 @@ import { execFileSync } from 'node:child_process';
 import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const packagesDir = dirname(packageDir);
-const uiDir = join(packagesDir, 'lyra-ui');
-const requireFromPackage = createRequire(join(uiDir, 'package.json'));
-const esbuild = createRequire(requireFromPackage.resolve('@web/dev-server-esbuild'))('esbuild');
+const uiDir = join(dirname(packageDir), 'lyra-ui');
+// The bundler is this checkout's tool; everything it bundles resolves from the lyra-ui being built.
+const esbuild = createRequire(createRequire(join(uiDir, 'package.json')).resolve('@web/dev-server-esbuild'))('esbuild');
+/** The workspace `packages/` directory a lyra-ui checkout belongs to: its companions sit beside it. */
+const packagesOf = (ui) => dirname(ui);
+const requireFrom = (ui) => createRequire(join(ui, 'package.json'));
 
 /** CSS a page links directly; mirrors the published `dist` copies. */
 export const CDN_STYLESHEETS = Object.freeze([
@@ -34,9 +36,10 @@ export const CDN_STYLESHEETS = Object.freeze([
 /**
  * Companion packages whose built `dist` the bundle reads. A recursive build orders lyra-gen and
  * lyra-docs first through this package's devDependencies; the root build skips the pinned-source
- * lyra-map and lyra-3d, so a missing companion `dist` is built here.
+ * lyra-map and lyra-3d, so a missing companion `dist` is built here. lyra-translations supplies the
+ * compact locale catalogs that npm consumers get.
  */
-export const CDN_COMPANIONS = Object.freeze(['lyra-gen', 'lyra-docs', 'lyra-map', 'lyra-3d']);
+export const CDN_COMPANIONS = Object.freeze(['lyra-translations', 'lyra-gen', 'lyra-docs', 'lyra-map', 'lyra-3d']);
 
 /** Directory of the code-split chunks, relative to `dist`. Runtime-located assets live here too. */
 const CHUNKS = 'chunks';
@@ -91,16 +94,17 @@ export function vendoredFlagsPath(specifier, exportsMap) {
   return `../${VENDOR_FLAGS}/${file.slice(2)}`;
 }
 
-function resolveSingleTslib() {
-  const manifestPath = requireFromPackage.resolve('tslib/package.json');
+function resolveSingleTslib(ui) {
+  const manifestPath = requireFrom(ui).resolve('tslib/package.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   return join(dirname(manifestPath), manifest.module ?? manifest.main ?? 'tslib.es6.js');
 }
 
 function cdnResolution(ui, scriptsDir) {
-  const flagsExports = JSON.parse(readFileSync(join(packagesDir, 'lyra-flags', 'package.json'), 'utf8')).exports;
-  const translationsDir = join(ui, 'dist', 'translations');
-  const tslibEntry = resolveSingleTslib();
+  const flagsExports = JSON.parse(readFileSync(join(packagesOf(ui), 'lyra-flags', 'package.json'), 'utf8')).exports;
+  const translationsDir = join(packagesOf(ui), 'lyra-translations', 'dist');
+  const localizationEntry = join(ui, 'dist', 'localization.js');
+  const tslibEntry = resolveSingleTslib(ui);
   const canonicalScriptsDir = existsSync(scriptsDir) ? realpathSync(scriptsDir) : scriptsDir;
   return {
     name: 'lyra-cdn-resolution',
@@ -113,9 +117,12 @@ function cdnResolution(ui, scriptsDir) {
         args.pluginData?.fromScripts || (dirname(args.importer) !== scriptsDir && dirname(args.importer) !== canonicalScriptsDir) ? undefined
           : build.resolve(args.path, { kind: args.kind, resolveDir: ui, pluginData: { fromScripts: true } })
       ));
-      // Locale catalogs: the workspace lyra-ui build carries the same files lyra-translations ships.
-      // Mark them side-effectful explicitly because lyra-ui's package.json#sideEffects omits them
-      // (they publish from @aceshooting/lyra-translations, which declares "./dist/**/*.js").
+      // Locale catalogs: the files lyra-translations publishes, registering through the one bundled
+      // lyra-ui runtime. A catalog only has side effects, so no import of one may be dropped.
+      build.onResolve({ filter: /^@aceshooting\/lyra-ui\/localization\.js$/ }, (args) => (
+        args.resolveDir === translationsDir || args.resolveDir.startsWith(`${translationsDir}${sep}`)
+          ? { path: localizationEntry } : undefined
+      ));
       build.onResolve({ filter: /^@aceshooting\/lyra-translations\// }, (args) => ({
         path: join(translationsDir, args.path.slice(TRANSLATIONS_PREFIX.length)),
         sideEffects: true,
@@ -198,18 +205,18 @@ export function assertAssetsBesideReferences(metafile, outputPath) {
 
 /** Every asset a bundled library fetches by a URL relative to its own module. */
 function runtimeAssets(ui) {
-  const resolve = (specifier) => requireFromPackage.resolve(specifier);
+  const resolve = (specifier) => requireFrom(ui).resolve(specifier);
   return [
     [resolve('pdfjs-dist/build/pdf.worker.min.mjs'), join(CHUNKS, 'pdf.worker.min.mjs')],
     [join(dirname(resolve('maplibre-gl/package.json')), 'dist', 'maplibre-gl-worker.mjs'), join(CHUNKS, 'maplibre-gl-worker.mjs')],
-    [join(ui, '..', 'lyra-docs', 'dist', 'docx', 'editor.css'), 'docx-editor.css'],
+    [join(packagesOf(ui), 'lyra-docs', 'dist', 'docx', 'editor.css'), 'docx-editor.css'],
   ].map(([from, to]) => {
     if (!existsSync(from)) throw new Error(`the CDN build needs ${from} beside its chunks; build or install it first`);
     return [from, to];
   });
 }
 
-async function vendorFlags(outdir) {
+async function vendorFlags(outdir, packagesDir) {
   const flagsDir = join(packagesDir, 'lyra-flags');
   const manifest = JSON.parse(readFileSync(join(flagsDir, 'package.json'), 'utf8'));
   const target = join(outdir, VENDOR_FLAGS);
@@ -278,7 +285,7 @@ export function renderNotices(metafile, ui, extraPackageDirs) {
     const body = texts.length > 0 ? texts.join('\n\n') : `No license file ships with this package; its declared license is ${license}.`;
     return `## ${manifest.name} ${manifest.version}\n\nLicense: ${license}\n\n\`\`\`text\n${body.replaceAll('```', "'''")}\n\`\`\``;
   });
-  const companions = ['lyra-map', 'lyra-3d', 'lyra-flags', 'lyra-docs'].filter((name) => existsSync(join(packagesDir, name, 'THIRD_PARTY_NOTICES.md')));
+  const companions = ['lyra-map', 'lyra-3d', 'lyra-flags', 'lyra-docs'].filter((name) => existsSync(join(packagesOf(ui), name, 'THIRD_PARTY_NOTICES.md')));
   return [
     '# Third-party notices',
     '',
@@ -292,7 +299,7 @@ export function renderNotices(metafile, ui, extraPackageDirs) {
   ].join('\n');
 }
 
-async function copyCompanionNotices(outdir) {
+async function copyCompanionNotices(outdir, packagesDir) {
   for (const name of ['lyra-map', 'lyra-3d', 'lyra-flags', 'lyra-docs']) {
     const directory = join(packagesDir, name);
     const target = join(outdir, 'licenses', name);
@@ -302,7 +309,7 @@ async function copyCompanionNotices(outdir) {
   }
 }
 
-export function buildMissingCompanions(rootDir = packagesDir, run = execFileSync) {
+export function buildMissingCompanions(rootDir = packagesOf(uiDir), run = execFileSync) {
   for (const name of CDN_COMPANIONS) {
     if (existsSync(join(rootDir, name, 'dist'))) continue;
     console.log(`packages/${name}/dist is missing; building @aceshooting/${name} first.`);
@@ -310,10 +317,28 @@ export function buildMissingCompanions(rootDir = packagesDir, run = execFileSync
   }
 }
 
-export async function buildCdn(root = packageDir, ui = uiDir, { minify = true } = {}) {
-  buildMissingCompanions();
+/** Puts a finished directory in place of `target`; the previous one returns if the swap fails. */
+async function replaceDirectory(staging, target) {
+  const previous = `${staging}.previous`;
+  const replaces = existsSync(target);
+  if (replaces) await rename(target, previous);
+  try {
+    await rename(staging, target);
+  } catch (error) {
+    if (replaces) await rename(previous, target);
+    throw error;
+  }
+  await rm(previous, { recursive: true, force: true });
+}
+
+/** Bundles the lyra-ui checkout at `ui`, with the companions beside it, into `<root>/dist`. */
+export async function buildCdn(root = packageDir, ui = uiDir, { minify = true, run = execFileSync } = {}) {
+  const packagesDir = packagesOf(ui);
+  buildMissingCompanions(packagesDir, run);
   const outdir = join(root, 'dist');
   const staging = await mkdtemp(join(root, '.dist-staging-'));
+  const noticesFile = join(root, 'THIRD_PARTY_NOTICES.md');
+  const stagedNotices = `${staging}.notices`;
   const companion = (name, file) => join(packagesDir, name, 'dist', file);
   try {
     const result = await esbuild.build({
@@ -360,8 +385,8 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true } 
       const text = await readFile(from, 'utf8');
       await writeFile(join(staging, to), text.replace(/\n?\/\/# sourceMappingURL=\S+\s*$/u, '\n'));
     }
-    await vendorFlags(staging);
-    await copyCompanionNotices(staging);
+    await vendorFlags(staging, packagesDir);
+    await copyCompanionNotices(staging, packagesDir);
     await assertNoSourceMaps(staging);
     // Metafile output paths are relative to `absWorkingDir`, with forward slashes.
     const outputPath = (file) => relative(staging, join(ui, file)).split(sep).join('/');
@@ -369,18 +394,21 @@ export async function buildCdn(root = packageDir, ui = uiDir, { minify = true } 
     assertAssetsBesideReferences(result.metafile, outputPath);
     const assetPackages = assets.map(([from]) => owningPackage(from)).filter(Boolean);
     const notices = renderNotices(result.metafile, ui, assetPackages);
-    await rm(outdir, { recursive: true, force: true });
-    await rename(staging, outdir);
-    await writeFile(join(root, 'THIRD_PARTY_NOTICES.md'), notices);
+    await writeFile(stagedNotices, notices);
+    // `mkdtemp` creates a private directory; the output is an ordinary one.
+    await chmod(staging, 0o755);
+    await replaceDirectory(staging, outdir);
+    await rename(stagedNotices, noticesFile);
     const chunks = Object.keys(result.metafile.outputs).length;
     return { outdir, chunks, bytes: await totalBytes(outdir), relative: relative(root, outdir) };
   } catch (error) {
-    await rm(staging, { recursive: true, force: true });
+    await Promise.all([staging, stagedNotices].map((path) => rm(path, { recursive: true, force: true })));
     throw error;
   }
 }
 
+// `build.mjs [<package directory>]` builds into that directory's `dist`; the default is this package.
 if (isMainModule(import.meta.url)) {
-  const { chunks, bytes } = await buildCdn();
+  const { chunks, bytes } = await buildCdn(process.argv[2] ? resolvePath(process.argv[2]) : undefined);
   console.log(`Single-script CDN build: ${chunks} JavaScript files, ${bytes.toLocaleString('en')} bytes in dist.`);
 }

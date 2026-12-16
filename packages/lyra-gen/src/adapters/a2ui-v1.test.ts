@@ -189,3 +189,36 @@ test('deleting a surface clears state but keeps its lifetime-unique identity res
   assert.equal(again.ok, false);
   if (!again.ok) assert.equal(again.error.error.code, 'INTEGRITY_ERROR');
 });
+
+test('an absolute root binding inside a template resolves to the data model root, not the item', () => {
+  const p = processor();
+  const result = p.process({ version: '1.0', createSurface: { surfaceId: 'root-path', catalogId: layoutCatalogId, dataModel: { items: ['A', 'B'] }, components: [
+    { id: 'root', component: 'stack', children: { componentId: 'item', path: '/items' } },
+    { id: 'item', component: 'text', text: { '@path': '/' } },
+  ] } }, owner);
+  const view = result.ok ? p.toView('root-path') : undefined;
+  const texts = view?.ok ? view.value.root.children?.map(node => node.text) : undefined;
+  assert.notDeepEqual(texts, ['A', 'B']);
+  const relative = processor();
+  accepted(relative.process({ version: '1.0', createSurface: { surfaceId: 'item-path', catalogId: layoutCatalogId, dataModel: { items: ['A', 'B'] }, components: [
+    { id: 'root', component: 'stack', children: { componentId: 'item', path: '/items' } },
+    { id: 'item', component: 'text', text: { '@path': '' } },
+  ] } }, owner));
+  const scoped = relative.toView('item-path');
+  assert.ok(scoped.ok);
+  assert.deepEqual(scoped.value.root.children?.map(node => node.text), ['A', 'B']);
+});
+
+test('exported component references are UTF-8 percent-encoded JSON Pointer fragments', () => {
+  const role = initialCatalog.components['text']!;
+  const wire = createA2uiV1Catalog(createCatalog({ id: 'unicode', version: '1', components: { plain: role } }));
+  const plain = wire.components['plain']!;
+  const exported = exportA2uiV1Catalog({ ...wire, components: { plain, '\u03b1': plain, 'caf\u00e9': plain, 'a/b~c': plain } });
+  const refs = ((exported['$defs'] as JsonObject)['anyComponent'] as { oneOf: { $ref: string }[] }).oneOf.map(entry => entry.$ref);
+  const keys = Object.keys(exported['components'] as JsonObject);
+  // Each reference decodes, as a URI fragment and then a JSON Pointer, to exactly one component.
+  assert.deepEqual(refs.map(ref => decodeURIComponent(ref).replace('#/components/', '').replaceAll('~1', '/').replaceAll('~0', '~')), keys);
+  assert.ok(refs.includes('#/components/%CE%B1'), refs.join());
+  assert.ok(refs.includes('#/components/a~1b~0c'), refs.join());
+  assert.equal(refs.some(ref => /%u|[^\x21-\x7e]/u.test(ref)), false);
+});

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ColorManagement, SRGBColorSpace } from 'three';
-import { parseModel } from '../dist/model/model-parsers.js';
+import { admitModel } from '../dist/model/admission.js';
 import { createPreparedStl } from '../dist/model/parsers/prepared-stl.js';
 import { assertParity, asciiStlWithBinaryProbe, binaryStl, drain, encode, isolatedInput, services } from './fixtures/model-prepared-text.mjs';
 const solid = name => `solid ${name}\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid ${name}\n`;
@@ -27,35 +27,28 @@ test('STL raw color transport retains main-realm color settings', async () => {
   } finally { ColorManagement.enabled = enabled; ColorManagement.workingColorSpace = working; }
 });
 
-test('STL preserves native short-ASCII probe refusal after successful admission', async () => {
-  for (const bytes of [encode('solid empty\nendsolid empty\n'), encode('solid a\nendsolid a\n')]) {
-    const { admission, prepared } = isolatedInput(bytes, 'stl');
-    assert.equal(admission.vertices, 0);
-    await assert.rejects(parseModel(admission), { name: 'ModelAdmissionError', code: 'invalid' });
-    for (const quota of [1, 2, 7, 65536]) {
-      const work = createPreparedStl(prepared, services());
-      assert.throws(() => drain(work, quota), { name: 'ModelAdmissionError', code: 'invalid' });
-      assert.throws(() => work.step({ bytes: 1, scalars: 1, records: 1 }), /no longer active/);
-    }
+test('STL short or indented ASCII files load through both decoders', async () => {
+  for (const text of ['solid a\nendsolid a\n', 'solid empty\nendsolid empty\n', ' \n\t     ' + solid('indented')]) {
+    for (const quota of [1, 2, 7, 65536]) await assertParity(encode(text), 'stl', createPreparedStl, quota);
   }
 });
 
-test('STL preserves the bounded native binary route for an admitted ASCII prefix beyond byte four', async () => {
-  const bytes = asciiStlWithBinaryProbe(0);
-  assert.equal(isolatedInput(bytes, 'stl').prepared.plan.variant, 'ascii');
-  for (const quota of [1, 2, 7, 65536]) await assertParity(bytes, 'stl', createPreparedStl, quota);
+test('STL admission refuses control characters that disguise a binary face count', () => {
+  for (const facets of [0, 1, 0x20202020]) assert.throws(() => admitModel(asciiStlWithBinaryProbe(facets), 'stl'), { name: 'ModelAdmissionError', code: 'unsupported' });
+  const bytes = encode(`     solid ${'x'.repeat(75)}\nendsolid x`);
+  bytes.set(encode('COLOR='), 12); bytes.set([0, 0, 0, 4], 80);
+  assert.throws(() => admitModel(bytes, 'stl'), { name: 'ModelAdmissionError', code: 'unsupported' });
 });
 
-test('STL rejects native binary output beyond admitted counts before allocating', async () => {
-  const bounded = asciiStlWithBinaryProbe(1);
-  const { admission } = isolatedInput(bounded, 'stl');
-  await assert.rejects(parseModel(admission), { name: 'ModelAdmissionError', code: 'invalid' });
-  for (const facets of [1, 0x20202020]) {
-    const { prepared } = isolatedInput(asciiStlWithBinaryProbe(facets), 'stl');
-    const allocator = services();
-    assert.throws(() => drain(createPreparedStl(prepared, allocator), 1), { name: 'ModelAdmissionError', code: 'invalid' });
-    assert.equal(allocator.allocations.length, 0);
-  }
+test('STL decodes the admitted variant and refuses a plan that overstates its bytes', () => {
+  const { prepared } = isolatedInput(encode(solid('a')), 'stl');
+  const probed = asciiStlWithBinaryProbe(1);
+  const result = drain(createPreparedStl({ ...prepared, input: { ...prepared.input, bytes: probed } }, services()), 7).value;
+  assert.ok(result.geometries[0].groupNames);
+  const binary = isolatedInput(binaryStl(), 'stl').prepared; const allocator = services();
+  const truncated = { ...binary, input: { ...binary.input, bytes: binary.input.bytes.slice(0, -1) } };
+  assert.throws(() => drain(createPreparedStl(truncated, allocator), 1), { name: 'ModelAdmissionError', code: 'invalid' });
+  assert.equal(allocator.allocations.length, 0);
 });
 
 test('STL bare solid headers preserve native multiline group-name capture', async () => {

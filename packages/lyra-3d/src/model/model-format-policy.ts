@@ -13,6 +13,9 @@ function numericInteger(value: string | undefined, max = Number.MAX_SAFE_INTEGER
 }
 function* obj(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFormatPlan> {
   let vertices = 0; let normals = 0; let uvs = 0; let output = 0; let entries = 0;
+  // One object or group becomes one geometry, so its records must agree on primitive kind and attributes.
+  let declared = false; let sections = 1; let kind = ''; let paint: boolean | undefined; let uncolored = 0;
+  let colored: Uint8Array | undefined;
   const cursor = new ModelLineCursor(yield* decodeModelText(bytes), LIMIT.lineBytes, LIMIT.indices + LIMIT.vertices);
   yield* cursor.forEach(line => {
     check(!line.includes('\\'), 'unsupported');
@@ -23,7 +26,11 @@ function* obj(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFor
     if (directive === 'v' || directive === 'vn' || directive === 'vt') {
       check(values.length === (directive === 'vt' ? 2 : 3) || (directive === 'v' && values.length === 6), 'unsupported');
       values.forEach(numeric);
-      if (directive === 'v') vertices++;
+      if (directive === 'v') {
+        if (values.length === 6) { colored ??= new Uint8Array(LIMIT.vertices); if (vertices < LIMIT.vertices) colored[vertices] = 1; }
+        else uncolored++;
+        vertices++;
+      }
       else if (directive === 'vn') normals++;
       else uvs++;
       check(vertices <= LIMIT.vertices && normals <= LIMIT.vertices && uvs <= LIMIT.vertices, 'limit');
@@ -32,7 +39,10 @@ function* obj(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFor
       if (directive !== 'f') check(tokens(line).join(' ') === line, 'unsupported');
       const minimum = directive === 'f' ? 3 : directive === 'l' ? 2 : 1;
       integer(values.length, LIMIT.polygonVertices, minimum);
-      for (const value of values) {
+      check(!kind || kind === directive, 'unsupported'); kind = directive;
+      let uv = false; let normal = false;
+      for (let reference = 0; reference < values.length; reference++) {
+        const value = values[reference]!;
         const parts = value.split('/'); check(parts.length <= (directive === 'p' ? 1 : directive === 'l' ? 2 : 3));
         check(parts[0] !== '');
         for (let i = 0; i < parts.length; i++) {
@@ -40,15 +50,30 @@ function* obj(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFor
           const limit = [vertices, uvs, normals][i]!;
           const index = numericInteger(parts[i], Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER);
           check(index !== 0 && (index > 0 ? index <= limit : -index <= limit));
+          if (i === 0 && directive !== 'l') {
+            const authored = colored?.[index > 0 ? index - 1 : vertices + index] === 1;
+            paint ??= authored; check(paint === authored, 'unsupported');
+          }
+        }
+        // The first reference of a face decides which attributes every corner must supply.
+        if (directive === 'f') {
+          if (reference === 0) { uv = !!parts[1]; normal = !!parts[2]; }
+          else check((!uv || !!parts[1]) && (!normal || !!parts[2]), 'unsupported');
         }
       }
       output += directive === 'f' ? (values.length - 2) * 3 : directive === 'l' ? (values.length - 1) * 2 : values.length;
       check(output <= LIMIT.vertices, 'limit');
     } else if (directive === 'o' || directive === 'g' || directive === 's') {
       check(++entries <= LIMIT.entries, 'limit');
-      if (directive === 's') check(values.length === 1 && (values[0] === 'off' || values[0] === 'on' || /^\d+$/.test(values[0]!)));
+      if (directive !== 's') {
+        // The first declaration names the section that is already open.
+        if (declared) { sections++; kind = ''; paint = undefined; }
+        declared = true;
+      } else check(values.length === 1 && (values[0] === 'off' || values[0] === 'on' || /^\d+$/.test(values[0]!)));
     } else fail('unsupported');
   });
+  // Without primitives the vertices form one cloud, coloured when its first vertex is.
+  check(output > 0 || sections > 1 || colored?.[0] !== 1 || uncolored === 0, 'unsupported');
   charge(budget, vertices * 6 * 8 + normals * 3 * 8 + uvs * 2 * 8);
   geometry(budget, output || vertices, 0);
   return { format: 'obj', vertices, normals, uvs, outputVertices: output || vertices, entries };
@@ -74,6 +99,8 @@ function* stl(bytes: Uint8Array, budget: Budget): ModelWorkGenerator<AdmittedFor
   let state = 0; let vertices = 0; let solids = 0;
   const solidName = (row: string[]): void => {
     const name = row.slice(1).join(' ');
+    // Control characters in a free-form name could disguise a binary face count as ASCII text.
+    check(!/[\0-\x08\x0e-\x1f\x7f]/.test(name), 'unsupported');
     check(name.length <= 1024 && !/(solid|facet|vertex|normal|outer|loop)/i.test(name), 'unsupported');
   };
   const cursor = new ModelLineCursor(yield* decodeModelText(bytes), LIMIT.lineBytes, LIMIT.indices + LIMIT.vertices);

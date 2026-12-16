@@ -1,13 +1,14 @@
 import { Matrix4, PropertyBinding, Quaternion, Vector3 } from 'three';
 import { ModelAdmissionError } from '../admission.js';
-import { ModelWorkMeter, type ModelWorkUnit } from '../model-work.js';
+import { createGltfAccessorLayout, gltfComponentBytes } from '../model-gltf-layout.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from '../model-work-generator.js';
 import type {
   AdmittedModelInput, ModelAttributeDescriptor, ModelAttributeScalarKind, ModelDescriptor,
   ModelGeometryDescriptor, ModelJsonRecord, ModelJsonValue, ModelMaterialBase, ModelMaterialDescriptor,
   ModelNodeDescriptor, ModelNumericArray, ModelPreparedDecoder, ModelRgb, ModelTextureDescriptor,
 } from '../model-prepared-types.js';
 
-type Task<T> = Generator<ModelWorkUnit, T, void>;
+type Task<T> = ModelWorkGenerator<T>;
 type GltfPlan = Extract<AdmittedModelInput['plan'], { format: 'gltf' | 'glb' }>;
 type MutableNode = { -readonly [Key in keyof ModelNodeDescriptor]: ModelNodeDescriptor[Key] } & { children: number[] };
 type StandardMaterial = Extract<ModelMaterialDescriptor, { kind: 'mesh-standard' }>;
@@ -20,14 +21,14 @@ const number = (value: ModelJsonValue | undefined, fallback = 0): number => valu
 const name = (value: ModelJsonValue | undefined): string => typeof value === 'string' ? value : '';
 const rgb = (value: ModelJsonValue | undefined, fallback: ModelRgb): ModelRgb => value === undefined ? fallback : [number(list(value)[0]), number(list(value)[1]), number(list(value)[2])];
 
-function scalarLayout(component: number): { kind: ModelAttributeScalarKind; size: number } {
+function scalarKind(component: number): ModelAttributeScalarKind {
   switch (component) {
-    case 5120: return { kind: 'i8', size: 1 };
-    case 5121: return { kind: 'u8', size: 1 };
-    case 5122: return { kind: 'i16', size: 2 };
-    case 5123: return { kind: 'u16', size: 2 };
-    case 5125: return { kind: 'u32', size: 4 };
-    case 5126: return { kind: 'f32', size: 4 };
+    case 5120: return 'i8';
+    case 5121: return 'u8';
+    case 5122: return 'i16';
+    case 5123: return 'u16';
+    case 5125: return 'u32';
+    case 5126: return 'f32';
     default: throw new ModelAdmissionError('invalid');
   }
 }
@@ -58,12 +59,10 @@ function transform(definition: ModelJsonRecord): number[] {
 
 export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
   if ((input.plan.format !== 'gltf' && input.plan.format !== 'glb') || input.input.format !== input.plan.format) throw new ModelAdmissionError('unsupported');
-  let owned: AdmittedModelInput | undefined = input;
-  let active = true;
-  let pending: IteratorResult<ModelWorkUnit, ModelDescriptor> | undefined;
   const nodes: MutableNode[] = []; const geometries: ModelGeometryDescriptor[] = [];
   const materials: ModelMaterialDescriptor[] = []; const textures: MutableTexture[] = []; const roots: number[] = [];
-  const accessorCache = new Map<number, ModelAttributeDescriptor>(); const storageCache = new Map<string, ModelNumericArray>();
+  const accessorCache = new Map<number, ModelAttributeDescriptor>(); const storageCache = new Map<number, ModelNumericArray>();
+  const layouts: ReturnType<ReturnType<typeof createGltfAccessorLayout>>[] = [];
   const baseMaterials = new Map<number, StandardMaterial>();
   const geometryCache = new Map<string, number>(); const materialCache = new Map<string, number>(); const textureCache = new Map<string, number>();
   const meshTemplates = new Map<number, readonly MutableNode[]>(); const nodeNames = new Map<number, string>();
@@ -78,26 +77,29 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
   function* accessor(plan: GltfPlan, index: number): Task<ModelAttributeDescriptor> {
     const cached = accessorCache.get(index); if (cached) return cached;
     yield 'records';
-    const definition = plan.accessors[index]!; const source = plan.views[definition.view]!;
-    const resource = owned!.resources[source.resource]!; const layout = scalarLayout(definition.component);
-    const interleaved = source.stride !== null && source.stride !== 0 && source.stride !== definition.components * layout.size;
-    const stride = interleaved ? source.stride! / layout.size : definition.components;
-    const start = interleaved ? Math.floor(definition.offset / source.stride!) * source.stride! : definition.offset;
-    const offset = interleaved ? definition.offset % source.stride! / layout.size : 0;
-    const length = definition.count * stride;
-    const end = definition.offset + ((definition.count - 1) * stride + definition.components) * layout.size;
-    if (end > source.length) throw new ModelAdmissionError('invalid');
-    const key = interleaved ? `${definition.view}:${definition.component}:${start}:${definition.count}` : `accessor:${index}`;
-    let array = storageCache.get(key);
+    const definition = plan.accessors[index]!; const source = plan.views[definition.view]!; const layout = layouts[index]!;
+    const resource = input.resources[source.resource]!; const kind = scalarKind(definition.component);
+    const size = gltfComponentBytes(definition.component); const { components, count, component } = definition;
+    if (definition.offset + (count - 1) * layout.strideBytes + layout.elementBytes > source.length) throw new ModelAdmissionError('invalid');
+    const interleaved = layout.kind === 'interleaved';
+    const stride = interleaved ? layout.strideBytes / size : components;
+    const offset = interleaved ? (definition.offset - layout.start) / size : 0;
+    let array = interleaved ? storageCache.get(definition.view) : undefined;
     if (!array) {
-      array = services.allocateAttribute(layout.kind, length); storageCache.set(key, array);
-      // The final row can end before the stride boundary. Preserve the shared layout and
-      // leave any unprovided padding zeroed without reading beyond the buffer view.
-      const sourceLength = Math.min(length, Math.floor((source.length - start) / layout.size));
-      const view = new DataView(resource.bytes.buffer, resource.bytes.byteOffset + source.offset + start, sourceLength * layout.size);
-      for (let scalar = 0; scalar < sourceLength; scalar++) {
-        for (let byte = 0; byte < layout.size; byte++) yield 'bytes';
-        yield 'scalars'; array[scalar] = readScalar(view, scalar * layout.size, definition.component);
+      const target = services.allocateAttribute(kind, count * stride); array = target;
+      const view = new DataView(resource.bytes.buffer, resource.bytes.byteOffset + source.offset, source.length);
+      if (interleaved) {
+        storageCache.set(definition.view, target);
+        // The final row can end before the stride boundary. Preserve the shared layout and
+        // leave any unprovided padding zeroed without reading beyond the buffer view.
+        const provided = Math.min(target.length, Math.floor((source.length - layout.start) / size));
+        yield modelWorkBatch('scalars', provided, (scalar) => { target[scalar] = readScalar(view, layout.start + scalar * size, component); });
+      } else {
+        let row = layout.start; let axis = 0;
+        yield modelWorkBatch('scalars', count * components, (scalar) => {
+          target[scalar] = readScalar(view, row + axis * size, component);
+          if (++axis === components) { axis = 0; row += layout.strideBytes; }
+        });
       }
     }
     const result: ModelAttributeDescriptor = { array, itemSize: definition.components, normalized: definition.normalized, count: definition.count, stride, offset };
@@ -122,14 +124,15 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     const at = (position: number): number => sourceIndex ? sourceIndex.array[position * sourceIndex.stride + sourceIndex.offset]! : position;
     if (mode === 5 || mode === 6) {
       let maximum = 0;
-      for (let i = 0; i < count; i++) { yield 'scalars'; maximum = Math.max(maximum, at(i)); }
-      index = services.allocateIndex(maximum >= 65535 ? 'u32' : 'u16', (count - 2) * 3);
-      let cursor = 0;
-      for (let triangle = 0; triangle < count - 2; triangle++) {
+      yield modelWorkBatch('scalars', count, (i) => { maximum = Math.max(maximum, at(i)); });
+      const target = services.allocateIndex(maximum >= 65535 ? 'u32' : 'u16', (count - 2) * 3);
+      index = target;
+      yield modelWorkBatch('scalars', (count - 2) * 3, (cursor) => {
+        const corner = cursor % 3; const triangle = (cursor - corner) / 3;
         const a = mode === 6 ? 0 : triangle % 2 === 0 ? triangle : triangle + 2;
         const b = triangle + 1; const c = mode === 6 ? triangle + 2 : triangle % 2 === 0 ? triangle + 2 : triangle;
-        for (const vertex of [a, b, c]) { yield 'scalars'; index[cursor++] = at(vertex); }
-      }
+        target[cursor] = at(corner === 0 ? a : corner === 1 ? b : c);
+      });
     } else if (sourceIndex) {
       if (sourceIndex.stride === 1 && sourceIndex.offset === 0) index = sourceIndex.array as Uint8Array | Uint16Array | Uint32Array;
       else indexAttribute = sourceIndex;
@@ -143,18 +146,17 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     const source = number(definition['source']); const samplerIndex = definition['sampler'];
     const sampler: ModelJsonRecord = samplerIndex === undefined ? {} : record(list(document['samplers'])[number(samplerIndex)]);
     const space: 'none' | 'srgb' = colorSpace ?? 'none';
-    const key = `${source}:${String(samplerIndex)}:${space}`; let base = textureCache.get(key);
-    if (base === undefined) {
+    const texCoord = number(info['texCoord']) > 0 ? 1 : 0;
+    // Materials reusing one texture, sampler, colour space and channel share a single descriptor.
+    const key = `${source}:${String(samplerIndex)}:${space}:${texCoord}`; let selected = textureCache.get(key);
+    if (selected === undefined) {
       const image = record(list(document['images'])[source]); const minFilter = number(sampler['minFilter'], 9987) as ModelTextureDescriptor['minFilter'];
-      base = textures.length; textureCache.set(key, base);
+      selected = textures.length; textureCache.set(key, selected);
       textures.push({ name: name(definition['name']) || name(image['name']), resource: imageResources.get(source)!,
         magFilter: number(sampler['magFilter'], 9729) as ModelTextureDescriptor['magFilter'], minFilter,
         wrapS: number(sampler['wrapS'], 10497) as ModelTextureDescriptor['wrapS'], wrapT: number(sampler['wrapT'], 10497) as ModelTextureDescriptor['wrapT'],
-        texCoord: 0, colorSpace: space, flipY: false, generateMipmaps: minFilter !== 9728 && minFilter !== 9729 });
+        texCoord, colorSpace: space, flipY: false, generateMipmaps: minFilter !== 9728 && minFilter !== 9729 });
     }
-    let selected = base;
-    // Channel-one assignments create separate texture instances, including repeated slots.
-    if (number(info['texCoord']) > 0) { selected = textures.length; textures.push({ ...textures[base]!, texCoord: 1 }); }
     return selected;
   }
   function* baseMaterial(document: ModelJsonRecord, index: number): Task<StandardMaterial> {
@@ -244,8 +246,9 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     return id;
   }
   function* generate(): Task<ModelDescriptor> {
-    const plan = owned!.plan as GltfPlan; const document = plan.document;
-    for (let i = 0; i < owned!.resources.length; i++) { yield 'records'; const resource = owned!.resources[i]!; if (resource.kind === 'image') imageResources.set(resource.index, i); }
+    const plan = input.plan as GltfPlan; const document = plan.document; const layout = createGltfAccessorLayout(plan.views);
+    yield modelWorkBatch('records', plan.accessors.length, (index) => { layouts.push(layout(plan.accessors[index]!)); });
+    for (let i = 0; i < input.resources.length; i++) { yield 'records'; const resource = input.resources[i]!; if (resource.kind === 'image') imageResources.set(resource.index, i); }
     for (const value of list(document['nodes'])) { yield 'records'; const definition = record(value); if (definition['mesh'] !== undefined) { const index = number(definition['mesh']); meshReferences.set(index, (meshReferences.get(index) ?? 0) + 1); } }
     for (const value of list(document['scenes'])) {
       yield 'records'; const definition = record(value); const sceneName = name(definition['name']);
@@ -260,33 +263,5 @@ export const createPreparedGltf: ModelPreparedDecoder = (input, services) => {
     if (!roots.length) { yield 'records'; roots.push(nodes.length); nodes.push({ kind: 'group', name: '', matrix: identity(), children: [], geometry: null, materials: [] }); }
     return { protocol: 1, roots, selectedRoot: roots[number(document['scene'])]!, nodes, geometries, materials, textures };
   }
-  const iterator = generate();
-  const release = (): void => {
-    owned = undefined; baseMaterials.clear(); accessorCache.clear(); storageCache.clear(); geometryCache.clear(); materialCache.clear(); textureCache.clear();
-    meshTemplates.clear(); nodeNames.clear(); uniqueNames.clear(); meshReferences.clear(); meshUses.clear(); imageResources.clear(); nodeIds.clear();
-  };
-  return {
-    step(budget) {
-      if (!active) throw new Error('Model decoder work is no longer active');
-      const meter = new ModelWorkMeter(budget);
-      try {
-        pending ??= iterator.next();
-        while (!pending.done) {
-          if (!meter.take(pending.value)) return { done: false, used: meter.used };
-          pending = iterator.next();
-        }
-        active = false; const value = pending.value; pending = undefined; release();
-        return { done: true, used: meter.used, value };
-      } catch (error) {
-        active = false; iterator.return(undefined as never); pending = undefined; release();
-        nodes.length = 0; geometries.length = 0; materials.length = 0; textures.length = 0; roots.length = 0;
-        throw error;
-      }
-    },
-    dispose() {
-      if (!active) return;
-      active = false; iterator.return(undefined as never); pending = undefined; release();
-      nodes.length = 0; geometries.length = 0; materials.length = 0; textures.length = 0; roots.length = 0;
-    },
-  };
+  return createModelGeneratorWork(generate);
 };

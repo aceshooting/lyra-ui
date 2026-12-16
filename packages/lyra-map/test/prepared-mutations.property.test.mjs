@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fc from 'fast-check';
 import { addPreparedFeatures } from '../scripts/prepared-mutations.mjs';
+import { createFakeMap } from '../src/testing.mjs';
 
 const runs = { seed: 0x5eed_1e57, numRuns: 200, includeErrorInReport: true };
 const rows = fc.array(fc.record({ priority: fc.integer({ min: 0, max: 1000 }), anchor: fc.nat(1000) }), { minLength: 1, maxLength: 40 });
@@ -30,7 +31,11 @@ function expectedOrder(existing, requested) {
   for (let index = 1; index < existing.length; index++) predecessors.get(existing[index]).add(existing[index - 1]);
   for (const { layer, before } of requested) {
     if (before !== undefined) predecessors.get(before).add(layer.id);
-    else if (existing.length) predecessors.get(layer.id).add(existing.at(-1));
+    // Follow the anchors to the existing layer they end beneath; the one under it stays below this layer.
+    let anchor = before;
+    while (anchor !== undefined && !existing.includes(anchor)) anchor = requested.find(entry => entry.layer.id === anchor).before;
+    const below = existing.at((anchor === undefined ? existing.length : existing.indexOf(anchor)) - 1);
+    if (below !== undefined && existing[0] !== anchor) predecessors.get(layer.id).add(below);
   }
   const result = [], emitted = new Set();
   while (result.length < names.length) {
@@ -61,5 +66,21 @@ test('prepared layers preserve stable input priority across arbitrary acyclic fo
     for (const layer of existing) assert.equal(map.layers.get(layer.id), layer);
     assert.equal(map.listeners.size, 0);
     assert.equal(map._modularMutation, undefined);
+  }), runs);
+});
+
+test('the testing map and the renderer agree on every valid batch order', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 5 }), fc.array(fc.option(fc.nat(12), { nil: undefined }), { minLength: 1, maxLength: 8 }), async (count, anchors) => {
+    const existing = Array.from({ length: count }, (_, index) => `native-${index}`), names = [...existing, ...anchors.map((_, index) => `new-${index}`)];
+    const layers = anchors.map((anchor, index) => ({ layer: { id: `new-${index}`, type: 'background' },
+      ...(anchor === undefined ? {} : { before: names[anchor % names.length] }) }));
+    const fake = createFakeMap({ style: { sources: {}, layers: existing.map(id => ({ id, type: 'background' })) } });
+    const order = [...existing], known = new Map(existing.map(id => [id, {}]));
+    const map = { style: {}, on() {}, off() {}, getSource() {}, getLayer: id => known.get(id), getLayersOrder: () => [...order], async prepareFeatures() {},
+      addLayer(layer, before) { known.set(layer.id, layer); order.splice(before ? order.indexOf(before) : order.length, 0, layer.id); } };
+    const outcomes = await Promise.allSettled([addPreparedFeatures(map, { layers }), fake.addPreparedFeatures({ layers })]);
+    assert.equal(outcomes[0].status, outcomes[1].status);
+    assert.deepEqual(fake.getStyle().layers.map(layer => layer.id), order);
+    assert.deepEqual(order.filter(id => known.has(id) && existing.includes(id)), existing);
   }), runs);
 });

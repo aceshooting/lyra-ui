@@ -169,6 +169,52 @@ interface ViewportApplication {
   loadGlow: Lyra3dViewportServices['loadGlow'];
 }
 
+/** Largest backing store edge the viewport requests, whatever the GPU reports. */
+export const LYRA_3D_MAX_BACKING_AXIS = 8192;
+/** Largest backing store area, in device pixels, the viewport requests (8192 by 4096). */
+export const LYRA_3D_MAX_BACKING_PIXELS = 33_554_432;
+// WebGL 2 guarantees at least 2048 for every one of these limits.
+const WEBGL2_MIN_LIMIT = 2048;
+
+function backingStoreAxisLimit(gl: WebGL2RenderingContext): number {
+  let limit = LYRA_3D_MAX_BACKING_AXIS;
+  const take = (value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value)) limit = Math.min(limit, Math.max(WEBGL2_MIN_LIMIT, Math.floor(value)));
+  };
+  try {
+    const dims: unknown = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    if (dims && typeof dims === 'object' && 'length' in dims) { const pair = dims as ArrayLike<unknown>; take(pair[0]); take(pair[1]); }
+    take(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    take(gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  } catch { return 4096; }
+  return limit;
+}
+
+/**
+ * The device pixel ratio actually used for a `width` by `height` CSS-pixel viewport: `requested`
+ * lowered until neither backing store edge exceeds `maxAxis` and the area stays within
+ * {@link LYRA_3D_MAX_BACKING_PIXELS}. Logical (CSS) coordinates are unaffected.
+ */
+export function cappedPixelRatio(width: number, height: number, requested: number, maxAxis = LYRA_3D_MAX_BACKING_AXIS): number {
+  const w = Math.min(Number.MAX_VALUE, Math.max(1, width)), h = Math.min(Number.MAX_VALUE, Math.max(1, height));
+  // Separate roots: the product of two large finite sizes would overflow.
+  const ratio = Math.min(requested, maxAxis / w, maxAxis / h, Math.sqrt(LYRA_3D_MAX_BACKING_PIXELS) / Math.sqrt(w) / Math.sqrt(h));
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+}
+
+/**
+ * The factors that turn client (transformed) pixel distances into the viewport's layout pixels.
+ * Pickers, projection and panning work in the size the host passed to `resize()`, so a CSS
+ * transform such as `scale()` is divided out.
+ */
+export function clientLayoutScale(rect: { readonly width: number; readonly height: number }, size: { readonly width: number; readonly height: number }): { scaleX: number; scaleY: number } {
+  const factor = (layout: number, client: number) => {
+    const value = client > 0 && Number.isFinite(client) ? layout / client : 1;
+    return Number.isFinite(value) && value > 0 ? value : 1;
+  };
+  return { scaleX: factor(size.width, rect.width), scaleY: factor(size.height, rect.height) };
+}
+
 function loadGlowModule(): Promise<typeof import('./glow.js')> { return import('./glow.js'); }
 
 /**
@@ -248,6 +294,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     ownedPicker = undefined;
     restoreContextMethods = () => {};
     const clear = new Color();
+    const maxBackingAxis = backingStoreAxisLimit(gl);
+    /** The style's ratio, lowered so the backing store stays within GPU limits and a pixel budget. */
+    const pixelRatio = (): number => cappedPixelRatio(cell.width, cell.height, cell.style.devicePixelRatio, maxBackingAxis);
     const frameCallbacks = new Set<(time: number) => void>();
     const pick = (x: number, y: number) => {
       const custom = application?.pickAt;
@@ -361,7 +410,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         }
         const existing = resources.glow;
         if (existing) {
-          existing.resize(cell.width, cell.height, cell.style.devicePixelRatio);
+          existing.resize(cell.width, cell.height, pixelRatio());
           if (!current() || resources.glow !== existing) throw abortGlow();
           applyCamera();
           if (!current() || resources.glow !== existing) throw abortGlow();
@@ -375,7 +424,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         if (!module || typeof module.createLyra3dGlow !== 'function') throw new Error('Glow module is unavailable');
         created = module.createLyra3dGlow(renderer);
         if (!current()) throw abortGlow();
-        created.resize(cell.width, cell.height, cell.style.devicePixelRatio);
+        created.resize(cell.width, cell.height, pixelRatio());
         if (!current()) throw abortGlow();
         applyCamera();
         if (!current()) throw abortGlow();
@@ -406,9 +455,13 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       const current = () => !disposed && !cell.lost && cell.style === style &&
         cell.sizeEpoch === sizeEpoch && cell.styleEpoch === styleEpoch && (valid?.() ?? true);
       if (!current()) return;
-      renderer.setPixelRatio(style.devicePixelRatio);
+      const ratio = cappedPixelRatio(cell.width, cell.height, style.devicePixelRatio, maxBackingAxis);
+      renderer.setPixelRatio(ratio);
       if (!current()) return;
-      renderer.setSize(cell.width, cell.height, false);
+      // The renderer floors each edge, so a very thin viewport is widened to one device pixel
+      // instead of getting an empty drawing buffer.
+      const edge = (size: number) => size * ratio < 1 ? (1 + 1e-9) / ratio : size;
+      renderer.setSize(edge(cell.width), edge(cell.height), false);
       if (!current()) return;
       renderer.setClearColor(setColor(clear, style.background), style.background.a);
     };
@@ -504,7 +557,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
     };
     const local = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
-      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      const { scaleX, scaleY } = clientLayoutScale(rect, cell);
+      return { x: (event.clientX - rect.left) * scaleX, y: (event.clientY - rect.top) * scaleY };
     };
     const modifiers = (event: MouseEvent, double: boolean): Lyra3dPickModifiers => ({
       shift: event.shiftKey,
@@ -516,6 +570,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (disposed || cell.lost || cell.gesture || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
       const pan = event.shiftKey || event.button !== 0 || application?.primaryPan?.() === true;
       if (disposed || cell.lost) return;
+      const { scaleX, scaleY } = pan ? clientLayoutScale(canvas.getBoundingClientRect(), cell) : { scaleX: 1, scaleY: 1 };
+      if (disposed || cell.lost || cell.gesture) return;
       cell.gesture = {
         id: event.pointerId,
         startX: event.clientX,
@@ -524,6 +580,8 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         y: event.clientY,
         moved: false,
         pan,
+        scaleX,
+        scaleY,
       };
       suppressContextMenu = event.button === 2;
       try {
@@ -550,7 +608,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       cell.gesture.x = event.clientX;
       cell.gesture.y = event.clientY;
       if (!cell.gesture.moved) return;
-      userCamera(cell.gesture.pan ? panBy(cell.orbit, dx, dy, { width: cell.width, height: cell.height }) : orbitBy(cell.orbit, dx * ORBIT_RADIANS_PER_PIXEL, -dy * ORBIT_RADIANS_PER_PIXEL));
+      userCamera(cell.gesture.pan ? panBy(cell.orbit, dx * cell.gesture.scaleX, dy * cell.gesture.scaleY, { width: cell.width, height: cell.height }) : orbitBy(cell.orbit, dx * ORBIT_RADIANS_PER_PIXEL, -dy * ORBIT_RADIANS_PER_PIXEL));
     };
     const endGesture = (event: PointerEvent, activate: boolean) => {
       const current = cell.gesture;
@@ -712,7 +770,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
           const pending = syncGlow(), active = cell.glowGeneration, work = glowWork;
           void pending.then(() => finishRestore(active, work), () => {});
         }
-        else if (resources.glow && !disposed && !cell.lost) renderOperation(() => resources.glow?.resize(cell.width, cell.height, cell.style.devicePixelRatio));
+        else if (resources.glow && !disposed && !cell.lost) renderOperation(() => resources.glow?.resize(cell.width, cell.height, pixelRatio()));
         invalidate();
         return cell.style;
       },
@@ -736,7 +794,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         if (cell.pendingEffects) { flushEffects(); invalidate(); return; }
         if (!disposed && !cell.lost) renderOperation(() => {
           applyRendererState();
-          if (!disposed && !cell.lost && glowAllocated()) resources.glow?.resize(cell.width, cell.height, cell.style.devicePixelRatio);
+          if (!disposed && !cell.lost && glowAllocated()) resources.glow?.resize(cell.width, cell.height, pixelRatio());
         });
         if (!disposed && cell.glowRequested && wasAllocated !== glowAllocated()) {
           const pending = syncGlow(), active = cell.glowGeneration, work = glowWork;

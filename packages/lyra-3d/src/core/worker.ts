@@ -113,9 +113,19 @@ export function serveLyra3dTask<Input, Output>(
     if (!pending || inFlight >= MAX_OUTPUTS_IN_FLIGHT) return;
     const { output, done } = pending;
     pending = undefined;
-    inFlight += 1;
     const message: ResultMessage<Output> = { type: 'output', output, done };
     scope.postMessage(message, transferablesOf(output));
+    // Counted only once posted, so a refused message never holds an in-flight slot.
+    inFlight += 1;
+  };
+  // Every kernel, factory and posting failure ends the computation and is reported as an error
+  // message; none escapes as an uncaught worker exception the main thread would read as a failed start.
+  const fail = (error: unknown) => {
+    running = false;
+    pending = undefined;
+    kernel = undefined;
+    const message: ResultMessage<Output> = { type: 'error', message: error instanceof Error ? error.message : String(error) };
+    try { scope.postMessage(message, []); } catch { /* The channel itself is gone; nothing remains to report to. */ }
   };
   const loop = async () => {
     looping = true;
@@ -138,9 +148,7 @@ export function serveLyra3dTask<Input, Output>(
         else if (result.done && pending) pending = { ...pending, done: true };
         flush();
       } catch (error) {
-        running = false;
-        const message: ResultMessage<Output> = { type: 'error', message: error instanceof Error ? error.message : String(error) };
-        scope.postMessage(message, []);
+        fail(error);
         return;
       }
       await yieldToEvents();
@@ -149,19 +157,34 @@ export function serveLyra3dTask<Input, Output>(
   scope.addEventListener('message', (event: MessageEvent) => {
     const message = event.data as TaskMessage<Input>;
     if (message.type === 'start') {
-      kernel = factory(message.input);
+      pending = undefined;
+      try {
+        kernel = factory(message.input);
+      } catch (error) {
+        fail(error);
+        return;
+      }
       running = true;
       finished = false;
       run();
     } else if (message.type === 'update' && kernel) {
-      kernel.update?.(message.input);
+      try {
+        kernel.update?.(message.input);
+      } catch (error) {
+        fail(error);
+        return;
+      }
       if (finished && running) {
         finished = false;
         run();
       }
     } else if (message.type === 'ack') {
       inFlight = Math.max(0, inFlight - 1);
-      flush();
+      try {
+        flush();
+      } catch (error) {
+        fail(error);
+      }
     } else if (message.type === 'stop') {
       running = false;
       pending = undefined;
@@ -213,7 +236,16 @@ function startMainThreadTask<Input, Output>(
   return {
     update(next) {
       if (stopped) return;
-      kernel.update?.(next);
+      try {
+        kernel.update?.(next);
+      } catch (error) {
+        // Same contract as a failing step: the task stops and reports instead of throwing at the caller.
+        stopped = true;
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        options.onError?.(error);
+        return;
+      }
       if (finished) {
         finished = false;
         schedule();

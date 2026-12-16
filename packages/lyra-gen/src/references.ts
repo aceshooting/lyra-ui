@@ -16,18 +16,21 @@ export function parsePointer(pointer: string): LyraGenResult<readonly string[]> 
   return { ok: true, value: Object.freeze(decoded), diagnostics: [] };
 }
 
-/** Read only own data properties; getters and inherited values are never consulted. */
+/** Read only own data properties; getters and inherited values are never consulted, and a revoked or throwing proxy fails with `pointer.unreadable`. */
 export function readPointer(value: JsonValue, pointer: string): LyraGenResult<JsonValue> {
   const parsed = parsePointer(pointer);
   if (!parsed.ok) return parsed;
   let current: unknown = value;
-  for (const segment of parsed.value) {
-    if (current === null || typeof current !== 'object') return failure('pointer.missing', 'The pointer does not resolve.');
-    if (Array.isArray(current) && !/^(0|[1-9][0-9]*)$/u.test(segment)) return failure('pointer.invalid', 'Array indices must be canonical nonnegative integers.');
-    const descriptor = Object.getOwnPropertyDescriptor(current, segment);
-    if (!descriptor || !('value' in descriptor)) return failure('pointer.missing', 'The pointer does not resolve to a data property.');
-    current = descriptor.value;
-  }
+  // A revoked or throwing proxy fails the read instead of escaping as an exception.
+  try {
+    for (const segment of parsed.value) {
+      if (current === null || typeof current !== 'object') return failure('pointer.missing', 'The pointer does not resolve.');
+      if (Array.isArray(current) && !/^(0|[1-9][0-9]*)$/u.test(segment)) return failure('pointer.invalid', 'Array indices must be canonical nonnegative integers.');
+      const descriptor = Object.getOwnPropertyDescriptor(current, segment);
+      if (!descriptor || !('value' in descriptor)) return failure('pointer.missing', 'The pointer does not resolve to a data property.');
+      current = descriptor.value;
+    }
+  } catch { return failure('pointer.unreadable', 'The value could not be inspected safely.'); }
   return { ok: true, value: current as JsonValue, diagnostics: [] };
 }
 

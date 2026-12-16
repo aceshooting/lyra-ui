@@ -44,7 +44,22 @@ test('leaves flags at or under the size threshold untouched, including one of ex
   assert.match(result.stdout, /^No flags exceeded the threshold \(or all were already processed\) -- nothing to do\.\n$/u);
   assert.equal(result.stderr, '');
   for (const [code, svg] of Object.entries(flags)) assert.equal(read(scratch.flags, `${code}.svg`), svg, code);
-  assert.equal(existsSync(join(scratch.flags, 'detailed', 'edge.svg')), false);
+  assert.equal(existsSync(join(scratch.flags, 'detailed')), false, 'nothing to preserve, so no directory');
+});
+
+test('removes a detailed original whose flag is gone and keeps the others', context => {
+  const scratch = scratchPackage(context, 'optimize-flags.mjs');
+  put(join(scratch.flags, 'aa.svg'), preciseFlag(250));
+  assert.equal(scratch.run().status, 0);
+  const pristine = read(scratch.flags, 'detailed', 'aa.svg');
+  put(join(scratch.flags, 'detailed', 'gone.svg'), pristine);
+  put(join(scratch.flags, 'detailed', 'loaders', 'aa.js'), '');
+  const result = scratch.run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /^Removed 1 detailed original\(s\) without a matching flag: gone\.svg\./u);
+  assert.equal(existsSync(join(scratch.flags, 'detailed', 'gone.svg')), false);
+  assert.equal(read(scratch.flags, 'detailed', 'aa.svg'), pristine);
+  assert.equal(existsSync(join(scratch.flags, 'detailed', 'loaders', 'aa.js')), true, 'only originals are pruned here');
 });
 
 test('optimizes a flag one byte over the threshold', context => {

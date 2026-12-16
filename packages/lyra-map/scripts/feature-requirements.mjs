@@ -61,7 +61,7 @@ export function snapshotFeatureRequirements(requirements) {
   const sources = sourceEntry ? sourceEntry.value : {};
   const layers = layerEntry ? layerEntry.value : [];
   const state = { version: 8, sources, layers };
-  // Explicit null/undefined retain existing later preparation/refusal semantics.
+  // Explicit null/undefined stay in the snapshot: preparation reads undefined as omitted and refuses null.
   if (sources != null) {
     if (!object(sources) || Array.isArray(sources)) fail();
     state.sources = {};

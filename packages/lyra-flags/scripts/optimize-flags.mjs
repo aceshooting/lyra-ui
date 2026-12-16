@@ -29,7 +29,7 @@
  * changing the SVGO config here and re-running cleanly re-optimizes rather than being a no-op.
  * Follow with `pnpm run build-compact` (compact rasters) then `pnpm run generate` (index).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { optimize } from 'svgo';
@@ -65,6 +65,25 @@ const SVGO_CONFIG = {
   ],
 };
 
+/**
+ * Removes preserved originals whose standard flag is gone, so `flags/detailed/` stays a subset of
+ * `flags/` and the index generator never stops on an orphan. Version control keeps the removed art.
+ */
+function pruneDetailed(codes) {
+  if (!existsSync(detailedDir)) return;
+  const current = new Set(codes);
+  const orphans = readdirSync(detailedDir)
+    .filter((name) => name.endsWith('.svg') && !current.has(name.slice(0, -'.svg'.length)))
+    .sort();
+  for (const name of orphans) rmSync(path.join(detailedDir, name));
+  if (orphans.length > 0) {
+    console.warn(
+      `Removed ${orphans.length} detailed original(s) without a matching flag: ${orphans.join(', ')}. ` +
+        'To rename a flag, rename its file in both flags/ and flags/detailed/.',
+    );
+  }
+}
+
 function main() {
   const codes = readdirSync(flagsDir)
     .filter((name) => name.endsWith('.svg'))
@@ -72,7 +91,7 @@ function main() {
     // Code-unit order: locale collation (e.g. Czech "ch" after "h") must not reorder generated output.
     .sort();
 
-  mkdirSync(detailedDir, { recursive: true });
+  pruneDetailed(codes);
 
   const rows = [];
   for (const code of codes) {
@@ -91,7 +110,10 @@ function main() {
 
     // Optimize before writing anything, so a refused original leaves both files as they were.
     const result = optimize(source, { path: svgPath, ...SVGO_CONFIG });
-    if (!preserved) writeFileSync(detailedPath, source);
+    if (!preserved) {
+      mkdirSync(detailedDir, { recursive: true });
+      writeFileSync(detailedPath, source);
+    }
     writeFileSync(svgPath, result.data);
     const afterSize = Buffer.byteLength(result.data, 'utf8');
 

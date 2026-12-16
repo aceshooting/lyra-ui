@@ -206,7 +206,7 @@ test('transformed style replacement defers metadata updates until commit and avo
   assert.match(mapCode, /this\._modularPendingMeta=\{url:this\._styleUrl,font:this\._localIdeographFontFamily\};/u);
   assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=prevMeta\.url;this\._localIdeographFontFamily=prevMeta\.font;\}/u);
   assert.match(mapCode, /if\(prevMeta\)\{this\._styleUrl=nextUrl;this\._localIdeographFontFamily=nextFont;\}\s*this\._commitStyle\(state,\{\.\.\.options,transformStyle:undefined,modularPrepared:true\}\);/u);
-  assert.match(mapCode, /if\(diffMeta&&this\.style===targetStyle\)\{this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
+  assert.match(mapCode, /if\(diffMeta&&admission\.admitted&&this\.style===targetStyle\)\{this\._styleUrl=diffMeta\.nextUrl;this\._localIdeographFontFamily=diffMeta\.nextFont;\}/u);
   // Style._load skips redundant cloning when prepareReplacement already produced a fresh snapshot.
   assert.match(styleCode, /options\.modularPrepared \? json : snapshotStyle\(/u);
   const setStateStart = styleCode.indexOf('async setState(');
@@ -217,4 +217,22 @@ test('transformed style replacement defers metadata updates until commit and avo
   assert.ok(Array.isArray(manifest.sideEffects));
   assert.equal(manifest.sideEffects.includes('./dist/modules/**/*.mjs'), false);
   assert.ok(manifest.sideEffects.some(entry => entry.includes('worker-')));
+});
+
+test('a style diff commits its URL only when that diff was admitted', async () => {
+  const rewritten = await drive();
+  const method = (file, name) => { const { code } = rewritten.get(file), start = code.indexOf(`async ${name}(`); return code.slice(start, code.indexOf('\n    }\n', start) + 6); };
+  const build = (snippet, names) => new Function(...names, `return ${strip(`(class {${snippet}})`)}`);
+  const gates = [];
+  const Style = build(method('style/style.ts', 'setState'), ['snapshotStyle', 'validateStyleAndEmit', 'beginPreparation', 'prepareTransaction', 'derefLayers', 'diffStyles', 'MapStyleLoadEvent'])(
+    value => structuredClone(value), (_style, next) => Boolean(next.invalid), () => ({}), () => new Promise(resolve => gates.push(resolve)), layers => layers, () => [], class {});
+  const Target = build(method('ui/map.ts', '_updateDiff'), ['isAbortError', 'warnOnce', 'ErrorEvent', 'ensureError'])(() => false, message => assert.fail(message), class {}, error => error);
+  const map = new Target(), style = Object.assign(new Style(), { map, _checkLoaded() {}, serialize: () => ({}), _getOperationsToPerform: () => ({ operations: [], unimplemented: [] }) });
+  Object.assign(map, { style, _styleUrl: 'committed', _localIdeographFontFamily: 'serif' });
+  const diff = (nextUrl, next = {}) => { map._modularDiffMeta = { prevMeta: {}, nextUrl, nextFont: nextUrl }; return map._updateDiff({ layers: [], ...next }); };
+  await diff('invalid', { invalid: true }); assert.equal(map._styleUrl, 'committed'); assert.equal(map._localIdeographFontFamily, 'serif');
+  const first = diff('superseded'), second = diff('latest'); await Promise.resolve();
+  gates[0](); await first; assert.equal(map._styleUrl, 'committed');
+  gates[1](); await second; assert.equal(map._styleUrl, 'latest', 'a diff without changes is still the current style');
+  assert.equal(map._localIdeographFontFamily, 'latest');
 });

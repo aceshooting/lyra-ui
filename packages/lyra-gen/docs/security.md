@@ -99,8 +99,13 @@ const images = createCatalog({
 });
 ```
 
-Origins are exact canonical HTTPS origins. Wildcards, credentials, relative URLs, executable/data
-schemes and control or bidirectional formatting characters are refused. URL lists, nested URL
+Origins are exact canonical HTTPS origins. Wildcards, credentials (including an empty `@` userinfo),
+relative URLs, executable/data schemes, URLs over 2048 characters and control or bidirectional
+formatting characters are refused. A reviewed URL list also refuses dot segments, literal or
+percent-encoded (`%2e%2e`). An open map nested deeper than the inspection bounds, or a cyclic
+schema, is refused rather than assumed free of URL-named keys. `createCatalog()` deep-freezes the
+definition, including objects below an already frozen shell, and validates and keeps one snapshot
+of `fieldPolicy`. URL lists, nested URL
 schemas and state bindings into sinks are outside this profile. Validation checks supplied values
 and the renderer checks final adapted properties before assigning them to an element. The host's
 `prepareProperties` callback is trusted executable code; this check catches accidental URL-policy

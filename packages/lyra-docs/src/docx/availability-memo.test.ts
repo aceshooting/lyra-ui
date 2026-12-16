@@ -37,3 +37,11 @@ test('memoized answers evict the oldest entry once full', () => {
   memo.get(owner, 'k-0', () => ({ enabled: ++calls > 0 }));
   assert.equal(calls, 258, 'oldest entry was evicted and recomputed');
 });
+
+test('a reentrant compute for a newer snapshot is not overwritten by the older answer', () => {
+  const memo = new AvailabilityMemo<{ enabled: boolean; reason?: string }>();
+  const older = {}, newer = {};
+  const stale = { enabled: false }, fresh = { enabled: true };
+  memo.get(older, 'bold', () => { memo.get(newer, 'bold', () => fresh); return stale; });
+  assert.equal(memo.get(newer, 'bold', () => ({ enabled: false, reason: 'recomputed' })), fresh);
+});

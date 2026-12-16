@@ -9,6 +9,7 @@ const fixture = () => ({
   'dist/gen-view.js': "import '@aceshooting/lyra-ui/utilities/prefix.js';", 'dist/gen-view.d.ts': '',
   'dist/dashboard-binding.js': "import './gen-view.js';", 'dist/dashboard-binding.d.ts': '',
   'dist/devtools.js': "import '@aceshooting/lyra-ui/utilities/prefix.js';", 'dist/devtools.d.ts': '',
+  'dist/dashboard-selection.js': 'export const bind = 1;', 'dist/dashboard-selection.d.ts': '',
 });
 const check = (files, metadata = manifest) => findGenArtifactFindings(Object.keys(files), file => files[file], metadata);
 test('pure roots may declare lazy catalog loaders without eagerly registering components', () => {
@@ -25,6 +26,9 @@ test('root registration reachability, hidden private imports and incomplete emis
     files => { files['dist/fixture.test.js'] = ''; },
     files => { delete files['dist/runtime.d.ts']; },
     files => { files['dist/runtime.js'] = "export * from './missing.js';"; },
+    files => { files['dist/dashboard-selection.js'] = "import '@aceshooting/lyra-ui/components/lr-dashboard-grid.js';"; },
+    files => { files['dist/dashboard-selection.js'] = "export * from './dashboard-binding.js';"; },
+    files => { delete files['dist/dashboard-selection.js']; },
   ]) { const files = fixture(); mutate(files); assert.ok(check(files).length > 0); }
   assert.ok(check(fixture(), { sideEffects: false }).length > 0);
 });

@@ -347,7 +347,7 @@ export const completePlugin = {
       code = replace(
         code,
         'if (this.style.setState(style, options)) {',
-        'const changed=await targetStyle.setState(style, options);\n            if(diffMeta&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            if (changed) {'
+        'const admission={};const changed=await targetStyle.setState(style, {...options,modularAdmission:admission});\n            if(diffMeta&&admission.admitted&&this.style===targetStyle){this._styleUrl=diffMeta.nextUrl;this._localIdeographFontFamily=diffMeta.nextFont;}\n            if (changed) {'
       );
       code = replace(
         code,
@@ -444,7 +444,7 @@ export const completePlugin = {
       code = replace(
         code,
         'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;',
-        'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState))return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return false;'
+        'nextState = options.transformStyle ? options.transformStyle(serializedStyle, nextState) : nextState;\n        nextState=snapshotStyle(nextState);\n        if((options.validate??true) && validateStyleAndEmit(this,nextState))return false;\n        const preparation=beginPreparation(this);\n        const generation=this._modularGeneration=(this._modularGeneration??0)+1;\n        await prepareTransaction(this,nextState,preparation);\n        if(generation!==this._modularGeneration||this.map.style!==this)return false;\n        if(options.modularAdmission)options.modularAdmission.admitted=true;'
       );
       code = replace(code, 'nextState = clone(nextState);', '');
       code = replace(

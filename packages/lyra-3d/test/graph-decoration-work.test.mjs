@@ -174,11 +174,12 @@ test('reflective errors are fixed while application guard exceptions retain iden
 test('synchronous decoration access behavior survives shared-rule extraction', () => {
   let reads = 0;
   const changing = Object.defineProperty({}, 'withEdgeLabels', { get() { return ++reads === 1 ? true : undefined; } });
-  assert.throws(() => admitGraphDecorations(changing, 0, 0), failure('TypeError', 'Invalid graph edge label visibility'));
-  assert.equal(reads, 2);
+  // Each field is read once, so a changing getter cannot swap a validated value.
+  assert.equal(admitGraphDecorations(changing, 0, 0).withEdgeLabels, true);
+  assert.equal(reads, 1);
   let iterations = 0;
   const labels = ['ordinary']; labels[Symbol.iterator] = function* () { iterations++; yield 'iterator label'; };
-  assert.deepEqual(admitGraphDecorations({ labels }, 1, 0).labels, ['iterator label']); assert.equal(iterations, 1);
+  assert.deepEqual(admitGraphDecorations({ labels }, 1, 0).labels, ['ordinary']); assert.equal(iterations, 0);
   let rowReads = 0;
   const getterRows = Object.defineProperty(['a'], '0', { get() { rowReads++; return 'getter label'; } });
   assert.deepEqual(admitGraphDecorations({ labels: getterRows }, 1, 0).labels, ['getter label']); assert.equal(rowReads, 1);

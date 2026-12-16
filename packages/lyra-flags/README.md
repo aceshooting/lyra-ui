@@ -128,10 +128,10 @@ const everyStandardUrl = await flagUrls();
 setFlagUrlResolver(createFlagUrlResolver()); // one shared eager map, standard tier only
 ```
 
-Bulk resolution is backed by the standard-tier-only eager map, so taking it through `./standard` avoids the detailed and compact lazy-chunk graphs that the root entry re-acquires. The returned resolver accepts and ignores an `options`
+Bulk resolution is backed by the standard-tier-only eager map, so taking it through `./standard` avoids the detailed and compact lazy-chunk graphs that the root entry re-acquires, and `./standard/bulk` also avoids the per-code standard loaders. The returned resolver accepts and ignores an `options`
 argument, so `<lr-flag fidelity="detailed">` resolves to that code's standard asset rather than
 failing. `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-standard.js` does this
-registration in one import, the tier-committed counterpart to `flag-peer-bulk.js`.
+registration through `./standard/bulk` in one import, the tier-committed counterpart to `flag-peer-bulk.js`.
 
 For a compact flag table, import `flagUrls` or `createFlagUrlResolver` from
 `@aceshooting/lyra-flags/compact`. Both use a single URL table with one asset per code,

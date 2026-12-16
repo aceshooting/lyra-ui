@@ -36,7 +36,10 @@ host mutations cannot replace the admitted top-level values while preparation is
 update behavior. It does not wait for arbitrary child asynchronous work. Use `status`, `busy` or
 `lr-gen-ready` for readiness: ready requires encountered component loaders and generated child
 updates to settle after commit. Child-owned remote data and media loading are outside this
-boundary. A failed loader or child update produces error state, never a ready event.
+boundary. A failed loader or child update produces error state, never a ready event. A render
+whose child property write or adapter throws ends in error state and is not retried until one of
+its inputs (document, catalog, state, live data, query results, limits, functions or locale)
+changes. Previous query runs are aborted as soon as the view becomes empty or is rejected.
 To await or time a revision whatever its outcome, listen for `lr-gen-settled` or call
 `whenSettled(revision?)`; they report `ready`, `error`, `interrupted` or `superseded`.
 

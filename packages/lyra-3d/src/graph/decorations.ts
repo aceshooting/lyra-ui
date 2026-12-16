@@ -1,6 +1,6 @@
 import { disposeAll } from '../core/dispose.js';
 import { copyTypedArray, inspectTypedArray } from '../core/typed-arrays.js';
-import { CanvasTexture, Color, ConeGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { CanvasTexture, Color, ConeGeometry, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Sphere, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import type { Lyra3dState, Lyra3dWorldPoint } from '../core/contract.js';
 import { encodePickId, createPickMaterial } from '../core/picking.js';
 import type { Lyra3dViewport } from '../core/viewport.js';
@@ -32,17 +32,25 @@ const GRAPH_MAX_PAINTED_LABELS = 256;
 const GRAPH_MAX_PARTICLES = 16_384;
 const MAX_LABEL_CANVAS = 2048;
 
-/** Copies and admits decoration inputs before a replacement retires the current scene. */
+/** Copies and admits decoration inputs before a replacement retires the current scene. Each
+ * field and label row is read exactly once, and rows are copied by index without iterators. */
 export function admitGraphDecorations(input: GraphDecorationData, nodes: number, edges: number): GraphDecorationData {
+  if (input === null || typeof input !== 'object') throw new TypeError('Invalid graph decoration input');
+  const rawMode: unknown = input.nodeLabels, rawWithEdgeLabels: unknown = input.withEdgeLabels, rawDirected: unknown = input.directed;
+  const rawLabels: unknown = input.labels, rawEdgeLabels: unknown = input.edgeLabels, rawMinZoom: unknown = input.edgeLabelMinZoom;
+  const rawPerEdge: unknown = input.particlesPerEdge, rawSpeed: unknown = input.particleSpeed;
   const admitLabel = createGraphLabelAdmission();
-  const labels = (value: readonly string[] | undefined, count: number) => {
+  const labels = (value: unknown, count: number) => {
     if (value === undefined) return undefined;
-    if (!Array.isArray(value) || value.length !== count) throw new RangeError('Invalid graph label rows');
-    return Array.from(value, admitLabel);
+    if (!Array.isArray(value)) throw new RangeError('Invalid graph label rows');
+    const source = value as readonly unknown[];
+    if (source.length !== count) throw new RangeError('Invalid graph label rows');
+    const owned = new Array<string>(count);
+    for (let row = 0; row < count; row++) owned[row] = admitLabel(source[row]);
+    return owned;
   };
-  const mode = graphDecorationMode(input.nodeLabels);
-  if (input.withEdgeLabels !== undefined) graphEdgeLabelsVisible(input.withEdgeLabels);
-  const rawDirected = input.directed;
+  const mode = graphDecorationMode(rawMode);
+  const withEdgeLabels = rawWithEdgeLabels === undefined ? false : graphEdgeLabelsVisible(rawWithEdgeLabels);
   let directed: Uint8Array | undefined;
   if (rawDirected !== undefined) {
     const checkedDirected = inspectTypedArray(rawDirected, ['Uint8Array']);
@@ -51,10 +59,10 @@ export function admitGraphDecorations(input: GraphDecorationData, nodes: number,
     if (!directed.every(isGraphDirectedValue)) throw new RangeError('Invalid graph directed mask');
   }
   return {
-    labels: labels(input.labels, nodes), edgeLabels: labels(input.edgeLabels, edges), nodeLabels: mode,
-    withEdgeLabels: input.withEdgeLabels ?? false, edgeLabelMinZoom: graphDecorationScalar('edgeLabelMinZoom', input.edgeLabelMinZoom),
-    directed, particlesPerEdge: graphDecorationScalar('particlesPerEdge', input.particlesPerEdge),
-    particleSpeed: graphDecorationScalar('particleSpeed', input.particleSpeed),
+    labels: labels(rawLabels, nodes), edgeLabels: labels(rawEdgeLabels, edges), nodeLabels: mode,
+    withEdgeLabels, edgeLabelMinZoom: graphDecorationScalar('edgeLabelMinZoom', rawMinZoom),
+    directed, particlesPerEdge: graphDecorationScalar('particlesPerEdge', rawPerEdge),
+    particleSpeed: graphDecorationScalar('particleSpeed', rawSpeed),
   };
 }
 
@@ -93,7 +101,8 @@ export interface GraphDecorationResources {
   readonly arrowPick: InstancedMesh<ConeGeometry, MeshBasicMaterial>;
   readonly particles: InstancedMesh<SphereGeometry, MeshBasicMaterial>;
   readonly canvas?: HTMLCanvasElement;
-  readonly labelTexture?: CanvasTexture;
+  /** Replaced whenever the label canvas changes size. */
+  labelTexture?: CanvasTexture;
   readonly labelMesh?: Mesh<PlaneGeometry, ShaderMaterial>;
   arrowSubmitted: boolean;
   arrowPickSubmitted: boolean;
@@ -174,6 +183,15 @@ function decorationBuffers(resources: GraphDecorationResources, edgeIndices: Uin
   }
   return [...new Set(arrays.map(array => array.buffer))];
 }
+/** The overlay texture over a label canvas, sampled one to one, so it never needs mipmaps. */
+/** Label textures whose storage three.js has allocated, which a glow pass can do before the first label pass. */
+const uploadedLabelTextures = new WeakSet<CanvasTexture>();
+function decorationLabelTexture(canvas: HTMLCanvasElement): CanvasTexture {
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace; texture.generateMipmaps = false; texture.minFilter = LinearFilter;
+  texture.onUpdate = () => { uploadedLabelTextures.add(texture); };
+  return texture;
+}
 function decorationLabelMaterial(texture: CanvasTexture): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { labels: { value: texture } }, transparent: true, depthTest: false, depthWrite: false,
@@ -199,6 +217,9 @@ interface DecorationLabels {
   height: number;
   resized: boolean;
   scan: boolean;
+  /** Enabled scan rows: node rows only when node labels paint, edge rows only when edge labels do. */
+  start: number;
+  end: number;
   limit: number;
   painted: number;
 }
@@ -289,8 +310,9 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
     const zoom = frame.fittedDistance / camera.distance;
     const nodesPaint = !!data.labels && data.nodeLabels !== 'none' && (data.nodeLabels === 'always' || zoom >= 0.5);
     const edgesPaint = !!data.edgeLabels && !!data.withEdgeLabels && zoom >= (data.edgeLabelMinZoom ?? 0.6);
+    const start = nodesPaint ? 0 : data.nodeCount, end = edgesPaint ? data.nodeCount + data.source.length : data.nodeCount;
     return { ratio, width, height, resized: previousWidth !== width || previousHeight !== height,
-      scan: nodesPaint || edgesPaint, limit: data.spatialAppearance?.labelLimit ?? GRAPH_MAX_PAINTED_LABELS, painted: 0 };
+      scan: start < end, start, end, limit: data.spatialAppearance?.labelLimit ?? GRAPH_MAX_PAINTED_LABELS, painted: 0 };
   };
   const considerLabel = (item: number, labels: DecorationLabels, view: DecorationProjection, frame: GraphDecorationFrame): DecorationLabelPaint | undefined => {
     if (labels.painted >= labels.limit || item < 0 || item >= data.nodeCount + data.source.length) return undefined;
@@ -335,9 +357,20 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
     if (labels.painted > 0 || lastPainted !== 0 || labels.resized) resources.labelTexture!.needsUpdate = true;
     lastPainted = labels.painted;
   };
+  // three.js allocates immutable texture storage on the first upload, so a canvas whose size
+  // changes needs a fresh texture rather than an upload into the old storage.
+  const resizeLabels = (labels: DecorationLabels) => {
+    const canvas = resources.canvas!, previous = resources.labelTexture!;
+    canvas.width = labels.width; canvas.height = labels.height;
+    // A texture that was never uploaded takes the new size as it is.
+    if (lastPainted < 0 && !uploadedLabelTextures.has(previous)) return;
+    const texture = resources.labelTexture = decorationLabelTexture(canvas);
+    resources.labelMesh!.material.uniforms['labels']!.value = texture;
+    previous.dispose();
+  };
   const drawLabels = (view: DecorationProjection, frame: GraphDecorationFrame) => {
     const labels = beginLabels(view, frame); if (!labels) return;
-    if (labels.resized) { resources.canvas!.width = labels.width; resources.canvas!.height = labels.height; }
+    if (labels.resized) resizeLabels(labels);
     for (let operation = 0; operation < 8; operation++) labelContextOperation(operation, labels, view);
     const paint = (item: number) => {
       const value = considerLabel(item, labels, view, frame); if (!value) return;
@@ -345,7 +378,7 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
     };
     if (labels.scan) {
       paint(frame.state.focus); if (frame.state.hover !== frame.state.focus) paint(frame.state.hover);
-      for (let item = 0; item < data.nodeCount + data.source.length && labels.painted < labels.limit; item++) {
+      for (let item = labels.start; item < labels.end && labels.painted < labels.limit; item++) {
         if (item !== frame.state.focus && item !== frame.state.hover) paint(item);
       }
     }
@@ -426,35 +459,56 @@ function createDecorationController(data: DecorationGraph, resources: GraphDecor
   };
 }
 
-/** Bounded visual-only labels and particles; arrows reuse the owning edge's pick identity. */
+/** Bounded visual-only labels and particles; arrows reuse the owning edge's pick identity.
+ * A construction failure releases every native owner already created and detaches it. */
 export function createGraphDecorations(viewport: Lyra3dViewport, data: DecorationGraph, createCanvas = () => viewport.canvas.ownerDocument.createElement('canvas')) {
-  const preparedCanvas = data.labels?.some(Boolean) || data.edgeLabels?.some(Boolean) ? createCanvas() : undefined;
-  const context = preparedCanvas?.getContext('2d') ?? null;
-  const edgeIndices = Uint32Array.from((data.spatialAppearance ? undefined : data.directed)?.reduce<number[]>((result, directed, edge) => { if (directed) result.push(edge); return result; }, []) ?? []);
-  const arrowRows = new Map<number, number>(); edgeIndices.forEach((edge, row) => arrowRows.set(edge, row));
-  const arrows = new InstancedMesh(new ConeGeometry(1, 1, 6), new MeshBasicMaterial(), edgeIndices.length);
-  const arrowPick = new InstancedMesh(arrows.geometry, createPickMaterial(), edgeIndices.length);
-  const particles = new InstancedMesh(new SphereGeometry(1, 6, 4), new MeshBasicMaterial(), Math.min(GRAPH_MAX_PARTICLES, data.source.length * (data.particlesPerEdge ?? 0)));
-  for (const mesh of [arrows, arrowPick, particles]) mesh.frustumCulled = false;
-  if (edgeIndices.length) { viewport.world.add(arrows); viewport.pickWorld.add(arrowPick); }
-  if (particles.count) viewport.world.add(particles);
-  const pickColor = new Color();
-  for (let index = 0; index < edgeIndices.length; index++) {
-    const rgb = encodePickId(data.nodeCount + edgeIndices[index]!)!;
-    arrowPick.setColorAt(index, pickColor.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255));
+  const owned: { canvas?: HTMLCanvasElement; cone?: ConeGeometry; sphere?: SphereGeometry; arrowMaterial?: MeshBasicMaterial; pickMaterial?: MeshBasicMaterial;
+    particleMaterial?: MeshBasicMaterial; arrows?: InstancedMesh<ConeGeometry, MeshBasicMaterial>; arrowPick?: InstancedMesh<ConeGeometry, MeshBasicMaterial>;
+    particles?: InstancedMesh<SphereGeometry, MeshBasicMaterial>; labelTexture?: CanvasTexture; labelMaterial?: ShaderMaterial; plane?: PlaneGeometry;
+    labelMesh?: Mesh<PlaneGeometry, ShaderMaterial> } = {};
+  try {
+    const preparedCanvas = owned.canvas = data.labels?.some(Boolean) || data.edgeLabels?.some(Boolean) ? createCanvas() : undefined;
+    const context = preparedCanvas?.getContext('2d') ?? null;
+    const directed = data.spatialAppearance ? undefined : data.directed;
+    let directedCount = 0;
+    if (directed) for (let edge = 0; edge < directed.length; edge++) if (directed[edge]) directedCount++;
+    const edgeIndices = new Uint32Array(directedCount), arrowRows = new Map<number, number>();
+    if (directed) for (let edge = 0, row = 0; edge < directed.length; edge++) if (directed[edge]) { edgeIndices[row] = edge; arrowRows.set(edge, row++); }
+    owned.cone = new ConeGeometry(1, 1, 6); owned.sphere = new SphereGeometry(1, 6, 4);
+    owned.arrowMaterial = new MeshBasicMaterial(); owned.pickMaterial = createPickMaterial(); owned.particleMaterial = new MeshBasicMaterial();
+    const arrows = owned.arrows = new InstancedMesh(owned.cone, owned.arrowMaterial, edgeIndices.length);
+    const arrowPick = owned.arrowPick = new InstancedMesh(owned.cone, owned.pickMaterial, edgeIndices.length);
+    const particles = owned.particles = new InstancedMesh(owned.sphere, owned.particleMaterial, Math.min(GRAPH_MAX_PARTICLES, data.source.length * (data.particlesPerEdge ?? 0)));
+    for (const mesh of [arrows, arrowPick, particles]) mesh.frustumCulled = false;
+    if (edgeIndices.length) { viewport.world.add(arrows); viewport.pickWorld.add(arrowPick); }
+    if (particles.count) viewport.world.add(particles);
+    const pickColor = new Color();
+    for (let index = 0; index < edgeIndices.length; index++) {
+      const rgb = encodePickId(data.nodeCount + edgeIndices[index]!)!;
+      arrowPick.setColorAt(index, pickColor.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255));
+    }
+    let labelTexture: CanvasTexture | undefined, labelMesh: Mesh<PlaneGeometry, ShaderMaterial> | undefined;
+    if (context) {
+      labelTexture = owned.labelTexture = decorationLabelTexture(preparedCanvas!);
+      owned.labelMaterial = decorationLabelMaterial(labelTexture); owned.plane = new PlaneGeometry(2, 2);
+      labelMesh = owned.labelMesh = new Mesh(owned.plane, owned.labelMaterial); labelMesh.frustumCulled = false; labelMesh.renderOrder = 100;
+      viewport.scene.add(labelMesh);
+    }
+    const resources: GraphDecorationResources = { arrows, arrowPick, particles, canvas: preparedCanvas, labelTexture, labelMesh,
+      arrowSubmitted: false, arrowPickSubmitted: false, particleSubmitted: false, disposed: false };
+    const controller = createDecorationController(decorationColumns(data), resources, edgeIndices, arrowRows, context, false);
+    return { update(frame: GraphDecorationFrame) { return controller.update(viewport, frame); },
+      allocationBuffers: controller.batch.allocationBuffers, dispose: controller.batch.dispose };
+  } catch (error) {
+    const { canvas, cone, sphere, arrowMaterial, pickMaterial, particleMaterial, arrows, arrowPick, particles, labelTexture, labelMaterial, plane, labelMesh } = owned;
+    try { disposeAll([
+      () => arrows?.removeFromParent(), () => arrowPick?.removeFromParent(), () => particles?.removeFromParent(), () => labelMesh?.removeFromParent(),
+      () => arrows?.dispose(), () => arrowPick?.dispose(), () => particles?.dispose(), () => cone?.dispose(), () => sphere?.dispose(),
+      () => arrowMaterial?.dispose(), () => pickMaterial?.dispose(), () => particleMaterial?.dispose(), () => labelTexture?.dispose(),
+      () => labelMaterial?.dispose(), () => plane?.dispose(), () => { if (canvas) canvas.width = 1; }, () => { if (canvas) canvas.height = 1; },
+    ]); } catch { /* Keep the construction failure; every owner was attempted. */ }
+    throw error;
   }
-  let labelTexture: CanvasTexture | undefined, labelMesh: Mesh<PlaneGeometry, ShaderMaterial> | undefined;
-  if (context) {
-    labelTexture = new CanvasTexture(preparedCanvas!); labelTexture.colorSpace = SRGBColorSpace; labelTexture.generateMipmaps = false;
-    const material = decorationLabelMaterial(labelTexture);
-    labelMesh = new Mesh(new PlaneGeometry(2, 2), material); labelMesh.frustumCulled = false; labelMesh.renderOrder = 100;
-    viewport.scene.add(labelMesh);
-  }
-  const resources: GraphDecorationResources = { arrows, arrowPick, particles, canvas: preparedCanvas, labelTexture, labelMesh,
-    arrowSubmitted: false, arrowPickSubmitted: false, particleSubmitted: false, disposed: false };
-  const controller = createDecorationController(decorationColumns(data), resources, edgeIndices, arrowRows, context, false);
-  return { update(frame: GraphDecorationFrame) { return controller.update(viewport, frame); },
-    allocationBuffers: controller.batch.allocationBuffers, dispose: controller.batch.dispose };
 }
 
 interface DecorationAssembly {
@@ -671,8 +725,7 @@ export function createGraphDecorationsWork(data: GraphPreparedDataColumns, prese
               const resources = owner!.resources!;
               switch (state.row++) {
                 case 0:
-                  resources.labelTexture = new CanvasTexture(resources.canvas!); resources.labelTexture.colorSpace = SRGBColorSpace;
-                  resources.labelTexture.generateMipmaps = false; break;
+                  resources.labelTexture = decorationLabelTexture(resources.canvas!); break;
                 case 1: owner!.labelMaterial = decorationLabelMaterial(resources.labelTexture!); break;
                 case 2: owner!.plane = new PlaneGeometry(2, 2); result.allocatedBytes += 140; break;
                 case 3:
@@ -690,11 +743,11 @@ export function createGraphDecorationsWork(data: GraphPreparedDataColumns, prese
               else owner!.resources!.canvas!.height = owner!.labels!.height;
               result.canvasOperations++; break;
             case 'label-context':
-              if (state.row === 8) { state.phase = 'label-consider'; state.row = 0; continue; }
+              if (state.row === 8) { state.phase = 'label-consider'; state.row = owner!.labels!.start; continue; }
               owner!.controller!.labelContextOperation(state.row++, owner!.labels!, owner!.view); result.canvasOperations++; break;
             case 'label-consider': {
               const labels = owner!.labels!, frame = owner!.frame;
-              if (!labels.scan || state.priority >= 2 && (labels.painted >= labels.limit || state.row === owner!.data.nodeCount + owner!.data.source.length)) {
+              if (!labels.scan || state.priority >= 2 && (labels.painted >= labels.limit || state.row >= labels.end)) {
                 state.phase = 'label-reset'; continue;
               }
               let item: number;

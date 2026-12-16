@@ -79,14 +79,15 @@ export const batchRefusal = (code: DocxRefusalCode, step: number | null = null):
 
 /**
  * Validate and copy a whole batch before anything runs: every step must be a supported
- * edit within its own limits, and a targeted step must be a paragraph edit.
+ * edit within its own limits, and a targeted step must be a paragraph edit. Steps are a plain
+ * array from any realm (its prototype is that realm's `Array.prototype`); subclasses are refused.
  */
 export function normalizeDocxBatch(steps: unknown, options: unknown): Readonly<{ ok: true; value: NormalizedBatch }> | DocxBatchRefusal {
   try {
     const checked = ownDataRecord(options);
     if (!checked || Object.keys(checked).some(key => key !== 'expectedRevision')) return batchRefusal('invalid-option');
     const expectedRevision = normalizeDocxRevision(checked['expectedRevision']);
-    if (!expectedRevision || !Array.isArray(steps) || Object.getPrototypeOf(steps) !== Array.prototype) return batchRefusal('invalid-option');
+    if (!expectedRevision || !Array.isArray(steps) || !Array.isArray(Object.getPrototypeOf(steps))) return batchRefusal('invalid-option');
     const length = steps.length;
     if (length < 1) return batchRefusal('invalid-option');
     if (length > DOCX_BATCH_LIMITS.steps) return batchRefusal('resource-limit');

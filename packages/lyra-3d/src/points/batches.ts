@@ -66,7 +66,8 @@ export function createPointBatch(data: AdmittedPointsData) {
   const count = data.positions.length / 3;
   const geometry = quads(count);
   geometry.setAttribute('pointPosition', new InstancedBufferAttribute(data.positions, 3));
-  geometry.setAttribute('pointSize', new InstancedBufferAttribute(data.sizes?.slice() ?? new Float32Array(count), 1));
+  // Admitted sizes are an engine-owned copy that is never written, so the attribute shares them.
+  geometry.setAttribute('pointSize', new InstancedBufferAttribute(data.sizes ?? new Float32Array(count), 1));
   geometry.setAttribute('pointColor', new InstancedBufferAttribute(new Float32Array(count * 3), 3));
   geometry.setAttribute('pickColor', new InstancedBufferAttribute(createPickColors(count), 3));
   const viewportSize = new Vector2(1, 1);
@@ -163,9 +164,27 @@ void main() {
 /** Screen-space-width lines are visual only; the stable point-row pick space stays unchanged. */
 export function createLineBatch(endpoints: Float32Array) {
   const count = endpoints.length / 6;
-  const geometry = quads(count);
   const start = new Float32Array(count * 3); const end = new Float32Array(count * 3);
-  for (let row = 0; row < count; row += 1) { start.set(endpoints.subarray(row * 6, row * 6 + 3), row * 3); end.set(endpoints.subarray(row * 6 + 3, row * 6 + 6), row * 3); }
+  for (let row = 0; row < count; row += 1) {
+    for (let axis = 0; axis < 3; axis += 1) { start[row * 3 + axis] = endpoints[row * 6 + axis]!; end[row * 3 + axis] = endpoints[row * 6 + 3 + axis]!; }
+  }
+  return createLineBatchColumns(start, end);
+}
+
+/** Lines between point rows, written straight into the endpoint attributes without an interleaved copy. */
+export function createSegmentLineBatch(positions: Float32Array, segments: Uint32Array) {
+  const count = segments.length / 2;
+  const start = new Float32Array(count * 3); const end = new Float32Array(count * 3);
+  for (let row = 0; row < count; row += 1) {
+    const from = segments[row * 2]! * 3, to = segments[row * 2 + 1]! * 3;
+    for (let axis = 0; axis < 3; axis += 1) { start[row * 3 + axis] = positions[from + axis]!; end[row * 3 + axis] = positions[to + axis]!; }
+  }
+  return createLineBatchColumns(start, end);
+}
+
+function createLineBatchColumns(start: Float32Array, end: Float32Array) {
+  const count = start.length / 3;
+  const geometry = quads(count);
   geometry.setAttribute('lineStart', new InstancedBufferAttribute(start, 3)); geometry.setAttribute('lineEnd', new InstancedBufferAttribute(end, 3));
   const material = new ShaderMaterial({ side: DoubleSide, forceSinglePass: true, uniforms: { viewportSize: { value: new Vector2(1, 1) }, lineWidth: { value: 1 }, worldUnitsPerSize: { value: 0 }, tint: { value: new Color() } }, vertexShader: lineVertex,
     fragmentShader: 'uniform vec3 tint; void main() { gl_FragColor = vec4(tint, 1.0);\n#include <colorspace_fragment>\n}' });

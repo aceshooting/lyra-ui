@@ -225,6 +225,24 @@ it('moves the same generated surface to an artifact panel and back with edited s
   expect(activeElement()?.isConnected).to.equal(true);
 });
 
+it('restores focus moved with a chat surface inside an iframe document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Chat frame"></iframe>`);
+  const doc = frame.contentDocument!;
+  doc.body.innerHTML = '<div id="from"><div id="surface"></div></div><div id="to"></div>';
+  const surface = doc.getElementById('surface')!;
+  const target = doc.getElementById('to')!;
+  const button = doc.createElement('button');
+  button.textContent = 'Inside the surface';
+  surface.attachShadow({ mode: 'open' }).append(button);
+  // Exercise the insertBefore fallback, which drops focus that the move must restore.
+  Object.defineProperty(target, 'moveBefore', { configurable: true, value: undefined });
+  button.focus();
+  expect(surface.shadowRoot!.activeElement === button).to.equal(true);
+  moveChatSurface(surface, target);
+  expect(surface.parentNode === target).to.equal(true);
+  expect(doc.activeElement === surface && surface.shadowRoot!.activeElement === button).to.equal(true);
+});
+
 describe('progressive chat islands', () => {
   const strings = { loading: 'Loading', incomplete: 'Interrupted', invalid: 'Invalid', sourceUnavailable: 'Source unavailable' };
   const island = '```lyra\n<stack id="answer">\n<heading id="title">Overview</heading>\n<text id="one">First finding.</text>\n'

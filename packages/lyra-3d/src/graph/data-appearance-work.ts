@@ -1,3 +1,4 @@
+import { checkedTypedArrayLength } from '../core/typed-arrays.js';
 import type { GraphDecorationData } from './decorations.js';
 import { createGraphLabelAdmission, graphDecorationMode, graphDecorationScalar, graphEdgeLabelsVisible, isGraphDirectedValue } from './decoration-admission.js';
 
@@ -27,13 +28,6 @@ type WorkGenerator<Value> = Generator<WorkCost | undefined, Value>;
 type Refusal = () => never;
 const fields = ['labels', 'edgeLabels', 'nodeLabels', 'withEdgeLabels', 'edgeLabelMinZoom', 'directed', 'particlesPerEdge', 'particleSpeed'] as const;
 type CapturedFields = Record<typeof fields[number], unknown>;
-const typedPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
-const typedLength = Object.getOwnPropertyDescriptor(typedPrototype, 'length')!.get!;
-const typedBuffer = Object.getOwnPropertyDescriptor(typedPrototype, 'buffer')!.get!;
-const typedName = Object.getOwnPropertyDescriptor(typedPrototype, Symbol.toStringTag)!.get!;
-const bufferLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!;
-const bufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
-const typedValues = Uint8Array.prototype.values;
 
 function invalidInput(): never { throw new TypeError('Invalid graph decoration input'); }
 function invalidRows(): never { throw new RangeError('Invalid graph label rows'); }
@@ -58,15 +52,8 @@ function field(state: WorkState, input: object, key: string, refuse: Refusal, re
   return descriptor.value as unknown;
 }
 function maskLength(state: WorkState, value: unknown): number {
-  return read(state, () => {
-    if (typedName.call(value) !== 'Uint8Array') return invalidMask();
-    const buffer: unknown = typedBuffer.call(value);
-    bufferLength.call(buffer);
-    if (bufferResizable?.call(buffer)) return invalidMask();
-    // Native iterator creation checks attachment without reading user methods or iterating.
-    typedValues.call(value as Uint8Array);
-    return typedLength.call(value) as number;
-  }, invalidMask);
+  const length = read(state, () => checkedTypedArrayLength(value, 'Uint8Array'), invalidMask);
+  return length === undefined ? invalidMask() : length;
 }
 function checkMask(state: WorkState): void {
   if (state.mask && maskLength(state, state.mask) !== state.maskLength) return invalidMask();

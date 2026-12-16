@@ -84,7 +84,7 @@ test('the registration entry defines the editor and every rendered Lyra control'
   const deferred = [...readFileSync(new URL('../src/docx/editor.ts', import.meta.url), 'utf8')
     .matchAll(/\bimport\('@aceshooting\/lyra-ui\/components\/lr-([a-z][a-z0-9-]*)\.js'\)/gu)].map((match) => match[1]);
   assert(controls.length > 0);
-  assert.deepEqual(deferred.sort(), ['checkbox', 'color-picker', 'lite-chart', 'swatch-picker', 'textarea']);
+  assert.deepEqual(deferred.sort(), ['checkbox', 'color-picker', 'command-palette', 'lite-chart', 'swatch-picker', 'textarea']);
   const source = `const definitions = new Map();
     globalThis.customElements = {
       get: name => definitions.get(name),

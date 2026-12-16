@@ -4,7 +4,7 @@ import type { EigenpalReviewReport } from './eigenpal-review.js';
 import type { DocxEngineEvent, DocxEnginePort } from './engine-port.js';
 import type { DocxReviewAction } from './review-types.js';
 import {
-  deferred, documentToolsHarness, failEngine, harness, holdNativeInput, imageHarness, openSubscribed, reached, sessionStates, settled,
+  deferred, documentToolsHarness, failEngine, found, harness, holdNativeInput, imageHarness, openSubscribed, reached, sessionStates, settled,
   type SessionControl, type StateArrangement,
 } from '../../test/eigenpal-adapter-harness.js';
 
@@ -21,12 +21,13 @@ test('search navigation and replacement refuse while a native input event is sti
   let selections = 0;
   const select = h.engine.selectMatch.bind(h.engine);
   h.engine.selectMatch = match => { selections++; return select(match); };
-  const match = port.find('a', matchOptions).matches[0]!;
+  const match = found(port.find('a', matchOptions)).matches[0]!;
   const release = holdNativeInput(h.child);
   assert.deepEqual(port.selectMatch(match.token), { ok: false, code: 'busy' });
   assert.deepEqual(port.replaceMatch(match.token, 'replacement'), { ok: false, code: 'busy' });
   assert.equal(selections, 0); assert.equal(h.executions(), 0);
   release();
+  for (let turn = 0; turn < 2; turn++) await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(port.selectMatch(match.token), { ok: true, value: undefined });
   assert.equal(selections, 1);
   port.destroy();
@@ -51,7 +52,7 @@ test('replacement stops at the write gate when the session changes during its se
     const h = harness();
     let owned = true, changed = false, release: (() => Promise<unknown>) | undefined;
     const port = await openSubscribed(h, { owned: () => owned });
-    const match = port.find('a', matchOptions).matches[0]!;
+    const match = found(port.find('a', matchOptions)).matches[0]!;
     port.subscribe(event => {
       if (event !== 'user-selection' || changed) return;
       changed = true;
@@ -67,7 +68,7 @@ test('replacement stops at the write gate when the session changes during its se
 
 test('replacement in a read-only session never reaches the write step', async () => {
   const h = harness(), port = await openSubscribed(h, { readOnly: true });
-  const match = port.find('a', matchOptions).matches[0]!;
+  const match = found(port.find('a', matchOptions)).matches[0]!;
   assert.deepEqual(port.replaceMatch(match.token, 'replacement'), { ok: false, code: 'read-only' });
   assert.equal(h.executions(), 0);
   port.destroy();

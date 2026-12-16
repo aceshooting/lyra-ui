@@ -88,7 +88,8 @@ const NEUTRAL_QUIET = 'var(--lr-color-neutral-fill-quiet)';
 
 const usesTrackerVariant = (props: Readonly<Record<string, JsonValue>> | undefined): boolean => {
   const categories = props?.['categories'];
-  return Array.isArray(categories) && categories.some(category => !isObject(category) || category['color'] === undefined || category['color'] === LEGACY_NEUTRAL_QUIET);
+  // `variant` wins over `color` in the adapter, so any category naming a variant needs it.
+  return Array.isArray(categories) && categories.some(category => !isObject(category) || category['variant'] !== undefined || category['color'] === undefined || category['color'] === LEGACY_NEUTRAL_QUIET);
 };
 
 /**

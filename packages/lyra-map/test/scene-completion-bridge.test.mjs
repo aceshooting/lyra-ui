@@ -134,3 +134,15 @@ test('a query that fails to begin withdraws the issue and a later native paint c
   assert.equal(h.gpu.calls.filter(call => call[0] === 'endQuery').length, 0);
   await h.render(); await h.settle(); assert.equal(h.frames.length, 1); h.close();
 });
+
+test('visibility observation follows the canvas into an adopting document and is fully released', async () => {
+  const h = completionBridgeFixture(); await h.start();
+  const first = h.gl.canvas.ownerDocument, listeners = new Set();
+  assert.equal(h.documentEvents.count('visibilitychange'), 1);
+  h.gl.canvas.ownerDocument = { ...first, addEventListener: (_name, callback) => listeners.add(callback),
+    removeEventListener: (_name, callback) => listeners.delete(callback) };
+  h.bridge.setVisible(true);
+  assert.equal(h.documentEvents.count('visibilitychange'), 0); assert.equal(listeners.size, 1);
+  h.gl.canvas.ownerDocument = null; h.close();
+  assert.equal(listeners.size, 0);
+});

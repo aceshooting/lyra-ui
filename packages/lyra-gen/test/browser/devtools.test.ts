@@ -194,6 +194,159 @@ describe('lr-gen-devtools', () => {
     expect(shadow(inspector).textContent).to.contain('No generated view is connected.');
     inspector.remove();
   });
+  it('inspects rejected and unreadable documents and state without throwing', async () => {
+    const { target, inspector } = await setup();
+    const cyclic: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    cyclic['self'] = cyclic;
+    target.document = { ...view(1), root: { id: 'root', type: 'stack', children: 'not a list' } } as unknown as LyraGenView;
+    target.liveData = cyclic as never;
+    inspector.refresh();
+    await inspector.updateComplete;
+    expect([...shadow(inspector).querySelectorAll('[role="treeitem"]')].map(item => item.getAttribute('data-node-id'))).to.deep.equal(['root']);
+    await showTab(inspector, 'live');
+    expect(panelText(inspector)).to.contain('This value cannot be displayed.');
+    target.controlled = true;
+    target.bindingState = cyclic as never;
+    inspector.refresh();
+    await inspector.updateComplete;
+    await showTab(inspector, 'state');
+    expect(panelText(inspector)).to.contain('This value cannot be displayed.');
+  });
+
+  it('shows a selected rendered node without the not-rendered notice', async () => {
+    const { inspector } = await setup();
+    inspector.selectedNodeId = 'intro';
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.not.contain('not rendered');
+  });
+
+  it('drops records of a cleared target and the selection of a replaced one', async () => {
+    const { target, inspector } = await setup();
+    typeInto(target, 'name', 'recorded-value');
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('recorded-value');
+    inspector.target = undefined;
+    await inspector.updateComplete;
+    inspector.target = target;
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.not.contain('recorded-value');
+    inspector.selectedNodeId = 'intro';
+    await inspector.updateComplete;
+    const other = document.createElement('lr-gen-view') as LyraGenViewElement;
+    inspector.target = other;
+    await inspector.updateComplete;
+    expect(inspector.selectedNodeId).to.equal(undefined);
+  });
+
+  it('starts over when the same view shows another surface', async () => {
+    const { target, inspector } = await setup();
+    typeInto(target, 'name', 'recorded-value');
+    inspector.selectedNodeId = 'intro';
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('recorded-value');
+    // The secret field is approved for the first surface only, so the second one omits it.
+    target.document = { ...view(0, { id: 'root', type: 'stack', children: [{ id: 'intro', type: 'text', text: 'Hello' }] }), surfaceId: 'second' };
+    await waitUntil(() => target.acceptedView?.surfaceId === 'second' && target.status === 'ready');
+    inspector.refresh();
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.not.contain('recorded-value');
+    expect(panelText(inspector)).to.contain('lr-gen-ready');
+    expect(inspector.selectedNodeId).to.equal(undefined);
+  });
+
+  it('masks numeric secrets copied into event details', async () => {
+    const { target, inspector } = await setup();
+    target.controlled = true;
+    target.bindingState = { name: 'Ada', token: 'x' };
+    await target.updateComplete;
+    target.dispatchEvent(new CustomEvent('lr-gen-error', { detail: { copied: 424242 } }));
+    target.bindingState = { name: 'Ada', token: 424242 } as never;
+    await target.updateComplete;
+    target.dispatchEvent(new CustomEvent('lr-gen-error', { detail: { copied: 424242 } }));
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('424242');
+    expect(shadow(inspector).querySelector('tbody tr td pre')!.textContent).to.not.contain('424242');
+  });
+
+  it('leaves modified tree keys to the page and paints one focus ring per tree item', async () => {
+    const { inspector } = await setup();
+    const first = shadow(inspector).querySelector<HTMLElement>('[role="treeitem"][data-node-id="root"]')!;
+    await focusByKeyboard(first);
+    expect(getComputedStyle(first).outlineStyle).to.equal('none');
+    expect(getComputedStyle(first.querySelector('[part~="tree-row"]')!).outlineStyle).to.not.equal('none');
+    await sendKeys({ press: 'Control+End' });
+    await inspector.updateComplete;
+    expect(shadow(inspector).activeElement === first).to.equal(true);
+    const twisty = first.querySelector<HTMLElement>('[part="twisty"]')!;
+    expect(twisty.getBoundingClientRect().width).to.be.at.least(parseFloat(getComputedStyle(shadow(inspector).querySelector('[part="action"]')!).minInlineSize));
+  });
+
+  it('outlines a conditional element only while the view shows it', async () => {
+    const conditional: LyraGenNode = { id: 'root', type: 'stack', children: [
+      { id: 'intro', type: 'text', text: 'Hello', visible: { source: 'state', pointer: '/name', op: 'equals', value: 'Ada' } },
+      { id: 'name', type: 'name', props: { value: '' }, bindings: { value: '/name' } },
+    ] };
+    const { target, inspector } = await setup();
+    target.document = view(1, conditional);
+    await waitUntil(() => target.status === 'ready' && target.acceptedView?.revision === 1);
+    const outline = () => shadow(inspector).querySelector<HTMLElement>('[part="highlight"]');
+    inspector.selectedNodeId = 'intro';
+    await waitUntil(() => outline() !== null, 'Shown element outlined');
+    const outlined = parseFloat(outline()!.style.width);
+    expect(outlined).to.be.greaterThan(0);
+    typeInto(target, 'name', 'Grace');
+    await waitUntil(() => target.elementForNode('intro')!.hidden, 'Element hidden');
+    await waitUntil(() => outline() === null, 'Hidden element has no outline');
+    typeInto(target, 'name', 'Ada');
+    await waitUntil(() => outline() !== null, 'Element outlined again');
+    expect(parseFloat(outline()!.style.width)).to.equal(outlined);
+  });
+
+  it('releases the inspected element of a rejected view', async () => {
+    const { target, inspector } = await setup();
+    inspector.selectedNodeId = 'intro';
+    await waitUntil(() => shadow(inspector).querySelector('[part="highlight"]') !== null);
+    const paragraph = target.elementForNode('intro')!;
+    target.document = { ...view(1), root: { id: 'root', type: 'unknown' } };
+    await waitUntil(() => target.status === 'error' && !paragraph.isConnected, 'View rejected');
+    await waitUntil(() => shadow(inspector).querySelector('[part="highlight"]') === null, 'Outline removed');
+    expect(paragraph.hasAttribute(LYRA_GEN_INSPECTED_ATTRIBUTE)).to.equal(false);
+    expect((inspector as unknown as { inspected?: HTMLElement }).inspected === undefined).to.equal(true);
+  });
+
+  it('forgets the records of a target replaced while the panel is outside the document', async () => {
+    const { target, inspector } = await setup();
+    typeInto(target, 'name', 'recorded-value');
+    await showTab(inspector, 'events');
+    expect(panelText(inspector)).to.contain('recorded-value');
+    inspector.remove();
+    const other = document.createElement('lr-gen-view') as LyraGenViewElement;
+    inspector.target = other;
+    await inspector.updateComplete;
+    expect((inspector as unknown as { recordsFor?: LyraGenViewElement }).recordsFor === other).to.equal(true);
+    expect(panelText(inspector)).to.not.contain('recorded-value');
+    document.body.append(inspector);
+    await inspector.updateComplete;
+    expect(panelText(inspector)).to.not.contain('recorded-value');
+    inspector.remove();
+  });
+
+  it('builds the event-time formatter once per locale', async () => {
+    const { target, inspector } = await setup();
+    const original = Intl.DateTimeFormat;
+    let built = 0;
+    const counting = function (this: unknown, ...args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+      if ((args[1] as Intl.DateTimeFormatOptions | undefined)?.fractionalSecondDigits === 3) built++;
+      return new original(...args);
+    } as unknown as typeof Intl.DateTimeFormat;
+    Intl.DateTimeFormat = counting;
+    try {
+      await showTab(inspector, 'events');
+      for (let index = 0; index < 3; index++) { typeInto(target, 'name', `n${index}`); await inspector.updateComplete; }
+      expect(built).to.be.at.most(1);
+    } finally { Intl.DateTimeFormat = original; }
+  });
+
   it('follows viewport changes in the window of the document it is connected in', async () => {
     const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Inspector frame"></iframe>`);
     const frameWindow = frame.contentWindow!;

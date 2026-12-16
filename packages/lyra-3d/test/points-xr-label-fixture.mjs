@@ -125,7 +125,10 @@ export async function createLabelFixture(t, options = {}) {
     noContext: false, metrics: undefined, rejectFont: undefined, onMeasure: undefined, onDraw: undefined };
   let cleaned = false, direction = options.direction ?? 'ltr';
   fonts.automatic = options.fonts !== 'pending';
+  // Like a real window, the document's view exposes the same XR environment as the global.
   const view = {
+    get isSecureContext() { return globalThis.isSecureContext; },
+    get navigator() { return globalThis.navigator; },
     getComputedStyle(container) {
       assert.equal(container.ownerDocument, ownerDocument); text.directionReads++;
       return { direction, getPropertyValue: name => name === 'direction' ? direction : '' };

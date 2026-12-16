@@ -290,3 +290,30 @@ test('previews apply host source authorization before a generated label can appe
   assert.equal(children[0]?.props?.['label'], 'Host label');
   assert.equal(children[1]?.text, 'Source unavailable');
 });
+
+test('generated directives cannot override host-authorized citation and source-card properties', () => {
+  const sources = new Map([['a', { id: 'a', label: 'Host label' }]]);
+  const named: LyraGenCatalog = { ...catalog, components: { ...catalog.components, citation: { ...catalog.components['citation']!, accessibleName: { required: true, properties: ['label'] } } } };
+  const chat = createChatStream(options({ catalog: named, sources }));
+  chat.push('```lyra\n<stack id="root"><citation id="c" sourceId="a" label="x" liveReads={{"label":"/claim","sourceId":"/other"}} a11y={{"label":"Forged name","description":"Kept"}} />'
+    + '<source-card id="s" sourceId="a" heading="x" liveReads={{"heading":"/claim"}}><text id="t">Body</text></source-card></stack>\n```\n');
+  const document = chat.finish().islands[0]!.document!;
+  const [citation, card] = document.root.children!;
+  assert.equal(citation?.props?.['label'], 'Host label');
+  assert.equal(citation?.liveReads, undefined);
+  assert.equal(citation?.a11y?.label, undefined);
+  assert.equal(citation?.a11y?.description, 'Kept');
+  assert.equal(card?.liveReads, undefined);
+  assert.equal(JSON.stringify(document).includes('Forged name'), false);
+});
+
+test('refreshing sources never falls back to a preview authorized before the refresh', () => {
+  const strict: LyraGenCatalog = { ...catalog, components: { ...catalog.components, cites: { tag: 'div', properties: {}, children: ['citation'] } } };
+  const sources = new Map([['a', { id: 'a', label: 'Host label' }]]);
+  const chat = createChatStream(options({ catalog: strict, progressive: { minCodeUnits: 0 }, sources }));
+  const previews = previewsOf(chat, '```lyra\n<cites id="list">\n<citation id="c" sourceId="a" label="Model label" />\n<citation id="d" sourceId="a" label="Model', 8);
+  assert.equal(previews.at(-1)?.view.root.children?.[0]?.props?.['label'], 'Host label');
+  sources.clear();
+  const refreshed = chat.refreshSources().islands[0];
+  assert.equal(JSON.stringify(refreshed?.partial ?? null).includes('Host label'), false);
+});

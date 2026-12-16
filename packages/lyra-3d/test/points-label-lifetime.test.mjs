@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Scene } from 'three';
+import { LinearFilter, Scene } from 'three';
 import { createPointsLabels, pointsAxes } from '../dist/points/axes.js';
 import { admitPointsData } from '../dist/points/data.js';
 import { createPointsEngine } from '../dist/points/engine.js';
@@ -49,11 +49,16 @@ test('ordinary label updates preserve text ordering appearance caching and bound
     assert.deepEqual(draws.slice(0, 5).map(row => row.x), [104, 104, 107, 107, 107]);
     assert.ok(draws.every(row => row.y === 120 && row.width === 512 && row.color === 'rgb(255 0 0)' && row.font === '18px Example Font'));
     assert.equal(context.globalAlpha, 1); assert.deepEqual([canvas.width, canvas.height], [640, 480]);
-    const texture = viewport.scene.children[0].material.uniforms.labels.value, version = texture.version, count = clears.length;
-    labels.update(state); assert.equal(clears.length, count); assert.equal(texture.version, version);
+    const uniform = viewport.scene.children[0].material.uniforms.labels, first = uniform.value, version = first.version, count = clears.length;
+    let firstDisposed = 0; first.addEventListener('dispose', () => { firstDisposed++; });
+    labels.update(state); assert.equal(clears.length, count); assert.equal(first.version, version);
     viewport.style = resolveLyra3dStyle({ ...DEFAULT_LYRA_3D_STYLE, foreground: '#00ff00', forcedColors: true, devicePixelRatio: 4 });
     viewport.width = 5000; viewport.height = 3000; labels.update(state);
-    assert.equal(clears.length, count + 1); assert.ok(texture.version > version); assert.equal(draws.length, 256);
+    // A resized canvas never uploads into the previous texture's immutable storage.
+    const texture = uniform.value;
+    assert.notEqual(texture, first); assert.equal(firstDisposed, 1); assert.equal(labels.resources.texture, texture);
+    assert.equal(texture.minFilter, LinearFilter); assert.equal(texture.generateMipmaps, false);
+    assert.equal(clears.length, count + 1); assert.ok(texture.version > 0); assert.equal(draws.length, 256);
     assert.ok(draws.every(row => row.alpha === 1 && row.color === 'rgb(0 255 0)'));
     assert.deepEqual([canvas.width, canvas.height], [2048, 1228]);
     labels.dispose(); assert.equal(viewport.scene.children.length, 0); assert.deepEqual([canvas.width, canvas.height], [1, 1]);
@@ -136,4 +141,22 @@ test('actual points replacement and disposal retire every label resource before 
       }
     }
   }
+});
+
+test('the label pass visits only rows with text after its first update', () => {
+  const viewport = viewportFixture();
+  const texts = Array.from({ length: 5000 }, (_, row) => (row === 4999 ? 'last' : ''));
+  const admitted = admitPointsData({ positions: new Float32Array(5000 * 3), labels: texts });
+  let reads = 0;
+  const labels = new Proxy(admitted.labels, { get(target, key, receiver) { if (typeof key === 'string' && /^\d+$/u.test(key)) reads++; return Reflect.get(target, key, receiver); } });
+  const draws = [];
+  const context = { globalAlpha: 1, setTransform() {}, clearRect() {}, fillText(text) { draws.push(text); } };
+  const pass = createPointsLabels(viewport, { ...admitted, labels }, [], () => ({ width: 0, height: 0, getContext: () => context }));
+  try {
+    pass.update(emptyState());
+    reads = 0; viewport.orbit = { ...viewport.orbit, yaw: 0.5 };
+    pass.update(emptyState());
+    assert.deepEqual(draws, ['last', 'last']);
+    assert.ok(reads <= 4, `a camera frame read ${reads} label rows`);
+  } finally { pass.dispose(); }
 });

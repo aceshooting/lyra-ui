@@ -43,7 +43,7 @@ test('prepared PCD materialization preserves the active color configuration and 
   } finally { ColorManagement.enabled = original; }
 });
 
-test('prepared PCD disposal invalidates partial work and empty output retains the existing validation refusal', async () => {
+test('prepared PCD disposal invalidates partial work and an empty cloud keeps an empty position attribute', async () => {
   const fixture = pcdFixture();
   for (const cutoff of [0, 1, 3, 5, 10]) {
     const work = createPreparedPcd(fixture.input, allocationServices().services);
@@ -51,7 +51,8 @@ test('prepared PCD disposal invalidates partial work and empty output retains th
     work.dispose(); work.dispose(); assert.throws(() => work.step({ bytes: 1, scalars: 1, records: 1 }), /no longer active/);
   }
   const empty = pcdFixture({ points: [] });
-  await assert.rejects(parseModel(empty.admission), /admission/i);
-  assert.deepEqual(drainBounded(createPreparedPcd(empty.input, allocationServices().services), 1).value.geometries[0].attributes, {});
+  const parsed = await parseModel(empty.admission);
+  try { assertReferenceDescriptor(drainBounded(createPreparedPcd(empty.input, allocationServices().services), 1).value, parsed.object); assert.equal(parsed.bounds, null); }
+  finally { parsed.dispose(); }
   assert.throws(() => createPreparedPcd({ ...fixture.input, plan: { format: 'xyz', rows: 1 } }, allocationServices().services), /admission/i);
 });

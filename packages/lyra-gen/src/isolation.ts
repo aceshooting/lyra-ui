@@ -513,21 +513,27 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         if (!parsePointer(pointer).ok) issue('item.pointer', itemPath, 'Item reads need safe relative JSON Pointers.', 'Use a pointer inside one item, for example "/name"; "" reads the whole item.');
       }
     }
-    const ref = (candidate: JsonValue | undefined, refPath: string): boolean => {
+    // Validation stays pure: a reference only queues its state read, and the caller records the queue
+    // once the whole condition or computation is valid, so a rejected one adds no ownership read.
+    const ref = (candidate: JsonValue | undefined, refPath: string, pending: StateRead[]): boolean => {
       // A value reference is exactly a source and a pointer; condition members are checked by condition().
       if (!object(candidate) || Object.keys(candidate).some(key => !['source', 'pointer'].includes(key)) || !['state', 'live', 'item'].includes(candidate['source'] as string) || typeof candidate['pointer'] !== 'string' || !parsePointer(candidate['pointer']).ok) return false;
       if (candidate['source'] === 'item' && !inTemplate) return false;
-      if (candidate['source'] === 'state') addRead({ pointer: candidate['pointer'], path: refPath, code: 'condition.unowned' });
+      // Like reads and live reads, state and live references cannot name the whole root; only an item may be read whole.
+      if (candidate['source'] !== 'item' && candidate['pointer'] === '') return false;
+      if (candidate['source'] === 'state') pending.push({ pointer: candidate['pointer'], path: refPath, code: 'condition.unowned' });
       return true;
     };
     const operators = ['truthy', 'falsy', 'equals', 'notEquals', 'in', 'gt', 'gte', 'lt', 'lte'];
     const condition = (candidate: JsonValue | undefined, conditionPath: string): void => {
-      const valid = object(candidate) && operators.includes(candidate['op'] as string) && ref({ source: candidate['source']!, pointer: candidate['pointer']! } as JsonValue, conditionPath)
+      const pending: StateRead[] = [];
+      const valid = object(candidate) && operators.includes(candidate['op'] as string) && ref({ source: candidate['source']!, pointer: candidate['pointer']! } as JsonValue, conditionPath, pending)
         && Object.keys(candidate).every(key => ['source', 'pointer', 'op', 'value'].includes(key))
         && (candidate['op'] === 'in' ? Array.isArray(candidate['value']) && candidate['value'].length <= 64 && candidate['value'].every(item => item === null || typeof item !== 'object')
           : ['truthy', 'falsy'].includes(candidate['op'] as string) ? candidate['value'] === undefined
             : ['gt', 'gte', 'lt', 'lte'].includes(candidate['op'] as string) ? typeof candidate['value'] === 'number'
               : candidate['value'] === null || ['string', 'number', 'boolean'].includes(typeof candidate['value']));
+      if (valid) for (const read of pending) addRead(read);
       if (!valid) issue('condition.invalid', conditionPath, 'A condition needs a state, live or item reference, a declared operator and a matching literal.', `Use {"source": "state", "live" or "item", "pointer": "/path", "op": ${operators.map(op => `"${op}"`).join(', ')}}; gt, gte, lt and lte need a number value, in needs an array of up to 64 primitives, truthy and falsy take no value, item needs a repeat template.`);
     };
     if (value['visible'] !== undefined) condition(value['visible'], `${path}/visible`);
@@ -551,8 +557,10 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
         // A literal entry is exactly {"value": ...}; every other entry must be a complete reference.
         const literal = (entry: JsonValue | undefined): boolean => object(entry) && Object.keys(entry).length === 1 && Object.hasOwn(entry, 'value');
         const entries = Array.isArray(arg) ? arg : [arg];
-        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg', 'format'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || entries.length > 32 || !entries.every((item, index) => literal(item) || ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or literal values.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, {"value": <literal>}, or an array of up to 32 entries mixing references and {"value": <literal>} entries.');
+        const pending: StateRead[] = [];
+        if (!object(computation) || Object.keys(computation).some(key => !['fn', 'arg', 'format'].includes(key)) || typeof computation['fn'] !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/u.test(computation['fn']) || arg === undefined || entries.length > 32 || !entries.every((item, index) => literal(item) || ref(item, `${computePath}/arg${Array.isArray(arg) ? `/${index}` : ''}`, pending))) issue('compute.invalid', computePath, 'A computation needs a function name and value references or literal values.', 'Use {"fn": "<function>", "arg": {"source": "state", "pointer": "/path"}}, {"value": <literal>}, or an array of up to 32 entries mixing references and {"value": <literal>} entries.');
         else if (computation['format'] !== undefined && (!object(computation['format']) || validateAdmittedValue(computation['format'], numberFormat, limits) || numberFormatProblem(computation['format']) !== undefined)) issue('compute.format', `${computePath}/format`, 'A computation format must be a valid number format.', 'Use {"style": "decimal", "currency", "percent", "unit", "time" or "duration"} with "currency": "EUR" only for currency, "unit" (and "unitDisplay") for unit (for time: hour, minute or second; for duration: millisecond to day), "hourCycle" only for time, optional "notation": "standard" or "compact" and fraction digits 0 to 20.');
+        else for (const read of pending) addRead(read);
       }
     }
     if (value['action'] !== undefined) {
@@ -695,8 +703,9 @@ function validateWith(input: unknown, catalog: import('./types.js').LyraGenCatal
     }
   }
   const budgetError = (code: string, message: string, hint: string): LyraGenValidationResult => ({ ok: false, diagnostics: [...diagnostics, { code, path: '', message, severity: 'error' as const, hint }].slice(0, limits.maxDiagnostics) });
-  if (options.maxIsolated !== undefined && Number.isFinite(options.maxIsolated)) {
-    const allowed = Math.max(0, Math.floor(options.maxIsolated));
+  if (options.maxIsolated !== undefined && options.maxIsolated !== Infinity) {
+    // A value that is not a number (or NaN) fails closed and allows no isolation; Infinity is the explicit unlimited budget.
+    const allowed = typeof options.maxIsolated === 'number' && !Number.isNaN(options.maxIsolated) ? Math.max(0, Math.floor(options.maxIsolated)) : 0;
     if (contained.size > allowed) return budgetError('isolation.limit', `${contained.size} components are defective, more than the ${allowed} that may be replaced.`, 'Fix the reported components and return the whole view again.');
   }
   const sections = object(root as JsonValue) ? (root as Record<string, JsonValue>)['children'] : undefined;

@@ -119,6 +119,7 @@ export function createFakeGl(canvas, options = {}) {
     UNMASKED_RENDERER_WEBGL: options.unmasked,
     IMPLEMENTATION_COLOR_READ_FORMAT: () => constant('RGBA'),
     IMPLEMENTATION_COLOR_READ_TYPE: () => constant('UNSIGNED_BYTE'),
+    ...options.parameters,
   };
   const calls = [];
   const state = {

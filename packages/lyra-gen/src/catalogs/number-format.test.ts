@@ -133,3 +133,13 @@ test('prompts spell the shared format once and the JSON schema accepts it on eve
   assert.match(signature, /\nnumberFormat=\{/u);
   assert.ok(exportCatalogJsonSchema(dashboard));
 });
+
+test('clock and duration formats of huge finite inputs format instead of throwing', () => {
+  assert.doesNotThrow(() => numberFormatter({ style: 'time' }, 'en-US')(1e305));
+  assert.equal(numberFormatter({ style: 'time' }, 'en-US')(24 * 1e10 + 1).replace(/\s/gu, ' '), '1:00 AM');
+  for (const unit of ['hour', 'second', 'day', 'millisecond']) {
+    let text = '';
+    assert.doesNotThrow(() => { text = numberFormatter({ style: 'duration', unit }, 'en-US')(1e305); }, unit);
+    assert.ok(text.length > 0 && !/NaN|Infinity/u.test(text), `${unit}: ${text}`);
+  }
+});

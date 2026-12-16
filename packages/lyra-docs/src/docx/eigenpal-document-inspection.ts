@@ -49,17 +49,18 @@ function array(value: unknown, maximum: number): unknown[] {
   return copy;
 }
 interface NodeCopy {
-  id: string; name: string; ns: string; value: string | null; attributes: Map<string, string>; children: OoxmlNode[];
+  id: string; name: string; ns: string; value: string | null; attributes: Map<string, string>; children: NodeCopy[];
 }
 interface Frame { node: NodeCopy; path: NodeCopy[] }
 const is = (node: NodeCopy, name: string, ns = W) => node.ns === ns && node.name === name;
 const attr = (node: NodeCopy, name: string, ns = W) => node.attributes.get(`${ns}|${name}`);
-function child(node: NodeCopy, name: string, nodes: Map<string, NodeCopy>, ns = W): NodeCopy | null {
-  const found = node.children.map(value => nodes.get(String(data(value, 'id')))!).filter(value => is(value, name, ns));
-  return found.length === 1 ? found[0]! : found.length ? reject() : null;
+function child(node: NodeCopy, name: string, ns = W): NodeCopy | null {
+  let found: NodeCopy | null = null;
+  for (const value of node.children) if (is(value, name, ns)) { if (found) reject(); found = value; }
+  return found;
 }
 function readTree(root: OoxmlElement, limits: typeof LIMITS, budget: { nodes: number; text: number }, nodes: Map<string, NodeCopy>): Frame[] {
-  const stack: { node: OoxmlNode; path: NodeCopy[] }[] = [{ node: root, path: [] }], frames: Frame[] = [], visited = new Set<object>();
+  const stack: { node: OoxmlNode; path: NodeCopy[]; parent: NodeCopy | null }[] = [{ node: root, path: [], parent: null }], frames: Frame[] = [], visited = new Set<object>();
   while (stack.length) {
     const frame = stack.pop()!, source = frame.node;
     if (++budget.nodes > limits.nodes || frame.path.length >= limits.depth) reject('resource-limit');
@@ -84,11 +85,13 @@ function readTree(root: OoxmlElement, limits: typeof LIMITS, budget: { nodes: nu
         const key = `${ns}|${name}`; if (attributes.has(key)) reject(); attributes.set(key, value);
       }
       const children = array(data(source, 'children'), limits.nodes - budget.nodes - stack.length) as OoxmlNode[];
-      node = { id, name, ns, value: null, attributes, children };
+      node = { id, name, ns, value: null, attributes, children: [] };
       // Siblings share their parent's path; paths are never mutated after creation.
       const path = [...frame.path, node];
-      for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i]!, path });
+      for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i]!, path, parent: node });
     }
+    // Depth-first pops visit siblings in document order, so each copy lists its children in order.
+    frame.parent?.children.push(node);
     nodes.set(id, node); frames.push({ node, path: frame.path });
   }
   return frames;
@@ -162,11 +165,11 @@ export function paragraphStyleLevels(root: () => OoxmlElement | null, limits = L
         seen.add(id);
         const definition = loaded.styles.get(id);
         if (!definition) return null;
-        const properties = child(definition, 'pPr', loaded.nodes), level = properties && child(properties, 'outlineLvl', loaded.nodes);
+        const properties = child(definition, 'pPr'), level = properties && child(properties, 'outlineLvl');
         if (level) return outlineLevel(attr(level, 'val') ?? null);
-        const name = child(definition, 'name', loaded.nodes), match = name && /^heading\s+([1-9])$/i.exec(attr(name, 'val') ?? '');
+        const name = child(definition, 'name'), match = name && /^heading\s+([1-9])$/i.exec(attr(name, 'val') ?? '');
         if (match) return Number(match[1]);
-        const base = child(definition, 'basedOn', loaded.nodes);
+        const base = child(definition, 'basedOn');
         id = base ? attr(base, 'val') : undefined;
       }
       return null;
@@ -174,42 +177,60 @@ export function paragraphStyleLevels(root: () => OoxmlElement | null, limits = L
   };
 }
 interface FragmentBudget { nodes: number; text: number }
-type TextFrame = { node: unknown; inText: boolean; inCell: boolean } | { exit: 'p' | 'tc' | 'tr'; inCell: boolean };
-/** Plain text of one block, visiting only its own subtree within the shared node budget. */
+type ChildFrame = { list: unknown; length: number; index: number; inText: boolean; inCell: boolean; depth: number };
+type TextFrame = ChildFrame | { exit: 'p' | 'tc' | 'tr'; inCell: boolean };
+/** Deleted or moved-away revision content, field instructions and unpainted compatibility fallbacks are not document text. */
+const omittedText = new Set([wordName('del'), wordName('moveFrom'), wordName('instrText'), wordName('delInstrText'),
+  'http://schemas.openxmlformats.org/markup-compatibility/2006|Fallback']);
+/** A bounded child list, read one element at a time so the walk never copies more than it visits. */
+function childFrame(node: unknown, inText: boolean, inCell: boolean, depth: number): ChildFrame {
+  const list = data(node, 'children');
+  if (!Array.isArray(list)) return reject();
+  if (list.length > LIMITS.nodes) return reject('resource-limit');
+  return { list, length: list.length, index: 0, inText, inCell, depth };
+}
+/** Plain text of one block, visiting only its own subtree within the shared node budget. The walk keeps one
+ * frame per open ancestor, so its memory follows the tree depth rather than the fan-out. */
 function blockText(block: unknown, budget: FragmentBudget): { text: string; textTruncated: boolean; exhausted: boolean } {
   const cap = Math.min(fragmentLimits.blockText, budget.text);
-  const stack: TextFrame[] = [{ node: block, inText: false, inCell: false }];
+  const stack: TextFrame[] = [{ list: [block], length: 1, index: 0, inText: false, inCell: false, depth: 0 }], visited = new Set<object>();
   let text = '', pending = '', trailing = 0, truncated = false, exhausted = false;
   const append = (value: string) => { if (!value) return; if (text) text += pending; pending = ''; trailing = 0; text += value; };
   while (stack.length) {
     if (text.length > cap) { truncated = true; break; }
-    const frame = stack.pop()!;
+    const frame = stack.at(-1)!;
     if ('exit' in frame) {
+      stack.pop();
       if (frame.exit === 'p') { if (text) pending = frame.inCell ? ' ' : '\n'; }
       else if (frame.exit === 'tc') { pending = ''; text += '\t'; trailing = 1; }
       else { pending = ''; if (trailing) text = `${text.slice(0, -1)}\n`; else { text += '\n'; trailing = 1; } }
       continue;
     }
+    if (frame.index >= frame.length) { stack.pop(); continue; }
+    const node = data(frame.list, String(frame.index++));
     if (--budget.nodes < 0) { budget.nodes = 0; truncated = exhausted = true; break; }
-    const name = elementName(frame.node);
+    // A canonical tree is acyclic and shallow; a shared or cyclic node or excess depth is refused.
+    if (!node || typeof node !== 'object' || visited.has(node) || frame.depth >= LIMITS.depth) reject();
+    visited.add(node);
+    const name = elementName(node);
     if (name === null) {
-      const value = data(frame.node, 'value');
+      const value = data(node, 'value');
       if (frame.inText && typeof value === 'string') append(value);
       continue;
     }
+    if (omittedText.has(name)) continue;
     if (name === wordName('tab')) append('\t');
     else if (name === wordName('br') || name === wordName('cr')) append('\n');
     const inCell = frame.inCell || name === wordName('tc');
     if (name === wordName('p') || name === wordName('tc') || name === wordName('tr')) {
       stack.push({ exit: name === wordName('p') ? 'p' : name === wordName('tc') ? 'tc' : 'tr', inCell: frame.inCell });
     }
-    const children = array(data(frame.node, 'children'), LIMITS.nodes);
-    for (let i = children.length - 1; i >= 0; i--) stack.push({ node: children[i], inText: name === wordName('t'), inCell });
+    stack.push(childFrame(node, name === wordName('t'), inCell, frame.depth + 1));
   }
   if (trailing) text = text.slice(0, -trailing);
   const copy = clipped(text, cap);
   // A block clipped by the fragment's remaining budget, rather than the per-block cap, ends the slice.
-  budget.text = truncated && cap < fragmentLimits.blockText ? 0 : budget.text - copy.text.length;
+  budget.text = (truncated || copy.textTruncated) && cap < fragmentLimits.blockText ? 0 : Math.max(0, budget.text - copy.text.length);
   return { text: copy.text, textTruncated: truncated || copy.textTruncated, exhausted };
 }
 
@@ -233,8 +254,9 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
     const nodes = new Map<string, NodeCopy>(), budget = { nodes: 0, text: 0 };
     const frames = readTree(part.root, limits, budget, nodes), root = frames[0]!.node;
     if (!is(root, 'document')) reject();
-    const body = child(root, 'body', nodes); if (!body) reject();
-    const blockIndexes = new Map(topLevelBlocks(body).map((block, index) => [data(block, 'id'), index]));
+    const body = child(root, 'body'); if (!body) reject();
+    if (body.children.length > fragmentLimits.bodyBlocks) reject('resource-limit');
+    const blockIndexes = new Map(body.children.filter(block => block.value === null).map((block, index) => [block.id, index]));
     const styles = new Map<string, NodeCopy>(), styleNodes = new Map<string, NodeCopy>();
     for (const candidate of pkg.parts.values()) {
       if (candidate.name !== '/word/styles.xml' && !candidate.contentType?.endsWith('.styles+xml')) continue;
@@ -252,23 +274,24 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
     }
     const counts = new Map(families.map(code => [code, 0])), refused = new Set<DocxDocumentCapabilityCode>();
     const headings: { paragraph: NodeCopy; blockIndex: number; level: number; text: string; textTruncated: boolean }[] = [];
-    let previousLevel: number | null = 0;
+    // Only a jump from an earlier heading is reported; the first heading may start at any level.
+    let previousLevel: number | null = null;
     const findings: { rule: DocxDocumentDiagnosticRule; data: Readonly<Record<string, string | number>>; paragraph: NodeCopy | null }[] = [];
     const limitation = (family: DocxDocumentCapabilityCode) => { if (family === 'body-headings') previousLevel = null; if (!refused.has(family)) findings.push({ rule: 'unsupported-content', data: Object.freeze({ family }), paragraph: null }); refused.add(family); };
     function headingLevel(paragraph: NodeCopy): number | null {
-      const pr = child(paragraph, 'pPr', nodes); if (!pr) return null;
-      const direct = child(pr, 'outlineLvl', nodes);
+      const pr = child(paragraph, 'pPr'); if (!pr) return null;
+      const direct = child(pr, 'outlineLvl');
       if (direct) { const level = attr(direct, 'val'); if (!level || !/^[0-9]$/.test(level)) { limitation('body-headings'); return null; } return level === '9' ? null : Number(level) + 1; }
-      const style = child(pr, 'pStyle', nodes); if (!style) return null;
+      const style = child(pr, 'pStyle'); if (!style) return null;
       let id = attr(style, 'val'), depth = 0; const seen = new Set<string>();
       while (id) {
         if (seen.has(id) || ++depth > limits.depth) { limitation('body-headings'); return null; } seen.add(id);
         const definition = styles.get(id); if (!definition) { limitation('body-headings'); return null; }
-        const name = child(definition, 'name', styleNodes), match = name && /^heading\s+([1-9])$/i.exec(attr(name, 'val') ?? '');
-        const properties = child(definition, 'pPr', styleNodes), levelNode = properties && child(properties, 'outlineLvl', styleNodes);
+        const name = child(definition, 'name'), match = name && /^heading\s+([1-9])$/i.exec(attr(name, 'val') ?? '');
+        const properties = child(definition, 'pPr'), levelNode = properties && child(properties, 'outlineLvl');
         if (levelNode) { const level = attr(levelNode, 'val'); if (!level || !/^[0-9]$/.test(level)) { limitation('body-headings'); return null; } return level === '9' ? null : Number(level) + 1; }
         if (match) return Number(match[1]);
-        const base = child(definition, 'basedOn', styleNodes); id = base ? attr(base, 'val') : undefined;
+        const base = child(definition, 'basedOn'); id = base ? attr(base, 'val') : undefined;
       }
       return null;
     }
@@ -289,33 +312,33 @@ export function createDocumentInspection(current: () => DocxEditorInstance,
         previousLevel = level;
       }
       if (is(node, 'drawing') && frame.path[1]?.id === body.id) {
-        const inline = child(node, 'inline', nodes, WP);
-        const properties = inline && child(inline, 'docPr', nodes, WP);
-        const graphic = inline && child(inline, 'graphic', nodes, A), graphicData = graphic && child(graphic, 'graphicData', nodes, A);
-        const picture = graphicData && child(graphicData, 'pic', nodes, PIC);
+        const inline = child(node, 'inline', WP);
+        const properties = inline && child(inline, 'docPr', WP);
+        const graphic = inline && child(inline, 'graphic', A), graphicData = graphic && child(graphic, 'graphicData', A);
+        const picture = graphicData && child(graphicData, 'pic', PIC);
         const paragraph = [...frame.path].reverse().find(value => is(value, 'p')) ?? null;
         if (!inline || !properties || !picture || !graphicData || attr(graphicData, 'uri', '') !== PIC || !paragraph ||
           frame.path.some(value => value.ns === W && complexNames.has(value.name)) ||
-          [...(descendants.get(paragraph.id) ?? [])].some(entry => entry.node.ns === W && hiddenNames.has(entry.node.name)) ||
+          (descendants.get(paragraph.id) ?? []).some(entry => entry.node.ns === W && hiddenNames.has(entry.node.name)) ||
           hiddenStyles || !['0', 'false', 'off'].includes(attr(properties, 'hidden', '') ?? '0')) { limitation('inline-image-descriptions'); continue; }
         counts.set('inline-image-descriptions', counts.get('inline-image-descriptions')! + 1);
         if (!(attr(properties, 'descr', '') ?? '').trim()) findings.push({ rule: 'image-description-missing', data: Object.freeze({}), paragraph });
       }
       if (is(node, 'tbl') && frame.path[1]?.id === body.id) {
         const content = descendants.get(node.id) ?? [], direct = frame.path.length === 2;
-        const rows = node.children.map(value => nodes.get(String(data(value, 'id')))!).filter(value => is(value, 'tr'));
-        const sizes = rows.map(row => row.children.map(value => nodes.get(String(data(value, 'id')))!).filter(value => is(value, 'tc')).length);
+        const rows = node.children.filter(value => is(value, 'tr'));
+        const sizes = rows.map(row => { let cells = 0; for (const value of row.children) if (is(value, 'tc')) cells++; return cells; });
         const cells = content.filter(entry => is(entry.node, 'tc'));
         const structural = content.some(entry => entry.node.ns === W && forbiddenTableNames.has(entry.node.name) || is(entry.node, 'tbl'));
-        const grid = child(node, 'tblGrid', nodes), columns = grid?.children.length;
+        const grid = child(node, 'tblGrid'), columns = grid?.children.length;
         if (!direct || structural || cells.length > limits.cells || !rows.length || !sizes[0] || sizes.some(size => size !== sizes[0]) ||
           columns !== undefined && columns !== sizes[0] ||
-          node.children.some(value => { const copy = nodes.get(String(data(value, 'id')))!; return !['tblPr', 'tblGrid', 'tr'].some(name => is(copy, name)); }) ||
-          rows.some(row => row.children.some(value => { const copy = nodes.get(String(data(value, 'id')))!; return !['trPr', 'tc'].some(name => is(copy, name)); })) ||
-          cells.some(entry => !entry.node.children.some(value => is(nodes.get(String(data(value, 'id')))!, 'p')) ||
-            entry.node.children.some(value => { const copy = nodes.get(String(data(value, 'id')))!; return !['tcPr', 'p'].some(name => is(copy, name)); }))) { limitation('simple-table-headers'); continue; }
+          node.children.some(copy => !is(copy, 'tblPr') && !is(copy, 'tblGrid') && !is(copy, 'tr')) ||
+          rows.some(row => row.children.some(copy => !is(copy, 'trPr') && !is(copy, 'tc'))) ||
+          cells.some(entry => !entry.node.children.some(copy => is(copy, 'p')) ||
+            entry.node.children.some(copy => !is(copy, 'tcPr') && !is(copy, 'p')))) { limitation('simple-table-headers'); continue; }
         counts.set('simple-table-headers', counts.get('simple-table-headers')! + 1);
-        const properties = child(rows[0]!, 'trPr', nodes), header = properties && child(properties, 'tblHeader', nodes);
+        const properties = child(rows[0]!, 'trPr'), header = properties && child(properties, 'tblHeader');
         if (!header || ['0', 'false', 'off'].includes(attr(header, 'val') ?? '')) {
           const paragraph = content.find(entry => is(entry.node, 'p'))?.node ?? null;
           findings.push({ rule: 'table-header-missing', data: Object.freeze({}), paragraph });

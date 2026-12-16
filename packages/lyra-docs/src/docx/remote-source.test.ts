@@ -204,3 +204,37 @@ test('a response that resolves after abort is discarded', async () => {
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(stream.state.cancelled, 1);
 });
+
+test('hostless web-scheme input never borrows the base authority', async () => {
+  const { calls, fetch } = recordingFetch(() => new Response(new Uint8Array([1])));
+  for (const url of ['https:', 'https:doc.docx', 'http:', 'http:doc.docx', 'https:?a=1', 'https:#x', 'https:/doc.docx', 'HTTPS:\\doc.docx', 'ht\ntps:doc.docx']) {
+    for (const baseUrl of ['https://host.test/app/', 'http://host.test/app/']) {
+      assert.deepEqual(await fetchDocxBytes(url, { fetch, baseUrl }), { ok: false, code: 'invalid-option' }, `${url} on ${baseUrl}`);
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('a final response URL that does not parse as an absolute URL fails closed', async () => {
+  for (const url of ['not a url', 'relative/path.docx', 'https://[bad']) {
+    const response = new Response(new Uint8Array([1]));
+    Object.defineProperty(response, 'url', { value: url });
+    const result = await fetchDocxBytes('https://x.test/a.docx', { fetch: (async () => response) as typeof globalThis.fetch });
+    assert.deepEqual(result, { ok: false, code: 'fetch-failed' }, url);
+  }
+});
+
+test('a refused or aborted body read settles even when the stream never finishes cancelling', async () => {
+  const hanging = (onPull: (controller: ReadableStreamDefaultController<Uint8Array>) => void) => new ReadableStream<Uint8Array>({
+    pull: onPull, cancel: () => new Promise<void>(() => {}),
+  }, { highWaterMark: 0 });
+  const controller = new AbortController();
+  const aborted = fetchDocxBytes('https://x.test/a.docx', { signal: controller.signal,
+    fetch: (async () => new Response(hanging(stream => { stream.enqueue(new Uint8Array([1])); controller.abort(); }))) as typeof globalThis.fetch });
+  const big = new Uint8Array(4 * 1024 * 1024);
+  const limited = fetchDocxBytes('https://x.test/a.docx',
+    { fetch: (async () => new Response(hanging(stream => stream.enqueue(big)))) as typeof globalThis.fetch });
+  const timeout = new Promise(resolve => setTimeout(() => resolve('hung'), 2000));
+  assert.deepEqual(await Promise.race([aborted, timeout]), { ok: false, code: 'aborted' });
+  assert.deepEqual(await Promise.race([limited, timeout]), { ok: false, code: 'resource-limit' });
+});

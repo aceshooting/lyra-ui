@@ -92,6 +92,8 @@ const DEFAULT_MAX_CSV = 5_000_000;
 const MAX_NODES = 20_000;
 const MAX_DEPTH = 64;
 
+/** A caller cap: any number but NaN (which would compare false and disable the bound), else the default. */
+const cap = (value: unknown, fallback: number): number => typeof value === 'number' && !Number.isNaN(value) ? value : fallback;
 const failure = <T>(code: string, message: string, path = ''): LyraGenResult<T> => ({ ok: false, diagnostics: [{ code, path, message, severity: 'error' } satisfies LyraGenDiagnostic] });
 type Bag = Readonly<Record<string, JsonValue>>;
 const isBag = (value: unknown): value is Bag => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -162,7 +164,7 @@ function outline(items: readonly JsonValue[], parent: string | null, depth: numb
   for (const item of items) if (isBag(item)) { rows.push(row(item, parent)); outline(list(item['children']), text(item['id']), depth + 1, rows, row); }
 }
 
-function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
+function build(node: LyraGenNode, props: Bag, h: DataExportHeadings, state?: LyraGenSurfaceState): Pick<DataExportTable, 'columns' | 'rows'> | undefined {
   switch (node.type) {
     case 'table': case 'data-grid': {
       const grid = node.type === 'data-grid';
@@ -256,7 +258,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
     }
     case 'trace-tree': case 'span-waterfall': return { columns: [h.id, h.label, h.parent, h.kind, h.start, h.end, h.status, h.text], rows: list(props['spans']).filter(isBag).map(span => [cell(span['id']), cell(span['name']), cell(span['parentId']), cell(span['kind']), cell(span['startMs']), cell(span['endMs']), cell(span['status']), cell(span['detail'])]) };
     case 'calendar': return { columns: [h.id, h.label, h.start, h.end, h.location, h.text], rows: list(props['events']).filter(isBag).map(event => [cell(event['id']), cell(event['title']), cell(event['start']), cell(event['end']), cell(event['location']), cell(event['description'])]) };
-    case 'timeline': return { columns: [h.time, h.text, h.group], rows: (node.children ?? []).filter(child => child.type === 'timeline-item').map(child => [cell(child.props?.['timestamp']), cell(child.text), cell(child.props?.['variant'])]) };
+    case 'timeline': return { columns: [h.time, h.text, h.group], rows: (node.children ?? []).filter(child => child.type === 'timeline-item').map(child => { const item = resolved(child, state); return [cell(item['timestamp']), cell(child.text), cell(item['variant'])]; }) };
     case 'map': {
       // One table: a `kind` column (the literal `marker` or `region`) separates point rows from region values.
       const rows: DataExportCell[][] = [];
@@ -277,7 +279,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
  */
 export function canExportNode(node: LyraGenNode, state?: LyraGenSurfaceState): boolean {
   if (!exportableRoles.has(node.type)) return false;
-  const built = build(node, resolved(node, state), DEFAULT_HEADINGS);
+  const built = build(node, resolved(node, state), DEFAULT_HEADINGS, state);
   return built !== undefined && built.rows.length > 0;
 }
 
@@ -322,8 +324,8 @@ export function exportViewData(input: ExportSource | LyraGenViewStateSource, sec
 
 function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined, options: DataExportOptions): LyraGenResult<readonly DataExportTable[]> {
   const headings = { ...DEFAULT_HEADINGS, ...options.headings };
-  const maxTables = options.maxTables ?? DEFAULT_MAX_TABLES;
-  const maxCells = options.maxCells ?? DEFAULT_MAX_CELLS;
+  const maxTables = cap(options.maxTables, DEFAULT_MAX_TABLES);
+  const maxCells = cap(options.maxCells, DEFAULT_MAX_CELLS);
   const tables: DataExportTable[] = [];
   let cells = 0;
   let visited = 0;
@@ -334,7 +336,7 @@ function exportTables(view: LyraGenView, state: LyraGenSurfaceState | undefined,
     const { node, depth, heading } = pending.pop()!;
     if (++visited > MAX_NODES || depth > MAX_DEPTH) return failure('export.limit', 'The view exceeds the exportable node or depth bounds.', `/nodes/${node.id}`);
     const props = resolved(node, state);
-    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings) : undefined;
+    const built = (!only || only.has(node.type)) && !skip.has(node.type) ? build(node, props, headings, state) : undefined;
     if (built) {
       cells += built.rows.length * built.columns.length;
       if (tables.length >= maxTables || cells > maxCells) return failure('export.limit', 'The view data exceeds the export table or cell bounds.', `/nodes/${node.id}`);
@@ -377,7 +379,11 @@ export function exportableNodes(source: ExportSource | LyraGenViewStateSource, s
   return nodes;
 }
 
-const FORMULA_START = /^[=+\-@\t\r]/u;
+/**
+ * Formula triggers, also after leading blanks or NUL characters some spreadsheet importers skip, and
+ * in their full-width forms.
+ */
+const FORMULA_START = /^[\s\0]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/u;
 /** Neutralize spreadsheet formula injection: such text cells get a leading single quote. */
 export function neutralizeCsvFormula(value: string): string { return FORMULA_START.test(value) ? `'${value}` : value; }
 
@@ -385,14 +391,15 @@ export function neutralizeCsvFormula(value: string): string { return FORMULA_STA
 export function toCsv(table: Pick<DataExportTable, 'columns' | 'rows'>, options: CsvOptions = {}): LyraGenResult<string> {
   const delimiter = options.delimiter ?? ',';
   if (delimiter.length !== 1 || /["\r\n]/u.test(delimiter)) return failure('csv.delimiter', 'The delimiter must be one character other than a quote or line break.');
-  const maxLength = options.maxLength ?? DEFAULT_MAX_CSV;
+  const maxLength = cap(options.maxLength, DEFAULT_MAX_CSV);
   let numbers: ((value: number) => string) | undefined;
   if (options.locale !== undefined) {
     try {
       // Digits, sign and decimal mark stay spreadsheet-readable: Latin digits and an ASCII sign always,
       // the locale's decimal comma when it uses one, otherwise a point; direction marks never.
       const formatter = new Intl.NumberFormat(options.locale, { numberingSystem: 'latn', useGrouping: false, maximumFractionDigits: 20 });
-      numbers = value => formatter.formatToParts(value).map(part => part.type === 'minusSign' ? '-' : part.type === 'decimal' ? (part.value === ',' ? ',' : '.') : part.type === 'integer' || part.type === 'fraction' ? part.value.replace(/\D/gu, '') : '').join('');
+      // Non-finite values keep their plain spelling; negative zero prints as zero.
+      numbers = value => !Number.isFinite(value) ? String(value) : value === 0 ? '0' : formatter.formatToParts(value).map(part => part.type === 'minusSign' ? '-' : part.type === 'decimal' ? (part.value === ',' ? ',' : '.') : part.type === 'integer' || part.type === 'fraction' ? part.value.replace(/\D/gu, '') : '').join('');
     } catch { return failure('csv.locale', 'Invalid locale.'); }
   }
   const field = (value: DataExportCell): string => {
@@ -423,7 +430,9 @@ export interface PrintableHtmlOptions {
 }
 const ALLOWED_TAGS = new Set(['section', 'div', 'span', 'p', 'h1', 'h2', 'h3', 'small', 'pre', 'form', 'fieldset', 'label', 'input', 'select', 'option', 'button', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td']);
 const VOID_TAGS = new Set(['input']);
-const DROPPED_CONTENT = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math', 'title', 'textarea', 'head']);
+const DROPPED_CONTENT = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math', 'title', 'textarea', 'head', 'xmp', 'noembed', 'noframes']);
+/** Raw-text and escapable raw-text elements: their content is text, so only their own end tag closes them and nothing nests. */
+const RAW_TEXT = new Set(['script', 'style', 'iframe', 'noscript', 'title', 'textarea', 'xmp', 'noembed', 'noframes']);
 const VOID_DROPPED = new Set(['embed']);
 /** Foreign-content roots, the only dropped elements whose trailing slash really self-closes them. */
 const SELF_CLOSING_DROPPED = new Set(['svg', 'math']);
@@ -435,6 +444,15 @@ const escapeRawAttribute = (value: string): string => escapeRawText(value).repla
 const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/yu;
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 const PRINT_STYLES = '@page{margin:16mm}*{box-sizing:border-box}body{font:11pt/1.4 system-ui,sans-serif;color:#000;background:#fff;margin:0}[data-gen-type=row]{display:flex;flex-wrap:wrap;gap:1rem}section,table,figure{break-inside:avoid}table{border-collapse:collapse;width:100%;margin:.5rem 0}caption{text-align:start;font-weight:600}th,td{border:1px solid #666;padding:.25rem .5rem;text-align:start}input,select,button,pre{font:inherit;max-width:100%}pre{white-space:pre-wrap}';
+
+/** Where an HTML comment starting at `start` ends, including the abrupt `<!-->` and `<!--->` forms and a `--!>` close. */
+function commentEnd(markup: string, start: number): number {
+  if (markup.startsWith('<!-->', start)) return start + 5;
+  if (markup.startsWith('<!--->', start)) return start + 6;
+  const close = markup.indexOf('-->', start + 4), bang = markup.indexOf('--!>', start + 4);
+  if (close === -1 && bang === -1) return markup.length;
+  return close !== -1 && (bang === -1 || close < bang) ? close + 3 : bang + 4;
+}
 
 /** Reduce markup to a closed, inert subset: allowed tags and attributes only, rebuilt from tokens. */
 function reduceMarkup(markup: string): string {
@@ -449,7 +467,7 @@ function reduceMarkup(markup: string): string {
     if (chunk && !skipping) out += escapeText(chunk);
     if (lt === -1) break;
     index = lt;
-    if (!skipping && markup.startsWith('<!--', index)) { const end = markup.indexOf('-->', index + 4); index = end === -1 ? markup.length : end + 3; continue; }
+    if (!skipping && markup.startsWith('<!--', index)) { index = commentEnd(markup, index); continue; }
     TAG.lastIndex = index;
     const match = TAG.exec(markup);
     if (!match) { if (!skipping) out += '&lt;'; index += 1; continue; }
@@ -457,7 +475,7 @@ function reduceMarkup(markup: string): string {
     const closing = match[1] === '/';
     const name = match[2]!.toLowerCase();
     if (skipping) {
-      if (name === skipping) { if (closing) { if (--skipDepth === 0) skipping = undefined; } else skipDepth++; }
+      if (name === skipping) { if (closing) { if (--skipDepth === 0 || RAW_TEXT.has(name)) { skipping = undefined; skipDepth = 0; } } else if (!RAW_TEXT.has(name)) skipDepth++; }
       continue;
     }
     if (DROPPED_CONTENT.has(name)) { if (!closing && !VOID_DROPPED.has(name) && !(SELF_CLOSING_DROPPED.has(name) && /\/\s*>$/u.test(match[0]))) { skipping = name; skipDepth = 1; } continue; }
@@ -493,7 +511,8 @@ const CONTROL_ROLES = new Set(['input', 'textarea', 'select', 'checkbox', 'switc
 function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions, locale?: string): LyraGenResult<string> {
   const view = element.exportSnapshot();
   if (!view) return failure('print.empty', 'The view has nothing to print.');
-  const tables = exportViewData(element, undefined, options.headings ? { headings: options.headings } : {});
+  // Tables come from the same snapshot that is printed, so text and tables cannot disagree.
+  const tables = exportTables(view, undefined, { headings: { ...element.exportHeadings?.(), ...options.headings } });
   if (!tables.ok) return tables as LyraGenResult<never>;
   const byNode = new Map(tables.value.map(table => [table.nodeId, table] as const));
   let numberFormatter: Intl.NumberFormat | undefined;
@@ -563,8 +582,11 @@ export async function exportPrintableHtml(input: string | GenRenderedSnapshot | 
   }
   if (typeof markup !== 'string') return failure('print.render', 'The renderer must return a string.');
   const direction = options.direction === 'rtl' ? 'rtl' : options.direction === 'ltr' ? 'ltr' : undefined;
+  const maxBytes = cap(options.maxBytes, 10_000_000);
+  // Input larger than the output ceiling is refused before it is tokenized.
+  if (markup.length > maxBytes) return failure('print.limit', 'The document exceeds the size limit.');
   const body = reduceMarkup(markup);
   const document = `<!doctype html>\n<html${locale ? ` lang="${escapeAttribute(locale)}"` : ''}${direction ? ` dir="${direction}"` : ''}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeRawText(options.title ?? '')}</title><style>${PRINT_STYLES}</style></head><body>${body}</body></html>\n`;
-  if (utf8Bytes(document) > (options.maxBytes ?? 10_000_000)) return failure('print.limit', 'The document exceeds the size limit.');
+  if (utf8Bytes(document) > maxBytes) return failure('print.limit', 'The document exceeds the size limit.');
   return { ok: true, value: document, diagnostics: [] };
 }

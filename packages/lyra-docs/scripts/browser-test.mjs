@@ -20,6 +20,7 @@ import { runToolbarDensity } from './toolbar-density-browser.mjs';
 import { runFormattingTools } from './formatting-browser.mjs';
 import { runTableEditing } from './tables-browser.mjs';
 import { runEditorContracts } from './editor-contracts-browser.mjs';
+import { runEditorHardening } from './editor-hardening-browser.mjs';
 import { runCommandsAndSearch } from './commands-search-browser.mjs';
 import { runDocumentInspection } from './document-inspection-browser.mjs';
 import { runDocumentOperations } from './document-operations-browser.mjs';
@@ -48,7 +49,7 @@ const SELECTORS = {
   DOCX_FORMATTING_ONLY: ['1'],
   DOCX_INSERTION_ONLY: ['core', 'ui', 'all'],
   DOCX_IMAGES_ONLY: ['core', 'ui', 'all'],
-  DOCX_DOCUMENT_TOOLS_ONLY: ['1', 'inspection', 'export', 'moves', 'review', 'tables', 'images', 'commands'],
+  DOCX_DOCUMENT_TOOLS_ONLY: ['1', 'inspection', 'export', 'moves', 'review', 'tables', 'images', 'commands', 'hardening', 'contracts'],
 };
 const selection = Object.fromEntries(Object.entries(SELECTORS)
   .filter(([variable]) => (process.env[variable] ?? '') !== '')
@@ -935,6 +936,9 @@ async function bundle() {
     staticFiles(key, beforeOpenFiles);
   assert.equal(beforeOpenFiles.has(core[1].file) || beforeOpenFiles.has(store.file), false,
     'Public entries must not statically reach engine capability chunks');
+  const palette = Object.entries(manifest).find(([name]) => name.endsWith('/lr-command-palette.js'));
+  assert.ok(palette?.[1]?.isDynamicEntry && palette[1].file, 'The command palette must be a separate lazy chunk');
+  assert.equal(beforeOpenFiles.has(palette[1].file), false, 'The editor entry must not statically load the command palette');
   const engineFiles = new Set();
   staticFiles(core[0], engineFiles, true);
   staticFiles('src/docx/engine-store-capabilities.ts', engineFiles, true);
@@ -1421,6 +1425,9 @@ async function runDocumentTools(page, check) {
   if (includes('tables')) await runTableFormatting(page, check, { createEditor, saveEditor, assertProtectedParts });
   if (includes('images')) await runImageExtensions(page, check, { createEditor, saveEditor });
   if (includes('commands')) await runCommandsAndSearch(page, check, { createEditor, saveEditor });
+  // The full run already covers the contracts suite before the document tools.
+  if (selected === 'contracts') await runEditorContracts(page, check, { createEditor });
+  if (includes('hardening')) await runEditorHardening(page, check, { createEditor });
 }
 
 // A DOCX_*_ONLY selector narrows the run to one suite family.

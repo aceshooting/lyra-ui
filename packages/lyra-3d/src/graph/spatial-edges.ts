@@ -18,8 +18,9 @@ attribute vec4 edgeColor; attribute vec3 pickColor; attribute float dash; attrib
 void main(){ graphSpatialEdgeVertex(edgeStart, edgeEnd, edgePath, stroke, edgeColor, pickColor, dash, edgeCurvature); }`;
 export const graphSpatialEdgeFragment = `
 uniform sampler2D dashAtlas; uniform float atlasHeight;
-varying vec4 tint; varying vec2 pattern; varying vec3 arrowUv; varying vec3 cap; varying float strokeRadius; flat varying vec2 depthEnds;
-float readDash(float offset){float index=pattern.x*64.0+offset;return texture2D(dashAtlas,vec2((mod(index,2048.0)+0.5)/2048.0,(floor(index/2048.0)+0.5)/atlasHeight)).r;}
+varying vec4 tint; varying vec2 pattern; flat varying float patternRow; varying vec3 arrowUv; varying vec3 cap; varying float strokeRadius; flat varying vec2 depthEnds;
+// The integer atlas row is flat: interpolating it can round below a 32-row boundary.
+float readDash(float offset){float index=floor(patternRow+0.5)*64.0+offset;return texture2D(dashAtlas,vec2((mod(index,2048.0)+0.5)/2048.0,(floor(index/2048.0)+0.5)/atlasHeight)).r;}
 void paintGraphSpatialEdge(){
   #ifdef PICKING
     float outside=max(-cap.x,cap.x-cap.z);
@@ -184,9 +185,10 @@ function createEdgeController(data: GraphSpatialData, resources: GraphSpatialEdg
   };
   const paintRow = (edge: number, viewport: EdgeViewport, state: Lyra3dState, paintColor: PaintColors): EdgePaint => {
     const style = viewport.style, item = data.nodeCount + edge;
-    const selected = state.selected.has(item) || state.hover === item;
+    // Keyboard focus outranks selection and hover, matching the node and decoration paint.
+    const focused = state.focus === item, selected = focused || state.selected.has(item) || state.hover === item;
     const raw = appearance.edgeColors, dangling = appearance.dangling?.[edge] === 1;
-    const rgba = selected ? style.accent : style.forcedColors ? style.foreground : raw ? { r: raw[edge * 4]!, g: raw[edge * 4 + 1]!, b: raw[edge * 4 + 2]!, a: raw[edge * 4 + 3]! } : style.muted;
+    const rgba = focused ? style.focus : selected ? style.accent : style.forcedColors ? style.foreground : raw ? { r: raw[edge * 4]!, g: raw[edge * 4 + 1]!, b: raw[edge * 4 + 2]!, a: raw[edge * 4 + 3]! } : style.muted;
     paintColor(rgba, color);
     const alpha = rgba.a * (!style.forcedColors && state.dimmed.has(item) ? appearance.dimmedOpacity ?? 0.35 : 1);
     const baseWidth = appearance.edgeWidths?.[edge] ?? style.lineWidth;

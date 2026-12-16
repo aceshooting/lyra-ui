@@ -1,7 +1,7 @@
 import { ModelAdmissionError } from '../admission.js';
-import type { ModelWorkUnit } from '../model-work.js';
+import { scanModelLine } from '../model-text-work.js';
 import type { ModelAttributeDescriptor, ModelDescriptor, ModelGeometryDescriptor, ModelMaterialDescriptor, ModelNodeDescriptor, ModelPreparedDecoder } from '../model-prepared-types.js';
-import { createModelGeneratorWork } from '../model-work-generator.js';
+import { createModelGeneratorWork, modelWorkBatch, type ModelWorkGenerator } from '../model-work-generator.js';
 
 interface ObjSection {
   name: string; declared: boolean; smooth: boolean; kind: 'mesh' | 'line-segments' | 'points';
@@ -14,7 +14,7 @@ const indexOf = (value: string | undefined, count: number): number => { const in
 export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
   if (input.plan.format !== 'obj' || input.input.format !== 'obj') throw new ModelAdmissionError('unsupported');
   const plan = input.plan;
-  function* decode(): Generator<ModelWorkUnit, ModelDescriptor> {
+  function* decode(): ModelWorkGenerator<ModelDescriptor> {
     yield 'records'; const sourcePositions = services.allocateAttribute('f64', plan.vertices * 3) as Float64Array;
     yield 'records'; const sourceColors = services.allocateAttribute('f64', plan.vertices * 3) as Float64Array;
     yield 'records'; const sourceNormals = services.allocateAttribute('f64', plan.normals * 3) as Float64Array;
@@ -27,43 +27,40 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
     let positionOffset = 0; let normalOffset = 0; let colorOffset = 0; let uvOffset = 0;
     const section = (name: string, declared: boolean): ObjSection => ({ name, declared, smooth: true, kind: 'mesh', position: positionOffset, normal: normalOffset, color: colorOffset, uv: uvOffset, positions: 0, normals: 0, colors: 0, uvs: 0, hasUV: false });
     let current = section('', false); const sections = [current];
-    function* addPosition(index: number): Generator<ModelWorkUnit, void> {
-      for (let axis = 0; axis < 3; axis++) { yield 'scalars'; positions[positionOffset++] = sourcePositions[index * 3 + axis]!; current.positions++; }
+    const addPositions = (vertices: readonly number[]) => modelWorkBatch('scalars', vertices.length * 3, (scalar) => {
+      const axis = scalar % 3; positions[positionOffset++] = sourcePositions[vertices[(scalar - axis) / 3]! * 3 + axis]!; current.positions++;
+    });
+    function* addColors(vertices: readonly number[]): ModelWorkGenerator<void> {
+      // Admission keeps authored and unauthored colors out of one section.
+      if (Number.isNaN(sourceColors[vertices[0]! * 3]!)) return;
+      yield modelWorkBatch('scalars', vertices.length * 3, (scalar) => {
+        const axis = scalar % 3; colors[colorOffset++] = sourceColors[vertices[(scalar - axis) / 3]! * 3 + axis]!; current.colors++;
+      });
     }
-    function* addColor(index: number): Generator<ModelWorkUnit, void> {
-      if (Number.isNaN(sourceColors[index * 3]!)) return;
-      for (let axis = 0; axis < 3; axis++) { yield 'scalars'; colors[colorOffset++] = sourceColors[index * 3 + axis]!; current.colors++; }
-    }
-    function* face(a: string[], b: string[], c: string[]): Generator<ModelWorkUnit, void> {
+    function* face(a: string[], b: string[], c: string[]): ModelWorkGenerator<void> {
       const references = [a, b, c];
       const vertices = references.map(reference => indexOf(reference[0], vertexCount));
-      for (const vertex of vertices) yield* addPosition(vertex);
-      for (const vertex of vertices) yield* addColor(vertex);
+      yield addPositions(vertices); yield* addColors(vertices);
       if (a[2] !== undefined && a[2] !== '') {
-        for (const reference of references) for (let axis = 0; axis < 3; axis++) {
-          yield 'scalars'; normals[normalOffset++] = sourceNormals[indexOf(reference[2], normalCount) * 3 + axis]!; current.normals++;
-        }
+        const sources = references.map(reference => indexOf(reference[2], normalCount));
+        yield modelWorkBatch('scalars', 9, (scalar) => { const axis = scalar % 3; normals[normalOffset++] = sourceNormals[sources[(scalar - axis) / 3]! * 3 + axis]!; current.normals++; });
       } else {
         yield 'records';
         const [ia, ib, ic] = vertices as [number, number, number];
-        const ab = [0, 1, 2].map(axis => sourcePositions[ia * 3 + axis]! - sourcePositions[ib * 3 + axis]!);
-        const cb = [0, 1, 2].map(axis => sourcePositions[ic * 3 + axis]! - sourcePositions[ib * 3 + axis]!);
-        const value = [cb[1]! * ab[2]! - cb[2]! * ab[1]!, cb[2]! * ab[0]! - cb[0]! * ab[2]!, cb[0]! * ab[1]! - cb[1]! * ab[0]!];
-        const inverseLength = 1 / (Math.sqrt(value[0]! * value[0]! + value[1]! * value[1]! + value[2]! * value[2]!) || 1);
-        for (let vertex = 0; vertex < 3; vertex++) for (let axis = 0; axis < 3; axis++) {
-          yield 'scalars'; normals[normalOffset++] = value[axis]! * inverseLength; current.normals++;
-        }
+        const edge = (from: number, axis: number): number => sourcePositions[from * 3 + axis]! - sourcePositions[ib * 3 + axis]!;
+        const abx = edge(ia, 0); const aby = edge(ia, 1); const abz = edge(ia, 2); const cbx = edge(ic, 0); const cby = edge(ic, 1); const cbz = edge(ic, 2);
+        const x = cby * abz - cbz * aby; const y = cbz * abx - cbx * abz; const z = cbx * aby - cby * abx;
+        const inverseLength = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); const normal = [x * inverseLength, y * inverseLength, z * inverseLength];
+        yield modelWorkBatch('scalars', 9, (scalar) => { normals[normalOffset++] = normal[scalar % 3]!; current.normals++; });
       }
       const hasUV = a[1] !== undefined && a[1] !== '';
       if (hasUV) current.hasUV = true;
-      for (const reference of references) for (let axis = 0; axis < 2; axis++) {
-        yield 'scalars'; uvs[uvOffset++] = hasUV ? sourceUvs[indexOf(reference[1], uvCount) * 2 + axis]! : 0; current.uvs++;
-      }
+      const sources = hasUV ? references.map(reference => indexOf(reference[1], uvCount)) : [];
+      yield modelWorkBatch('scalars', 6, (scalar) => { const axis = scalar % 2; uvs[uvOffset++] = hasUV ? sourceUvs[sources[(scalar - axis) / 2]! * 2 + axis]! : 0; current.uvs++; });
     }
     const bytes = input.input.bytes; const decoder = new TextDecoder(); let start = 0;
-    for (let offset = 0; offset <= bytes.length; offset++) {
-      if (offset < bytes.length) { yield 'bytes'; if (bytes[offset] !== 10) continue; }
-      if (offset === bytes.length && start === offset) break;
+    while (start < bytes.length) {
+      const offset = yield* scanModelLine(bytes, start);
       yield 'records';
       let line = decoder.decode(bytes.subarray(start, offset)); start = offset + 1;
       if (line.endsWith('\r')) line = line.slice(0, -1);
@@ -71,14 +68,16 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
       if (!line || line.startsWith('#')) continue;
       const row = line.split(/\s+/); const directive = row[0];
       if (directive === 'v') {
-        for (let axis = 0; axis < 3; axis++) { yield 'scalars'; sourcePositions[vertexCount * 3 + axis] = Number.parseFloat(row[axis + 1]!); }
-        for (let axis = 0; axis < 3; axis++) { yield 'scalars'; sourceColors[vertexCount * 3 + axis] = row.length >= 7 ? Number.parseFloat(row[axis + 4]!) : NaN; }
+        yield modelWorkBatch('scalars', 3, (axis) => {
+          sourcePositions[vertexCount * 3 + axis] = Number.parseFloat(row[axis + 1]!);
+          sourceColors[vertexCount * 3 + axis] = row.length >= 7 ? Number.parseFloat(row[axis + 4]!) : NaN;
+        });
         vertexCount++;
       } else if (directive === 'vn') {
-        for (let axis = 0; axis < 3; axis++) { yield 'scalars'; sourceNormals[normalCount * 3 + axis] = Number.parseFloat(row[axis + 1]!); }
+        yield modelWorkBatch('scalars', 3, (axis) => { sourceNormals[normalCount * 3 + axis] = Number.parseFloat(row[axis + 1]!); });
         normalCount++;
       } else if (directive === 'vt') {
-        for (let axis = 0; axis < 2; axis++) { yield 'scalars'; sourceUvs[uvCount * 2 + axis] = Number.parseFloat(row[axis + 1]!); }
+        yield modelWorkBatch('scalars', 2, (axis) => { sourceUvs[uvCount * 2 + axis] = Number.parseFloat(row[axis + 1]!); });
         uvCount++;
       } else if (directive === 'o' || directive === 'g') {
         const name = line.slice(1).trim();
@@ -94,23 +93,25 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
         }
       } else if (directive === 'p') {
         current.kind = 'points';
-        for (const reference of line.slice(1).trim().split(/\s+/)) { const index = indexOf(reference, vertexCount); yield* addPosition(index); yield* addColor(index); }
+        const vertices = line.slice(1).trim().split(/\s+/).map(reference => indexOf(reference, vertexCount));
+        yield addPositions(vertices); yield* addColors(vertices);
       } else if (directive === 'l') {
         // A line statement is a polyline; like the native loader, expand it into segment vertex pairs.
         current.kind = 'line-segments';
         const values = line.slice(1).trim().split(/\s+/); const hasUV = line.includes('/');
-        const lineVertices: string[] = []; const lineUvs: (string | undefined)[] = [];
+        const lineVertices: string[] = []; const lineUvs: string[] = [];
         for (const reference of values) {
           if (!hasUV) { lineVertices.push(reference); continue; }
           const parts = reference.split('/');
           if (parts[0] !== '') lineVertices.push(parts[0]!);
-          if (parts[1] !== '') lineUvs.push(parts[1]);
+          if (parts[1] !== undefined && parts[1] !== '') lineUvs.push(parts[1]);
         }
         for (let index = 0; index < lineVertices.length - 1; index++) {
-          yield* addPosition(indexOf(lineVertices[index], vertexCount)); yield* addPosition(indexOf(lineVertices[index + 1], vertexCount));
+          yield addPositions([indexOf(lineVertices[index], vertexCount), indexOf(lineVertices[index + 1], vertexCount)]);
         }
         for (let index = 0; index < lineUvs.length - 1; index++) for (const part of [lineUvs[index], lineUvs[index + 1]]) {
-          for (let axis = 0; axis < 2; axis++) { yield 'scalars'; uvs[uvOffset++] = sourceUvs[indexOf(part, uvCount) * 2 + axis]!; current.uvs++; }
+          const uv = indexOf(part, uvCount);
+          yield modelWorkBatch('scalars', 2, (axis) => { uvs[uvOffset++] = sourceUvs[uv * 2 + axis]!; current.uvs++; });
         }
       }
     }
@@ -121,10 +122,8 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
     const cloud = sections.length === 1 && current.positions === 0;
     if (cloud && vertexCount) {
       current.kind = 'points'; current.name = ''; current.smooth = true;
-      for (let index = 0; index < vertexCount; index++) yield* addPosition(index);
-      if (!Number.isNaN(sourceColors[0]!)) for (let index = 0; index < vertexCount; index++) for (let axis = 0; axis < 3; axis++) {
-        yield 'scalars'; colors[colorOffset++] = sourceColors[index * 3 + axis]!; current.colors++;
-      }
+      yield modelWorkBatch('scalars', vertexCount * 3, (scalar) => { positions[positionOffset++] = sourcePositions[scalar]!; current.positions++; });
+      if (!Number.isNaN(sourceColors[0]!)) yield modelWorkBatch('scalars', vertexCount * 3, (scalar) => { colors[colorOffset++] = sourceColors[scalar]!; current.colors++; });
     }
     for (const object of sections) {
       yield 'records'; if (!object.positions) continue;
@@ -132,7 +131,7 @@ export const createPreparedObj: ModelPreparedDecoder = (input, services) => {
       if (object.normals) attributes['normal'] = attribute(normals.subarray(object.normal, object.normal + object.normals), 3);
       if (object.colors) attributes['color'] = { ...attribute(colors.subarray(object.color, object.color + object.colors), 3), colorConversion: { space: 'srgb', scale: 1, output: 'f32' } };
       if (object.hasUV) attributes['uv'] = attribute(uvs.subarray(object.uv, object.uv + object.uvs), 2);
-      const key = `${object.smooth}_${!!object.colors}`;
+      const key = `${object.kind}_${object.smooth}_${!!object.colors}`;
       let material = cache.get(key);
       if (material === undefined) {
         material = materials.length;

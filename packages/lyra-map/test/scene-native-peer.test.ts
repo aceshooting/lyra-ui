@@ -12,6 +12,8 @@ bridge.requestFrame();
 bridge.setVisible(false);
 bridge.invalidateStyle();
 bridge.dispose();
+// @ts-expect-error Interaction belongs to custom layers; the marker bridge has no such method.
+bridge.setInteraction({});
 
 // @ts-expect-error Native MapLibre does not implement the optional modular preparation API.
 nativeMap.prepareFeatures({});

@@ -81,3 +81,23 @@ test('per-node accessibility is bounded, names roles through their own property 
   assert.equal(check({ type: 'total', a11y: { label: '' } }), 'a11y.invalid');
   assert.equal(validateView({ version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 0, root: { id: 'root', type: 'stack', children: [{ id: 'mode', type: 'picker', props: { label: 'Mode' }, bindings: { value: '/mode' }, a11y: { hidden: true } }] } }, named).diagnostics[0]?.code, 'a11y.interactive');
 });
+
+test('state and live references cannot read the whole root', () => {
+  assert.equal(code({ visible: { source: 'live', pointer: '', op: 'truthy' } }), 'condition.invalid');
+  assert.equal(code({ visible: { source: 'state', pointer: '', op: 'truthy' } }), 'condition.invalid');
+  assert.equal(code({ computes: { value: { fn: 'sum', arg: { source: 'live', pointer: '' } } } }), 'compute.invalid');
+});
+
+test('a rejected condition or computation records no ownership read', () => {
+  const codes = (node: Record<string, unknown>): string[] => { const result = validateView(view(node), catalog); return result.ok ? [] : result.diagnostics.map(item => item.code); };
+  assert.deepEqual(codes({ visible: { source: 'state', pointer: '/unowned', op: 'gt', value: 'x' } }), ['condition.invalid']);
+  assert.deepEqual(codes({ computes: { value: { fn: 'sum', arg: [{ source: 'state', pointer: '/unowned' }, { bogus: 1 }] } } }), ['compute.invalid']);
+});
+
+test('a NaN or non-numeric isolation budget fails closed; Infinity stays unlimited', () => {
+  const isolating = { ...catalog, components: { ...catalog.components } };
+  const broken = { version: '1', catalog: { id: 'x', version: '1' }, surfaceId: 's', revision: 0, root: { id: 'root', type: 'stack', children: [{ id: 'a', type: 'missing-role' }, { id: 'b', type: 'total', props: { value: 'ok' } }] } };
+  assert.equal(validateView(broken, isolating, { recovery: 'isolate', maxIsolated: Number.NaN }).ok, false);
+  assert.equal(validateView(broken, isolating, { recovery: 'isolate', maxIsolated: '3' as unknown as number }).ok, false);
+  assert.equal(validateView(broken, isolating, { recovery: 'isolate', maxIsolated: Infinity }).ok, true);
+});

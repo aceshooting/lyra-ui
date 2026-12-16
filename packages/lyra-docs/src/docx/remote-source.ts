@@ -25,7 +25,10 @@ export interface DocxFetchOptions {
 // The same resource allowlist as the core library's fetch gate: data and blob URLs stay inert as
 // data, while navigation-only and executable schemes are refused before any request exists.
 const fetchSchemes = new Set(['http:', 'https:', 'blob:', 'data:']);
+// Input parses against fixed bases on both web schemes. A hostless `https:` or `https:doc.docx`
+// borrows a same-scheme base's authority but not the other's, so the two parses disagree on its host.
 const parseBase = 'https://lyra.invalid/';
+const alternateParseBase = 'http://lyra.invalid/';
 
 // The core library's same-origin custom-scheme rule (`isFetchableProtocolUrl()` / `safeFetchUrl()`
 // in lyra-ui's internal safe-url module), replicated because that module is not a public entry
@@ -34,10 +37,15 @@ const parseBase = 'https://lyra.invalid/';
 // credentialed URLs never qualify.
 const neverSameOriginSchemes = new Set(['javascript:', 'vbscript:', 'file:', 'about:']);
 
-function isDocumentOriginUrl(href: string): boolean {
-  const place = (globalThis as { location?: { protocol?: unknown; host?: unknown; origin?: unknown } }).location;
+/** The parts of a document `location` the same-origin custom-scheme rule reads. */
+export interface DocxDocumentLocation { readonly protocol?: unknown; readonly host?: unknown; readonly origin?: unknown; readonly href?: unknown }
+
+function isDocumentOriginUrl(href: string, place: DocxDocumentLocation | null | undefined): boolean {
   if (!place) return false;
-  const { protocol, host, origin } = place;
+  let protocol: unknown, host: unknown, origin: unknown;
+  // A foreign or cross-origin location can throw from its getters; it then vouches for nothing.
+  try { ({ protocol, host, origin } = place); }
+  catch { return false; }
   if (typeof protocol !== 'string' || typeof host !== 'string' || typeof origin !== 'string') return false;
   if (host === '' || origin === 'null' || origin !== `${protocol}//${host}` || neverSameOriginSchemes.has(protocol)) return false;
   let parsed: URL;
@@ -49,14 +57,16 @@ function isDocumentOriginUrl(href: string): boolean {
 }
 
 function scheme(url: string): string | null {
-  try { return new URL(url, parseBase).protocol; }
-  catch { return null; }
+  try {
+    const parsed = new URL(url, parseBase);
+    return parsed.host === new URL(url, alternateParseBase).host ? parsed.protocol : null;
+  } catch { return null; }
 }
 
 /** True for an allowlisted scheme or the document's own custom-scheme origin. */
-function fetchable(url: string): boolean {
+function fetchable(url: string, place: DocxDocumentLocation | null | undefined): boolean {
   const raw = scheme(url);
-  return raw !== null && (fetchSchemes.has(raw) || isDocumentOriginUrl(url));
+  return raw !== null && (fetchSchemes.has(raw) || isDocumentOriginUrl(url, place));
 }
 
 /**
@@ -64,14 +74,22 @@ function fetchable(url: string): boolean {
  * so an executable scheme never reaches a URL sink, and again after resolution against `base`.
  * Relative input needs an absolute base: a web one, or the document's own custom-scheme origin.
  */
-function safeDocxFetchUrl(url: unknown, base: string | undefined): string | null {
+function safeDocxFetchUrl(url: unknown, base: string | undefined, place: DocxDocumentLocation | null | undefined): string | null {
   if (typeof url !== 'string') return null;
   const trimmed = url.trim();
-  if (!trimmed || !fetchable(trimmed)) return null;
+  if (!trimmed || !fetchable(trimmed, place)) return null;
   try {
     const absolute = new URL(trimmed, base === undefined ? undefined : new URL(base)).href;
-    return fetchable(absolute) ? absolute : null;
+    return fetchable(absolute, place) ? absolute : null;
   } catch { return null; }
+}
+
+/** The final response URL: empty when unknown, else it must parse as an absolute URL. */
+function finalResponseUrl(value: unknown): string | null | false {
+  if (value === undefined || value === '') return null;
+  if (typeof value !== 'string') return false;
+  try { return new URL(value).href; }
+  catch { return false; }
 }
 
 const refused = (code: 'invalid-option' | 'aborted' | 'fetch-failed' | 'resource-limit'): DocxResult<never> =>
@@ -112,8 +130,10 @@ async function readBounded(response: Response, signal: AbortSignal): Promise<Uin
   }
   const reader = response.body.getReader();
   let output = new Uint8Array(0), total = 0, chunks = 0;
+  // Cancellation is requested but never awaited: a source whose cancel() never settles cannot hold
+  // the refusal, or an abort, hostage.
   const stop = async (code: ReadRefusal['code']): Promise<never> => {
-    try { await reader.cancel(); }
+    try { void reader.cancel().catch(() => {}); }
     catch { /* The refusal stays authoritative when cancellation also fails. */ }
     throw new ReadRefusal(code);
   };
@@ -155,14 +175,24 @@ async function readBounded(response: Response, signal: AbortSignal): Promise<Uin
  * network messages: failures are `invalid-option` (unsafe URL or options), `aborted`,
  * `resource-limit`, or `fetch-failed` (network, non-OK status, or malformed response).
  */
-export async function fetchDocxBytes(url: string, options: DocxFetchOptions = {}): Promise<DocxResult<Uint8Array>> {
+export function fetchDocxBytes(url: string, options: DocxFetchOptions = {}): Promise<DocxResult<Uint8Array>> {
+  return fetchDocxBytesIn(url, options, (globalThis as { location?: DocxDocumentLocation }).location);
+}
+
+/**
+ * `fetchDocxBytes()` for a requesting realm: `place` is that realm's `location`, which alone decides
+ * the same-origin custom-scheme rule and the default base. Component-internal.
+ */
+export async function fetchDocxBytesIn(url: string, options: DocxFetchOptions, place: DocxDocumentLocation | null | undefined): Promise<DocxResult<Uint8Array>> {
   const checked = ownDataRecord(options);
   if (!checked || Object.keys(checked).some(key => key !== 'signal' && key !== 'baseUrl' && key !== 'fetch')) return refused('invalid-option');
   const { signal, baseUrl, fetch: fetcher = globalThis.fetch } = checked as DocxFetchOptions;
   if ((signal !== undefined && !isAbortSignal(signal)) || (baseUrl !== undefined && typeof baseUrl !== 'string') ||
     typeof fetcher !== 'function') return refused('invalid-option');
-  const base = baseUrl ?? (globalThis as { location?: { href?: unknown } }).location?.href;
-  const target = safeDocxFetchUrl(url, typeof base === 'string' ? base : undefined);
+  let base: unknown = baseUrl;
+  try { base ??= place?.href; }
+  catch { base = undefined; }
+  const target = safeDocxFetchUrl(url, typeof base === 'string' ? base : undefined, place);
   if (target === null) return refused('invalid-option');
   if (signal?.aborted) return refused('aborted');
   const controller = new AbortController();
@@ -182,8 +212,9 @@ export async function fetchDocxBytes(url: string, options: DocxFetchOptions = {}
     if (typeof response.arrayBuffer !== 'function') { cancelBody(response); return refused('fetch-failed'); }
     if (controller.signal.aborted) { cancelBody(response); return refused('aborted'); }
     // A redirect cannot leave the allowlist in a browser; check anyway so a foreign fetch cannot either.
-    const final = typeof response.url === 'string' && response.url && scheme(response.url) !== null ? response.url : null;
-    if (!response.ok || (final !== null && !fetchable(final))) { cancelBody(response); return refused('fetch-failed'); }
+    // An unparseable final URL fails closed rather than being treated as unknown.
+    const final = finalResponseUrl(response.url);
+    if (!response.ok || final === false || (final !== null && !fetchable(final, place))) { cancelBody(response); return refused('fetch-failed'); }
     try { return Object.freeze({ ok: true, value: await readBounded(response, controller.signal) }); }
     catch (error) { return refused(controller.signal.aborted ? 'aborted' : error instanceof ReadRefusal ? error.code : 'fetch-failed'); }
   } catch {

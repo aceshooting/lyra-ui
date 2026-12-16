@@ -166,3 +166,43 @@ test('a panel whose only child carries data in its props is not empty', () => {
   assert.deepEqual(planDashboard(view([{ id: 'p', type: 'card', children: [inline] }]), catalog).warnings, []);
   assert.deepEqual(planDashboard(view([{ id: 'p', type: 'card', children: [{ ...inline, props: { items: [] } }] }]), catalog).warnings.map(item => item.code), ['panel.empty']);
 });
+
+test('a query on the root node is planned and its failure blocks publishing', async () => {
+  const rooted = { version: '1', catalog: { id: 'p', version: '1' }, surfaceId: 's', revision: 0,
+    root: { id: 'root', type: 'stack', dataQuery: { name: 'revenue', params: { region: 'eu' } }, children: [{ id: 'note', type: 'card', props: { title: 'Notes' }, text: 'Hello' }] } } as unknown as LyraGenView;
+  assert.deepEqual(planDashboard(rooted, catalog).panels.map(panel => panel.nodeId), ['root', 'note']);
+  const run = await dryRunDashboard(rooted, catalog, { queryProvider: () => { throw new Error('down'); } });
+  assert.equal(run.panels.find(panel => panel.nodeId === 'root')?.status, 'failed');
+  assert.equal(run.publishable, false);
+});
+
+test('a repeat whose item list is missing or not an array is empty, not ok', async () => {
+  const repeated = view([{ id: 'l', type: 'list', dataQuery: { name: 'rows' }, repeat: { items: '/rows', key: '/id' }, children: [{ id: 'r', type: 'row', itemReads: { value: '/n' } }] }]);
+  for (const result of [{ other: 1 }, { rows: 'none' }]) {
+    const run = await dryRunDashboard(repeated, catalog, { queryProvider: () => result });
+    assert.equal(run.panels[0]!.status, 'empty');
+  }
+});
+
+test('host live data goes through bounded JSON admission before panels are judged', async () => {
+  const reading = view([{ id: 'b', type: 'total', liveReads: { value: '/v' } }]);
+  let reads = 0;
+  const hostile = { get v() { reads++; return 1; } };
+  const run = await dryRunDashboard(reading, catalog, { liveData: hostile as unknown as JsonValue, queryProvider: () => null });
+  assert.equal(reads, 0);
+  assert.equal(run.panels[0]!.status, 'invalid-result');
+  assert.equal(run.publishable, false);
+});
+
+test('a panel is judged only by the live values it reads, not by the size of the other host data', async () => {
+  const reading = view([{ id: 'b', type: 'total', liveReads: { value: '/v' } }]);
+  const others = Object.fromEntries(Array.from({ length: 3000 }, (_, index) => [`row-${index}`, index]));
+  assert.equal((await dryRunDashboard(reading, catalog, { liveData: { ...others, v: 1 }, queryProvider: () => null })).panels[0]!.status, 'ok');
+  assert.equal((await dryRunDashboard(reading, catalog, { liveData: others, queryProvider: () => null })).panels[0]!.status, 'empty');
+});
+
+test('a timeout beyond the timer maximum is clamped instead of firing immediately', async () => {
+  const only = view([{ id: 'q', type: 'total', dataQuery: { name: 'rows' }, liveReads: { value: '/v' } }]);
+  const run = await dryRunDashboard(only, catalog, { timeoutMs: 2 ** 31, queryProvider: () => new Promise(resolve => { setTimeout(() => resolve({ v: 1 }), 30); }) });
+  assert.equal(run.panels[0]!.status, 'ok');
+});

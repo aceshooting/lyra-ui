@@ -8,6 +8,20 @@ const arrayBufferByteLength = Object.getOwnPropertyDescriptor(ArrayBuffer.protot
 const arrayBufferResizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
 const arrayBufferDetached = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'detached')?.get;
 
+/** True when `value` heads a prototype chain of exactly `depth` objects, whichever realm created them. */
+function chainDepth(value, depth) {
+  let current = value;
+  for (let index = 0; index < depth; index++) {
+    if (current === null) return false;
+    current = Object.getPrototypeOf(current);
+  }
+  return current === null;
+}
+/** Accepts null or an Object.prototype from any realm; subclasses have a longer chain. */
+export const isPlainPrototype = prototype => prototype === null || prototype === Object.prototype || chainDepth(prototype, 1);
+// Array.prototype is itself an exotic array in every realm, unlike a subclass prototype.
+const isArrayPrototype = prototype => prototype === Array.prototype || Array.isArray(prototype) && chainDepth(prototype, 2);
+
 export const isFiniteNumber = value => typeof value === 'number' && Number.isFinite(value);
 export const isPositiveInteger = value => Number.isSafeInteger(value) && value > 0;
 export const isTrimmedText = value => typeof value === 'string' && value.trim().length > 0;
@@ -26,7 +40,7 @@ export function ownDataField(value, key, fail, optional = false) {
 
 /** Copies a plain Array with own data elements and bounded length. */
 export function exactArray(value, fail, { limit, length, exactKeys = true, onLimit = fail } = {}) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) fail();
+  if (!Array.isArray(value) || !isArrayPrototype(Object.getPrototypeOf(value))) fail();
   const count = ownDataField(value, 'length', fail);
   if (!Number.isSafeInteger(count) || count < 0 || (length !== undefined && count !== length)) fail();
   if (limit !== undefined && count > limit) onLimit();
@@ -34,11 +48,10 @@ export function exactArray(value, fail, { limit, length, exactKeys = true, onLim
   return Array.from({ length: count }, (_, index) => ownDataField(value, String(index), fail));
 }
 
-/** Reads an exact-prototype record whose own keys match `names` with own data descriptors. */
+/** Reads a plain record whose own keys match `names` with own data descriptors. */
 export function exactRecord(value, names, fail) {
   if (value === null || typeof value !== 'object') fail();
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) fail();
+  if (!isPlainPrototype(Object.getPrototypeOf(value))) fail();
   const keys = Reflect.ownKeys(value);
   if (keys.length !== names.length || keys.some(key => !names.includes(key))) fail();
   const result = {};
@@ -72,10 +85,12 @@ export function readNumericVector(value, length, fail) {
 export function validateFixedTypedView(value, Type, length, fail, owned = false) {
   if (value === null || typeof value !== 'object') fail();
   try {
-    if (Object.getPrototypeOf(value) !== Type.prototype || typedLength.call(value) !== length) fail();
+    // The intrinsic brand names the element type in every realm; the chain length refuses subclasses.
+    if (typedTag.call(value) !== Type.name || !chainDepth(Object.getPrototypeOf(value), 3) || typedLength.call(value) !== length) fail();
     const buffer = typedBuffer.call(value);
-    if (Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype || arrayBufferResizable?.call(buffer) || arrayBufferDetached?.call(buffer)) fail();
-    if (owned && (typedByteOffset.call(value) !== 0 || arrayBufferByteLength.call(buffer) !== length * Type.BYTES_PER_ELEMENT || Reflect.ownKeys(value).length !== length)) fail();
+    const byteLength = arrayBufferByteLength.call(buffer);
+    if (!chainDepth(Object.getPrototypeOf(buffer), 2) || arrayBufferResizable?.call(buffer) || arrayBufferDetached?.call(buffer)) fail();
+    if (owned && (typedByteOffset.call(value) !== 0 || byteLength !== length * Type.BYTES_PER_ELEMENT || Reflect.ownKeys(value).length !== length)) fail();
     return buffer;
   } catch { fail(); }
 }

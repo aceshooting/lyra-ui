@@ -39,7 +39,11 @@ export interface EvaluationUsage {
 }
 export interface EvaluationChunk {
   readonly text: string;
-  /** Cumulative provider-reported usage, never inferred from character counts. */
+  /**
+   * Cumulative provider-reported usage, never inferred from character counts. An omitted or
+   * `undefined` member keeps the previous figure; a figure that falls back fails the call with
+   * `invalid-provider-usage`.
+   */
   readonly usage?: Partial<EvaluationUsage>;
 }
 export interface EvaluationRequest {
@@ -94,6 +98,10 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
     model: { provider: model.provider, id: model.id, label: model.label }, status, output, outputBytes, usage,
     timings: { firstChunkMs, completedMs: performance.now() - started }, error
   });
+  // Malformed requests are refused as a report, never thrown before the guarded section.
+  if (model === null || typeof model !== 'object' || typeof model.id !== 'string' || typeof model.provider !== 'string' || typeof prompt !== 'string') {
+    return { model: { provider: '', id: '', label: '' }, status: 'budget-exceeded', output: '', outputBytes: 0, usage, timings: { firstChunkMs: null, completedMs: performance.now() - started }, error: 'request-budget' };
+  }
   if (!model.id.trim() || !model.provider.trim() || !validBudget(budget) || budget.maxCalls < 1 || budget.maxCostUsdPerCall > budget.maxCostUsd
     || utf8Bytes(prompt) > budget.maxInputBytes) {
     return finish('budget-exceeded', 'request-budget');
@@ -127,11 +135,20 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
       const bytes = utf8Bytes(chunk.text);
       if (outputBytes + bytes > budget.maxOutputBytes) return finish('budget-exceeded', 'output-bytes');
       if (chunk.usage) {
-        if (typeof chunk.usage !== 'object' || Object.keys(chunk.usage).some(key => !['inputTokens', 'outputTokens', 'costUsd'].includes(key))) {
+        if (typeof chunk.usage !== 'object' || Array.isArray(chunk.usage) || Object.keys(chunk.usage).some(key => !['inputTokens', 'outputTokens', 'costUsd'].includes(key))) {
           return finish('provider-error', 'invalid-provider-usage');
         }
-        const merged = { ...usage, ...chunk.usage };
+        // An omitted or undefined member keeps the previous report.
+        const merged: { -readonly [K in keyof EvaluationUsage]: EvaluationUsage[K] } = { ...usage };
+        for (const key of ['inputTokens', 'outputTokens', 'costUsd'] as const) {
+          const value = chunk.usage[key];
+          if (value !== undefined) merged[key] = value;
+        }
         if (Object.values(merged).some(value => value !== null && !reportedNumber(value))) {
+          return finish('provider-error', 'invalid-provider-usage');
+        }
+        // Usage is cumulative: a reported figure never falls back, so a later chunk cannot understate the cost.
+        if ((['inputTokens', 'outputTokens', 'costUsd'] as const).some(key => usage[key] !== null && (merged[key] === null || merged[key]! < usage[key]!))) {
           return finish('provider-error', 'invalid-provider-usage');
         }
         if ([merged.inputTokens, merged.outputTokens].some(value => value !== null && !Number.isSafeInteger(value))) {
@@ -159,22 +176,28 @@ export async function evaluateModel(options: EvaluateModelOptions): Promise<Eval
   }
 }
 
-/** A sequential lineup shares call and billing ceilings; it does not make comparative quality claims. */
+/**
+ * A sequential lineup shares call and billing ceilings; it does not make comparative quality claims.
+ * Spend is accumulated in whole nano-dollars, so the remaining budget has no floating-point drift.
+ */
 export async function evaluateLineup(options: Omit<EvaluateModelOptions, 'model' | 'provider'> & {
   readonly models: readonly EvaluationModel[];
   readonly providers: Readonly<Record<string, EvaluationProvider>>;
 }): Promise<readonly EvaluationReport[]> {
   if (!validBudget(options.budget)) throw new TypeError('Invalid evaluation budget.');
   const reports: EvaluationReport[] = [];
-  let remaining = options.budget.maxCostUsd;
+  // Spend is tracked in whole nano-dollars so repeated subtraction cannot drift below an exact remaining budget.
+  const nano = (usd: number): number => Math.round(usd * 1e9);
+  const total = nano(options.budget.maxCostUsd);
+  let spent = 0;
   for (const model of options.models) {
     if (reports.length >= options.budget.maxCalls || options.signal?.aborted) break;
     const provider = Object.hasOwn(options.providers, model.provider) ? options.providers[model.provider] : undefined;
     if (typeof provider !== 'function') throw new TypeError('A configured provider adapter is required for every model.');
-    const report = await evaluateModel({ ...options, model, provider, budget: { ...options.budget, maxCostUsd: remaining } });
+    const report = await evaluateModel({ ...options, model, provider, budget: { ...options.budget, maxCostUsd: Math.max(0, total - spent) / 1e9 } });
     reports.push(report);
     if (report.status !== 'budget-exceeded' || report.error !== 'request-budget') {
-      remaining -= report.usage.costUsd ?? options.budget.maxCostUsdPerCall;
+      spent += nano(report.usage.costUsd ?? options.budget.maxCostUsdPerCall);
     }
   }
   return reports;
