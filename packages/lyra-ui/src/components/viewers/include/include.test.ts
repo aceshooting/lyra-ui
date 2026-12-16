@@ -1520,4 +1520,33 @@ describe('lr-include reload, slot assignment and clone ids', () => {
       expect(signals[0]?.aborted ?? false).to.equal(false);
     } finally { window.fetch = original; }
   });
+
+  it('refuses an SVG expansion that only fragment extraction or id rebasing would render', async () => {
+    let patterns = '<pattern id="p0"><rect/></pattern>';
+    for (let level = 1; level <= 5; level++) patterns += `<pattern id="p${level}">${`<rect fill="url(#p${level - 1})"/>`.repeat(10)}</pattern>`;
+    const pages = {
+      // The fragment is the <defs> itself: unwrapping it lifts the inner drawing out of <defs>.
+      'defs.html': `<svg><defs id="x"><svg><defs>${patterns}</defs><rect fill="url(#p5)"/></svg></defs></svg>`,
+      // Rebasing drops the unresolvable href, leaving xlink:href to reach the bomb.
+      'href.html': `<div id="x"><svg><defs>${patterns}<pattern id="wrap" href="#missing" xlink:href="#p5"/></defs><rect fill="url(#wrap)"/></svg></div>`,
+    };
+    const original = window.fetch;
+    window.fetch = ((input: RequestInfo | URL) => Promise.resolve(response(pages[String(input).split('/').pop() as keyof typeof pages]))) as typeof window.fetch;
+    const root = await fixture<HTMLDivElement>(html`<div hidden><div id="same-page-bomb"></div></div>`);
+    root.querySelector('#same-page-bomb')!.innerHTML = pages['href.html'];
+    try {
+      const same = root.ownerDocument.createElement('lr-include') as LyraInclude;
+      root.append(same);
+      const refused = oneEvent(same, 'lr-include-error');
+      same.src = '#same-page-bomb';
+      expect((await refused).detail.reason, 'same page').to.equal('resource-too-large');
+      for (const page of Object.keys(pages)) {
+        const el = await fixture<LyraInclude>(html`<lr-include></lr-include>`);
+        const failed = oneEvent(el, 'lr-include-error');
+        el.src = `https://example.test/${page}#x`;
+        expect((await failed).detail.reason, page).to.equal('resource-too-large');
+        expect(el.querySelector('svg') === null, page).to.equal(true);
+      }
+    } finally { window.fetch = original; }
+  });
 });

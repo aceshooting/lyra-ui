@@ -1,5 +1,5 @@
 import { createOptionalPeerLoader, hasPeerMethods, isPeerObject } from '../../../internal/optional-peer-capabilities.js';
-import { isFetchableProtocolUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
+import { isFetchableProtocolUrl, optionLocation, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 
 const PDF_JS_WARNING_KEY = 'lyra-pdf-viewer-pdfjs-unavailable';
 const PDF_JS_WARNING = '<lr-pdf-viewer> could not load its optional pdfjs-dist peer.';
@@ -99,6 +99,8 @@ const ALLOWED_WORKER_PROTOCOLS = ['blob:', 'file:'];
 /** Owner-document URL context used to resolve and validate PDF.js worker URLs across realms. */
 export interface PdfWorkerUrlContext {
   readonly baseURI?: string | null;
+  /** Vouches for a same-origin custom-scheme worker. Absent, the current document's location does;
+   *  `undefined` or `null` is no location. */
   readonly documentLocation?: SafeUrlDocumentLocation | null;
   readonly URL?: typeof URL;
 }
@@ -107,7 +109,7 @@ export interface PdfWorkerUrlContext {
  *  ships its worker chunk there), and the `blob:`/`file:` worker URLs bundlers and local builds emit. */
 function isAllowedWorkerUrl(url: URL, context?: PdfWorkerUrlContext): boolean {
   return ALLOWED_WORKER_PROTOCOLS.includes(url.protocol)
-    || isFetchableProtocolUrl(url, context?.documentLocation, context?.URL);
+    || isFetchableProtocolUrl(url, optionLocation(context), context?.URL);
 }
 
 function defaultWorkerModuleResolver(specifier: string): string | null {

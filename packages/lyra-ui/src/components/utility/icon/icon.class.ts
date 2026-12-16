@@ -409,7 +409,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     }
 
     if (library?.spriteSheet) {
-      const href = resolveSpriteSheetHref(source, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.location);
+      const href = resolveSpriteSheetHref(source, this.ownerDocument.baseURI, this.ownerDocument.defaultView?.location ?? null);
       if (!href) {
         await this.fail('load', generation, source, new Error('icon sprite URL is not allowed'));
         return;

@@ -13,7 +13,7 @@ import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { styles } from './voice-picker.styles.js';
 import {
   CatalogPickerController,
@@ -120,6 +120,7 @@ export interface LyraVoicePickerEventMap {
  * @slot label - Custom visible label content.
  * @slot hint - Custom hint content.
  * @slot error - Custom error content.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-voice-picker:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -612,7 +613,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     // Validate against the realm and location of the document the picker lives in.
     const ownerDocument = this.ownerDocument;
     const catalog = this.catalog;
-    const safe = safeMediaSrc(url, ownerDocument.defaultView?.URL ?? URL, ownerDocument.location);
+    const safe = safeMediaSrcFor(ownerDocument, url);
     if (!safe) {
       this.announcements.announcePolite(this.localize('voicePickerPreviewFailed'));
       return;

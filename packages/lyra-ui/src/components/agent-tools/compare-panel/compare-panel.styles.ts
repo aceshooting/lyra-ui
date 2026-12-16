@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
@@ -97,8 +97,7 @@ export const styles = css`
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="vote-button"]:where(:not(:disabled)):hover {
     background: var(--lr-color-brand-quiet);

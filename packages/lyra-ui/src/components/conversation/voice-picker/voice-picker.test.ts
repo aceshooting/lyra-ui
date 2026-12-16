@@ -11,6 +11,9 @@ import type { LyraVoicePicker } from '../../lr-voice-picker.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 // Fixtures below hand over hostile catalog rows on purpose; the one-time truncation diagnostic is expected.
 expectDevWarning(collectionTruncationWarningKey('lr-voice-picker', 'catalog'));
 

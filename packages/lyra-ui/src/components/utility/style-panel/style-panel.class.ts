@@ -172,6 +172,11 @@ function snapshotLooks(value: unknown): readonly LyraLookEntry[] {
   return projectFrozenRows(value, projectLookEntry, PUBLIC_COLLECTION_ENTRY_LIMIT, LYRA_LOOKS);
 }
 
+/** A promise from any window: a callable `then`, not just a property of that name. */
+function isThenable<T>(value: T | PromiseLike<T> | null): value is PromiseLike<T> {
+  return value !== null && typeof value === 'object' && typeof (value as { then?: unknown }).then === 'function';
+}
+
 /**
  * `<lr-style-panel>` — ready-made appearance controls bound to the document style runtime
  * (`setLyraStyle()`/`getLyraStyle()` from `theme.js`): colour mode, look, surface, glass
@@ -555,7 +560,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       else this.requestUpdate();
     };
     const result = selectLyraStyleChange(selection);
-    if (result !== null && 'then' in result) {
+    if (isThenable(result)) {
       void result.then(finish, (error: unknown) => {
         const named = (error as { axis?: unknown } | null)?.axis;
         const axis = isFailureAxis(named) ? named : axes[0];
@@ -638,7 +643,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       if (newest('look')) this.reportFailure('look', value, error, () => this.selectLook(value));
     };
     const result = selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
-    if (result !== null && 'then' in result) {
+    if (isThenable(result)) {
       void result.then(notify, (error: unknown) => {
         fail(error);
         notify(null);
@@ -860,10 +865,18 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     }
   }
 
+  /** The operating-system scheme, except while hydrating server markup: a server cannot read it,
+   *  so that render reproduces the server's light launcher and the corrective render after
+   *  hydration reads the browser. */
+  private systemPrefersDark(): boolean {
+    if (this.renderSlotPresence(false)) return false;
+    return Boolean(this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY).matches);
+  }
+
   private renderLaunchers(axes: readonly LyraStylePanelAxis[]): TemplateResult {
     const { accentName, resolvedMode } = this.current;
     const dark = resolvedMode === 'dark' ||
-      (resolvedMode === null && Boolean(this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY).matches));
+      (resolvedMode === null && this.systemPrefersDark());
     const nextMode = dark ? 'light' : 'dark';
     const nextModeLabel = nextMode === 'dark' ? this.localize('stylePanelModeDark') : this.localize('stylePanelModeLight');
     // Accent and mode have their own launchers. The dialog keeps the mode selector for System, but

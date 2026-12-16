@@ -48,7 +48,7 @@ export const agentActionButtonStyles = css`
     background: var(--lr-button-hover-bg, ${hoverFill('var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill)))')});
   }
   button[data-agent-action]:where(:not(:disabled)):active {
-    background: var(--lr-button-active-bg, ${activeFill('var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill)))')});
+    background: var(--lr-button-active-bg, ${activeFill('var(--lr-button-hover-bg, var(--lr-button-hover-base, var(--_lr-agent-action-hover-base, var(--_lr-agent-action-state-fill))))')});
   }
   button[data-agent-action]:focus-visible {
     ${focusRing}

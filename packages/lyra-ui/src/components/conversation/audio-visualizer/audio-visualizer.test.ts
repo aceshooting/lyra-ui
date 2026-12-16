@@ -1626,7 +1626,7 @@ describe('resolveColors()', () => {
       const colors = (
         el as unknown as { resolveColors: () => { active: string; quiet: string } }
       ).resolveColors();
-      // Opaque literal fallbacks are returned in their computed rgb() form.
+      // The opaque literal fallbacks resolve without a probe, in their computed rgb() form.
       expect(colors.active).to.equal('rgb(9, 105, 218)');
       expect(colors.quiet).to.equal('rgb(221, 244, 255)');
     } finally {

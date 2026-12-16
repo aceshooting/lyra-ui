@@ -42,6 +42,10 @@ export const styles = css`
       'color: var(--lr-icon-button-color, var(--lr-color-text));',
     hoverBackground: 'var(--lr-random-content-action-hover-bg, var(--lr-color-surface))',
     activeBackground: `var(--lr-random-content-action-active-bg, ${activeFill('var(--lr-random-content-action-hover-bg, var(--lr-color-surface))').cssText})`,
+    hoverColor: 'var(--lr-random-content-action-hover-color, var(--lr-color-brand))',
+    hoverBorderColor: 'var(--lr-color-brand)',
+    activeColor: 'var(--lr-random-content-action-active-color, var(--lr-color-brand))',
+    activeBorderColor: 'var(--lr-color-brand)',
   })}
   /* The actions render flush (no template space between them), so their separation is a token. */
   [part='next-button'] + [part='pause-button'] {
@@ -54,20 +58,6 @@ export const styles = css`
     display: inline-flex;
     ${iconCentring}
   }
-  :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):hover {
-    border-color: var(--lr-color-brand);
-    color: var(--lr-random-content-action-hover-color, var(--lr-color-brand));
-  }
-  :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):active {
-    border-color: var(--lr-color-brand);
-    color: var(--lr-random-content-action-active-color, var(--lr-color-brand));
-  }
-  @media (forced-colors: active) {
-    :is([part='pause-button'], [part='next-button']):where(:not(:disabled)):is(:hover, :active) {
-      background: Highlight;
-      color: HighlightText;
-    }
-  }
   ::slotted(*) {
     /* Inline candidates need a transformable box for directional entrance effects; inline-block
        keeps their ordinary inline sizing while the base's flex context owns multi-item layout. */
@@ -75,6 +65,7 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     overflow-wrap: anywhere;
+    /* 300ms is the mirrored upstream default for --animation-duration; reduced motion still wins. */
     animation-duration: var(--_lr-motion-duration, var(
       --animation-duration,
       var(--lr-animation-duration, var(--lr-random-content-animation-duration, 300ms))

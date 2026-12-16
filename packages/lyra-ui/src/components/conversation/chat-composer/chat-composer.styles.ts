@@ -247,7 +247,7 @@ export const styles = css`
   :where([part='action-button']):active:where(:not(:disabled)) {
     background: var(
       --lr-chat-composer-action-active-bg,
-      ${activeFill('var(--_lr-composer-action-bg)')}
+      ${activeFill('var(--lr-chat-composer-action-hover-bg, var(--_lr-composer-action-bg))')}
     );
     color: var(--lr-chat-composer-action-active-color, var(--_lr-composer-action-color));
   }

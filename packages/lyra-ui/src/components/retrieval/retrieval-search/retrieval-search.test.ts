@@ -2,7 +2,7 @@ import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-retrieval-search.js';
 import type { LyraRetrievalSearch } from '../../lr-retrieval-search.js';
 import type { RetrievalQuery, CancelEventDetail } from '../../../ai/types.js';
@@ -46,41 +46,7 @@ function submitButtonOf(el: LyraRetrievalSearch): HTMLButtonElement {
   return el.shadowRoot!.querySelector('[part="submit"]') as HTMLButtonElement;
 }
 
-/**
- * A browser's real :hover/:active pseudo-classes track the physical pointer and cannot be forced
- * from a dispatched event, so a state rule's value is read off the shipped rule and then *painted*
- * on a probe inside the component's own shadow root. Every assertion below is on the rendered
- * result of that paint -- the custom properties resolve exactly as they do in production -- never on
- * stylesheet text.
- */
-function declaredValue(
-  root: ShadowRoot,
-  selector: string,
-  property: string
-): string {
-  const normalize = (text: string) =>
-    text.replace(/"/g, "'").replace(/\s+/g, ' ').trim();
-  for (const sheet of root.adoptedStyleSheets ?? []) {
-    for (const rule of sheet.cssRules) {
-      if (
-        rule instanceof CSSStyleRule &&
-        normalize(rule.selectorText) === normalize(selector)
-      ) {
-        const value = rule.style.getPropertyValue(property);
-        if (value) return value;
-      }
-    }
-  }
-  return '';
-}
-
-function declaredBackground(root: ShadowRoot, selector: string): string {
-  return (
-    declaredValue(root, selector, 'background') ||
-    declaredValue(root, selector, 'background-color')
-  );
-}
-
+/** Paints a computed colour through one serialization so distances between colours compare. */
 function paintProbe(root: ShadowRoot) {
   const measure = (
     apply: (probe: HTMLElement) => void,
@@ -1227,7 +1193,7 @@ describe('hover and pressed treatment', () => {
     }
   });
 
-  it('mixes the submit fill toward the shared partner on hover and further again on press', async () => {
+  it('mixes the submit fill toward the shared partner on hover and further again on press, leaving the label alone', async () => {
     const el = (await fixture(
       html`<lr-retrieval-search
         query="inverter fault codes"
@@ -1236,47 +1202,31 @@ describe('hover and pressed treatment', () => {
     await el.updateComplete;
     const root = el.shadowRoot!;
     const probes = paintProbe(root);
+    const submit = root.querySelector<HTMLElement>("[part='submit']")!;
+    // Read settled fills only: the transition would otherwise hand back an in-between colour.
+    submit.style.transition = 'none';
+    const fill = (): string => getComputedStyle(submit).backgroundColor;
+    const resting = fill();
 
-    const resting = probes.render(declaredBackground(root, "[part='submit']"));
-    const hovered = probes.render(
-      declaredBackground(root, "[part='submit']:hover")
-    );
-    const pressed = probes.render(
-      declaredBackground(root, "[part='submit']:active")
-    );
-
-    // Every reading is a real painted colour, and all three come back in the same serialization, so
-    // the distances below compare like with like.
-    expect(hovered).to.not.equal(resting);
-    expect(pressed).to.not.equal(resting);
-    // The defect this guards: a pressed rule byte-identical to the hover one.
-    expect(pressed).to.not.equal(hovered);
-    expect(channelDistance(pressed, resting)).to.be.greaterThan(
-      channelDistance(hovered, resting)
-    );
-  });
-
-  it('leaves the button label alone -- the state lives on the fill, not on a subtree filter', async () => {
-    const el = (await fixture(
-      html`<lr-retrieval-search
-        query="inverter fault codes"
-      ></lr-retrieval-search>`
-    )) as LyraRetrievalSearch;
-    await el.updateComplete;
-    const root = el.shadowRoot!;
-    const probes = paintProbe(root);
-    // A filter applies to the whole subtree, so it would have dragged --lr-color-on-brand along with
-    // the fill. Rendering whatever the rules declare and reading it back proves none survives.
-    expect(
-      probes.renderFilter(
-        declaredValue(root, "[part='submit']:hover", 'filter')
-      )
-    ).to.equal('none');
-    expect(
-      probes.renderFilter(
-        declaredValue(root, "[part='submit']:active", 'filter')
-      )
-    ).to.equal('none');
+    try {
+      await hoverUntilMatched(submit, 'the pointer never hovered the submit button');
+      await waitUntil(() => fill() !== resting, 'the hovered submit fill never rendered');
+      const hovered = fill();
+      // A filter applies to the whole subtree, so it would drag --lr-color-on-brand along with the
+      // fill; the state lives on the fill alone.
+      expect(getComputedStyle(submit).filter).to.equal('none');
+      await sendMouse({ type: 'down' });
+      // The defect this guards: a pressed rule identical to the hover one.
+      await waitUntil(() => fill() !== hovered, 'the pressed submit fill never differed from hover');
+      const pressed = fill();
+      expect(getComputedStyle(submit).filter).to.equal('none');
+      // One serialization for all three, so the distances compare like with like.
+      expect(channelDistance(probes.render(pressed), probes.render(resting))).to.be.greaterThan(
+        channelDistance(probes.render(hovered), probes.render(resting))
+      );
+    } finally {
+      await resetMouse();
+    }
   });
 });
 

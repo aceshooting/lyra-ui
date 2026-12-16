@@ -257,3 +257,24 @@ describe('alignPptxSpeakerNotes', () => {
     expect(alignPptxSpeakerNotes(notes, null, 3)).to.equal(null);
   });
 });
+
+describe('readPptxSpeakerNotes hostile nesting', () => {
+  it('reads notes whose paragraph nests 20,000 levels deep without overflowing the stack', async () => {
+    const depth = 20_000;
+    const deep = `${'<a:r>'.repeat(depth)}<a:t>lost</a:t>${'</a:r>'.repeat(depth)}`;
+    const source = await sampleDeck({
+      'ppt/notesSlides/notesSlide9.xml': notesSlide(shape('body', `<a:p><a:r><a:t>Kept</a:t></a:r>${deep}</a:p>`)),
+    });
+    let notes: PptxSpeakerNotes | undefined;
+    let failure: unknown;
+    try {
+      notes = await readPptxSpeakerNotes(source);
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure instanceof RangeError, String(failure)).to.equal(false);
+    // Engines whose XML parser caps nesting reject the part; others read its shallow text.
+    const text = notes?.bySlidePath.get('ppt/slides/slide3.xml');
+    expect(text === null || text === undefined || text === 'Kept').to.equal(true);
+  });
+});

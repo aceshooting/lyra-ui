@@ -292,3 +292,25 @@ describe('readXlsxWorkbook', () => {
     expect(calls).to.equal(2);
   });
 });
+
+describe('readXlsxWorkbook byte arrays from another window', () => {
+  it('reads parts an unzip implementation returns as iframe Uint8Arrays', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const Foreign = (frame.contentWindow as unknown as { Uint8Array: Uint8ArrayConstructor }).Uint8Array;
+      const deps: XlsxNativeDeps = {
+        ...NATIVE_XLSX_DEPS,
+        unzipSync: (data, options) => {
+          const files = NATIVE_XLSX_DEPS.unzipSync(data, options);
+          return Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, Foreign.from(bytes)]));
+        },
+      };
+      const bytes = buildWorkbook({ sheets: [{ name: 'Only', data: inlineRow(1, ['Cell']) }] });
+      const sheets = (await readXlsxWorkbook(bytes, deps, LIMITS))!;
+      expect(sheets.map(sheet => sheet.name)).to.deep.equal(['Only']);
+    } finally {
+      frame.remove();
+    }
+  });
+});

@@ -1362,7 +1362,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const view = this.ownerDocument.defaultView;
     return {
       baseURI: this.ownerDocument.baseURI,
-      documentLocation: view?.location,
+      documentLocation: view?.location ?? null,
       URL: view?.URL ?? URL,
     };
   }
@@ -3538,7 +3538,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container || !page.streamTextContent || this.loadState.kind !== 'ready') return;
     const doc = this.loadState.doc;
-    const pdfjsLib = await this.loadLibrary(this.workerSrc || null);
+    const pdfjsLib = await this.loadLibrary(this.workerSrc || null, this.workerUrlContext());
     if (
       !pdfjsLib ||
       !pdfjsLib.TextLayer ||

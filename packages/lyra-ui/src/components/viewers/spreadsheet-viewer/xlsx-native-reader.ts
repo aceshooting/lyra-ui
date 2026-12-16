@@ -243,7 +243,9 @@ class PartReader {
     for (const [name, data] of Object.entries(files)) {
       const key = name.replace(/\\/g, '/').replace(/^\//, '').toLowerCase();
       // The inflated part must be exactly the size its directory entry declared.
-      if (!(data instanceof Uint8Array) || data.length !== sizes.get(key)) throw malformed();
+      // A brand check, not instanceof: an unzip implementation may hand back another window's bytes.
+      if (!ArrayBuffer.isView(data) || Object.prototype.toString.call(data) !== '[object Uint8Array]' ||
+        data.length !== sizes.get(key)) throw malformed();
       found.set(key, data);
     }
     return found;

@@ -16,6 +16,8 @@ import {
   localRecord,
   toArrayBuffer,
   zipEntry,
+  assembleZip,
+  type ZipFixtureEntry,
 } from './fixtures/zip-builder.js';
 
 const CENTRAL_SIGNATURE = 0x02014b50;
@@ -644,12 +646,20 @@ describe('ZIP resource guard agrees with the archive the peer readers open', () 
         endRecord({ records: 1, directorySize: central.length, directoryOffset: local.length }),
       )), /malformed/);
     }
+    // Zeroed local sizes are admitted only with the data descriptor that restates them.
     const local = localRecord(entry, { flags: 8, crc: 0, compressedSize: 0, uncompressedSize: 0 });
+    const descriptor = new Uint8Array(16);
+    const descriptorView = new DataView(descriptor.buffer);
+    descriptorView.setUint32(0, 0x08074b50, true);
+    descriptorView.setUint32(4, entry.crc, true);
+    descriptorView.setUint32(8, entry.compressedSize, true);
+    descriptorView.setUint32(12, entry.uncompressedSize, true);
     const central = centralRecord(entry, 0, { flags: 8 });
     await assertZipArchiveWithinLimits(toArrayBuffer(concatBytes(
       local,
+      descriptor,
       central,
-      endRecord({ records: 1, directorySize: central.length, directoryOffset: local.length }),
+      endRecord({ records: 1, directorySize: central.length, directoryOffset: local.length + descriptor.length }),
     )), options);
   });
 
@@ -945,5 +955,79 @@ describe('ZIP64 extra-field bounds', () => {
       LyraResourceLimitError,
       /malformed or uses ZIP64/,
     );
+  });
+});
+
+describe('ZIP layout agrees with sequential and descriptor-reading peers', () => {
+  const descriptorFor = (entry: ZipFixtureEntry, signed: boolean): Uint8Array => {
+    const bytes = new Uint8Array(signed ? 16 : 12);
+    const view = new DataView(bytes.buffer);
+    let at = 0;
+    if (signed) { view.setUint32(0, 0x08074b50, true); at = 4; }
+    view.setUint32(at, entry.crc, true);
+    view.setUint32(at + 4, entry.compressedSize, true);
+    view.setUint32(at + 8, entry.uncompressedSize, true);
+    return bytes;
+  };
+  /** Assembles `parts` (local records and any bytes between them) and a directory for `entries`. */
+  const archive = (parts: readonly Uint8Array[], entries: readonly { entry: ZipFixtureEntry; offset: number; flags?: number }[]): ArrayBuffer => {
+    const body = concatBytes(...parts);
+    const directory = concatBytes(...entries.map(({ entry, offset, flags }) => centralRecord(entry, offset, { flags: flags ?? 0 })));
+    return toArrayBuffer(concatBytes(body, directory, endRecord({ records: entries.length, directorySize: directory.length, directoryOffset: body.length })));
+  };
+
+  it('refuses a first entry that does not start at byte zero', async () => {
+    const entry = await zipEntry('a.xml', 'first');
+    const prefix = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+    await expectLimit(archive([prefix, localRecord(entry)], [{ entry, offset: 4 }]), /malformed/);
+  });
+
+  it('refuses unaccounted bytes between entries or before the directory', async () => {
+    const first = await zipEntry('a.xml', 'first');
+    const second = await zipEntry('b.xml', 'second');
+    const firstLocal = localRecord(first);
+    const gap = new Uint8Array(8);
+    await expectLimit(archive([firstLocal, gap, localRecord(second)], [{ entry: first, offset: 0 }, { entry: second, offset: firstLocal.length + gap.length }]), /malformed/);
+    await expectLimit(archive([firstLocal, gap], [{ entry: first, offset: 0 }]), /malformed/);
+  });
+
+  it('refuses local flags that differ from the central record', async () => {
+    const entry = await zipEntry('a.xml', 'first');
+    await expectLimit(archive([localRecord(entry, { flags: 8 })], [{ entry, offset: 0 }]), /malformed/);
+    await expectLimit(archive([localRecord(entry)], [{ entry, offset: 0, flags: 8 }]), /malformed/);
+  });
+
+  it('refuses a data-descriptor entry without a descriptor that restates the central record', async () => {
+    const entry = await zipEntry('a.xml', 'first', { deflate: true });
+    const zeroed = localRecord(entry, { flags: 8, crc: 0, compressedSize: 0, uncompressedSize: 0 });
+    await expectLimit(archive([zeroed], [{ entry, offset: 0, flags: 8 }]), /malformed/);
+    const wrong = descriptorFor({ ...entry, crc: (entry.crc + 1) >>> 0 }, true);
+    await expectLimit(archive([zeroed, wrong], [{ entry, offset: 0, flags: 8 }]), /malformed/);
+  });
+
+  it('accepts signed and unsigned descriptors that restate the central record', async () => {
+    const entry = await zipEntry('a.xml', 'first', { deflate: true });
+    const zeroed = localRecord(entry, { flags: 8, crc: 0, compressedSize: 0, uncompressedSize: 0 });
+    for (const signed of [true, false]) {
+      await assertZipArchiveWithinLimits(archive([zeroed, descriptorFor(entry, signed)], [{ entry, offset: 0, flags: 8 }]), options);
+    }
+  });
+
+  it('keeps the general archive listing permissive about a gap before the directory', async () => {
+    const entry = await zipEntry('a.txt', 'first');
+    const signingBlock = new Uint8Array(32);
+    const metadata = assertZipArchiveMetadataWithinLimits(archive([localRecord(entry), signingBlock], [{ entry, offset: 0 }]), {
+      ...options, permissiveLayout: true,
+    });
+    expect(metadata!.entries.map((item) => item.name)).to.deep.equal(['a.txt']);
+  });
+
+  it('decodes a name without the UTF-8 flag as JSZip does', async () => {
+    const entry = await zipEntry('café.xml', 'first');
+    const source = assembleZip([entry]);
+    const module = (await import('jszip')) as unknown as { default: { loadAsync(data: ArrayBuffer): Promise<{ files: Record<string, unknown> }> } };
+    const peer = Object.keys((await module.default.loadAsync(source)).files);
+    const guarded = assertZipArchiveMetadataWithinLimits(source, options)!.entries.map((item) => item.name);
+    expect(guarded).to.deep.equal(peer);
   });
 });

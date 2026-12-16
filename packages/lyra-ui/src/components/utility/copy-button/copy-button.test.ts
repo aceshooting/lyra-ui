@@ -7,6 +7,7 @@ import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { withClipboard } from '../../../../test/clipboard.js';
 
 function sinkElement(politeness: 'polite' | 'assertive'): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`);
@@ -75,16 +76,6 @@ const partTokens = (el: Element): string[] => (el.getAttribute('part') ?? '').sp
 
 /** Replaces `navigator.clipboard` for the duration of `run`, always restoring whatever descriptor
  *  was there before — a leaked stub bleeds into every later test file. */
-const withClipboard = async (value: unknown, run: () => Promise<void>): Promise<void> => {
-  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
-  try {
-    await run();
-  } finally {
-    if (original) Object.defineProperty(navigator, 'clipboard', original);
-    else Reflect.deleteProperty(navigator, 'clipboard');
-  }
-};
 
 describe('lazy copy values', () => {
   it('starts a promise-backed write during activation and suppresses duplicate requests', async () => {

@@ -88,7 +88,13 @@ interface NotebookSnapshotTask {
 }
 
 function isNotebookRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (value === null || typeof value !== 'object') return false;
+  try {
+    return !Array.isArray(value);
+  } catch {
+    // A revoked proxy throws from Array.isArray(); it is no notebook.
+    return false;
+  }
 }
 
 /** Custom-prototype JSON records are valid notebook payloads, but class/platform instances are
@@ -1333,7 +1339,16 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   private readonly jsonOutputs = new WeakMap<object, unknown>();
 
   private parsedJsonOutput(output: object, text: string): unknown {
-    if (!this.jsonOutputs.has(output)) this.jsonOutputs.set(output, JSON.parse(joinText(text)));
+    if (!this.jsonOutputs.has(output)) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(joinText(text));
+      } catch {
+        // The frozen snapshot was validated as parseable; should that ever fail, show the text.
+        parsed = joinText(text);
+      }
+      this.jsonOutputs.set(output, parsed);
+    }
     return this.jsonOutputs.get(output);
   }
 

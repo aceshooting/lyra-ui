@@ -445,6 +445,35 @@ describe("lr-email-viewer", () => {
     }
   });
 
+  it("retires the previous message as soon as src changes, before the next load starts", async () => {
+    let releaseFirst!: () => void;
+    let parses = 0;
+    setEmailDeps({
+      PostalMime: {
+        parse: () => {
+          const subject = ++parses === 1 ? "First" : "Second";
+          const parsed = { subject, text: subject, attachments: [] };
+          return parses === 1 ? new Promise((resolve) => { releaseFirst = () => resolve(parsed); }) : Promise.resolve(parsed);
+        },
+      },
+      DOMPurify: undefined,
+    });
+    const restore = stubFetch(TEXT_EML);
+    try {
+      const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer src="https://example.test/first.eml"></lr-email-viewer>`);
+      await waitUntil(() => parses === 1, "the first message reached the parser", LOAD_WAIT);
+      const loads: string[] = [];
+      el.addEventListener("lr-load", () => loads.push(el.shadowRoot!.querySelector('[part="subject"]')?.textContent ?? ""));
+      el.src = "https://example.test/second.eml";
+      releaseFirst();
+      await waitUntil(() => loads.length > 0 && parses === 2, "the second message loaded", LOAD_WAIT);
+      await el.updateComplete;
+      expect(loads).to.deep.equal(["Second"]);
+    } finally {
+      restore();
+    }
+  });
+
   it("searches message body without matching header chrome", async () => {
     const { el, restore } = await loaded(TEXT_EML);
     try {

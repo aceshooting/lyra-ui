@@ -26,7 +26,7 @@ import {
   isLiveDisabled,
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { styles } from './chat-composer.styles.js';
 import { normalizeChatComposerStatus, type ChatComposerStatus } from '../../../internal/chat-composer-status.js';
@@ -629,17 +629,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     }
     // The native flags describe the host value only while the native text matches it.
     const textarea = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
-    const own = lengthViolations(this.value, this.minLength, this.maxLength);
-    const tooShort = Boolean(textarea?.validity.tooShort) || own.tooShort;
-    const tooLong = Boolean(textarea?.validity.tooLong) || own.tooLong;
-    if (!tooShort && !tooLong) {
-      this[SET_ANCHORED_VALIDITY]({});
-      return;
-    }
-    this[SET_ANCHORED_VALIDITY](
-      { tooShort, tooLong },
-      () => this.localize('valueInvalid')
-    );
+    const length = lengthValidityFlags(this.value, this.minLength, this.maxLength, textarea);
+    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
 
   override formResetCallback(): void {

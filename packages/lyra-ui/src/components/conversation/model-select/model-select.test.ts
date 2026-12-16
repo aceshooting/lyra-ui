@@ -7,6 +7,9 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import "../../lr-model-select.js";
 import type { LyraModelSelect } from "../../lr-model-select.js";
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 const CATALOG = ["llama3.1", "mistral", "qwen2.5-coder"];
 const OBJECT_CATALOG = [
   { id: "gpt-4.1", label: "GPT-4.1" },

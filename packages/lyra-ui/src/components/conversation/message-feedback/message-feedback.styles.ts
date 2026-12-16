@@ -161,7 +161,7 @@ export const styles = css`
     background: var(--lr-message-feedback-submit-hover-bg, ${hoverFill('var(--_lr-message-feedback-submit-fill)')});
   }
   :where([part="submit-button"]):active:where(:not(:disabled)) {
-    background: var(--lr-message-feedback-submit-active-bg, ${activeFill('var(--_lr-message-feedback-submit-fill)')});
+    background: var(--lr-message-feedback-submit-active-bg, ${activeFill('var(--lr-message-feedback-submit-hover-bg, var(--_lr-message-feedback-submit-fill))')});
   }
   /* Matches the thumb buttons' disabled treatment, so every control reads as unavailable from the
      same two signals: dimmed fill and not-allowed cursor. */

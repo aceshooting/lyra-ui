@@ -729,6 +729,34 @@ describe("lr-pdf-viewer", () => {
     }
   });
 
+  it("resolves the PDF.js worker against its own document for parsing and for the text layer", async () => {
+    const el = (await fixture(
+      html`<lr-pdf-viewer
+        style="--lr-virtual-list-height: 100px;"
+      ></lr-pdf-viewer>`
+    )) as LyraPdfViewer;
+    installFakeLoader(el, fakeDocument(1));
+    const host = el as unknown as { loadLibrary: (...args: unknown[]) => Promise<unknown> };
+    const load = host.loadLibrary;
+    // Plain facts, never the DOM objects themselves: a failing assertion would serialize them.
+    const contexts: string[] = [];
+    host.loadLibrary = (...args) => {
+      const context = args[1] as { baseURI?: unknown; documentLocation?: unknown; URL?: unknown } | undefined;
+      contexts.push(context?.baseURI === document.baseURI && context.documentLocation === window.location && context.URL === URL
+        ? 'own document' : 'no context');
+      return load();
+    };
+    const restore = stubFetch();
+    try {
+      el.src = "https://example.test/report.pdf";
+      await waitFor(el, "lr-virtual-list");
+      await waitUntil(() => contexts.length >= 2, "the text layer asks for PDF.js too");
+      expect([...new Set(contexts)]).to.deep.equal(['own document']);
+    } finally {
+      restore();
+    }
+  });
+
   it("virtualizes pages and renders a canvas with a selectable text layer", async () => {
     const el = (await fixture(
       html`<lr-pdf-viewer

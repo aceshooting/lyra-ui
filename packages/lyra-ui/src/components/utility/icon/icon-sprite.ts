@@ -7,17 +7,19 @@
  * own custom scheme (`app://host/`) may reference a sheet on that same origin.
  */
 
-import { isFetchableProtocolUrl, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
+import { isFetchableProtocolUrl, passedLocation, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 
 /** Returns the absolute same-origin `sheet.svg#id` URL for `source`, or `null` when it must not be
  *  rendered. `blob:` and `data:` URLs, other origins, and fragment-less URLs are all rejected.
- *  `documentLocation` (default `globalThis.location`) vouches for a same-origin custom scheme. */
+ *  `documentLocation` vouches for a same-origin custom scheme. It defaults to
+ *  `globalThis.location` only when omitted; `undefined` or `null` is no location. */
 export function resolveSpriteSheetHref(
   source: unknown,
   baseUrl: string,
   documentLocation?: SafeUrlDocumentLocation | null,
 ): string | null {
-  const safe = safeFetchUrl(source, URL, documentLocation);
+  const place = passedLocation(arguments.length, 2, documentLocation);
+  const safe = safeFetchUrl(source, URL, place);
   if (!safe) return null;
   let url: URL;
   let base: URL;
@@ -27,7 +29,7 @@ export function resolveSpriteSheetHref(
   } catch {
     return null;
   }
-  if (!isFetchableProtocolUrl(url, documentLocation)) return null;
+  if (!isFetchableProtocolUrl(url, place)) return null;
   if (url.origin !== base.origin) return null;
   if (url.hash.length < 2) return null;
   return url.href;

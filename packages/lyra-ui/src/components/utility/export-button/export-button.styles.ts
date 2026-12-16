@@ -16,7 +16,7 @@ export const styles = css`
     --_lr-export-button-hover-background: var(--lr-color-surface);
     --_lr-export-button-hover-color: var(--lr-color-text);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-color-surface)')};
+    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-surface))')};
     --_lr-export-button-active-color: var(--lr-color-text);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -27,7 +27,7 @@ export const styles = css`
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-color: var(--lr-color-brand);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-color-brand-quiet)')};
+    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-color: var(--lr-color-brand);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -38,7 +38,7 @@ export const styles = css`
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-color: var(--lr-color-text-quiet);
     --_lr-export-button-hover-border: var(--lr-color-brand);
-    --_lr-export-button-active-background: ${activeFill('var(--lr-color-brand-quiet)')};
+    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-color: var(--lr-color-text-quiet);
     --_lr-export-button-active-border: var(--lr-color-brand);
   }
@@ -47,7 +47,7 @@ export const styles = css`
     --_lr-export-button-border: transparent;
     --_lr-export-button-hover-background: var(--lr-color-brand-quiet);
     --_lr-export-button-hover-border: transparent;
-    --_lr-export-button-active-background: ${activeFill('var(--lr-color-brand-quiet)')};
+    --_lr-export-button-active-background: ${activeFill('var(--lr-export-button-hover-bg, var(--lr-color-brand-quiet))')};
     --_lr-export-button-active-border: transparent;
   }
   [part~='trigger'] {
@@ -234,7 +234,7 @@ export const styles = css`
     color: var(--lr-export-button-menu-item-hover-color, inherit);
   }
   :where([part='menu-item']):active:where(:not(:disabled)) {
-    background: var(--lr-export-button-menu-item-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+    background: var(--lr-export-button-menu-item-active-bg, ${activeFill('var(--lr-export-button-menu-item-hover-bg, var(--lr-color-brand-quiet))')});
     color: var(--lr-export-button-menu-item-active-color, inherit);
   }
   [part='menu-item']:focus-visible {

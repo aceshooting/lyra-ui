@@ -176,14 +176,10 @@ export const styles = css`
     radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
     extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); display: inline-block; margin-inline-start: var(--lr-space-xs); font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-highlight-action-hover-bg, var(--_lr-diff-view-highlight-background))',
-    activeBackground: `var(--lr-diff-view-highlight-action-active-bg, ${activeFill('var(--_lr-diff-view-highlight-background)').cssText})`,
+    activeBackground: `var(--lr-diff-view-highlight-action-active-bg, ${activeFill('var(--lr-diff-view-highlight-action-hover-bg, var(--_lr-diff-view-highlight-background))').cssText})`,
+    hoverColor: 'var(--lr-diff-view-highlight-action-hover-color, var(--lr-color-text))',
+    activeColor: 'var(--lr-diff-view-highlight-action-active-color, var(--lr-color-text))',
   })}
-  [part="line-highlight-action"]:where(:not(:disabled)):hover {
-    color: var(--lr-diff-view-highlight-action-hover-color, var(--lr-color-text));
-  }
-  [part="line-highlight-action"]:where(:not(:disabled)):active {
-    color: var(--lr-diff-view-highlight-action-active-color, var(--lr-color-text));
-  }
   [part="line-highlight-action"]:focus-visible {
     ${focusRingShorthand}
   }
@@ -192,16 +188,12 @@ export const styles = css`
     radius: 'var(--lr-icon-button-radius, var(--lr-radius))',
     extra: 'border: var(--lr-icon-button-border, var(--lr-border-width-thin) solid var(--lr-color-border)); background: var(--lr-icon-button-bg, var(--lr-color-surface)); color: var(--lr-icon-button-color, var(--lr-color-text)); position: sticky; inset-block-start: var(--lr-space-xs); z-index: var(--lr-layer-content); display: block; margin: var(--lr-space-xs); margin-inline-start: auto; font-size: var(--lr-font-size-xs);',
     hoverBackground: 'var(--lr-diff-view-copy-hover-bg, var(--lr-color-surface))',
-    activeBackground: `var(--lr-diff-view-copy-active-bg, ${activeFill('var(--lr-color-surface)').cssText})`,
+    activeBackground: `var(--lr-diff-view-copy-active-bg, ${activeFill('var(--lr-diff-view-copy-hover-bg, var(--lr-color-surface))').cssText})`,
+    hoverColor: 'var(--lr-diff-view-copy-hover-color, var(--lr-color-text))',
+    hoverBorderColor: 'var(--lr-color-brand)',
+    activeColor: 'var(--lr-diff-view-copy-active-color, var(--lr-color-text))',
+    activeBorderColor: 'var(--lr-color-brand)',
   })}
-  [part="copy-button"]:where(:not(:disabled)):hover {
-    border-color: var(--lr-color-brand);
-    color: var(--lr-diff-view-copy-hover-color, var(--lr-color-text));
-  }
-  [part="copy-button"]:where(:not(:disabled)):active {
-    border-color: var(--lr-color-brand);
-    color: var(--lr-diff-view-copy-active-color, var(--lr-color-text));
-  }
   @media (forced-colors: active) {
     [part='line'][data-highlight] {
       outline: var(--lr-border-width-thin) solid Highlight;
@@ -209,12 +201,6 @@ export const styles = css`
     }
     [part='line'][data-active-highlight] {
       outline-color: CanvasText;
-    }
-    [part='line-highlight-action']:where(:not(:disabled)):hover,
-    [part='line-highlight-action']:where(:not(:disabled)):active {
-      background-color: Highlight;
-      color: HighlightText;
-      border-color: Highlight;
     }
     [part='line-highlight-action']:where(:not(:disabled)):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;

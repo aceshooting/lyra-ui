@@ -43,7 +43,7 @@ import type { LyraJsonViewerEventMap } from '../../utility/json-viewer/json-view
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import type { LyraMarkdownEventMap } from '../markdown/markdown.class.js';
 import { DEFAULT_WIDGET_TYPE_REGISTRY } from '../../../internal/widget-default-registry.js';
@@ -839,7 +839,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         return html`<lr-json-viewer .data=${part.data} .strings=${this.strings} @lr-error=${this.stopGenericError}></lr-json-viewer>`;
       }
       case 'audio': {
-        const src = safeMediaSrc(part.src, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location);
+        const src = safeMediaSrcFor(this, part.src);
         const transcriptId = `audio-transcript-${index}`;
         return html`${src
           ? html`<audio part="audio-control" controls src=${src} aria-label=${this.localize('fileTypeAudio')}

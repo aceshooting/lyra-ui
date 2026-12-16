@@ -243,7 +243,12 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     );
     this.syncArchiveNestedRoot();
     this.boundArchiveTextRoot = this.isConnected ? this.textContentRoot() : null;
-    if (changed.has('src')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('src')) {
+      // Retire the previous source now, so its late result cannot commit or emit before the
+      // successor starts once the update settles.
+      this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (changed.has('src') && this.pendingSearchResetEvent) {
       this.pendingSearchResetEvent = false;
       this.emitArchiveSearchChange();
@@ -415,6 +420,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       maxEntries: MAX_ARCHIVE_ENTRIES,
       maxUncompressedBytes: MAX_ARCHIVE_UNCOMPRESSED_BYTES,
       signal: token.signal,
+      // Only names and sizes are listed and no entry reaches a peer, so a signed archive's
+      // signing block before the central directory is accepted.
+      permissiveLayout: true,
     });
     const entries = metadata!.entries.map(({ name, dir, uncompressedBytes }) => ({
       name,

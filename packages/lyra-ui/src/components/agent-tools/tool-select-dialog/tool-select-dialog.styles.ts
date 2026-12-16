@@ -186,9 +186,9 @@ export const styles = css`
     extra: 'max-inline-size: 100%; overflow-wrap: anywhere;',
     hoverBackground: 'var(--lr-color-brand-quiet)',
     activeBackground: activeFill('var(--lr-color-brand-quiet)').cssText,
+    hoverBorderColor: 'var(--lr-color-brand)',
+    activeBorderColor: 'var(--lr-color-brand)',
   })}
-  [part="load-more"]:where(:not(:disabled)):hover,
-  [part="load-more"]:where(:not(:disabled)):active { border-color: var(--lr-color-brand); }
 
   [part="category"] {
     min-inline-size: 0;

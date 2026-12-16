@@ -5,6 +5,7 @@ import { focusByKeyboard } from '../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse } from '../../../test/wtr-mouse.js';
 import '../lr-agent-question.js';
+import '../lr-tool-result-view.js';
 import '../lr-browser-frame.js';
 import '../lr-tool-call-block.js';
 import '../lr-trace-tree.js';
@@ -74,6 +75,16 @@ describe('strings forwarding', () => {
     ['lr-confirm-bar', (el: { args: unknown }) => { el.args = { q: 1 }; }, 'lr-json-viewer'],
     ['lr-tool-approval-dialog', (el: { args: unknown }) => { el.args = { q: 1 }; }, 'lr-json-viewer'],
     ['lr-agent-question', (el: { schema: unknown }) => { el.schema = { type: 'object', properties: { a: { type: 'string' } } }; }, 'lr-tool-param-form'],
+    ['lr-tool-result-view', (el: { result: unknown; fallback: string; copyable: boolean }) => { el.result = 'plain'; el.fallback = 'text'; el.copyable = true; }, 'lr-copy-button'],
+    ['lr-eval-result', (el: { runs: unknown; rubricKeys: unknown; selectedRunId: string }) => {
+      el.runs = [{ id: 'a', label: 'A', output: 'x' }, { id: 'b', label: 'B', output: 'y' }];
+      el.rubricKeys = [{ key: 'notes', type: 'comment' }];
+      el.selectedRunId = 'a';
+    }, 'lr-rubric-form'],
+    ['lr-eval-result', (el: { runs: unknown; selectedRunId: string }) => {
+      el.runs = [{ id: 'a', label: 'A', output: 'x' }, { id: 'b', label: 'B', output: 'y' }];
+      el.selectedRunId = 'a';
+    }, 'lr-diff-view'],
   ] as const) {
     it(`${name} hands its overrides to its ${child}`, async () => {
       const el = await fixture<HTMLElement & { strings: object; updateComplete: Promise<boolean> }>(`<${name}></${name}>`);

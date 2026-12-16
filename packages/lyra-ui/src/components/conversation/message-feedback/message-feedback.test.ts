@@ -1325,51 +1325,15 @@ function resolveInShadow(
   return computed;
 }
 
-/** The computed background `selector`'s own rule paints, resolved in the component's shadow scope. */
-function renderedRuleBackground(el: HTMLElement, selector: string, scope: Element): string {
-  const normalize = (text: string) => text.replace(/"/g, "'");
-  let declared = "";
-  for (const sheet of el.shadowRoot!.adoptedStyleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (
-        rule instanceof CSSStyleRule &&
-        normalize(rule.selectorText) === normalize(selector)
-      ) {
-        const value =
-          rule.style.getPropertyValue("background") ||
-          rule.style.getPropertyValue("background-color");
-        if (value) declared = value;
-      }
-    }
-  }
-  return resolveInShadow(el, "background", declared, "background-color", scope);
-}
-
-/** The computed filter `selector`'s own rule applies, resolved the same way. `none` means none. */
-function renderedRuleFilter(el: HTMLElement, selector: string): string {
-  const normalize = (text: string) => text.replace(/"/g, "'");
-  let declared = "";
-  for (const sheet of el.shadowRoot!.adoptedStyleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (
-        rule instanceof CSSStyleRule &&
-        normalize(rule.selectorText) === normalize(selector) &&
-        rule.style.filter
-      ) {
-        declared = rule.style.filter;
-      }
-    }
-  }
-  return resolveInShadow(el, "filter", declared);
-}
-
 it("escalates the submit button from resting to hover to pressed with the shared colour-mix tokens", async () => {
   const el = (await fixture(
     html`<lr-message-feedback
-      rating="down"
       .detail=${{ reasons, commentable: true }}
     ></lr-message-feedback>`
   )) as LyraMessageFeedback;
+  await el.updateComplete;
+  // A rating chosen by the user opens the detail panel that holds the submit button.
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
   await el.updateComplete;
   expect(
     el.shadowRoot!.querySelectorAll('[part="submit-button"]').length
@@ -1381,51 +1345,40 @@ it("escalates the submit button from resting to hover to pressed with the shared
     "var(--lr-color-brand)",
     "background-color"
   );
-  const submit = el.shadowRoot!.querySelector('[part="submit-button"]')!;
-  const hovered = renderedRuleBackground(
-    el,
-    ":where([part='submit-button']):hover:where(:not(:disabled))",
-    submit
-  );
-  const pressed = renderedRuleBackground(
-    el,
-    ":where([part='submit-button']):active:where(:not(:disabled))",
-    submit
-  );
-
-  // Each step actually moves. The middle assertion is the one that matters most: an :active rule
-  // byte-identical to its :hover rule is the same "no pressed state" defect wearing a costume.
+  const submit = el.shadowRoot!.querySelector<HTMLElement>('[part="submit-button"]')!;
+  // Read settled fills only, and through the same probe as the expected mixes so both serialize alike.
+  submit.style.transition = "none";
+  const fill = (): string =>
+    resolveInShadow(el, "background", getComputedStyle(submit).backgroundColor, "background-color");
+  const mix = (step: string): string =>
+    resolveInShadow(
+      el,
+      "background",
+      `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-${step}))`,
+      "background-color"
+    );
+  const hovered = mix("hover");
+  const pressed = mix("active");
+  // Each step actually moves. An :active fill identical to the :hover one is the same "no pressed
+  // state" defect wearing a costume.
   expect(hovered).to.not.equal(resting);
   expect(pressed).to.not.equal(hovered);
-  expect(pressed).to.not.equal(resting);
+  expect(fill()).to.equal(resting);
 
-  // ...and each step is exactly the shared token's mix of the resting brand fill, so hover is the
-  // 12% step and pressed the 22% one -- provably a stronger press, and both retintable at once.
-  expect(hovered).to.equal(
-    resolveInShadow(
-      el,
-      "background",
-      "color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-hover))",
-      "background-color"
-    )
-  );
-  expect(pressed).to.equal(
-    resolveInShadow(
-      el,
-      "background",
-      "color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner) var(--lr-color-mix-active))",
-      "background-color"
-    )
-  );
-
-  // No filter in either state: brightness() applies to the subtree, so it would dim the label along
-  // with the fill -- and does nothing at all to a pure white or pure black brand colour.
-  expect(renderedRuleFilter(el, "[part='submit-button']:hover")).to.equal(
-    "none"
-  );
-  expect(renderedRuleFilter(el, "[part='submit-button']:active")).to.equal(
-    "none"
-  );
+  try {
+    // Real pointer states, read off the rendered button: hover is the shared 12% mix of the brand
+    // fill and pressed the 22% one, so a stronger press, and both retintable at once.
+    await hoverUntilMatched(submit, "the pointer never hovered the submit button");
+    await waitUntil(() => fill() === hovered, "the hovered submit fill never rendered").catch(() => expect(fill(), "hovered fill").to.equal(hovered));
+    // No filter in either state: brightness() applies to the subtree, so it would dim the label
+    // along with the fill, and does nothing at all to a pure white or pure black brand colour.
+    expect(getComputedStyle(submit).filter).to.equal("none");
+    await sendMouse({ type: "down" });
+    await waitUntil(() => fill() === pressed, "the pressed submit fill never rendered").catch(() => expect(fill(), "pressed fill").to.equal(pressed));
+    expect(getComputedStyle(submit).filter).to.equal("none");
+  } finally {
+    await resetMouse();
+  }
 });
 
 it("is accessible in every configuration", async () => {

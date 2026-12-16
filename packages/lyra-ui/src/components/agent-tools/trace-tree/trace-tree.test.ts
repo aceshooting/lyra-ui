@@ -10,6 +10,7 @@ import type { LyraHierarchyRow } from '../../../data-sources.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { MAX_RENDERED_LYRA_SPANS, normalizeLyraSpans, type LyraSpan } from './span.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { roundedCenterOf as centre } from '../../../../test/geometry.js';
 
 const SPANS: LyraSpan[] = [
   { id: 'root', name: 'Plan trip', kind: 'agent', startMs: 0, endMs: 400, status: 'success' },
@@ -1287,10 +1288,6 @@ describe('lr-trace-tree', () => {
     const active = el.shadowRoot!.querySelector<HTMLElement>('[part="row"][data-active]')!;
     const inactive = el.shadowRoot!.querySelector<HTMLElement>('[part="row"]:not([data-active])')!;
     expect(active.getAttribute('data-id')).to.equal('search');
-    const centre = (element: HTMLElement): [number, number] => {
-      const rect = element.getBoundingClientRect();
-      return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-    };
     await resetMouse();
     const activeRest = getComputedStyle(active).backgroundColor;
     const inactiveRest = getComputedStyle(inactive).backgroundColor;

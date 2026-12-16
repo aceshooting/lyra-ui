@@ -669,7 +669,12 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('src')) {
+      // Retire the previous source now, so its late result cannot commit or emit before the
+      // successor starts once the update settles.
+      this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 

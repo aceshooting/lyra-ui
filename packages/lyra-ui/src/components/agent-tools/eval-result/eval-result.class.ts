@@ -1,4 +1,5 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
@@ -220,10 +221,12 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     if (args[0] === 'rubricKeys') { this.sourceReviewMemo = undefined; this.pairFailure = undefined; }
     super.requestUpdate(...args);
   }
-  override connectedCallback(): void { super.connectedCallback(); this.syncSource(); }
-  override disconnectedCallback(): void { this.clearSourceLifecycle(); super.disconnectedCallback(); }
+  override connectedCallback(): void { this.detached.cancel(); super.connectedCallback(); this.syncSource(); }
+  /** A same-task DOM move keeps the accepted page; a real disconnect clears it. */
+  private readonly detached = new DeferredTeardown(() => this.clearSourceLifecycle());
+  override disconnectedCallback(): void { this.detached.schedule(); super.disconnectedCallback(); }
   override adoptedCallback(): void {
-    this.clearSourceLifecycle(); this.sourcePages.adopted(); this.announcements.adopted(); super.adoptedCallback();
+    this.detached.cancel(); this.clearSourceLifecycle(); this.sourcePages.adopted(); this.announcements.adopted(); super.adoptedCallback();
   }
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.pairVersion++;
@@ -478,6 +481,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     } else value = this.reviewValue(selected);
     return html`<lr-rubric-form
       part="review"
+      .strings=${this.strings}
       .keys=${this.normalizedRubricKeys}
       .value=${value}
       item-id=${selected.id}
@@ -525,6 +529,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
         : nothing}
       <lr-diff-view
         part="diff-view"
+        .strings=${this.strings}
         layout=${comparing ? 'split' : 'unified'}
         .oldText=${baselineOutput}
         .newText=${selectedOutput}

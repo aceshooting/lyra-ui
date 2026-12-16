@@ -142,7 +142,7 @@ export const styles = css`
     background: var(--lr-checkpoint-confirm-hover-bg, ${hoverFill('var(--_lr-checkpoint-confirm-fill)')});
   }
   [part='confirm-button']:active {
-    background: var(--lr-checkpoint-confirm-active-bg, ${activeFill('var(--_lr-checkpoint-confirm-fill)')});
+    background: var(--lr-checkpoint-confirm-active-bg, ${activeFill('var(--lr-checkpoint-confirm-hover-bg, var(--_lr-checkpoint-confirm-fill))')});
   }
   [part='cancel-button']:hover {
     background: var(--lr-checkpoint-cancel-hover-bg, var(--lr-color-surface-raised));

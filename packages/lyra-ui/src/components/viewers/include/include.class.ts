@@ -8,6 +8,7 @@ import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTarge
 import {
   resolveOwnerFetchTarget,
   type OwnerFetchTarget,
+  isResourceLimitError,
 } from '../../../internal/resource-loader.js';
 import type { ResourceCacheLease } from '../../../internal/safe-resource-cache.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
@@ -20,7 +21,7 @@ import {
 } from './include-resource.js';
 import { styles } from './include.styles.js';
 import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/document-anchors.js';
-import { elementsIncludingTemplateContents, sanitizePassiveMarkup } from '../../../internal/passive-markup.js';
+import { assertPassiveSvgLimits, elementsIncludingTemplateContents, sanitizePassiveMarkup } from '../../../internal/passive-markup.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -392,7 +393,13 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       this.fail(0, 'missing-sanitizer');
       return null;
     }
-    return sanitizePassiveMarkup(sanitizer, markup, this.ownerDocument, 'transclusion');
+    try {
+      return sanitizePassiveMarkup(sanitizer, markup, this.ownerDocument, 'transclusion');
+    } catch (error) {
+      if (!isResourceLimitError(error)) throw error;
+      this.fail(0, 'resource-too-large', error);
+      return null;
+    }
   }
 
   private fragmentFromSanitized(markup: string, fragmentId: string): DocumentFragment | null {
@@ -522,6 +529,15 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       const fragment = this.fragmentFromSanitized(markup, fragmentId);
       if (!fragment) {
         this.fail(0, 'missing-fragment');
+        return;
+      }
+      // Extraction and id rebasing change what renders, so the sanitizer's own ceilings are applied
+      // again to exactly what is inserted.
+      try {
+        assertPassiveSvgLimits(fragment);
+      } catch (error) {
+        if (!isResourceLimitError(error)) throw error;
+        this.fail(0, 'resource-too-large', error);
         return;
       }
       if (

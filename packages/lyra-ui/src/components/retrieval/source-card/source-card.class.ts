@@ -271,6 +271,27 @@ export class LyraSourceCard extends LyraSourceCardBase {
     this.emit('lr-toggle', { itemId: this.eventSourceId, expanded: this.fullExpanded });
   };
 
+  private get titleButton(): HTMLButtonElement | null {
+    return this.renderRoot?.querySelector<HTMLButtonElement>('[part="title"]') ?? null;
+  }
+
+  /** Focuses the title button. Before the first render the focus waits for it; a disabled card
+   *  takes no focus. */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (!this.disabled) this.titleButton?.focus(options);
+  }
+
+  /** Removes focus from the title button. */
+  override blur(): void {
+    this.titleButton?.blur();
+  }
+
+  /** Activates the title, as a click on it does (`lr-open`); a disabled card does nothing. */
+  override click(): void {
+    if (!this.disabled) this.titleButton?.click();
+  }
+
   override render(): TemplateResult {
     // Same closed vocabularies `<lr-button>` validates against, for the same reason: an
     // unrecognized token on a real control is worse than no token at all.

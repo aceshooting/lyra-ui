@@ -29,6 +29,21 @@ async function review(el: LyraEvalResult, id: string) {
 }
 
 describe('eval result source', () => {
+  it('keeps the accepted page across a same-task move and requests nothing again', async () => {
+    const { source, pages } = provider();
+    const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePageSize=${3} .dataSource=${source}></lr-eval-result>`);
+    await table(el, 'r0');
+    const requested = pages.length;
+    const sibling = document.createElement('div');
+    el.parentNode!.insertBefore(sibling, el);
+    sibling.after(el);
+    el.parentNode!.append(el);
+    await el.updateComplete;
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(pages.length).to.equal(requested);
+    expect(el.sourceTotal).to.equal(12);
+    sibling.remove();
+  });
   it('primes the first global fallback on the same page lane before an initial nonzero page', async () => {
     const { source, pages, lookups } = provider();
     const el = await fixture<LyraEvalResult>(html`<lr-eval-result .sourcePage=${2} .sourcePageSize=${3} .dataSource=${source}></lr-eval-result>`);
@@ -160,7 +175,8 @@ it('rejects malformed fixed fields and oversized configured review without trave
 });
 it('clears retained page and pair work on disconnect and reconnects at the requested page', async () => {
   const data = provider(); const el = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${data.source} .sourcePage=${1} .sourcePageSize=${3}></lr-eval-result>`);
-  await table(el, 'r3'); await review(el, 'r0'); const parent = el.parentNode!; el.remove(); parent.appendChild(el);
+  // A real disconnect (a task passes) clears the page; a same-task move keeps it (tested above).
+  await table(el, 'r3'); await review(el, 'r0'); const parent = el.parentNode!; el.remove(); await new Promise(resolve => setTimeout(resolve)); parent.appendChild(el);
   await table(el, 'r3'); await review(el, 'r0'); expect(data.pages).to.deep.equal([[0, 1], [1, 3], [0, 1], [1, 3]]);
 });
 it('keeps initial failure quiet and announces later page failure exactly once', async () => {

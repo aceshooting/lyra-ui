@@ -642,6 +642,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (!target || !target.matches('[part~="source-row"]')) return;
     const forwardKey = this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
     if (event.key !== 'F2' && (event.key !== forwardKey || target.hasAttribute('aria-expanded'))) return;
+    // F2 is this hand-off's own key, so another handler that already took it wins.
+    if (event.key === 'F2' && event.defaultPrevented) return;
     const copyButton = target.querySelector<HTMLButtonElement>('[part="copy-button"]');
     if (!copyButton || copyButton.disabled) return;
     event.preventDefault();

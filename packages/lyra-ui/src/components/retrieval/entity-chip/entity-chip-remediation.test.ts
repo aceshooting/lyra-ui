@@ -99,12 +99,13 @@ it('keeps the focus ring while a keyboard-focused chip is pressed under forced c
     const focusedWidth = getComputedStyle(base).outlineWidth;
     expect(parseFloat(focusedWidth)).to.be.greaterThan(0);
     // A keyboard press is claimed by the chip, so press with the pointer on the focused chip.
-    const box = base.getBoundingClientRect();
-    await sendMouse({ type: 'move', position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
+    await hoverUntilMatched(base, 'the pointer reaches the focused chip');
+    expect(getComputedStyle(base).outlineWidth, 'hovered').to.equal(focusedWidth);
     await sendMouse({ type: 'down' });
     try {
-      if (!base.matches(':active') || !base.matches(':focus-visible')) this.skip();
-      expect(getComputedStyle(base).outlineWidth).to.equal(focusedWidth);
+      await waitUntil(() => base.matches(':active'), 'the chip is pressed');
+      // Pressing may move focus modality; the ring is owed only while focus stays visible.
+      if (base.matches(':focus-visible')) expect(getComputedStyle(base).outlineWidth, 'pressed').to.equal(focusedWidth);
     } finally {
       await sendMouse({ type: 'up' });
       await resetMouse();

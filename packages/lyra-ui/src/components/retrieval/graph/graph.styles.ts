@@ -139,7 +139,7 @@ export const styles = css`
   }
   [part="spatial-control"]:active:where(:not(:disabled)),
   [part="spatial-list-item"]:active {
-    background: ${activeFill('var(--_lr-spatial-fill)')};
+    background: ${activeFill('var(--lr-graph-spatial-control-hover-bg, var(--_lr-spatial-fill))')};
   }
   [part="spatial-control"]:focus-visible,
   [part="spatial-list-item"]:focus-visible {

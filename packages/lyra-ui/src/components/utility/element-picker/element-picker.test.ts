@@ -7,15 +7,11 @@ import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-element-picker.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 interface Stage {
   root: HTMLElement;
   picker: LyraElementPicker;
-}
-
-function center(element: Element): [number, number] {
-  const rect = element.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
 }
 
 async function stage(attributes = ''): Promise<Stage> {

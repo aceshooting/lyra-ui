@@ -1,6 +1,6 @@
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { captureReentrantUpdateWarning } from '../../../../test/expected-lit-update.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
@@ -10,6 +10,9 @@ import type { LyraGraph, GraphSource } from '../graph/graph.class.js';
 import type { LyraGraphSourceQuery } from '../../../data-sources.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
 import type { LyraEntityCard } from '../entity-card/entity-card.class.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 type Explorer = LyraKnowledgeGraphExplorer & { graphSource: GraphSource | undefined; sourcePage: number; sourcePageSize: number; readonly sourceTotal: number | null; revealSourceKey(key: string): Promise<boolean> };
 function provider() {
  const ids = new Uint32Array(1_000_000); for(let i=0;i<ids.length;i++) ids[i]=i;

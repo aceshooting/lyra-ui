@@ -1,4 +1,5 @@
 export type {} from '../../forms/select/select.class.js';
+import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 export type {} from '../../forms/combobox/option.class.js';
 export type {} from '../../forms/input/number-input.class.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
@@ -256,7 +257,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     schema: { attribute: false, noAccessor: true },
     value: { attribute: false, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },

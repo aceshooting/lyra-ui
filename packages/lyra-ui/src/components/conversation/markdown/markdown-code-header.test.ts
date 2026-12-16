@@ -10,6 +10,7 @@ import jsonGrammar from 'shiki/langs/json.mjs';
 import '../../lr-markdown.js';
 import '../../lr-markdown-core.js';
 import type { LyraMarkdown } from '../../lr-markdown.js';
+import { withClipboard } from '../../../../test/clipboard.js';
 
 describe('code-block header', () => {
   for (const name of ['lr-markdown', 'lr-markdown-core'] as const) {
@@ -194,16 +195,9 @@ describe('code-block header labels, keyboard and direction', () => {
 type ClipboardWrite = (text: string) => Promise<void>;
 
 /** Replaces `navigator.clipboard` for the duration of `run`, restoring the original afterwards. */
-async function withClipboard(writeText: ClipboardWrite, run: () => Promise<void>): Promise<void> {
-  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-  try {
-    await run();
-  } finally {
-    if (original) Object.defineProperty(navigator, 'clipboard', original);
-    else Reflect.deleteProperty(navigator, 'clipboard');
-  }
-}
+/** Runs `run` with a clipboard whose `writeText` is `writeText`. */
+const withWriteText = (writeText: ClipboardWrite, run: () => Promise<void>): Promise<void> =>
+  withClipboard({ writeText }, run);
 
 const politeSinks = (doc: Document = document): HTMLElement[] =>
   [...doc.querySelectorAll<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)];
@@ -241,7 +235,7 @@ describe('code-block header: copy outcomes, announcements and timing', () => {
   for (const name of ['lr-markdown', 'lr-markdown-core'] as const) {
     it(`${name} reports a denied write with the default failure name, title and error part`, async () => {
       const { el } = await mountHeader(name, '```js\nsource\n```');
-      await withClipboard(async () => { throw new DOMException('denied', 'NotAllowedError'); }, async () => {
+      await withWriteText(async () => { throw new DOMException('denied', 'NotAllowedError'); }, async () => {
         const event = oneEvent(el, 'lr-copy-error');
         copyButtons(el)[0]!.click();
         const outcome = (await event) as CustomEvent<{ ok: boolean; reason: string; text: string }>;
@@ -256,7 +250,7 @@ describe('code-block header: copy outcomes, announcements and timing', () => {
 
     it(`${name} reverts the success state after the confirmation window`, async () => {
       const { el } = await mountHeader(name, '```js\nsource\n```');
-      await withClipboard(async () => undefined, async () => {
+      await withWriteText(async () => undefined, async () => {
         const event = oneEvent(el, 'lr-copy');
         copyButtons(el)[0]!.click();
         await event;
@@ -276,7 +270,7 @@ describe('code-block header: copy outcomes, announcements and timing', () => {
       const { el } = await mountHeader(name, '```js\nsource\n```');
       expect(politeSinks().length).to.equal(1);
       expect(el.shadowRoot!.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}]`) === null).to.equal(true);
-      await withClipboard(async () => undefined, async () => {
+      await withWriteText(async () => undefined, async () => {
         for (let press = 0; press < 2; press++) {
           const event = oneEvent(el, 'lr-copy');
           copyButtons(el)[0]!.click();
@@ -344,7 +338,7 @@ describe('code-block header: status lifecycle', () => {
       const block = (text: string): string => `\`\`\`js\n${text}\n\`\`\``;
       const { el } = await mountHeader(name, `${block('one();')}\n\n${block('two();')}`);
       const success = 'code-block-copy code-block-copy-success';
-      await withClipboard(async () => undefined, async () => {
+      await withWriteText(async () => undefined, async () => {
         await copyBlock(el, 0);
         expect(frameParts(el)).to.deep.equal([success, 'code-block-copy']);
         el.headingOffset = 1;
@@ -376,7 +370,7 @@ describe('code-block header: status lifecycle', () => {
       el.codeBlockHeader = true;
       await waitUntil(() => copyButtons(el).length === 1, 'frames never returned');
       // A copy that announces proves the controller reacquired its announcement sink.
-      await withClipboard(async () => undefined, async () => {
+      await withWriteText(async () => undefined, async () => {
         const event = oneEvent(el, 'lr-copy');
         copyButtons(el)[0]!.click();
         await event;
@@ -389,7 +383,7 @@ describe('code-block header: status lifecycle', () => {
       let copies = 0;
       el.addEventListener('lr-copy', () => copies++);
       let settle: (() => void) | undefined;
-      await withClipboard(() => new Promise<void>((resolve) => { settle = resolve; }), async () => {
+      await withWriteText(() => new Promise<void>((resolve) => { settle = resolve; }), async () => {
         copyButtons(el)[0]!.click();
         el.remove();
         settle!();
@@ -399,7 +393,7 @@ describe('code-block header: status lifecycle', () => {
         await el.updateComplete;
         expect(politeMessages().length).to.equal(0);
       });
-      await withClipboard(async () => undefined, async () => {
+      await withWriteText(async () => undefined, async () => {
         const event = oneEvent(el, 'lr-copy');
         copyButtons(el)[0]!.click();
         await event;
@@ -415,7 +409,7 @@ describe('code-block header: status lifecycle', () => {
       let copies = 0;
       el.addEventListener('lr-copy', () => copies++);
       let settle: (() => void) | undefined;
-      await withClipboard(() => new Promise<void>((resolve) => { settle = resolve; }), async () => {
+      await withWriteText(() => new Promise<void>((resolve) => { settle = resolve; }), async () => {
         copyButtons(el)[0]!.click();
         frameDocument.body.append(frameDocument.adoptNode(el));
         await el.updateComplete;
@@ -491,7 +485,7 @@ describe('code-block header: locale, geometry, pointer and media', () => {
         const expected = getComputedStyle(probe).color;
         probe.remove();
         const write = outcome === 'success' ? async () => undefined : async () => { throw new DOMException('denied', 'NotAllowedError'); };
-        await withClipboard(write, async () => {
+        await withWriteText(write, async () => {
           try {
             await hoverUntilMatched(button, 'copy button never hovered');
             await sendMouse({ type: 'down' });
@@ -558,7 +552,7 @@ describe('code-block header: forgery, fallback highlights and focus restore', ()
 
     it(`${name} leaves authored chrome lookalikes unstyled and inert`, async () => {
       const writes: string[] = [];
-      await withClipboard(async (text) => { writes.push(text); }, async () => {
+      await withWriteText(async (text) => { writes.push(text); }, async () => {
         const { el } = await mountHeader(name, [
           '<div part="code-block-frame" data-lr-code-frame="x:0"><button part="code-block-copy">Fake</button></div>',
           '',
@@ -587,7 +581,7 @@ describe('code-block header: forgery, fallback highlights and focus restore', ()
     for (const htmlMode of ['escape', 'trusted'] as const) {
       it(`${name} decorates and copies in ${htmlMode} mode`, async () => {
         const { el } = await mountHeader(name, '```js\nmode();\n```', { props: { htmlMode } });
-        await withClipboard(async () => undefined, async () => {
+        await withWriteText(async () => undefined, async () => {
           const event = oneEvent(el, 'lr-copy');
           copyButtons(el)[0]!.click();
           expect(((await event) as CustomEvent<{ text: string }>).detail.text).to.equal('mode();');

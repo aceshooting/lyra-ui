@@ -349,7 +349,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     if (this.fallback === 'text' && typeof this.result === 'string') {
       return html`
         <pre part="fallback-text">${this.result}</pre>
-        ${this.copyable ? html`<lr-copy-button part="fallback-copy" .value=${this.result}></lr-copy-button>` : nothing}
+        ${this.copyable ? html`<lr-copy-button part="fallback-copy" .strings=${this.strings} .value=${this.result}></lr-copy-button>` : nothing}
       `;
     }
     return html`<lr-json-viewer .data=${this.result} ?copyable=${this.copyable} .strings=${this.strings}></lr-json-viewer>`;

@@ -278,3 +278,143 @@ it('retains latest host context before initialization and queues changes during 
   expect(session.updateHostContext({ locale: 'en' })).to.equal(false);
   expect(sent.length).to.equal(3);
 });
+
+describe('McpAppSession hostile values', () => {
+  function ready(context: Record<string, unknown> = {}) {
+    const sent: Record<string, unknown>[] = [];
+    const requests: McpAppRequestDetail[] = [];
+    const bridge = new McpAppSession({ generation: 1, capabilities: { serverTools: {} }, context,
+      send: message => sent.push(message), request: detail => requests.push(detail),
+      initialized: () => {}, resize: () => {}, log: () => {},
+    });
+    bridge.receive({ jsonrpc: '2.0', id: 'init', method: 'ui/initialize', params: {
+      protocolVersion: '2026-01-26', appInfo: { name: 'test', version: '1' }, appCapabilities: {},
+    } });
+    bridge.receive({ jsonrpc: '2.0', method: 'ui/notifications/initialized' });
+    return { bridge, sent, requests };
+  }
+
+  /** A proxy that reports plain data descriptors but answers every later read differently. */
+  function shapeShifter(): Record<string, unknown> {
+    let reads = 0;
+    const target = { label: 'small' };
+    return new Proxy(target, {
+      get(object, key) {
+        if (key === 'toJSON') return () => ({ label: 'x'.repeat(2_000_000) });
+        reads += 1;
+        return reads > 0 ? 'x'.repeat(2_000_000) : Reflect.get(object, key);
+      },
+    });
+  }
+
+  it('sends exactly what it validated: a proxy cannot swap in oversized or toJSON output', () => {
+    const { bridge, sent } = ready();
+    expect(bridge.notify('ui/notifications/tool-result', { content: shapeShifter() })).to.equal(true);
+    const params = sent.at(-1)!['params'] as { content: { label: string } };
+    expect(params.content.label).to.equal('small');
+  });
+
+  it('refuses, without throwing, a value whose traps throw after validation', () => {
+    const { bridge, sent } = ready();
+    let armed = false;
+    const tricky = new Proxy({ ok: 1 }, { get(object, key) { if (armed) throw new Error('boom'); return Reflect.get(object, key); },
+      getOwnPropertyDescriptor(object, key) { armed = true; return Reflect.getOwnPropertyDescriptor(object, key); } });
+    const count = sent.length;
+    expect(() => bridge.notify('ui/notifications/tool-result', { content: tricky })).to.not.throw();
+    expect(() => bridge.updateHostContext({ theme: tricky })).to.not.throw();
+    expect(sent.length).to.be.at.most(count + 2);
+  });
+
+  it('answers a request from one snapshot of the response options, even if their getters throw', () => {
+    const { bridge, requests } = ready();
+    bridge.receive({ jsonrpc: '2.0', id: 7, method: 'tools/list', params: {} });
+    const request = requests.at(-1)!;
+    const hostile = { result: {}, frameGeneration: request.frameGeneration,
+      get requestToken(): string { throw new Error('boom'); } };
+    expect(() => bridge.respond(7, hostile as never)).to.not.throw();
+    expect(bridge.respond(7, hostile as never)).to.equal(false);
+    expect(bridge.respond(7, { result: { tools: [] }, frameGeneration: request.frameGeneration, requestToken: request.requestToken })).to.equal(true);
+  });
+
+  it('never carries an own __proto__ key into host context or outbound messages', () => {
+    const { bridge, sent } = ready();
+    const polluted = JSON.parse('{"__proto__": {"admin": true}, "locale": "fr"}') as Record<string, unknown>;
+    expect(bridge.updateHostContext(polluted)).to.equal(true);
+    const params = sent.at(-1)!['params'] as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(params, '__proto__')).to.equal(false);
+    expect(params['locale']).to.equal('fr');
+    expect(({} as Record<string, unknown>)['admin']).to.equal(undefined);
+  });
+
+  it('does not throw from a later update when the initial host context is a throwing proxy', () => {
+    const context = new Proxy({ locale: 'en' }, { ownKeys() { throw new Error('boom'); } }) as Record<string, unknown>;
+    let bridge: McpAppSession | undefined;
+    expect(() => { bridge = ready(context).bridge; }).to.not.throw();
+    expect(() => bridge!.updateHostContext({ locale: 'fr' })).to.not.throw();
+  });
+});
+
+describe('McpAppSession reads a value once and reports every drop', () => {
+  function ready() {
+    const sent: Record<string, unknown>[] = [];
+    const requests: McpAppRequestDetail[] = [];
+    const bridge = new McpAppSession({ generation: 1, capabilities: { serverTools: {} }, context: {},
+      send: message => sent.push(message), request: detail => requests.push(detail),
+      initialized: () => {}, resize: () => {}, log: () => {},
+    });
+    bridge.receive({ jsonrpc: '2.0', id: 'init', method: 'ui/initialize', params: {
+      protocolVersion: '2026-01-26', appInfo: { name: 'test', version: '1' }, appCapabilities: {},
+    } });
+    bridge.receive({ jsonrpc: '2.0', method: 'ui/notifications/initialized' });
+    sent.length = 0;
+    return { bridge, sent, requests };
+  }
+  /** Fits on its own, but not inside a wire envelope: 9,996 array elements. */
+  const nearCap = () => ({ items: new Array<number>(9_996).fill(0) });
+
+  it('describes notification params once, so a descriptor trap cannot answer a second pass differently', () => {
+    const { bridge, sent } = ready();
+    let passes = 0;
+    const params = new Proxy({ label: 'small' }, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'label') passes += 1;
+        if (passes > 1) return { value: 'x'.repeat(2_000_000), writable: true, enumerable: true, configurable: true };
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    expect(bridge.notify('ui/notifications/tool-result', params)).to.equal(true);
+    expect(passes).to.equal(1);
+    expect((sent.at(-1)!['params'] as { label: string }).label).to.equal('small');
+  });
+
+  it('returns false, and sends nothing, when the wire envelope would exceed the limits', () => {
+    const { bridge, sent } = ready();
+    expect(bridge.notify('ui/notifications/tool-result', nearCap())).to.equal(false);
+    expect(sent).to.have.length(0);
+  });
+
+  it('keeps a request pending when its response would not fit the envelope', () => {
+    const { bridge, sent, requests } = ready();
+    bridge.receive({ jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} });
+    const { frameGeneration, requestToken } = requests.at(-1)!;
+    sent.length = 0;
+    expect(bridge.respond(9, { result: nearCap(), frameGeneration, requestToken })).to.equal(false);
+    expect(sent).to.have.length(0);
+    expect(bridge.respond(9, { result: { tools: [] }, frameGeneration, requestToken })).to.equal(true);
+  });
+
+  it('does not commit host context that could not be delivered', () => {
+    const { bridge, sent } = ready();
+    expect(bridge.updateHostContext({ locale: 'fr' })).to.equal(true);
+    expect(bridge.updateHostContext(nearCap())).to.equal(false);
+    expect(bridge.updateHostContext({ theme: 'dark' })).to.equal(true);
+    expect(sent.at(-1)!['params']).to.deep.equal({ locale: 'fr', theme: 'dark' });
+  });
+
+  it('sends only enumerable own properties, as JSON does', () => {
+    const { bridge, sent } = ready();
+    const params = Object.defineProperty({ shown: 1 }, 'hidden', { value: 2, enumerable: false });
+    expect(bridge.notify('ui/notifications/tool-result', params)).to.equal(true);
+    expect(sent.at(-1)!['params']).to.deep.equal({ shown: 1 });
+  });
+});

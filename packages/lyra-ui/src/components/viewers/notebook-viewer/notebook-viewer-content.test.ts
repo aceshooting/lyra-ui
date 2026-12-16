@@ -150,3 +150,35 @@ describe('lr-notebook-viewer src replacement and anchors', () => {
     await waitUntil(() => results.includes(true), 'the co-assigned anchor did not resolve');
   });
 });
+
+describe('lr-notebook-viewer caller-owned notebook objects', () => {
+  const jsonViewer = (el: LyraNotebookViewer) =>
+    el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('lr-json-viewer') as (Element & { data?: unknown }) | null;
+
+  it('renders the notebook it validated, so mutating the caller object afterwards cannot break rendering', async () => {
+    const notebook = doc([{ output_type: 'execute_result', data: { 'application/json': '{"ok": true}' } }]);
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault(); };
+    window.addEventListener('error', onError);
+    try {
+      const el = await mount(notebook);
+      const output = (notebook.cells[0] as unknown as { outputs: { data: Record<string, unknown> }[] }).outputs[0]!;
+      output.data['application/json'] = '{not json';
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(errors.map(String)).to.deep.equal([]);
+      await waitUntil(() => jsonViewer(el) !== null);
+      expect(jsonViewer(el)!.data).to.deep.equal({ ok: true });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
+  it('rejects a revoked proxy as an invalid notebook without throwing from the setter', async () => {
+    const el = await fixture<LyraNotebookViewer>(html`<lr-notebook-viewer></lr-notebook-viewer>`);
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() => { el.notebook = proxy as never; }).to.not.throw();
+    await el.updateComplete;
+  });
+});

@@ -88,7 +88,13 @@ export function acquireSanitizedIncludeResource(
       const sanitizer = await loadDompurify();
       signal?.throwIfAborted();
       if (!sanitizer) throw new IncludeResourceError('missing-sanitizer', 0);
-      return sanitizePassiveMarkup(sanitizer, raw, owner.document, 'transclusion');
+      try {
+        return sanitizePassiveMarkup(sanitizer, raw, owner.document, 'transclusion');
+      } catch (error) {
+        // An SVG past its element, depth or reference ceilings is too large, not a network failure.
+        if (isResourceLimitError(error)) throw new IncludeResourceError('resource-too-large', 0, error);
+        throw error;
+      }
     },
     { cache },
   );

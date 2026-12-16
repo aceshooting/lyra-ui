@@ -133,16 +133,25 @@ function slideOrder(presentation: Document | null, relationships: Relationship[]
 }
 
 /** Text of one DrawingML paragraph: runs and fields, with line breaks. */
+/** Nesting read inside one paragraph; a file nesting deeper is hostile, and its deeper text is dropped. */
+const MAX_PARAGRAPH_DEPTH = 256;
+
 function paragraphText(paragraph: Element): string {
   let text = '';
-  const visit = (node: Element): void => {
-    for (const child of node.children) {
-      if (child.namespaceURI === DRAWING && child.localName === 't') text += child.textContent;
-      else if (child.namespaceURI === DRAWING && child.localName === 'br') text += '\n';
-      else visit(child);
+  // Iterative, in document order: a hostile part nesting thousands of levels cannot overflow the stack.
+  const stack: Array<{ node: Element | null; depth: number }> = [{ node: paragraph.firstElementChild, depth: 1 }];
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1]!;
+    const child = frame.node;
+    if (!child) {
+      stack.pop();
+      continue;
     }
-  };
-  visit(paragraph);
+    frame.node = child.nextElementSibling;
+    if (child.namespaceURI === DRAWING && child.localName === 't') text += child.textContent;
+    else if (child.namespaceURI === DRAWING && child.localName === 'br') text += '\n';
+    else if (frame.depth < MAX_PARAGRAPH_DEPTH) stack.push({ node: child.firstElementChild, depth: frame.depth + 1 });
+  }
   return text;
 }
 

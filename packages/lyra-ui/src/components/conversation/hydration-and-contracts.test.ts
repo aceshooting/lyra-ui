@@ -71,6 +71,7 @@ describe('prompt suggestions', () => {
   it('renders the suggestion popup only when suggestions are configured', async () => {
     const prompt = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
     expect(prompt.shadowRoot!.querySelector('lr-mention-popover') === null).to.equal(true);
+    expect(customElements.get('lr-mention-popover') === undefined, 'no popover is loaded before suggestions exist').to.equal(true);
     prompt.mentionItems = [{ suggestionId: 'ada', label: 'Ada' }];
     await prompt.updateComplete;
     const popover = prompt.shadowRoot!.querySelector('lr-mention-popover')!;

@@ -304,6 +304,32 @@ describe('lr-archive-viewer', () => {
       restore();
     }
   });
+  it('retires the previous archive as soon as src changes, before the next load starts', async () => {
+    const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
+    const first = await buildZip({ 'first.txt': 'a' });
+    const second = await buildZip({ 'second.txt': 'b', 'more.txt': 'c' });
+    const firstBody = deferred<ArrayBuffer>();
+    const original = window.fetch;
+    window.fetch = ((url: string) => Promise.resolve({ ok: true, status: 200, statusText: 'OK',
+      arrayBuffer: () => String(url).includes('first') ? firstBody.promise : Promise.resolve(second) } as Response)) as typeof window.fetch;
+    try {
+      el.src = 'https://example.test/first.zip';
+      await el.updateComplete;
+      await aTimeout(20);
+      const loads: number[] = [];
+      el.addEventListener('lr-load', () => loads.push(loads.length));
+      el.src = 'https://example.test/second.zip';
+      firstBody.resolve(first);
+      await waitUntil(() => loads.length > 0, 'the second archive loaded');
+      await aTimeout(20);
+      expect(loads.length).to.equal(1);
+      expect(await el.search('first')).to.equal(0);
+      expect(await el.search('second')).to.equal(1);
+    } finally {
+      window.fetch = original;
+    }
+  });
+
   it('applies a search issued while the archive is still loading once its listing arrives', async () => {
     const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
     const buffer = await buildZip({ 'README.md': 'a', 'docs/readme.txt': 'b', 'other.txt': 'c' });

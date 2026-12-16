@@ -5,6 +5,7 @@ import '../../lr-agent-eval-dashboard.js';
 import type { LyraAgentEvalDashboard } from './agent-eval-dashboard.class.js';
 import type { LyraStat } from '../../data/stat/stat.class.js';
 import type { LyraLiteChart } from '../../charts/chart/lite-chart.class.js';
+import { roundedCenterOf as centre } from '../../../../test/geometry.js';
 // These locale-formatting fixtures intentionally retain English messages.
 expectLocaleFallback('de-DE', [
   'evaluationDashboardLabel',
@@ -396,10 +397,6 @@ it('keeps a hover tint on the selected metric, not only on the unselected ones',
   await el.updateComplete;
   const selected = el.shadowRoot!.querySelector<HTMLElement>('[part="metric"][aria-pressed="true"]')!;
   const unselected = el.shadowRoot!.querySelector<HTMLElement>('[part="metric"][aria-pressed="false"]')!;
-  const centre = (element: HTMLElement): [number, number] => {
-    const rect = element.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  };
   await resetMouse();
   const selectedRest = getComputedStyle(selected).backgroundColor;
   const unselectedRest = getComputedStyle(unselected).backgroundColor;
@@ -482,7 +479,6 @@ it('mixes the pressed selected metric from --lr-agent-eval-dashboard-active-bg',
   }
 });
 
-
 it('paints the selected metric from active-bg and ignores the retired active-background token', async () => {
   const selectedFill = async (style = '') => {
     const el = await fixture<LyraAgentEvalDashboard>(html`
@@ -526,7 +522,6 @@ describe('lr-agent-eval-dashboard metric requests', () => {
     expect(seen).to.deep.equal(['lr-metric-change-request:a']);
   });
 });
-
 
 it('announces a newly bounded history in the adopted document without repeating it on a stable render', async () => {
   const message = 'Run window 2';

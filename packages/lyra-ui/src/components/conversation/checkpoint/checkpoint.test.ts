@@ -6,6 +6,7 @@ import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-checkpoint.js';
 import type { LyraCheckpoint } from '../../lr-checkpoint.js';
+import { roundedCenterOf as centerOf } from '../../../../test/geometry.js';
 
 // These locale-formatting fixtures intentionally retain English messages.
 expectLocaleFallback('de-DE', [
@@ -640,10 +641,6 @@ it('keeps the confirm group open on primary pointer clicks inside it and dismiss
   `);
   const el = wrapper.querySelector<LyraCheckpoint>('lr-checkpoint')!;
   const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
-  const centerOf = (target: Element): [number, number] => {
-    const rect = target.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  };
   const clickWithMouse = async (target: Element): Promise<void> => {
     await sendMouse({ type: 'click', position: centerOf(target) });
   };

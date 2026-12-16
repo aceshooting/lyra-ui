@@ -5,6 +5,7 @@ import '../../lr-markdown.js';
 import '../../lr-markdown-core.js';
 import type { MarkdownStreamingRenderMode } from './markdown-base.class.js';
 import { loadMarkdownDeps } from './markdown-loader.js';
+import { withClipboard } from '../../../../test/clipboard.js';
 
 const tags = ['lr-markdown', 'lr-markdown-core'] as const;
 const fencedSource = 'const message = "<b> & café 🚀";\n';
@@ -53,19 +54,9 @@ function copyControl(el: MarkdownChromeElement): HTMLButtonElement {
   return el.shadowRoot!.querySelector('[part~="code-block-copy"]') as HTMLButtonElement;
 }
 
-async function withClipboard(writes: string[], run: () => Promise<void>): Promise<void> {
-  const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-  Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText: (text: string) => { writes.push(text); return Promise.resolve(); } },
-    configurable: true,
-  });
-  try {
-    await run();
-  } finally {
-    if (original) Object.defineProperty(navigator, 'clipboard', original);
-    else Reflect.deleteProperty(navigator, 'clipboard');
-  }
-}
+/** Runs `run` with a clipboard that records each written text into `writes`. */
+const withRecordedWrites = (writes: string[], run: () => Promise<void>): Promise<void> =>
+  withClipboard({ writeText: (text: string) => { writes.push(text); return Promise.resolve(); } }, run);
 
 for (const tagName of tags) {
   describe(`${tagName} code-block chrome`, () => {
@@ -95,7 +86,7 @@ for (const tagName of tags) {
       expect(copy.getAttribute('aria-label')).to.equal('Copy source');
 
       const writes: string[] = [];
-      await withClipboard(writes, async () => {
+      await withRecordedWrites(writes, async () => {
         copy.click();
         await waitUntil(() => writes.length === 1);
       });

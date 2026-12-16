@@ -45,42 +45,98 @@ export function mcpRecord(value: unknown): Record<string, unknown> | null {
   return isSafeNonArrayObject(value) ? value : null;
 }
 
-/** Bound wire values before normalization; undefined optional object fields are omitted by JSON. */
-export function boundedMcpValue(value: unknown): boolean {
+/**
+ * Validates and copies a wire value in one bounded pass, or returns `null`. Only plain data
+ * survives: strings, finite numbers (`-0` becomes `0`), booleans, `null`, dense arrays and plain
+ * or null-prototype objects whose own string-keyed properties are all data properties. Each value
+ * is read once, from the descriptor that was validated, so a `Proxy` cannot answer a later read
+ * differently, run a `toJSON`, or throw out of the caller; nothing is ever read through `[[Get]]`.
+ * Undefined object fields are omitted, as JSON omits them. An own `__proto__` key is dropped, so a
+ * copy can never be spread or assigned into a prototype downstream.
+ */
+function snapshotMcpValue(value: unknown): { readonly value: unknown } | null {
   const seen = new WeakSet<object>();
-  const pending: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
+  const root: { value: unknown } = { value: undefined };
+  const pending: { value: unknown; depth: number; assign: (copy: unknown) => void }[] =
+    [{ value, depth: 0, assign: (copy) => { root.value = copy; } }];
   let count = 0;
   let characters = 0;
-  while (pending.length) {
-    const current = pending.pop()!;
-    if (++count > 10_000 || current.depth > 32) return false;
-    const item = current.value;
-    if (typeof item === 'string') characters += item.length;
-    else if (typeof item === 'number') { if (!Number.isFinite(item)) return false; }
-    else if (item !== null && typeof item === 'object') {
-      try {
+  try {
+    while (pending.length) {
+      const current = pending.pop()!;
+      if (++count > 10_000 || current.depth > 32) return null;
+      const item = current.value;
+      if (typeof item === 'string') {
+        characters += item.length;
+        current.assign(item);
+      } else if (typeof item === 'number') {
+        if (!Number.isFinite(item)) return null;
+        current.assign(item === 0 ? 0 : item);
+      } else if (item === null || typeof item === 'boolean') {
+        current.assign(item);
+      } else if (typeof item === 'object') {
         const isArray = Array.isArray(item);
-        if (seen.has(item) || (isArray && item.length > 10_000)) return false;
+        if (seen.has(item)) return null;
         seen.add(item);
         const prototype: unknown = Object.getPrototypeOf(item);
-        if (!isArray && prototype !== null && Object.getPrototypeOf(prototype) !== null) return false;
-        const entries = Object.entries(Object.getOwnPropertyDescriptors(item));
-        if (entries.length + count + pending.length > 10_000 ||
-          (isArray && entries.length !== item.length + 1)) return false;
-        for (const [key, descriptor] of entries) {
-          if (isArray && key === 'length') continue;
-          if (!('value' in descriptor)) return false;
-          characters += key.length;
-          if (descriptor.value === undefined && !isArray) continue;
-          pending.push({ value: descriptor.value, depth: current.depth + 1 });
+        if (!isArray && prototype !== null && Object.getPrototypeOf(prototype) !== null) return null;
+        // Bounded before any per-property work: an array's length, then the key count, is checked
+        // first, so a huge value is refused without allocating a descriptor for each entry.
+        if (isArray) {
+          const length: unknown = Object.getOwnPropertyDescriptor(item, 'length')?.value;
+          if (typeof length !== 'number' || length > 10_000 || length + 1 + count + pending.length > 10_000) return null;
         }
-      } catch {
-        return false;
-      }
-    } else if (item !== null && typeof item !== 'boolean') return false;
-    if (characters > 1_048_576) return false;
+        const keys = Reflect.ownKeys(item);
+        if (keys.length + count + pending.length > 10_000) return null;
+        const entries: [string, PropertyDescriptor][] = [];
+        for (const key of keys) {
+          if (typeof key !== 'string') continue;
+          const descriptor = Object.getOwnPropertyDescriptor(item, key);
+          if (descriptor) entries.push([key, descriptor]);
+        }
+        const depth = current.depth + 1;
+        if (isArray) {
+          const length = (entries.find(([key]) => key === 'length')?.[1].value ?? -1) as number;
+          if (entries.length !== length + 1) return null;
+          const copy: unknown[] = new Array<unknown>(length);
+          for (const [key, descriptor] of entries) {
+            if (key === 'length') continue;
+            const index = Number(key);
+            if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key || !('value' in descriptor)) return null;
+            pending.push({ value: descriptor.value, depth, assign: (child) => { copy[index] = child; } });
+          }
+          current.assign(copy);
+        } else {
+          const copy: Record<string, unknown> = {};
+          for (const [key, descriptor] of entries) {
+            if (!('value' in descriptor)) return null;
+            // JSON leaves out non-enumerable properties, and so does the wire copy.
+            if (!descriptor.enumerable) continue;
+            characters += key.length;
+            if (descriptor.value === undefined || key === '__proto__') continue;
+            // Defined now, in source order; the value is filled in when the child is copied.
+            Object.defineProperty(copy, key, { value: undefined, writable: true, enumerable: true, configurable: true });
+            pending.push({ value: descriptor.value, depth, assign: (child) => { copy[key] = child; } });
+          }
+          current.assign(copy);
+        }
+      } else return null;
+      if (characters > 1_048_576) return null;
+    }
+  } catch {
+    return null;
   }
-  return true;
+  return root;
+}
+
+/** Whether a wire value is bounded plain data; see {@link snapshotMcpValue}. */
+export function boundedMcpValue(value: unknown): boolean {
+  return snapshotMcpValue(value) !== null;
+}
+
+/** The snapshot of a wire object, or `null` when it is not bounded plain object data. */
+function snapshotMcpRecord(value: unknown): Record<string, unknown> | null {
+  return mcpRecord(snapshotMcpValue(value)?.value);
 }
 
 function validId(value: unknown): value is McpAppRequestId {
@@ -115,13 +171,16 @@ export class McpAppSession {
     initialized: () => void;
     resize: (height: number) => void;
     log: (level: string, data: unknown) => void;
-  }) { this.hostContext = options.context; }
+  }) { this.hostContext = snapshotMcpRecord(options.context) ?? {}; }
 
-  private send(message: Record<string, unknown>): void {
-    if (this.phase !== 'closed' && boundedMcpValue(message)) {
-      const normalized = JSON.parse(JSON.stringify(message)) as Record<string, unknown>;
-      this.options.send({ jsonrpc: '2.0', ...normalized });
-    }
+  /** Snapshots the whole wire envelope once and sends that copy. Returns whether it was sent: an
+   *  envelope over the limits is dropped, and the caller must not report success. */
+  private send(message: Record<string, unknown>): boolean {
+    if (this.phase === 'closed') return false;
+    const normalized = snapshotMcpRecord({ jsonrpc: '2.0', ...message });
+    if (!normalized) return false;
+    this.options.send(normalized);
+    return true;
   }
 
   private error(id: McpAppRequestId, code: number, message: string): void {
@@ -129,8 +188,8 @@ export class McpAppSession {
   }
 
   receive(data: unknown): void {
-    if (this.phase === 'closed' || !boundedMcpValue(data)) return;
-    const message = mcpRecord(JSON.parse(JSON.stringify(data)));
+    if (this.phase === 'closed') return;
+    const message = snapshotMcpRecord(data);
     if (!message || message['jsonrpc'] !== '2.0') return;
     const id = message['id'];
     const method = message['method'];
@@ -251,34 +310,38 @@ export class McpAppSession {
 
   respond(id: McpAppRequestId, options: McpAppResponseOptions): boolean {
     const request = this.pending.get(id);
-    if (this.phase !== 'ready' || !request || options?.frameGeneration !== this.options.generation ||
-      options.requestToken !== request.requestToken || !boundedMcpValue(options)) return false;
-    const value = mcpRecord(JSON.parse(JSON.stringify(options)))!;
+    if (this.phase !== 'ready' || !request) return false;
+    // Every field is read from the one validated snapshot, never from the caller's object again.
+    const value = snapshotMcpRecord(options);
+    if (!value || value['frameGeneration'] !== this.options.generation || value['requestToken'] !== request.requestToken) return false;
     const error = mcpRecord(value['error']);
     const result = mcpRecord(value['result']);
     if (('result' in value) === ('error' in value) || (!result && (!error || !Number.isInteger(error['code']) || typeof error['message'] !== 'string'))) return false;
-    this.send({ id, ...(result ? { result } : { error }) });
+    if (!this.send({ id, ...(result ? { result } : { error }) })) return false;
     this.clearRequest(id, false);
     return true;
   }
 
   /** Retain host context for negotiation and deliver changes only once the app is ready. */
   updateHostContext(params: Record<string, unknown>): boolean {
-    if (this.phase === 'closing' || this.phase === 'closed' || !mcpRecord(params) || !boundedMcpValue(params)) return false;
-    const context = { ...this.hostContext, ...JSON.parse(JSON.stringify(params)) as Record<string, unknown> };
-    if (!boundedMcpValue(context)) return false;
+    if (this.phase === 'closing' || this.phase === 'closed') return false;
+    const change = snapshotMcpRecord(params);
+    if (!change) return false;
+    const context = { ...this.hostContext, ...change };
+    // Committed only when the notification that carries it fits on the wire.
+    if (!boundedMcpValue({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: context })) return false;
+    if (this.phase === 'ready' && !this.send({ method: 'ui/notifications/host-context-changed', params: context })) return false;
     this.hostContext = context;
-    if (this.phase === 'ready') this.notify('ui/notifications/host-context-changed', context);
-    else if (this.phase === 'initializing') this.pendingHostContext = true;
+    if (this.phase === 'initializing') this.pendingHostContext = true;
     return true;
   }
 
   notify(method: McpAppNotificationMethod, params: Record<string, unknown>): boolean {
     if (this.phase !== 'ready' || !['ui/notifications/tool-input', 'ui/notifications/tool-input-partial',
       'ui/notifications/tool-result', 'ui/notifications/tool-cancelled', 'ui/notifications/host-context-changed'].includes(method) ||
-      !mcpRecord(params) || !boundedMcpValue(params)) return false;
-    this.send({ method, params });
-    return true;
+      !mcpRecord(params)) return false;
+    // One snapshot, in send(): the params are never described twice.
+    return this.send({ method, params });
   }
 
   private isClosing(): boolean {

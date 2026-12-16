@@ -110,9 +110,38 @@ describe('styling', () => {
       );
     };
 
-    assertPressedIsStronger('node', 'fill');
+    // A one-pixel link and a hull mostly covered by its nodes cannot be hit reliably by a real
+    // pointer, so their rules are painted here; the node below takes the real pointer states.
     assertPressedIsStronger('link', 'stroke');
     assertPressedIsStronger('hull', 'fill');
+  });
+
+  it('mixes a node fill toward the shared partner under the real pointer, harder when pressed, without filters', async () => {
+    const el = (await fixture(html`<lr-graph renderer="svg" .nodes=${nodes} .edges=${links} .seed=${1}></lr-graph>`)) as LyraGraph;
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('[part="node"]').length === nodes.length, 'nodes rendered', { timeout: NODE_COUNT_TIMEOUT });
+    await el.updateComplete;
+    const probes = paintProbe(el.shadowRoot!);
+    const node = el.shadowRoot!.querySelector<SVGElement>('[part="node"]')!;
+    // Read settled fills only: the transition would otherwise hand back an in-between colour.
+    node.style.transition = 'none';
+    const fill = (): string => getComputedStyle(node).fill;
+    const resting = fill();
+    try {
+      await hoverUntilMatched(node, 'the pointer never hovered a node');
+      await waitUntil(() => fill() !== resting, 'the hovered node fill never rendered');
+      const hovered = fill();
+      expect(getComputedStyle(node).filter, 'hovered node filter').to.equal('none');
+      await sendMouse({ type: 'down' });
+      // The defect this guards: a pressed rule identical to the hover one.
+      await waitUntil(() => fill() !== hovered, 'the pressed node fill never differed from hover');
+      const pressed = fill();
+      expect(getComputedStyle(node).filter, 'pressed node filter').to.equal('none');
+      expect(channelDistance(probes.render(pressed), probes.render(resting))).to.be.greaterThan(
+        channelDistance(probes.render(hovered), probes.render(resting))
+      );
+    } finally {
+      await resetMouse();
+    }
   });
 
   for (const view of ['2d', '3d'] as const) {
@@ -149,8 +178,8 @@ describe('styling', () => {
     const el = (await fixture(html`<lr-graph></lr-graph>`)) as LyraGraph;
     const root = el.shadowRoot!;
     const probes = paintProbe(root);
+    // The node's real hovered filter is checked above under the pointer.
     for (const selector of [
-      "[part='node']:hover",
       "[part='link']:hover",
       "[part='hull']:hover",
     ]) {
