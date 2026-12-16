@@ -1,4 +1,5 @@
 import type { JsonValue } from '../types.js';
+import { formattingLocale } from './number-format.js';
 
 /** How a number column displays its values; `decimal` (the default) is a plain localized number. */
 type TableNumberStyle = 'decimal' | 'currency' | 'percent' | 'unit';
@@ -87,7 +88,7 @@ function numberOptions(format: TableNumberFormat, currency: string | undefined):
 export function tableNumberFormatter(format: TableNumberFormat, locale: string): (value: JsonValue | undefined, rowCurrency?: unknown) => string {
   const formatters = new Map<string, Intl.NumberFormat | undefined>();
   const broken = tableFormatProblem(format) !== undefined;
-  const displayLocale = canonicalLocale(format.locale) ?? locale;
+  const displayLocale = formattingLocale(canonicalLocale(format.locale) ?? locale);
   return (value, rowCurrency) => {
     const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
     if (broken || typeof value !== 'number' || !Number.isFinite(value)) return plain;
@@ -121,7 +122,8 @@ const plainFormatters = new Map<string, Intl.NumberFormat | undefined>();
  * An unformatted finite number in the locale, with the plain number format's three-digit default,
  * so `0.1 + 0.2` reads "0.3" and a large value gets the locale's grouping.
  */
-function formatPlainNumber(value: number, locale: string): string {
+function formatPlainNumber(value: number, requestedLocale: string): string {
+  const locale = formattingLocale(requestedLocale);
   if (!plainFormatters.has(locale)) {
     let formatter: Intl.NumberFormat | undefined;
     try { formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { formatter = undefined; }
@@ -132,7 +134,8 @@ function formatPlainNumber(value: number, locale: string): string {
 }
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-function cachedDateFormatter(kind: 'date' | 'datetime', locale: string): Intl.DateTimeFormat {
+function cachedDateFormatter(kind: 'date' | 'datetime', requestedLocale: string): Intl.DateTimeFormat {
+  const locale = formattingLocale(requestedLocale);
   const key = `${locale}\u0000${kind}`;
   let formatter = dateFormatters.get(key);
   if (!formatter) {

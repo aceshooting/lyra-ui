@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shippedLocales, translationExports } from './package-exports.mjs';
 import { relativeSpecifiersOutsideCatalog } from '../../lyra-ui/scripts/translations-companion.mjs';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -25,11 +26,9 @@ assert.deepEqual(manifest.publishConfig, { access: 'public' });
 assert.equal(manifest.repository.directory, 'packages/lyra-translations');
 assert.deepEqual(manifest.sideEffects, ['./dist/**/*.js']);
 assert.deepEqual(manifest.files, ['dist', 'CHANGELOG.md', 'README.md', 'LICENSE']);
-assert.deepEqual(manifest.exports, {
-  './*.js': { types: './dist/side-effect-only.d.ts', default: './dist/*.js' },
-  './*.d.ts': { types: './dist/side-effect-only.d.ts', default: './dist/side-effect-only.d.ts' },
-  './package.json': './package.json',
-});
+const locales = JSON.parse(read('packages/lyra-ui/locales.json'));
+assert.deepEqual(manifest.exports, translationExports(locales),
+  'exports name exactly the shipped locales; run `pnpm --filter @aceshooting/lyra-translations sync-exports`');
 assert.deepEqual(manifest.peerDependencies, { '@aceshooting/lyra-ui': 'workspace:^' });
 assert.equal(manifest.dependencies, undefined, 'Catalogs register through the application lyra-ui, never a bundled copy');
 assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');
@@ -53,8 +52,10 @@ if (existsSync(dist)) {
   walk(dist);
   assert.deepEqual(files.filter((file) => file.endsWith('.map')), [], 'No source maps are published');
   assert.ok(files.includes('side-effect-only.d.ts'));
+  for (const family of new Set(shippedLocales(locales).flatMap(({ families }) => families))) {
+    assert.ok(files.includes(`types/${family}.d.ts`), `The ${family} slices have no declaration`);
+  }
   assert.equal(files.some((file) => file.startsWith('pseudo/')), false, 'Pseudo-locales stay in lyra-ui');
-  const locales = JSON.parse(read('packages/lyra-ui/locales.json'));
   const listed = JSON.stringify(locales);
   for (const [, specifier] of listed.matchAll(/@aceshooting\/lyra-translations\/([^"]+\.js)/gu)) {
     assert.ok(files.includes(specifier), `locales.json names ${specifier}, which the build did not emit`);

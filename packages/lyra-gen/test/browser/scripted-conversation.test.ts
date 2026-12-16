@@ -107,6 +107,7 @@ describe('scripted conversation with lr-gen-view', () => {
     expect(view.document?.revision).to.equal(4);
     expect(readyRevisions).to.deep.equal([1, 4]);
     releases[0]!();
+    // wait-reason: the superseded build must never land; nothing to poll for, so give it time to try.
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(view.document?.revision).to.equal(4, 'the superseded control build never lands');
     expect(view.shadowRoot!.querySelector('[data-gen-id="answer"]')!.textContent).to.equal('detail 9');

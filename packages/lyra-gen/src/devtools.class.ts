@@ -5,6 +5,7 @@ import { LYRA_GEN_DEVTOOLS_STRINGS, type LyraGenDevtoolsStringKey } from './devt
 import { DevtoolsEventLog, DEVTOOLS_EVENT_CAPACITY, branchIds, catalogRoles, flattenTree, formatJson, inspectableDocument, isSensitiveNode, nodeById, redactJson, sensitivePointers, summarizeDetail, type DevtoolsEventType, type DevtoolsTreeRow } from './devtools-model.js';
 import { snapshotJson } from './schema.js';
 import { styles } from './devtools.styles.js';
+import { formattingLocale } from './catalogs/number-format.js';
 import { styleMap } from '@aceshooting/lyra-ui/utilities/style-map.js';
 import type { LyraGenReady, LyraGenStateChange, LyraGenViewElement } from './gen-view.class.js';
 import type { JsonValue, LyraGenNode } from './types.js';
@@ -540,7 +541,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   /** The event-time formatter, rebuilt only when the effective locale changes. */
   private timeFormatter(): Intl.DateTimeFormat {
-    const locale = this.effectiveLocale;
+    const locale = formattingLocale(this.effectiveLocale);
     if (this.timeFormat?.locale !== locale) this.timeFormat = { locale, format: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 }) };
     return this.timeFormat.format;
   }

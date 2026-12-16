@@ -104,3 +104,35 @@ test('mock live data never builds sparse or oversized arrays and ignores a NaN i
   const rows = (mockLiveData(repeat, catalog, { itemCount: Number.NaN }) as Record<string, JsonValue[]>)['rows']!;
   assert.equal(rows.length, 4);
 });
+
+test('mock live data ignores pointers that name a prototype and never changes a prototype', () => {
+  const catalog: LyraGenCatalog = { id: 'mock-keys', version: '1', components: { stat: { tag: 'span', properties: { value: { type: 'number' } } }, stack: { tag: 'div', properties: {}, children: true } } };
+  const pointers = ['/__proto__/polluted', '/constructor/prototype/polluted', '/safe/__proto__/polluted', '/safe/constructor', '/list/0/__proto__/polluted', '/prototype/polluted'];
+  const view: LyraGenView = { version: '1', catalog: { id: 'mock-keys', version: '1' }, surfaceId: 's', revision: 0, root: { id: 'root', type: 'stack', children: [
+    { id: 'first', type: 'stat', liveReads: { value: '/safe/value' } },
+    ...pointers.map((pointer, index) => ({ id: `p${index}`, type: 'stat', liveReads: { value: pointer } })),
+    // Names that Object.prototype also has are ordinary data.
+    { id: 'last', type: 'stat', liveReads: { value: '/toString/value' } },
+  ] } as LyraGenNode };
+  const data = mockLiveData(view, catalog) as Record<string, Record<string, JsonValue>>;
+  assert.equal(Object.hasOwn(Object.prototype, 'polluted'), false);
+  assert.equal(Object.getPrototypeOf(data), Object.prototype);
+  for (const key of ['__proto__', 'constructor', 'prototype']) {
+    assert.equal(Object.hasOwn(data, key), false, key);
+    assert.equal(Object.hasOwn(data['safe']!, key), false, `safe/${key}`);
+  }
+  assert.equal(Object.getPrototypeOf(data['safe']), Object.prototype);
+  assert.equal(typeof data['safe']!['value'], 'number');
+  assert.equal(Object.hasOwn(data, 'toString'), true);
+  assert.equal(typeof data['toString']!['value'], 'number');
+});
+
+test('a schema property named __proto__ is sampled as own data, not as a prototype', () => {
+  const result = JSON.parse('{"type":"object","properties":{"__proto__":{"type":"object","properties":{"polluted":{"type":"boolean"}}},"constructor":{"type":"string"},"label":{"type":"string"}}}') as LyraGenSchema;
+  const hostile: LyraGenCatalog = { ...catalog, queries: { raw: { params: { type: 'object', properties: {}, additionalProperties: false }, result } } };
+  const sampled = mockQueryResult(hostile, 'raw', {}) as Record<string, JsonValue>;
+  assert.equal(Object.getPrototypeOf(sampled), Object.prototype);
+  assert.deepEqual(Object.keys(sampled), ['__proto__', 'constructor', 'label']);
+  assert.equal((sampled as { polluted?: unknown }).polluted, undefined);
+  assert.equal(Object.hasOwn(Object.prototype, 'polluted'), false);
+});

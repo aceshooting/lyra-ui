@@ -1,5 +1,7 @@
 # @aceshooting/lyra-cdn
 
+[![Coverage](https://img.shields.io/endpoint?url=https://aceshooting.github.io/lyra-ui/badges/coverage-lyra-cdn.json)](https://codecov.io/gh/aceshooting/lyra-ui)
+
 The single-script-tag build of [`@aceshooting/lyra-ui`](https://www.npmjs.com/package/@aceshooting/lyra-ui).
 Everything is bundled into relative, code-split chunks: Lit, tslib, Floating UI, every optional peer
 (Chart.js, PDF.js, MapLibre, Shiki, KaTeX, SheetJS, mammoth, DOMPurify and the rest), the locale

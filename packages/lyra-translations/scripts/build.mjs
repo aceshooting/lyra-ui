@@ -179,14 +179,14 @@ export function assembledCatalogKeys(source) {
 }
 
 /** Puts a finished directory in place of `target`; the previous one returns if the swap fails. */
-function replaceDirectory(staging, target) {
+export function replaceDirectory(staging, target, move = renameSync) {
   const previous = `${staging}.previous`;
   const replaces = existsSync(target);
-  if (replaces) renameSync(target, previous);
+  if (replaces) move(target, previous);
   try {
-    renameSync(staging, target);
+    move(staging, target);
   } catch (error) {
-    if (replaces) renameSync(previous, target);
+    if (replaces) move(previous, target);
     throw error;
   }
   rmSync(previous, { recursive: true, force: true });
@@ -241,6 +241,11 @@ function assembleCatalogs({ source, files, omitted, staging }) {
       throw new Error(`${locale}: the published catalogs do not carry exactly the listed English-default messages`);
   }
   writeFileSync(join(staging, 'side-effect-only.d.ts'), 'export {};\n');
+  // One declaration per family, shared by every locale: the package exports resolve a slice's types here.
+  mkdirSync(join(staging, 'types'));
+  for (const family of new Set(files.filter((file) => file.includes('/')).map((file) => basename(file, '.js')))) {
+    writeFileSync(join(staging, 'types', `${family}.d.ts`), 'export {};\n');
+  }
 }
 
 if (isMainModule(import.meta.url)) {

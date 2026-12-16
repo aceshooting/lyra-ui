@@ -53,6 +53,7 @@ describe('mcp-app catalog role', () => {
     let fired = false;
     host.addEventListener('lr-gen-action', () => { fired = true; });
     host.shadowRoot!.querySelector('[data-gen-id="subject"]')!.dispatchEvent(new CustomEvent('lr-mcp-tool-call', { detail: { name: 'refresh', args: {}, frameGeneration: 1 } }));
+    // wait-reason: the action must never fire; nothing to poll for, so give it time to try.
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(fired).to.equal(false);
   });

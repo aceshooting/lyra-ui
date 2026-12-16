@@ -47,9 +47,11 @@ async function edit(element: LyraGenViewElement, id: string, value: string): Pro
 /** Resolves with the settled detail, or `'pending'` when nothing settles within the window. */
 function settledWithin(promise: Promise<LyraGenSettled>): Promise<LyraGenSettled | 'pending'> {
   // wait-reason: a hanging promise must fail the assertion quickly instead of timing out the test.
+  // wait-reason: a deadline that reports a still-pending promise instead of timing the file out.
   return Promise.race([promise, new Promise<'pending'>(resolve => { setTimeout(() => resolve('pending'), 300); })]);
 }
 /** Lets several animation frames (or their timer fallbacks) pass. */
+// wait-reason: callers assert that a preview does NOT land, so there is no state to poll.
 const frames = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, 400); });
 
 describe('lr-gen-view streaming previews', () => {
@@ -263,6 +265,7 @@ describe('lr-gen-view forms', () => {
     const action = oneEvent(element, 'lr-gen-action');
     node<HTMLFormElement>(element, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
     // wait-reason: a denied action emits an error instead, so the race fails fast rather than timing out.
+    // wait-reason: a deadline that reports that no action came instead of timing the file out.
     const result = await Promise.race([action, new Promise<'none'>(resolve => { setTimeout(() => resolve('none'), 500); })]);
     expect(errors.flatMap(error => error.diagnostics.map(diagnostic => diagnostic.code))).to.deep.equal([]);
     expect(result === 'none' ? result : (result as CustomEvent<LyraGenAction>).detail.payload).to.deep.equal({ a: 'A' });

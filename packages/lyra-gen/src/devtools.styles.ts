@@ -16,7 +16,7 @@ export const styles = css`
     flex-direction: column;
     min-inline-size: 0;
     container-type: inline-size;
-    contain-intrinsic-inline-size: var(--lr-gen-devtools-intrinsic-inline-size, 20rem);
+    contain-intrinsic-inline-size: var(--lr-gen-devtools-intrinsic-inline-size, var(--lr-size-20rem));
   }
   [part='header'] {
     display: flex;
@@ -57,7 +57,7 @@ export const styles = css`
   [part='action'] { border-color: var(--lr-color-border); }
   [part~='tab'] { border-end-start-radius: 0; border-end-end-radius: 0; }
   [part~='tab-selected'] { border-block-end: var(--lr-border-width-thick) solid var(--lr-color-brand); font-weight: var(--lr-font-weight-semibold); }
-  [part='panel'] { padding: var(--lr-space-m); min-inline-size: 0; overflow: auto; max-block-size: var(--lr-gen-devtools-panel-max-block-size, 28rem); }
+  [part='panel'] { padding: var(--lr-space-m); min-inline-size: 0; overflow: auto; max-block-size: var(--lr-gen-devtools-panel-max-block-size, var(--lr-size-28rem)); }
   h3 { margin: 0 0 var(--lr-space-xs); font-size: var(--lr-font-size-sm); font-weight: var(--lr-font-weight-semibold); }
   section + section { margin-block-start: var(--lr-space-m); }
   p { margin: 0; }
@@ -91,6 +91,7 @@ export const styles = css`
   [part~='tree-row']:active { background: color-mix(in srgb, var(--lr-color-surface-container-high), var(--lr-color-mix-partner) var(--lr-color-mix-active)); }
   [part~='tree-row-selected'] { background: var(--lr-color-brand-quiet); }
   [part~='tree-row-selected']:hover { background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-hover)); }
+  [part~='tree-row-selected']:active { background: color-mix(in srgb, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active)); }
   [role='treeitem']:focus-visible > [part~='tree-row'] { outline: var(--lr-focus-ring); outline-offset: calc(-1 * var(--lr-focus-ring-width)); }
   /* The twisty toggles on pointer activation, so it takes a full hit area rather than its glyph width. */
   [part='twisty'] { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: stretch; min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }
@@ -113,11 +114,22 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     /* Backgrounds are dropped in forced colours, so selection uses system highlight colours. */
-    [part~='tree-row-selected'], [part~='tree-row-selected']:hover { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    [part~='tree-row-selected'], [part~='tree-row-selected']:hover, [part~='tree-row-selected']:active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     [part~='tree-row-selected'] [part='node-type'] { color: HighlightText; }
     [part~='tab-selected'] { border-block-end-color: Highlight; }
+    /* Hover and press fills are dropped too; an outline marks them, never over a focus ring. */
+    button:hover:not(:disabled, :focus-visible),
+    [role='treeitem']:not(:focus-visible) > [part~='tree-row']:hover {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    button:active:not(:disabled, :focus-visible),
+    [role='treeitem']:not(:focus-visible) > [part~='tree-row']:active {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
   }
-  @container (max-width: 24rem) {
+  @container (inline-size < 24rem) {
     dl { grid-template-columns: minmax(0, 1fr); }
   }
 `;

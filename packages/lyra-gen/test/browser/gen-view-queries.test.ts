@@ -217,6 +217,7 @@ describe('generated view streaming preview', () => {
     expect(root.part.contains('partial')).to.equal(true);
     expect(root.getAttribute('aria-busy')).to.equal('true');
     expect(element.shadowRoot!.querySelector<HTMLElement>('[part="surface"]')!.inert).to.equal(true);
+    // wait-reason: no ready event may fire before the commit; nothing to poll for, so give it time to try.
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(ready).to.equal(0);
     element.document = finalView;

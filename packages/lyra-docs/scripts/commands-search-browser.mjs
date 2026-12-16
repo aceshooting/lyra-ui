@@ -286,6 +286,17 @@ export async function runCommandsAndSearch(page, check, { createEditor, saveEdit
       // The heading text is direction-isolated inside the localized label.
       assert.equal((await host(id).locator('[part="document-target"]').textContent()).trim(), 'Level 1: \u2068Corpus opening\u2069');
       assert.equal(await host(id).locator('[part="document-target"]').getAttribute('aria-label'), null);
+      // Forced colors drop the hover fill, so a hovered target needs its own system-colour outline.
+      await page.emulateMedia({ forcedColors: 'active' });
+      try {
+        if (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {
+          const target = host(id).locator('[part="document-target"]');
+          await target.hover();
+          await page.waitForFunction(() => document.querySelector('#panels-body').shadowRoot.querySelector('[part="document-target"]').matches(':hover'));
+          assert.equal(await target.evaluate(element => getComputedStyle(element).outlineStyle), 'solid');
+          await page.mouse.move(0, 0);
+        }
+      } finally { await page.emulateMedia({ forcedColors: 'none' }); }
       const before = await host(id).evaluate(element => element.snapshot().revision);
       await host(id).locator('[part="document-target"]').click();
       assert.deepEqual(await host(id).evaluate(element => element.snapshot().revision), before);

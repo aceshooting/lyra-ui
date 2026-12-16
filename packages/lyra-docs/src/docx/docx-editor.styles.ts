@@ -439,18 +439,18 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: white;
-    color: black;
+    background: var(--_lr-docx-paper);
+    color: var(--_lr-docx-paper-ink);
     color-scheme: light;
-    --lr-chart-grid-color: #d9d9d9;
-    --lr-chart-tick-color: #595959;
-    --lr-chart-legend-color: black;
+    --lr-chart-grid-color: var(--_lr-docx-paper-grid);
+    --lr-chart-tick-color: var(--_lr-docx-paper-tick);
+    --lr-chart-legend-color: var(--_lr-docx-paper-ink);
   }
   .chart-title {
     flex: none;
     overflow: hidden;
     font-size: var(--lr-font-size-sm);
-    font-weight: var(--lr-font-weight-semibold, 600);
+    font-weight: var(--lr-font-weight-semibold);
     line-height: var(--lr-line-height-normal);
     text-align: center;
     text-overflow: ellipsis;
@@ -489,6 +489,7 @@ export const styles = css`
     inset: calc((var(--lr-icon-button-size) - var(--_handle-size)) / -2);
   }
   [part='image-handle']:hover { background: var(--lr-color-brand); }
+  [part='image-handle']:active { background: color-mix(in srgb, var(--lr-color-brand), var(--lr-color-text) var(--lr-color-mix-active)); }
   [part='image-handle'][data-handle='nw'] { inset-block-start: 0; left: 0; cursor: nwse-resize; }
   [part='image-handle'][data-handle='n'] { inset-block-start: 0; left: 50%; cursor: ns-resize; }
   [part='image-handle'][data-handle='ne'] { inset-block-start: 0; left: 100%; cursor: nesw-resize; }
@@ -526,8 +527,19 @@ export const styles = css`
     }
     [part='find-match'] mark { background: Mark; color: MarkText; }
     [part='image-size'] { border: var(--lr-border-width-thin) solid CanvasText; background: Canvas; color: CanvasText; }
+    /* Hover and press fills are dropped as well, so they become outlines that never cover a focus ring. */
+    :is([part='find-match'], [part='document-target']):where(:hover:not(:disabled, :focus-visible)) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    :is([part='find-match'], [part='document-target']):where(:active:not(:disabled, :focus-visible)) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-medium));
+    }
+    [part='image-handle']:is(:hover, :active) { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
   }
 
+  /* no-pressed-state: pressing the page places the caret or starts a selection, which is its own feedback; the hover edge only marks the editable surface. */
   [part='document']:hover {
     outline: var(--lr-border-width-thin) solid var(--lr-color-border);
     outline-offset: calc(-1 * var(--lr-border-width-thin));
@@ -594,7 +606,7 @@ export const styles = css`
     inline-size: var(--lr-size-8rem);
   }
 
-  @container (max-width: 35rem) {
+  @container (inline-size < 35rem) {
     /* Phones keep both toolbar rows one control tall; each scrolls and keyboard focus reveals offscreen tools. */
     :host(:not([toolbar-layout='single-row'])) [part='editing-tools'] {
       flex-wrap: nowrap;

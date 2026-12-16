@@ -1,8 +1,12 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../lyra-ui/test/wtr-focus.js';
+import { expectLocaleFallback } from '../../../lyra-ui/test/expected-locale-fallbacks.js';
+import { setForcedColors } from '../../../lyra-ui/test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../lyra-ui/test/wtr-mouse.js';
 import { createCatalog } from '../../src/catalog.js';
 import '../../src/gen-view.js';
+import { LYRA_GEN_DEVTOOLS_STRINGS } from '../../src/devtools-strings.js';
 import { LyraGenDevtoolsElement, LYRA_GEN_INSPECTED_ATTRIBUTE } from '../../src/devtools.js';
 import type { LyraGenViewElement } from '../../src/gen-view.class.js';
 import type { LyraGenNode, LyraGenView } from '../../src/types.js';
@@ -49,6 +53,32 @@ const typeInto = (target: LyraGenViewElement, id: string, value: string) => {
 };
 
 describe('lr-gen-devtools', () => {
+  it('formats event times in English under an undetermined or private-use language', async () => {
+    const { inspector, target } = await setup();
+    const Native = Intl.DateTimeFormat;
+    const requested: unknown[] = [];
+    Intl.DateTimeFormat = new Proxy(Native, {
+      construct(constructor, args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+        requested.push(args[0]);
+        return new constructor(...args);
+      },
+    });
+    try {
+      for (const lang of ['und', 'x-acme', 'fr_FR']) {
+        // No catalog covers these tags, so the panel text falls back to English.
+        expectLocaleFallback(lang === 'fr_FR' ? 'fr-FR' : lang, Object.keys(LYRA_GEN_DEVTOOLS_STRINGS));
+        inspector.lang = lang;
+        await showTab(inspector, 'tree');
+        typeInto(target, 'name', `Ada ${lang}`);
+        await showTab(inspector, 'events');
+        await waitUntil(() => shadow(inspector).querySelector('time') !== null, `no event time under ${lang}`);
+      }
+    } finally {
+      Intl.DateTimeFormat = Native;
+    }
+    expect(requested).to.deep.equal(['en', 'fr-FR']);
+  });
+
   it('registers and renders an accessible tree for the target', async () => {
     const { inspector } = await setup();
     expect(inspector).to.be.instanceOf(LyraGenDevtoolsElement);
@@ -360,4 +390,54 @@ describe('lr-gen-devtools', () => {
     inspector.remove();
     expect(released).to.include.members(['scroll', 'resize']);
   });
+
+  it('sizes its panel and container from the shared size tokens', async () => {
+    const { inspector } = await setup();
+    inspector.style.setProperty('--lr-size-28rem', '123px');
+    inspector.style.setProperty('--lr-size-20rem', '77px');
+    const panel = shadow(inspector).querySelector<HTMLElement>('[part="panel"]')!;
+    const base = shadow(inspector).querySelector<HTMLElement>('[part="base"]')!;
+    expect([getComputedStyle(panel).maxBlockSize, getComputedStyle(base).containIntrinsicInlineSize]).to.deep.equal(['123px', '77px']);
+  });
+
+  it('outlines hovered controls and tree rows under forced colors without replacing the focus ring', async () => {
+    const { inspector } = await setup();
+    const tab = shadow(inspector).querySelector<HTMLElement>('[part~="tab"]:not([part~="tab-selected"])')!;
+    const row = shadow(inspector).querySelector<HTMLElement>('[part~="tree-row"]')!;
+    await setForcedColors('active');
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      for (const target of [tab, row]) {
+        await hoverUntilMatched(target, 'the pointer reaches the control');
+        expect(getComputedStyle(target).outlineStyle, 'hovered').to.equal('solid');
+      }
+      await resetMouse();
+      await focusByKeyboard(tab);
+      const ring = [getComputedStyle(tab).outlineStyle, getComputedStyle(tab).outlineWidth];
+      await hoverUntilMatched(tab, 'the pointer reaches the focused tab');
+      expect([getComputedStyle(tab).outlineStyle, getComputedStyle(tab).outlineWidth], 'the focus ring survives hover').to.deep.equal(ring);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('deepens a pressed selected tree row past its hover fill', async () => {
+    const { inspector } = await setup();
+    inspector.style.setProperty('--lr-transition-interactive', 'none');
+    const row = shadow(inspector).querySelector<HTMLElement>('[part~="tree-row"]')!;
+    row.click();
+    await inspector.updateComplete;
+    const selected = shadow(inspector).querySelector<HTMLElement>('[part~="tree-row-selected"]')!;
+    try {
+      await hoverUntilMatched(selected, 'the pointer reaches the selected row');
+      const hovered = getComputedStyle(selected).backgroundColor;
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => selected.matches(':active'), 'the row is pressed');
+      expect(getComputedStyle(selected).backgroundColor).to.not.equal(hovered);
+    } finally {
+      await resetMouse();
+    }
+  });
 });
+

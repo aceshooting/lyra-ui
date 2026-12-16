@@ -33,8 +33,9 @@ Each locale also has one slice per component family for smaller bundles, for exa
 locale with its exact import specifiers, direction and coverage. A regional catalog that only
 records its differences from English ships only the slices that differ: `en-GB` has no `charts`,
 `layout`, `overlays` or `utility` slice, so import `en-GB.js` or a slice that `locales.json` lists.
-Every catalog shares one empty declaration, so TypeScript accepts any `.js` subpath; a path that
-`locales.json` does not list fails when it is bundled or loaded.
+The package exports only the paths that `locales.json` lists, so TypeScript reports any other
+locale or slice. For a bare `import '…/fr.js'` that needs `noUncheckedSideEffectImports`, which is on by
+default from TypeScript 6.
 
 The `docx-editor` slice translates the toolbar, dialogs, status messages and accessible
 names of `lr-docx-editor` from `@aceshooting/lyra-docs`. Import

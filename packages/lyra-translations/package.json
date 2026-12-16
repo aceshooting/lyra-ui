@@ -36,13 +36,685 @@
     "./dist/**/*.js"
   ],
   "exports": {
-    "./*.js": {
+    "./am.js": {
       "types": "./dist/side-effect-only.d.ts",
-      "default": "./dist/*.js"
+      "default": "./dist/am.js"
     },
-    "./*.d.ts": {
+    "./am/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/am/*.js"
+    },
+    "./ar.js": {
       "types": "./dist/side-effect-only.d.ts",
-      "default": "./dist/side-effect-only.d.ts"
+      "default": "./dist/ar.js"
+    },
+    "./ar/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ar/*.js"
+    },
+    "./bg.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/bg.js"
+    },
+    "./bg/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/bg/*.js"
+    },
+    "./bho.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/bho.js"
+    },
+    "./bho/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/bho/*.js"
+    },
+    "./bn.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/bn.js"
+    },
+    "./bn/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/bn/*.js"
+    },
+    "./ca.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ca.js"
+    },
+    "./ca/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ca/*.js"
+    },
+    "./cs.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/cs.js"
+    },
+    "./cs/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/cs/*.js"
+    },
+    "./da.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/da.js"
+    },
+    "./da/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/da/*.js"
+    },
+    "./de.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/de.js"
+    },
+    "./de/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/de/*.js"
+    },
+    "./de-CH.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/de-CH.js"
+    },
+    "./de-CH/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/de-CH/*.js"
+    },
+    "./el.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/el.js"
+    },
+    "./el/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/el/*.js"
+    },
+    "./en-GB.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/en-GB.js"
+    },
+    "./en-GB/agent-tools.js": {
+      "types": "./dist/types/agent-tools.d.ts",
+      "default": "./dist/en-GB/agent-tools.js"
+    },
+    "./en-GB/conversation.js": {
+      "types": "./dist/types/conversation.d.ts",
+      "default": "./dist/en-GB/conversation.js"
+    },
+    "./en-GB/data.js": {
+      "types": "./dist/types/data.d.ts",
+      "default": "./dist/en-GB/data.js"
+    },
+    "./en-GB/docx-editor.js": {
+      "types": "./dist/types/docx-editor.d.ts",
+      "default": "./dist/en-GB/docx-editor.js"
+    },
+    "./en-GB/forms.js": {
+      "types": "./dist/types/forms.d.ts",
+      "default": "./dist/en-GB/forms.js"
+    },
+    "./en-GB/media.js": {
+      "types": "./dist/types/media.d.ts",
+      "default": "./dist/en-GB/media.js"
+    },
+    "./en-GB/retrieval.js": {
+      "types": "./dist/types/retrieval.d.ts",
+      "default": "./dist/en-GB/retrieval.js"
+    },
+    "./en-GB/shared.js": {
+      "types": "./dist/types/shared.d.ts",
+      "default": "./dist/en-GB/shared.js"
+    },
+    "./en-GB/viewers.js": {
+      "types": "./dist/types/viewers.d.ts",
+      "default": "./dist/en-GB/viewers.js"
+    },
+    "./es.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/es.js"
+    },
+    "./es/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/es/*.js"
+    },
+    "./es-419.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/es-419.js"
+    },
+    "./es-419/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/es-419/*.js"
+    },
+    "./et.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/et.js"
+    },
+    "./et/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/et/*.js"
+    },
+    "./fa.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/fa.js"
+    },
+    "./fa/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/fa/*.js"
+    },
+    "./fa-AF.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/fa-AF.js"
+    },
+    "./fa-AF/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/fa-AF/*.js"
+    },
+    "./fi.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/fi.js"
+    },
+    "./fi/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/fi/*.js"
+    },
+    "./tl.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/tl.js"
+    },
+    "./tl/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/tl/*.js"
+    },
+    "./fr.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/fr.js"
+    },
+    "./fr/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/fr/*.js"
+    },
+    "./fr-CA.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/fr-CA.js"
+    },
+    "./fr-CA/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/fr-CA/*.js"
+    },
+    "./ga.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ga.js"
+    },
+    "./ga/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ga/*.js"
+    },
+    "./gu.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/gu.js"
+    },
+    "./gu/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/gu/*.js"
+    },
+    "./ha.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ha.js"
+    },
+    "./ha/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ha/*.js"
+    },
+    "./he.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/he.js"
+    },
+    "./he/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/he/*.js"
+    },
+    "./hi.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/hi.js"
+    },
+    "./hi/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/hi/*.js"
+    },
+    "./hr.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/hr.js"
+    },
+    "./hr/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/hr/*.js"
+    },
+    "./hu.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/hu.js"
+    },
+    "./hu/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/hu/*.js"
+    },
+    "./id.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/id.js"
+    },
+    "./id/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/id/*.js"
+    },
+    "./ig.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ig.js"
+    },
+    "./ig/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ig/*.js"
+    },
+    "./it.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/it.js"
+    },
+    "./it/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/it/*.js"
+    },
+    "./ja.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ja.js"
+    },
+    "./ja/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ja/*.js"
+    },
+    "./jv.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/jv.js"
+    },
+    "./jv/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/jv/*.js"
+    },
+    "./kk.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/kk.js"
+    },
+    "./kk/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/kk/*.js"
+    },
+    "./kn.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/kn.js"
+    },
+    "./kn/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/kn/*.js"
+    },
+    "./ko.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ko.js"
+    },
+    "./ko/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ko/*.js"
+    },
+    "./pnb.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pnb.js"
+    },
+    "./pnb/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pnb/*.js"
+    },
+    "./lb.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/lb.js"
+    },
+    "./lb/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/lb/*.js"
+    },
+    "./ln.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ln.js"
+    },
+    "./ln/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ln/*.js"
+    },
+    "./lt.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/lt.js"
+    },
+    "./lt/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/lt/*.js"
+    },
+    "./lv.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/lv.js"
+    },
+    "./lv/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/lv/*.js"
+    },
+    "./ml.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ml.js"
+    },
+    "./ml/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ml/*.js"
+    },
+    "./mr.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/mr.js"
+    },
+    "./mr/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/mr/*.js"
+    },
+    "./ms.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ms.js"
+    },
+    "./ms/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ms/*.js"
+    },
+    "./mt.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/mt.js"
+    },
+    "./mt/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/mt/*.js"
+    },
+    "./my.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/my.js"
+    },
+    "./my/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/my/*.js"
+    },
+    "./nb.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/nb.js"
+    },
+    "./nb/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/nb/*.js"
+    },
+    "./ne.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ne.js"
+    },
+    "./ne/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ne/*.js"
+    },
+    "./nl.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/nl.js"
+    },
+    "./nl/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/nl/*.js"
+    },
+    "./nn.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/nn.js"
+    },
+    "./nn/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/nn/*.js"
+    },
+    "./om.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/om.js"
+    },
+    "./om/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/om/*.js"
+    },
+    "./or.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/or.js"
+    },
+    "./or/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/or/*.js"
+    },
+    "./pa.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pa.js"
+    },
+    "./pa/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pa/*.js"
+    },
+    "./pcm.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pcm.js"
+    },
+    "./pcm/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pcm/*.js"
+    },
+    "./pl.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pl.js"
+    },
+    "./pl/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pl/*.js"
+    },
+    "./ps.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ps.js"
+    },
+    "./ps/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ps/*.js"
+    },
+    "./pt-BR.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pt-BR.js"
+    },
+    "./pt-BR/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pt-BR/*.js"
+    },
+    "./pt-PT.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/pt-PT.js"
+    },
+    "./pt-PT/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/pt-PT/*.js"
+    },
+    "./ro.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ro.js"
+    },
+    "./ro/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ro/*.js"
+    },
+    "./ru.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ru.js"
+    },
+    "./ru/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ru/*.js"
+    },
+    "./sd.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sd.js"
+    },
+    "./sd/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sd/*.js"
+    },
+    "./sk.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sk.js"
+    },
+    "./sk/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sk/*.js"
+    },
+    "./sl.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sl.js"
+    },
+    "./sl/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sl/*.js"
+    },
+    "./sr.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sr.js"
+    },
+    "./sr/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sr/*.js"
+    },
+    "./sr-Latn.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sr-Latn.js"
+    },
+    "./sr-Latn/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sr-Latn/*.js"
+    },
+    "./su.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/su.js"
+    },
+    "./su/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/su/*.js"
+    },
+    "./sv.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sv.js"
+    },
+    "./sv/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sv/*.js"
+    },
+    "./sw.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/sw.js"
+    },
+    "./sw/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/sw/*.js"
+    },
+    "./ta.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ta.js"
+    },
+    "./ta/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ta/*.js"
+    },
+    "./te.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/te.js"
+    },
+    "./te/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/te/*.js"
+    },
+    "./th.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/th.js"
+    },
+    "./th/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/th/*.js"
+    },
+    "./tr.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/tr.js"
+    },
+    "./tr/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/tr/*.js"
+    },
+    "./uk.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/uk.js"
+    },
+    "./uk/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/uk/*.js"
+    },
+    "./ur.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/ur.js"
+    },
+    "./ur/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/ur/*.js"
+    },
+    "./uz.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/uz.js"
+    },
+    "./uz/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/uz/*.js"
+    },
+    "./vi.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/vi.js"
+    },
+    "./vi/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/vi/*.js"
+    },
+    "./yo.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/yo.js"
+    },
+    "./yo/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/yo/*.js"
+    },
+    "./zh-CN.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/zh-CN.js"
+    },
+    "./zh-CN/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/zh-CN/*.js"
+    },
+    "./zh-HK.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/zh-HK.js"
+    },
+    "./zh-HK/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/zh-HK/*.js"
+    },
+    "./zh-TW.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/zh-TW.js"
+    },
+    "./zh-TW/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/zh-TW/*.js"
+    },
+    "./zu.js": {
+      "types": "./dist/side-effect-only.d.ts",
+      "default": "./dist/zu.js"
+    },
+    "./zu/*.js": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/zu/*.js"
     },
     "./package.json": "./package.json"
   },
@@ -55,10 +727,11 @@
   "scripts": {
     "assemble": "node scripts/build.mjs",
     "build": "node scripts/build.mjs",
+    "sync-exports": "node scripts/package-exports.mjs",
     "prepack": "pnpm --filter @aceshooting/lyra-ui build && pnpm assemble && node ../lyra-ui/scripts/packed-manifest.mjs strip",
     "postpack": "node ../lyra-ui/scripts/packed-manifest.mjs restore",
     "lint": "node scripts/check-package.mjs && node scripts/check-fresh.mjs",
-    "test": "node --test scripts/package.test.mjs scripts/check-package.test.mjs scripts/check-fresh.test.mjs scripts/coverage.test.mjs",
+    "test": "node --test scripts/package.test.mjs scripts/check-package.test.mjs scripts/check-fresh.test.mjs scripts/package-exports.test.mjs scripts/coverage.test.mjs",
     "test:coverage": "node scripts/coverage.mjs"
   },
   "peerDependencies": {

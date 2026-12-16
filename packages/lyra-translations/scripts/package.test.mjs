@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
 import { englishDefaultsModuleSource } from '../../lyra-ui/scripts/locale-english-defaults.mjs';
-import { assembledCatalogKeys, buildTranslations as assemble, parseStringLiteral } from './build.mjs';
+import { assembledCatalogKeys, buildTranslations as assemble, parseStringLiteral, replaceDirectory } from './build.mjs';
 import {
   relativeSpecifiersOutsideCatalog,
   retargetCatalogImports,
@@ -83,6 +83,7 @@ test('assembles nested catalogs with public imports and replaces stale output', 
     `import '../de/forms.js';\nimport { registerLyraLocale } from '@aceshooting/lyra-ui/localization.js';\n`);
   assert.equal(readFileSync(join(target, 'fr.js'), 'utf8'), 'export const locale = {};\n');
   assert.equal(readFileSync(join(target, 'side-effect-only.d.ts'), 'utf8'), 'export {};\n');
+  assert.deepEqual(readdirSync(join(target, 'types')), ['forms.d.ts'], 'locales share one declaration per family');
   for (const file of ['pseudo', 'fr.json', 'de/forms.js.map', 'obsolete.js']) {
     assert.equal(existsSync(join(target, file)), false, file);
   }
@@ -378,4 +379,21 @@ test('reads the keys of literal, compact and aggregate modules and refuses any o
   assert.deepEqual(assembledCatalogKeys('import"./fr/forms.js";\n'), []);
   assert.throws(() => assembledCatalogKeys('registerLyraLocale("fr",make());'), /unsupported catalog module/u);
   assert.throws(() => assembledCatalogKeys('const strings={a:"x"+b};registerLyraLocale("fr",strings);'), /catalog module/u);
+});
+
+test('a failed swap puts the previous output back', context => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-translations-swap-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const staging = join(root, 'staging'), target = join(root, 'dist');
+  mkdirSync(staging);
+  const refuse = (from, to) => { if (from === staging) throw new Error('swap refused'); renameSync(from, to); };
+  assert.throws(() => replaceDirectory(staging, target, refuse), /swap refused/u);
+  assert.equal(existsSync(target), false, 'nothing to put back');
+  mkdirSync(target);
+  writeFileSync(join(target, 'kept.js'), '');
+  assert.throws(() => replaceDirectory(staging, target, refuse), /swap refused/u);
+  assert.deepEqual(readdirSync(target), ['kept.js']);
+  replaceDirectory(staging, target);
+  assert.deepEqual(readdirSync(root), ['dist']);
+  assert.deepEqual(readdirSync(target), []);
 });

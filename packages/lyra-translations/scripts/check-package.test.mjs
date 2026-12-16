@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { translationExports } from './package-exports.mjs';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -12,6 +13,11 @@ const uiDir = join(packageDir, '..', 'lyra-ui');
 const realManifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
 const realReadme = readFileSync(join(packageDir, 'README.md'), 'utf8');
 const TRANSLATIONS = '@aceshooting/lyra-translations';
+const realLocales = JSON.parse(readFileSync(join(uiDir, 'locales.json'), 'utf8'));
+/** A locale list naming one aggregate and one slice per locale. */
+const localeList = (...names) => ({ locales: names.map((locale) => ({
+  locale, aggregateImport: `${TRANSLATIONS}/${locale}.js`, familyImports: { forms: `${TRANSLATIONS}/${locale}/forms.js` },
+})) });
 
 function write(file, content) {
   mkdirSync(dirname(file), { recursive: true });
@@ -23,6 +29,7 @@ const validDist = () => ({
   'fr.js': `import { registerLyraLocale } from '@aceshooting/lyra-ui/localization.js';\nregisterLyraLocale('fr', {});\n`,
   'fr/forms.js': `import '../fr.js';\n`,
   'side-effect-only.d.ts': 'export {};\n',
+  'types/forms.d.ts': 'export {};\n',
 });
 
 /**
@@ -30,10 +37,11 @@ const validDist = () => ({
  * `edit` mutates clones of the manifests and the README text; `dist` is the assembled tree
  * (`null` means the package has not been assembled).
  */
-function check(context, { edit = () => {}, dist = null, uiCatalogs = false, locales = { fr: { import: `${TRANSLATIONS}/fr.js` } } } = {}) {
+function check(context, { edit = () => {}, dist = null, uiCatalogs = false, locales = localeList('fr') } = {}) {
   const repository = mkdtempSync(join(tmpdir(), 'lyra-translations-contract-'));
   context.after(() => rmSync(repository, { recursive: true, force: true }));
   const manifest = structuredClone(realManifest);
+  if (locales !== realLocales) manifest.exports = translationExports(locales);
   const state = {
     manifest,
     ui: {
@@ -48,20 +56,20 @@ function check(context, { edit = () => {}, dist = null, uiCatalogs = false, loca
   };
   edit(state);
   const own = join(repository, 'packages/lyra-translations');
-  const [script] = stageScripts({ from: packageDir, to: own, files: ['scripts/check-package.mjs'] });
-  stageScripts({ from: uiDir, to: join(repository, 'packages/lyra-ui'), files: ['scripts/translations-companion.mjs'] });
+  const [script] = stageScripts({ from: packageDir, to: own, files: ['scripts/check-package.mjs', 'scripts/package-exports.mjs'] });
+  stageScripts({ from: uiDir, to: join(repository, 'packages/lyra-ui'), files: ['scripts/translations-companion.mjs', 'scripts/is-main-module.mjs'] });
   write(join(own, 'package.json'), state.manifest);
   write(join(own, 'README.md'), state.readme);
   write(join(repository, 'packages/lyra-ui/package.json'), state.ui);
   write(join(repository, 'package.json'), state.root);
-  if (state.locales) write(join(repository, 'packages/lyra-ui/locales.json'), state.locales);
+  write(join(repository, 'packages/lyra-ui/locales.json'), state.locales);
   for (const [file, content] of Object.entries(state.dist ?? {})) write(join(own, 'dist', file), content);
   if (uiCatalogs) write(join(repository, 'packages/lyra-ui/dist/translations/fr.js'), 'export {};\n');
   return spawnSync(process.execPath, [script], { encoding: 'utf8' });
 }
 
 test('the committed manifest and README satisfy the contract before assembly', context => {
-  const result = check(context);
+  const result = check(context, { locales: realLocales });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'lyra-translations package contract passed.\n');
 });
@@ -94,8 +102,9 @@ const manifestViolations = [
   ['another repository directory', ({ manifest }) => { manifest.repository.directory = 'packages/other'; }, /packages\/other/u],
   ['a side-effect declaration that hides catalogs from bundlers', ({ manifest }) => { manifest.sideEffects = false; }, /\.\/dist\/\*\*\/\*\.js/u],
   ['an extra published file', ({ manifest }) => { manifest.files.push('stray.json'); }, /stray\.json/u],
-  ['catalog modules served from another directory', ({ manifest }) => { manifest.exports['./*.js'].default = './src/*.js'; }, /\.\/src\/\*\.js/u],
-  ['catalog modules without a declaration', ({ manifest }) => { delete manifest.exports['./*.js'].types; }, /side-effect-only/u],
+  ['catalog modules served from another directory', ({ manifest }) => { manifest.exports['./fr/*.js'].default = './src/*.js'; }, /\.\/src\/\*\.js/u],
+  ['catalog modules without a declaration', ({ manifest }) => { delete manifest.exports['./fr.js'].types; }, /side-effect-only/u],
+  ['a wildcard that accepts unshipped locales', ({ manifest }) => { manifest.exports['./*.js'] = './dist/*.js'; }, /exports name exactly the shipped locales/u],
   ['an extra export', ({ manifest }) => { manifest.exports['./stray.json'] = './stray.json'; }, /stray\.json/u],
   ['a peer range other than the workspace caret', ({ manifest }) => { manifest.peerDependencies['@aceshooting/lyra-ui'] = '1.0.0'; }, /1\.0\.0/u],
   ['a bundled runtime dependency', ({ manifest }) => { manifest.dependencies = { 'left-pad': '1.0.0' }; }, /Catalogs register through the application lyra-ui/u],
@@ -111,6 +120,7 @@ const manifestViolations = [
 const distViolations = [
   ['a published source map', { 'fr.js.map': '{}\n' }, /No source maps are published/u],
   ['a missing marker declaration', { 'side-effect-only.d.ts': null }, /side-effect-only\.d\.ts/u],
+  ['a slice without its declaration', { 'types/forms.d.ts': null }, /The forms slices have no declaration/u],
   ['pseudo-locales that belong to lyra-ui', { 'pseudo/ar-XB.js': 'export {};\n' }, /Pseudo-locales stay in lyra-ui/u],
   ['a catalog that escapes the package', { 'fr.js': `import '../../internal/x.js';\n` }, /fr\.js must not import outside the package/u],
   ['a catalog that imports the private runtime', { 'fr.js': `const path = 'internal/localization-runtime';\n` }, /fr\.js must use the public localization entry/u],
@@ -139,7 +149,7 @@ for (const [name, changes, message] of distViolations) {
 test('refuses a locale list that names a catalog the build did not emit', context => {
   const result = check(context, {
     dist: validDist(),
-    locales: { fr: { import: `${TRANSLATIONS}/fr.js` }, de: { import: `${TRANSLATIONS}/de.js` } },
+    locales: localeList('fr', 'de'),
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /locales\.json names de\.js, which the build did not emit/u);

@@ -23,7 +23,7 @@ export const styles = css`
   }
   :where([data-gen-type='board']):has(> [data-gen-board-grid]) {
     container: lr-gen-board / inline-size;
-    contain-intrinsic-inline-size: var(--lr-gen-board-intrinsic-inline-size, 20rem);
+    contain-intrinsic-inline-size: var(--lr-gen-board-intrinsic-inline-size, var(--lr-size-20rem));
   }
   :where([data-gen-board-grid]) {
     display: grid;
@@ -40,7 +40,7 @@ export const styles = css`
   :where([data-gen-board-grid] > [data-gen-panel-span='full']) {
     grid-column: 1 / -1;
   }
-  @container lr-gen-board (min-width: 36rem) {
+  @container lr-gen-board (inline-size >= 36rem) {
     :where([data-gen-board-grid]) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -48,7 +48,7 @@ export const styles = css`
       grid-column: span 2;
     }
   }
-  @container lr-gen-board (min-width: 54rem) {
+  @container lr-gen-board (inline-size >= 54rem) {
     :where([data-gen-board-grid]) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

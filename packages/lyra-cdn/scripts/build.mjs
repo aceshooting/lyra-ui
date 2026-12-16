@@ -318,14 +318,14 @@ export function buildMissingCompanions(rootDir = packagesOf(uiDir), run = execFi
 }
 
 /** Puts a finished directory in place of `target`; the previous one returns if the swap fails. */
-async function replaceDirectory(staging, target) {
+export async function replaceDirectory(staging, target, move = rename) {
   const previous = `${staging}.previous`;
   const replaces = existsSync(target);
-  if (replaces) await rename(target, previous);
+  if (replaces) await move(target, previous);
   try {
-    await rename(staging, target);
+    await move(staging, target);
   } catch (error) {
-    if (replaces) await rename(previous, target);
+    if (replaces) await move(previous, target);
     throw error;
   }
   await rm(previous, { recursive: true, force: true });

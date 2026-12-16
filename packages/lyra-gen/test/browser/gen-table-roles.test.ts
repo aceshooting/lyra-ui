@@ -34,6 +34,7 @@ describe('generated table roles', () => {
     input.value = 'x';
     input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     await host.updateComplete;
+    // wait-reason: the reader's sort must survive; nothing to poll for, so give a stray reset time to land.
     await new Promise(resolve => setTimeout(resolve, 100));
     expect([table.sortKey, table.sortDir]).to.deep.equal(['c0', 'asc']);
     // A new authored sort replaces it.
@@ -64,6 +65,7 @@ describe('generated table roles', () => {
     element.sort = [{ id: 'c0', desc: false }];
     host.document = view(grid({ sortKey: 'c1', sortDir: 'desc', paginate: true }), 1);
     await host.updateComplete;
+    // wait-reason: the reader's sort must survive; nothing to poll for, so give a stray reset time to land.
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(element.sort).to.deep.equal([{ id: 'c0', desc: false }]);
   });

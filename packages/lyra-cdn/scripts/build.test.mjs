@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  replaceDirectory,
   assertAssetsBesideReferences,
   assertNoSourceMaps,
   assertSelfContained,
@@ -215,4 +216,21 @@ test('build CLI builds the named package directory and leaves the workspace pack
   assert.match(out, /^Single-script CDN build: \d+ JavaScript files, [\d,]+ bytes in dist\.\n$/mu);
   assert.equal(existsSync(join(scratch, 'dist', 'lyra-ui.loader.js')), true);
   assert.deepEqual(stamp(), before);
+});
+
+test('a failed swap puts the previous output back', async context => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-cdn-swap-'));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const staging = join(root, 'staging'), target = join(root, 'dist');
+  mkdirSync(staging);
+  const refuse = (from, to) => { if (from === staging) throw new Error('swap refused'); renameSync(from, to); };
+  await assert.rejects(replaceDirectory(staging, target, refuse), /swap refused/u);
+  assert.equal(existsSync(target), false, 'nothing to put back');
+  mkdirSync(target);
+  writeFileSync(join(target, 'kept.js'), '');
+  await assert.rejects(replaceDirectory(staging, target, refuse), /swap refused/u);
+  assert.deepEqual(readdirSync(target), ['kept.js']);
+  await replaceDirectory(staging, target);
+  assert.deepEqual(readdirSync(root), ['dist']);
+  assert.deepEqual(readdirSync(target), []);
 });

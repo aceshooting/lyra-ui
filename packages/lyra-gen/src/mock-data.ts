@@ -87,7 +87,7 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
     case 'object': {
       const properties = isPlain(shape['properties']) ? shape['properties'] as Record<string, LyraGenSchema> : {};
       const out: Record<string, JsonValue> = {};
-      for (const key of Object.keys(properties)) out[key] = sample(properties[key], random, options, depth + 1);
+      for (const key of Object.keys(properties)) setOwn(out, key, sample(properties[key], random, options, depth + 1));
       const extra = shape['additionalProperties'];
       if (isPlain(extra)) {
         const names = isPlain(shape['propertyNames']) ? shape['propertyNames'] : {};
@@ -95,13 +95,18 @@ function sample(schema: LyraGenSchema | undefined, random: () => number, options
         const needed = Math.min(finite(shape['maxProperties'], 16), Math.max(0, Math.trunc(finite(shape['minProperties'], 0))));
         for (let index = 0; Object.keys(out).length < needed && index < 64; index++) {
           const key = `k${index}`.slice(0, maxName);
-          if (!Object.hasOwn(out, key)) out[key] = sample(extra as unknown as LyraGenSchema, random, options, depth + 1);
+          if (!Object.hasOwn(out, key)) setOwn(out, key, sample(extra as unknown as LyraGenSchema, random, options, depth + 1));
         }
       }
       return out as JsonObject;
     }
     default: return null;
   }
+}
+
+/** Writes an own property without running a setter, so no key can reach a prototype. */
+function setOwn(target: Record<string, JsonValue>, key: string, value: JsonValue): void {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
 }
 
 /** Write `value` at `pointer` inside `root`, creating containers on the way; numeric segments make arrays. Returns the (possibly new) root. */
@@ -131,10 +136,10 @@ function writeAt(root: JsonValue | undefined, pointer: string, value: JsonValue)
       container = child as Record<string, JsonValue> | JsonValue[];
       continue;
     }
-    if (last) { bag[part] = value; break; }
+    if (last) { setOwn(bag, part, value); break; }
     const existing = Object.hasOwn(bag, part) ? bag[part] : undefined;
     const child = existing !== null && typeof existing === 'object' ? existing : fresh(parts[index + 1]!);
-    bag[part] = child;
+    setOwn(bag, part, child);
     container = child as Record<string, JsonValue> | JsonValue[];
   }
   return top;

@@ -4,7 +4,8 @@ import { dashboardCatalog, initialCatalog } from '../catalog.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema } from '../prompts.js';
 import { validateView } from '../runtime.js';
 import { expandKpiRow } from './blocks.js';
-import { exactNumberText, numberFormatProblem, numberFormatter } from './number-format.js';
+import { formatTableValue } from './formatting.js';
+import { exactNumberText, formattingLocale, numberFormatProblem, numberFormatter } from './number-format.js';
 import type { JsonObject, LyraGenCatalog, LyraGenNode } from '../types.js';
 
 const view = (catalog: LyraGenCatalog, root: LyraGenNode) => ({ version: '1', catalog: { id: catalog.id, version: catalog.version }, surfaceId: 'format-test', revision: 0, root });
@@ -142,4 +143,36 @@ test('clock and duration formats of huge finite inputs format instead of throwin
     assert.doesNotThrow(() => { text = numberFormatter({ style: 'duration', unit }, 'en-US')(1e305); }, unit);
     assert.ok(text.length > 0 && !/NaN|Infinity/u.test(text), `${unit}: ${text}`);
   }
+});
+
+test('formats a malformed or private-use locale as English instead of throwing', () => {
+  for (const locale of ['x-acme', '', 'not a locale', 'und', 'und-Latn']) {
+    assert.equal(formattingLocale(locale), 'en', locale);
+    assert.equal(numberFormatter({ style: 'percent' }, locale)(0.5), '50%', locale);
+    assert.equal(exactNumberText(undefined, 1234.5, locale), '1,234.5', locale);
+    assert.equal(numberFormatter({ style: 'duration', unit: 'second' }, locale)(61_000).length > 0, true, locale);
+  }
+  assert.equal(formattingLocale('de-de'), 'de-DE');
+  assert.equal(formattingLocale('fr_FR'), 'fr-FR');
+  const noon = Date.UTC(2024, 2, 5, 12);
+  const range = dashboard.components['time-range']!;
+  const rangeText = (kind: string, locale: string): string => {
+    const prepared = range.prepareProperties!({ startLabel: 'From', endLabel: 'To', format: { kind, timeZone: 'UTC' } }, { locale });
+    return nbsp((prepared['valueFormatter'] as (value: number) => string)(noon));
+  };
+  const english = ['03/05/2024', '03/05/2024, 12:00:00', '1,234.5', 'Mar 5, 2024', 'Mar 5, 2024, 12:00 PM'];
+  for (const [locale, expected] of [
+    ['x-acme', english], ['und', english], ['und-Latn', english],
+    ['fr_FR', ['05/03/2024', '05/03/2024 12:00:00', '1 234,5', '5 mars 2024', '5 mars 2024, 12:00']],
+  ] as const) {
+    assert.deepEqual([
+      formatTableValue('2024-03-05', { kind: 'date', timeZone: 'UTC' }, locale),
+      formatTableValue('2024-03-05T12:00:00Z', { kind: 'datetime', timeZone: 'UTC' }, locale),
+      formatTableValue(1234.5, undefined, locale),
+      rangeText('date', locale),
+      rangeText('datetime', locale),
+    ].map(nbsp), expected, locale);
+  }
+  const stat = initialCatalog.components['stat']!;
+  assert.equal(stat.prepareProperties!({ label: 'A', value: 0.5, format: { style: 'percent' } }, { locale: 'x-acme' })['value'], '50%');
 });

@@ -244,3 +244,24 @@ test('table columns take align and priority, and the table takes an initial sort
   // The sort and text members are plain table properties, and only the sort is an initial value.
   assert.deepEqual(dataComponents['table']!.initialProperties, ['sortKey', 'sortDir']);
 });
+
+test('a column locale that names no language formats in English, not in the machine locale', () => {
+  const english = new Intl.NumberFormat('en', { maximumFractionDigits: 3 }).format(1234.5);
+  const seen: unknown[] = [];
+  const NativeNumberFormat = Intl.NumberFormat;
+  Intl.NumberFormat = class extends NativeNumberFormat {
+    constructor(locale?: string | string[], options?: Intl.NumberFormatOptions) { super(locale, options); seen.push(locale); }
+  } as typeof Intl.NumberFormat;
+  try {
+    for (const locale of ['und', 'UND', 'und-Latn', 'und-u-nu-latn']) {
+      assert.equal(formatTableValue(1234.5, { kind: 'number', locale }, 'fr'), english, locale);
+      assert.equal(seen.at(-1), 'en', locale);
+    }
+    formatTableValue(1234.5, { kind: 'number', locale: 'de-ch' }, 'fr');
+    assert.equal(seen.at(-1), 'de-CH');
+    formatTableValue(1234.5, { kind: 'number' }, 'fr');
+    assert.equal(seen.at(-1), 'fr');
+  } finally {
+    Intl.NumberFormat = NativeNumberFormat;
+  }
+});

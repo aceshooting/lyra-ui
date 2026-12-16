@@ -15,7 +15,7 @@ test('every JavaScript file of the package is either measured or excluded for a 
   assert.deepEqual(included.map(entry => entry.name), SCOPE.include);
   // The assembled tree exists only after `assemble`, so it may or may not be present here.
   assert.deepEqual(excluded.map(({ reason }) => reason).filter(reason => reason !== ASSEMBLED).sort(), ['test']);
-  assert.equal(excluded.find(({ reason }) => reason === 'test').count, 4);
+  assert.equal(excluded.find(({ reason }) => reason === 'test').count, 5);
 });
 
 test('the assembled tree is excluded wholesale and a script outside it is not', async () => {
@@ -73,5 +73,5 @@ test('the command line measures its own package and fails the run when the floor
   assert.equal(metadata.package, '@aceshooting/lyra-translations');
   assert.equal(metadata.complete, true);
   assert.deepEqual(metadata.included, SCOPE.include);
-  assert.deepEqual(metadata.unloaded, ['scripts/check-fresh.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs']);
+  assert.deepEqual(metadata.unloaded, ['scripts/check-fresh.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs', 'scripts/package-exports.mjs']);
 });

@@ -170,7 +170,7 @@ interface ViewportApplication {
 }
 
 /** Largest backing store edge the viewport requests, whatever the GPU reports. */
-export const LYRA_3D_MAX_BACKING_AXIS = 8192;
+const LYRA_3D_MAX_BACKING_AXIS = 8192;
 /** Largest backing store area, in device pixels, the viewport requests (8192 by 4096). */
 export const LYRA_3D_MAX_BACKING_PIXELS = 33_554_432;
 // WebGL 2 guarantees at least 2048 for every one of these limits.

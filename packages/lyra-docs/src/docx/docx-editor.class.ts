@@ -39,6 +39,7 @@ import type {
 import { observeParagraphPaint } from './paragraph-paint.js';
 import { DOCX_EDITOR_STRINGS } from './strings.js';
 import { styles } from './docx-editor.styles.js';
+import { docxPaperTokens } from './docx-paper-tokens.styles.js';
 
 /** Current document and the user interface that requested its replacement. */
 export interface DocxFileRequestDetail {
@@ -495,7 +496,7 @@ const refused = <T>(code: DocxRefusalCode): DocxResult<T> => ({ ok: false, code 
  * @csspart highlight-fields - Field group inside the highlight colour dialog.
  */
 export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, docxPaperTokens, styles];
 
   /** The editor's English defaults, after `strings` overrides and registered locales, resolved in one lookup. */
   protected static readonly defaultStrings = DOCX_EDITOR_STRINGS;

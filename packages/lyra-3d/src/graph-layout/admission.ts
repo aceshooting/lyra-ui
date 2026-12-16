@@ -36,7 +36,7 @@ function field(value: object, name: string, code: 'invalid-input' | 'invalid-opt
   } catch { throw new GraphDagLayoutError(code); }
 }
 /** Uses native brand/state checks, including detached and resizable backing buffers. */
-export function graphDagColumnLength(value: unknown): number {
+function graphDagColumnLength(value: unknown): number {
   try {
     if (tagGetter.call(value) !== 'Uint32Array') return fail();
     const buffer: unknown = bufferGetter.call(value);

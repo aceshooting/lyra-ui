@@ -86,6 +86,7 @@ describe('generated view error isolation', () => {
     await waitUntil(() => actions.length === 1, 'The sibling action is requested', { timeout: 5000 });
     expect(actions.map(action => action.name)).to.deep.equal(['press']);
     fallbacks(host)[0]!.click();
+    // wait-reason: no second action may be requested; nothing to poll for, so give it time to try.
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(actions.length).to.equal(1);
   });

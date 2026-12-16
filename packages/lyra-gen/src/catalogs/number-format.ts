@@ -158,7 +158,8 @@ function durationFormatter(format: Readonly<Record<string, JsonValue>>, locale: 
  * Locale-bound formatter of a validated number format. It throws a `TypeError` for a format whose
  * fields contradict each other, so a bad format fails the view instead of showing wrong text.
  */
-export function numberFormatter(format: Readonly<Record<string, JsonValue>>, locale: string): (value: number) => string {
+export function numberFormatter(format: Readonly<Record<string, JsonValue>>, requestedLocale: string): (value: number) => string {
+  const locale = formattingLocale(requestedLocale);
   const problem = numberFormatProblem(format);
   if (problem !== undefined) throw new TypeError(problem);
   if (format['style'] === 'time') return clockFormatter(format, locale);
@@ -167,14 +168,40 @@ export function numberFormatter(format: Readonly<Record<string, JsonValue>>, loc
 }
 
 /** @internal A number's display text with every digit kept (to 12 places) so a rounded or compact display can reveal its exact value. */
-export function exactNumberText(format: Readonly<Record<string, JsonValue>> | undefined, value: number, locale: string): string {
+export function exactNumberText(format: Readonly<Record<string, JsonValue>> | undefined, value: number, requestedLocale: string): string {
+  const locale = formattingLocale(requestedLocale);
   const options = format === undefined ? {} : numberFormatOptions(format);
   return new Intl.NumberFormat(locale, { ...options, notation: 'standard', minimumFractionDigits: undefined, maximumFractionDigits: 12 }).format(value);
 }
 
-/** The view locale a role adapter formats in; English keeps an unlocalized context deterministic
- * (`und` would resolve to the platform's default locale, which differs between machines). */
-const localeOf = (context?: { readonly locale: string }): string => context?.locale ?? 'en';
+const formattingLocales = new Map<string, string>();
+
+/**
+ * A locale every `Intl` constructor accepts: the canonical form of a valid tag (an
+ * underscore tag such as `fr_FR` reads as `fr-FR`), and English for a missing, undetermined (`und`),
+ * malformed or private-use-only (`x-acme`) one, which would otherwise make the formatter throw.
+ * English keeps an unlocalized context deterministic (`und` would resolve to the platform's default
+ * locale, which differs between machines).
+ */
+export function formattingLocale(locale: string | undefined): string {
+  if (!locale) return 'en';
+  let safe = formattingLocales.get(locale);
+  if (safe === undefined) {
+    try {
+      safe = Intl.getCanonicalLocales(locale.trim().replaceAll('_', '-'))[0] ?? 'en';
+    } catch {
+      safe = 'en';
+    }
+    if (safe === 'und' || safe.startsWith('und-')) safe = 'en';
+    // Bounded: arbitrary tags must not grow the cache without limit.
+    if (formattingLocales.size >= 64) formattingLocales.clear();
+    formattingLocales.set(locale, safe);
+  }
+  return safe;
+}
+
+/** The view locale a role adapter formats in. */
+const localeOf = (context?: { readonly locale: string }): string => formattingLocale(context?.locale);
 
 /** Convert a validated `format` into the element's host-owned `valueFormatter` in the generated view's locale. */
 export function numberFormatProperties(
