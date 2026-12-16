@@ -471,12 +471,11 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     ta.setSelectionRange(edit.from, edit.to);
     const doc = ta.ownerDocument;
     const before = ta.value;
-    let canceled = false;
+    const intents: Event[] = [];
     let sawInput = false;
-    const watchVeto = (event: Event): void => { if (event.defaultPrevented) canceled = true; };
+    const watchIntent = (event: Event): void => { intents.push(event); };
     const watchInput = (): void => { sawInput = true; };
-    // Registered last on the target, so it observes a cancellation by any earlier listener.
-    ta.addEventListener('beforeinput', watchVeto);
+    ta.addEventListener('beforeinput', watchIntent);
     ta.addEventListener('input', watchInput);
     let applied = false;
     try {
@@ -486,10 +485,11 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     } catch {
       applied = false;
     } finally {
-      ta.removeEventListener('beforeinput', watchVeto);
+      ta.removeEventListener('beforeinput', watchIntent);
       ta.removeEventListener('input', watchInput);
     }
-    if (canceled) return false;
+    // Read once dispatch is over, so a veto by the host or an ancestor counts like one on the source.
+    if (intents.some((event) => event.defaultPrevented)) return false;
     // Fall back only when the browser made no edit at all. Once the edit's `input` was dispatched,
     // a listener that rewrote the value, even back to what it was, keeps it.
     if (!applied || (!sawInput && ta.value === before)) {

@@ -40,7 +40,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { bdi } from '../../../internal/bidi.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { EventForegroundResolver } from './calendar-event-colors.js';
+import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_calendarDayEvents, LYRA_DEFAULT_calendarEmpty, LYRA_DEFAULT_calendarEventsOverflow, LYRA_DEFAULT_calendarInputLimit, LYRA_DEFAULT_calendarLabel, LYRA_DEFAULT_calendarNextMonth, LYRA_DEFAULT_calendarNextYear, LYRA_DEFAULT_calendarOpenMonth, LYRA_DEFAULT_calendarPreviousMonth, LYRA_DEFAULT_calendarPreviousYear } from '../../../internal/default-strings/data.generated.js';

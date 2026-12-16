@@ -314,7 +314,10 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     if (args[0] === undefined && this.sequenceController) this.invalidateSource();
     super.requestUpdate(...args);
   }
-  private syncSource(): void {
+  /** A source written while this one is read (from one of its accessors) runs one more pass: Lit
+   *  schedules no further update for a write made during the current one. A source that is still
+   *  replaced during that pass is reported as failed, never re-read without bound. */
+  private syncSource(retry = true): void {
     if (!this.sourceMode || !this.isConnected) return;
     const source = this.source!;
     const epoch = this.sourceEpoch;
@@ -330,6 +333,11 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     } catch {
       if (source === this.source && epoch === this.sourceEpoch) {
         this.sourceMetadataFailed = true; this.sourceInputs = [source, this.effectiveLocale]; this.sourceController.fail();
+      }
+    } finally {
+      if (epoch !== this.sourceEpoch && this.sourceMode && this.isConnected) {
+        if (retry) this.syncSource(false);
+        else { this.sourceMetadataFailed = true; this.sourceInputs = [this.source, this.effectiveLocale]; this.sourceController.fail(); }
       }
     }
   }

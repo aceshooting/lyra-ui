@@ -1404,6 +1404,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    * DOM node. `targetKey` is resolved from the new collection before render; `updated()` only has
    * to put focus on the already-correct `tabindex="0"` owner. */
   private rovingFocusSnapshot: TableRovingFocusSnapshot | null = null;
+  /** Focus held inside the grid as a row update starts; it moves to the empty state if the grid goes. */
+  private gridFocusBeforeUpdate: Element | null = null;
   private _resizedColumnWidths = new Map<string, number>();
 
   /** Opened immediately before each cancelable `lr-column-resize-request` proposal and read immediately
@@ -2667,6 +2669,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       else if (target?.dataset['colKey']) this.activeColKey = target.dataset['colKey'];
       target?.focus({ preventScroll: true });
     }
+    const gridFocus = shadowFocusTarget(this);
+    this.gridFocusBeforeUpdate = this.rowsAffectingRovingFocusChanged(changed) && gridFocus?.closest('[role="grid"]')
+      ? gridFocus : null;
     this.captureRovingFocus(changed);
     if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
       this.commitSelectedKeys(this.trimSelectedKeys(new Set(this._selectedKeys)));
@@ -3047,6 +3052,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (geometryChanged) this.observeHeaders();
     if (changed.has('stack') && this._stack === 'auto') this.scheduleLayoutSync();
     this.restoreRovingFocus();
+    this.rescueFocusIntoEmptyState();
     if (this.hasAlwaysOnEditors) this.restoreAlwaysOnEditorFocus();
     // Scoped to the cell that actually opened: an unqualified `[part="cell-editor"]` lookup would
     // steal focus to whichever editor happens to be first in the tree, which stopped being "the
@@ -3120,6 +3126,22 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       }
     }
     this.focusRowNear(snapshot.targetKey, snapshot.index);
+  }
+
+  /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
+   *  focus moves to the empty state's heading, which becomes programmatically focusable. Focus the
+   *  user moved anywhere else is left alone. */
+  private rescueFocusIntoEmptyState(): void {
+    const origin = this.gridFocusBeforeUpdate;
+    this.gridFocusBeforeUpdate = null;
+    if (!origin || this.canonicalRowEntries().length > 0 || this.renderRoot.querySelector('[role="grid"]')) return;
+    const empty = this.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
+    if (!empty) return;
+    void empty.updateComplete.then(() => {
+      if (!this.isConnected || !empty.isConnected || this.renderRoot.querySelector('[role="grid"]') ||
+        !mayRestoreHostFocus(this, origin) || typeof empty.focusHeading !== 'function') return;
+      empty.focusHeading({ preventScroll: true });
+    });
   }
 
   /** Focuses the row with `token`, else the rendered row nearest `index` (later rows first), else

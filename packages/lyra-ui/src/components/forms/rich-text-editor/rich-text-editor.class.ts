@@ -956,7 +956,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     else attributes['aria-label'] = name;
     if (supporting.describedBy) attributes['aria-describedby'] = supporting.describedBy;
     if (this.autocapitalize) attributes['autocapitalize'] = this.autocapitalize;
-    if (this.readonly && !disabled) attributes['tabindex'] = '0';
+    // Also while editable: a focused content that turns read-only must not be unfocusable in between.
+    if (!disabled) attributes['tabindex'] = '0';
     if (this.engine ? this.engine.isEmpty() : this.value === '') {
       attributes['data-empty'] = '';
       if (this.placeholder) attributes['data-placeholder'] = this.placeholder;

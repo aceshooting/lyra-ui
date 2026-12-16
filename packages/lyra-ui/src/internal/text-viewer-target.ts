@@ -190,7 +190,8 @@ export function TextViewerTarget(
           this.bindTextSelection(root);
           this.observeTextContent(root);
         }
-      } else if (root && (this.contentObserver?.takeRecords().length ?? 0) > 0) {
+      } else if (root && (this.contentObserver ? this.contentObserver.takeRecords().length > 0 : this.textScope)) {
+        // Without an observer, every update compares the rendered text with the searched text.
         const semanticChange = this.refreshTextScopeAfterMutation(root);
         if (semanticChange && this.searchQuery) this.scheduleSearchRecompute();
       }
@@ -225,9 +226,9 @@ export function TextViewerTarget(
     }
 
     private observeTextContent(root: Element): void {
+      this.contentObserverDocument = root.ownerDocument;
       const Observer = root.ownerDocument.defaultView?.MutationObserver;
       if (!Observer) return;
-      this.contentObserverDocument = root.ownerDocument;
       this.contentObserver = new Observer((records) => {
         if (records.length === 0 || root !== this.selectionRoot) return;
         const semanticChange = this.refreshTextScopeAfterMutation(root);

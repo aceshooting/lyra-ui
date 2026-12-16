@@ -412,7 +412,11 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
           () => current() && selectedVersion === this.cursorSelectionVersion);
       } catch (error) {
         if (!current()) return;
-        if (selectedVersion === this.cursorSelectionVersion) throw error;
+        if (selectedVersion === this.cursorSelectionVersion) {
+          // Marks the selection as the cause, so the next valid assignment retries the source.
+          this.cursorSelectionInvalid = true;
+          throw error;
+        }
         // A controlled assignment made by reflection already admitted its own detached snapshot.
         selected = this._selectedDocumentIds;
       }

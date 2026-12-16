@@ -1080,7 +1080,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         fallback.textContent = this.pageFailedText(pageNumber);
       }
       // Rows come from a stable renderItem, so the list repaints localized row names only on request.
-      this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate();
+      this.refreshPageRows();
     }
     if (changed.has('loadState') && this.loadState.kind === 'ready' && this.isConnected) {
       // The page list (and its shadow root) exists only once ready; observe selections there too.
@@ -2783,9 +2783,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
   }
 
-  /** Page rows render through `lr-virtual-list`'s stable `renderItem`, so they repaint only on request. */
+  /** Page rows render through `lr-virtual-list`'s stable `renderItem`, so they repaint only on request.
+   *  The request names `renderItem`: an unnamed one says the source changed and drops every measured
+   *  page height, which stacks the pages over each other until they are measured again. */
   private refreshPageRows(): void {
-    this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate();
+    this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate('renderItem');
   }
 
   /** Drops every per-document annotation and form artifact; host data (`annotations`,

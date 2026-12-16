@@ -17,3 +17,4 @@ Fix filter, focus, gesture and event edge cases in data components:
 - `lr-graph-query-builder` cuts text typed into an already full save-name field.
 - `lr-pivot-table` moves and re-aggregates a measure whose object can no longer be read, and reports a change as not applied when the host answers with unreadable measures.
 - `lr-file-tree` keeps a listing assigned while `setChildren()` reads its argument.
+- `lr-document-library` loads its `cursorSource` as soon as you assign a valid `selectedDocumentIds` after an invalid one was set before the source. Before, it kept showing the error until the source was restarted.

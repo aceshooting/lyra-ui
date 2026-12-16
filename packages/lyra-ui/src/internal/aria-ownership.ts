@@ -128,6 +128,13 @@ function takePendingAttributeMutations(state: AttributeTargetState): Set<string>
 }
 
 function applyOwnedAttributes(state: AttributeTargetState): void {
+  // Callers have already adopted pending author writes. A custom element can release or update a
+  // lease from inside the writes below, which must not read them back as author writes.
+  try {
+    state.observer?.disconnect();
+  } catch {
+    clearOwnedAttributeObserver(state);
+  }
   const liveNames = new Set<string>();
   for (const lease of state.leases.values()) {
     for (const name of lease.values.keys()) liveNames.add(name);
@@ -146,8 +153,8 @@ function applyOwnedAttributes(state: AttributeTargetState): void {
       if (candidate !== undefined) generated = candidate;
     }
     if (generated !== undefined) {
+      owned.lastApplied = { had: true, value: generated };
       if (state.target.getAttribute(name) !== generated) state.target.setAttribute(name, generated);
-      owned.lastApplied = attributeSnapshot(state.target, name);
       continue;
     }
     if (owned.baseline.had) {
@@ -322,41 +329,58 @@ export function acquireAriaOwnership(
       // owner-realm observers without turning an older whole-value owner into the newest owner.
       targetDocument = nextTarget.ownerDocument;
     }
-    if (!target) return;
+    if (!active || !nextTarget || target !== nextTarget) return;
+    // An attribute write can run a custom element's callbacks, and they can release or retarget
+    // this lease. That nested call owns the state from then on: stop, and give back any lease this
+    // call acquired after it.
+    const superseded = (): boolean => !active || target !== nextTarget;
+    const keep = <L extends { release(): void }>(acquired: L): L | undefined => {
+      if (!superseded()) return acquired;
+      acquired.release();
+      return undefined;
+    };
 
     const nextAttributes = normalizedAttributes(contribution.attributes);
     if (nextAttributes.size > 0) {
       if (attributes) attributes.update(contribution.attributes ?? {});
-      else attributes = acquireFixedAttributes(target, contribution.attributes);
+      else attributes = keep(acquireFixedAttributes(nextTarget, contribution.attributes)) ?? attributes;
     } else {
-      attributes?.release();
+      const previous = attributes;
       attributes = undefined;
+      previous?.release();
     }
+    if (superseded()) return;
 
     const nextControls = contribution.controls ?? [];
+    const exposed = () => nextControls.map(control => exposedControlTarget(nextTarget, control));
     if (nextControls.length > 0) {
-      if (controls) controls.update(nextControls.map(control => exposedControlTarget(target!, control)));
-      else controls = acquireAriaControls(target, nextControls.map(control => exposedControlTarget(target!, control)));
+      if (controls) controls.update(exposed());
+      else controls = keep(acquireAriaControls(nextTarget, exposed())) ?? controls;
     } else {
-      controls?.release();
+      const previous = controls;
       controls = undefined;
+      previous?.release();
     }
+    if (superseded()) return;
 
     if (contribution.labels?.length) {
       if (labels) labels.update(contribution.labels);
-      else labels = acquireAriaLabel(target, contribution.labels);
+      else labels = keep(acquireAriaLabel(nextTarget, contribution.labels)) ?? labels;
     } else {
-      labels?.release();
+      const previous = labels;
       labels = undefined;
+      previous?.release();
     }
+    if (superseded()) return;
 
     const nextDescriptions = contribution.descriptions ?? [];
     if (nextDescriptions.length > 0) {
       if (descriptions) descriptions.update(nextDescriptions);
-      else descriptions = acquireAriaDescription(target, nextDescriptions);
+      else descriptions = keep(acquireAriaDescription(nextTarget, nextDescriptions)) ?? descriptions;
     } else {
-      descriptions?.release();
+      const previous = descriptions;
       descriptions = undefined;
+      previous?.release();
     }
   };
 

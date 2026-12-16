@@ -38,7 +38,7 @@ import { rebindSubject, requestProposal } from '../../../internal/time-proposal.
 import { normalizeTimeSpan, readOwnString, readOwnValue, recordKeyBase } from '../../../internal/time-records.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { CalendarEvent, LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
-import { EventForegroundResolver } from '../calendar/calendar-event-colors.js';
+import { ReadableForegroundResolver as EventForegroundResolver } from '../../../internal/readable-foreground.js';
 import { layoutOverlaps, packLanes } from '../../../internal/interval-layout.js';
 import { styles } from './scheduler.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -1069,8 +1069,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
       case 'ArrowRight': {
         const step = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
         const current = preview.allDay ? start : wallDay(start);
-        const position = days.indexOf(current);
-        const next = days[(position < 0 ? (step > 0 ? -1 : days.length) : position) + step];
+        // The start may lie outside the visible days, so take the nearest visible day in that direction.
+        const next = step > 0 ? days.find(day => day > current) : days.filter(day => day < current).at(-1);
         if (next === undefined) { event.preventDefault(); return; }
         const delta = next - current;
         if (preview.allDay) { start += delta; end += delta; }
