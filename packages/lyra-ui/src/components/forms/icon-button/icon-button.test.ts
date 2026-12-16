@@ -1374,7 +1374,9 @@ for (const href of [undefined, '#target']) {
 describe('slotted content naming stays bounded and clobber-proof', () => {
   const name = (el: LyraIconButton) => el.shadowRoot!.querySelector('[part~="base"]')!.getAttribute('aria-label');
 
-  it('survives 20,000 nested groups without a stack overflow and still falls back to the localized name', async () => {
+  it('survives 20,000 nested groups without a stack overflow and still falls back to the localized name', async function () {
+    // Building 20,000 levels takes about 1.5 s in WebKit alone; leave room for a loaded runner.
+    this.timeout(20_000);
     const errors: unknown[] = [];
     const onError = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault(); };
     window.addEventListener('error', onError);

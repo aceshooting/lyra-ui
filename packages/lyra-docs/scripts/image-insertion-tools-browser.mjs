@@ -518,6 +518,8 @@ export async function runImageInsertionTools(page, check, { createEditor, saveEd
       }
       const outer = () => host(page, id).evaluate(element => { const consumer = document.getElementById('insert-ui-consumer'), viewport = element.querySelector('[data-lr-docx-viewport]');
         return [scrollX, scrollY, consumer.scrollLeft, consumer.scrollTop, viewport.scrollLeft, viewport.scrollTop]; });
+      // The baseline follows WebKit's focus reveal, which lands at the next rendering update.
+      await paints(page);
       const baseline = await outer(), original = await snapshot(page, id);
       await page.keyboard.press('Tab'); await paints(page);
       const measured = await part(page, id, 'description').evaluate(element => {

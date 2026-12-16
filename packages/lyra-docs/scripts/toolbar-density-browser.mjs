@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { zipEntry } from '../test/zip.mjs';
+import { paints } from './lib/harness.mjs';
 
 const near = (actual, expected, detail) => assert.ok(Math.abs(actual - expected) <= 1, JSON.stringify({ actual, expected, detail }));
 
@@ -136,6 +137,9 @@ export async function runToolbarDensity(page, check, { createEditor, saveEditor 
         await page.keyboard.press(next);
         assert.equal(await editor.evaluate(element => element.shadowRoot.activeElement?.id), 'tool-italic');
         await page.keyboard.press('End');
+        // WebKit scrolls a newly focused element into view at its next rendering update, not inside
+        // focus() as Chromium and Firefox do, so measure once that update has painted.
+        await paints(page);
         const focus = await editor.evaluate(element => {
           const focused = element.shadowRoot.activeElement;
           const bounds = focused.getBoundingClientRect();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { runToolbarPlacement } from './toolbar-placement-browser.mjs';
 import { zipEntry } from '../test/zip.mjs';
+import { paints } from './lib/harness.mjs';
 
 export async function runEditorLayout(page, check, { createEditor, saveEditor, evidenceDirectory }) {
   const evidence = name => resolve(evidenceDirectory, `${page.context().browser().browserType().name()}-${name}.png`);
@@ -132,6 +133,8 @@ export async function runEditorLayout(page, check, { createEditor, saveEditor, e
       await editor.locator('.docx-pages').click();
       await page.keyboard.press('Alt+F10');
       await page.keyboard.press('End');
+      // WebKit reveals the newly focused tool at its next rendering update, not inside focus().
+      await paints(page);
       const last = await editor.evaluate(element => {
         const focused = element.shadowRoot.activeElement;
         const box = focused.getBoundingClientRect();

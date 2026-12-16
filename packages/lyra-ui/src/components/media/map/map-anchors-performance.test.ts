@@ -114,7 +114,8 @@ describe('map anchor placement subscription lifetime', () => {
           engine.center = { lng: frame % 2 === 0 ? 0.25 : -0.25, lat: 0 };
           for (let event = 0; event < 20; event++) engine.fire('move');
           await nextFrame();
-          await waitUntil(() => base(anchors[0]!).style.left !== left, 'Current camera geometry must reach the panel');
+          // Alone a frame lands within milliseconds; the bound only absorbs CPU contention on a shared runner.
+          await waitUntil(() => base(anchors[0]!).style.left !== left, 'Current camera geometry must reach the panel', { timeout: 5000 });
           for (const panel of panels) maximumPerFrame = Math.max(maximumPerFrame,
             (computations.get(panel) ?? 0) - (previous.get(panel) ?? 0));
         }
