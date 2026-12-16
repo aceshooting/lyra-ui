@@ -15,7 +15,7 @@ export type RichTextImagePolicy = 'none' | 'remote';
 export const RICH_TEXT_MAX_HTML_LENGTH = 262_144;
 
 /** Link schemes admitted when `link-schemes` is not set. */
-export const RICH_TEXT_DEFAULT_LINK_SCHEMES = 'https http mailto relative';
+const RICH_TEXT_DEFAULT_LINK_SCHEMES = 'https http mailto relative';
 
 const BLOCK_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'pre', 'hr', 'br'];
 // `b`, `i`, `del` and `strike` are common paste spellings the schema maps onto its own marks.
@@ -32,7 +32,7 @@ const UNREPORTED_ELEMENTS = new Set([
 const UNREPORTED_ATTRIBUTE = /^(?:style|class|id|dir|lang|title|width|height|align|color|face|size|data-.*|aria-.*|role|start|type|target|rel|name)$/i;
 
 /** DOMPurify configuration for one image policy. */
-export function richTextSanitizerConfig(images: RichTextImagePolicy): Record<string, unknown> {
+function richTextSanitizerConfig(images: RichTextImagePolicy): Record<string, unknown> {
   return {
     ALLOWED_TAGS: [...BLOCK_TAGS, ...MARK_TAGS, ...(images === 'remote' ? ['img'] : [])],
     ALLOWED_ATTR,

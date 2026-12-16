@@ -7,15 +7,15 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from './data-descriptors.js';
 
-export const MAX_PROJECTED_QUEUE_ITEMS = 10_000;
-export const MAX_PROJECTED_QUEUE_ATTACHMENTS = 10_000;
+const MAX_PROJECTED_QUEUE_ITEMS = 10_000;
+const MAX_PROJECTED_QUEUE_ATTACHMENTS = 10_000;
 
 interface QueueAttachmentBudget {
   remaining: number;
   readonly onTruncate?: (omitted: number) => void;
 }
 
-export interface CanonicalPromptQueueAttachment {
+interface CanonicalPromptQueueAttachment {
   readonly id: string;
   readonly name: string;
   readonly mimeType?: string;

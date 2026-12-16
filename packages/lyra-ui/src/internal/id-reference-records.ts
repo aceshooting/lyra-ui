@@ -4,15 +4,17 @@ const MAX_SCANNED_NODES = 512;
 /**
  * Whether mutation `records` can change what an ID reference list (`aria-labelledby`,
  * `aria-describedby`) resolves to: an element with one of `ids` added, removed or renamed, a
- * `referenced` element removed or edited (alone or inside a removed subtree), or, given the observed `root`, a referenced element that
- * left that root. A large added subtree is not scanned past a fixed budget; it counts as a change.
+ * `referenced` element removed or edited (alone or inside a removed subtree), or, given the observed
+ * `root` (or every observed root, when the references span several), a referenced element that left
+ * them. A large added subtree is not scanned past a fixed budget; it counts as a change.
  */
 export function idReferenceRecordsMatter(
   records: readonly MutationRecord[],
   ids: ReadonlySet<string>,
   referenced: ReadonlySet<Element>,
-  root?: Node,
+  root?: Node | ReadonlySet<Node>,
 ): boolean {
+  const roots: ReadonlySet<Node> | undefined = root === undefined ? undefined : root instanceof Set ? root : new Set([root as Node]);
   let visited = 0;
   const affects = (node: Node): boolean => {
     if (node.nodeType !== 1) return false;
@@ -32,9 +34,9 @@ export function idReferenceRecordsMatter(
       const target = record.target as Element;
       return referenced.has(target) || ids.has(target.id);
     }
-    if (record.removedNodes.length > 0 && root !== undefined) {
+    if (record.removedNodes.length > 0 && roots !== undefined) {
       for (const reference of referenced) {
-        if (reference.getRootNode() !== root) return true;
+        if (!roots.has(reference.getRootNode())) return true;
       }
     }
     // A removed subtree matters like an added one: it can take a referenced element, or an element

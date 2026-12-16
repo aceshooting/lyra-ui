@@ -5,7 +5,9 @@ const IACVT_SENTINEL = 'rgb(1, 2, 3)';
 export const DEFAULT_CANVAS_COLOR = '#0969da';
 
 const HEX_OPAQUE = /^#([\da-f]{3}|[\da-f]{6})$/i;
-const RGB_INTEGER = /^rgb\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})\s*\)$/i;
+// Comma-separated or space-separated, never mixed: CSS rejects `rgb(1, 2 3)`, which the probe
+// then reports as invalid.
+const RGB_INTEGER = /^rgb\(\s*(\d{1,3})(?:\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})|\s+(\d{1,3})\s+(\d{1,3}))\s*\)$/i;
 
 /** The computed form of an opaque hex or integer `rgb()` literal, which needs no DOM probe:
  *  neither the theme nor forced colors (the probe opts out of them) can change it. */
@@ -18,7 +20,7 @@ function opaqueLiteralColor(color: string): string | undefined {
   }
   const rgb = RGB_INTEGER.exec(color);
   if (!rgb) return undefined;
-  const channels = [rgb[1], rgb[2], rgb[3]].map(Number);
+  const channels = [rgb[1], rgb[2] ?? rgb[4], rgb[3] ?? rgb[5]].map(Number);
   return channels.every((value) => value <= 255) ? `rgb(${channels.join(', ')})` : undefined;
 }
 

@@ -80,6 +80,15 @@ describe('lean external-label association before the indexed observer loads', ()
     for (const control of controls) expect(semanticInput(control).getAttribute('aria-label')).to.equal(OWN_NAME);
   });
 
+  it('stays lean while text inside a label changes, since text cannot create an association', async () => {
+    const text = label.firstChild as Text;
+    text.data = 'Revealed label (edited)';
+    await nextTask();
+    text.data = 'Revealed label';
+    await nextTask();
+    expect(isExternalLabelAssociationIndexed()).to.equal(false);
+  });
+
   it('loads the indexed observer when a duplicate id stops shadowing a control, refreshing only that control', async () => {
     const target = controls[17]!;
     expect(isExternalLabelAssociationIndexed()).to.equal(false);

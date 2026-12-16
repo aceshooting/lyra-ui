@@ -1,5 +1,5 @@
 import { expect, fixture } from '@open-wc/testing';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from './length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, lengthViolations, normalizeLengthLimit } from './length-constraints.js';
 import '../components/lr-input.js';
 import '../components/lr-textarea.js';
 import '../components/lr-code-editor.js';
@@ -118,3 +118,14 @@ for (const tag of ['lr-input', 'lr-textarea', 'lr-code-editor', 'lr-chat-compose
     expect(control.hasAttribute('minlength'), 'minlength forwarded').to.equal(false);
   });
 }
+
+describe('lengthValidityFlags', () => {
+  it('is null in range and ORs the native flags into the recomputed ones', () => {
+    expect(lengthValidityFlags('abc', 1, 5)).to.equal(null);
+    expect(lengthValidityFlags('abcdef', 1, 5)).to.deep.equal({ tooShort: false, tooLong: true });
+    expect(lengthValidityFlags('a', 2, undefined)).to.deep.equal({ tooShort: true, tooLong: false });
+    expect(lengthValidityFlags('', 2, undefined)).to.equal(null);
+    const native = { validity: { tooShort: true, tooLong: false } };
+    expect(lengthValidityFlags('abc', undefined, undefined, native)).to.deep.equal({ tooShort: true, tooLong: false });
+  });
+});

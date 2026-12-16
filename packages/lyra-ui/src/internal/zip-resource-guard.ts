@@ -9,6 +9,7 @@ const ZIP_COMPRESSION_STORE = 0;
 const ZIP_COMPRESSION_DEFLATE = 8;
 const ZIP_FLAG_ENCRYPTED = 0x0001;
 const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008;
+const ZIP_DATA_DESCRIPTOR_SIGNATURE = 0x08074b50;
 const ZIP_EXTRA_ZIP64 = 0x0001;
 const ZIP_EXTRA_UNICODE_PATH = 0x7075;
 const ZIP_EXTRA_AES = 0x9901;
@@ -51,6 +52,15 @@ export interface ZipArchiveGuardOptions {
   verifyCrc?: boolean;
   allowNonZip?: boolean;
   signal?: AbortSignal;
+  /**
+   * Accept bytes before the first entry, between entries and before the central directory, and
+   * local flags that differ from the central record. Only for a listing that hands no entry to a
+   * peer (such a gap is where a signed Android or Java archive keeps its signing block). Document
+   * formats keep the default strict layout, which every peer, sequential or directory-based, reads
+   * alike: the first entry at byte zero, each entry and its data descriptor followed directly by the
+   * next, and the last one by the central directory.
+   */
+  permissiveLayout?: boolean;
   /** Skip inflating entries without an inspector on follow-up passes after pass 1 verified the archive. */
   inspectOnlySelected?: boolean;
   /** Pre-validated entry table that skips re-parsing central and local ZIP headers. */
@@ -460,6 +470,9 @@ function assertLocalRecords(
 ): void {
   const malformed = (): LyraResourceLimitError =>
     new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
+  const strict = !options.permissiveLayout;
+  /** Where each entry's record ends, including its data descriptor, under the strict layout. */
+  const recordEnds = new Map<ParsedZipEntry, number>();
   for (const entry of entries) {
     if (
       entry.localOffset + 30 > directoryOffset
@@ -471,6 +484,8 @@ function assertLocalRecords(
     if (((entry.flags | localFlags) & ZIP_FLAG_ENCRYPTED) !== 0) {
       throw new LyraResourceLimitError(`Encrypted ${options.description} entries are not supported.`);
     }
+    // A sequential reader takes the local flags, a directory reader the central ones.
+    if (strict && localFlags !== entry.flags) throw malformed();
     const localNameLength = view.getUint16(entry.localOffset + 26, true);
     const localExtraLength = view.getUint16(entry.localOffset + 28, true);
     const dataOffset = entry.localOffset + 30 + localNameLength + localExtraLength;
@@ -499,12 +514,37 @@ function assertLocalRecords(
       options.description,
     );
     entry.dataOffset = dataOffset;
+    if (strict) {
+      let end = dataOffset + entry.compressedBytes;
+      if (descriptor) {
+        // A sequential reader takes the sizes from the descriptor, so it must restate the central
+        // record. Its signature is optional, and an unsigned descriptor's CRC may equal it: prefer
+        // the signed form when it matches.
+        const restates = (at: number): boolean => at + 12 <= directoryOffset
+          && view.getUint32(at, true) === entry.crc
+          && view.getUint32(at + 4, true) === entry.compressedBytes
+          && view.getUint32(at + 8, true) === entry.uncompressedBytes;
+        if (end + 4 <= directoryOffset && view.getUint32(end, true) === ZIP_DATA_DESCRIPTOR_SIGNATURE && restates(end + 4)) end += 16;
+        else if (restates(end)) end += 12;
+        else throw malformed();
+      }
+      recordEnds.set(entry, end);
+    }
   }
   const ordered = [...entries].sort((first, second) => first.localOffset - second.localOffset);
   for (let index = 1; index < ordered.length; index++) {
     const previous = ordered[index - 1]!;
     if (previous.dataOffset + previous.compressedBytes > ordered[index]!.localOffset) throw malformed();
   }
+  if (!strict) return;
+  // No bytes a sequential reader could take for another record: from byte zero, each record is
+  // followed directly by the next and the last by the central directory.
+  let expected = 0;
+  for (const entry of ordered) {
+    if (entry.localOffset !== expected) throw malformed();
+    expected = recordEnds.get(entry)!;
+  }
+  if (expected !== directoryOffset) throw malformed();
 }
 
 /**

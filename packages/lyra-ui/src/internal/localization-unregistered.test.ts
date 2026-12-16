@@ -26,18 +26,18 @@ if (!customElements.get('x-unregistered-plural-probe')) {
 const text = (probe: UnregisteredPluralProbe): string => probe.shadowRoot?.textContent?.trim() ?? '';
 
 function expectedPlural(locale: string, count: number): string {
-  // The English catalog authors `one` and `other`; every other category widens to `other`.
-  const category = new Intl.PluralRules(locale).select(count);
+  // The built-in English text takes English plural categories; only its number follows the page.
+  const category = new Intl.PluralRules('en').select(count);
   const formatted = new Intl.NumberFormat(locale, { maximumFractionDigits: 20, useGrouping: false }).format(count);
   return `${formatted} ${category === 'one' ? 'item' : 'items'}`;
 }
 
 describe('localization before any catalog is registered', () => {
-  it('selects plural categories and formats numbers in the inherited locale', async () => {
+  it('selects English plural categories for the English fallback and formats numbers in the inherited locale', async () => {
     expect(getRegisteredLyraLocales()).to.deep.equal(['en']);
-    for (const locale of ['ar', 'ru', 'fr-CA', 'qps-Ploc', 'en']) {
+    for (const locale of ['ar', 'ru', 'fr-CA', 'ja', 'qps-Ploc', 'en']) {
       if (locale !== 'en') expectLocaleFallback(locale, ['probeTitle', 'probeItems']);
-      for (const count of [0, 1, 2, 5, 1234]) {
+      for (const count of [0, 1, 2, 5, 21, 1234]) {
         const probe = await fixture<UnregisteredPluralProbe>(
           html`<x-unregistered-plural-probe lang=${locale} .count=${count}></x-unregistered-plural-probe>`,
         );

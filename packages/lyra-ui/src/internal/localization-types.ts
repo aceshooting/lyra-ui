@@ -19,8 +19,9 @@ export type LyraPluralCategory =
  * real string.
  *
  * Selection is driven by `values.count` (or `values.pluralCount` when `count`
- * carries a pre-formatted, locale-grouped string) run through
- * `new Intl.PluralRules(effectiveLocale).select(count)`.
+ * carries a pre-formatted, locale-grouped string) run through `Intl.PluralRules`
+ * of the page's effective locale, or of the message's own language once lookup
+ * reaches another one (a registered `en` catalog, the built-in English text).
  */
 export type LyraPluralMessage = Partial<
   Record<Exclude<LyraPluralCategory, 'other'>, string>

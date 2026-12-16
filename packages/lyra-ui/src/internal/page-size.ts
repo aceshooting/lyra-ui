@@ -2,7 +2,7 @@ import { finiteCount, positiveInteger } from './numbers.js';
 
 /** How many leading entries of a page-size option list are inspected; a selector never offers
  *  more choices than this, and a huge sparse array cannot stall the caller. */
-export const MAX_PAGE_SIZE_OPTION_ENTRIES = 1000;
+const MAX_PAGE_SIZE_OPTION_ENTRIES = 1000;
 
 /**
  * The choices a page-size selector renders: the configured sizes that are finite positive

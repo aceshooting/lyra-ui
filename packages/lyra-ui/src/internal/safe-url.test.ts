@@ -378,3 +378,29 @@ describe('owner-window resource URLs', () => {
     });
   }
 });
+
+describe('document location arguments', () => {
+  it('refuses a custom-scheme URL, without throwing, when the location getters throw', () => {
+    const hostile = {
+      get protocol(): string { throw new Error('boom'); },
+      get host(): string { throw new Error('boom'); },
+      get origin(): string { throw new Error('boom'); },
+    };
+    expect(() => safeMediaSrc('app://host/a.png', URL, hostile)).to.not.throw();
+    expect(safeMediaSrc('app://host/a.png', URL, hostile)).to.equal(null);
+    expect(safeFetchUrl('app://host/a.png', URL, hostile)).to.equal(null);
+    expect(isFetchableProtocolUrl(new URL('app://host/a.png'), hostile)).to.equal(false);
+    // The fixed allowlist still applies.
+    expect(safeMediaSrc('https://web.test/a.png', URL, hostile)).to.equal('https://web.test/a.png');
+  });
+
+  it('treats an explicit undefined location as no location, like null', () => {
+    const app = { protocol: 'app:', host: 'host', origin: 'app://host' };
+    expect(safeMediaSrc('app://host/a.png', URL, app)).to.equal('app://host/a.png');
+    for (const missing of [undefined, null]) {
+      expect(safeMediaSrc('app://host/a.png', URL, missing)).to.equal(null);
+      expect(safeFetchUrl('app://host/a.png', URL, missing)).to.equal(null);
+      expect(isFetchableProtocolUrl(new URL('app://host/a.png'), missing)).to.equal(false);
+    }
+  });
+});

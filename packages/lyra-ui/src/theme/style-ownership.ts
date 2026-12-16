@@ -1,5 +1,5 @@
 /** Reversible inline writes shared by the runtime and the pre-paint bootstrap. */
-export interface OwnedStyleValue {
+interface OwnedStyleValue {
   before: string | null;
   priority: string;
   written: string | null;

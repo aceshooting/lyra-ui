@@ -237,13 +237,14 @@ const MAX_LEAN_ASSOCIATION_RECORDS = 2_048;
 /** Descendant `id`s a lean root inspects per mutation batch before handing over to the indexed observer. */
 const MAX_LEAN_ID_CANDIDATES_PER_BATCH = 2_048;
 
-/** What a root's lean association observer watches: the same records as the indexed one. */
+/** What a root's lean association observer watches. Text edits cannot create an association, so
+ *  unlike the indexed observer it skips `characterData`: a page without labels pays nothing per
+ *  text edit, and the hand-over refreshes every labelled control, which reads its text again. */
 const ASSOCIATION_OBSERVER_OPTIONS: MutationObserverInit = {
   attributes: true,
   attributeFilter: ['for', 'id', 'type'],
   attributeOldValue: true,
   childList: true,
-  characterData: true,
   subtree: true,
 };
 

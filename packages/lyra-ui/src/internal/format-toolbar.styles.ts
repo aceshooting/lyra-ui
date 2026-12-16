@@ -7,12 +7,16 @@ import { iconActionStyles } from './icon-action.styles.js';
  */
 export const formatToolbarButtonStyles = css`
   ${iconActionStyles("[part~='toolbar-button']")}
+  [part~='toolbar-icon'] {
+    display: inline-flex;
+  }
+  /* The wrapping part turns, so a replaced or restyled glyph mirrors too. */
   :host(:dir(rtl)) :is(
     [part~='toolbar-button-undo'],
     [part~='toolbar-button-redo'],
     [part~='toolbar-button-quote'],
     [part~='toolbar-button-bulleted-list']
-  ) svg {
+  ) [part~='toolbar-icon'] {
     transform: scaleX(-1);
   }
 `;

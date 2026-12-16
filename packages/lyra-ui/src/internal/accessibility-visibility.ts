@@ -431,7 +431,7 @@ export function observeAccessibleTextReferences(
       attributes: ['id'],
       childList: true,
       changed: (records) => {
-        if (idReferenceRecordsMatter(records, result.labelReferenceIds, result.referencedElements, root)) references.changed();
+        if (idReferenceRecordsMatter(records, result.labelReferenceIds, result.referencedElements, result.labelReferenceRoots)) references.changed();
       },
     });
     if (release) references.releases.push(release);

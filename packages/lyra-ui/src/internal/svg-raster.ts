@@ -130,14 +130,20 @@ function geometry(element: SVGElement, style: CSSStyleDeclaration, view: Window 
   }
 }
 
+/** Nesting the painter and text reader descend into; deeper content is not painted. */
+const MAX_SVG_DEPTH = 256;
+
 /** Collapsed text of a `<text>`, excluding `<title>`/`<desc>` children. */
 function textContent(element: Element): string {
-  let text = '';
-  for (const node of element.childNodes) {
-    if (node.nodeType === 3) text += node.textContent ?? '';
-    else if (node.nodeType === 1 && (node as Element).localName === 'tspan') text += textContent(node as Element);
-  }
-  return text.replace(/[\t\n\r]/g, ' ').replace(/ {2,}/g, ' ').trim();
+  const collect = (parent: Element, depth: number): string => {
+    let text = '';
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) text += node.textContent ?? '';
+      else if (depth < MAX_SVG_DEPTH && node.nodeType === 1 && (node as Element).localName === 'tspan') text += collect(node as Element, depth + 1);
+    }
+    return text;
+  };
+  return collect(element, 0).replace(/[\t\n\r]/g, ' ').replace(/ {2,}/g, ' ').trim();
 }
 
 function firstValue(list: SVGAnimatedLengthList | undefined): number {
@@ -303,7 +309,8 @@ class SvgPainter {
     else { paintFill(); paintStroke(); }
   }
 
-  walk(parent: Element, inheritedAlpha: number): void {
+  walk(parent: Element, inheritedAlpha: number, depth = 0): void {
+    if (depth >= MAX_SVG_DEPTH) return;
     for (const child of parent.children) {
       const name = child.localName.toLowerCase();
       if (SKIPPED.has(name) || child.namespaceURI !== SVG_NAMESPACE) continue;
@@ -315,7 +322,7 @@ class SvgPainter {
         if (name === 'text') this.text(child as SVGTextElement, style, alpha);
         else this.shape(child as SVGGraphicsElement, style, alpha);
       }
-      if (name !== 'text') this.walk(child, alpha);
+      if (name !== 'text') this.walk(child, alpha, depth + 1);
     }
   }
 }

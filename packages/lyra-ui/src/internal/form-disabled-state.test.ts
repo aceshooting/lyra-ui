@@ -7,8 +7,16 @@ import '../components/lr-radio-group.js';
 import '../components/lr-radio.js';
 import '../components/lr-token-input.js';
 import '../components/lr-rating.js';
+import '../components/lr-file-input.js';
+import '../components/lr-model-select.js';
+import '../components/lr-voice-picker.js';
+import '../components/lr-graph-query-builder.js';
+import '../components/lr-date-time-input.js';
 
-const TAGS = ['lr-input', 'lr-textarea', 'lr-select', 'lr-radio-group', 'lr-token-input', 'lr-rating'] as const;
+const TAGS = [
+  'lr-input', 'lr-textarea', 'lr-select', 'lr-radio-group', 'lr-token-input', 'lr-rating',
+  'lr-file-input', 'lr-model-select', 'lr-voice-picker', 'lr-graph-query-builder', 'lr-date-time-input',
+] as const;
 
 const disabledState = (el: Element): boolean => el.matches(':state(disabled)');
 

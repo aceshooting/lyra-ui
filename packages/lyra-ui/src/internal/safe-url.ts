@@ -56,8 +56,31 @@ export interface SafeUrlDocumentLocation {
 // qualify, nor do `file:` (one file document would unlock the whole local filesystem) and `about:`.
 const NEVER_SAME_ORIGIN_SCHEMES = new Set(['javascript:', 'vbscript:', 'file:', 'about:']);
 
-function currentDocumentLocation(): SafeUrlDocumentLocation | undefined {
-  return (globalThis as { location?: SafeUrlDocumentLocation }).location;
+function currentDocumentLocation(): SafeUrlDocumentLocation | null {
+  return (globalThis as { location?: SafeUrlDocumentLocation }).location ?? null;
+}
+
+/** The location a caller passed, or the current document's when it passed none. Only an omitted
+ *  argument falls back: an explicit `undefined` (a windowless document's `view?.location`) means no
+ *  location, so a custom-scheme parent page never vouches for another document.
+ *
+ *  A wrapper that takes its own optional `documentLocation` must resolve it here, with its own
+ *  `arguments.length`, before forwarding it: forwarding an omitted one passes an explicit
+ *  `undefined`. `given` is that length and `index` the argument's position. */
+export function passedLocation(
+  given: number,
+  index: number,
+  documentLocation: SafeUrlDocumentLocation | null | undefined,
+): SafeUrlDocumentLocation | null {
+  return given > index ? documentLocation ?? null : currentDocumentLocation();
+}
+
+/** `passedLocation()` for an options object: only an absent `documentLocation` key (or no object at
+ *  all) falls back to the current document's location. */
+export function optionLocation(
+  options: { readonly documentLocation?: SafeUrlDocumentLocation | null | undefined } | null | undefined,
+): SafeUrlDocumentLocation | null {
+  return options && 'documentLocation' in options ? options.documentLocation ?? null : currentDocumentLocation();
 }
 
 function isSameOriginCustomScheme(
@@ -66,7 +89,13 @@ function isSameOriginCustomScheme(
   URLCtor: typeof URL,
 ): boolean {
   if (!documentLocation) return false;
-  const { protocol, host, origin } = documentLocation;
+  let protocol: unknown, host: unknown, origin: unknown;
+  try {
+    ({ protocol, host, origin } = documentLocation);
+  } catch {
+    // A location whose getters throw vouches for nothing.
+    return false;
+  }
   if (typeof protocol !== 'string' || typeof host !== 'string' || typeof origin !== 'string') return false;
   // The document must hold a real tuple origin on that scheme and host: an opaque (`null`) origin
   // or one that disagrees with its own scheme and host never vouches for anything.
@@ -93,15 +122,16 @@ function isSameOriginCustomScheme(
  * `app://host/` can load its own assets). A custom-scheme URL carrying credentials, on another
  * origin, on an opaque-origin document, or on `javascript:`, `vbscript:`, `file:` or `about:` is
  * refused. Credentials on an `http:`/`https:` URL are left to the caller's own check.
- * `documentLocation` defaults to `globalThis.location`; without one only `http:`/`https:` pass. */
+ * `documentLocation` defaults to `globalThis.location` only when omitted; an explicit `undefined` or
+ * `null` is no location, and then only `http:`/`https:` pass. */
 export function isFetchableProtocolUrl(
   url: URL,
-  documentLocation: SafeUrlDocumentLocation | null | undefined = currentDocumentLocation(),
+  documentLocation?: SafeUrlDocumentLocation | null,
   URLCtor: typeof URL = URL,
 ): boolean {
   if (url.protocol === 'http:' || url.protocol === 'https:') return true;
   if (url.username !== '' || url.password !== '') return false;
-  return isSameOriginCustomScheme(url.href, documentLocation, URLCtor);
+  return isSameOriginCustomScheme(url.href, passedLocation(arguments.length, 1, documentLocation), URLCtor);
 }
 
 function safeResourceUrlOrNull(
@@ -124,13 +154,14 @@ function safeResourceUrlOrNull(
  * served from a custom scheme such as `app://host/` can load its own assets;
  * `javascript:`, `vbscript:`, `file:` and `about:` never qualify. Without a
  * document location (SSR, `null`) only the fixed allowlist applies.
- * `documentLocation` defaults to `globalThis.location`. */
+ * `documentLocation` defaults to `globalThis.location` only when omitted; an explicit `undefined` or
+ * `null` is no location. */
 export function safeMediaSrc(
   url: unknown,
   URLCtor: typeof URL = URL,
-  documentLocation: SafeUrlDocumentLocation | null | undefined = currentDocumentLocation(),
+  documentLocation?: SafeUrlDocumentLocation | null,
 ): string | null {
-  return safeResourceUrlOrNull(url, URLCtor, documentLocation);
+  return safeResourceUrlOrNull(url, URLCtor, passedLocation(arguments.length, 2, documentLocation));
 }
 
 /** Returns a trimmed URL safe to pass to `fetch()`, or `null`. This shares the
@@ -140,9 +171,9 @@ export function safeMediaSrc(
 export function safeFetchUrl(
   url: unknown,
   URLCtor: typeof URL = URL,
-  documentLocation: SafeUrlDocumentLocation | null | undefined = currentDocumentLocation(),
+  documentLocation?: SafeUrlDocumentLocation | null,
 ): string | null {
-  return safeResourceUrlOrNull(url, URLCtor, documentLocation);
+  return safeResourceUrlOrNull(url, URLCtor, passedLocation(arguments.length, 2, documentLocation));
 }
 
 /** What names the document a URL will load in: an element (its `ownerDocument`) or the document. */

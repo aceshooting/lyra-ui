@@ -66,6 +66,9 @@ function unitless(value: string): string {
   return value.replace(/(\d)px\b/g, '$1');
 }
 
+/** Nesting the resolver descends into; a rendered chart is far shallower. */
+const MAX_STANDALONE_DEPTH = 256;
+
 class StandaloneResolver {
   private readonly colors = new Map<string, readonly [string, number] | undefined>();
   private readonly ids = new Set<string>();
@@ -150,8 +153,9 @@ class StandaloneResolver {
     return resolved;
   }
 
-  /** Writes `live`'s resolved style onto `copy`, then recurses with it as the inherited state. */
-  apply(live: Element, copy: Element, inherited: Resolved | undefined): void {
+  /** Writes `live`'s resolved style onto `copy`, then recurses with it as the inherited state, at
+   *  most {@link MAX_STANDALONE_DEPTH} levels deep (deeper copies keep their cloned attributes). */
+  apply(live: Element, copy: Element, inherited: Resolved | undefined, depth = 0): void {
     copy.removeAttribute('style');
     const style = this.view.getComputedStyle(live);
     if (style.display === 'none') {
@@ -186,7 +190,7 @@ class StandaloneResolver {
       const child = liveChildren[index]!;
       const twin = copyChildren[index];
       if (!twin || child.namespaceURI !== SVG_NAMESPACE || OPAQUE.has(child.localName.toLowerCase())) continue;
-      this.apply(child, twin, resolved);
+      if (depth + 1 < MAX_STANDALONE_DEPTH) this.apply(child, twin, resolved, depth + 1);
     }
   }
 }

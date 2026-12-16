@@ -450,9 +450,9 @@ it('settles popup animations without waiting for a looping animation inside the 
   document.body.append(host);
   const loop = spinner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, iterations: Infinity });
   try {
-    // wait-reason: a hang never resolves, so race it against a bound well past one frame.
     const settled = await Promise.race([
       awaitPopupAnimations(host, () => popup, () => true),
+      // wait-reason: a hang never resolves, so race it against a bound well past one frame.
       new Promise((resolve) => setTimeout(() => resolve('timed out'), 500)),
     ]);
     expect(settled).to.equal(true);

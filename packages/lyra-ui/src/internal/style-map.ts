@@ -9,6 +9,53 @@ export interface StyleInfo {
 /** A trailing `!important` in any spelling CSS accepts: any case, spaces around the `!`. */
 const IMPORTANT = /\s*!\s*important\s*$/i;
 
+/** A property name, a custom property included. */
+const CSS_PROPERTY_NAME = /^-?[_a-zA-Z][\w-]*$|^--[\w-]+$/;
+/** What can end a declaration or a block, escape or hide a token, or break the attribute. */
+const DECLARATION_BREAKOUT = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f;{}\\<]|\/\*|\*\//;
+
+const CLOSING: Readonly<Record<string, string>> = { ')': '(', ']': '[' };
+
+/** The text before a `(` that makes it open a url token: the identifier `url` on its own. Part of a
+ *  longer name, a dimension (`1url`), a hash or an at-keyword, it opens an ordinary block. */
+const URL_OPENER = /(?:^|[^\w\-#@])url$/i;
+/** `url` after a non-ASCII character: CSS versions disagree on which of those belong to a name. */
+const AMBIGUOUS_URL_OPENER = /[^\x00-\x7f]url$/i;
+/** The rest of an unquoted url token: no quote, parenthesis or inner whitespace before its `)`. */
+const UNQUOTED_URL = /[ \t\n\r\f]*[^"'() \t\n\r\f]*[ \t\n\r\f]*\)/y;
+const QUOTED_URL = /[ \t\n\r\f]*["']/y;
+
+/** Whether quotes close and parentheses and brackets nest properly (`([)]` does not). A line
+ *  break inside a quoted string ends it as a bad string in CSS, so the next quote would open a
+ *  string that swallows the following declarations: that is refused too. Nothing else is
+ *  interpreted inside a quoted string. An unquoted `url(` is one token in CSS: a quote or `(` in it
+ *  makes it a bad url that ends at the first `)`, whatever the quotes suggest, so it is refused. */
+function balanced(value: string): boolean {
+  const open: string[] = [];
+  let quote = '';
+  for (let index = 0; index < value.length; index++) {
+    const character = value[index]!;
+    if (quote) {
+      if (character === '\n' || character === '\r' || character === '\f') return false;
+      if (character === quote) quote = '';
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === '(') {
+      const before = value.slice(Math.max(0, index - 4), index);
+      if (AMBIGUOUS_URL_OPENER.test(before)) return false;
+      QUOTED_URL.lastIndex = index + 1;
+      UNQUOTED_URL.lastIndex = index + 1;
+      if (URL_OPENER.test(before) && !QUOTED_URL.test(value)) {
+        if (!UNQUOTED_URL.test(value)) return false;
+        index = UNQUOTED_URL.lastIndex - 1;
+      } else open.push(character);
+    } else if (character === '[') open.push(character);
+    else if (character === ')' || character === ']') {
+      if (open.pop() !== CLOSING[character]) return false;
+    }
+  }
+  return open.length === 0 && quote === '';
+}
+
 const cssName = (name: string): string =>
   name.includes('-') ? name : name.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g, '-$&').toLowerCase();
 
@@ -37,12 +84,19 @@ class CspStyleMapDirective extends Directive {
     }
   }
 
-  /** Server rendering only: an empty map omits the attribute, as a client render does. */
+  /** Server rendering only: an empty map omits the attribute, as a client render does. There is no
+   *  CSSOM to refuse a value here, so a declaration whose name is not a property name, or whose value
+   *  could end it or open a block (`;`, braces, escapes, comments, unbalanced quotes or parentheses),
+   *  is left out, as `style.setProperty()` would ignore it in the browser. */
   render(styleInfo: Readonly<StyleInfo>): string | typeof nothing {
     let text = '';
     for (const name of Object.keys(styleInfo)) {
       const value = styleInfo[name];
-      if (value != null) text += `${cssName(name)}:${value};`;
+      if (value == null) continue;
+      const property = cssName(name);
+      const declared = String(value);
+      if (!CSS_PROPERTY_NAME.test(property) || DECLARATION_BREAKOUT.test(declared) || !balanced(declared)) continue;
+      text += `${property}:${declared};`;
     }
     return text || nothing;
   }

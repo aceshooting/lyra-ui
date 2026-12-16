@@ -19,6 +19,7 @@ it('uses a deterministic safe locale for browser auto and malformed or synthetic
   expect(resolveIntlLocale('auto')).to.equal('en');
   expect(resolveIntlLocale('not_a_locale@')).to.equal('en');
   expect(resolveIntlLocale('x-test')).to.equal('en');
+  for (const tag of ['und', 'UND', 'und-Latn', 'und_US']) expect(resolveIntlLocale(tag), tag).to.equal('en');
 });
 
 it('routes every shared Intl formatter kind through the safe locale boundary', () => {
@@ -378,5 +379,35 @@ describe('recent formatter lookups', () => {
       JSON.stringify = stringify;
     }
     expect(serialized).to.equal(0);
+  });
+});
+
+describe('recent formatter lookups: retention', () => {
+  it('keeps a hot shape when cold lookups pass through, and retains no oversized locale', () => {
+    const hot = { style: 'percent', maximumFractionDigits: 3 } as const;
+    const first = getNumberFormat('fr', { ...hot });
+    // Three cold shapes push the hot entry to the last recent slot; a hit must move it back up.
+    for (const digits of [4, 5, 6]) getNumberFormat('fr', { maximumFractionDigits: digits });
+    expect(getNumberFormat('fr', { ...hot }) === first).to.equal(true);
+    getNumberFormat('fr', { maximumFractionDigits: 7 });
+    const stringify = JSON.stringify;
+    let serialized = 0;
+    JSON.stringify = ((...args: Parameters<typeof JSON.stringify>) => {
+      serialized++;
+      return stringify(...args);
+    }) as typeof JSON.stringify;
+    try {
+      expect(getNumberFormat('fr', { ...hot }) === first).to.equal(true);
+    } finally {
+      JSON.stringify = stringify;
+    }
+    expect(serialized, 'the hot shape was evicted from the recent lookups').to.equal(0);
+
+    // A valid but oversized tag (private-use subtags) is never kept as a key, recent lookups included.
+    const oversized = `en-x-${Array.from({ length: 80 }, () => 'abcdefgh').join('-')}`;
+    expect(oversized.length > 512).to.equal(true);
+    const a = getNumberFormat(oversized, { maximumFractionDigits: 1 });
+    const b = getNumberFormat(oversized, { maximumFractionDigits: 1 });
+    expect(a === b, 'an oversized locale formatter was retained').to.equal(false);
   });
 });

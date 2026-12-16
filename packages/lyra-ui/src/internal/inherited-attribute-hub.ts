@@ -36,13 +36,14 @@ function deliver(hub: RootHub, records: MutationRecord[]): void {
   for (const subscriber of [...hub.subscribers.keys()]) {
     const signals = hub.subscribers.get(subscriber);
     if (!signals) continue;
-    const relevant = records.filter((record) =>
+    const matches = (record: MutationRecord): boolean =>
       record.type === 'attributes'
         ? signals.attributes.has(record.attributeName!)
         : record.type === 'childList'
           ? signals.childList
-          : signals.characterData,
-    );
+          : signals.characterData;
+    // The common case is a subscriber that wants every record: hand it the batch, uncopied.
+    const relevant = records.every(matches) ? records : records.filter(matches);
     if (!relevant.length) continue;
     try {
       subscriber.changed(relevant);

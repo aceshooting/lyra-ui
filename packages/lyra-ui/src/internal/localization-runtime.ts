@@ -307,9 +307,9 @@ function isPrefixOf(key: string, requestedKey: string): boolean {
  * the fallback half.
  *
  * The expansion is installed by the first registration. Until a catalog exists every message
- * resolves through the caller-supplied English defaults, so only the primary tag matters (plural
- * rules and message number formats read it); an application that never registers a locale ships
- * neither the likely-subtags ranking nor the parent walk.
+ * resolves through the caller-supplied English defaults, so only the primary tag matters (message
+ * number formats read it; the English text takes English plural rules); an application that never
+ * registers a locale ships neither the likely-subtags ranking nor the parent walk.
  */
 function localeCandidates(locale: string): readonly string[] {
   const identity = localeIdentity(locale);
@@ -1189,20 +1189,40 @@ function intlCandidateLocale(locale: string): string {
   return firstIntlCandidate(localeCandidates(locale), true) ?? 'en';
 }
 
+/** The language subtag of an `Intl`-accepted tag, lowercased (`pt` for `pt-PT`). */
+function primaryLanguage(locale: string): string {
+  return locale.split('-', 1)[0]!.toLowerCase();
+}
+
 /**
- * Picks one category's string out of a pluralized message. Selection always
- * uses the host's effective locale, even when the message itself came from the
- * built-in English defaults — an unregistered locale then widens through
- * {@link PLURAL_CATEGORY_FALLBACKS} to a category English does author.
+ * The tag whose plural rules fit a message found in the `source` catalog while the page asks for
+ * `locale`. Both are resolved to real languages first, so a private-use catalog counts as the
+ * language of its parent. A shared language keeps the page's own rules (`pt-PT` over `pt`); another
+ * one brings its own. A private-use catalog with no parent names no language and keeps the page's.
+ */
+function pluralRulesLocale(locale: string, source: string | undefined): string {
+  const page = intlCandidateLocale(locale);
+  if (source === undefined) return page;
+  const written = firstIntlCandidate(localeCandidates(source), false, source) ?? page;
+  return primaryLanguage(written) === primaryLanguage(page) ? page : written;
+}
+
+/**
+ * Picks one category's string out of a pluralized message. A catalog in the page's own language or a
+ * per-component override is selected by the host's effective locale, so a regional page pluralizes
+ * its base language's strings by its own rules. A message reached in another language (a
+ * registered `en` catalog, or the built-in English text) is selected by that language's rules, so
+ * English text on a French or Japanese page still reads "0 items" and "1 item". A category the
+ * message does not author widens through {@link PLURAL_CATEGORY_FALLBACKS}.
  */
 function selectPluralMessage(
   message: LyraPluralMessage,
   locale: string,
+  source: string | undefined,
   count: number | undefined
 ): string {
   if (count === undefined) return message.other;
-  const tag = intlCandidateLocale(locale);
-  const category = getDefaultPluralRules(tag).select(count) as LyraPluralCategory;
+  const category = getDefaultPluralRules(pluralRulesLocale(locale, source)).select(count) as LyraPluralCategory;
   for (const candidate of PLURAL_CATEGORY_FALLBACKS[category] ??
     PLURAL_CATEGORY_FALLBACKS.other) {
     const text = message[candidate];
@@ -1260,16 +1280,20 @@ export function resolveLyraStringWithLocale(
   let message = safeMessageAt(overrides, key);
   if (message === undefined && typeof fallback === 'string') message = fallback;
   let locale: string | undefined;
+  // The catalog the message came from, `en` for the built-in text; unset for overrides.
+  let sourceCandidate: string | undefined;
   if (message === undefined) {
     locale = resolveLocale();
     if (locales.size) for (const candidate of localeCandidates(locale)) {
       const registered = safeMessageAt(locales.get(candidate), key);
       if (registered !== undefined) {
         message = registered;
+        sourceCandidate = candidate;
         break;
       }
     }
     if (DEV_DIAGNOSTICS && message === undefined) warnLocaleFallback(locale, key);
+    if (message === undefined) sourceCandidate = 'en';
   }
   message ??= safeMessageAt(defaults, key) ?? key;
   let text: string;
@@ -1278,6 +1302,7 @@ export function resolveLyraStringWithLocale(
     text = selectPluralMessage(
       message,
       locale,
+      sourceCandidate,
       values ? pluralSelector(values) : undefined
     );
   } else {

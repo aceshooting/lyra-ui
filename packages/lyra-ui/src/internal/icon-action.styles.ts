@@ -101,6 +101,13 @@ export interface OutlinedActionOptions {
   readonly hoverBackground?: string;
   /** Pressed fill (default: the surface mixed toward the theme partner by the press step). */
   readonly activeBackground?: string;
+  /** Hover text and border colours. Pass them here rather than in a later rule of the same
+   *  specificity, so the forced-colors pair below still wins. */
+  readonly hoverColor?: string;
+  readonly hoverBorderColor?: string;
+  /** Pressed text and border colours; see `hoverColor`. */
+  readonly activeColor?: string;
+  readonly activeBorderColor?: string;
 }
 
 /**
@@ -118,11 +125,14 @@ export function outlinedActionStyles(selector: string, options: OutlinedActionOp
     extra = '',
     hoverBackground = hoverFill('var(--lr-color-surface)').cssText,
     activeBackground = activeFill('var(--lr-color-surface)').cssText,
+    hoverColor, hoverBorderColor, activeColor, activeBorderColor,
   } = options;
+  const paint = (color: string | undefined, border: string | undefined): string =>
+    `${color === undefined ? '' : `color: ${color};`} ${border === undefined ? '' : `border-color: ${border};`}`;
   const enabled = `${selector}:where(:not(:disabled):not([aria-disabled='true']))`;
   return unsafeCSS(`${selector} { ${iconHitTarget.cssText} ${padding === false ? '' : `padding: ${padding};`} border: var(--lr-border-width-thin) solid var(--lr-color-border); border-radius: ${radius}; background: var(--lr-color-surface); color: var(--lr-color-text); font: inherit; cursor: pointer; ${interactiveTransition.cssText} ${extra} }
-  ${enabled}:hover { background: ${hoverBackground}; }
-  ${enabled}:active { background: ${activeBackground}; }
+  ${enabled}:hover { background: ${hoverBackground}; ${paint(hoverColor, hoverBorderColor)} }
+  ${enabled}:active { background: ${activeBackground}; ${paint(activeColor, activeBorderColor)} }
   ${selector}:focus-visible { ${focusRing.cssText} }
   ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }
   @media (forced-colors: active) {

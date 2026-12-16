@@ -372,3 +372,22 @@ it('fails closed when global Element or ShadowRoot constructors are unavailable'
     }
   }
 });
+
+describe('nodeContainsSlot', () => {
+  it('finds a slot at any depth and never queries a childless element', async () => {
+    const { nodeContainsSlot } = await import('./dom-guards.js');
+    const leaf = document.createElement('span');
+    let queries = 0;
+    leaf.querySelector = ((...args: Parameters<Element['querySelector']>) => {
+      queries++;
+      return Element.prototype.querySelector.apply(leaf, args);
+    }) as Element['querySelector'];
+    expect(nodeContainsSlot(leaf)).to.equal(false);
+    expect(queries).to.equal(0);
+    const branch = document.createElement('div');
+    branch.innerHTML = '<p><b><slot></slot></b></p>';
+    expect(nodeContainsSlot(branch)).to.equal(true);
+    expect(nodeContainsSlot(document.createElement('slot'))).to.equal(true);
+    expect(nodeContainsSlot(document.createTextNode('x'))).to.equal(false);
+  });
+});

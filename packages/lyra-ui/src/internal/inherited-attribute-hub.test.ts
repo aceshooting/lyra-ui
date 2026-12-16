@@ -215,3 +215,38 @@ it('delivers to every subscriber when one throws, and still reconfigures on rele
     root.remove();
   }
 });
+
+describe('inherited attribute delivery', () => {
+  it('hands a subscriber that wants every record the batch itself, and filters for the others', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const batches: { all: MutationRecord[][]; lang: MutationRecord[][] } = { all: [], lang: [] };
+    let native: MutationRecord[] | undefined;
+    class SpyObserver extends MutationObserver {
+      constructor(callback: MutationCallback) {
+        super((records, observer) => {
+          native = records;
+          callback(records, observer);
+        });
+      }
+    }
+    const releaseAll = subscribeInheritedAttributes(root, SpyObserver, {
+      attributes: ['lang', 'dir'], childList: true, changed: (records) => { batches.all.push(records); },
+    });
+    const releaseLang = subscribeInheritedAttributes(root, SpyObserver, {
+      attributes: ['lang'], changed: (records) => { batches.lang.push(records); },
+    });
+    try {
+      root.setAttribute('lang', 'fr');
+      root.setAttribute('dir', 'rtl');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(batches.all.length).to.equal(1);
+      expect(batches.all[0] === native, 'the full batch was copied').to.equal(true);
+      expect(batches.lang.map((records) => records.map((record) => record.attributeName))).to.deep.equal([['lang']]);
+    } finally {
+      releaseAll?.();
+      releaseLang?.();
+      root.remove();
+    }
+  });
+});

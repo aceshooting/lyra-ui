@@ -33,6 +33,23 @@ export const lengthLimitConverter = {
   fromAttribute: (value: string | null): number | undefined => (value?.trim() ? Number(value) : undefined),
 };
 
+/**
+ * The anchored-validity flags for a text value's length, or `null` when it is in range: the
+ * recomputed conditions OR-ed with a native control's own flags, which a caller passes only while
+ * that control holds the same text.
+ */
+export function lengthValidityFlags(
+  value: string,
+  minlength: number | undefined,
+  maxlength: number | undefined,
+  native?: { readonly validity: Pick<ValidityState, 'tooShort' | 'tooLong'> },
+): { tooShort: boolean; tooLong: boolean } | null {
+  const own = lengthViolations(value, minlength, maxlength);
+  const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
+  const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
+  return tooShort || tooLong ? { tooShort, tooLong } : null;
+}
+
 /** The `tooShort`/`tooLong` conditions `value` violates under the supplied limits. */
 export function lengthViolations(
   value: string,

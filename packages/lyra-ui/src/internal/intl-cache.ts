@@ -44,7 +44,9 @@ const resolvedLocaleCache = new Map<string, string>();
  * Browsers and translation tools sometimes produce underscore tags (`en_US`) or the sentinel
  * `auto`; arbitrary `lang`/`locale` attributes can also be malformed. Underscores are normalized
  * before validation, while an empty, sentinel, synthetic, or malformed tag falls back to English
- * instead of turning an ordinary component render into a `RangeError`.
+ * instead of turning an ordinary component render into a `RangeError`. The undetermined language
+ * (`und`, `und-Latn`) falls back too: `Intl` would format it in the host's default locale, which
+ * differs between machines.
  */
 export function resolveIntlLocale(locale: string | undefined): string {
   const raw = locale?.trim() ?? '';
@@ -55,7 +57,8 @@ export function resolveIntlLocale(locale: string | undefined): string {
   let resolved = 'en';
   if (normalized && normalized.toLowerCase() !== 'auto') {
     try {
-      resolved = canonicalizeLocaleTag(normalized);
+      const canonical = canonicalizeLocaleTag(normalized);
+      if (canonical !== 'und' && !canonical.startsWith('und-')) resolved = canonical;
     } catch {
       // Author-supplied locale values are not trusted formatter input.
     }
@@ -223,15 +226,25 @@ function getFormatter<T>(
   const entries = captured.entries;
   if (!entries) return create(safeLocale, captured.options);
   if (!shared) return create(safeLocale, materializeCapturedOptions(entries));
+  const capturedOptions = (): object | undefined => materializeCapturedOptions(entries);
+  // An oversized locale is never kept as a key, so it skips the recent lookups as well.
+  if (!isCacheableLocale(safeLocale)) return create(safeLocale, capturedOptions());
   let recent = recentLookups.get(cache);
   if (!recent) recentLookups.set(cache, (recent = []));
-  for (const [previous, value] of recent) {
-    if (previous.length === entries.length && previous.every((entry, index) => Object.is(entry, entries[index]))) {
-      return value as T;
+  for (let index = 0; index < recent.length; index++) {
+    const hit = recent[index]!;
+    const previous = hit[0];
+    if (previous.length === entries.length && previous.every((entry, position) => Object.is(entry, entries[position]))) {
+      // Most recently used first, so a cold lookup evicts the coldest entry, not a hot one.
+      if (index > 0) {
+        recent.splice(index, 1);
+        recent.unshift(hit);
+      }
+      return hit[1] as T;
     }
   }
-  const capturedOptions = materializeCapturedOptions(entries);
-  const value = getCached(cache, cacheKey(safeLocale, capturedOptions), () => create(safeLocale, capturedOptions));
+  const materialized = capturedOptions();
+  const value = getCached(cache, cacheKey(safeLocale, materialized), () => create(safeLocale, materialized));
   recent.unshift([entries, value]);
   if (recent.length > RECENT_LOOKUPS_PER_KIND) recent.length = RECENT_LOOKUPS_PER_KIND;
   return value;

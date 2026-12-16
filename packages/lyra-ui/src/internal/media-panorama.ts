@@ -159,6 +159,11 @@ export class PanoramaController {
   private revision = 0;
   private attempted = false;
   private pending = false;
+  /** The mounted engine has its style, data, camera and size; a restore before then is left to startup. */
+  private configured = false;
+  private contextLost = false;
+  /** Re-measures the engine box after a restore; a viewport hidden behind the fallback is skipped. */
+  private resizeEngine?: () => void;
   private admission?: () => void;
   private resize?: ResizeObserver;
   private cleanups: (() => void)[] = [];
@@ -174,7 +179,8 @@ export class PanoramaController {
     this.resize?.disconnect(); this.resize = undefined;
     for (const cleanup of this.cleanups) cleanup(); this.cleanups = [];
     const engine = this.engine; this.engine = undefined;
-    this.ready = this.loading = this.pending = false;
+    this.ready = this.loading = this.pending = this.configured = this.contextLost = false;
+    this.resizeEngine = undefined;
     disposePanoramaEngine(engine);
   }
 
@@ -208,7 +214,8 @@ export class PanoramaController {
   private fail(reason: Engine3dFallbackReason): void {
     const detail = this.selection.renderer === 'webgl' ? this.selection.fail(reason) : null;
     this.ready = this.loading = false;
-    if (reason !== 'context-lost') { this.release(); this.attempted = true; }
+    if (reason === 'context-lost') this.contextLost = true;
+    else { this.release(); this.attempted = true; }
     if (!detail) return;
     this.notice = detail; this.options.changed();
     this.announcements.announceAssertive(this.options.localize(ENGINE_3D_REASON_MESSAGE[detail.reason]));
@@ -243,12 +250,18 @@ export class PanoramaController {
         camera: value => { if (current() && this.ready) { this.camera = normalizePanoramaCamera(value); this.options.camera(this.camera); } },
         lost: reason => { if (current()) this.fail(reason); },
         restored: () => {
-          if (!current() || !this.engine || !this.selection.restore()) return;
+          if (!current() || !this.engine) return;
+          this.contextLost = false;
+          // A restore during mount is finished by startup, which applies style, data and size.
+          if (!this.configured || !this.selection.restore()) return;
           this.command(() => {
             engine!.setStyle(this.style());
-            if (!current()) return;
+            if (!current() || this.contextLost) return;
             engine!.setCamera(this.camera);
-            if (!current()) return;
+            if (!current() || this.contextLost) return;
+            // The box may have changed while the context was lost.
+            this.resizeEngine?.();
+            if (!current() || this.contextLost) return;
             engine!.setState?.({ selected: new Set(), dimmed: new Set(), hover: -1, focus: this.cursor });
             if (!current()) return;
             this.ready = true; this.notice = null; this.options.changed();
@@ -268,6 +281,14 @@ export class PanoramaController {
       const resize = () => { if (!current()) return; const box = container.getBoundingClientRect(); engine!.resize(Math.max(1, box.width), Math.max(1, box.height)); };
       resize();
       if (!current()) return;
+      // A context loss hides the viewport behind the fallback notice, so at restore it has no layout
+      // size; measuring it then would shrink the drawing buffer to one pixel. The resize observer saw
+      // the hidden box as zero, so it reports the real size once the viewport is shown.
+      this.resizeEngine = () => {
+        if (!current()) return;
+        const box = container.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) resize();
+      };
       const view = owner.defaultView;
       if (view?.ResizeObserver) { this.resize = new view.ResizeObserver(() => { if (current() && this.ready) this.command(resize); }); this.resize.observe(container); }
       // Theme attributes and the style media queries only, never every ancestor attribute.
@@ -277,7 +298,11 @@ export class PanoramaController {
         const previous = this.lastStyle, style = this.style();
         if (style !== previous) this.command(() => engine!.setStyle(style));
       }));
-      this.pending = this.loading = false; this.ready = this.selection.renderer === 'webgl'; this.options.changed();
+      this.pending = this.loading = false; this.configured = true;
+      // A context lost during startup keeps the fallback until restored; one restored during startup
+      // returns to WebGL now that the engine is configured.
+      if (!this.contextLost && this.selection.restore()) this.notice = null;
+      this.ready = !this.contextLost && this.selection.renderer === 'webgl'; this.options.changed();
     } catch (error) { if (!current()) { if (!owned) disposePanoramaEngine(engine); return; } this.fail(engine3dFailureReason(error)); }
   }
 

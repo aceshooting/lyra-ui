@@ -107,8 +107,25 @@ const SVG_FRAGMENT_ATTRIBUTES = new Set([
 
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const LOCAL_FRAGMENT = /^#[A-Za-z_][\w:.-]*$/;
-const LOCAL_FRAGMENT_URL = /^\s*url\(\s*(['"]?)#([A-Za-z_][\w:.-]*)\1\s*\)\s*$/i;
-const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/=\s]+$/i;
+// CSS whitespace only: `\s` would also accept characters (U+00A0, U+FEFF, ...) that invalidate the value.
+const LOCAL_FRAGMENT_URL = /^[ \t\n\r\f]*url\([ \t\n\r\f]*(['"]?)#([A-Za-z_][\w:.-]*)\1[ \t\n\r\f]*\)[ \t\n\r\f]*$/i;
+const INLINE_RASTER_DATA = /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z\d+/= \t\n\r\f]+$/i;
+
+/** Lowercases as HTML, SVG and CSS compare names and keywords: ASCII letters only, so a lookalike
+ *  such as the Kelvin sign never becomes a letter the browser does not see. */
+function asciiLower(value: string): string {
+  return value.replace(/[A-Z]+/g, letters => letters.toLowerCase());
+}
+
+/** Strips what the CSS parser strips around a value, and nothing else. */
+function trimCss(value: string): string {
+  return value.replace(/^[ \t\n\r\f]+/, '').replace(/[ \t\n\r\f]+$/, '');
+}
+
+/** Strips what the URL parser strips around a reference: C0 controls and space. */
+function trimUrl(value: string): string {
+  return value.replace(/^[\x00-\x20]+/, '').replace(/[\x00-\x20]+$/, '');
+}
 
 /** Elements that rendering may clone through `<use>` and paint references before the SVG is refused. */
 const MAX_USE_CLONES = 100_000;
@@ -143,136 +160,374 @@ function enforceSvgStructureLimits(roots: Iterable<Element>): void {
 const GRADIENT_ELEMENTS = new Set(['lineargradient', 'radialgradient']);
 /** A gradient this small costs a painted shape one element: its stops are a fixed per-paint cost. */
 const MAX_CHEAP_GRADIENT_ELEMENTS = 256;
+/** Elements that paint with an inherited `fill` or `stroke`. */
+const PAINTED_ELEMENTS = new Set(['circle', 'ellipse', 'line', 'path', 'polygon', 'polyline', 'rect', 'text', 'textpath', 'tspan']);
+/** Elements that draw inherited markers. */
+const MARKED_ELEMENTS = new Set(['line', 'path', 'polygon', 'polyline']);
+/** Inherited presentation properties that reference a paint server or marker. */
+const INHERITED_REFERENCES = ['fill', 'stroke', 'marker', 'marker-start', 'marker-mid', 'marker-end'] as const;
+type InheritedReference = typeof INHERITED_REFERENCES[number];
+/** The ids in effect for each inherited reference. Usually one; a value the model cannot resolve
+ *  exactly keeps the inherited ids and adds the worst case. */
+type InheritedContext = ReadonlyMap<InheritedReference, readonly string[]>;
+/** Pseudo-ids standing for "any paint server" and "any marker", resolved to every candidate. */
+const ANY_PAINT_SERVER = '\u0000paint';
+const ANY_MARKER = '\u0000marker';
+const PAINT_SERVER_ELEMENTS = new Set(['lineargradient', 'pattern', 'radialgradient']);
+
+/** CSS named colours: a paint that provably ends an inherited reference. */
+const NAMED_COLORS = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue '
+  + 'blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue '
+  + 'darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid '
+  + 'darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink '
+  + 'deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold '
+  + 'goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush '
+  + 'lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey '
+  + 'lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime '
+  + 'limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen '
+  + 'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin '
+  + 'navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise '
+  + 'palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue '
+  + 'saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow '
+  + 'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
+
+/** What an own presentation value does to the inherited reference. Only values that provably stop
+ *  inheriting end it; CSS-wide keywords, blanks and invalid values keep it, and anything the model
+ *  cannot resolve (variables, context paint, functions) also counts as the worst case. */
+function presentationValue(property: InheritedReference, raw: string): { readonly id: string } | 'end' | 'keep' | 'unknown' {
+  const id = localUrl(raw);
+  if (id) return { id };
+  const value = asciiLower(trimCss(raw));
+  if (value === 'none' || value === 'initial') return 'end';
+  // Only a substitution, a page-defined function or context paint can produce a reference. Colour
+  // functions cannot, and since an invalid one is ignored they end nothing either.
+  if (/(?:var|env|attr|if|url|inherit|--[^\s()]*)\(|context-(?:fill|stroke)/.test(value)) return 'unknown';
+  if (property !== 'fill' && property !== 'stroke') return 'keep';
+  if (value === 'transparent' || value === 'currentcolor' || NAMED_COLORS.has(value) || /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(value)) return 'end';
+  return 'keep';
+}
+
+const NUMBER_TOKEN = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+const PATH_VERTEX_TOKEN = /[Zz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+
+function countTokens(pattern: RegExp, value: string): number {
+  let count = 0;
+  pattern.lastIndex = 0;
+  while (pattern.exec(value)) count++;
+  return count;
+}
+
+/** An upper bound on the vertices a shape's markers repeat on, from the geometry that shape uses:
+ *  every number and closepath of a path (single-number commands such as `h` add a vertex each),
+ *  every coordinate pair of a polyline or polygon, and a line's two ends. */
+function markerVertices(node: Element): number {
+  switch (asciiLower(node.localName)) {
+    case 'path': return Math.max(2, countTokens(PATH_VERTEX_TOKEN, node.getAttribute('d') ?? ''));
+    case 'polyline':
+    case 'polygon': return Math.max(2, Math.ceil(countTokens(NUMBER_TOKEN, node.getAttribute('points') ?? '') / 2) + 1);
+    case 'line': return 2;
+    default: return 0;
+  }
+}
 
 /** A local reference: `clone` when rendering copies the target's subtree (`<use>`), otherwise a
  *  paint, marker, clip, mask, filter or the `href` a paint server inherits from. */
 interface SvgReference {
   readonly id: string;
   readonly clone: boolean;
+  /** How many times one rendering draws the target: a marker repeats on every vertex. */
+  readonly times: number;
 }
 
-/** The local references an SVG element renders through. Repeats are kept. */
-function svgReferences(node: Element): SvgReference[] {
-  if (!isSvgElement(node)) return [];
+/** A reference a `<use>` passes down into the subtree it clones. */
+interface PassedReference {
+  readonly id: string;
+  readonly property: InheritedReference;
+}
+
+function localUrl(value: string | null): string | undefined {
+  const match = value === null ? null : LOCAL_FRAGMENT_URL.exec(value);
+  return match ? match[2]! : undefined;
+}
+
+/** The inherited references in effect on `node`. */
+function inheritedContext(node: Element, parent: InheritedContext | undefined): InheritedContext | undefined {
+  let context = parent;
+  for (const property of INHERITED_REFERENCES) {
+    const raw = node.getAttribute(property);
+    if (raw === null) continue;
+    const meaning = presentationValue(property, raw);
+    if (meaning === 'keep') continue;
+    const inherited = context?.get(property) ?? [];
+    const worst = property === 'fill' || property === 'stroke' ? ANY_PAINT_SERVER : ANY_MARKER;
+    const ids = meaning === 'end' ? []
+      : meaning === 'unknown' ? (inherited.includes(worst) ? inherited : [...inherited, worst])
+      : [meaning.id];
+    const next = new Map(context ?? []);
+    next.set(property, ids);
+    context = next;
+  }
+  return context;
+}
+
+/** The references an SVG element renders through, with inherited paint and markers in effect on it.
+ *  Repeats are kept. */
+function svgReferences(node: Element, context: InheritedContext | undefined): SvgReference[] {
   const references: SvgReference[] = [];
-  const href = (node.getAttribute('href') ?? node.getAttribute('xlink:href') ?? '').trim();
-  const use = node.localName.toLowerCase() === 'use';
-  if (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href)) references.push({ id: href.slice(1), clone: use });
+  const localName = asciiLower(node.localName);
+  const use = localName === 'use';
+  // Both forms count: which one an engine follows can change once an embedder rebases or drops one.
+  const hrefs = new Set([node.getAttribute('href'), node.getAttribute('xlink:href')].map(value => trimUrl(value ?? '')));
+  for (const href of hrefs) {
+    if (use ? href.startsWith('#') : LOCAL_FRAGMENT.test(href)) references.push({ id: href.slice(1), clone: use, times: 1 });
+  }
+  // Clips, masks and filters apply once to the element that names them; they do not inherit.
   for (const name of SVG_FRAGMENT_ATTRIBUTES) {
-    const value = node.getAttribute(name);
-    const match = value === null ? null : LOCAL_FRAGMENT_URL.exec(value);
-    if (match) references.push({ id: match[2]!, clone: false });
+    if ((INHERITED_REFERENCES as readonly string[]).includes(name)) continue;
+    const id = localUrl(node.getAttribute(name));
+    if (id) references.push({ id, clone: false, times: 1 });
+  }
+  const painted = PAINTED_ELEMENTS.has(localName);
+  const vertices = MARKED_ELEMENTS.has(localName) ? markerVertices(node) : 0;
+  for (const [property, ids] of context ?? []) {
+    const times = property === 'fill' || property === 'stroke' ? (painted ? 1 : 0)
+      // `marker` sets all three; mid markers draw on every vertex, start and end markers once.
+      : vertices === 0 ? 0 : property === 'marker' ? vertices + 2 : property === 'marker-mid' ? vertices : 1;
+    if (times > 0) for (const id of ids) references.push({ id, clone: false, times });
   }
   return references;
 }
 
-/** Elements cloned or repainted by rendered SVG references within `root` (computed iteratively in
- *  O(N)); returns `Infinity` for a reference cycle, a chain deeper than `MAX_USE_DEPTH`, or past
- *  `MAX_USE_CLONES`. */
+/** Elements cloned or repainted by rendered SVG references within `root`, in O(N + references);
+ *  returns `Infinity` for a reference cycle, a chain deeper than `MAX_USE_DEPTH`, or past
+ *  `MAX_USE_CLONES`. Whatever the model cannot resolve exactly counts as the worst case. */
 function useClones(root: DocumentFragment): number {
   // Every SVG element carrying an id: which one a reference reaches depends on what an embedder
-  // keeps (lr-include renders one fragment), so each candidate is measured and the largest counts.
-  const byId = new Map<string, Element[]>();
+  // keeps (lr-include renders one fragment), so every candidate is measured and the worst counts.
+  const byId = new Map<string, Element[]>([[ANY_PAINT_SERVER, []], [ANY_MARKER, []]]);
   const references = new Map<Element, readonly SvgReference[]>();
-  // Every rendered reference renders its target again, so repeats count separately.
-  const rendered: SvgReference[] = [];
-  const walkStack: Array<{ node: Element; inDefs: boolean }> = [];
+  const passed = new Map<Element, readonly PassedReference[]>();
+  const renderedNodes: Element[] = [];
+  const walkStack: Array<{ node: Element; inDefs: boolean; context: InheritedContext | undefined }> = [];
   for (let child = root.lastElementChild; child; child = child.previousElementSibling) {
-    walkStack.push({ node: child, inDefs: false });
+    walkStack.push({ node: child, inDefs: false, context: undefined });
   }
   while (walkStack.length > 0) {
-    const { node, inDefs } = walkStack.pop()!;
+    const { node, inDefs, context: parentContext } = walkStack.pop()!;
+    const svg = isSvgElement(node);
+    const localName = asciiLower(node.localName);
     const id = node.getAttribute('id');
     // An HTML element sharing the id renders nothing in SVG.
-    if (id && isSvgElement(node)) {
+    if (id && svg) {
       const candidates = byId.get(id);
       if (candidates) candidates.push(node);
       else byId.set(id, [node]);
     }
-    const outgoing = svgReferences(node);
-    if (outgoing.length > 0) {
-      references.set(node, outgoing);
+    if (svg && PAINT_SERVER_ELEMENTS.has(localName)) byId.get(ANY_PAINT_SERVER)!.push(node);
+    if (svg && localName === 'marker') byId.get(ANY_MARKER)!.push(node);
+    // Paint servers and markers render their content with what they inherit where they are
+    // defined; a `<use>` passes its own context into its clone, charged below.
+    const context = svg ? inheritedContext(node, parentContext) : parentContext;
+    if (svg) {
+      const outgoing = svgReferences(node, context);
+      const forwarded = localName === 'use'
+        ? [...(context ?? [])].flatMap(([property, ids]) => ids.map(target => ({ id: target, property })))
+        : [];
+      if (outgoing.length > 0) references.set(node, outgoing);
+      if (forwarded.length > 0) passed.set(node, forwarded);
       // Definitions render only when referenced, so a reference inside `<defs>`/`<symbol>` counts only when reached.
-      if (!inDefs) for (const reference of outgoing) rendered.push(reference);
+      if (!inDefs && (outgoing.length > 0 || forwarded.length > 0)) renderedNodes.push(node);
     }
-    const localName = node.localName.toLowerCase();
-    const childInDefs = inDefs || (isSvgElement(node) && (localName === 'defs' || localName === 'symbol'));
+    const childInDefs = inDefs || (svg && (localName === 'defs' || localName === 'symbol'));
     for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
-      walkStack.push({ node: child, inDefs: childInDefs });
+      walkStack.push({ node: child, inDefs: childInDefs, context });
     }
   }
-  if (rendered.length === 0) return 0;
+  if (renderedNodes.length === 0) return 0;
 
-  /** Rendered size, longest reference chain and whether a clone is reachable, per measured element. */
-  const metrics = new Map<Element, { readonly size: number; readonly height: number; readonly clones: boolean }>();
-  const visiting = new Set<Element>();
-  /** What one reference to `target` renders. A `<use>` copies the whole subtree; a paint reference
-   *  to a small gradient that copies nothing costs one element per painted shape. */
-  const cost = (target: Element, clone: boolean): number => {
-    const { size, clones } = metrics.get(target)!;
-    const cheapPaint = !clone && !clones && size <= MAX_CHEAP_GRADIENT_ELEMENTS
-      && GRADIENT_ELEMENTS.has(target.localName.toLowerCase());
-    return cheapPaint ? 1 : size;
+  interface Metrics {
+    /** Elements rendered for the subtree, references and clones included. */
+    readonly size: number;
+    readonly height: number;
+    /** Whether a clone is reachable. */
+    readonly clones: boolean;
+    /** Shapes that paint, shapes that draw markers, and their vertices, clones included: what an
+     *  inherited paint or marker passed down by a `<use>` is drawn on. */
+    readonly painted: number;
+    readonly marked: number;
+    readonly vertices: number;
+  }
+  /** One id's candidates, each metric the largest any candidate has. */
+  interface Summary extends Metrics {
+    /** What one paint or marker reference to the id renders. */
+    readonly paint: number;
+  }
+  const metrics = new Map<Element, Metrics>();
+  const summaries = new Map<string, Summary>();
+  const visitingNodes = new Set<Element>();
+  const visitingIds = new Set<string>();
+  /** What a paint reference to `target` renders: a small gradient that copies nothing is one element. */
+  const paintCost = (target: Element, own: Metrics): number => own.clones || own.size > MAX_CHEAP_GRADIENT_ELEMENTS
+    || !GRADIENT_ELEMENTS.has(asciiLower(target.localName)) ? own.size : 1;
+  const ids = (node: Element): string[] => [
+    ...(references.get(node) ?? []).map(reference => reference.id),
+    ...(passed.get(node) ?? []).map(reference => reference.id),
+  ];
+  /** Rendering an element adds for its own references; every summary it needs exists. */
+  const ownCost = (node: Element): number => {
+    let total = 0;
+    let painted = 0;
+    let marked = 0;
+    let vertices = 0;
+    for (const { id, clone, times } of references.get(node) ?? []) {
+      const summary = summaries.get(id);
+      if (!summary) continue;
+      total += (clone ? summary.size : summary.paint) * times;
+      // Every clone target counts in full, so neither href form can hide the other.
+      if (clone) { painted += summary.painted; marked += summary.marked; vertices += summary.vertices; }
+    }
+    for (const { id, property } of passed.get(node) ?? []) {
+      const summary = summaries.get(id);
+      if (!summary) continue;
+      const times = property === 'fill' || property === 'stroke' ? painted
+        : property === 'marker' ? vertices + 2 * marked
+        : property === 'marker-mid' ? vertices
+        : marked;
+      total += summary.paint * times;
+    }
+    return total;
   };
 
-  const measure = (target: Element): boolean => {
-    const frames: Array<{ node: Element; entered: boolean }> = [{ node: target, entered: false }];
+  type Frame = { readonly node: Element; readonly id?: undefined; entered: boolean } | { readonly id: string; readonly node?: undefined; entered: boolean };
+  const measure = (start: string): boolean => {
+    if (summaries.has(start)) return true;
+    const frames: Frame[] = [{ id: start, entered: false }];
     while (frames.length > 0) {
-      const { node, entered } = frames.pop()!;
-      if (!entered) {
-        if (metrics.has(node)) continue;
-        if (visiting.has(node)) return false;
-        visiting.add(node);
-        frames.push({ node, entered: true });
-        for (const { id } of references.get(node) ?? []) {
-          for (const next of byId.get(id) ?? []) {
-            if (metrics.has(next)) continue;
-            if (visiting.has(next)) return false;
-            frames.push({ node: next, entered: false });
+      const frame = frames.pop()!;
+      if (frame.id !== undefined) {
+        const { id } = frame;
+        if (!frame.entered) {
+          if (summaries.has(id)) continue;
+          if (visitingIds.has(id)) return false;
+          visitingIds.add(id);
+          frames.push({ id, entered: true });
+          for (const candidate of byId.get(id) ?? []) {
+            if (metrics.has(candidate)) continue;
+            if (visitingNodes.has(candidate)) return false;
+            frames.push({ node: candidate, entered: false });
           }
+          continue;
+        }
+        visitingIds.delete(id);
+        let size = 0, height = 0, painted = 0, marked = 0, vertices = 0, paint = 0;
+        let clones = false;
+        for (const candidate of byId.get(id) ?? []) {
+          const own = metrics.get(candidate)!;
+          size = Math.max(size, own.size);
+          height = Math.max(height, own.height);
+          painted = Math.max(painted, own.painted);
+          marked = Math.max(marked, own.marked);
+          vertices = Math.max(vertices, own.vertices);
+          paint = Math.max(paint, paintCost(candidate, own));
+          clones ||= own.clones;
+        }
+        summaries.set(id, { size, height, clones, painted, marked, vertices, paint });
+        continue;
+      }
+      const { node } = frame;
+      if (!frame.entered) {
+        if (metrics.has(node)) continue;
+        if (visitingNodes.has(node)) return false;
+        visitingNodes.add(node);
+        frames.push({ node, entered: true });
+        for (const id of ids(node)) {
+          if (summaries.has(id)) continue;
+          if (visitingIds.has(id)) return false;
+          frames.push({ id, entered: false });
         }
         for (let child = node.lastElementChild; child; child = child.previousElementSibling) {
-          if (!metrics.has(child)) frames.push({ node: child, entered: false });
+          if (metrics.has(child)) continue;
+          if (visitingNodes.has(child)) return false;
+          frames.push({ node: child, entered: false });
         }
         continue;
       }
-      visiting.delete(node);
-      let size = 1;
+      visitingNodes.delete(node);
+      const localName = asciiLower(node.localName);
+      const svg = isSvgElement(node);
+      let size = 1 + ownCost(node);
       let height = 0;
       let clones = false;
+      let painted = svg && PAINTED_ELEMENTS.has(localName) ? 1 : 0;
+      let marked = svg && MARKED_ELEMENTS.has(localName) ? 1 : 0;
+      let vertices = marked ? markerVertices(node) : 0;
       for (let child = node.firstElementChild; child; child = child.nextElementSibling) {
         const childMetrics = metrics.get(child)!;
         size += childMetrics.size;
         if (childMetrics.height > height) height = childMetrics.height;
         clones ||= childMetrics.clones;
+        painted += childMetrics.painted;
+        marked += childMetrics.marked;
+        vertices += childMetrics.vertices;
       }
       for (const { id, clone } of references.get(node) ?? []) {
-        let largest = 0;
-        for (const next of byId.get(id) ?? []) {
-          const nextMetrics = metrics.get(next)!;
-          largest = Math.max(largest, cost(next, clone));
-          if (nextMetrics.height + 1 > height) height = nextMetrics.height + 1;
-          clones ||= clone || nextMetrics.clones;
-        }
-        size += largest;
+        const summary = summaries.get(id)!;
+        if (summary.height + 1 > height) height = summary.height + 1;
+        clones ||= clone || summary.clones;
+        // A clone draws its shapes again; a paint server or marker draws its own.
+        if (clone) { painted += summary.painted; marked += summary.marked; vertices += summary.vertices; }
       }
-      if (size > MAX_USE_CLONES || height >= MAX_USE_DEPTH) return false;
-      metrics.set(node, { size, height, clones });
+      for (const { id } of passed.get(node) ?? []) {
+        const summary = summaries.get(id)!;
+        if (summary.height + 1 > height) height = summary.height + 1;
+        clones ||= summary.clones;
+      }
+      if (!(size <= MAX_USE_CLONES) || height >= MAX_USE_DEPTH) return false;
+      metrics.set(node, { size, height, clones, painted, marked, vertices });
     }
     return true;
   };
 
   let total = 0;
-  for (const { id, clone } of rendered) {
-    let largest = 0;
-    for (const target of byId.get(id) ?? []) {
-      if (!measure(target)) return Infinity;
-      largest = Math.max(largest, cost(target, clone));
+  for (const node of renderedNodes) {
+    for (const id of ids(node)) {
+      if (!measure(id)) return Infinity;
     }
-    total += largest;
-    if (total > MAX_USE_CLONES) return Infinity;
+    total += ownCost(node);
+    if (!(total <= MAX_USE_CLONES)) return Infinity;
   }
   return total;
+}
+
+/** @internal The rendering cost `useClones()` charges for `root`, for property tests. */
+export function __svgRenderCostForTesting(root: DocumentFragment): number {
+  return useClones(root);
+}
+
+/** Refuses `root` (and each nested `<template>`'s contents) when its rendered references expand too far. */
+function enforceSvgReferenceLimits(root: DocumentFragment): void {
+  const fragments = [root];
+  for (const element of elementsIncludingTemplateContents(root)) {
+    if (element.localName === 'template' && 'content' in element) fragments.push((element as HTMLTemplateElement).content);
+  }
+  if (fragments.some(fragment => useClones(fragment) > MAX_USE_CLONES)) {
+    throw new LyraResourceLimitError('The SVG expands too many <use> references.');
+  }
+}
+
+/**
+ * Applies the SVG element, depth and reference ceilings to markup that was sanitized and then
+ * rearranged: extracting a fragment, unwrapping a `<defs>` or `<template>`, or rebasing and dropping
+ * ids changes what renders, so an embedder that does so checks the result it inserts.
+ * @internal
+ */
+export function assertPassiveSvgLimits(fragment: DocumentFragment): void {
+  // An SVG element without an SVG parent starts a drawing, wherever an embedder moved it.
+  const roots = elementsIncludingTemplateContents(fragment)
+    .filter(element => isSvgElement(element) && !(element.parentElement && isSvgElement(element.parentElement)));
+  if (roots.length === 0) return;
+  enforceSvgStructureLimits(roots);
+  enforceSvgReferenceLimits(fragment);
 }
 
 function replaceWithContents(element: Element): void {
@@ -334,7 +589,7 @@ export function sanitizePassiveMarkupFragment(
   }
 
   for (const element of elements) {
-    const localName = element.localName.toLowerCase();
+    const localName = asciiLower(element.localName);
     if (REMOVED_ENTIRELY.has(localName)) {
       element.remove();
       continue;
@@ -357,7 +612,7 @@ export function sanitizePassiveMarkupFragment(
     }
 
     for (const attributeName of element.getAttributeNames()) {
-      const name = attributeName.toLowerCase();
+      const name = asciiLower(attributeName);
       const value = element.getAttribute(attributeName) ?? '';
       if (
         name === 'style'
@@ -376,20 +631,20 @@ export function sanitizePassiveMarkupFragment(
         const keepSvgFragment = isSvgElement(element)
           && localName !== 'a'
           && (name === 'href' || name === 'xlink:href')
-          && LOCAL_FRAGMENT.test(value.trim());
+          && LOCAL_FRAGMENT.test(trimUrl(value));
         const keepInlineSvgRaster = profile === 'passive-svg'
           && isSvgElement(element)
-          && element.localName.toLowerCase() === 'image'
+          && asciiLower(element.localName) === 'image'
           && (name === 'href' || name === 'xlink:href' || name === 'src')
-          && INLINE_RASTER_DATA.test(value.trim());
+          && INLINE_RASTER_DATA.test(trimUrl(value));
         const keepInlineDocumentRaster = profile === 'passive-document'
-          && element.localName.toLowerCase() === 'img'
+          && asciiLower(element.localName) === 'img'
           && name === 'src'
-          && INLINE_RASTER_DATA.test(value.trim());
+          && INLINE_RASTER_DATA.test(trimUrl(value));
         const keepTransclusionFragment = profile === 'transclusion'
           && htmlAnchor
           && name === 'href'
-          && LOCAL_FRAGMENT.test(value.trim());
+          && LOCAL_FRAGMENT.test(trimUrl(value));
         if (
           !keepSvgFragment &&
           !keepInlineSvgRaster &&
@@ -418,15 +673,7 @@ export function sanitizePassiveMarkupFragment(
   }
 
   // Nested `<use>` fan-out multiplies rendering work exponentially in every engine.
-  if (profile === 'passive-svg' || embedsSvg) {
-    const fragments = [template.content];
-    for (const element of elementsIncludingTemplateContents(template.content)) {
-      if (element.localName === 'template' && 'content' in element) fragments.push((element as HTMLTemplateElement).content);
-    }
-    if (fragments.some(fragment => useClones(fragment) > MAX_USE_CLONES)) {
-      throw new LyraResourceLimitError('The SVG expands too many <use> references.');
-    }
-  }
+  if (profile === 'passive-svg' || embedsSvg) enforceSvgReferenceLimits(template.content);
   return template.content;
 }
 

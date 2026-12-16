@@ -12,7 +12,7 @@ export const EMPTY_SCHEMA: FlatToolParamSchema = Object.freeze({
   properties: Object.freeze({}),
 });
 
-export const TOOL_PARAM_PROPERTY_TYPES: ReadonlySet<string> = new Set([
+const TOOL_PARAM_PROPERTY_TYPES: ReadonlySet<string> = new Set([
   'string',
   'number',
   'integer',
@@ -72,11 +72,11 @@ export function snapshotFormValue(value: unknown): {
   return { ...snapshot, value: (snapshot.value ?? Object.freeze({})) as ToolParamFormValue };
 }
 
-export function isToolParamRecord(value: unknown): value is Record<string, unknown> {
+function isToolParamRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function isToolParamStringArray(
+function isToolParamStringArray(
   value: unknown,
   maxLength: number = MAX_ENUM_OPTIONS,
 ): value is readonly string[] {
@@ -87,7 +87,7 @@ export function isToolParamStringArray(
   return true;
 }
 
-export function isValidToolParamTitledChoices(value: unknown): boolean {
+function isValidToolParamTitledChoices(value: unknown): boolean {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ENUM_OPTIONS) return false;
   for (let index = 0; index < value.length; index += 1) {
     const option: unknown = value[index];
@@ -169,7 +169,7 @@ export function hasValidToolParamChoiceShape(
 }
 
 /** Validates a single flat-schema property entry, rejecting unsupported keywords. */
-export function isSupportedToolParamProperty(field: unknown): boolean {
+function isSupportedToolParamProperty(field: unknown): boolean {
   if (!isToolParamRecord(field)) return false;
   if (Object.keys(field).some((key) => !PROPERTY_KEYS.has(key))) return false;
   const type = field['type'];

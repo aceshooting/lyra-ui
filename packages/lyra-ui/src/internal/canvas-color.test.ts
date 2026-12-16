@@ -44,6 +44,10 @@ it('resolves opaque hex and integer rgb() literals without a probe, exactly as t
     expect(probes()).to.equal(0);
     for (const color of ['#0a08', 'rgb(256, 0, 0)', 'rgb(1.5, 2, 3)', 'rgb(1, 2, 3, 0.5)']) resolveCanvasColor(scope, color, 'fallback');
     expect(probes()).to.equal(4);
+    // CSS rejects mixed separators, so these are invalid colours and resolve to the fallback.
+    for (const color of ['rgb(10, 20 30)', 'rgb(10 20, 30)']) {
+      expect(resolveCanvasColor(scope, color, 'fallback'), color).to.equal('fallback');
+    }
   } finally {
     probe.remove();
     dispose();

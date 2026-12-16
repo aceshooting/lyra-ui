@@ -132,7 +132,8 @@ export const anchoredPreviewPanel = css`
 export const anchoredPopupReveal = css`
   visibility: hidden;
   opacity: 0;
-  transform: translateY(var(--lr-size-neg-0-25rem));
+  /* A reduced-motion scope (data-lr-motion="reduce") drops the slide, not only its duration. */
+  transform: var(--_lr-motion-transform, translateY(var(--lr-size-neg-0-25rem)));
   transition:
     opacity var(--lr-transition-fast),
     transform var(--lr-transition-fast),

@@ -198,8 +198,10 @@ export function isShadowRootNode(node: Node | ParentNode | null | undefined): no
 
 /** True when `node` is a `<slot>` or an element whose light-DOM subtree contains one. */
 export function nodeContainsSlot(node: Node): boolean {
+  // A childless element cannot contain one, so most removed leaves skip the query.
   return node.nodeType === 1 &&
-    ((node as Element).localName === 'slot' || (node as Element).querySelector?.('slot') != null);
+    ((node as Element).localName === 'slot' ||
+      ((node as Element).firstElementChild != null && (node as Element).querySelector?.('slot') != null));
 }
 
 /** True when `predicate` accepts any node of a `NodeList`/array (the roots only, not descendants). */

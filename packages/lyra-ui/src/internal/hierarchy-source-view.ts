@@ -7,6 +7,9 @@ import type { LyraVirtualList } from '../components/layout/virtual-list/virtual-
 import type { HierarchySourceController } from './hierarchy-source-controller.js';
 import { setVirtualListCompositionProfile, type VirtualListRenderDemand } from './virtual-list-composition.js';
 
+/** A row reporting a selection state is checkable: every such row states it, `mixed` included. */
+const CHECKED_STATE = { all: 'true', none: 'false', partial: 'mixed' } as const;
+
 export interface HierarchySourceViewOptions<T> {
   readonly label: string;
   readonly rtl: boolean | (() => boolean);
@@ -112,7 +115,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       aria-label=${options.name ? options.name(row.value) : nothing} aria-labelledby=${labelId ?? nothing} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize}
       aria-expanded=${row.childCount ? String(row.expanded) : nothing} aria-selected=${String(row.selected)}
       aria-current=${currentKey !== undefined ? (isCurrent ? 'true' : 'false') : nothing}
-      aria-checked=${row.selectionState === 'partial' ? 'mixed' : nothing} aria-disabled=${String(Boolean(row.disabled || control.error))}
+      aria-checked=${row.selectionState === undefined ? nothing : CHECKED_STATE[row.selectionState]} aria-disabled=${String(Boolean(row.disabled || control.error))}
       tabindex=${!row.disabled && !control.error && control.activeKey === row.key ? '0' : '-1'}
       @focusin=${(event: Event) => { if (currentRow(event)) control.focusRow(index, row); }}
       @click=${(event: Event) => { if (currentRow(event)) { control.focusRow(index, row); if (currentRow(event)) options.select(row); } }}

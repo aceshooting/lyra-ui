@@ -15,7 +15,7 @@ export type FormatToolbarAction =
   | 'redo';
 
 /** Glyph and chord of one toolbar action. */
-export interface FormatActionSpec {
+interface FormatActionSpec {
   /** Letter chords match the typed key (layout-aware); `mod` is Ctrl, or Command on Apple platforms. */
   readonly hotkey?: string;
   /** `Mod+Shift+<symbol>` chords match the physical `code`, so they hold on every keyboard layout. */
@@ -23,7 +23,7 @@ export interface FormatActionSpec {
   readonly glyph: SVGTemplateResult;
 }
 
-export const FORMAT_ACTION_SPECS: Readonly<Record<FormatToolbarAction, FormatActionSpec>> = {
+const FORMAT_ACTION_SPECS: Readonly<Record<FormatToolbarAction, FormatActionSpec>> = {
   heading: { glyph: svg`<path d="M6 5v14M18 5v14M6 12h12"></path>` },
   bold: { hotkey: 'mod+b', glyph: svg`<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"></path>` },
   italic: { hotkey: 'mod+i', glyph: svg`<path d="M10 5h8M6 19h8M14 5l-4 14"></path>` },
@@ -70,7 +70,7 @@ function shiftedKey(action: FormatToolbarAction): string | undefined {
 }
 
 /** The chord as `aria-keyshortcuts` names it. */
-export function formatShortcutKeys(action: FormatToolbarAction, isMac: boolean): string | undefined {
+function formatShortcutKeys(action: FormatToolbarAction, isMac: boolean): string | undefined {
   const spec = FORMAT_ACTION_SPECS[action];
   if (spec.hotkey) return hotkeyAriaKeyShortcuts(parsedHotkey(spec.hotkey), isMac) ?? undefined;
   const key = shiftedKey(action);
@@ -85,7 +85,7 @@ export interface FormatShortcutWords {
 }
 
 /** The chord as shown to sighted users: platform glyphs on Apple platforms, localized names elsewhere. */
-export function formatShortcutLabel(
+function formatShortcutLabel(
   action: FormatToolbarAction,
   isMac: boolean,
   words: () => FormatShortcutWords,
@@ -137,5 +137,5 @@ export function renderFormatButton(options: FormatButtonOptions): TemplateResult
     ?disabled=${options.disabled}
     @mousedown=${options.onMouseDown}
     @click=${options.onClick}
-  >${iconFrame(FORMAT_ACTION_SPECS[action].glyph)}</button>`;
+  ><span part="toolbar-icon" aria-hidden="true">${iconFrame(FORMAT_ACTION_SPECS[action].glyph)}</span></button>`;
 }

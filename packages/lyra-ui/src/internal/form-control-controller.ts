@@ -14,12 +14,16 @@ interface FormControlOptions {
   invalid?: (init: { cancelable: true }) => CustomEvent<unknown>;
   interacted?: () => void;
   customError?: () => string;
+  /** What `:state(disabled)` reports; defaults to the host's `effectiveDisabled ?? disabled`, or a
+   *  live `:disabled` match. */
+  disabledState?: () => boolean;
 }
 
 /** Shared FACE setup and validation, independent of a control's value and reset model. */
 export class FormControlController extends AnchoredValidityController {
   readonly formInternals: ElementInternals;
   private disabledMutationDepth = 0;
+  private readonly disabledState: () => boolean;
 
   constructor(private readonly host: FormControlHost, options: FormControlOptions = {}) {
     const internals = attachInternalsSafely(host);
@@ -28,6 +32,13 @@ export class FormControlController extends AnchoredValidityController {
     if (options.invalid) installInvalidEventAlias(host, options.invalid);
     if (options.interacted) installInteractionOnInvalid(host, options.interacted);
     if (options.customError) installCustomErrorProperty(host, options.customError);
+    // The live `:disabled` match covers a disabled fieldset whose callback has not reached the
+    // control yet, as when a control is re-enabled inside one in the same task.
+    this.disabledState = options.disabledState ?? (() => {
+      const state = host as unknown as { effectiveDisabled?: boolean; disabled?: boolean };
+      return Boolean(state.effectiveDisabled ?? state.disabled) ||
+        (typeof host.matches === 'function' && host.matches(':disabled'));
+    });
 
     // Bracket native reactions regardless of whether disabled or attributeChanged fires first.
     const setAttribute = host.setAttribute;
@@ -42,16 +53,25 @@ export class FormControlController extends AnchoredValidityController {
     if (name.toLowerCase() !== 'disabled') return mutate();
     this.disabledMutationDepth++;
     try { return mutate(); }
-    finally { this.disabledMutationDepth--; }
+    finally {
+      this.disabledMutationDepth--;
+      // A disabled setter reflects its attribute synchronously, so the state follows in the same task.
+      if (this.disabledMutationDepth === 0) this.syncDisabledState();
+    }
   }
 
   get reflectingDisabled(): boolean { return this.disabledMutationDepth > 0; }
 
-  /** Publishes `:state(disabled)` from the effective disabled state (own, fieldset or owner) before
-   *  each render; every disabled change already requests one. */
+  /** Publishes `:state(disabled)` now: from `disabledState` when given, else the host's effective
+   *  disabled state (own, fieldset or owner). */
+  syncDisabledState(): void {
+    setCustomState(this.formInternals, 'disabled', this.disabledState());
+  }
+
+  /** Republishes `:state(disabled)` before each render, for disabled inputs that change without a
+   *  disabled attribute or fieldset callback (an owner's state, say). */
   hostUpdate(): void {
-    const host = this.host as unknown as { effectiveDisabled?: boolean; disabled?: boolean };
-    setCustomState(this.formInternals, 'disabled', Boolean(host.effectiveDisabled ?? host.disabled));
+    this.syncDisabledState();
   }
 
   /** Refresh the cascade after own disablement ends, including a fieldset's first legend. */

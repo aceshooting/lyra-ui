@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify';
 import {
   MAX_PASSIVE_SVG_DEPTH,
   MAX_PASSIVE_SVG_ELEMENTS,
+  assertPassiveSvgLimits,
   sanitizePassiveMarkupFragment,
 } from './passive-markup.js';
 import { LyraResourceLimitError } from './resource-loader.js';
@@ -259,5 +260,250 @@ describe('passive markup reference and profile ceilings', () => {
   it('treats only SVG <defs> and <symbol> as unrendered definitions', () => {
     expect(clean(`<defs><svg><defs>${fan}</defs><use href="#f5"/></svg></defs>`, 'passive-document'))
       .to.throw(LyraResourceLimitError, 'too many <use>');
+  });
+
+  it('follows both href forms of a paint server, so neither can hide the other', () => {
+    let patterns = '<pattern id="p0"><rect/></pattern>';
+    for (let level = 1; level <= 5; level++) patterns += `<pattern id="p${level}">${`<rect fill="url(#p${level - 1})"/>`.repeat(10)}</pattern>`;
+    for (const wrap of ['<pattern id="wrap" href="#missing" xlink:href="#p5"/>', '<pattern id="wrap" xlink:href="#missing" href="#p5"/>']) {
+      for (const profile of ['passive-svg', 'passive-document', 'transclusion'] as const) {
+        expect(() => sanitizePassiveMarkupFragment(DOMPurify, `<svg><defs>${patterns}${wrap}</defs><rect fill="url(#wrap)"/></svg>`, document, profile), `${profile} ${wrap}`)
+          .to.throw(LyraResourceLimitError, 'too many <use>');
+      }
+    }
+  });
+
+  it('checks markup an embedder rearranges after sanitizing it', () => {
+    let patterns = '<pattern id="p0"><rect/></pattern>';
+    for (let level = 1; level <= 5; level++) patterns += `<pattern id="p${level}">${`<rect fill="url(#p${level - 1})"/>`.repeat(10)}</pattern>`;
+    const template = document.createElement('template');
+    // Valid while the inner <svg> sits inside <defs>; rendered once an embedder lifts it out.
+    template.innerHTML = `<svg><defs>${patterns}</defs><rect fill="url(#p5)"/></svg>`;
+    expect(() => assertPassiveSvgLimits(template.content)).to.throw(LyraResourceLimitError, 'too many <use>');
+    template.innerHTML = `<svg><defs>${patterns}</defs><rect fill="url(#p2)"/></svg><p>Text</p>`;
+    expect(() => assertPassiveSvgLimits(template.content)).to.not.throw();
+    template.innerHTML = `<svg>${'<g>'.repeat(MAX_PASSIVE_SVG_DEPTH)}<rect/>${'</g>'.repeat(MAX_PASSIVE_SVG_DEPTH)}</svg>`;
+    expect(() => assertPassiveSvgLimits(template.content)).to.throw(LyraResourceLimitError, 'nested too deeply');
+  });
+
+  it('charges a marker once for every vertex it is drawn on', () => {
+    const marker = `<defs><marker id="m">${'<rect/>'.repeat(20)}</marker></defs>`;
+    const vertices = (count: number): string => `M0 0${' L1 1'.repeat(count)}`;
+    for (const attribute of ['marker-mid', 'marker']) {
+      expect(clean(`<svg>${marker}<path d="${vertices(10_000)}" ${attribute}="url(#m)"/></svg>`), attribute)
+        .to.throw(LyraResourceLimitError, 'too many <use>');
+    }
+    expect(clean(`<svg>${marker}<polyline points="${'1,1 '.repeat(10_000)}" marker-mid="url(#m)"/></svg>`))
+      .to.throw(LyraResourceLimitError, 'too many <use>');
+    expect(clean(`<svg>${marker}<path d="${vertices(10_000)}" marker-start="url(#m)" marker-end="url(#m)"/></svg>`)).to.not.throw();
+    expect(clean(`<svg>${marker}<path d="${vertices(100)}" marker-mid="url(#m)"/></svg>`)).to.not.throw();
+  });
+
+  describe('rendering multipliers', () => {
+    const profiles = ['passive-svg', 'passive-document', 'transclusion'] as const;
+    const real = (markup: string, profile: typeof profiles[number]) => () => sanitizePassiveMarkupFragment(DOMPurify, markup, document, profile);
+    const tooMany = (run: () => unknown, label: string) => expect(run, label).to.throw(LyraResourceLimitError, 'too many <use>');
+    const vertices = (count: number): string => `M0 0${' L1 1'.repeat(count)}`;
+    const marker = `<marker id="m">${'<rect/>'.repeat(20)}</marker>`;
+
+    it('charges a paint inherited from a group on every shape under it', () => {
+      let patterns = '<pattern id="p0"><rect/></pattern>';
+      for (let level = 1; level <= 10; level++) patterns += `<pattern id="p${level}"><g fill="url(#p${level - 1})">${'<rect/>'.repeat(10)}</g></pattern>`;
+      for (const profile of profiles) tooMany(real(`<svg><defs>${patterns}</defs><rect fill="url(#p10)"/></svg>`, profile), profile);
+      // A shape's own paint replaces the inherited one.
+      expect(clean(`<svg><defs>${patterns}</defs><g fill="url(#p10)"><rect fill="red"/></g></svg>`)).to.not.throw();
+      // A small gradient on many shapes stays cheap, inherited or not.
+      expect(clean(`<svg fill="url(#g)"><defs><linearGradient id="g"><stop/></linearGradient></defs>${'<rect/>'.repeat(20_000)}</svg>`)).to.not.throw();
+    });
+
+    it('charges markers inherited from a group on every vertex of every path under it', () => {
+      for (const profile of profiles) {
+        tooMany(real(`<svg><defs>${marker}</defs><g marker-mid="url(#m)"><path d="${vertices(10_000)}"/></g></svg>`, profile), profile);
+      }
+    });
+
+    it('counts vertices from the geometry each shape actually uses', () => {
+      for (const profile of profiles) {
+        // `d` is ignored on a polyline, so it cannot hide the points.
+        tooMany(real(`<svg><defs>${marker}</defs><polyline d="" points="${'1,1 '.repeat(10_000)}" marker-mid="url(#m)"/></svg>`, profile), profile);
+        // Single-number commands and closepath each add a vertex.
+        let chain = '<marker id="c0"><rect/></marker>';
+        for (let level = 1; level <= 10; level++) chain += `<marker id="c${level}"><path d="M0 0 h1 1 1 1 z" marker-mid="url(#c${level - 1})"/></marker>`;
+        tooMany(real(`<svg><defs>${chain}</defs><path d="M0 0 h1 1 1 1 z" marker-mid="url(#c10)"/></svg>`, profile), `${profile} chain`);
+      }
+    });
+
+    it('charges what a <use> passes down to the shapes it clones', () => {
+      const pattern = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern>`;
+      for (const sanitizer of [passthrough, DOMPurify]) {
+        expect(() => sanitizePassiveMarkupFragment(sanitizer, `<svg><defs>${marker}<path id="long" d="${vertices(10_000)}"/></defs><use href="#long" marker-mid="url(#m)"/></svg>`, document, 'passive-svg'))
+          .to.throw(LyraResourceLimitError, 'too many <use>');
+        expect(() => sanitizePassiveMarkupFragment(sanitizer, `<svg><defs>${pattern}<g id="u">${'<rect/>'.repeat(100)}</g></defs><g fill="url(#p)"><use href="#u"/></g></svg>`, document, 'passive-svg'))
+          .to.throw(LyraResourceLimitError, 'too many <use>');
+      }
+      expect(clean(`<svg><defs><linearGradient id="g"><stop/></linearGradient><g id="u">${'<rect/>'.repeat(100)}</g></defs><use href="#u" fill="url(#g)"/></svg>`)).to.not.throw();
+    });
+
+    it('expands <symbol> through <use> like any definition', () => {
+      let symbols = '<symbol id="s0"><rect/></symbol>';
+      for (let level = 1; level <= 5; level++) symbols += `<symbol id="s${level}">${`<use href="#s${level - 1}"/>`.repeat(10)}</symbol>`;
+      tooMany(clean(`<svg>${symbols}<use href="#s5"/></svg>`), 'symbol');
+    });
+
+    it('counts every <switch> branch, though only one renders', () => {
+      const pattern = `<defs><pattern id="p">${'<rect/>'.repeat(2_000)}</pattern></defs>`;
+      for (const profile of profiles) tooMany(real(`<svg>${pattern}<switch>${'<rect fill="url(#p)"/>'.repeat(60)}</switch></svg>`, profile), profile);
+    });
+
+    it('counts HTML inside a cloned <foreignObject>', () => {
+      tooMany(clean(`<svg><defs><foreignObject id="fo">${'<div></div>'.repeat(2_000)}</foreignObject></defs>${'<use href="#fo"/>'.repeat(60)}</svg>`, 'passive-document'), 'foreignObject');
+    });
+
+    it('accepts a text path, counting the path it follows', () => {
+      expect(clean('<svg><defs><path id="t" d="M0 0 L10 10"/></defs><text><textPath href="#t">Along</textPath></text></svg>')).to.not.throw();
+    });
+
+    it('leaves no style sheet or style attribute that could apply markers or paint by CSS', () => {
+      for (const profile of profiles) {
+        const fragment = sanitizePassiveMarkupFragment(DOMPurify, `<svg><style>path { marker-mid: url(#m) }</style><defs>${marker}</defs><path style="marker-mid: url(#m)" d="${vertices(10)}"/></svg>`, document, profile);
+        expect([fragment.querySelectorAll('style').length, fragment.querySelectorAll('[style]').length], profile).to.deep.equal([0, 0]);
+      }
+    });
+  });
+
+  describe('values the model cannot resolve exactly', () => {
+    const profiles = ['passive-svg', 'passive-document', 'transclusion'] as const;
+    const tooMany = (markup: string, profile: typeof profiles[number], label: string) =>
+      expect(() => sanitizePassiveMarkupFragment(DOMPurify, markup, document, profile), label).to.throw(LyraResourceLimitError, 'too many <use>');
+    const pattern = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern>`;
+    const marker = `<marker id="m">${'<rect/>'.repeat(20)}</marker>`;
+    const vertices = `M0 0${' L1 1'.repeat(10_000)}`;
+
+    it('keeps an inherited paint or marker through a value that does not replace it', () => {
+      for (const value of ['inherit', 'unset', 'revert', '', 'var(--x)', 'context-fill', 'not-a-colour']) {
+        for (const profile of profiles) {
+          tooMany(`<svg><defs>${pattern}</defs><g fill="url(#p)">${`<rect fill="${value}"/>`.repeat(60)}</g></svg>`, profile, `fill="${value}" ${profile}`);
+          tooMany(`<svg><defs>${marker}</defs><g marker-mid="url(#m)"><path marker-mid="${value}" d="${vertices}"/></g></svg>`, profile, `marker-mid="${value}" ${profile}`);
+        }
+      }
+      // Real replacements still end it.
+      for (const value of ['red', 'none', 'initial', 'currentColor', 'transparent', '#123456']) {
+        expect(clean(`<svg><defs>${pattern}</defs><g fill="url(#p)">${`<rect fill="${value}"/>`.repeat(60)}</g></svg>`), value).to.not.throw();
+      }
+    });
+
+    it('charges a variable or context paint as the most expensive paint it could name', () => {
+      for (const value of ['var(--paint)', 'context-stroke']) {
+        tooMany(`<svg><defs>${pattern}</defs>${`<rect fill="${value}"/>`.repeat(60)}</svg>`, 'passive-svg', value);
+      }
+      tooMany(`<svg><defs>${marker}</defs><path marker-mid="var(--m)" d="${vertices}"/></svg>`, 'passive-svg', 'marker var()');
+    });
+
+    it('treats a colour function as a colour that may be invalid, never as a paint server', () => {
+      for (const value of ['rgb(1, 2, 3)', 'rgba(1 2 3 / 50%)', 'hsl(120deg 50% 50%)', 'oklch(0.5 0.1 120)']) {
+        expect(clean(`<svg><defs><pattern id="q"><rect fill="${value}"/></pattern></defs><rect fill="url(#q)"/></svg>`), `in a pattern: ${value}`).to.not.throw();
+        expect(clean(`<svg><defs>${pattern}</defs><rect fill="url(#p)"/>${`<rect fill="${value}"/>`.repeat(500)}</svg>`), `beside a pattern: ${value}`).to.not.throw();
+      }
+      // An invalid colour is ignored by the browser, so the inherited pattern still paints.
+      tooMany(`<svg><defs>${pattern}</defs><g fill="url(#p)">${'<rect fill="rgb(1)"/>'.repeat(60)}</g></svg>`, 'passive-svg', 'rgb(1)');
+      tooMany(`<svg><defs>${pattern}</defs>${'<rect fill="rgb(var(--c))"/>'.repeat(60)}</svg>`, 'passive-svg', 'rgb(var())');
+    });
+
+    it('charges a <use> for the worst of its two href targets', () => {
+      const defs = `<defs>${marker}<path id="long" d="${vertices}"/><g id="decoy">${'<rect/>'.repeat(3_000)}</g></defs>`;
+      for (const use of ['<use href="#long" xlink:href="#decoy" marker-mid="url(#m)"/>', '<use href="#decoy" xlink:href="#long" marker-mid="url(#m)"/>']) {
+        tooMany(`<svg>${defs}${use}</svg>`, 'passive-svg', use);
+      }
+    });
+
+    it('measures many elements sharing one id in linear time', () => {
+      const count = 30_000;
+      const markup = `<svg><defs>${'<g id="d"/>'.repeat(count)}</defs>${'<rect clip-path="url(#d)"/>'.repeat(count)}</svg>`;
+      const started = performance.now();
+      expect(clean(markup)).to.not.throw();
+      expect(performance.now() - started).to.be.below(3_000);
+    });
+  });
+
+  describe('CSS and URL parsing rules', () => {
+    const pattern = `<pattern id="p">${'<rect/>'.repeat(2_000)}</pattern>`;
+    const marker = `<marker id="m">${'<rect/>'.repeat(20)}</marker>`;
+    const tooMany = (markup: string, label: string, sanitizers: readonly Parameters<typeof sanitizePassiveMarkupFragment>[0][] = [passthrough]) => {
+      for (const sanitizer of sanitizers) {
+        expect(() => sanitizePassiveMarkupFragment(sanitizer, markup, document, 'passive-svg'), label).to.throw(LyraResourceLimitError, 'too many <use>');
+      }
+    };
+
+    it('ends inheritance only on what CSS reads as a colour or none', () => {
+      // CSS strips tab, newline, form feed, return and space, and folds ASCII letters only. Anything
+      // else makes the value invalid, so the browser drops it and the inherited pattern paints.
+      const under = (value: string) => `<svg><defs>${pattern}</defs><g fill="url(#p)">${`<rect fill="${value}"/>`.repeat(60)}</g></svg>`;
+      for (const value of ['\u00a0none', 'none\u2003', '\u000bnone', '\ufeffred', '\u00a0url(#missing)']) {
+        tooMany(under(value), JSON.stringify(value));
+      }
+      // DOMPurify trims an attribute itself, so there the stored value really is the plain one.
+      const trimmed = sanitizePassiveMarkupFragment(DOMPurify, '<svg><rect fill="\u00a0none"/></svg>', document, 'passive-svg');
+      expect(trimmed.querySelector('rect')!.getAttribute('fill')).to.equal('none');
+      tooMany(under('blac\u212a'), 'Kelvin sign', [passthrough, DOMPurify]);
+      tooMany(`<svg><defs>${marker}</defs><g marker-mid="url(#m)"><path marker-mid="\u00a0none" d="M0 0${' L1 1'.repeat(10_000)}"/></g></svg>`, 'marker');
+      for (const value of [' none ', '\tRED\n', '\fCurrentColor', ' URL(#missing) ']) {
+        expect(clean(`<svg><defs>${pattern}</defs><g fill="url(#p)">${`<rect fill="${value}"/>`.repeat(60)}</g></svg>`), JSON.stringify(value)).to.not.throw();
+      }
+    });
+
+    it('drops references that only look local once non-URL whitespace is ignored', () => {
+      const referencing = (fragment: DocumentFragment): string[] => [...fragment.querySelectorAll('*')]
+        .flatMap(element => element.getAttributeNames().filter(name => /^(?:href|xlink:href|src|fill)$/.test(name)));
+      for (const space of ['\u00a0', '\u2003', '\ufeff']) {
+        const svg = sanitizePassiveMarkupFragment(passthrough, `<svg><defs><pattern id="x"/><pattern id="y" href="${space}#x"/></defs>
+          <rect fill="${space}url(#x)"/><text><textPath xlink:href="#x${space}">t</textPath></text>
+          <image href="${space}data:image/png;base64,AAAA"/></svg>`, document, 'passive-svg');
+        const page = sanitizePassiveMarkupFragment(passthrough, `<img src="${space}data:image/png;base64,AAAA">`, document);
+        const linked = sanitizePassiveMarkupFragment(passthrough, `<a href="${space}#x">Link</a>`, document, 'transclusion');
+        expect([svg, page, linked].flatMap(referencing), JSON.stringify(space)).to.deep.equal([]);
+        // Inside url() the space survives DOMPurify too, and would make a relative request.
+        for (const sanitizer of [passthrough, DOMPurify]) {
+          const inner = sanitizePassiveMarkupFragment(sanitizer, `<svg><rect fill="url(${space}#x)"/></svg>`, document, 'passive-svg');
+          expect(referencing(inner), `url(${JSON.stringify(space)})`).to.deep.equal([]);
+        }
+      }
+      // The whitespace both grammars do strip keeps a reference usable.
+      const padded = sanitizePassiveMarkupFragment(DOMPurify, '<svg><defs><pattern id="x" href=" #y\n"/></defs><rect fill="url( #x )"/></svg>', document, 'passive-svg');
+      expect([padded.querySelector('pattern')!.hasAttribute('href'), padded.querySelector('rect')!.hasAttribute('fill')]).to.deep.equal([true, true]);
+    });
+  });
+
+  describe('drawings that must stay accepted', () => {
+    const accepted = (markup: string, label: string) => {
+      for (const profile of ['passive-svg', 'passive-document', 'transclusion'] as const) {
+        expect(() => sanitizePassiveMarkupFragment(DOMPurify, markup, document, profile), `${label} ${profile}`).to.not.throw();
+      }
+    };
+    const colours = ['rgb(255,0,0)', 'rgba(1, 2, 3, .5)', 'hsl(120deg 50% 50%)', 'hwb(90 10% 10%)', 'lab(50% 40 59)', 'oklch(0.5 0.1 120)',
+      'color(display-p3 1 0 0)', 'color-mix(in srgb, rgb(1, 2, 3) 40%, hsl(1 2% 3%))', 'light-dark(red, rgb(1 2 3))', 'red', '#1f77b4', 'currentColor'];
+
+    it('accepts a hatched chart whose shapes and pattern use any colour notation', () => {
+      for (const colour of colours) {
+        accepted(`<svg><defs><pattern id="hatch"><rect fill="${colour}"/><path d="M0 0L8 8" stroke="${colour}"/></pattern>
+          <linearGradient id="fade"><stop stop-color="${colour}"/><stop/></linearGradient></defs>
+          <g fill="none" stroke="${colour}">${'<path d="M0 0H400"/>'.repeat(20)}</g>
+          ${`<rect fill="url(#hatch)" stroke="${colour}"/>`.repeat(50)}<path fill="url(#fade)" d="M0 0L1 1"/></svg>`, colour);
+      }
+    });
+
+    it('accepts a large scatter plot beside an unused or rarely used pattern', () => {
+      accepted(`<svg><defs><pattern id="p">${'<rect fill="rgb(1,2,3)"/>'.repeat(500)}</pattern></defs>
+        <rect fill="url(#p)"/>${'<circle r="2" fill="rgb(31, 119, 180)"/>'.repeat(5_000)}</svg>`, 'scatter');
+    });
+
+    it('accepts a line chart with a small marker on every point', () => {
+      accepted(`<svg><defs><marker id="dot"><circle r="2" fill="rgb(1,2,3)"/></marker></defs>
+        <polyline fill="none" stroke="rgb(1,2,3)" marker-mid="url(#dot)" points="${'1,1 '.repeat(5_000)}"/></svg>`, 'line chart');
+    });
+
+    it('accepts deep groups that repeat one variable colour, keeping one worst case per property', () => {
+      accepted(`<svg><defs><linearGradient id="g"><stop/></linearGradient></defs>${'<g fill="var(--a)" stroke="var(--b)">'.repeat(240)}${
+        '<path d="M0 0"/>'.repeat(2_000)}${'</g>'.repeat(240)}</svg>`, 'nested variables');
+    });
   });
 });
