@@ -646,3 +646,29 @@ it('rejects primitive and array option records without losing the component fall
     } finally { cleanup(); }
   }
 });
+
+describe('getAnimation() inferred direction', () => {
+  const animation = { keyframes: [{ opacity: 0 }], rtlKeyframes: [{ opacity: 1 }] };
+  const picks = (element: Element): unknown =>
+    getAnimation(element, 'lr-direction-test', { fallback: animation, respectReducedMotion: false }).keyframes[0]!['opacity'];
+  const leaf = (root: ParentNode): Element => root.querySelector('i')!;
+
+  it('in a detached tree, looks past an undecided dir to the nearest decided ancestor, across a shadow boundary', () => {
+    const outer = document.createElement('div');
+    outer.dir = 'rtl';
+    outer.innerHTML = '<p dir="auto"><i></i></p><section></section>';
+    const shadow = outer.querySelector('section')!.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<p dir="auto"><i></i></p>';
+    expect(picks(leaf(outer))).to.equal(1);
+    expect(picks(leaf(shadow))).to.equal(1);
+    outer.dir = 'ltr';
+    expect(picks(leaf(shadow))).to.equal(0);
+  });
+
+  it('falls back to left-to-right in a detached tree that never decides', () => {
+    const detached = document.createElement('div');
+    detached.innerHTML = '<p dir="auto"><i></i></p><i></i>';
+    expect(picks(leaf(detached))).to.equal(0);
+    expect(picks(detached.lastElementChild!)).to.equal(0);
+  });
+});

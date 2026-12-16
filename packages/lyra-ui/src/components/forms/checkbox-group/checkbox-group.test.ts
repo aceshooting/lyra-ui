@@ -2515,3 +2515,19 @@ describe('lr-checkbox-group request listener mutations and reset', () => {
     expect(a.matches(':state(invalid)'), 'still genuinely invalid').to.equal(true);
   });
 });
+
+it('treats a null name or custom message as none', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-checkbox-group name="pets" .value=${['cat']}>
+    <lr-checkbox value="cat">Cat</lr-checkbox></lr-checkbox-group></form>`);
+  const el = form.querySelector('lr-checkbox-group')!;
+  await el.updateComplete;
+  expect(new FormData(form).getAll('pets')).to.deep.equal(['cat']);
+  el.setCustomValidity('Wrong');
+  expect(el.validationMessage).to.equal('Wrong');
+  el.setCustomValidity(null as unknown as string);
+  expect(el.validationMessage).to.equal('');
+  el.name = null as unknown as string;
+  await el.updateComplete;
+  expect(el.name).to.equal('');
+  expect([...new FormData(form).keys()]).to.deep.equal([]);
+});

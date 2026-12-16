@@ -225,3 +225,41 @@ it('keeps the visible row when a second demanded row exceeds the total weight bu
     expect(test.control.source.indexOfKey!('row-1')).to.equal(1);
   } finally { test.cleanup(); }
 });
+
+it('answers no index for a key that is not a string', () => {
+  const test = setup();
+  try {
+    test.bind({ count: 1, itemAt: () => ({ key: '5' }) });
+    expect(test.control.source.itemAt(0).state).to.equal('ready');
+    expect([test.control.source.indexOfKey!('5'), test.control.source.indexOfKey!(5)]).to.deep.equal([0, -1]);
+  } finally { test.cleanup(); }
+});
+
+it('drops a reply received while briefly detached once another range is wanted', async () => {
+  const controllers = new Set<ReactiveController>();
+  const host = Object.assign(document.createElement('div'), {
+    addController: (controller: ReactiveController) => controllers.add(controller),
+    removeController: (controller: ReactiveController) => controllers.delete(controller),
+    requestUpdate: () => {}, updateComplete: Promise.resolve(true),
+  }) satisfies HTMLElement & ReactiveControllerHost;
+  document.body.append(host);
+  const control = new SourceWindowController<Row>(host, {
+    pageSize: 10, maxRows: 50, maxPages: 5, maxConcurrent: 1, deferDisconnect: true,
+    normalize: value => value as Row, keyOf: value => value.key, onChange: () => {},
+  });
+  const move = { out: () => { host.remove(); controllers.forEach(controller => controller.hostDisconnected?.()); },
+    in: () => { document.body.append(host); controllers.forEach(controller => controller.hostConnected?.()); } };
+  const offsets: number[] = [];
+  control.bind({ owner: {}, revision: 1, epoch: 0, locale: 'en', view: { count: 40, read: ({ offset, limit }) => {
+    offsets.push(offset);
+    if (offsets.length === 1) queueMicrotask(() => { queueMicrotask(() => { move.in(); control.requestRange(20, 30); }); move.out(); });
+    return Array.from({ length: limit }, (_, index) => ({ key: `k${offset + index}` })) as unknown as Promise<Row[]>;
+  } } });
+  try {
+    control.requestRange(0, 10);
+    for (let turn = 0; turn < 40; turn++) await Promise.resolve();
+    const wanted = control.source.itemAt(20);
+    expect(wanted.state === 'ready' ? wanted.value.key : wanted.state).to.equal('k20');
+    expect(offsets).to.include(20);
+  } finally { move.out(); }
+});

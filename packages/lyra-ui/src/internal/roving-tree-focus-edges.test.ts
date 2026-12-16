@@ -167,4 +167,25 @@ describe('RovingTreeFocus edges', () => {
       root.querySelectorAll = origQuery;
     }
   });
+
+  it('treats a row that is itself a control, and a control outside any row, as rows of their own', () => {
+    tree!.innerHTML = `<button id="lone">lone</button>
+      <div id="self" class="row" role="button" tabindex="-1">self <button id="inner">inner</button></div>`;
+    host.removeEventListener('keydown', roving.onKeyDown);
+    roving = new RovingTreeFocus({ tree: () => tree, row: '.row', control: 'button, [role="button"]', direction: () => dir });
+    host.addEventListener('keydown', roving.onKeyDown);
+    roving.sync();
+    const focused = (): string | undefined => host.ownerDocument.activeElement?.id;
+    control('lone').focus();
+    press(control('lone'), 'ArrowRight');
+    expect(focused()).to.equal('lone');
+    press(control('lone'), 'ArrowDown');
+    expect(focused()).to.equal('self');
+    press(control('self'), 'ArrowRight');
+    expect(focused()).to.equal('inner');
+    press(control('inner'), 'ArrowLeft');
+    expect(focused()).to.equal('self');
+    press(control('self'), 'ArrowUp');
+    expect(focused()).to.equal('lone');
+  });
 });

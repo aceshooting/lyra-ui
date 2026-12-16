@@ -1941,3 +1941,25 @@ it('projects the visible composed default label into the icon-only flyout', asyn
   await item.updateComplete;
   expect(item.shadowRoot!.querySelector('[part="tooltip"]')?.textContent?.trim()).to.equal('Reports');
 });
+
+it('does not claim focus for a child removed long before the last one', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-app-rail-item expanded>Projects
+      <lr-app-rail-item slot="children" id="one">One</lr-app-rail-item>
+      <lr-app-rail-item slot="children" id="two">Two</lr-app-rail-item>
+    </lr-app-rail-item></div>`);
+  const el = wrapper.querySelector<LyraAppRailItem>('lr-app-rail-item')!;
+  await el.updateComplete;
+  const child = (id: string): LyraAppRailItem => wrapper.querySelector<LyraAppRailItem>(`#${id}`)!;
+  await child('one').updateComplete;
+  child('one').focus();
+  expect(document.activeElement === child('one')).to.equal(true);
+  child('one').remove();
+  el.requestUpdate();
+  await waitUntil(() => !el.isUpdatePending);
+  expect(document.activeElement === document.body).to.equal(true);
+  child('two').remove();
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="toggle"]') === null);
+  await el.updateComplete;
+  expect(document.activeElement === document.body).to.equal(true);
+});

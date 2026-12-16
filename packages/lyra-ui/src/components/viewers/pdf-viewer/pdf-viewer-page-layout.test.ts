@@ -1,0 +1,122 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-pdf-viewer.js';
+import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
+
+class WordLayer {
+  constructor(private readonly options: { container: HTMLElement }) {}
+  async render(): Promise<void> {
+    const span = this.options.container.ownerDocument.createElement('span');
+    span.textContent = 'Quarterly revenue';
+    this.options.container.append(span);
+  }
+  cancel(): void {}
+}
+
+const RADIOS = ['S', 'M'].map((buttonValue, index) => ({
+  annotationType: 20, fieldType: 'Btn', radioButton: true, fieldName: 'size', buttonValue, fieldValue: 'S',
+  rect: [10 + index * 30, 200, 24 + index * 30, 214],
+}));
+
+/** A document of `pages` pages, each `width` by `height` points. */
+function fakeDocument(pages: number, width = 200, height = 300) {
+  return {
+    numPages: pages,
+    getPage: async () => ({
+      getViewport: ({ scale = 1 }: { scale?: number } = {}) =>
+        ({ width: width * scale, height: height * scale, scale, transform: [scale, 0, 0, -scale, 0, height * scale] }),
+      render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
+      streamTextContent: () => new ReadableStream({ start(controller) { controller.close(); } }),
+      getAnnotations: async () => RADIOS,
+    }),
+  };
+}
+
+const list = (el: LyraPdfViewer) => el.shadowRoot!.querySelector('lr-virtual-list')!;
+const rows = (el: LyraPdfViewer): ShadowRoot | null | undefined => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot;
+const layers = (el: LyraPdfViewer): DOMRect[] =>
+  [...rows(el)?.querySelectorAll('[part="text-layer"]') ?? []].map((layer) => layer.getBoundingClientRect());
+const stacked = (el: LyraPdfViewer, height: number, pages = 2): boolean => {
+  const boxes = layers(el);
+  return boxes.length === pages && boxes.every((box, index) =>
+    Math.abs(box.height - height) < 1 && (index === 0 || box.top >= boxes[index - 1]!.bottom));
+};
+async function rendered(el: LyraPdfViewer): Promise<void> {
+  await el.updateComplete;
+  await list(el).updateComplete;
+}
+
+describe('lr-pdf-viewer page layout across page refreshes', () => {
+  const nativeFetch = window.fetch;
+  beforeEach(() => { window.fetch = async () => new Response(new Uint8Array(8)); });
+  afterEach(() => { window.fetch = nativeFetch; });
+
+  async function load(el: LyraPdfViewer, name: string, doc: unknown): Promise<void> {
+    (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => ({
+      getDocument: () => ({ promise: Promise.resolve(doc) }),
+      GlobalWorkerOptions: { workerSrc: '' },
+      TextLayer: WordLayer,
+    });
+    el.src = `https://example.test/${name}.pdf`;
+    await el.updateComplete;
+  }
+  async function open(): Promise<LyraPdfViewer> {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate forms max-height="1400px"></lr-pdf-viewer>`);
+    await load(el, 'two-pages', fakeDocument(2));
+    await waitUntil(() => rows(el)?.querySelectorAll('[part~="form-field-radio"]').length === 4 && stacked(el, 300), 'two stacked pages with fields');
+    const highlight = [...el.shadowRoot!.querySelectorAll('[part~="annotation-tool"]')].find((button) => button.textContent!.trim() === 'Highlight selection')!;
+    await waitUntil(() => highlight.getAttribute('aria-disabled') === 'false', 'annotation tools');
+    return el;
+  }
+
+  it('keeps the second page below the first through tool changes, annotation changes, field edits and new strings', async () => {
+    const el = await open();
+    const tops = layers(el).map((box) => box.top);
+    const steps: Record<string, () => void> = {
+      'tool change': () => { el.annotationTool = 'ink'; },
+      'assigned annotations': () => { el.annotations = [{ id: 'n', kind: 'note', page: 2, point: [40, 60], text: 'Note' }]; },
+      'committed deletion': () => { el.deleteAnnotation('n'); },
+      'radio edit': () => { rows(el)!.querySelectorAll<HTMLInputElement>('[part~="form-field-radio"]')[1]!.click(); },
+      'form values': () => { el.formValues = { size: 'S' }; },
+      'new strings': () => { el.strings = { pdfViewerPageHighlights: 'Marks' }; },
+    };
+    for (const [name, step] of Object.entries(steps)) {
+      step();
+      await rendered(el);
+      expect(layers(el).map((box) => box.top), name).to.deep.equal(tops);
+    }
+    expect(rows(el)!.querySelector('lr-highlight-layer')!.getAttribute('aria-label')).to.equal('Marks');
+  });
+
+  it('puts a highlight made right after a tool change on the page that was selected', async () => {
+    const el = await open();
+    const range = document.createRange();
+    range.selectNodeContents(rows(el)!.querySelectorAll('[part="text-layer"] span')[1]!);
+    const native = window.getSelection;
+    window.getSelection = (() => ({
+      getComposedRanges: () => [range], getRangeAt: () => range, isCollapsed: false, rangeCount: 1,
+    })) as unknown as typeof window.getSelection;
+    try {
+      el.annotationTool = 'highlight';
+      await rendered(el);
+      el.shadowRoot!.querySelector('[part="base"]')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      await waitUntil(() => el.annotations.length === 1, 'highlight created');
+    } finally {
+      window.getSelection = native;
+    }
+    expect(el.annotations[0]!.page).to.equal(2);
+  });
+
+  it('still measures pages again for another zoom, page size, orientation and page count', async () => {
+    const el = await open();
+    el.zoom = 1.5;
+    await waitUntil(() => stacked(el, 450), 'zoomed pages');
+    el.zoom = 1;
+    await waitUntil(() => stacked(el, 300), 'pages at their original size');
+    await load(el, 'landscape', fakeDocument(2, 300, 200));
+    await waitUntil(() => stacked(el, 200), 'landscape pages');
+    const [upper, lower] = layers(el);
+    expect(lower!.top - upper!.bottom).to.be.lessThan(60);
+    await load(el, 'three-pages', fakeDocument(3, 200, 250));
+    await waitUntil(() => stacked(el, 250, 3), 'three pages');
+  });
+});

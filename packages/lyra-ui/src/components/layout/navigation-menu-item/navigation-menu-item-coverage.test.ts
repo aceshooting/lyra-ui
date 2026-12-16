@@ -122,3 +122,21 @@ it('keeps focus when a link loses its destination and becomes a keyboard disclos
   expect(base(item).getAttribute('aria-expanded')).to.equal('true');
   expect(toggles).to.deep.equal([true]);
 });
+
+it('discloses nothing from a standalone item without a panel, and its panel once it has one', async () => {
+  const item = await fixture<LyraNavigationMenuItem>(html`<lr-navigation-menu-item>Action</lr-navigation-menu-item>`);
+  base(item).click();
+  await item.updateComplete;
+  expect(item.open).to.equal(false);
+  const panel = document.createElement('div');
+  panel.slot = 'panel';
+  panel.textContent = 'Details';
+  item.append(panel);
+  await waitUntil(() => base(item).hasAttribute('aria-expanded'));
+  base(item).click();
+  await item.updateComplete;
+  expect(item.open).to.equal(true);
+  base(item).click();
+  await item.updateComplete;
+  expect(item.open).to.equal(false);
+});

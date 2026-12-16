@@ -297,4 +297,15 @@ describe('parseVCards parameter quoting and quoted-printable cost', () => {
     }
     expect(calls).to.be.below(10);
   });
+
+  it('keeps literal non-ASCII characters in a quoted-printable value and names an unusable charset', () => {
+    const card = (name: string): string => `BEGIN:VCARD\nVERSION:2.1\n${name}\nEND:VCARD`;
+    expect(first(parseVCards(card('FN;ENCODING=QUOTED-PRINTABLE:Jörg=20\u{1F600}=21'))).fn).to.equal('Jörg \u{1F600}!');
+    expect(() => parseVCards(card('FN;CHARSET=bogus;ENCODING=QUOTED-PRINTABLE:a'))).to.throw(/charset bogus/);
+    expect(() => parseVCards(card('FN;ENCODING=QUOTED-PRINTABLE:=FF'))).to.throw(/charset utf-8/);
+  });
+  it('finds the value after a colon quoted in a folded parameter', () => {
+    const contact = first(parseVCards('BEGIN:VCARD\nVERSION:4.0\nFN:A\nTEL;X-NOTE="a\n :b";\n TYPE=home\n :+352\nEND:VCARD'));
+    expect(contact.tel).to.deep.equal([{ value: '+352', types: ['home'] }]);
+  });
 });

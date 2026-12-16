@@ -341,3 +341,11 @@ it('themes subtotal cells independently and preserves compact padding in both la
   expect(getComputedStyle(cell).paddingInlineStart).equal('17px');
   expect(getComputedStyle(cell).paddingBlockStart).equal(getComputedStyle(header).paddingBlockStart);
 });
+
+it('renders no group footers for a groupFooter that is neither true nor a function', async () => {
+  const el = await groupedTable((table) => { table.groupFooter = 'yes' as unknown as true; });
+  expect(el.shadowRoot!.querySelectorAll('[part="group-footer"]').length).to.equal(0);
+  el.groupFooter = () => ({ item: 'Subtotal' });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="group-footer"]').length).to.equal(2);
+});

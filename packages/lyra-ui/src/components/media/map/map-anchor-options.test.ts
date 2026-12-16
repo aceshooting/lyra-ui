@@ -68,4 +68,22 @@ describe('map anchor placement options', () => {
     expect(admitMapAnchorOptions({ boundary }, document).ok).to.equal(false);
     expect(admitMapAnchorOptions({ get boundary() { reads++; return host; } }, document).ok).to.equal(false); expect(reads).to.equal(0);
   });
+
+  it('rejects boundaries when the owner document realm has no usable DOM constructors', async () => {
+    const changes: ReadonlyArray<readonly [string, (view: Record<string, unknown>) => void]> = [
+      ['missing', view => { Reflect.deleteProperty(view, 'Element'); }],
+      ['accessor', view => { Object.defineProperty(view, 'Element', { configurable: true, get: () => Element }); }],
+      ['primitive', view => { view['Node'] = 5; }],
+      ['without a prototype', view => { view['Element'] = () => undefined; }],
+      ['with a primitive prototype', view => { view['Element'] = { prototype: 'none' }; }],
+      ['without native getters', view => { view['Element'] = { prototype: { localName: 'section' } }; }],
+    ];
+    for (const [name, change] of changes) {
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Altered realm"></iframe>`);
+      const doc = frame.contentDocument!; const boundary = doc.createElement('section'); doc.body.append(boundary);
+      expect(admitMapAnchorOptions({ boundary }, doc).ok, name).to.equal(true);
+      change(frame.contentWindow as unknown as Record<string, unknown>);
+      expect(admitMapAnchorOptions({ boundary }, doc), name).to.deep.equal({ ok: false, code: 'invalid-boundary' });
+    }
+  });
 });

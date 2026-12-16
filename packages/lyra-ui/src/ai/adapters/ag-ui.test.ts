@@ -839,3 +839,14 @@ it('skips JSON.parse on partial tool argument chunks and avoids TextEncoder allo
   expect(encodeCalls).to.equal(0);
   expect(finalEvent[0]).to.deep.nested.include({ 'invocation.args': { query: 'Lyra', limit: 5 } });
 });
+
+it('keeps waiting for valid JSON when braced tool arguments do not parse', () => {
+  const adapter = new AgUiStreamAdapter();
+  const events = [
+    ...adapter.push({ type: 'TOOL_CALL_START', toolCallId: 'call', toolCallName: 'search' }),
+    ...adapter.push({ type: 'TOOL_CALL_ARGS', toolCallId: 'call', delta: '{query}' }),
+  ];
+  const state = reduceAgentStreamEvents(createAgentStreamState(), events);
+  expect(state.error ?? null).to.equal(null);
+  expect(state.tools[0]?.args ?? {}).to.deep.equal({});
+});

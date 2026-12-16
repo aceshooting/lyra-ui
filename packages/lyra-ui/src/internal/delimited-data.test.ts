@@ -644,3 +644,10 @@ it('keeps header-keyed cells as own data on records that inherit nothing', () =>
   expect('constructor' in rows[0]!).to.equal(false);
   expect(rows[1]!['constructor']).to.equal('x');
 });
+
+it('collects every value past the header of a short-headed file', () => {
+  const { fields, rows } = parseDelimitedRecords(realParser, 'a,b\n1,2,3,4\n5,6\n7,8,9\n');
+  expect(fields).to.deep.equal(['a', 'b']);
+  expect(rows.map(row => [row['a'], row['b'], (row as Record<string, unknown>)['__parsed_extra']]))
+    .to.deep.equal([['1', '2', ['3', '4']], ['5', '6', undefined], ['7', '8', ['9']]]);
+});

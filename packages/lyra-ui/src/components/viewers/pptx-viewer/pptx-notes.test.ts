@@ -278,3 +278,16 @@ describe('readPptxSpeakerNotes hostile nesting', () => {
     expect(text === null || text === undefined || text === 'Kept').to.equal(true);
   });
 });
+
+it('orders slides by relationship number and skips note bodies without text when the slide list is missing', async () => {
+  const slide = `<p:sld xmlns:p="${P}"/>`;
+  const bare = `<p:sp><p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr></p:sp>`;
+  const notes = await readPptxSpeakerNotes(await deck({
+    'ppt/_rels/presentation.xml.rels': rels([['rId10', 'slide', 'slides/ten.xml'], ['rId2', 'slide', 'slides/two.xml'], ['main', 'slide', 'slides/main.xml']]),
+    'ppt/slides/ten.xml': slide, 'ppt/slides/two.xml': slide, 'ppt/slides/main.xml': slide,
+    'ppt/slides/_rels/two.xml.rels': rels([['rId1', 'notesSlide', '../notesSlides/two.xml']]),
+    'ppt/notesSlides/two.xml': notesSlide(bare + shape('body', '<a:p><a:r><a:t>Speak up</a:t></a:r></a:p>')),
+  }));
+  expect(notes.order).to.deep.equal(['ppt/slides/main.xml', 'ppt/slides/two.xml', 'ppt/slides/ten.xml']);
+  expect(notes.bySlidePath.get('ppt/slides/two.xml')).to.equal('Speak up');
+});

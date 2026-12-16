@@ -997,3 +997,16 @@ describe('lr-eval-run remediation (evals batch)', () => {
     expect(labels).to.include('Good row');
   });
 });
+
+it('shows an example without its tool trace when the trace cannot be measured', async () => {
+  const unreadable = new Proxy([...toolTrace], {
+    get(target, key, receiver) {
+      if (key === 'length') throw new Error('Unreadable');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${[{ ...examples[0]!, toolTrace: unreadable }]}></lr-eval-run>`);
+  const row = await expandExample(el);
+  expect(row.querySelector('[part="tool-trace-section"]') === null).to.equal(true);
+  expect(row.querySelector('[part="input"]') !== null).to.equal(true);
+});

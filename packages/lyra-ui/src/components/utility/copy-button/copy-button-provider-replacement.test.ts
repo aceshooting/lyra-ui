@@ -1,0 +1,46 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { withClipboard } from '../../../../test/clipboard.js';
+import '../../lr-copy-button.js';
+import type { LyraCopyButton } from './copy-button.class.js';
+
+const busy = (el: LyraCopyButton): boolean => el.shadowRoot!.querySelector('[aria-busy="true"]') !== null ||
+  el.shadowRoot!.querySelector('lr-icon-button')?.shadowRoot?.querySelector('[aria-busy="true"]') != null;
+
+it('returns to rest without reporting a copy when its provider is replaced while it works', async () => {
+  const written: string[] = [];
+  await withClipboard({ writeText: async (text: string) => { written.push(text); } }, async () => {
+    let finish!: (text: string) => void;
+    const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none"
+      .valueProvider=${() => new Promise<string>(resolve => { finish = resolve; })}></lr-copy-button>`);
+    const reports: string[] = [];
+    for (const name of ['lr-copy', 'lr-error']) el.addEventListener(name, () => reports.push(name));
+    el.click();
+    await waitUntil(() => busy(el), 'the pending provider was not shown');
+    el.valueProvider = () => 'replacement';
+    finish('obsolete');
+    await waitUntil(() => !busy(el), 'the button stayed busy');
+    expect(reports).to.deep.equal([]);
+    expect(written).to.deep.equal([]);
+    const copied = oneEvent(el, 'lr-copy');
+    el.click();
+    await copied;
+    expect(written).to.deep.equal(['replacement']);
+  });
+});
+
+it('reports an error when its provider returns no text', async () => {
+  await withClipboard({ writeText: async () => {} }, async () => {
+    const el = await fixture<LyraCopyButton>(html`<lr-copy-button tooltip="none"></lr-copy-button>`);
+    for (const provider of [() => '', async () => '', async () => 7 as unknown as string]) {
+      el.valueProvider = provider;
+      const failed = oneEvent(el, 'lr-error');
+      el.click();
+      await failed;
+      await waitUntil(() => !busy(el));
+    }
+    el.valueProvider = () => 'text';
+    const copied = oneEvent(el, 'lr-copy');
+    el.click();
+    await copied;
+  });
+});

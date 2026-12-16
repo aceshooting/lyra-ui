@@ -36,6 +36,22 @@ async function createPending(el: LyraScheduler): Promise<HTMLElement> {
 }
 
 describe('<lr-scheduler> hardening', () => {
+  it('holds a picked-up event that began before the visible week when moved to an earlier day', async () => {
+    const events: SchedulerEvent[] = [{ id: 'early', date: '2026-03-08T22:00', end: '2026-03-09T02:00', title: 'Early' }];
+    const el = await mount(html`<div style="inline-size: 60rem"><lr-scheduler editable time-zone="UTC" view-date="2026-03-11"
+      first-day-of-week="mon" .events=${events}></lr-scheduler></div>`);
+    await focusByKeyboard(eventButton(el, 'id:early')!);
+    await sendKeys({ press: 'Space' });
+    await waitUntil(() => eventButton(el, 'id:early')?.dataset['preview'] === 'true');
+    await sendKeys({ press: 'ArrowLeft' });
+    await el.updateComplete;
+    expect(activeElement(el)?.dataset['dayIndex']).to.equal('0');
+    await sendKeys({ press: 'ArrowRight' });
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Enter' });
+    expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-09T22:00:00.000Z');
+  });
+
   it('leaves a pending new event unpicked by Space, so later events stay selectable', async () => {
     const events: SchedulerEvent[] = [{ id: 'standup', date: '2026-03-10T09:00', end: '2026-03-10T09:30', title: 'Standup' }];
     const el = await mount(html`<div style="inline-size: 60rem"><lr-scheduler editable time-zone="UTC" view-date="2026-03-10"

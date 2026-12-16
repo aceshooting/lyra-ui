@@ -364,3 +364,11 @@ it('shows hover and active feedback on hint-trigger under forced colors without 
     await setForcedColors('none');
   }
 });
+
+it('shows the empty state for rows that are not a list, then the rows once they are', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list label="Pages" .items=${'none' as unknown as LyraBarListItem[]}></lr-bar-list>`);
+  expect(parts(el, 'row').length).to.equal(0);
+  el.items = PAGES;
+  await el.updateComplete;
+  expect(parts(el, 'row').length).to.equal(3);
+});

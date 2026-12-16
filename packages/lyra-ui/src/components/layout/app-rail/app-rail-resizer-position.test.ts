@@ -76,3 +76,26 @@ for (const direction of ['ltr', 'rtl'] as const) {
     }
   });
 }
+
+it('keeps the resizer on the edge during a drag inside a scaled container', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="transform: scale(1.5); transform-origin: 0 0">
+    <lr-app-rail resizable force-mode="full" mobile-breakpoint="0px" .railWidth=${200}
+      style="inline-size: 400px; block-size: 200px; --lr-transition-base: 0ms"><a href="#section">Section</a></lr-app-rail>
+  </div>`);
+  const el = wrapper.querySelector('lr-app-rail')!;
+  await el.updateComplete;
+  await waitUntil(() => edgeError(el, 'ltr') < 2);
+  const grip = handle(el);
+  grip.setPointerCapture = () => {};
+  grip.releasePointerCapture = () => {};
+  const from = grip.getBoundingClientRect().left;
+  const event = (type: string, clientX: number): PointerEvent =>
+    new PointerEvent(type, { bubbles: true, pointerId: 9, isPrimary: true, button: 0, buttons: 1, clientX });
+  grip.dispatchEvent(event('pointerdown', from));
+  window.dispatchEvent(event('pointermove', from + 60));
+  await waitUntil(() => Math.abs(base(el).getBoundingClientRect().width - 240 * 1.5) < 2, 'the rail follows the pointer');
+  await waitUntil(() => edgeError(el, 'ltr') < 2, 'the resizer stays on the edge while dragging');
+  window.dispatchEvent(event('pointerup', from + 60));
+  await el.updateComplete;
+  expect(edgeError(el, 'ltr')).to.be.lessThan(2);
+});

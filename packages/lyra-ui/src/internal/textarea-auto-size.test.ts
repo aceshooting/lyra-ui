@@ -47,4 +47,55 @@ describe('textarea-auto-size', () => {
       observer.disconnect();
     }
   });
+
+  it('keeps its own scroll offset and a parent minimum when it refits below a cap', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div style="min-block-size: 10px; writing-mode: vertical-rl">
+      <textarea style="writing-mode: horizontal-tb; max-block-size: 60px" .value=${'line\n'.repeat(30)}></textarea></div>`);
+    const textarea = parent.querySelector('textarea')!;
+    fitTextareaToContent(textarea);
+    textarea.scrollTop = 40;
+    expect(textarea.scrollTop).to.equal(40);
+    fitTextareaToContent(textarea);
+    expect(textarea.scrollTop).to.equal(40);
+    expect(parent.style.minBlockSize).to.equal('10px');
+  });
+
+  it('fits a textarea that sits directly in a shadow root, and tolerates clearing none', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const textarea = document.createElement('textarea');
+    textarea.value = 'one\ntwo\nthree\nfour\nfive';
+    host.attachShadow({ mode: 'open' }).append(textarea);
+    fitTextareaToContent(textarea);
+    expect(textarea.clientHeight).to.be.greaterThan(0);
+    expect(textarea.scrollHeight).to.be.at.most(textarea.clientHeight);
+    clearTextareaFit(undefined);
+    clearTextareaFit(textarea);
+    expect(textarea.style.blockSize).to.equal('');
+  });
+
+  it('refits a vertical textarea when its height changes, and one first observed while hidden', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="block-size: 300px; inline-size: 300px"></div>`);
+    for (const start of ['writing-mode: vertical-rl; block-size: 120px; inline-size: 200px; overflow: hidden',
+      'display: none; inline-size: 200px']) {
+      const textarea = document.createElement('textarea');
+      textarea.style.cssText = start;
+      host.replaceChildren(textarea);
+      let refits = 0;
+      const observer = new TextareaWidthObserver(host, () => { refits += 1; });
+      expect(observer.active).to.equal(false);
+      observer.observe(textarea);
+      expect(observer.active).to.equal(true);
+      try {
+        await nextFrame();
+        await nextFrame();
+        expect(refits, start).to.equal(0);
+        textarea.style.display = 'block';
+        textarea.style.inlineSize = '120px';
+        await waitUntil(() => refits === 1, start);
+      } finally {
+        observer.disconnect();
+      }
+      expect(observer.active).to.equal(false);
+    }
+  });
 });

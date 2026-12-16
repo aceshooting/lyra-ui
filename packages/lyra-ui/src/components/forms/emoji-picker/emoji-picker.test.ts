@@ -1,7 +1,7 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
-import { expect, oneEvent, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-emoji-picker.js';
 import type { LyraEmojiPicker, EmojiPickerGroup, EmojiPickerItem } from '../../lr-emoji-picker.js';
 import { styles } from './emoji-picker.styles.js';
@@ -2671,4 +2671,23 @@ it('renders the virtualized grid without inline style attribute writes (style-sr
   const spacer = el.shadowRoot!.querySelector<HTMLElement>('[part="virtual-spacer"]')!;
   expect(Number.parseFloat(spacer.style.blockSize)).to.be.greaterThan(0);
   expect(rowOffsets(el).every(Number.isFinite)).to.be.true;
+});
+
+it('skips groups and shortcodes whose length cannot be read and keeps the rest', async () => {
+  const unreadable = <T>(values: T[]): T[] => new Proxy(values, {
+    get(target, key, receiver) {
+      if (key === 'length') throw new Error('Unreadable');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  const el = await fixture<LyraEmojiPicker>(html`<lr-emoji-picker .groups=${[
+    { key: 'lost', label: 'Lost', emojis: unreadable([{ emoji: '\u{1F47B}', name: 'ghost' }]) },
+    { key: 'kept', label: 'Kept', emojis: [
+      { emoji: '\u{1F47D}', name: 'alien', shortcodes: unreadable(['alien']) },
+      { emoji: '\u{1F600}', name: 'grin', shortcodes: ['grin'] },
+    ] },
+  ]}></lr-emoji-picker>`);
+  await el.updateComplete;
+  const shown = [...el.shadowRoot!.querySelectorAll('[part="emoji"]')].map((node) => node.textContent!.trim());
+  expect(shown).to.deep.equal(['\u{1F600}']);
 });

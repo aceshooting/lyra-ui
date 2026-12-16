@@ -581,6 +581,21 @@ describe('pointer reorder gesture edges', () => {
     expect(roots(tree)[1]!.childItems().map(item => item.nodeId)).to.deep.equal(['anchor', 'moved']);
   });
 
+  it('announces an accepted move to the position before its anchor', async () => {
+    const [a, b, c] = ['Alpha', 'Bravo', 'Charlie'].map(label => ({ id: label, label }));
+    const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable label="Outline" .data=${[a!, b!, c!]}
+      .strings=${{ treeNodeMoved: 'Moved {label} to {index} of {total}' }}></lr-tree>`);
+    const emitted = requests(tree);
+    const destination = point(part(roots(tree)[0]!, 'row'), 0.25);
+    drag(part(roots(tree)[2]!, 'row'), destination);
+    pointer(window, 'pointerup', destination);
+    expect(emitted.map(detail => [detail.targetNodeId, detail.position])).to.deep.equal([['Alpha', 'before']]);
+    tree.data = [c!, a!, b!];
+    await tree.updateComplete;
+    const region = tree.shadowRoot!.querySelector('lr-live-region')!;
+    await waitUntil(() => region.shadowRoot!.querySelector('[part="region"]')?.textContent?.trim() === 'Moved Charlie to 1 of 3');
+  });
+
   it('aligns the insertion line to RTL indentation and rejects label content outside its row', async () => {
     const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable dir="rtl" label="Outline">
       <lr-tree-item label="First"></lr-tree-item>

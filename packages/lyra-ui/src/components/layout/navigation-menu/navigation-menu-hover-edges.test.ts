@@ -165,4 +165,22 @@ describe('<lr-navigation-menu> hover and activation edges', () => {
     expect(products.open, 'a link item activation left the panel open').to.equal(false);
     expect(events).to.deep.equal(['products:open:user', 'products:close:user', 'products:open:user', 'products:close:user']);
   });
+
+  it('abandons a pending hover open when focus enters a panel opened meanwhile', async () => {
+    const menu = await menuFixture(
+      html`<lr-navigation-menu show-delay="60" skip-delay="0">${items()}</lr-navigation-menu>`,
+    );
+    const products = item(menu, 'products');
+    const resources = item(menu, 'resources');
+    hover(base(resources));
+    products.open = true;
+    await settle(menu);
+    const link = menu.querySelector<HTMLElement>('#products-a')!;
+    link.focus();
+    // wait-reason: negative assertion, the pending show timer must not switch away from focused content
+    await aTimeout(160);
+    expect(products.open).to.equal(true);
+    expect(resources.open).to.equal(false);
+    expect(document.activeElement === link).to.equal(true);
+  });
 });

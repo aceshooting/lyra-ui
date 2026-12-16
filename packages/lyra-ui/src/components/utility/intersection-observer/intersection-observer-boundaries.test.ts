@@ -1,4 +1,4 @@
-import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-intersection-observer.js';
 import type { LyraIntersectionObserver } from './intersection-observer.class.js';
 
@@ -308,4 +308,29 @@ describe('intersection observer option and lifecycle edges', () => {
     expect(observer.observed.length).to.equal(0);
     expect(observer.disconnects).to.be.greaterThan(0);
   });
+});
+
+it('drops a garbage-collected target and still clears the class of a live one when the class changes', async () => {
+  const Original = globalThis.WeakRef;
+  const refs: Array<{ target: object | undefined }> = [];
+  class CollectableRef {
+    target: object | undefined;
+    constructor(target: object) { this.target = target; refs.push(this); }
+    deref(): object | undefined { return this.target; }
+  }
+  globalThis.WeakRef = CollectableRef as unknown as typeof WeakRef;
+  try {
+    const wrapper = await fixture<LyraIntersectionObserver>(html`<lr-intersection-observer intersect-class="seen" threshold=" ">
+      <div>First</div><div>Second</div></lr-intersection-observer>`);
+    const [first, second] = [...wrapper.children] as [HTMLElement, HTMLElement];
+    await waitUntil(() => first.classList.contains('seen') && second.classList.contains('seen'));
+    const collected = refs.find((ref) => ref.target === first)!;
+    collected.target = undefined;
+    wrapper.intersectClass = 'other';
+    await wrapper.updateComplete;
+    await waitUntil(() => second.classList.contains('other'));
+    expect(second.classList.contains('seen')).to.equal(false);
+  } finally {
+    globalThis.WeakRef = Original;
+  }
 });

@@ -1976,3 +1976,17 @@ describe('readonly mode', () => {
     expect(document.activeElement === document.body).to.equal(false);
   });
 });
+
+it('refuses select-all as soon as readonly is set, before the next render', async () => {
+  const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
+  await el.updateComplete;
+  const requests: unknown[] = [];
+  el.addEventListener('lr-selection-change-request', (event) => requests.push(event.detail));
+  el.readonly = true;
+  checkboxControl(selectAllCheckbox(el)).click();
+  await el.updateComplete;
+  await selectAllCheckbox(el).updateComplete;
+  expect(requests.length).to.equal(0);
+  expect([...el.selectedSourceIds]).to.deep.equal([]);
+  expect(selectAllCheckbox(el).checked).to.equal(false);
+});

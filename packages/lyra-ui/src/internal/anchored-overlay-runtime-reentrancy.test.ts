@@ -1,10 +1,12 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { expect, nextFrame, waitUntil } from '@open-wc/testing';
 import {
   __setAnchoredOverlayRuntimeLoaderForTesting,
+  awaitPopupAnimations,
   deferredPlace,
   deferredPlaceReady,
   deferredPlaceSession,
   deferredTrackRect,
+  loadAnchoredOverlayRuntime,
   type AnchoredOverlayRuntime,
   type DeferredPlacementSession,
 } from './anchored-overlay-runtime.js';
@@ -154,3 +156,46 @@ for (const [name, place] of [['lean', deferredPlace], ['ready', deferredPlaceRea
     expect(popup.style.visibility).to.equal('visible');
   });
 }
+
+it('leaves a visibility another owner wrote while the placement was pending', () => {
+  const popup = document.createElement('div');
+  const dispose = deferredPlaceReady(document.createElement('button'), popup, {});
+  expect(popup.style.visibility).to.equal('hidden');
+  popup.style.setProperty('visibility', 'collapse');
+  dispose();
+  expect(popup.style.visibility).to.equal('collapse');
+});
+
+it('throws a placement failure to the update() that retried it and reports it as not placed', async () => {
+  __setAnchoredOverlayRuntimeLoaderForTesting(async () => ({
+    place: () => { throw new Error('No geometry'); }, trackRect: () => () => undefined,
+  }));
+  const session = deferredPlaceSession(document.createElement('button'), document.createElement('div'), {});
+  try {
+    session.invalidate();
+    await loadAnchoredOverlayRuntime();
+    await Promise.resolve();
+    expect(() => session.update()).to.throw('No geometry');
+    expect(await session.ready).to.equal(false);
+    expect(session.isActive()).to.equal(false);
+  } finally { session(); }
+});
+
+it('waits for an animation whose timing cannot be read, but not for an endless one', async () => {
+  const popup = document.createElement('div');
+  let finish!: () => void;
+  const finished = new Promise<void>(resolve => { finish = resolve; });
+  const unreadable = { effect: { getComputedTiming() { throw new Error('Detached'); } }, finished };
+  const endless = { effect: { getComputedTiming: () => ({ endTime: Infinity }) }, finished: new Promise(() => {}) };
+  popup.getAnimations = () => [unreadable, endless] as unknown as Animation[];
+  document.body.append(popup);
+  try {
+    let settled = false;
+    const waiting = awaitPopupAnimations(popup, () => popup, () => true).then(value => { settled = true; return value; });
+    await nextFrame();
+    await nextFrame();
+    expect(settled).to.equal(false);
+    finish();
+    expect(await waiting).to.equal(true);
+  } finally { popup.remove(); }
+});

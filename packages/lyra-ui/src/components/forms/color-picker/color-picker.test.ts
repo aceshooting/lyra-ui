@@ -3382,3 +3382,18 @@ it('coalesces a repeated opening and honors readonly set during the request', as
   await el.updateComplete;
   expect([requests, el.open, el.hasAttribute('open')]).to.deep.equal([1, false, false]);
 });
+
+it('offers the usable swatches of a sparse list with malformed and accessor-backed entries', async () => {
+  const swatches: unknown[] = new Array(6);
+  swatches[0] = '#ff0000';
+  Object.defineProperty(swatches, '2', { enumerable: true, get: () => '#00ff00' });
+  swatches[3] = ['#00ff00'];
+  swatches[4] = null;
+  swatches[5] = Object.defineProperty({ color: '#0000ff' }, 'label', { enumerable: true, get: () => 'Hidden' });
+  const el = await fixture<LyraColorPicker>(html`<lr-color-picker inline
+    .swatches=${swatches as unknown as LyraColorPicker['swatches']}></lr-color-picker>`);
+  await el.updateComplete;
+  const shown = [...el.shadowRoot!.querySelectorAll('[part~="swatch"]')];
+  expect(shown.length).to.equal(2);
+  expect(shown.some((swatch) => swatch.getAttribute('aria-label')?.includes('Hidden'))).to.equal(false);
+});

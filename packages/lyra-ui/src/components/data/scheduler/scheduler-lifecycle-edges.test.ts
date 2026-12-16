@@ -1,0 +1,375 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import type { LyraScheduler, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent } from './scheduler.class.js';
+import '../../lr-scheduler.js';
+
+// 2026-03-09 is a Monday; every fixture pins the zone and the week start.
+const EVENTS: SchedulerEvent[] = [
+  { id: 'tue', date: '2026-03-10T09:00', end: '2026-03-10T10:00', title: 'Review' },
+  { id: 'thu', date: '2026-03-12T14:00', end: '2026-03-12T15:00', title: 'Planning' },
+];
+const DAY_MS = 86_400_000;
+const dayNumber = (iso: string) => String(Date.parse(iso) / DAY_MS);
+const root = (el: LyraScheduler) => el.shadowRoot!;
+const eventButton = (el: LyraScheduler, key: string) => root(el).querySelector<HTMLElement>(`[data-event-key="${key}"]`)!;
+const active = (el: LyraScheduler) => (root(el).activeElement as HTMLElement | null)?.dataset;
+const tabStop = (el: LyraScheduler) => {
+  const cell = root(el).querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')!;
+  return { day: cell.dataset['day'], slot: cell.dataset['slot'] };
+};
+const grabbed = (el: LyraScheduler, key: string) => eventButton(el, key).dataset['preview'] === 'true';
+
+async function mount(overrides: Partial<LyraScheduler> = {}): Promise<LyraScheduler> {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 60rem">
+    <lr-scheduler time-zone="UTC" view-date="2026-03-11" first-day-of-week="mon" .events=${EVENTS}></lr-scheduler></div>`);
+  const el = wrapper.querySelector('lr-scheduler')!;
+  Object.assign(el, overrides);
+  await el.updateComplete;
+  return el;
+}
+
+async function pickUp(el: LyraScheduler, key: string): Promise<void> {
+  await focusByKeyboard(eventButton(el, key));
+  await sendKeys({ press: 'Space' });
+  await waitUntil(() => grabbed(el, key));
+}
+
+const requests = (el: LyraScheduler) => {
+  const seen: string[] = [];
+  for (const name of ['lr-event-create', 'lr-event-move', 'lr-event-resize']) el.addEventListener(name, () => seen.push(name));
+  return seen;
+};
+
+/** A keydown the browser would send for a held key, or one already owned by composition. */
+const keydown = (target: Element, key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+};
+
+const pointer = (target: Element, type: string, x: number, y: number, pointerId = 7) =>
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId, button: 0, clientX: x, clientY: y, isPrimary: true }));
+
+const columnPoint = (el: LyraScheduler, index: number, hour: number): [number, number] => {
+  const rect = root(el).querySelectorAll('[part="day-column"]')[index]!.getBoundingClientRect();
+  return [rect.left + rect.width / 2, rect.top + (hour / 24) * rect.height];
+};
+
+describe('<lr-scheduler> theme and lifecycle', () => {
+  const ink = (el: LyraScheduler) => getComputedStyle(eventButton(el, 'id:themed')).color;
+
+  it('re-derives readable event text after refreshTheme() and after moving to another theme', async () => {
+    const el = await mount({ events: [{ id: 'themed', date: '2026-03-10T09:00', end: '2026-03-10T10:00', title: 'Themed', color: 'var(--team)' }] });
+    const home = el.parentElement!;
+    home.style.setProperty('--team', 'rgb(0, 0, 60)');
+    el.refreshTheme();
+    await el.updateComplete;
+    const onDark = ink(el);
+    home.style.setProperty('--team', 'rgb(255, 255, 200)');
+    el.refreshTheme();
+    await el.updateComplete;
+    await waitUntil(() => ink(el) !== onDark, 'light fills get dark text');
+
+    const darkTeam = await fixture<HTMLDivElement>(html`<div style="--team: rgb(0, 0, 60)"></div>`);
+    darkTeam.append(el);
+    await el.updateComplete;
+    await waitUntil(() => ink(el) === onDark, 'the new theme’s dark fill gets light text');
+  });
+
+  it('moves the current-time line when the minute turns', async () => {
+    const realNow = Date.now;
+    const started = performance.now();
+    const base = Date.parse('2026-03-11T12:00:59.700Z');
+    Date.now = () => base + (performance.now() - started);
+    try {
+      const el = await mount();
+      const at = () => root(el).querySelector<HTMLElement>('[part="now-indicator"]')!.style.getPropertyValue('--_lr-scheduler-at');
+      const before = Number(at());
+      // Two whole minutes pass between this paint and the next tick.
+      Date.now = () => base + 120_000;
+      await waitUntil(() => Number(at()) > before, 'the line follows the clock', { timeout: 3000 });
+      expect(Number(at())).to.be.closeTo((12 * 60 + 2.995) / 30, 0.01);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it('keeps the reader’s scroll position when a shown scheduler is resized', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 60rem">
+      <lr-scheduler style="block-size: 20rem" time-zone="UTC" view="day" view-date="2026-03-11"></lr-scheduler></div>`);
+    const el = wrapper.querySelector('lr-scheduler')!;
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.scrollTop > 0, 'opens at the business hours');
+    body.scrollTop = 0;
+    wrapper.style.inlineSize = '20rem';
+    const header = root(el).querySelector('[part="base"]')!;
+    await waitUntil(() => header.getBoundingClientRect().width < 400);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(body.scrollTop).to.equal(0);
+  });
+
+  it('shows the start time alone when the platform cannot format a range', async () => {
+    const prototype = Intl.DateTimeFormat.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'formatRange')!;
+    // An engine that formats date ranges but rejects a range of times.
+    Object.defineProperty(prototype, 'formatRange', {
+      configurable: true,
+      value(this: Intl.DateTimeFormat, start: Date, end: Date) {
+        if (this.resolvedOptions().hour !== undefined) throw new RangeError('unsupported');
+        return (descriptor.value as Intl.DateTimeFormat['formatRange']).call(this, start, end);
+      },
+    });
+    try {
+      const el = await mount({ view: 'day', viewDate: '2026-03-10', events: [EVENTS[0]!] });
+      expect(eventButton(el, 'id:tue').querySelector('[part="event-time"]')!.textContent!.replace(/\s/gu, ' ')).to.equal('9:00 AM');
+    } finally {
+      Object.defineProperty(prototype, 'formatRange', descriptor);
+    }
+  });
+
+  it('says how many events a too large collection kept', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-scheduler', 'events'));
+    const event = EVENTS[0]!;
+    const el = await mount({ events: Array.from({ length: 10_050 }, (_, index) => ({ ...event, id: `bulk-${index}`, date: '2026-05-01', end: undefined } as unknown as SchedulerEvent)) });
+    const notice = root(el).querySelector('[part="limit"]')!.textContent!;
+    expect(notice).to.match(/^Showing 10,000 of 10,050 events/);
+    await waitUntil(() => sinkTexts().includes(notice));
+  });
+});
+
+describe('<lr-scheduler> period navigation', () => {
+  it('returns to today and stops at the last representable day', async () => {
+    const el = await mount({ view: 'day' });
+    const today = new Date().toISOString().slice(0, 10);
+    const back = oneEvent(el, 'lr-range-change');
+    root(el).querySelector<HTMLElement>('[part~="today-button"]')!.click();
+    expect((await back as CustomEvent<{ viewDate: string }>).detail.viewDate).to.be.oneOf([today, new Date().toISOString().slice(0, 10)]);
+
+    el.viewDate = '9999-12-31';
+    await el.updateComplete;
+    let changes = 0;
+    el.addEventListener('lr-range-change', () => { changes += 1; });
+    root(el).querySelector<HTMLElement>('[part~="next-button"]')!.click();
+    await el.updateComplete;
+    expect([el.viewDate, changes]).to.deep.equal(['9999-12-31', 0]);
+  });
+
+  it('leaves focus where a range-change listener put it', async () => {
+    const el = await mount();
+    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+    await focusByKeyboard(eventButton(el, 'id:tue'));
+    el.addEventListener('lr-range-change', () => outside.focus(), { once: true });
+    await sendKeys({ press: 'PageDown' });
+    await el.updateComplete;
+    expect(el.viewDate).to.equal('2026-03-18');
+    expect(document.activeElement === outside).to.equal(true);
+  });
+
+  it('moves the slot tab stop to the same time on a chosen day', async () => {
+    const el = await mount({ editable: true });
+    await focusByKeyboard(root(el).querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')!);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => tabStop(el).slot === '1');
+    const picked = oneEvent(el, 'lr-date-select');
+    root(el).querySelector<HTMLElement>(`[part~="day-header"][data-day="${dayNumber('2026-03-13')}"]`)!.click();
+    expect((await picked as CustomEvent<{ date: string }>).detail.date).to.equal('2026-03-13');
+    await el.updateComplete;
+    expect(tabStop(el)).to.deep.equal({ day: dayNumber('2026-03-13'), slot: '1' });
+  });
+});
+
+describe('<lr-scheduler> keyboard pick-up boundaries', () => {
+  it('drops the pick-up without a request when the view changes or editing is turned off', async () => {
+    for (const change of [{ viewDate: '2026-03-12' }, { editable: false }] as Partial<LyraScheduler>[]) {
+      const el = await mount({ editable: true });
+      const seen = requests(el);
+      await pickUp(el, 'id:thu');
+      await sendKeys({ press: 'ArrowDown' });
+      Object.assign(el, change);
+      await el.updateComplete;
+      expect(grabbed(el, 'id:thu')).to.equal(false);
+      expect(eventButton(el, 'id:thu').querySelector('[part="event-time"]')!.textContent!.replace(/\s/gu, ' ')).to.equal('2:00 – 3:00 PM');
+      expect(seen).to.deep.equal([]);
+    }
+  });
+
+  it('cancels and announces when focus leaves the picked-up event', async () => {
+    const el = await mount({ editable: true });
+    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+    await pickUp(el, 'id:thu');
+    outside.focus();
+    await waitUntil(() => !grabbed(el, 'id:thu'));
+    await waitUntil(() => sinkTexts().some(text => /cancel/i.test(text)));
+  });
+
+  it('puts focus back on the original day when Escape undoes a day move', async () => {
+    const el = await mount({ editable: true });
+    await pickUp(el, 'id:tue');
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => active(el)?.['dayIndex'] === '2');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => active(el)?.['dayIndex'] === '1' && active(el)?.['eventKey'] === 'id:tue');
+    expect(grabbed(el, 'id:tue')).to.equal(false);
+  });
+
+  it('ignores a held Space on pick-up, drop and slot creation', async () => {
+    const el = await mount({ editable: true });
+    const seen = requests(el);
+    await focusByKeyboard(eventButton(el, 'id:thu'));
+    expect(keydown(eventButton(el, 'id:thu'), ' ', { repeat: true }).defaultPrevented).to.equal(true);
+    await el.updateComplete;
+    expect(grabbed(el, 'id:thu')).to.equal(false);
+    await pickUp(el, 'id:thu');
+    await sendKeys({ press: 'ArrowDown' });
+    keydown(eventButton(el, 'id:thu'), ' ', { repeat: true });
+    await el.updateComplete;
+    expect(grabbed(el, 'id:thu')).to.equal(true);
+    await sendKeys({ press: 'Escape' });
+    keydown(root(el).querySelector('[role="gridcell"][tabindex="0"]')!, 'Enter', { repeat: true });
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('shows the day that still draws an event whose start leaves the visible hours', async () => {
+    const el = await mount({ editable: true, dayStartHour: 8, dayEndHour: 12, events: [{ id: 'night', date: '2026-03-10T11:30', end: '2026-03-11T08:30', title: 'Night' }] });
+    await pickUp(el, 'id:night');
+    expect(active(el)?.['dayIndex']).to.equal('1');
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => active(el)?.['dayIndex'] === '2');
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Enter' });
+    expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-10T12:00:00.000Z');
+  });
+
+  it('follows the moved start when the focused continuation leaves the week', async () => {
+    const el = await mount({ editable: true, events: [{ id: 'weekend', date: '2026-03-14T22:00', end: '2026-03-15T02:00', title: 'Weekend' }] });
+    const sunday = root(el).querySelector<HTMLElement>('[data-event-key="id:weekend"][data-day-index="6"]')!;
+    await focusByKeyboard(sunday);
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => root(el).querySelectorAll('[data-event-key="id:weekend"]').length === 1);
+    await waitUntil(() => active(el)?.['dayIndex'] === '6');
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Enter' });
+    expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-15T22:00:00.000Z');
+  });
+
+  it('moves an event that began before the visible week onto its first day', async () => {
+    const el = await mount({ editable: true, events: [{ id: 'early', date: '2026-03-08T22:00', end: '2026-03-09T02:00', title: 'Early' }] });
+    await pickUp(el, 'id:early');
+    await sendKeys({ press: 'ArrowRight' });
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Enter' });
+    expect((await moved as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-09T22:00:00.000Z');
+  });
+});
+
+describe('<lr-scheduler> slot grid boundaries', () => {
+  it('stays put and requests nothing when every visible slot was skipped', async () => {
+    const el = await mount({ editable: true, timeZone: 'America/New_York', view: 'day', viewDate: '2026-03-08', dayStartHour: 2, dayEndHour: 3 });
+    const seen = requests(el);
+    const cells = [...root(el).querySelectorAll<HTMLElement>('[role="gridcell"]')];
+    expect(cells.map(cell => cell.getAttribute('aria-disabled'))).to.deep.equal(['true', 'true']);
+    expect(tabStop(el).slot).to.equal('0');
+    await focusByKeyboard(cells[0]!);
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(tabStop(el).slot).to.equal('0');
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('clamps an extended selection to a shortened day', async () => {
+    const el = await mount({ editable: true, view: 'day', dayStartHour: 8, dayEndHour: 12 });
+    await focusByKeyboard(root(el).querySelector<HTMLElement>('[role="gridcell"][data-slot="5"]')!);
+    for (let step = 0; step < 2; step += 1) await sendKeys({ press: 'Shift+ArrowDown' });
+    await waitUntil(() => root(el).querySelectorAll('[part~="slot-selected"]').length === 3);
+    el.dayEndHour = 10;
+    await el.updateComplete;
+    expect([...root(el).querySelectorAll<HTMLElement>('[part~="slot-selected"]')].map(cell => cell.dataset['slot'])).to.deep.equal(['3']);
+  });
+
+  it('leaves composing keys alone and acts from the tab stop for keys sent to the grid itself', async () => {
+    const el = await mount({ editable: true });
+    const grid = root(el).querySelector('[role="grid"]')!;
+    expect(keydown(grid, 'ArrowDown', { isComposing: true }).defaultPrevented).to.equal(false);
+    await el.updateComplete;
+    expect(tabStop(el).slot).to.equal('0');
+    const created = oneEvent(el, 'lr-event-create');
+    expect(keydown(grid, 'Enter').defaultPrevented).to.equal(true);
+    expect((await created as CustomEvent<SchedulerCreateDetail>).detail.start.toISOString()).to.equal('2026-03-11T00:00:00.000Z');
+  });
+});
+
+describe('<lr-scheduler> pointer gesture boundaries', () => {
+  it('requests nothing for a press without travel, a drag back to the start or a second pointer', async () => {
+    const el = await mount({ editable: true });
+    const seen = requests(el);
+    const thu = () => eventButton(el, 'id:thu');
+    const [x, y] = columnPoint(el, 3, 14.25);
+    pointer(thu(), 'pointerdown', x, y);
+    pointer(thu(), 'pointermove', x + 2, y + 1);
+    pointer(thu(), 'pointerup', x + 2, y + 1);
+    await el.updateComplete;
+    expect(grabbed(el, 'id:thu')).to.equal(false);
+
+    pointer(thu(), 'pointerdown', x, y);
+    pointer(root(el).querySelectorAll('[part="day-column"]')[0]!, 'pointerdown', ...columnPoint(el, 0, 3), 8);
+    pointer(thu(), 'pointermove', ...columnPoint(el, 4, 16.25));
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(1);
+    expect(eventButton(el, 'id:thu').dataset['dayIndex']).to.equal('4');
+    pointer(thu(), 'pointermove', x, y);
+    // A further move inside the same slot keeps the same placement.
+    pointer(thu(), 'pointermove', x + 1, y);
+    pointer(thu(), 'pointerup', x + 1, y);
+    await el.updateComplete;
+    expect(eventButton(el, 'id:thu').dataset['dayIndex']).to.equal('3');
+    expect(grabbed(el, 'id:thu')).to.equal(false);
+    expect(seen).to.deep.equal([]);
+  });
+
+  it('creates nothing from a press on the time gutter or after the scheduler was hidden', async () => {
+    const el = await mount({ editable: true });
+    const gutter = root(el).querySelector('[part="time-gutter"]')!;
+    const rect = gutter.getBoundingClientRect();
+    pointer(gutter, 'pointerdown', rect.left + 2, rect.top + 40);
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(0);
+    el.style.display = 'none';
+    pointer(root(el).querySelector('[part="day-column"]')!, 'pointerdown', 10, 10);
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[part~="event-preview"]')).to.have.length(0);
+  });
+
+  it('drags the replacement record when the data changes between press and move', async () => {
+    const el = await mount({ editable: true });
+    pointer(eventButton(el, 'id:thu'), 'pointerdown', ...columnPoint(el, 3, 14.25));
+    const replacement = EVENTS.map(event => ({ ...event }));
+    el.events = replacement;
+    await el.updateComplete;
+    pointer(eventButton(el, 'id:thu'), 'pointermove', ...columnPoint(el, 4, 14.25));
+    const moved = oneEvent(el, 'lr-event-move');
+    pointer(eventButton(el, 'id:thu'), 'pointerup', ...columnPoint(el, 4, 14.25));
+    const { detail } = await moved as CustomEvent<SchedulerChangeDetail>;
+    expect(detail.event === replacement[1]).to.equal(true);
+    expect(detail.start.toISOString()).to.equal('2026-03-13T14:00:00.000Z');
+  });
+});
+
+it('keeps its events in a document without a window and draws them again on return', async () => {
+  const el = await mount();
+  const home = el.parentElement!;
+  const windowless = document.implementation.createHTMLDocument('Windowless');
+  windowless.body.append(windowless.adoptNode(el));
+  el.events = [{ id: 'moved', date: '2026-03-11T09:00', end: '2026-03-11T10:00', title: 'Moved' }];
+  await el.updateComplete;
+  expect(el.ownerDocument.defaultView).to.equal(null);
+  expect(eventButton(el, 'id:moved').textContent).to.contain('Moved');
+  home.append(document.adoptNode(el));
+  await el.updateComplete;
+  expect(eventButton(el, 'id:moved').getBoundingClientRect().height).to.be.greaterThan(0);
+});

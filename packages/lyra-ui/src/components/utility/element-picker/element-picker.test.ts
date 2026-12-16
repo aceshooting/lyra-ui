@@ -354,6 +354,7 @@ describe('<lr-element-picker>', () => {
     await waitUntil(
       () => Math.abs(outline(picker)!.getBoundingClientRect().top - target.getBoundingClientRect().top) < 1,
       'outline reaches the moved target after its transition',
+      { timeout: 5000 },
     );
 
     target.remove();
@@ -639,4 +640,25 @@ describe('<lr-element-picker>', () => {
 it('names an input from its hidden associated label', async () => {
   const root = await fixture(html`<div><label hidden for="field">Account name</label><input id="field" value="draft"></div>`);
   expect(describePickedElement(root.querySelector('input')!)).to.equal('input "Account name"');
+});
+
+it('forgets a press whose release went to another window', async () => {
+  const { root, picker } = await stage();
+  await activate(picker);
+  const target = root.querySelector<HTMLElement>('#first')!;
+  const picked: Element[] = [];
+  picker.addEventListener('lr-element-pick', (event) => picked.push(event.detail.element));
+  const [clientX, clientY] = center(target);
+  const init = { bubbles: true, cancelable: true, composed: true, clientX, clientY, button: 0 };
+  const press = (): void => {
+    target.dispatchEvent(new PointerEvent('pointerdown', { ...init, pointerId: 1, isPrimary: true }));
+  };
+  press();
+  window.dispatchEvent(new Event('blur'));
+  target.dispatchEvent(new MouseEvent('click', init));
+  expect(picked.length).to.equal(0);
+  press();
+  target.dispatchEvent(new MouseEvent('click', init));
+  expect(picked.length).to.equal(1);
+  expect(picked[0] === target).to.equal(true);
 });

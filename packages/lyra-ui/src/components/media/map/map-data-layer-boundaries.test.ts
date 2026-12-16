@@ -111,6 +111,7 @@ describe('map external layer admission boundaries', () => {
     if (owned.ok) expect(owned.external[0]!.source['url']).to.equal('app://host/sat.json');
     expect(projectMapDataLayers(rows, 'app://host/maps/', 'null').ok, 'an opaque owner vouches for nothing').to.equal(false);
     expect(projectMapDataLayers(rows, 'app://host/maps/', 'app://other').ok, 'another origin').to.equal(false);
+    expect(projectMapDataLayers(rows, 'app://host/maps/', 'host').ok, 'an unparsable origin').to.equal(false);
     const web = projectMapDataLayers([{ kind: 'raster', sourceId: 'web', source: { url: 'https://tiles.test/sat.json' } }], baseUrl, 'null');
     expect(web.ok, 'web sources stay available to an opaque owner').to.equal(true);
   });

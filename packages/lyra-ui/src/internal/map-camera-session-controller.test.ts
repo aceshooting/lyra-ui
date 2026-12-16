@@ -536,4 +536,42 @@ describe('internal camera session saved views and tours', () => {
     cleanup.push(registerMapCameraSession(registeredHost, { acquire() { throw new Error('acquisition failed'); } }));
     expectSessionError(() => createMapCameraSessionController(registeredHost), 'unavailable');
   });
+
+  it('ends a tour whose native preparation fails during playback and accepts a later view', () => {
+    const h = harness(), controller = session(h), time = clock();
+    controller.tour(time.value, tour);
+    const written = h.writes.length;
+    h.state.prepareFailure = true; time.value.seek(50);
+    expect(controller.snapshot).to.include({ mode: 'tour', active: false, reason: 'engine' });
+    h.state.prepareFailure = false; time.value.seek(70);
+    expect(h.writes.length, 'the ended tour no longer samples').to.equal(written);
+    controller.restore(view(6)); expect(controller.capture().zoom).to.equal(6);
+  });
+
+  it('writes nothing when reading the motion preference disposes the session mid-tour', () => {
+    const h = harness(), controller = session(h), time = clock();
+    controller.tour(time.value, tour);
+    const written = h.writes.length;
+    Object.defineProperty(h.state, 'reduced', { configurable: true, get() { controller.dispose(); return false; } });
+    time.value.seek(50);
+    expect(h.writes.length).to.equal(written);
+    expect(controller.snapshot).to.include({ mode: 'idle', active: false, reason: 'disposed' });
+  });
+
+  it('ignores a motion change while idle and reports a reduced jump the camera refuses', () => {
+    const h = harness(), controller = session(h), idle = controller.snapshot;
+    h.motion(true); expect(controller.snapshot === idle).to.equal(true);
+    h.motion(false); h.state.synchronous = false;
+    controller.restore(view(4), { kind: 'ease', duration: 100 });
+    h.state.prepareFailure = true; h.motion(true);
+    expect(controller.snapshot).to.include({ mode: 'viewpoint', active: false, reason: 'engine' });
+  });
+
+  it('reports an acquisition failure whose code cannot be read as unavailable', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    cleanup.push(() => host.remove(), registerMapCameraSession(host, { acquire() {
+      throw Object.defineProperty(new Error('refused'), 'code', { get() { throw new Error('unreadable'); } });
+    } }));
+    code(() => createMapCameraSessionController(host), 'unavailable');
+  });
 });

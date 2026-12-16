@@ -71,3 +71,19 @@ it('keeps a valid row when its attachments collection is revoked and still proje
   expect([...el.shadowRoot!.querySelectorAll('[part="attachment"]')].map((part) => part.textContent?.trim())).to.deep.equal(['notes.txt']);
   expect([...el.shadowRoot!.querySelectorAll('lr-textarea')].map((editor) => (editor as HTMLElement & { value: string }).value)).to.deep.equal(['Keep this prompt', 'Keep this file prompt']);
 });
+
+it('requests no reorder from a row whose prompt the host removed or moved to the edge before rendering', async () => {
+  const items = ['first', 'second', 'third'].map((id) => ({ id, value: id }));
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const orders: string[][] = [];
+  el.addEventListener('lr-queue-change', (event) => orders.push(event.detail.items.map((item) => item.id)));
+  const up = el.shadowRoot!.querySelector<HTMLElement>('[data-id="second"] [data-action="up"]')!;
+  el.items = [items[0]!, items[2]!];
+  up.click();
+  el.items = [items[1]!, items[0]!];
+  up.click();
+  expect(orders).to.deep.equal([]);
+  el.items = items;
+  up.click();
+  expect(orders).to.deep.equal([['second', 'first', 'third']]);
+});

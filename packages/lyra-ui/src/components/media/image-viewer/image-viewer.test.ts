@@ -2653,3 +2653,12 @@ it("renders the measured rotation frame and a draft box without inline style att
   const box = el.shadowRoot!.querySelector<HTMLElement>('[part="annotation-box"]')!;
   expect(box.style.left).to.equal("37.5%");
 });
+
+it('keeps the usable regions when other highlight records are missing or throw', async () => {
+  const region = (id: string) => ({ id, anchor: { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } } });
+  const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${PNG_SRC} alt="Photo" .highlights=${[
+    null, { get id(): string { throw new Error('Unreadable'); } }, { id: ' ', anchor: region('x').anchor }, region('kept'), region('kept'),
+  ] as unknown as LyraHighlight[]}></lr-image-viewer>`);
+  await stubImageLoad(el);
+  expect(el.shadowRoot!.querySelectorAll('[part="highlight"]').length).to.equal(1);
+});

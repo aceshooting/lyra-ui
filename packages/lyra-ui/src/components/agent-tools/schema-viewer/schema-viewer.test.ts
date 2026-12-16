@@ -1561,3 +1561,20 @@ it('indexes a shared required array once across nodes and selection updates', as
     el.remove();
   }
 });
+
+it('lists the usable members of sparse, extended and partly null schema collections', async () => {
+  const required = Object.assign(['a'], { note: 'b' });
+  const el = await fixture<LyraJsonSchemaViewer>(html`<lr-json-schema-viewer .schema=${{
+    type: 'object', required, properties: { a: { type: 'string' }, b: { type: 'number' }, gone: null },
+    allOf: [null, { title: 'Second' }], items: [null, { type: 'boolean' }],
+  } as unknown as JsonSchemaNode}></lr-json-schema-viewer>`);
+  await el.updateComplete;
+  const names = [...el.shadowRoot!.querySelectorAll('[part="name"]')].map((node) => node.textContent!.trim());
+  expect(names.some((name) => name.includes('gone'))).to.equal(false);
+  for (const name of ['a', 'b', 'allOf[1]', 'items[1]']) expect(names.filter((entry) => entry.includes(name)).length, name).to.be.greaterThan(0);
+  for (const name of ['allOf[0]', 'items[0]']) expect(names.some((entry) => entry.includes(name)), name).to.equal(false);
+  const node = (name: string): HTMLElement => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="node"]')]
+    .find((entry) => entry.querySelector('[part="name"]')?.textContent?.trim().includes(name) && !entry.querySelector('[part="node"]'))!;
+  expect(node('a').querySelector('[part="required"]') !== null).to.equal(true);
+  expect(node('b').querySelector('[part="required"]') === null).to.equal(true);
+});

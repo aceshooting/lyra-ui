@@ -909,3 +909,17 @@ describe('file-tree catalog invalidation, bulk toggle guards, reentrancy, setChi
     ).to.deep.equal([]);
   });
 });
+
+it('keeps the readable files when a directory hands over children that can no longer be read', async () => {
+  const revoked = Proxy.revocable<FileTreeNode[]>([], {});
+  revoked.revoke();
+  const el = await fixture<LyraFileTree>(html`<lr-file-tree aria-label="Files"
+    .nodes=${[{ path: 'broken', kind: 'directory', children: revoked.proxy }, { path: 'README.md' }]}></lr-file-tree>`);
+  await el.updateComplete;
+  const ids = (): string[] => [...el.shadowRoot!.querySelectorAll<LyraTreeItem>('lr-tree-item')].map((item) => item.item?.id ?? '');
+  await waitUntil(() => ids().length > 0);
+  expect(ids()).to.include('README.md');
+  el.nodes = revoked.proxy;
+  await el.updateComplete;
+  expect(ids()).to.deep.equal([]);
+});
