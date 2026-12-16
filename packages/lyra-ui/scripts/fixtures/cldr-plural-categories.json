@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "runtime": {
-    "node": "22.23.5",
+    "node": "22.24.0",
     "icu": "78.3",
     "cldr": "48.0",
     "unicode": "17.0"

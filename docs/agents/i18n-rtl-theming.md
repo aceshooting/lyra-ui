@@ -84,7 +84,7 @@ treat a gap in any of them as a bug, not a missing feature.
 ## Pinned plural-category requirements
 
 `packages/lyra-ui/scripts/fixtures/cldr-plural-categories.json` records the catalog qualification
-categories captured with Node 22.23.5, ICU 78.3, CLDR 48.0 and Unicode 17.0. The translation
+categories captured with Node 22.24.0, ICU 78.3, CLDR 48.0 and Unicode 17.0. The translation
 checker and scaffold read this snapshot instead of deriving requirements from an arbitrary host's
 ICU. Normal generators never rewrite it, and a locale missing from the pin fails closed.
 

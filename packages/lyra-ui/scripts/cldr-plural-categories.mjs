@@ -1,6 +1,6 @@
 const CATEGORY_NAMES = Object.freeze(['few', 'many', 'one', 'other', 'two', 'zero']);
 const EXPECTED_RUNTIME = Object.freeze({
-  node: '22.23.5',
+  node: '22.24.0',
   icu: '78.3',
   cldr: '48.0',
   unicode: '17.0',
@@ -19,7 +19,7 @@ export function pinnedPluralCategories(pin, locale) {
   if (!pin?.locales || !Object.hasOwn(pin.locales, canonical)) {
     throw new Error(
       `CLDR plural-category pin has no exact entry for ${JSON.stringify(locale)}; ` +
-        'update the reviewed pin with Node 22.23.5 before scaffolding or checking this locale',
+        'update the reviewed pin with Node 22.24.0 before scaffolding or checking this locale',
     );
   }
   const categories = pin.locales[canonical];
