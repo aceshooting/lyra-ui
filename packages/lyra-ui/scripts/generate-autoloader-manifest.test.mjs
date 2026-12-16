@@ -34,11 +34,26 @@ const gamma = {
   optionalPeers: ['peer-x', 'peer-b', 'peer-c'],
   optionalPeerAlternatives: [['peer-x'], ['peer-c', 'peer-b']],
 };
+// One enhancement beside a required peer, and a tag whose only peer is an enhancement.
+const delta = {
+  tag: 'lr-delta',
+  classModule: 'src/components/viewers/delta/delta.class.ts',
+  registrationModule: 'src/components/viewers/delta/delta.ts',
+  optionalPeers: ['peer-d', 'peer-a'],
+  optionalPeerEnhancements: ['peer-d'],
+};
+const epsilon = {
+  tag: 'lr-epsilon',
+  classModule: 'src/components/viewers/epsilon/epsilon.class.ts',
+  registrationModule: 'src/components/viewers/epsilon/epsilon.ts',
+  optionalPeers: ['peer-e'],
+  optionalPeerEnhancements: ['peer-e'],
+};
 
 try {
   mkdirSync(join(fixtureRoot, 'scripts', 'fixtures'), { recursive: true });
   mkdirSync(join(fixtureRoot, 'src', 'internal'), { recursive: true });
-  for (const [component, className] of [[alpha, 'LyraAlpha'], [beta, 'LyraBeta'], [gamma, 'LyraGamma']]) {
+  for (const [component, className] of [[alpha, 'LyraAlpha'], [beta, 'LyraBeta'], [gamma, 'LyraGamma'], [delta, 'LyraDelta'], [epsilon, 'LyraEpsilon']]) {
     const directory = dirname(join(fixtureRoot, component.classModule));
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(fixtureRoot, component.classModule), `export class ${className} extends HTMLElement {}\n`);
@@ -55,7 +70,12 @@ try {
     join(fixtureRoot, 'scripts', 'is-main-module.mjs'),
     readFileSync(join(scriptDir, 'is-main-module.mjs'), 'utf8'),
   );
-  writeInventory([gamma, beta, alpha]);
+  mkdirSync(join(fixtureRoot, 'scripts', 'lib'));
+  writeFileSync(
+    join(fixtureRoot, 'scripts', 'lib', 'compare-code-units.mjs'),
+    readFileSync(join(scriptDir, 'lib', 'compare-code-units.mjs'), 'utf8'),
+  );
+  writeInventory([gamma, epsilon, beta, delta, alpha]);
 
   const script = join(fixtureRoot, 'scripts', 'generate-autoloader-manifest.mjs');
   execFileSync(process.execPath, [script], { cwd: fixtureRoot, stdio: 'pipe' });
@@ -68,9 +88,12 @@ try {
   assert.match(manifest, /'lr-beta': \['peer-a', 'peer-z'\]/);
   assert.doesNotMatch(manifest, /lr-alpha/, 'a tag without optional peers has no manifest row');
   assert.match(manifest, /'lr-gamma': \['peer-b', 'peer-c', 'peer-x'\]/, 'the full peer list still names every peer');
-  const alternativesTable = manifest.slice(manifest.indexOf('AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES'));
+  const alternativesTable = manifest.slice(manifest.indexOf('AUTOLOADER_MINIMUM_PEERS'));
+  assert.match(manifest, /'lr-delta': \['peer-a', 'peer-d'\]/, 'the full list keeps an enhancement peer');
+  assert.match(alternativesTable, /'lr-delta': \[\['peer-a'\]\],/, 'the minimum leaves the enhancement out');
+  assert.match(alternativesTable, /'lr-epsilon': \[\[\]\],/, 'a tag with only enhancements needs nothing');
   assert.match(alternativesTable, /'lr-gamma': \[\['peer-b', 'peer-c'\], \['peer-x'\]\],/, 'groups are sorted and canonical');
-  assert.doesNotMatch(alternativesTable, /lr-beta/, 'a tag that needs every peer has no alternatives row');
+  assert.doesNotMatch(alternativesTable, /lr-beta/, 'a tag that needs every peer has no minimum row');
   assert.doesNotMatch(manifest, /import\('/, 'the manifest shares the loader table instead of repeating it');
   assert.doesNotMatch(loaders, /alpha\.ts/);
 
@@ -123,6 +146,11 @@ try {
       /Command failed/,
       `${reason} must fail closed`,
     );
+  }
+
+  for (const optionalPeerEnhancements of [['peer-unknown'], ['peer-d', 'peer-d'], 'peer-d']) {
+    writeInventory([{ ...delta, optionalPeerEnhancements }]);
+    assert.throws(() => execFileSync(process.execPath, [script], { cwd: fixtureRoot, stdio: 'pipe' }), /Command failed/);
   }
 
   writeInventory([{ ...alpha, tag: 'lr-wrong' }]);

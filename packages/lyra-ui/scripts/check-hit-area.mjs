@@ -625,10 +625,12 @@ export function partSelectorMatches(compound, partName) {
   // composed child (`lr-virtual-list::part(x)`). The latter still styles the
   // interactive box represented by this component's public part contract; it
   // must not be treated like an unrelated pseudo-element such as `::before`.
+  const escaped = partName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (compound.includes('::')) {
-    return new RegExp(`::part\\(\\s*${partName.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\s*\\)`).test(compound);
+    // `::part(x)::before` sizes generated content, not the part's own box.
+    return new RegExp(`::part\\(\\s*${escaped}\\s*\\)(?!.*(?:::|:(?:before|after|first-line|first-letter)\\b))`, 's').test(compound);
   }
-  const re = new RegExp(`\\[part(?:~=|=)(['"])${partName}\\1\\]`);
+  const re = new RegExp(`\\[part(?:~=|=)(['"])${escaped}\\1\\]`);
   return re.test(compound);
 }
 
@@ -1037,7 +1039,10 @@ export function checkStaticHitAreaFixture(
       const guards = group.map((partName) => ({ partName, guard: guardResultForPart(styleSources, partName, candidate) }));
       const satisfied = guards.find(({ guard }) => guard.found && guard.sawInline && guard.sawBlock);
       if (satisfied) {
-        for (const offense of satisfied.guard.offending) {
+        // The tokens share one element, so a rule on any of them can undercut the floor another set.
+        const offenses = new Map(guards.flatMap(({ guard }) => guard.offending)
+          .map((offense) => [`${offense.selector}\0${offense.property}\0${offense.raw}`, offense]));
+        for (const offense of offenses.values()) {
           errors.push(
             `${relPath}:${tagLine}: <${candidate.tagName} part="${shown}"> -- selector "${offense.selector}" sets ` +
               `${offense.property}: ${offense.raw} (${offense.resolved.kind === 'unresolved' ? 'unresolved, cannot confirm it meets the floor' : `resolves to ${offense.resolved.px}px`}), below the ${FLOOR_PX}px floor (${ICON_BUTTON_TOKEN})`,

@@ -16,11 +16,14 @@ import {
   collectFiles,
   createMigrationRuntimeInventory,
   migrateFiles,
+  migrateRuleFiles,
   migrateText,
+  migrateThemeScopes,
   parseArgs,
   readExportDeprecations,
   readRenameLedger,
   runCli,
+  scanUnrewrittenUpstreamReferences,
 } from './migrate-wa.mjs';
 import { emptyRenameLedger } from './lyra-rename-ledger.mjs';
 import {
@@ -1325,7 +1328,7 @@ test('imported factory aliases and re-exports preserve the same proof across spl
 
 test('shipped Page and Video mappings retain reviewed parity classifications', () => {
   const page = checkedInventory.mappings.find((entry) => entry.upstreamTag === 'wa-page');
-  assert.equal(page?.classification, 'warning-required');
+  assert.equal(page?.classification, 'exact');
   assert.deepEqual(page?.drift, []);
 
   const video = checkedInventory.mappings.find((entry) => entry.upstreamTag === 'wa-video');
@@ -1863,22 +1866,13 @@ test('accordion migration stays manual when event details require an immutable s
   assert.match(result.warnings[0].message, /frozen readonly value/u);
 });
 
-test('page stays unchanged with its method-edge divergence in the migration report', () => {
+test('page migrates as an exact mapping once upstream no longer documents its method edge', () => {
   const input = '<wa-page></wa-page>\n';
   const result = migrateText(input, buildMigrationContract(checkedInventory), {
     file: 'page.html',
   });
-  assert.equal(result.content, input);
-  assert.deepEqual(result.changes, []);
-  assert.equal(result.warnings.length, 1);
-  assert.equal(result.warnings[0].warningCode, 'WARNING_REQUIRED');
-  assert.deepEqual(result.warnings[0].behaviorReviewFlags, [
-    'method-edge-return-sentinel-divergence',
-  ]);
-  assert.match(
-    result.warnings[0].message,
-    /finite 0.*null.*detached.*ambient page viewport/iu,
-  );
+  assert.equal(result.content, '<lr-page></lr-page>\n');
+  assert.equal(result.warnings.length, 0);
 });
 
 test('manual mappings report one tag warning and every optional peer requirement', () => {
@@ -3415,4 +3409,185 @@ test('Shoelace text-field validation attribute selectors rewrite to the states t
   assert.equal(lines[0], 'lr-input:state(user-invalid) { border-color: red; }');
   assert.equal(lines[1], 'lr-textarea:state(required):not(:state(valid)) { outline: 0; }');
   assert.ok(!result.warnings.some((entry) => entry.warningCode === 'VALIDATION_STATE_REVIEW'));
+});
+
+// ---------------------------------------------------------------------------------------------
+// Stylesheet imports, nested templates, globs and structural rules
+// ---------------------------------------------------------------------------------------------
+
+test('a bare CSS @import stays a CSS statement, keeps its conditions and never registers elements', () => {
+  const css = (input) => migrateText(input, contract, { file: 'app.css', rewriteBarePackages: new Set(['webawesome']) });
+  assert.equal(
+    css("@import '@awesome.me/webawesome/dist/styles/webawesome.css' layer(base) screen;\n").content,
+    "@import '@aceshooting/lyra-ui/theme.css' layer(base) screen;\n" +
+      "@import '@aceshooting/lyra-ui/native.css' layer(base) screen;\n" +
+      "@import '@aceshooting/lyra-ui/utilities.css' layer(base) screen;\n",
+  );
+  assert.equal(
+    css('@import url("@awesome.me/webawesome/dist/styles/webawesome.css") print;\n').content,
+    '@import url("@aceshooting/lyra-ui/theme.css") print;\n' +
+      '@import url("@aceshooting/lyra-ui/native.css") print;\n' +
+      '@import url("@aceshooting/lyra-ui/utilities.css") print;\n',
+  );
+  const root = css("@import '@awesome.me/webawesome';\n");
+  assert.equal(root.content, "@import '@awesome.me/webawesome';\n");
+  assert.equal(root.warnings.length, 1);
+});
+
+test('a root registration import inserts its closure in order', () => {
+  const ordered = structuredClone(inventory);
+  const automatic = ordered.mappings.filter((mapping) => ['exact', 'rewritten'].includes(mapping.classification) && mapping.targetTag);
+  const targets = [...new Set(automatic.map((mapping) => mapping.targetTag))];
+  assert.ok(targets.length >= 2);
+  for (const component of ordered.components) if (targets.includes(component.tag)) component.rootIncluded = false;
+  for (const mapping of ordered.mappings) {
+    if (targets.includes(mapping.targetTag) && mapping.parity?.runtime) mapping.parity.runtime.registration = 'granular';
+  }
+  const extra = structuredClone(ordered.components.find((component) => component.tag === targets[0]));
+  const orderedContract = buildMigrationContract(ordered);
+  for (const name of ['lr-zeta', 'lr-alpha']) {
+    const source = orderedContract.mappings.get(automatic[0].upstreamTag);
+    orderedContract.mappings.set(name, { ...source, targetTag: name, target: { ...extra, tag: name, subpath: `./components/${name}.js` } });
+  }
+  const { content } = migrateText("import '@awesome.me/webawesome';\n", orderedContract, {
+    file: 'app.ts',
+    rewriteBarePackages: new Set(['webawesome']),
+    rootRegistrationMappings: new Map([['webawesome', new Set(['lr-zeta', 'lr-alpha', ...automatic.map((mapping) => mapping.upstreamTag)])]]),
+  });
+  const specifiers = [...content.matchAll(/import '([^']+)';/g)].map((match) => match[1]);
+  assert.ok(specifiers.length >= 3, content);
+  assert.deepEqual(specifiers, [...specifiers].sort());
+});
+
+test('nested template literals and interpolation comments do not desynchronize the scanners', () => {
+  const nested = [
+    'const view = html`<p>${on ? html`<a href="https://x.test">it\'s</a>` : ""}</p>`;',
+    "const after = customElements.get('wa-badge');",
+    '// <wa-badge></wa-badge>',
+    'const list = html`${/* it`s } <wa-badge> */ 1}<wa-badge></wa-badge>`;',
+    '',
+  ].join('\n');
+  const { content } = migrateText(nested, buildMigrationContract(checkedInventory), { file: 'view.ts' });
+  assert.match(content, /customElements\.get\('lr-badge'\)/);
+  assert.match(content, /\/\/ <wa-badge><\/wa-badge>/);
+  assert.match(content, /it`s \} <wa-badge> \*\/ 1\}<lr-badge/);
+});
+
+test('the unrewritten-reference scan reads whole css templates and ignores comments and BEM modifiers', () => {
+  const codes = (text) => scanUnrewrittenUpstreamReferences(text).map((entry) => [entry.code, entry.target]);
+  assert.deepEqual(codes('css`${on ? css`a{}` : ""} wa-button { color: red }`'), [['CSS_IN_JS_SELECTOR_REVIEW', 'wa-button']]);
+  assert.deepEqual(codes('/* ::slotted(wa-icon) var(--wa-unknown) */\n// this.querySelector("wa-tab")\n'), []);
+  assert.deepEqual(codes('css`/* var(--wa-unknown) wa-tab */`'), []);
+  assert.deepEqual(codes('<!-- ::slotted(wa-icon) -->'), []);
+  assert.deepEqual(codes('.card--wa-large:hover { color: var(--wa-large) }'), [['UPSTREAM_TOKEN_REVIEW', '--wa-large']]);
+  assert.deepEqual(codes('.x { background: url(https://x.test/a.png) var(--wa-unknown) }'), [['UPSTREAM_TOKEN_REVIEW', '--wa-unknown']]);
+});
+
+test('class tokens are found past comments, nested objects and nested templates', () => {
+  const tokens = (text) => scanClassTokens(text).map(({ token }) => token);
+  assert.deepEqual(tokens("classMap({ /* don't } */ 'wa-stack': on, 'wa-cluster': pick({ a: 1 }) })"), ['wa-stack', 'wa-cluster']);
+  assert.deepEqual(tokens('<div class="a-${f({ b: 1 })} wa-stack">'), ['wa-stack']);
+  assert.deepEqual(tokens('<div class="{{ { a: { b: 1 } } }} wa-stack">'), ['wa-stack']);
+  assert.deepEqual(tokens("el.classList.add(/* it's */ 'wa-stack')"), ['wa-stack']);
+});
+
+test('trailing ** and root-anchored globs select files, and an empty --ext is an error', () => {
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-globs-')));
+  try {
+    fs.mkdirSync(path.join(scratch, 'src', 'deep'), { recursive: true });
+    for (const name of ['src/a.ts', 'src/deep/b.html', 'src/deep/logo.png']) fs.writeFileSync(path.join(scratch, name), '');
+    const { extensions: defaults } = parseArgs(['x']);
+    const relative = (pattern) => collectFiles([`${scratch}/${pattern}`], defaults).map((file) => path.relative(scratch, file));
+    assert.deepEqual(relative('src/**'), ['src/a.ts', 'src/deep/b.html']);
+    assert.deepEqual(relative('**/*.html'), ['src/deep/b.html']);
+    assert.deepEqual(relative('src/**/*.ts'), ['src/a.ts']);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+  const opened = [];
+  const readdir = fs.readdirSync;
+  fs.readdirSync = (directory) => { opened.push(directory); return []; };
+  try {
+    collectFiles(['/*.ts'], new Set(['ts']));
+  } finally {
+    fs.readdirSync = readdir;
+  }
+  assert.deepEqual(opened, [path.resolve('/')]);
+  for (const value of ['--ext=', '--ext= , .']) assert.throws(() => parseArgs([value, 'src']), /--ext requires/);
+  assert.deepEqual([...parseArgs(['--ext=.TS,css', 'src']).extensions], ['ts', 'css']);
+});
+
+test('--rule refuses --diff targets outside the working directory and sorts its report', () => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-migrate-rule-diff-'));
+  try {
+    const marked = '<div style="--lr-theme-space-m: 1rem"></div>\n';
+    const files = ['b.html', 'a.html'].map((name) => path.join(scratch, name));
+    for (const file of files) fs.writeFileSync(file, marked);
+    const options = { files, rule: 'theme-scopes', dryRun: true, collectDiff: true };
+    assert.throws(() => migrateRuleFiles({ ...options, cwd: path.join(scratch, 'app') }), /inside the working directory/);
+    const report = migrateRuleFiles({ ...options, cwd: scratch });
+    assert.deepEqual(report.changes.map((entry) => entry.file), ['a.html', 'b.html']);
+    assert.match(report.diff, /a\/a\.html/);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the theme-scopes rule leaves comments alone and reads selectors, classes and bindings whole', () => {
+  const style = 'style="--lr-theme-space-m: 1rem"';
+  const marks = (text, file = 'a.html') => migrateThemeScopes(text, { file }).changes.length;
+  const codes = (text, file = 'a.html') => migrateThemeScopes(text, { file }).warnings.map((entry) => entry.warningCode);
+  const commented = `<!-- <div ${style}></div> --><p>Don't</p><!-- <b ${style}></b> -->`;
+  assert.equal(migrateThemeScopes(commented, { file: 'a.html' }).content, commented);
+  assert.equal(marks(`// html\`<div ${style}>\`\nhtml\`<!-- <div ${style}></div> -->\`;`, 'a.ts'), 0);
+  assert.deepEqual(codes("// el.style.setProperty('--lr-theme-space-m', '1px');", 'a.ts'), []);
+
+  for (const selector of ['.html-preview', '.lr-dark-header', '[data-lr-mode-toggle]', '.root:hover']) {
+    assert.deepEqual(codes(`${selector} { --lr-theme-space-m: 1rem }`, 'a.css'), ['THEME_SCOPE_CSS_INPUT_REVIEW'], selector);
+  }
+  for (const selector of [':root', 'html', 'html.app', ':where(html)', '.lr-dark', "[data-lr-mode='dark']", '[ data-lr-theme-scope ]', '[data-lr-look] .light']) {
+    assert.deepEqual(codes(`${selector} { --lr-theme-space-m: 1rem }`, 'a.css'), [], selector);
+  }
+
+  assert.equal(marks(`<div class="card" data-note="lr-dark" ${style}></div>`), 1);
+  assert.equal(marks(`<div data-note="x data-lr-mode" ${style}></div>`), 1);
+  assert.equal(marks(`<div class="card lr-dark" ${style}></div>`), 0);
+  assert.equal(marks(`<div :data-lr-mode="mode" ${style}></div>`, 'a.vue'), 0);
+  assert.equal(marks(`<div v-bind:style="{ '--lr-theme-space-m': size }"></div>`, 'a.vue'), 1);
+  assert.equal(marks(`<div style={{ content: "}", "--lr-theme-space-m": "1rem" }} />`, 'a.tsx'), 1);
+});
+
+test('a theme-scope warning names the line and column of the authored file, whatever comments precede it', () => {
+  const rule = '.card { --lr-theme-space-m: 1rem; }\n';
+  const comment = '/* first\n   second\n*/ ';
+  const position = (text, file) => {
+    const [warning] = migrateThemeScopes(text, { file }).warnings;
+    return [warning.line, warning.column];
+  };
+  for (const file of ['a.css', 'a.scss']) assert.deepEqual(position(comment + rule, file), [3, 12], file);
+  assert.deepEqual(position((comment + rule).replaceAll('\n', '\r\n'), 'a.css'), [3, 12]);
+  assert.deepEqual(position(`<style>\n${comment}${rule}</style>`, 'a.html'), [4, 12]);
+  assert.deepEqual(position(`const sheet = css\`\n${comment}${rule}\`;`, 'a.ts'), [4, 12]);
+  assert.deepEqual(position("\n/* a\n b */ @import '@aceshooting/lyra-ui/theme.css';\n@import '@aceshooting/lyra-ui/tokens-root.css';", 'a.css'), [4, 10]);
+});
+
+test('a theme scope is reported as repeated only while its loop is open', () => {
+  const style = 'style="--lr-theme-space-m: 1rem"';
+  const repeated = (text, file) =>
+    migrateThemeScopes(text, { file }).warnings.some((entry) => entry.warningCode === 'THEME_SCOPE_REPEATED_REVIEW');
+  const far = 'x'.repeat(700);
+  assert.equal(repeated(`html\`\${rows.map((row) => html\`<li>\${row}</li>\`)}<div ${style}></div>\``, 'a.ts'), false);
+  assert.equal(repeated(`html\`\${rows.map((row) => html\`<p>${far}</p><li ${style}></li>\`)}\``, 'a.ts'), true);
+  assert.equal(repeated(`<ul><li v-for="row in rows">a</li></ul><div ${style}></div>`, 'a.vue'), false);
+  assert.equal(repeated(`<ul><li v-for="row in rows"><b ${style}></b></li></ul>`, 'a.vue'), true);
+  assert.equal(repeated(`<li v-for="row in rows" ${style}></li>`, 'a.vue'), true);
+  assert.equal(repeated(`{#each rows as row}<b ${style}></b>{/each}`, 'a.svelte'), true);
+  assert.equal(repeated(`{#each rows as row}<b></b>{/each}<div ${style}></div>`, 'a.svelte'), false);
+});
+
+test('the immutable-collections rule skips commented-out code and still reads its context from comments', () => {
+  const codes = (text) => migrateImmutableCollections(text, { file: 'a.ts' }).warnings.map((entry) => entry.line);
+  assert.deepEqual(codes("import 'lr-kanban';\n// board.cards.push(card);\n/* board.cards = board.cards; */\n"), []);
+  assert.deepEqual(codes('/** @param {LyraKanban} board */\nboard.cards.push(card);\n'), [2]);
+  assert.deepEqual(codes("import 'lr-map';\n// map.center = home;\nmap.center = home; // lyra-migrate-reviewed: MAP_CENTER_REVIEW:center\n"), []);
 });

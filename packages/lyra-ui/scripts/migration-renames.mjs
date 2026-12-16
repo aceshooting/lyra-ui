@@ -22,7 +22,7 @@ import {
   skipBalanced,
 } from './migration-analysis.mjs';
 import { invariant } from './migration-contract.mjs';
-import { htmlCommentEnd } from './html-comments.mjs';
+import { htmlCommentRanges, quotedEnd, templateLiteralRanges } from './migration-lexer.mjs';
 import { analyzeThemeScopes } from './migration-theme-scopes.mjs';
 
 
@@ -116,67 +116,13 @@ function rangeTester(merged) {
   };
 }
 
-/** Index just past the template literal whose opening backtick is at `open`, including nested `${}`. */
-function templateLiteralEnd(text, open) {
-  let index = open + 1;
-  while (index < text.length) {
-    const character = text[index];
-    if (character === '\\') index += 2;
-    else if (character === '`') return index + 1;
-    else if (character === '$' && text[index + 1] === '{') index = templateExpressionEnd(text, index + 2);
-    else index += 1;
-  }
-  return text.length;
-}
-
-function templateExpressionEnd(text, index) {
-  let depth = 1;
-  while (index < text.length) {
-    const character = text[index];
-    if (character === '`') {
-      index = templateLiteralEnd(text, index);
-      continue;
-    }
-    if (character === '"' || character === "'") {
-      index += 1;
-      while (index < text.length && text[index] !== character && text[index] !== '\n') index += text[index] === '\\' ? 2 : 1;
-      index += 1;
-      continue;
-    }
-    if (character === '{') depth += 1;
-    else if (character === '}' && --depth === 0) return index + 1;
-    index += 1;
-  }
-  return text.length;
-}
-
-/** Top-level template literals in a script, skipping comments and quoted strings. */
-function templateLiteralRanges(text, inComment) {
-  const ranges = [];
-  let index = 0;
-  while (index < text.length) {
-    const character = text[index];
-    if (inComment(index)) index += 1;
-    else if (character === '`') {
-      const end = templateLiteralEnd(text, index);
-      ranges.push([index, end]);
-      index = end;
-    } else if (character === '"' || character === "'") {
-      index += 1;
-      while (index < text.length && text[index] !== character && text[index] !== '\n') index += text[index] === '\\' ? 2 : 1;
-      index += 1;
-    } else index += 1;
-  }
-  return ranges;
-}
-
 /** [start, end] of every `tag`-tagged template literal body (Lit `html`, `svg` or `css`). */
 function taggedTemplateRanges(text, tags, inComment) {
   const ranges = [];
   for (const match of text.matchAll(new RegExp(`\\b(?:${tags.join('|')})\\s*\``, 'g'))) {
     if (inComment(match.index)) continue;
     const open = match.index + match[0].length - 1;
-    ranges.push([open, templateLiteralEnd(text, open)]);
+    ranges.push([open, quotedEnd(text, open)]);
   }
   return mergeRanges(ranges);
 }
@@ -192,12 +138,7 @@ function renameIgnoredRanges(text, file) {
   const inBase = rangeTester(base);
   const extra = [];
   const addHtmlComments = (start, end) => {
-    let index = text.indexOf('<!--', start);
-    while (index >= 0 && index < end) {
-      const finish = htmlCommentEnd(text, index, end);
-      if (!inBase(index)) extra.push([index, finish]);
-      index = text.indexOf('<!--', finish);
-    }
+    extra.push(...htmlCommentRanges(text, start, end).filter(([offset]) => !inBase(offset)));
   };
   if (MARKUP_FILE.test(file)) addHtmlComments(0, text.length);
   else if (!STYLESHEET_FILE.test(file)) for (const [start, end] of templateLiteralRanges(text, inBase)) addHtmlComments(start, end);
@@ -273,13 +214,17 @@ function quotedStringRanges(text, inComment) {
       continue;
     }
     const start = index;
+    if (quote === '`') {
+      index = quotedEnd(text, start);
+      continue;
+    }
     index += 1;
-    while (index < text.length && text[index] !== quote && (quote === '`' || text[index] !== '\n')) {
+    while (index < text.length && text[index] !== quote && text[index] !== '\n') {
       if (text[index] === '\\') index += 1;
       index += 1;
     }
     index += 1;
-    if (quote !== '`') ranges.push([start, index]);
+    ranges.push([start, index]);
   }
   return ranges;
 }

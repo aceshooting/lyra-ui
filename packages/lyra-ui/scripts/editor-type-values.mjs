@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { walk } from './lib/fs-walk.mjs';
+import { stripJsComments } from './lib/source-text.mjs';
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const STRING_LITERAL = /^(?:'[^']*'|"[^"]*")$/;
@@ -24,6 +25,9 @@ const EXTERNAL_CLOSED_TYPES = new Map([
     ].map((value) => `'${value}'`).join(' | '),
   ],
 ]);
+
+/** Whether the character at `index` is the `>` of an arrow, which closes no type argument list. */
+const isArrowHead = (text, index) => text[index] === '>' && text[index - 1] === '=';
 
 /** Parses only the deliberately narrow alias vocabulary used for HTML attribute values. */
 function parseSimpleUnion(typeText) {
@@ -53,8 +57,8 @@ function parseSimpleUnion(typeText) {
  * recorded object/interface shapes. Duplicate names with different bodies are marked ambiguous and
  * can never be expanded.
  */
-export function readTypeAliases(root) {
-  const sources = walk(root).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
+export function readTypeAliases(...roots) {
+  const sources = roots.flatMap((root) => walk(root)).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
   sources.sort();
 
   const aliases = new Map(EXTERNAL_CLOSED_TYPES);
@@ -74,7 +78,7 @@ export function readTypeAliases(root) {
   };
   const declaration = /export\s+type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*/g;
   for (const file of sources) {
-    const source = readFileSync(file, 'utf8');
+    const source = stripJsComments(readFileSync(file, 'utf8'));
     declaration.lastIndex = 0;
     let match;
     while ((match = declaration.exec(source))) {
@@ -87,7 +91,8 @@ export function readTypeAliases(root) {
       for (let index = bodyStart; index < source.length; index += 1) {
         const char = source[index];
         if (quote) {
-          if (char === quote && source[index - 1] !== '\\') quote = '';
+          if (char === '\\') index += 1;
+          else if (char === quote) quote = '';
           continue;
         }
         if (char === "'" || char === '"' || char === '`') {
@@ -95,7 +100,7 @@ export function readTypeAliases(root) {
           continue;
         }
         if (openers.has(char)) stack.push(openers.get(char));
-        else if (stack.at(-1) === char) stack.pop();
+        else if (stack.at(-1) === char && !isArrowHead(source, index)) stack.pop();
         else if (char === ';' && stack.length === 0) {
           bodyEnd = index;
           break;
@@ -128,7 +133,8 @@ export function readTypeAliases(root) {
       for (let index = bodyStart; index < source.length; index += 1) {
         const char = source[index];
         if (quote) {
-          if (char === quote && source[index - 1] !== '\\') quote = '';
+          if (char === '\\') index += 1;
+          else if (char === quote) quote = '';
           continue;
         }
         if (char === "'" || char === '"' || char === '`') {
@@ -154,11 +160,7 @@ export function readTypeAliases(root) {
           `${readonly ? 'readonly ' : ''}${propertyName}${optional ?? ''}: ${propertyType.trim()}`,
         );
       }
-      const nonPropertyBody = body
-        .replace(property, '')
-        .replace(/\/\*[\s\S]*?\*\//gu, '')
-        .replace(/\/\/[^\n]*/gu, '')
-        .trim();
+      const nonPropertyBody = body.replace(property, '').trim();
       if (structuralMembers.length > 0 && nonPropertyBody === '') {
         recordStructuralAlias(
           name,
@@ -204,7 +206,8 @@ function splitTopLevel(value, delimiter = '|') {
   for (let index = 0; index < value.length; index += 1) {
     const char = value[index];
     if (quote) {
-      if (char === quote && value[index - 1] !== '\\') quote = '';
+      if (char === '\\') index += 1;
+      else if (char === quote) quote = '';
       continue;
     }
     if (char === "'" || char === '"' || char === '`') {
@@ -212,7 +215,7 @@ function splitTopLevel(value, delimiter = '|') {
       continue;
     }
     if (openers.has(char)) stack.push(openers.get(char));
-    else if (stack.at(-1) === char) stack.pop();
+    else if (stack.at(-1) === char && !isArrowHead(value, index)) stack.pop();
     else if (char === delimiter && stack.length === 0) {
       parts.push(value.slice(start, index).trim());
       start = index + 1;

@@ -15125,7 +15125,7 @@
       "module": "src/components/overlays/dialog/confirm.ts",
       "exportName": "confirm",
       "kind": "function",
-      "fingerprint": "fe95c324932e9ce69c57",
+      "fingerprint": "10cfe74fc68ea2a7ac28",
       "routes": [
         "src/all.ts",
         "src/components/overlays/dialog/confirm.ts",
@@ -15144,7 +15144,7 @@
       "module": "src/components/overlays/dialog/confirm.ts",
       "exportName": "ConfirmOptions",
       "kind": "interface",
-      "fingerprint": "94817d2a1f0a8015a9a2",
+      "fingerprint": "d74b3123c283f1b14afe",
       "routes": [
         "src/all.ts",
         "src/components/overlays/dialog/confirm.ts",
@@ -15247,7 +15247,7 @@
       "module": "src/components/overlays/dialog/prompt.ts",
       "exportName": "prompt",
       "kind": "function",
-      "fingerprint": "33915657ee1f1f17b46c",
+      "fingerprint": "ce6490b8189657328793",
       "routes": [
         "src/components/overlays/dialog/prompt.ts"
       ],
@@ -15263,7 +15263,7 @@
       "module": "src/components/overlays/dialog/prompt.ts",
       "exportName": "PromptOptions",
       "kind": "interface",
-      "fingerprint": "91b039b69ef83aa483a8",
+      "fingerprint": "0f99d35dca1b2fbdc7d9",
       "routes": [
         "src/components/overlays/dialog/prompt.ts"
       ],
@@ -15772,7 +15772,7 @@
       "module": "src/components/retrieval/graph/graph-loader.ts",
       "exportName": "D3Modules",
       "kind": "interface",
-      "fingerprint": "febb21019d9df6515ee2",
+      "fingerprint": "f66e73cdcdf6ed3d5227",
       "routes": [
         "src/components/retrieval/graph/graph-loader.ts"
       ],
@@ -15852,7 +15852,7 @@
       "module": "src/components/retrieval/graph/graph-loader.ts",
       "exportName": "D3ZoomBehavior",
       "kind": "interface",
-      "fingerprint": "0637c5bba0635b3e902d",
+      "fingerprint": "0dbd1dae292877a70a4e",
       "routes": [
         "src/components/retrieval/graph/graph-loader.ts"
       ],
@@ -15884,7 +15884,7 @@
       "module": "src/components/retrieval/graph/graph-loader.ts",
       "exportName": "loadD3",
       "kind": "function",
-      "fingerprint": "01e372cfcbe0055c467a",
+      "fingerprint": "3e31c21352e79f7113fd",
       "routes": [
         "src/components/retrieval/graph/graph-loader.ts"
       ],
@@ -15900,7 +15900,7 @@
       "module": "src/components/retrieval/graph/graph-loader.ts",
       "exportName": "loadD3Modules",
       "kind": "function",
-      "fingerprint": "a99259b88523a6c8e374",
+      "fingerprint": "207f674a72d867f33ff5",
       "routes": [
         "src/components/retrieval/graph/graph-loader.ts"
       ],
@@ -18708,7 +18708,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "238deab5f316fe86420a",
+      "fingerprint": "86876b7f7f45fb829777",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19427,7 +19427,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "122b5d8adb9509f655a1",
+      "fingerprint": "a257f7d29898959cb177",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -21604,7 +21604,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "85b29910f8c3dab88755",
+      "fingerprint": "8950ee2ce29d239122ce",
       "routes": [
         "src/localization.ts"
       ],
@@ -21620,7 +21620,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "ebaff6b25cf253001142",
+      "fingerprint": "00c157cd97b7a1ea2ed0",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -21754,7 +21754,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "f10b0097ba6008153756",
+      "fingerprint": "6f6f0394abd661466c5c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -22816,6 +22816,42 @@
       }
     },
     {
+      "module": "src/internal/text-quote.ts",
+      "exportName": "TextOffsetMapping",
+      "kind": "interface",
+      "fingerprint": "3aaab3bb315a8439620c",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "internal-text-quote-contracts",
+        "declaration": "TextOffsetMapping"
+      }
+    },
+    {
+      "module": "src/internal/text-quote.ts",
+      "exportName": "TextQuoteScope",
+      "kind": "interface",
+      "fingerprint": "7ae55fb18fdf89b746ae",
+      "routes": [
+        "src/all.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "internal-text-quote-contracts",
+        "declaration": "TextQuoteScope"
+      }
+    },
+    {
       "module": "src/internal/text-viewer-target.ts",
       "exportName": "LyraSearchChangeDetail",
       "kind": "interface",
@@ -23386,7 +23422,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "7d66e599ae43e86d54c9",
+      "fingerprint": "cdfcfd9739603a326997",
       "routes": [
         "src/localization.ts"
       ],
@@ -23422,7 +23458,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "bc6c979a664d403357bb",
+      "fingerprint": "d997f15ebe84d2d09566",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -23796,7 +23832,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "f76b914d0c9233bee118",
+      "fingerprint": "ff305284edfb3d07dd79",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23812,7 +23848,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "434c766133ab3a511e01",
+      "fingerprint": "fc470504fe2faf738329",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23828,7 +23864,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "8de3ed6667719a9a8ed2",
+      "fingerprint": "143d39098ac41d54db1b",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -23956,7 +23992,7 @@
       "module": "src/testing/happy-dom-shims.ts",
       "exportName": "installStubInternalsForTest",
       "kind": "function",
-      "fingerprint": "7fed44021224faea9878",
+      "fingerprint": "0ef78b166290dac720f0",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -23966,6 +24002,22 @@
         "kind": "utility",
         "name": "testing-happy-dom-shims-contracts",
         "declaration": "installStubInternalsForTest"
+      }
+    },
+    {
+      "module": "src/testing/happy-dom-shims.ts",
+      "exportName": "StubElementInternals",
+      "kind": "interface",
+      "fingerprint": "3102f51bd847db70190b",
+      "routes": [
+        "src/testing/index.ts"
+      ],
+      "document": "llms/shared.md",
+      "family": "shared",
+      "locator": {
+        "kind": "utility",
+        "name": "testing-happy-dom-shims-contracts",
+        "declaration": "StubElementInternals"
       }
     },
     {
@@ -24664,54 +24716,6 @@
       }
     },
     {
-      "module": "src/theme/style-ownership.ts",
-      "exportName": "OwnedStyleValue",
-      "kind": "interface",
-      "fingerprint": "640eed2aed1d2dc3dead",
-      "routes": [
-        "src/theme/style-ownership.ts"
-      ],
-      "document": "llms/shared.md",
-      "family": "shared",
-      "locator": {
-        "kind": "utility",
-        "name": "theme-style-ownership-contracts",
-        "declaration": "OwnedStyleValue"
-      }
-    },
-    {
-      "module": "src/theme/style-ownership.ts",
-      "exportName": "readStyleOwnership",
-      "kind": "function",
-      "fingerprint": "05b173185b855da742b5",
-      "routes": [
-        "src/theme/style-ownership.ts"
-      ],
-      "document": "llms/shared.md",
-      "family": "shared",
-      "locator": {
-        "kind": "utility",
-        "name": "theme-style-ownership-contracts",
-        "declaration": "readStyleOwnership"
-      }
-    },
-    {
-      "module": "src/theme/style-ownership.ts",
-      "exportName": "StyleOwnership",
-      "kind": "interface",
-      "fingerprint": "38468e51159c66a2044c",
-      "routes": [
-        "src/theme/style-ownership.ts"
-      ],
-      "document": "llms/shared.md",
-      "family": "shared",
-      "locator": {
-        "kind": "utility",
-        "name": "theme-style-ownership-contracts",
-        "declaration": "StyleOwnership"
-      }
-    },
-    {
       "module": "src/theme/theme.ts",
       "exportName": "applyLyraStyleScope",
       "kind": "function",
@@ -24827,7 +24831,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "fcfcbfcac3ed8fa76719",
+      "fingerprint": "fbc57f16839743af8803",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26591,7 +26595,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "64204eb5f63e2db1251b",
+      "fingerprint": "75c14c6247a7c55118c0",
       "routes": [
         "src/vue.ts"
       ],

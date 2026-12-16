@@ -48,6 +48,7 @@ const ACCESSIBILITY_BEHAVIOR_VOCABULARY = Object.freeze({
     'link',
     'list',
     'listbox',
+    'listitem',
     'menu',
     'menuitem',
     'navigation',
@@ -3714,13 +3715,18 @@ export function validateInventory(inventory, { upstreamTags, lyraManifest, stric
     if (!Array.isArray(component.optionalPeers) || !Array.isArray(component.counterparts)) {
       findings.push(`${component.tag}: peers/counterparts must be arrays`);
     }
+    const enhancements = component.optionalPeerEnhancements ?? [];
+    if (!Array.isArray(enhancements) || (component.optionalPeerEnhancements !== undefined && enhancements.length === 0) ||
+        enhancements.some((peer) => !component.optionalPeers?.includes(peer))) {
+      findings.push(`${component.tag}: optionalPeerEnhancements must be a non-empty subset of optionalPeers`);
+    }
     if (component.optionalPeerAlternatives !== undefined) {
       const groups = component.optionalPeerAlternatives;
       const valid = Array.isArray(groups) && groups.length >= 2 && groups.every((group) =>
         Array.isArray(group) && group.length > 0 && group.every((peer) => typeof peer === 'string'));
       const union = valid ? [...new Set(groups.flat())].sort() : [];
-      if (!valid || !Array.isArray(component.optionalPeers) || !sameJson(union, [...component.optionalPeers].sort())) {
-        findings.push(`${component.tag}: optionalPeerAlternatives must be two or more peer groups covering exactly optionalPeers`);
+      if (!valid || !Array.isArray(component.optionalPeers) || !sameJson(union, component.optionalPeers.filter((peer) => !enhancements.includes(peer)).sort())) {
+        findings.push(`${component.tag}: optionalPeerAlternatives must be two or more peer groups covering exactly the optionalPeers that are not enhancements`);
       }
     }
     if (!component.maturity?.status) findings.push(`${component.tag}: missing maturity classification`);

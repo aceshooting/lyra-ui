@@ -22,6 +22,7 @@ import {
   relocateMarkdownLinks,
   rewriteSharedLinksForRoot,
   splitSections,
+  splitSharedSections,
   TYPE_ONLY_DECLARATION_PEERS,
   truncatePurpose,
   validateCompoundUsageRegistrations,
@@ -626,7 +627,7 @@ for (const [tag, contract] of [
   ['lr-docx-viewer', /passive-document[\s\S]*anchors, form controls, and\s+custom elements are unwrapped[\s\S]*remote navigation\/resource\s+attributes are removed/u],
   ['lr-email-viewer', /passive-document[\s\S]*anchors, form controls, and custom elements are\s+unwrapped[\s\S]*remote navigation\/resource attributes are removed/u],
   ['lr-html-viewer', /passive-document[\s\S]*links, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation and resource\s+attributes are removed/u],
-  ['lr-include', /network-silent and non-interactive[\s\S]*only resolvable same-document `#fragment` links survive[\s\S]*Form controls and custom elements[\s\S]*unwrapped/u],
+  ['lr-include', /network-silent and non-interactive[\s\S]*only resolvable same-document `#fragment` links[^.]{0,40}survive[\s\S]*Form controls and custom elements[\s\S]*unwrapped/u],
   ['lr-notebook-viewer', /passive-document[\s\S]*anchors, form controls, and custom\s+elements are unwrapped[\s\S]*remote navigation\/resource attributes[\s\S]*removed[\s\S]*`image\/svg\+xml`[\s\S]*network-silent and non-interactive/u],
 ]) {
   assert.match(
@@ -886,8 +887,8 @@ assert.doesNotMatch(
 );
 assert.match(
   migration,
-  /\| `<wa-page>` \| `<lr-page>` \| `warning-required` \| Manual: Lyra returns a finite 0 for null[^\n]*ambient page viewport\./u,
-  'C-576 guidance must expose the reviewed method-edge divergence',
+  /\| `<wa-page>` \| `<lr-page>` \| `exact` \| Automatic: tag and supported side-effect registration import\./u,
+  'page migrates automatically once the pinned upstream no longer documents the method edge',
 );
 assert.match(migration, /\| `<wa-include>` \| `<lr-include>` \| `warning-required` \| Manual:/);
 assert.doesNotMatch(migration, /mechanical tag\/import rename|Documented 1:1 mirrors/);
@@ -1064,7 +1065,7 @@ assert.match(
 );
 assert.match(
   streamingText,
-  /- \*\*Optional peers\*\* `dompurify`, `katex`, `marked`, `shiki` — see `llms\/peers\.md`/,
+  /- \*\*Optional peers\*\* `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms\/peers\.md`/,
   'transitive peers must follow the double-quoted side-effect lr-streaming-text → lr-markdown registration edge',
 );
 
@@ -1182,3 +1183,12 @@ assert.equal(indexGzipLabel({ gzip: { status: 'measured', bytes: 30469 } }), ' �
 assert.equal(indexGzipLabel({ gzip: { status: 'measured', bytes: 100 } }), ' · ~1 KiB gzip');
 assert.equal(indexGzipLabel({ gzip: { status: 'skipped' } }), '');
 assert.equal(indexGzipLabel(undefined), '');
+
+// Headings and links inside a fence are code, whatever fence the author used.
+for (const [open, close] of [['```md', '```'], ['~~~', '~~~'], ['````md\n```', '```\n````'], ['  ```', '  ```']]) {
+  const fencedBlock = `${open}\n## Not a section\n[a](./x.md)\n${close}`;
+  const document = `## First\n\n${fencedBlock}\n\n## Second\n\n[b](./x.md)\n`;
+  assert.deepEqual(splitSections(document).map((section) => section.title), ['First', 'Second'], open);
+  assert.deepEqual([...splitSharedSections(document, 'fixture.md').keys()], ['First', 'Second'], open);
+  assert.equal(relocateMarkdownLinks(document, 'llms/shared', 'llms'), document.replace('[b](./x.md)', '[b](./shared/x.md)'), open);
+}

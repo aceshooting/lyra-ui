@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { parseProgram, visitAst } from './lib/ast.mjs';
 
 // Flags a `var()` custom-property cycle in a component's OWN composed stylesheet, the shape a
 // scope-flattening CSS custom-property resolver (happy-dom, at least through 20.14.5) trips on.
@@ -56,29 +57,20 @@ export function styleFiles(directory) {
  * code between them. Only `/* *\/`-style comments are legal INSIDE a real `css` template (a `//`
  * inside one is a syntax error the moment it reaches a real stylesheet), so this scan need only
  * worry about them once template extraction has already dropped the TS-comment surroundings.
- * Handles more than one `css` template per file and a `\`` escape inside one, though neither occurs
- * in this codebase today.
+ * Templates come from the parsed module, so a `` css`...` `` quoted in a comment opens nothing and a
+ * template nested in an interpolation neither ends its outer one nor is listed twice.
  *
  * @param {string} fileText
  * @returns {string}
  */
 export function cssTemplateContents(fileText) {
-  const contents = [];
-  const templateStart = /\bcss`/g;
-  while (templateStart.exec(fileText)) {
-    let index = templateStart.lastIndex;
-    while (index < fileText.length) {
-      if (fileText[index] === '\\') {
-        index += 2;
-        continue;
-      }
-      if (fileText[index] === '`') break;
-      index += 1;
-    }
-    contents.push(fileText.slice(templateStart.lastIndex, index));
-    templateStart.lastIndex = index + 1;
-  }
-  return contents.join('\n');
+  const templates = [];
+  visitAst(parseProgram('stylesheet.ts', fileText), (node) => {
+    if (node.type !== 'TaggedTemplateExpression' || node.tag.type !== 'Identifier' || node.tag.name !== 'css') return;
+    const { start, end } = node.quasi;
+    if (!templates.some((outer) => outer.start <= start && end <= outer.end)) templates.push({ start, end });
+  });
+  return templates.map(({ start, end }) => fileText.slice(start + 1, end - 1)).join('\n');
 }
 
 /**

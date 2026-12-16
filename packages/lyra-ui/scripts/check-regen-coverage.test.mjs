@@ -4,7 +4,9 @@
 // today's real generator/gate inventory.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
+  ROOT_SCRIPT_DELEGATES,
   computeCoverage,
   computeRootScriptCoverage,
   expandScript,
@@ -429,4 +431,17 @@ test('a gate name that happens to reach a file with matching args is never treat
   });
   assert.equal(result.ok, false);
   assert.equal(result.violations[0].file, 'generate-widget.mjs');
+});
+
+test('each root entry point lists exactly the scripts it delegates to, directly or through another', () => {
+  const invoked = (script, seen = new Set()) => {
+    const source = readFileSync(new URL(`../../../${script}`, import.meta.url), 'utf8');
+    for (const [, next] of source.matchAll(/^[ \t]*\.\/((?:[\w-]+\/)*[\w-]+\.sh)\b/gm)) {
+      if (!seen.has(next)) invoked(next, seen.add(next));
+    }
+    return seen;
+  };
+  for (const [script, delegates] of Object.entries(ROOT_SCRIPT_DELEGATES)) {
+    assert.deepEqual([...invoked(script)].sort(), [...delegates].sort(), script);
+  }
 });

@@ -1,5 +1,21 @@
 import path from "node:path";
 import { parseSync } from "oxc-parser";
+import { maskTemplateHtmlComments } from "./html-comments.mjs";
+import { stripJsComments } from "./lib/source-text.mjs";
+
+/** The source with its script comments and its templates' HTML comments blanked. */
+export function renderedSource(source) {
+  return maskTemplateHtmlComments(stripJsComments(source));
+}
+
+/**
+ * Every literal `part` attribute value in comment-free source. `[part="x"]` is a selector into
+ * another element, and `data-part` is another attribute; neither renders a part.
+ */
+export function staticPartValues(source) {
+  return [...source.matchAll(/(?<![\w.[-])part=(?:"([^"]*)"|'([^']*)'|([\w-]+)(?=[\s>/]))/g)]
+    .map((match) => match[1] ?? match[2] ?? match[3]);
+}
 
 function identifiersIn(node, names = new Set()) {
   if (!node || typeof node !== "object") return names;

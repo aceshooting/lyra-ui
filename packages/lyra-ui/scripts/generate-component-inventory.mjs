@@ -17,6 +17,7 @@ export {
   rootRegistrationPredecessorTag,
   optionalPeersForComponent,
   optionalPeerAlternativesForComponent,
+  optionalPeerEnhancementsForComponent,
   retainedComponentQualityMetadata,
 } from './component-inventory/source-analysis.mjs';
 export {

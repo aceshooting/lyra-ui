@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-import { literalDOMPartNames, renderSurfaceFor } from "./manifest-render-reachability.mjs";
+import { literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from "./manifest-render-reachability.mjs";
 
 test("render reachability excludes stylesheets and unrelated sibling classes", () => {
   const sources = new Map([
@@ -348,4 +348,16 @@ test("map exposes its hover and layers controllers and forwards the coordinate m
   assert.match(surface, /<div\s+part="layers-panel"/);
   assert.ok(literalDOMPartNames(surface).has("layers-control"));
   assert.match(surface, /<lr-context-menu\s+[^>]*\bexportparts="popup:coordinate-menu-popup"/);
+});
+
+test("static part values come from rendered attributes only", () => {
+  const values = staticPartValues(renderedSource(`
+    // a collaborator renders part="line"
+    /** and part="block" */
+    const part = index;
+    const box = root.querySelector('[part="selector"]');
+    html\`<!-- part="markup" --><i part="double two"></i><i part='single'></i><i part=bare></i>
+      <i data-part="data"></i><a href="https://x.test" part="after-url"></a>\`;
+  `));
+  assert.deepEqual(values, ["double two", "single", "bare", "after-url"]);
 });

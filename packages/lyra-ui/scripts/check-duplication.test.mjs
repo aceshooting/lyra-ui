@@ -48,6 +48,10 @@ test('duplication comparison fails closed on missing baseline, shrinking coverag
   assert.deepEqual(compareDuplication(measured, baseline), []);
   assert.match(compareDuplication({ ...measured, css: { sources: 90, percentage: 3 } }, baseline).join('\n'),
     /source coverage shrank.*exceeds/s);
+  assert.deepEqual(compareDuplication(measured, baseline, '5.4.3'), []);
+  for (const installed of ['5.5.0', '6.4.0']) {
+    assert.match(compareDuplication(measured, baseline, installed).join('\n'), /incompatible reviewed duplication baseline/);
+  }
 });
 
 test('CSS extraction preserves multiple template spans and ignores other tagged templates', () => {

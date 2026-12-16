@@ -21,3 +21,20 @@ test('merges companion modules after the base, under their package directory', (
   );
   assert.deepEqual(merged.modules.map((module) => module.path), ['src/a.ts', 'lyra-x/src/b.ts']);
 });
+
+test('moves every reference to a companion module with it, relative specifiers included', () => {
+  const module = (reference) => ({ declaration: { name: 'X', module: reference } });
+  const merged = mergeManifests({ modules: [] }, [{ directory: 'lyra-x', manifest: { modules: [
+    { path: '/src/docx/editor.ts', exports: [
+      module('./editor.class.js'), module('/src/docx/editor.class.ts'), module('../strings.js'), module('./unlisted.js'),
+      module('../../../outside.js'), module('src/elsewhere.ts'),
+      { declaration: { name: 'Base', package: '@aceshooting/lyra-ui', module: './editor.class.js' } },
+    ] },
+    { path: 'src/docx/editor.class.ts' }, { path: 'src/strings.ts' },
+  ] } }]);
+  assert.deepEqual(merged.modules.map((entry) => entry.path), ['lyra-x/src/docx/editor.ts', 'lyra-x/src/docx/editor.class.ts', 'lyra-x/src/strings.ts']);
+  assert.deepEqual(merged.modules[0].exports.map((entry) => entry.declaration.module), [
+    'lyra-x/src/docx/editor.class.ts', 'lyra-x/src/docx/editor.class.ts', 'lyra-x/src/strings.ts', 'lyra-x/src/docx/unlisted.js',
+    '../../../outside.js', 'src/elsewhere.ts', './editor.class.js',
+  ]);
+});

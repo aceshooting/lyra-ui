@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import {
   checkStaticHitAreaFixture,
+  partSelectorMatches,
   resolveStylesSources,
   findMeasuredHitAreaViolations,
   targetHitAreaContract,
@@ -232,6 +233,26 @@ for (const [name, classSource] of [
   assert.deepEqual(result.errors, [], `${name} is not a blanket 40px false positive`);
 }
 
+
+// A pseudo-element of the part is another box, a regex metacharacter in a part name is literal, and a
+// sibling token of the same element cannot undercut the floor its base token sets.
+assert.equal(partSelectorMatches('lr-x::part(action)', 'action'), true);
+assert.equal(partSelectorMatches('lr-x::part(action):hover', 'action'), true);
+assert.equal(partSelectorMatches('lr-x::part(action)::before', 'action'), false);
+assert.equal(partSelectorMatches('lr-x::part(a.b)', 'a.b'), true);
+assert.equal(partSelectorMatches('lr-x::part(axb)', 'a.b'), false);
+assert.equal(partSelectorMatches("[part~='a.b']", 'a.b'), true);
+assert.equal(partSelectorMatches("[part~='axb']", 'a.b'), false);
+{
+  const classSource = compactIconClass.replace(/part="([^"]+)"/, 'part="$1 action-compact"');
+  const undercut = checkStaticHitAreaFixture(classSource, [
+    compactIconCompliant,
+    "[part~='action-compact'] { min-inline-size: 20px; }",
+  ]);
+  assert.notEqual(classSource, compactIconClass);
+  assert.equal(undercut.errors.length, 1);
+  assert.match(undercut.errors[0], /action-compact.*min-inline-size: 20px/);
+}
 
 // --- multi-token part names and nested conditionals ---------------------------------------------
 // State belongs in the part name (`part="base base-error"`) because `::part(base)[state]` never

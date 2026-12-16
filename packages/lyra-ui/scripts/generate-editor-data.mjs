@@ -43,6 +43,7 @@ import { mergeDesignTokenEditorProperties } from './design-token-editor.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
 import { SLIM_MANIFEST_FILE, renderSlimManifest } from './slim-manifest.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const manifestPath = join(packageDir, 'custom-elements.json');
@@ -55,7 +56,8 @@ const publishedJson = (value) => `${JSON.stringify(value)}\n`;
 // Companion packages (lyra-docs, lyra-gen) register their own tags; their manifests join lyra-ui's so
 // the editor data covers every `lr-*` element a consumer can import.
 const ownManifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-const manifest = expandManifestInheritance(mergeManifests(structuredClone(ownManifest), readCompanionManifests()));
+const companions = readCompanionManifests();
+const manifest = expandManifestInheritance(mergeManifests(structuredClone(ownManifest), companions));
 const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
 const designTokenInput = JSON.parse(
   readFileSync(join(packageDir, 'scripts', 'fixtures', 'token-editor.generated.json'), 'utf8'),
@@ -65,7 +67,7 @@ function markdown(value) {
   return { kind: 'markdown', value };
 }
 
-const TYPE_ALIAS_REGISTRY = readTypeAliases(join(packageDir, 'src'));
+const TYPE_ALIAS_REGISTRY = readTypeAliases(join(packageDir, 'src'), ...companions.map(({ root }) => join(root, 'src')));
 
 function literalValues(typeText) {
   return htmlDataValues(typeText, TYPE_ALIAS_REGISTRY);
@@ -114,7 +116,7 @@ function collectCustomElements() {
   }
   // Sort for a stable, readable diff -- module iteration order isn't part of this script's
   // contract, only custom-elements.json's own content is.
-  return declarations.sort((a, b) => a.tagName.localeCompare(b.tagName));
+  return declarations.sort((a, b) => compareCodeUnits(a.tagName, b.tagName));
 }
 
 const customElements = collectCustomElements();
@@ -158,7 +160,7 @@ mergeDesignTokenEditorProperties(propertiesByName, designTokenInput);
 
 // Computed once, reused by both css.customData (markdown-wrapped) and web-types (plain string).
 const cssProperties = [...propertiesByName.entries()]
-  .sort(([a], [b]) => a.localeCompare(b))
+  .sort(([a], [b]) => compareCodeUnits(a, b))
   .map(([name, entries]) => ({ name, descriptionText: cssPropertyDescription(entries) }));
 
 const cssData = {

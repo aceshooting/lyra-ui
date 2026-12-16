@@ -458,4 +458,35 @@ const flowBlock = currentShared.match(/'lr-flow-canvas': \{[\s\S]*?(?=\n  'lr-fl
 assert.ok(flowBlock, 'shared map must contain lr-flow-canvas');
 assert.doesNotMatch(flowBlock, /'zoomIn'|'zoomOut'|'resetZoom'/, 'methods must not become assignable framework props');
 
+const literalTypes = structuredClone(fixture);
+const literalValue = literalTypes.modules[1].declarations[0].members.find(({ name }) => name === 'value');
+literalValue.type = { text: "'GET' | \"POST\" | `X-${SampleHeader}` | Partial<HTMLInputElement> | CustomEvent | SampleMode" };
+literalValue.lyraReadType = { text: 'string' };
+const literalImports = generateFrameworkTypes(literalTypes).get('src/framework-types.ts').match(/^import type .*$/gm).join('\n');
+assert.match(literalImports, /\bSampleHeader\b/);
+assert.match(literalImports, /\bSampleMode\b/);
+assert.doesNotMatch(literalImports, /\b(?:GET|POST|X|Partial|HTMLInputElement|CustomEvent)\b/,
+  'string literals and platform types are not module exports');
+
+literalValue.type = { text: "`'${SampleQuoted}'` | `don't-${SampleApostrophe}` | 'a `${Ignored}` b'" };
+const quotedImports = generateFrameworkTypes(literalTypes).get('src/framework-types.ts').match(/^import type .*$/gm).join('\n');
+assert.match(quotedImports, /\bSampleQuoted\b/);
+assert.match(quotedImports, /\bSampleApostrophe\b/);
+assert.doesNotMatch(quotedImports, /\bIgnored\b/);
+literalValue.type = {
+  text: "`X-${'GET' | 'POST'}` | `prefix-${Exclude<SampleMode, 'NONE'>}` | `lit-\\${Escaped}` | `${'a}'}-${`x-${SampleNested}`}`",
+};
+const interpolatedImports = generateFrameworkTypes(literalTypes).get('src/framework-types.ts').match(/^import type .*$/gm).join('\n');
+assert.match(interpolatedImports, /\bSampleMode\b/);
+assert.match(interpolatedImports, /\bSampleNested\b/);
+assert.doesNotMatch(interpolatedImports, /\b(?:GET|POST|NONE|Escaped|Exclude)\b/);
+
+// Locale collation puts `a` before `B`; code units put every capital first, on every machine.
+const orderedTypes = structuredClone(fixture);
+orderedTypes.modules[1].declarations[0].members.push(
+  { kind: 'field', name: 'aSetting', type: { text: 'string' } },
+  { kind: 'field', name: 'BSetting', type: { text: 'string' } },
+);
+assert.match(generateFrameworkTypes(orderedTypes).get('src/framework-types.ts'), /'BSetting'[\s\S]*'aSetting'/);
+
 console.log('Framework declaration generator fixture tests passed.');

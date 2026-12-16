@@ -5,11 +5,11 @@
   "packages": {
     "webawesome": {
       "name": "@awesome.me/webawesome",
-      "version": "3.15.0",
-      "tarballUrl": "https://registry.npmjs.org/@awesome.me/webawesome/-/webawesome-3.15.0.tgz",
-      "tarballIntegrity": "sha512-r2RWOu/QAaTShbTy3QfpOw+j2Mc7z+iY/PA1rBbsmrWOm2DMv7K2wNYe4IXt6TgTswkrKuQM19RCGC5FJh7GFg==",
+      "version": "3.16.0",
+      "tarballUrl": "https://registry.npmjs.org/@awesome.me/webawesome/-/webawesome-3.16.0.tgz",
+      "tarballIntegrity": "sha512-zk++8FKJDY8mQ3VZ+ksa+GMOchkOxEEcoo255qRPY4nw3xt8Gz4GBXgHupsmJa/Ok4kYFbbVI0I5EJ+sTELbww==",
       "manifestPath": "package/dist/custom-elements.json",
-      "manifestSha256": "2b2582a50fe240c01b4448a7ba901df3341e4a75752534d6c371e0edb02caedf"
+      "manifestSha256": "96d344964bb0d8c3e323f7bc2d26bf26464ee20b3b1d4481f0aec03bbc1bc299"
     },
     "shoelace": {
       "name": "@shoelace-style/shoelace",

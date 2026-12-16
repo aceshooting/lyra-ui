@@ -21,6 +21,7 @@ import {
   CURATED_COMPONENT_HELPER_MODULES,
   CURATED_UTILITY_MODULES,
   deriveExplicitComponentExports,
+  deriveExplicitThemeExports,
   deriveExplicitUtilityExports,
   deriveRetiredExportIdentitiesFromVerifiedHistory,
   findUnclassifiedHelperModules,
@@ -599,7 +600,7 @@ assert.deepEqual(
   Object.fromEntries(
     approvedPureHelperContracts
       .map(({ route, target }) => [route, target])
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => (left < right ? -1 : 1))
   ),
   'the approved helper inventory must derive exactly five normal source-to-dist routes'
 );
@@ -687,6 +688,41 @@ assert.equal(retiredClosed['./theme/retired.css'], null,
 assert.equal(retiredClosed['./look/*'], './dist/look/*');
 assert.equal(retiredClosed['./look/current.css'], undefined,
   'a retirement does not close unrelated wildcard paths');
+const themeExports = deriveExplicitThemeExports({ themeModules: ['src/theme/options/shape.ts', 'src/theme/boot.mjs'] });
+assert.deepEqual(themeExports, {
+  './theme/*': null,
+  './theme/boot.mjs': './dist/theme/boot.mjs',
+  './theme/options/shape.js': { types: './dist/theme/options/shape.d.ts', default: './dist/theme/options/shape.js' },
+});
+const themeClosed = closeWildcardPackageExports(
+  {
+    './theme.js': './dist/theme/theme.js',
+    './theme/*': './dist/theme/*',
+    './theme/style-ownership.js': './dist/theme/style-ownership.js',
+    './theme.css': './dist/theme.css',
+    './theme/presets.js': null,
+  },
+  {}, {}, {},
+  [{ scope: 'export', kind: 'entry-point', module: null, name: './theme/presets.js' }],
+  {},
+  themeExports,
+);
+assert.deepEqual(Object.keys(themeClosed), [
+  './theme.js', './theme/*', './theme/boot.mjs', './theme/options/shape.js', './theme.css',
+], 'the closed wildcard replaces the private routes and the exact retirements it already covers');
+assert.equal(themeClosed['./theme/*'], null);
+assert.throws(() => deriveExplicitThemeExports({ themeModules: ['src/theme/../lyra.ts'] }), /invalid theme source module/);
+{
+  // Files at the top of src/theme are private unless listed, so a new one cannot become public by accident.
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.exports['./theme/*'], null);
+  for (const route of ['./theme/startup-resolution.js', './theme/style-ownership.js', './theme/theme.js', './theme/look-inputs.js']) {
+    assert.equal(pkg.exports[route], undefined, `${route} stays private`);
+  }
+  for (const [route, target] of Object.entries(deriveExplicitThemeExports({ packageDir: fileURLToPath(new URL('..', import.meta.url)) }))) {
+    assert.deepEqual(pkg.exports[route], target, route);
+  }
+}
 assert.throws(() => closeWildcardPackageExports({}, {}, {}, {}, [
   { scope: 'member', tag: 'lr-alert', kind: 'component', name: 'lr-alert' },
 ]), /only exact retired entry-point and stylesheet identities/u);

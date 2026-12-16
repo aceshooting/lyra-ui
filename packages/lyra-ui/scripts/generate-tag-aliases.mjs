@@ -12,6 +12,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 const TAG_PATTERN = /^lr-[a-z][a-z0-9-]*$/u;
@@ -44,7 +45,7 @@ export function deriveTagAliases(inventory) {
     };
   });
 
-  return aliases.sort((left, right) => left.tag.localeCompare(right.tag));
+  return aliases.sort((left, right) => compareCodeUnits(left.tag, right.tag));
 }
 
 /** True when `source` registers `tag` through the prefix-aware `defineElement()` helper. */
@@ -65,7 +66,7 @@ function existingEntryFiles(packageDir) {
   return readdirSync(componentDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /^lr-[a-z0-9-]+\.ts$/u.test(entry.name))
     .map((entry) => `src/components/${entry.name}`)
-    .sort((left, right) => left.localeCompare(right));
+    .sort(compareCodeUnits);
 }
 
 /**

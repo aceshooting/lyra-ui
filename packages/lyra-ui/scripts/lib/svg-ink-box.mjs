@@ -11,14 +11,46 @@ function numbers(text) {
 
 function attributes(source) {
   const attrs = {};
-  for (const match of source.matchAll(/([a-z][a-z0-9-]*)\s*=\s*"([^"]*)"/giu)) attrs[match[1]] = match[2];
+  for (const match of source.matchAll(/([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
+    attrs[match[1]] = match[2] ?? match[3];
+  }
   return attrs;
+}
+
+const pathToken = /[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/iuy;
+const pathSeparator = /[\s,]*/uy;
+const pathFlag = /[01]/uy;
+
+/** Path commands and numbers. An arc's two flags are one digit each, so `0110` is `0`, `1`, `10`. */
+function pathTokens(d) {
+  const tokens = [];
+  let command = '';
+  let argument = 0;
+  let index = 0;
+  while (index < d.length) {
+    pathSeparator.lastIndex = index;
+    pathSeparator.exec(d);
+    index = pathSeparator.lastIndex;
+    if (index >= d.length) break;
+    const isFlag = /^a$/iu.test(command) && (argument % 7 === 3 || argument % 7 === 4);
+    const pattern = isFlag ? pathFlag : pathToken;
+    pattern.lastIndex = index;
+    const token = pattern.exec(d)?.[0];
+    if (token === undefined) throw new Error(`unreadable path data at offset ${index} in ${d}`);
+    index = pattern.lastIndex;
+    tokens.push(token);
+    if (/^[a-z]$/iu.test(token)) {
+      command = token;
+      argument = 0;
+    } else argument += 1;
+  }
+  return tokens;
 }
 
 /** Splits path data into absolute points along every segment. */
 function pathPoints(d) {
   const points = [];
-  const tokens = d.match(/[a-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/giu) ?? [];
+  const tokens = pathTokens(d);
   let index = 0;
   let command = '';
   let x = 0;
@@ -26,6 +58,7 @@ function pathPoints(d) {
   let startX = 0;
   let startY = 0;
   let lastControl = null;
+  let lastQuadratic = null;
   const take = () => Number(tokens[index++]);
   const isNumber = () => index < tokens.length && !/^[a-z]$/iu.test(tokens[index]);
   const bezier = (p0, p1, p2, p3) => {
@@ -38,7 +71,16 @@ function pathPoints(d) {
       ]);
     }
   };
+  const quadratic = (q, end) => {
+    const third = (from) => [from[0] + (2 / 3) * (q[0] - from[0]), from[1] + (2 / 3) * (q[1] - from[1])];
+    bezier([x, y], third([x, y]), third(end), end);
+    [x, y] = end;
+    lastControl = null;
+    lastQuadratic = q;
+  };
   const arc = (rx, ry, rotation, largeArc, sweep, x2, y2) => {
+    // SVG omits an arc whose endpoints coincide; its centre would be undefined.
+    if (x === x2 && y === y2) return;
     // SVG implementation notes F.6.5: endpoint to centre parameterisation.
     const phi = (rotation * Math.PI) / 180;
     const cos = Math.cos(phi);
@@ -77,6 +119,7 @@ function pathPoints(d) {
     const relative = command === command.toLowerCase();
     const ox = relative ? x : 0;
     const oy = relative ? y : 0;
+    if (!/^[qt]$/iu.test(command)) lastQuadratic = null;
     switch (command.toUpperCase()) {
       case 'M':
         x = ox + take(); y = oy + take(); startX = x; startY = y; points.push([x, y]);
@@ -99,8 +142,11 @@ function pathPoints(d) {
       case 'Q': {
         const q = [ox + take(), oy + take()];
         const end = [ox + take(), oy + take()];
-        bezier([x, y], [x + (2 / 3) * (q[0] - x), y + (2 / 3) * (q[1] - y)], [end[0] + (2 / 3) * (q[0] - end[0]), end[1] + (2 / 3) * (q[1] - end[1])], end);
-        [x, y] = end; lastControl = null; break;
+        quadratic(q, end); break;
+      }
+      case 'T': {
+        const q = lastQuadratic ? [2 * x - lastQuadratic[0], 2 * y - lastQuadratic[1]] : [x, y];
+        quadratic(q, [ox + take(), oy + take()]); break;
       }
       case 'A': {
         const rx = take(); const ry = take(); const rotation = take(); const large = take(); const sweep = take();
@@ -142,7 +188,7 @@ export function inkBox(markup) {
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const match of markup.matchAll(/<(path|line|polyline|polygon|circle|ellipse|rect)\b([^>]*)>/giu)) {
-    for (const [px, py] of shapePoints(match[1], match[2])) {
+    for (const [px, py] of shapePoints(match[1].toLowerCase(), match[2])) {
       minX = Math.min(minX, px); maxX = Math.max(maxX, px);
       minY = Math.min(minY, py); maxY = Math.max(maxY, py);
     }

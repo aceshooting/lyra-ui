@@ -155,6 +155,14 @@ test('the guard follows the packing pnpm process, never the lifecycle shell', ()
   assert.equal(findPackingProcess(30, () => { throw new Error('no ps'); }), undefined);
 });
 
+test('the guard accepts one positive process id only', () => {
+  for (const pid of ['0', '-1', '1.5', 'abc', '']) {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./packed-manifest.mjs', import.meta.url)), 'guard', '--pid', pid, '--dir', tmpdir()], { encoding: 'utf8', timeout: 10_000 });
+    assert.equal(result.status, 1, pid);
+    assert.match(result.stderr, /guard requires --pid/u, pid);
+  }
+});
+
 test('every published package strips its manifest last in prepack and restores it in postpack', () => {
   const packages = readdirSync(packagesRoot).filter((name) => existsSync(join(packagesRoot, name, 'package.json')));
   assert.ok(packages.length >= 9, packages.join(', '));

@@ -58,17 +58,54 @@ export function readCompanionManifests(baseDir = packagesDir) {
   });
 }
 
+const withoutLeadingSlash = (file) => file.replace(/^\/+/u, '');
+
+/** The module a reference names: itself, or the TypeScript source of a compiled `.js` specifier. */
+function listedModule(file, ownPaths) {
+  return [file, file.replace(/\.js$/u, '.ts'), file.replace(/\.js$/u, '.tsx')].find((candidate) => ownPaths.has(candidate));
+}
+
+/**
+ * A companion module moved under `<directory>/`, with every reference to one of that companion's own
+ * modules (exports, superclasses, mixins, inheritance) moved with it. The analyzer keeps a re-export's
+ * specifier as written (`./gen-view.class.js`), so a relative reference is resolved against the module
+ * that holds it. References into another package name it through `package` and stay as written.
+ */
+function prefixCompanionModule(module, directory, ownPaths) {
+  const modulePath = withoutLeadingSlash(module.path);
+  const moved = (reference) => {
+    const relative = /^\.{1,2}\//u.test(reference);
+    const file = relative ? path.posix.join(path.posix.dirname(modulePath), reference) : withoutLeadingSlash(reference);
+    const listed = listedModule(file, ownPaths);
+    if (listed !== undefined) return `${directory}/${listed}`;
+    return relative && !file.startsWith('../') ? `${directory}/${file}` : reference;
+  };
+  const visit = (value) => {
+    if (Array.isArray(value)) return value.map(visit);
+    if (value === null || typeof value !== 'object') return value;
+    const copy = {};
+    for (const [key, entry] of Object.entries(value)) copy[key] = visit(entry);
+    if (typeof copy.module === 'string' && copy.package === undefined) copy.module = moved(copy.module);
+    return copy;
+  };
+  return { ...visit(module), path: `${directory}/${modulePath}` };
+}
+
 /**
  * One manifest holding lyra-ui's modules followed by each companion's, with a companion module's
- * path prefixed by its package directory (`lyra-docs/src/docx/...`) so no two modules collide.
+ * path, and every reference to it, prefixed by its package directory (`lyra-docs/src/docx/...`) so
+ * no two modules collide.
  */
 export function mergeManifests(base, companions) {
   return {
     ...base,
     modules: [
       ...(base.modules ?? []),
-      ...companions.flatMap(({ directory, manifest }) =>
-        (manifest.modules ?? []).map((module) => ({ ...module, path: `${directory}/${module.path}` }))),
+      ...companions.flatMap(({ directory, manifest }) => {
+        const modules = manifest.modules ?? [];
+        const ownPaths = new Set(modules.map((module) => withoutLeadingSlash(module.path)));
+        return modules.map((module) => prefixCompanionModule(module, directory, ownPaths));
+      }),
     ],
   };
 }

@@ -4,8 +4,8 @@
   "pins": {
     "lyraVersion": "36.2.0",
     "webawesome": {
-      "version": "3.15.0",
-      "commit": "9166643c4f340cd3a4771cb25d41c645c58bc3c6"
+      "version": "3.16.0",
+      "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b"
     },
     "shoelace": {
       "version": "2.20.1",
@@ -1800,6 +1800,33 @@
         "current",
         "orientation"
       ],
+      "announcements": [],
+      "motion": []
+    },
+    "timeline": {
+      "description": "A list of events named by its label (or a localized default) that keeps the reading order of its items.",
+      "semantics": [
+        "list"
+      ],
+      "naming": [
+        "visible-or-author-label"
+      ],
+      "keyboard": [],
+      "focus": [],
+      "states": [],
+      "announcements": [],
+      "motion": []
+    },
+    "timeline-item": {
+      "description": "A list item that keeps the semantics and reading order of its authored content; its marker is decorative.",
+      "semantics": [
+        "listitem",
+        "transparent-content"
+      ],
+      "naming": [],
+      "keyboard": [],
+      "focus": [],
+      "states": [],
       "announcements": [],
       "motion": []
     },
@@ -4492,6 +4519,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -14445,6 +14476,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -14794,12 +14830,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -15154,12 +15190,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -17879,6 +17915,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -18228,12 +18269,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -18588,12 +18629,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -20539,11 +20580,35 @@
             "deprecated": null
           },
           {
+            "name": "invalid",
+            "deprecated": null
+          },
+          {
             "name": "link",
             "deprecated": null
           },
           {
             "name": "loading",
+            "deprecated": null
+          },
+          {
+            "name": "optional",
+            "deprecated": null
+          },
+          {
+            "name": "required",
+            "deprecated": null
+          },
+          {
+            "name": "user-invalid",
+            "deprecated": null
+          },
+          {
+            "name": "user-valid",
+            "deprecated": null
+          },
+          {
+            "name": "valid",
             "deprecated": null
           }
         ],
@@ -20947,12 +21012,11 @@
           {
             "name": "aria-label",
             "property": "accessibleLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "first-day-of-week",
@@ -21048,12 +21112,11 @@
           {
             "name": "accessibleLabel",
             "attribute": "aria-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "dayContent",
@@ -23884,6 +23947,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "22.0.0",
@@ -24129,6 +24195,11 @@
       "rootExclusion": "optional-peer-family",
       "optionalPeers": [
         "chart.js",
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
+      "optionalPeerEnhancements": [
         "chartjs-plugin-annotation",
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
@@ -24481,12 +24552,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -24999,12 +25070,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -25743,6 +25814,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "@aceshooting/lyra-3d"
+      ],
+      "optionalPeerEnhancements": [
         "@aceshooting/lyra-3d"
       ],
       "maturity": {
@@ -27049,6 +27123,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -29820,6 +29898,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -32731,6 +32813,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -33578,6 +33663,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -34408,6 +34496,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
         "shiki"
       ],
       "maturity": {
@@ -35567,6 +35658,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -36457,6 +36552,15 @@
             "hasDefault": false
           },
           {
+            "name": "validationTarget",
+            "attribute": null,
+            "type": "HTMLElement | null",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "validity",
             "attribute": null,
             "type": "ValidityState",
@@ -37078,6 +37182,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -37361,6 +37469,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "dompurify"
+      ],
+      "optionalPeerEnhancements": [
         "dompurify"
       ],
       "maturity": {
@@ -46337,6 +46448,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -47884,6 +47999,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -48065,6 +48184,12 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "dompurify",
+        "katex",
+        "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
         "dompurify",
         "katex",
         "marked",
@@ -50676,6 +50801,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "xlsx"
+      ],
+      "optionalPeerEnhancements": [
         "xlsx"
       ],
       "maturity": {
@@ -56160,6 +56288,9 @@
       "optionalPeers": [
         "dompurify"
       ],
+      "optionalPeerEnhancements": [
+        "dompurify"
+      ],
       "maturity": {
         "status": "experimental",
         "since": "35.0.0",
@@ -57744,6 +57875,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -58932,6 +59066,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.1.0",
@@ -59240,13 +59377,6 @@
             "type": "CustomEvent<LyraSearchChangeDetail>",
             "cancelable": "never",
             "constructor": "CustomEvent"
-          },
-          {
-            "name": "lr-text-select",
-            "type": "CustomEvent<TextSelectDetail>",
-            "cancelable": "never",
-            "constructor": "CustomEvent",
-            "bubbles": true
           }
         ],
         "parts": [
@@ -60026,12 +60156,11 @@
           {
             "name": "error-text",
             "property": "errorText",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "filename",
@@ -60156,12 +60285,11 @@
           {
             "name": "errorText",
             "attribute": "error-text",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "filename",
@@ -61427,6 +61555,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -61776,12 +61909,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -62136,12 +62269,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -66874,6 +67007,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -68079,6 +68216,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "@aceshooting/lyra-3d"
+      ],
+      "optionalPeerEnhancements": [
         "@aceshooting/lyra-3d"
       ],
       "maturity": {
@@ -69306,6 +69446,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -70033,6 +70177,10 @@
           },
           {
             "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -71107,12 +71255,11 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -71268,12 +71415,11 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -71478,6 +71624,9 @@
       "optionalPeers": [
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.1.0",
@@ -71544,12 +71693,11 @@
           {
             "name": "label",
             "property": "label",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -71645,12 +71793,11 @@
           {
             "name": "label",
             "attribute": "label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -71855,6 +72002,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -80645,6 +80796,10 @@
         "dompurify",
         "maplibre-gl"
       ],
+      "optionalPeerEnhancements": [
+        "@aceshooting/lyra-map",
+        "dompurify"
+      ],
       "maturity": {
         "status": "stable",
         "since": "9.0.0",
@@ -81000,6 +81155,9 @@
         "d3-force",
         "d3-selection",
         "d3-zoom"
+      ],
+      "optionalPeerEnhancements": [
+        "@aceshooting/lyra-3d"
       ],
       "maturity": {
         "status": "stable",
@@ -83477,6 +83635,10 @@
             "deprecated": null
           },
           {
+            "name": "warnings-limit",
+            "deprecated": null
+          },
+          {
             "name": "warnings-list",
             "deprecated": null
           }
@@ -85027,6 +85189,9 @@
       "optionalPeers": [
         "dompurify"
       ],
+      "optionalPeerEnhancements": [
+        "dompurify"
+      ],
       "maturity": {
         "status": "experimental",
         "since": "32.0.0",
@@ -85650,6 +85815,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -85905,12 +86075,11 @@
           {
             "name": "series-label",
             "property": "seriesLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "size",
@@ -86045,12 +86214,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -86383,12 +86552,11 @@
           {
             "name": "seriesLabel",
             "attribute": "series-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "size",
@@ -86523,12 +86691,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -87285,12 +87453,11 @@
           {
             "name": "series-label",
             "property": "seriesLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "sync-group",
@@ -87610,12 +87777,11 @@
           {
             "name": "seriesLabel",
             "attribute": "series-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "syncGroup",
@@ -88208,6 +88374,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "dompurify"
+      ],
+      "optionalPeerEnhancements": [
         "dompurify"
       ],
       "maturity": {
@@ -88841,6 +89010,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "dompurify"
+      ],
+      "optionalPeerEnhancements": [
         "dompurify"
       ],
       "maturity": {
@@ -89941,12 +90113,11 @@
           {
             "name": "alt",
             "property": "alt",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "comparison",
@@ -90043,12 +90214,11 @@
           {
             "name": "alt",
             "attribute": "alt",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "annotations",
@@ -90357,6 +90527,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "@aceshooting/lyra-3d"
+      ],
+      "optionalPeerEnhancements": [
         "@aceshooting/lyra-3d"
       ],
       "maturity": {
@@ -93347,6 +93520,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -96123,6 +96300,9 @@
         "d3-force",
         "d3-selection",
         "d3-zoom"
+      ],
+      "optionalPeerEnhancements": [
+        "@aceshooting/lyra-3d"
       ],
       "maturity": {
         "status": "stable",
@@ -99159,6 +99339,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -99508,12 +99693,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -99868,12 +100053,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -101568,6 +101753,10 @@
           },
           {
             "name": "description",
+            "deprecated": null
+          },
+          {
+            "name": "error",
             "deprecated": null
           },
           {
@@ -103290,6 +103479,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -103490,6 +103683,17 @@
         "@aceshooting/lyra-map",
         "dompurify",
         "maplibre-gl"
+      ],
+      "optionalPeerAlternatives": [
+        [
+          "@aceshooting/lyra-map"
+        ],
+        [
+          "maplibre-gl"
+        ]
+      ],
+      "optionalPeerEnhancements": [
+        "dompurify"
       ],
       "maturity": {
         "status": "stable",
@@ -107043,6 +107247,10 @@
         "marked",
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "katex",
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -108091,6 +108299,10 @@
         "marked",
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "katex",
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -109122,6 +109334,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -110189,6 +110405,10 @@
         "cssStates": [
           {
             "name": "blank",
+            "deprecated": null
+          },
+          {
+            "name": "disabled",
             "deprecated": null
           },
           {
@@ -114419,6 +114639,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -119805,6 +120029,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -121806,6 +122034,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -124074,6 +124306,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "focused",
             "deprecated": null
           },
@@ -124807,6 +125043,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
         "shiki"
       ],
       "maturity": {
@@ -126731,7 +126970,7 @@
           "upstream": "webawesome",
           "tag": "wa-page",
           "tier": "free",
-          "classification": "warning-required"
+          "classification": "exact"
         }
       ],
       "surface": {
@@ -127801,12 +128040,11 @@
           {
             "name": "item-label",
             "property": "itemLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "label",
@@ -128065,12 +128303,11 @@
           {
             "name": "itemLabel",
             "attribute": "item-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "label",
@@ -132693,6 +132930,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -133017,6 +133258,11 @@
       "rootExclusion": "optional-peer-family",
       "optionalPeers": [
         "chart.js",
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
+      "optionalPeerEnhancements": [
         "chartjs-plugin-annotation",
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
@@ -133370,12 +133616,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -133730,12 +133976,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -134839,6 +135085,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -135188,12 +135439,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -135548,12 +135799,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -142354,6 +142605,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -142703,12 +142959,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -143063,12 +143319,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -146360,6 +146616,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -146575,6 +146835,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -146913,6 +147177,10 @@
             "deprecated": null
           },
           {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
             "name": "loading",
             "deprecated": null
           },
@@ -147215,6 +147483,10 @@
           },
           {
             "name": "metrics",
+            "deprecated": null
+          },
+          {
+            "name": "metrics-limit",
             "deprecated": null
           },
           {
@@ -148233,6 +148505,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -150384,6 +150660,10 @@
         "cssStates": [
           {
             "name": "blank",
+            "deprecated": null
+          },
+          {
+            "name": "disabled",
             "deprecated": null
           },
           {
@@ -155363,6 +155643,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -156393,6 +156677,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -156891,6 +157179,11 @@
         "chartjs-plugin-datalabels",
         "chartjs-plugin-zoom"
       ],
+      "optionalPeerEnhancements": [
+        "chartjs-plugin-annotation",
+        "chartjs-plugin-datalabels",
+        "chartjs-plugin-zoom"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -156950,12 +157243,11 @@
           {
             "name": "color-label",
             "property": "colorLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "color-max",
@@ -157300,12 +157592,12 @@
           {
             "name": "y2-label",
             "property": "y2Label",
-            "type": "string",
+            "type": "string | null",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "zoom-axis",
@@ -157361,12 +157653,11 @@
           {
             "name": "colorLabel",
             "attribute": "color-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "colorMax",
@@ -157740,12 +158031,12 @@
           {
             "name": "y2Label",
             "attribute": "y2-label",
-            "type": "string",
+            "type": "string | null",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
             "hasDefault": true,
-            "default": ""
+            "default": null
           },
           {
             "name": "yLabel",
@@ -158392,12 +158683,11 @@
           {
             "name": "aria-label",
             "property": "accessibleLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "business-hours-end",
@@ -158544,12 +158834,11 @@
           {
             "name": "accessibleLabel",
             "attribute": "aria-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "businessHoursEnd",
@@ -159350,7 +159639,12 @@
             "default": "var(--lr-size-2rem)"
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "focus-visible",
+            "deprecated": null
+          }
+        ],
         "methods": [],
         "staticProperties": [],
         "staticMethods": [],
@@ -161720,6 +162014,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -163804,6 +164102,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -171454,6 +171756,10 @@
         "marked",
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "katex",
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -172049,6 +172355,10 @@
         "dompurify",
         "katex",
         "marked",
+        "shiki"
+      ],
+      "optionalPeerEnhancements": [
+        "katex",
         "shiki"
       ],
       "maturity": {
@@ -182185,6 +182495,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -184042,12 +184356,11 @@
           {
             "name": "value-label",
             "property": "valueLabel",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "with-data-table",
@@ -184122,12 +184435,11 @@
           {
             "name": "valueLabel",
             "attribute": "value-label",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "withDataTable",
@@ -184807,6 +185119,15 @@
             "hasDefault": false
           },
           {
+            "name": "validationTarget",
+            "attribute": null,
+            "type": "HTMLElement | null",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "validity",
             "attribute": null,
             "type": "ValidityState",
@@ -184996,7 +185317,7 @@
           {
             "name": "lr-hide",
             "type": "CustomEvent<null>",
-            "cancelable": "always",
+            "cancelable": "conditional",
             "constructor": "CustomEvent"
           },
           {
@@ -186177,6 +186498,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -187638,6 +187963,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -187846,7 +188175,14 @@
         ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
-      "counterparts": [],
+      "counterparts": [
+        {
+          "upstream": "webawesome",
+          "tag": "wa-timeline",
+          "tier": "free",
+          "classification": "rewritten"
+        }
+      ],
       "surface": {
         "attributes": [
           {
@@ -188153,7 +188489,7 @@
             "name": "--lr-timeline-connector-gap",
             "deprecated": null,
             "hasDefault": true,
-            "default": "0px"
+            "default": "0.35em"
           },
           {
             "name": "--lr-timeline-connector-width",
@@ -188171,13 +188507,13 @@
             "name": "--lr-timeline-icon-marker-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-timeline-marker-size)"
+            "default": "2em"
           },
           {
             "name": "--lr-timeline-marker-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-size-1-25rem)"
+            "default": "1em"
           },
           {
             "name": "--lr-timeline-opposite-size",
@@ -188192,7 +188528,12 @@
             "default": "var(--lr-size-20rem)"
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "stacked",
+            "deprecated": null
+          }
+        ],
         "methods": [],
         "staticProperties": [],
         "staticMethods": [],
@@ -188241,7 +188582,14 @@
         "transitive": [],
         "ledger": "scripts/fixtures/component-integration.json"
       },
-      "counterparts": [],
+      "counterparts": [
+        {
+          "upstream": "webawesome",
+          "tag": "wa-timeline-item",
+          "tier": "free",
+          "classification": "rewritten"
+        }
+      ],
       "surface": {
         "attributes": [
           {
@@ -188500,7 +188848,7 @@
             "name": "--lr-timeline-connector-gap",
             "deprecated": null,
             "hasDefault": true,
-            "default": "0px"
+            "default": "0.35em"
           },
           {
             "name": "--lr-timeline-connector-width",
@@ -188512,7 +188860,7 @@
             "name": "--lr-timeline-icon-marker-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-timeline-marker-size)"
+            "default": "2em"
           },
           {
             "name": "--lr-timeline-marker-brand-color",
@@ -188548,7 +188896,7 @@
             "name": "--lr-timeline-marker-size",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-size-1-25rem)"
+            "default": "1em"
           },
           {
             "name": "--lr-timeline-marker-success-color",
@@ -191449,6 +191797,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -192873,6 +193225,16 @@
       "surface": {
         "attributes": [
           {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "call-id",
             "property": "callId",
             "type": "string",
@@ -192972,6 +193334,16 @@
           }
         ],
         "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
           {
             "name": "callId",
             "attribute": "call-id",
@@ -193606,6 +193978,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -195283,12 +195659,11 @@
           {
             "name": "group-summary",
             "property": "groupSummary",
-            "type": "string",
+            "type": "string | undefined",
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "grouped",
@@ -195364,12 +195739,11 @@
           {
             "name": "groupSummary",
             "attribute": "group-summary",
-            "type": "string",
+            "type": "string | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -200477,6 +200851,10 @@
         ],
         "cssStates": [
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "invalid",
             "deprecated": null
           },
@@ -200952,6 +201330,10 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "@aceshooting/lyra-3d",
+        "dompurify"
+      ],
+      "optionalPeerEnhancements": [
         "@aceshooting/lyra-3d",
         "dompurify"
       ],
@@ -201955,6 +202337,9 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "dompurify"
+      ],
+      "optionalPeerEnhancements": [
         "dompurify"
       ],
       "maturity": {
@@ -205082,6 +205467,12 @@
         "marked",
         "shiki"
       ],
+      "optionalPeerEnhancements": [
+        "dompurify",
+        "katex",
+        "marked",
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -206869,8 +207260,8 @@
           ]
         }
       ],
-      "version": "3.15.0",
-      "commit": "9166643c4f340cd3a4771cb25d41c645c58bc3c6",
+      "version": "3.16.0",
+      "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b",
       "components": [
         {
           "tag": "wa-accordion",
@@ -207359,6 +207750,275 @@
               "delegatedMethods": [
                 "focus"
               ]
+            }
+          },
+          "review": {
+            "status": "complete",
+            "source": "published-manifest",
+            "unreviewedSections": []
+          }
+        },
+        {
+          "tag": "wa-ambiance",
+          "module": "components/ambiance/ambiance.js",
+          "tier": "free",
+          "maturity": {
+            "status": "experimental",
+            "since": "3.16",
+            "deprecated": null
+          },
+          "surface": {
+            "attributes": [
+              {
+                "name": "did-ssr",
+                "property": "didSSR",
+                "type": "unknown",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "property": "dir",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "lang",
+                "property": "lang",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "recolor",
+                "property": "recolor",
+                "type": "'brand' | undefined",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              }
+            ],
+            "properties": [
+              {
+                "name": "accent",
+                "attribute": null,
+                "type": "{ color: string; on: string; proportion: number } | null",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "darkest",
+                "attribute": null,
+                "type": "{ color: string; on: string; proportion: number } | null",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "didSSR",
+                "attribute": "did-ssr",
+                "type": "unknown",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "attribute": "dir",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "lang",
+                "attribute": "lang",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "lightest",
+                "attribute": null,
+                "type": "{ color: string; on: string; proportion: number } | null",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "palette",
+                "attribute": null,
+                "type": "{ color: string; on: string; proportion: number }[]",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "recolor",
+                "attribute": "recolor",
+                "type": "'brand' | undefined",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": false
+              }
+            ],
+            "slots": [
+              {
+                "name": "",
+                "deprecated": null
+              }
+            ],
+            "events": [
+              {
+                "name": "wa-error",
+                "type": "unknown",
+                "cancelable": "unspecified-public-documentation"
+              },
+              {
+                "name": "wa-load",
+                "type": "unknown",
+                "cancelable": "unspecified-public-documentation"
+              }
+            ],
+            "parts": [],
+            "cssProperties": [
+              {
+                "name": "--ambiance-1",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-quiet)"
+              },
+              {
+                "name": "--ambiance-2",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-quiet)"
+              },
+              {
+                "name": "--ambiance-3",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-quiet)"
+              },
+              {
+                "name": "--ambiance-4",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-quiet)"
+              },
+              {
+                "name": "--ambiance-5",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-quiet)"
+              },
+              {
+                "name": "--ambiance-accent",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-brand-fill-loud)"
+              },
+              {
+                "name": "--ambiance-darkest",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-05)"
+              },
+              {
+                "name": "--ambiance-lightest",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-95)"
+              },
+              {
+                "name": "--ambiance-on-1",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-on-quiet)"
+              },
+              {
+                "name": "--ambiance-on-2",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-on-quiet)"
+              },
+              {
+                "name": "--ambiance-on-3",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-on-quiet)"
+              },
+              {
+                "name": "--ambiance-on-4",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-on-quiet)"
+              },
+              {
+                "name": "--ambiance-on-5",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-on-quiet)"
+              },
+              {
+                "name": "--ambiance-on-accent",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-brand-on-loud)"
+              },
+              {
+                "name": "--ambiance-on-darkest",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-95)"
+              },
+              {
+                "name": "--ambiance-on-lightest",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-05)"
+              }
+            ],
+            "cssStates": [
+              {
+                "name": "error",
+                "deprecated": null
+              },
+              {
+                "name": "loaded",
+                "deprecated": null
+              }
+            ],
+            "methods": [],
+            "staticProperties": [],
+            "staticMethods": [],
+            "moduleExports": [],
+            "form": {
+              "associated": false,
+              "properties": [],
+              "methods": []
+            },
+            "native": {
+              "forwardedEvents": [],
+              "delegatedMethods": []
             }
           },
           "review": {
@@ -209808,7 +210468,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -210085,7 +210745,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -210270,11 +210930,35 @@
                 "deprecated": null
               },
               {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
                 "name": "link",
                 "deprecated": null
               },
               {
                 "name": "loading",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -210323,28 +211007,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -210355,15 +211017,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -210391,7 +211044,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -210634,7 +211287,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -210692,7 +211345,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -211075,16 +211728,6 @@
                 "default": 3000
               },
               {
-                "name": "currentSlide",
-                "property": "currentSlide",
-                "type": "number",
-                "reflects": true,
-                "inferred": false,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": 0
-              },
-              {
                 "name": "did-ssr",
                 "property": "didSSR",
                 "type": "unknown",
@@ -211162,16 +211805,6 @@
                 "default": false
               },
               {
-                "name": "slides",
-                "property": "slides",
-                "type": "number",
-                "reflects": true,
-                "inferred": false,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": 0
-              },
-              {
                 "name": "slides-per-move",
                 "property": "slidesPerMove",
                 "type": "number",
@@ -211212,16 +211845,6 @@
                 "deprecated": null,
                 "hasDefault": true,
                 "default": 3000
-              },
-              {
-                "name": "currentSlide",
-                "attribute": "currentSlide",
-                "type": "number",
-                "readonly": false,
-                "reflects": true,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": 0
               },
               {
                 "name": "didSSR",
@@ -211299,16 +211922,6 @@
                 "deprecated": null,
                 "hasDefault": true,
                 "default": false
-              },
-              {
-                "name": "slides",
-                "attribute": "slides",
-                "type": "number",
-                "readonly": false,
-                "reflects": true,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": 0
               },
               {
                 "name": "slidesPerMove",
@@ -212206,7 +212819,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -212360,7 +212973,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -212506,6 +213119,30 @@
               {
                 "name": "indeterminate",
                 "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -212553,28 +213190,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -212585,15 +213200,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -212621,7 +213227,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -212751,7 +213357,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -212849,7 +213455,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -213435,7 +214041,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -213660,7 +214266,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -213689,6 +214295,15 @@
               },
               {
                 "name": "validationMessage",
+                "attribute": null,
+                "type": "unknown",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "validationTarget",
                 "attribute": null,
                 "type": "unknown",
                 "readonly": true,
@@ -213982,7 +214597,36 @@
                 "hasDefault": false
               }
             ],
-            "cssStates": [],
+            "cssStates": [
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
+              }
+            ],
             "methods": [
               {
                 "name": "blur",
@@ -214011,28 +214655,6 @@
                         "name": "options",
                         "type": "FocusOptions",
                         "optional": true,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
                         "hasDefault": false
                       }
                     ],
@@ -214120,15 +214742,6 @@
                 ]
               },
               {
-                "name": "resetValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "setCustomValidity",
                 "overloads": [
                   {
@@ -214157,7 +214770,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -215679,6 +216292,10 @@
             "parts": [
               {
                 "name": "button",
+                "deprecated": null
+              },
+              {
+                "name": "copy-button",
                 "deprecated": null
               },
               {
@@ -220976,15 +221593,6 @@
                 "default": false
               },
               {
-                "name": "modal",
-                "attribute": null,
-                "type": "unknown",
-                "readonly": false,
-                "reflects": false,
-                "deprecated": null,
-                "hasDefault": false
-              },
-              {
                 "name": "open",
                 "attribute": "open",
                 "type": "boolean",
@@ -221241,7 +221849,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -221320,7 +221928,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -223720,6 +224328,16 @@
                 "inferred": false,
                 "deprecated": null,
                 "hasDefault": false
+              },
+              {
+                "name": "without-fragment",
+                "property": "withoutFragment",
+                "type": "boolean",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
               }
             ],
             "properties": [
@@ -223778,6 +224396,16 @@
                 "reflects": false,
                 "deprecated": null,
                 "hasDefault": false
+              },
+              {
+                "name": "withoutFragment",
+                "attribute": "without-fragment",
+                "type": "boolean",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
               }
             ],
             "slots": [],
@@ -224076,7 +224704,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -224449,7 +225077,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -224683,6 +225311,34 @@
               {
                 "name": "blank",
                 "deprecated": null
+              },
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -224721,28 +225377,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -224753,15 +225387,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -224889,7 +225514,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -225340,7 +225965,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -225533,16 +226158,6 @@
                 "default": ""
               },
               {
-                "name": "parts",
-                "attribute": null,
-                "type": "DateParts",
-                "readonly": false,
-                "reflects": false,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": "{ ...EMPTY_PARTS }"
-              },
-              {
                 "name": "pill",
                 "attribute": "pill",
                 "type": "boolean",
@@ -225575,7 +226190,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -225614,15 +226229,6 @@
                 "attribute": null,
                 "type": "Date | null",
                 "readonly": true,
-                "reflects": false,
-                "deprecated": null,
-                "hasDefault": false
-              },
-              {
-                "name": "valueInput",
-                "attribute": null,
-                "type": "HTMLInputElement",
-                "readonly": false,
                 "reflects": false,
                 "deprecated": null,
                 "hasDefault": false
@@ -225771,6 +226377,30 @@
               {
                 "name": "disabled",
                 "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -225843,15 +226473,6 @@
                 ]
               },
               {
-                "name": "resetValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "setCustomValidity",
                 "overloads": [
                   {
@@ -225871,7 +226492,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -227780,7 +228401,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -228060,7 +228681,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -228267,7 +228888,35 @@
                 "deprecated": null
               },
               {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
                 "name": "focused",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -228307,28 +228956,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -228339,15 +228966,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -228402,7 +229020,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -229296,7 +229914,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -229550,7 +230168,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -229725,11 +230343,31 @@
                 "deprecated": null
               },
               {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
                 "name": "readonly",
                 "deprecated": null
               },
               {
+                "name": "required",
+                "deprecated": null
+              },
+              {
                 "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -229778,28 +230416,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -229810,15 +230426,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -229855,7 +230462,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -230325,47 +230932,6 @@
                     "returnType": "unspecified-public-documentation"
                   }
                 ]
-              },
-              {
-                "name": "visiblePixelsInViewport",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "element",
-                        "type": "HTMLElement | null",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ],
-                "edgeSemantics": {
-                  "evidence": "pinned-runtime",
-                  "cases": [
-                    {
-                      "case": "null-argument",
-                      "arguments": [
-                        "null"
-                      ],
-                      "outcome": {
-                        "kind": "sentinel",
-                        "value": null
-                      }
-                    },
-                    {
-                      "case": "detached-document-element",
-                      "arguments": [
-                        "detached-document-element"
-                      ],
-                      "outcome": {
-                        "kind": "measurement",
-                        "basis": "ambient-page-viewport"
-                      }
-                    }
-                  ]
-                }
               }
             ],
             "staticProperties": [],
@@ -233198,16 +233764,6 @@
                 "default": null
               },
               {
-                "name": "image-padding",
-                "property": "imagePadding",
-                "type": "number | null",
-                "reflects": false,
-                "inferred": false,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": null
-              },
-              {
                 "name": "label",
                 "property": "label",
                 "type": "string",
@@ -233329,16 +233885,6 @@
               {
                 "name": "imageCoverage",
                 "attribute": "image-coverage",
-                "type": "number | null",
-                "readonly": false,
-                "reflects": false,
-                "deprecated": null,
-                "hasDefault": true,
-                "default": null
-              },
-              {
-                "name": "imagePadding",
-                "attribute": "image-padding",
                 "type": "number | null",
                 "readonly": false,
                 "reflects": false,
@@ -233981,7 +234527,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -234106,7 +234652,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -234201,6 +234747,30 @@
               {
                 "name": "disabled",
                 "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -234209,28 +234779,6 @@
                 "overloads": [
                   {
                     "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
                     "returnType": "unspecified-public-documentation"
                   }
                 ]
@@ -234246,15 +234794,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -234279,14 +234818,7 @@
                 ]
               }
             ],
-            "staticProperties": [
-              {
-                "name": "validators",
-                "type": "Validator[]",
-                "readonly": true,
-                "deprecated": null
-              }
-            ],
+            "staticProperties": [],
             "staticMethods": [],
             "moduleExports": [],
             "form": {
@@ -234435,7 +234967,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -234599,7 +235131,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -234714,7 +235246,36 @@
               }
             ],
             "cssProperties": [],
-            "cssStates": [],
+            "cssStates": [
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
+              }
+            ],
             "methods": [
               {
                 "name": "checkValidity",
@@ -234742,28 +235303,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -234774,15 +235313,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -234810,7 +235340,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -235234,7 +235764,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -235410,7 +235940,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -235500,35 +236030,42 @@
                 "hasDefault": false
               }
             ],
-            "cssStates": [],
+            "cssStates": [
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
+              }
+            ],
             "methods": [
               {
                 "name": "checkValidity",
                 "overloads": [
                   {
                     "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
                     "returnType": "unspecified-public-documentation"
                   }
                 ]
@@ -235544,15 +236081,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -235580,7 +236108,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -236602,7 +237130,12 @@
                 "default": "2rem"
               }
             ],
-            "cssStates": [],
+            "cssStates": [
+              {
+                "name": "focus-visible",
+                "deprecated": null
+              }
+            ],
             "methods": [],
             "staticProperties": [],
             "staticMethods": [],
@@ -236794,7 +237327,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -237048,7 +237581,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -237304,6 +237837,34 @@
               {
                 "name": "blank",
                 "deprecated": null
+              },
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -237342,28 +237903,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -237383,15 +237922,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -237428,7 +237958,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -237783,7 +238313,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -238085,7 +238615,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -238365,11 +238895,27 @@
                 "deprecated": null
               },
               {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
                 "name": "user-invalid",
                 "deprecated": null
               },
               {
                 "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -238402,28 +238948,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -238434,15 +238958,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -239893,7 +240408,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -240047,7 +240562,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -240193,7 +240708,36 @@
                 "hasDefault": false
               }
             ],
-            "cssStates": [],
+            "cssStates": [
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
+              }
+            ],
             "methods": [
               {
                 "name": "blur",
@@ -240239,28 +240783,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -240271,15 +240793,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -240307,7 +240820,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -240624,15 +241137,6 @@
                 "deprecated": null,
                 "hasDefault": true,
                 "default": ""
-              },
-              {
-                "name": "defaultSlot",
-                "attribute": null,
-                "type": "HTMLSlotElement",
-                "readonly": false,
-                "reflects": false,
-                "deprecated": null,
-                "hasDefault": false
               },
               {
                 "name": "didSSR",
@@ -241020,7 +241524,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -241099,7 +241603,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -241408,7 +241912,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -241716,7 +242220,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -241922,7 +242426,35 @@
                 "deprecated": null
               },
               {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
                 "name": "readonly",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -241962,28 +242494,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -241994,15 +242504,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -242300,7 +242801,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -242607,7 +243108,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -242777,6 +243278,34 @@
               {
                 "name": "blank",
                 "deprecated": null
+              },
+              {
+                "name": "disabled",
+                "deprecated": null
+              },
+              {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
+                "deprecated": null
               }
             ],
             "methods": [
@@ -242815,28 +243344,6 @@
                 ]
               },
               {
-                "name": "formStateRestoreCallback",
-                "overloads": [
-                  {
-                    "parameters": [
-                      {
-                        "name": "state",
-                        "type": "string | File | FormData | null",
-                        "optional": false,
-                        "hasDefault": false
-                      },
-                      {
-                        "name": "reason",
-                        "type": "'autocomplete' | 'restore'",
-                        "optional": false,
-                        "hasDefault": false
-                      }
-                    ],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "getForm",
                 "overloads": [
                   {
@@ -242847,15 +243354,6 @@
               },
               {
                 "name": "reportValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
-                "name": "resetValidity",
                 "overloads": [
                   {
                     "parameters": [],
@@ -242972,7 +243470,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -243223,7 +243721,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -243508,7 +244006,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -243527,6 +244025,15 @@
               },
               {
                 "name": "validationMessage",
+                "attribute": null,
+                "type": "unknown",
+                "readonly": true,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "validationTarget",
                 "attribute": null,
                 "type": "unknown",
                 "readonly": true,
@@ -243691,7 +244198,7 @@
               {
                 "name": "wa-hide",
                 "type": "unknown",
-                "cancelable": "always"
+                "cancelable": "conditional"
               },
               {
                 "name": "wa-invalid",
@@ -243830,7 +244337,31 @@
                 "deprecated": null
               },
               {
+                "name": "invalid",
+                "deprecated": null
+              },
+              {
                 "name": "open",
+                "deprecated": null
+              },
+              {
+                "name": "optional",
+                "deprecated": null
+              },
+              {
+                "name": "required",
+                "deprecated": null
+              },
+              {
+                "name": "user-invalid",
+                "deprecated": null
+              },
+              {
+                "name": "user-valid",
+                "deprecated": null
+              },
+              {
+                "name": "valid",
                 "deprecated": null
               }
             ],
@@ -243913,15 +244444,6 @@
                 ]
               },
               {
-                "name": "resetValidity",
-                "overloads": [
-                  {
-                    "parameters": [],
-                    "returnType": "unspecified-public-documentation"
-                  }
-                ]
-              },
-              {
                 "name": "setCustomValidity",
                 "overloads": [
                   {
@@ -243950,7 +244472,7 @@
             "staticProperties": [
               {
                 "name": "validators",
-                "type": "Validator[]",
+                "type": "unknown",
                 "readonly": true,
                 "deprecated": null
               }
@@ -243989,6 +244511,454 @@
                 "blur",
                 "focus"
               ]
+            }
+          },
+          "review": {
+            "status": "complete",
+            "source": "published-manifest",
+            "unreviewedSections": []
+          }
+        },
+        {
+          "tag": "wa-timeline",
+          "module": "components/timeline/timeline.js",
+          "tier": "free",
+          "maturity": {
+            "status": "experimental",
+            "since": "3.16",
+            "deprecated": null
+          },
+          "surface": {
+            "attributes": [
+              {
+                "name": "did-ssr",
+                "property": "didSSR",
+                "type": "unknown",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "property": "dir",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "label",
+                "property": "label",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": ""
+              },
+              {
+                "name": "lang",
+                "property": "lang",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "marker-alignment",
+                "property": "markerAlignment",
+                "type": "'start' | 'center'",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "start"
+              },
+              {
+                "name": "marker-placement",
+                "property": "markerPlacement",
+                "type": "'start' | 'end' | 'alternate'",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "start"
+              },
+              {
+                "name": "orientation",
+                "property": "orientation",
+                "type": "'horizontal' | 'vertical' | 'auto'",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "vertical"
+              }
+            ],
+            "properties": [
+              {
+                "name": "didSSR",
+                "attribute": "did-ssr",
+                "type": "unknown",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "attribute": "dir",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "label",
+                "attribute": "label",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": ""
+              },
+              {
+                "name": "lang",
+                "attribute": "lang",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "markerAlignment",
+                "attribute": "marker-alignment",
+                "type": "'start' | 'center'",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "start"
+              },
+              {
+                "name": "markerPlacement",
+                "attribute": "marker-placement",
+                "type": "'start' | 'end' | 'alternate'",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "start"
+              },
+              {
+                "name": "orientation",
+                "attribute": "orientation",
+                "type": "'horizontal' | 'vertical' | 'auto'",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "vertical"
+              }
+            ],
+            "slots": [
+              {
+                "name": "",
+                "deprecated": null
+              }
+            ],
+            "events": [],
+            "parts": [
+              {
+                "name": "timeline",
+                "deprecated": null
+              }
+            ],
+            "cssProperties": [
+              {
+                "name": "--connector-color",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-color-neutral-fill-normal)"
+              },
+              {
+                "name": "--connector-gap",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "0.35em"
+              },
+              {
+                "name": "--connector-width",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-border-width-m)"
+              },
+              {
+                "name": "--gap",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "var(--wa-space-l)"
+              },
+              {
+                "name": "--icon-marker-size",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "2em"
+              },
+              {
+                "name": "--marker-size",
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "1em"
+              }
+            ],
+            "cssStates": [
+              {
+                "name": "stacked",
+                "deprecated": null
+              }
+            ],
+            "methods": [],
+            "staticProperties": [],
+            "staticMethods": [],
+            "moduleExports": [],
+            "form": {
+              "associated": false,
+              "properties": [],
+              "methods": []
+            },
+            "native": {
+              "forwardedEvents": [],
+              "delegatedMethods": []
+            }
+          },
+          "review": {
+            "status": "complete",
+            "source": "published-manifest",
+            "unreviewedSections": []
+          }
+        },
+        {
+          "tag": "wa-timeline-item",
+          "module": "components/timeline-item/timeline-item.js",
+          "tier": "free",
+          "maturity": {
+            "status": "experimental",
+            "since": "3.16",
+            "deprecated": null
+          },
+          "surface": {
+            "attributes": [
+              {
+                "name": "did-ssr",
+                "property": "didSSR",
+                "type": "unknown",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "property": "dir",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "lang",
+                "property": "lang",
+                "type": "string",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "role",
+                "property": "role",
+                "type": "string",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "listitem"
+              },
+              {
+                "name": "variant",
+                "property": "variant",
+                "type": "'neutral' | 'brand' | 'success' | 'warning' | 'danger'",
+                "reflects": true,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "neutral"
+              },
+              {
+                "name": "with-icon",
+                "property": "withIcon",
+                "type": "boolean",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
+              },
+              {
+                "name": "with-opposite",
+                "property": "withOpposite",
+                "type": "boolean",
+                "reflects": false,
+                "inferred": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
+              }
+            ],
+            "properties": [
+              {
+                "name": "didSSR",
+                "attribute": "did-ssr",
+                "type": "unknown",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "dir",
+                "attribute": "dir",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "lang",
+                "attribute": "lang",
+                "type": "string",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "role",
+                "attribute": "role",
+                "type": "string",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "listitem"
+              },
+              {
+                "name": "variant",
+                "attribute": "variant",
+                "type": "'neutral' | 'brand' | 'success' | 'warning' | 'danger'",
+                "readonly": false,
+                "reflects": true,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": "neutral"
+              },
+              {
+                "name": "withIcon",
+                "attribute": "with-icon",
+                "type": "boolean",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
+              },
+              {
+                "name": "withOpposite",
+                "attribute": "with-opposite",
+                "type": "boolean",
+                "readonly": false,
+                "reflects": false,
+                "deprecated": null,
+                "hasDefault": true,
+                "default": false
+              }
+            ],
+            "slots": [
+              {
+                "name": "",
+                "deprecated": null
+              },
+              {
+                "name": "icon",
+                "deprecated": null
+              },
+              {
+                "name": "opposite",
+                "deprecated": null
+              }
+            ],
+            "events": [],
+            "parts": [
+              {
+                "name": "connector",
+                "deprecated": null
+              },
+              {
+                "name": "content",
+                "deprecated": null
+              },
+              {
+                "name": "marker",
+                "deprecated": null
+              },
+              {
+                "name": "opposite",
+                "deprecated": null
+              },
+              {
+                "name": "timeline-item",
+                "deprecated": null
+              }
+            ],
+            "cssProperties": [
+              {
+                "name": "--connector-gap",
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "--icon-marker-size",
+                "deprecated": null,
+                "hasDefault": false
+              },
+              {
+                "name": "--marker-size",
+                "deprecated": null,
+                "hasDefault": false
+              }
+            ],
+            "cssStates": [],
+            "methods": [],
+            "staticProperties": [],
+            "staticMethods": [],
+            "moduleExports": [],
+            "form": {
+              "associated": false,
+              "properties": [],
+              "methods": []
+            },
+            "native": {
+              "forwardedEvents": [],
+              "delegatedMethods": []
             }
           },
           "review": {
@@ -244212,7 +245182,7 @@
               {
                 "name": "size",
                 "property": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "reflects": true,
                 "inferred": false,
                 "deprecated": null,
@@ -244281,7 +245251,7 @@
               {
                 "name": "size",
                 "attribute": "size",
-                "type": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+                "type": "'xs' | 's' | 'm' | 'l' | 'xl'",
                 "readonly": false,
                 "reflects": true,
                 "deprecated": null,
@@ -266150,6 +267120,69 @@
     },
     {
       "upstream": "webawesome",
+      "upstreamTag": "wa-ambiance",
+      "upstreamTier": "free",
+      "targetTag": null,
+      "classification": "unsupported",
+      "rationale": "wa-ambiance samples an image into a palette and recolors its subtree from it. Lyra has no image-derived theming primitive yet, so the tag is not rewritten; keep wa-ambiance or set the --lr-theme-* inputs on a container by hand.",
+      "decisionSource": "derived",
+      "parity": {
+        "staticApi": "unreviewed",
+        "lightDom": "surface-only",
+        "runtime": {
+          "registration": "unavailable",
+          "optionalPeers": []
+        },
+        "accessibility": {
+          "reviewStatus": "complete",
+          "upstreamProfile": "transparent-content",
+          "targetProfile": "no-tag-owned-behavior",
+          "evidence": {
+            "upstream": "pinned-public-contract",
+            "target": "lyra-authored-contract-and-automated-tests"
+          },
+          "comparison": {
+            "status": "warning-required",
+            "missing": [
+              "semantics:transparent-content"
+            ],
+            "additions": []
+          },
+          "rationale": "no Lyra target does not claim semantics:transparent-content from wa-ambiance; the mapping requires manual accessibility review."
+        },
+        "behaviorReviewFlags": [
+          "unsupported-mapping"
+        ]
+      },
+      "rewrites": {
+        "attributes": [],
+        "properties": [],
+        "events": [],
+        "slots": [],
+        "parts": [],
+        "cssProperties": [],
+        "methods": [],
+        "defaults": []
+      },
+      "normalizations": {
+        "typeEquivalences": [],
+        "structuralTypeAliases": [],
+        "methodParameterTypeEquivalences": [],
+        "defaultEquivalences": [],
+        "derivedDefaultEquivalences": [],
+        "inferredAttributeSuppressions": [],
+        "unknownMethodReturnTypes": [],
+        "cancelabilityEquivalences": [],
+        "cancelabilityPathAdditions": [],
+        "attributePropertyEquivalences": [],
+        "reflectionEquivalences": [],
+        "cssDefaultEquivalences": [],
+        "deprecationEquivalences": []
+      },
+      "drift": []
+    },
+    {
+      "upstream": "webawesome",
       "upstreamTag": "wa-animated-image",
       "upstreamTier": "free",
       "targetTag": "lr-animated-image",
@@ -267113,7 +268146,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -267133,12 +268166,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraButton>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -267330,7 +268357,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "CalloutSize"
           },
           {
@@ -267441,7 +268468,7 @@
       "upstreamTier": "free",
       "targetTag": "lr-carousel",
       "classification": "warning-required",
-      "rationale": "Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class; in v9 the slides member is a read-only live composition count rather than a writable reflected attribute. Migrated handlers that rely on item-specific members or write slides require review.",
+      "rationale": "Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class. Migrated handlers that rely on item-specific members require review.",
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -267466,8 +268493,7 @@
           "rationale": "wa-carousel and lr-carousel share the reviewed behavior profile: A named carousel provides one keyboard navigation stop, slide state, and change announcements."
         },
         "behaviorReviewFlags": [
-          "event-detail-slide-type-widening",
-          "readonly-derived-slide-count"
+          "event-detail-slide-type-widening"
         ]
       },
       "rewrites": {
@@ -267526,23 +268552,11 @@
       },
       "drift": [
         {
-          "code": "missing-attribute",
-          "section": "attributes",
-          "member": "slides"
-        },
-        {
           "code": "event-type-mismatch",
           "section": "events",
           "member": "wa-slide-change",
           "expected": "{ index: number, slide: LyraCarouselItem }",
           "actual": "CustomEvent<{ index: number; slide: HTMLElement }>"
-        },
-        {
-          "code": "readonly-mismatch",
-          "section": "properties",
-          "member": "slides",
-          "expected": false,
-          "actual": true
         }
       ]
     },
@@ -267867,7 +268881,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -267881,12 +268895,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraCheckbox>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -267999,7 +269007,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize | undefined"
           }
         ],
@@ -268269,7 +269277,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -268313,12 +269321,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraColorPicker>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -270574,7 +271576,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -271638,7 +272640,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -271658,12 +272660,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraInput>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -271856,14 +272852,8 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
-          },
-          {
-            "memberKind": "property",
-            "member": "parts",
-            "upstream": "DateParts",
-            "target": "LyraKnownDateParts"
           },
           {
             "memberKind": "attribute",
@@ -271888,12 +272878,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraKnownDate>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -272604,7 +273588,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -272618,12 +273602,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraInput>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -272912,7 +273890,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -272938,12 +273916,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraOtpInput>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -273001,8 +273973,8 @@
       "upstreamTag": "wa-page",
       "upstreamTier": "free",
       "targetTag": "lr-page",
-      "classification": "warning-required",
-      "rationale": "Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport.",
+      "classification": "exact",
+      "rationale": null,
       "decisionSource": "derived",
       "parity": {
         "staticApi": "reviewed",
@@ -273026,51 +273998,7 @@
           },
           "rationale": "wa-page and lr-page share the reviewed behavior profile: An application page composes named header, navigation, main, and complementary regions."
         },
-        "behaviorReviewFlags": [
-          "method-edge-return-sentinel-divergence"
-        ],
-        "methodEdges": [
-          {
-            "method": "visiblePixelsInViewport",
-            "evidence": {
-              "upstream": "pinned-package-black-box",
-              "target": "lyra-authored-contract-and-automated-tests"
-            },
-            "cases": [
-              {
-                "case": "null-argument",
-                "arguments": [
-                  "null"
-                ],
-                "upstream": {
-                  "kind": "sentinel",
-                  "value": null
-                },
-                "target": {
-                  "kind": "sentinel",
-                  "value": 0
-                },
-                "status": "different"
-              },
-              {
-                "case": "detached-document-element",
-                "arguments": [
-                  "detached-document-element"
-                ],
-                "upstream": {
-                  "kind": "measurement",
-                  "basis": "ambient-page-viewport"
-                },
-                "target": {
-                  "kind": "sentinel",
-                  "value": 0
-                },
-                "status": "different"
-              }
-            ],
-            "rationale": "Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport."
-          }
-        ]
+        "behaviorReviewFlags": []
       },
       "rewrites": {
         "attributes": [],
@@ -274609,7 +275537,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -274617,12 +275545,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraRadio>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -274739,7 +275661,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -274753,12 +275675,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraRadioGroup>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -275005,7 +275921,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraRatingSize"
           },
           {
@@ -275019,12 +275935,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraRating>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -275686,7 +276596,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -275706,12 +276616,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraSelect>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -275941,7 +276845,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -276606,7 +277510,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -276620,12 +277524,6 @@
             "member": "value",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraSwitch>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -277041,7 +277939,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "BadgeSize"
           },
           {
@@ -277166,7 +278064,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -277349,7 +278247,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -277357,12 +278255,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraTextarea>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -277518,7 +278410,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraSize"
           },
           {
@@ -277532,12 +278424,6 @@
             "member": "name",
             "upstream": "string | null",
             "target": "string"
-          },
-          {
-            "memberKind": "staticProperty",
-            "member": "validators",
-            "upstream": "Validator[]",
-            "target": "LyraFormValidator<LyraTimeInput>[]"
           }
         ],
         "structuralTypeAliases": [],
@@ -277617,6 +278503,229 @@
             "targetReplacement": null
           }
         ]
+      },
+      "drift": []
+    },
+    {
+      "upstream": "webawesome",
+      "upstreamTag": "wa-timeline",
+      "upstreamTier": "free",
+      "targetTag": "lr-timeline",
+      "classification": "rewritten",
+      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "decisionSource": "derived",
+      "parity": {
+        "staticApi": "reviewed",
+        "lightDom": "surface-only",
+        "runtime": {
+          "registration": "all",
+          "optionalPeers": []
+        },
+        "accessibility": {
+          "reviewStatus": "complete",
+          "upstreamProfile": "timeline",
+          "targetProfile": "timeline",
+          "evidence": {
+            "upstream": "pinned-public-contract",
+            "target": "lyra-authored-contract-and-automated-tests"
+          },
+          "comparison": {
+            "status": "equivalent",
+            "missing": [],
+            "additions": []
+          },
+          "rationale": "wa-timeline and lr-timeline share the reviewed behavior profile: A list of events named by its label (or a localized default) that keeps the reading order of its items."
+        },
+        "behaviorReviewFlags": []
+      },
+      "rewrites": {
+        "attributes": [],
+        "properties": [],
+        "events": [],
+        "slots": [],
+        "parts": [],
+        "cssProperties": [
+          {
+            "from": "--gap",
+            "to": "--lr-timeline-gap"
+          },
+          {
+            "from": "--marker-size",
+            "to": "--lr-timeline-marker-size"
+          },
+          {
+            "from": "--icon-marker-size",
+            "to": "--lr-timeline-icon-marker-size"
+          },
+          {
+            "from": "--connector-color",
+            "to": "--lr-timeline-connector-color"
+          },
+          {
+            "from": "--connector-width",
+            "to": "--lr-timeline-connector-width"
+          },
+          {
+            "from": "--connector-gap",
+            "to": "--lr-timeline-connector-gap"
+          }
+        ],
+        "methods": [],
+        "defaults": []
+      },
+      "normalizations": {
+        "typeEquivalences": [
+          {
+            "memberKind": "attribute",
+            "member": "orientation",
+            "upstream": "'horizontal' | 'vertical' | 'auto'",
+            "target": "LyraTimelineOrientation"
+          },
+          {
+            "memberKind": "attribute",
+            "member": "marker-placement",
+            "upstream": "'start' | 'end' | 'alternate'",
+            "target": "LyraTimelineMarkerPlacement"
+          },
+          {
+            "memberKind": "attribute",
+            "member": "marker-alignment",
+            "upstream": "'start' | 'center'",
+            "target": "LyraTimelineMarkerAlignment"
+          }
+        ],
+        "structuralTypeAliases": [],
+        "methodParameterTypeEquivalences": [],
+        "defaultEquivalences": [],
+        "derivedDefaultEquivalences": [],
+        "inferredAttributeSuppressions": [],
+        "unknownMethodReturnTypes": [],
+        "cancelabilityEquivalences": [],
+        "cancelabilityPathAdditions": [],
+        "attributePropertyEquivalences": [],
+        "reflectionEquivalences": [],
+        "cssDefaultEquivalences": [
+          {
+            "member": "--gap",
+            "upstreamHasDefault": true,
+            "upstream": "var(--wa-space-l)",
+            "targetHasDefault": true,
+            "target": "var(--lr-space-l)"
+          },
+          {
+            "member": "--connector-color",
+            "upstreamHasDefault": true,
+            "upstream": "var(--wa-color-neutral-fill-normal)",
+            "targetHasDefault": true,
+            "target": "var(--lr-timeline-rail-color)"
+          },
+          {
+            "member": "--connector-width",
+            "upstreamHasDefault": true,
+            "upstream": "var(--wa-border-width-m)",
+            "targetHasDefault": true,
+            "target": "var(--lr-timeline-rail-width)"
+          }
+        ],
+        "deprecationEquivalences": []
+      },
+      "drift": []
+    },
+    {
+      "upstream": "webawesome",
+      "upstreamTag": "wa-timeline-item",
+      "upstreamTier": "free",
+      "targetTag": "lr-timeline-item",
+      "classification": "rewritten",
+      "rationale": "All reviewed differences are covered by deterministic member rewrites.",
+      "decisionSource": "derived",
+      "parity": {
+        "staticApi": "reviewed",
+        "lightDom": "surface-only",
+        "runtime": {
+          "registration": "all",
+          "optionalPeers": []
+        },
+        "accessibility": {
+          "reviewStatus": "complete",
+          "upstreamProfile": "timeline-item",
+          "targetProfile": "timeline-item",
+          "evidence": {
+            "upstream": "pinned-public-contract",
+            "target": "lyra-authored-contract-and-automated-tests"
+          },
+          "comparison": {
+            "status": "equivalent",
+            "missing": [],
+            "additions": []
+          },
+          "rationale": "wa-timeline-item and lr-timeline-item share the reviewed behavior profile: A list item that keeps the semantics and reading order of its authored content; its marker is decorative."
+        },
+        "behaviorReviewFlags": []
+      },
+      "rewrites": {
+        "attributes": [],
+        "properties": [],
+        "events": [],
+        "slots": [],
+        "parts": [],
+        "cssProperties": [
+          {
+            "from": "--marker-size",
+            "to": "--lr-timeline-marker-size"
+          },
+          {
+            "from": "--icon-marker-size",
+            "to": "--lr-timeline-icon-marker-size"
+          },
+          {
+            "from": "--connector-gap",
+            "to": "--lr-timeline-connector-gap"
+          }
+        ],
+        "methods": [],
+        "defaults": []
+      },
+      "normalizations": {
+        "typeEquivalences": [
+          {
+            "memberKind": "attribute",
+            "member": "variant",
+            "upstream": "'neutral' | 'brand' | 'success' | 'warning' | 'danger'",
+            "target": "LyraVariant"
+          }
+        ],
+        "structuralTypeAliases": [],
+        "methodParameterTypeEquivalences": [],
+        "defaultEquivalences": [],
+        "derivedDefaultEquivalences": [],
+        "inferredAttributeSuppressions": [],
+        "unknownMethodReturnTypes": [],
+        "cancelabilityEquivalences": [],
+        "cancelabilityPathAdditions": [],
+        "attributePropertyEquivalences": [],
+        "reflectionEquivalences": [],
+        "cssDefaultEquivalences": [
+          {
+            "member": "--connector-gap",
+            "upstreamHasDefault": false,
+            "targetHasDefault": true,
+            "target": "0.35em"
+          },
+          {
+            "member": "--icon-marker-size",
+            "upstreamHasDefault": false,
+            "targetHasDefault": true,
+            "target": "2em"
+          },
+          {
+            "member": "--marker-size",
+            "upstreamHasDefault": false,
+            "targetHasDefault": true,
+            "target": "1em"
+          }
+        ],
+        "deprecationEquivalences": []
       },
       "drift": []
     },
@@ -277838,7 +278947,7 @@
           {
             "memberKind": "attribute",
             "member": "size",
-            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+            "upstream": "'xs' | 's' | 'm' | 'l' | 'xl'",
             "target": "LyraToastSize"
           },
           {

@@ -19,7 +19,8 @@
 //
 
 import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
-import { readDeclarations, splitTopLevel } from './css-declarations.mjs';
+import { readDeclarations, splitTopLevel, stripCssComments } from './css-declarations.mjs';
+import { blankComments, closingBracket, quotedEnd } from './migration-lexer.mjs';
 
 export const THEME_SCOPE_RULE = 'theme-scopes';
 const THEME_SCOPE_MARKER = 'data-lr-theme-scope';
@@ -27,9 +28,7 @@ const THEME_SCOPE_MARKER = 'data-lr-theme-scope';
 const CONSUMED = new Set(THEME_SCOPE_VOCABULARY.consumedInputs);
 const OUTPUTS = new Set(THEME_SCOPE_VOCABULARY.outputs);
 const FEEDING = new Set(THEME_SCOPE_VOCABULARY.feedingOutputs);
-const SCOPE_ATTRIBUTE = new RegExp(
-  `(?:^|[\\s/])[?.:@]?(?:${THEME_SCOPE_VOCABULARY.scopeAttributes.join('|')})(?=[\\s=/>]|$)`,
-);
+const SCOPE_ATTRIBUTES = new Set(THEME_SCOPE_VOCABULARY.scopeAttributes);
 const SCOPE_CLASS = new RegExp(`(?:^|[\\s"'\`{])(?:${THEME_SCOPE_VOCABULARY.scopeClasses.join('|')})(?=[\\s"'\`}]|$)`);
 const MARKUP_EXTENSIONS = new Set(['html', 'htm', 'js', 'mjs', 'cjs', 'ts', 'mts', 'cts', 'jsx', 'tsx', 'vue', 'svelte', 'astro']);
 const CSS_EXTENSIONS = new Set(['css', 'scss', 'less', 'pcss', 'postcss']);
@@ -85,21 +84,60 @@ function* startTags(text) {
   }
 }
 
-/** The text of the tag's style binding value, or null (static, Lit, Vue and JSX forms). */
-function styleValue(attributes) {
-  const match = /(?:^|\s)[.:]?style\s*=\s*/.exec(attributes);
-  if (!match) return null;
-  const rest = attributes.slice(match.index + match[0].length);
-  const opener = rest[0];
-  if (opener === '"' || opener === "'") return rest.slice(1, rest.indexOf(opener, 1) === -1 ? undefined : rest.indexOf(opener, 1));
-  const start = opener === '$' && rest[1] === '{' ? 2 : opener === '{' ? 1 : -1;
-  if (start < 0) return rest.split(/\s/)[0];
-  let depth = 1;
-  for (let index = start; index < rest.length; index++) {
-    if (rest[index] === '{') depth += 1;
-    else if (rest[index] === '}' && --depth === 0) return rest.slice(start, index);
+/** Every attribute of a start tag as `{ name, value }`, `value` without its quotes or expression braces. */
+function attributeList(attributes) {
+  const found = [];
+  let index = 0;
+  while (index < attributes.length) {
+    if (/[\s/]/.test(attributes[index])) {
+      index += 1;
+      continue;
+    }
+    // `${...}` element parts and `{...spread}` expressions stand where a name would.
+    const expression = attributes[index] === '{' ? index : attributes.startsWith('${', index) ? index + 1 : -1;
+    if (expression >= 0) {
+      const close = closingBracket(attributes, expression);
+      index = close < 0 ? attributes.length : close + 1;
+      continue;
+    }
+    const name = /^[^\s=/{]+|^./s.exec(attributes.slice(index))[0];
+    index += name.length;
+    const equals = /^\s*=\s*/.exec(attributes.slice(index));
+    if (!equals) {
+      found.push({ name, value: '' });
+      continue;
+    }
+    index += equals[0].length;
+    const opener = attributes[index];
+    const brace = opener === '{' ? index : attributes.startsWith('${', index) ? index + 1 : -1;
+    let start = index;
+    let end;
+    if (opener === '"' || opener === "'") {
+      start = index + 1;
+      end = attributes.indexOf(opener, start);
+      if (end < 0) end = attributes.length;
+      index = end + 1;
+    } else if (brace >= 0) {
+      start = brace + 1;
+      end = closingBracket(attributes, brace);
+      if (end < 0) end = attributes.length;
+      index = end + 1;
+    } else {
+      end = index + /^\S*/.exec(attributes.slice(index))[0].length;
+      index = end;
+    }
+    found.push({ name, value: attributes.slice(start, end) });
   }
-  return rest.slice(start);
+  return found;
+}
+
+/** The attribute a static, Lit (`.x`, `?x`), Vue (`:x`, `v-bind:x`) or Svelte binding sets. */
+const boundName = (name) => name.replace(/^(?:v-bind:|[.:?@])/, '');
+
+/** The values of every attribute or binding for one of `names`, or null without any. */
+function bindingValue(attributes, names) {
+  const values = attributeList(attributes).filter(({ name }) => names.includes(boundName(name))).map(({ value }) => value);
+  return values.length > 0 ? values.join(' ; ') : null;
 }
 
 /** Custom properties a style value DECLARES (`--x: …` or a `'--x': …` object key), not ones it reads. */
@@ -107,10 +145,41 @@ const declaredIn = (value) => [...value.matchAll(/(--lr-(?:theme-)?[a-z0-9-]+)\s
 const consumedIn = (value) => [...new Set(declaredIn(value).filter((name) => CONSUMED.has(name)))];
 const feedingIn = (value) => [...new Set(declaredIn(value).filter((name) => FEEDING.has(name)))];
 
-/** A repeated template: the tag sits inside a list-rendering construct that has not closed yet. */
-function insideRepeat(text, offset) {
-  const before = text.slice(Math.max(0, offset - 600), offset);
-  return /\.map\(\s*(?:\([^)]*\)|[\w$]+)\s*=>|\brepeat\(|\bv-for=|\*ngFor=|\{#each\b|\.forEach\(/.test(before);
+const LOOP_CALL = /(?:\.\s*(?:map|flatMap|forEach)|\brepeat)\s*\(/g;
+const LOOP_ATTRIBUTE = /^(?:v-for|\*ngFor)$/;
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+/** `[start, end)` of every list-rendering construct: the call, the looped element or the `{#each}` block. */
+function loopRanges(text, tags) {
+  const ranges = [];
+  for (const match of text.matchAll(LOOP_CALL)) {
+    const close = closingBracket(text, match.index + match[0].length - 1);
+    ranges.push([match.index, close < 0 ? text.length : close]);
+  }
+  const each = [];
+  for (const match of text.matchAll(/\{(?<kind>#|\/)each\b/g)) {
+    if (match.groups.kind === '#') each.push(match.index);
+    else if (each.length > 0) ranges.push([each.pop(), match.index]);
+  }
+  for (const start of each) ranges.push([start, text.length]);
+  for (const tag of tags) {
+    if (!attributeList(tag.attributes).some(({ name }) => LOOP_ATTRIBUTE.test(name))) continue;
+    ranges.push([tag.start, elementEnd(text, tag)]);
+  }
+  return ranges;
+}
+
+/** Offset of the end tag closing `tag`; the tag's own end when it has no content. */
+function elementEnd(text, tag) {
+  const tagEnd = tag.attributesStart + tag.attributes.length;
+  if (VOID_TAGS.has(tag.tag.toLowerCase()) || tag.attributes.endsWith('/')) return tagEnd;
+  let depth = 1;
+  for (const match of text.slice(tagEnd).matchAll(new RegExp(`<(/?)${tag.tag}(?=[\\s/>])[^>]*>`, 'gi'))) {
+    if (match[1]) depth -= 1;
+    else if (!match[0].endsWith('/>')) depth += 1;
+    if (depth === 0) return tagEnd + match.index;
+  }
+  return text.length;
 }
 
 function selectorIsScope(selector) {
@@ -147,16 +216,23 @@ function subjectCompound(selector) {
   return selector.slice(start);
 }
 
-const SCOPE_FRAGMENTS = [':root', 'html', ...THEME_SCOPE_VOCABULARY.scopeClasses.map((name) => `.${name}`),
-  ...THEME_SCOPE_VOCABULARY.scopeAttributes.map((name) => `[${name}`)];
+// Whole simple selectors only: `.html-preview`, `.lr-dark-header` and `[data-lr-mode-toggle]` merely
+// start with a scope's name.
+const SCOPE_SELECTOR = new RegExp([
+  ':root(?![\\w-])',
+  '(?<![\\w.#\\-\\[:="\'\\\\])html(?![\\w-])',
+  `\\.(?:${THEME_SCOPE_VOCABULARY.scopeClasses.join('|')})(?![\\w-])`,
+  `\\[\\s*(?:${THEME_SCOPE_VOCABULARY.scopeAttributes.join('|')})\\s*(?=[\\]=~|^$*])`,
+].join('|'));
+const LOOK_BOUNDARY = /\[\s*data-lr-look\s*(?=[\]=~|^$*])/;
 
 /** True when `selector` only ever matches theme scopes. */
 export function isThemeScopeSelector(selector) {
   const trimmed = withoutNegations(selector.trim());
   const subject = subjectCompound(trimmed);
-  if (SCOPE_FRAGMENTS.some((fragment) => subject.includes(fragment))) return true;
+  if (SCOPE_SELECTOR.test(subject)) return true;
   // A look's scoped mode aliases: `.light` / `.dark` inside (or on) a [data-lr-look] boundary.
-  return /\.(?:light|dark)\b/.test(subject) && trimmed.includes('[data-lr-look');
+  return /\.(?:light|dark)(?![\w-])/.test(subject) && LOOK_BOUNDARY.test(trimmed);
 }
 
 function cssReports(css, offset, text, file, warn) {
@@ -203,8 +279,10 @@ function readDeclarationsWithOffsets(css) {
  * report schema (`file`, `line`, `column`, `action`, ...). Shared by the standalone rule and the
  * `rules` of a migration profile.
  */
-export function analyzeThemeScopes(text, { file = 'input' } = {}) {
+export function analyzeThemeScopes(source, { file = 'input' } = {}) {
   const extension = extensionOf(file);
+  // Commented-out markup and code is neither marked nor reported; offsets stay those of the file.
+  const text = CSS_EXTENSIONS.has(extension) ? stripCssComments(source) : blankComments(source, extension);
   const warnings = [];
   const marker = JSX_EXTENSIONS.has(extension) ? ` ${THEME_SCOPE_MARKER}=""` : ` ${THEME_SCOPE_MARKER}`;
   const warn = (position, { code, tag = null, member = null, target = null, message }) => warnings.push({
@@ -230,13 +308,15 @@ export function analyzeThemeScopes(text, { file = 'input' } = {}) {
   if (!MARKUP_EXTENSIONS.has(extension) && extension !== '') return { insertions: [], warnings, marker };
 
   const insertions = [];
-  for (const tag of startTags(text)) {
-    const value = styleValue(tag.attributes);
+  const tags = [...startTags(text)];
+  let loops;
+  for (const tag of tags) {
+    const value = bindingValue(tag.attributes, ['style']);
     if (value === null) continue;
     const inputs = consumedIn(value);
     const feeding = feedingIn(value);
     if (!inputs.length && !feeding.length) {
-      if (/\.\.\.\s*[\w$.]+/.test(value) && /style/.test(tag.attributes)) {
+      if (/\.\.\.\s*[\w$.]+/.test(value)) {
         warn(lineColumn(text, tag.start), {
           code: 'THEME_SCOPE_DYNAMIC_INPUT_REVIEW',
           target: THEME_SCOPE_MARKER,
@@ -246,8 +326,10 @@ export function analyzeThemeScopes(text, { file = 'input' } = {}) {
       continue;
     }
     // `data-lr-not-a-scope` documents a deliberate negative control (a test that proves a plain wrapper is not a scope).
-    if (/\sdata-lr-not-a-scope(?=[\s=>]|$)/.test(tag.attributes)) continue;
-    if (tag.tag.toLowerCase() === 'html' || SCOPE_ATTRIBUTE.test(tag.attributes) || SCOPE_CLASS.test(classValue(tag.attributes))) continue;
+    const names = new Set(attributeList(tag.attributes).map(({ name }) => boundName(name)));
+    if (names.has('data-lr-not-a-scope')) continue;
+    if (tag.tag.toLowerCase() === 'html' || [...names].some((name) => SCOPE_ATTRIBUTES.has(name))
+      || SCOPE_CLASS.test(bindingValue(tag.attributes, ['class', 'className']) ?? '')) continue;
     const position = lineColumn(text, tag.start);
     const members = [...inputs, ...feeding];
     insertions.push({ offset: tag.attributesStart, change: {
@@ -257,7 +339,8 @@ export function analyzeThemeScopes(text, { file = 'input' } = {}) {
         ? `Mark <${tag.tag}> with ${THEME_SCOPE_MARKER}: its inline ${inputs.join(', ')} must re-derive the Lyra token layer for the components below it.`
         : `Mark <${tag.tag}> with ${THEME_SCOPE_MARKER}: other shared outputs derive from its inline ${feeding.join(', ')}, and only a theme scope re-derives them.`,
     } });
-    if (insideRepeat(text, tag.start)) {
+    loops ??= loopRanges(text, tags);
+    if (loops.some(([start, end]) => tag.start >= start && tag.start < end)) {
       warn(position, {
         code: 'THEME_SCOPE_REPEATED_REVIEW',
         tag: tag.tag,
@@ -277,10 +360,13 @@ export function analyzeThemeScopes(text, { file = 'input' } = {}) {
         : `setProperty('${match[2]}') sets a shared output that other outputs derive from: they follow it only on a theme scope (${THEME_SCOPE_MARKER}).`,
     });
   }
-  for (const match of text.matchAll(/\bcss`([^`]*)`/g)) cssReports(match[1], match.index + 4, text, file, warn);
+  for (const match of text.matchAll(/\bcss`/g)) {
+    const start = match.index + match[0].length;
+    cssReports(stripCssComments(text.slice(start, quotedEnd(text, start - 1) - 1)), start, text, file, warn);
+  }
   if (extension === 'html' || extension === 'htm' || extension === 'vue' || extension === 'svelte' || extension === 'astro') {
     for (const match of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
-      cssReports(match[1], match.index + match[0].indexOf('>') + 1, text, file, warn);
+      cssReports(stripCssComments(match[1]), match.index + match[0].indexOf('>') + 1, text, file, warn);
     }
   }
 
@@ -298,11 +384,4 @@ export function migrateThemeScopes(text, { file = 'input' } = {}) {
     content = `${content.slice(0, offset)}${marker}${content.slice(offset)}`;
   }
   return { content, changes: insertions.map(({ change }) => change), warnings };
-}
-
-/** The text of the tag's class/className binding, or '' (any form). */
-function classValue(attributes) {
-  const match = /(?:^|\s)[.:]?(?:class|className)\s*=\s*/.exec(attributes);
-  if (!match) return '';
-  return attributes.slice(match.index + match[0].length, match.index + match[0].length + 400);
 }

@@ -92,6 +92,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -160,14 +161,9 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/details/accordion.test.ts",
-              "test": "renders motion by default and applies the reduced-motion kill switch to panel and icon",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -249,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 611,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -273,6 +269,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -313,6 +310,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -394,14 +392,9 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/details/accordion.test.ts",
-              "test": "renders motion by default and applies the reduced-motion kill switch to panel and icon",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -472,7 +465,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 611,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -496,6 +489,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -2030,7 +2024,7 @@
           "evidence": [
             {
               "file": "src/components/media/animated-image/animated-image.class.ts",
-              "line": 307,
+              "line": 308,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -2554,6 +2548,7 @@
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-hardening.test.ts",
           "src/components/layout/app-rail/app-rail-initial-focus.test.ts",
+          "src/components/layout/app-rail/app-rail-item-disabled-toggle.test.ts",
           "src/components/layout/app-rail/app-rail-item-hardening.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
@@ -3048,6 +3043,7 @@
           "src/components/layout/app-rail/app-rail-frame-border.test.ts",
           "src/components/layout/app-rail/app-rail-hardening.test.ts",
           "src/components/layout/app-rail/app-rail-initial-focus.test.ts",
+          "src/components/layout/app-rail/app-rail-item-disabled-toggle.test.ts",
           "src/components/layout/app-rail/app-rail-item-hardening.test.ts",
           "src/components/layout/app-rail/app-rail-item-overlay-meta.test.ts",
           "src/components/layout/app-rail/app-rail-item-remediation.test.ts",
@@ -3397,8 +3393,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/archive-viewer/zip-resource-guard.ts",
-              "line": 1,
+              "file": "src/components/viewers/archive-viewer/archive-viewer.test.ts",
+              "line": 6,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4087,7 +4083,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/audio-visualizer/audio-visualizer.test.ts",
-              "line": 410,
+              "line": 411,
               "kind": "320px allocation test signal"
             }
           ]
@@ -7922,6 +7918,7 @@
           "src/components/forms/button/button-min-inline-size.test.ts",
           "src/components/forms/button/button-remediation.test.ts",
           "src/components/forms/button/button-state-restoration.test.ts",
+          "src/components/forms/button/button-validity-states.test.ts",
           "src/components/forms/button/button-w13-label-wrap.test.ts",
           "src/components/forms/button/button.test.ts"
         ],
@@ -11033,7 +11030,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/chat-viewport/chat-viewport.class.ts",
-              "line": 896,
+              "line": 904,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -12680,10 +12677,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/chunk-inspector/chunk-inspector.class.ts",
+              "line": 623,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -12708,7 +12711,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -12716,6 +12719,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/chunk-inspector/chunk-inspector-coverage.test.ts",
+          "src/components/retrieval/chunk-inspector/chunk-inspector-hardening.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-keyed-rows.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-membership-cost.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-registration.test.ts",
@@ -12885,6 +12889,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/citation-badge/citation-badge-hardening.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-host-click.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-remediation.test.ts",
@@ -12927,6 +12932,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/retrieval/claim-evidence/claim-evidence-hardening.test.ts",
+              "test": "moves focus to the base region when every claim is removed",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/retrieval/claim-evidence/claim-evidence.test.ts",
               "test": "keeps exactly one overall claim owner across explicit-empty and dynamic host naming",
@@ -13055,6 +13066,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/claim-evidence/claim-evidence-hardening.test.ts",
           "src/components/retrieval/claim-evidence/claim-evidence-keyed-rows.test.ts",
           "src/components/retrieval/claim-evidence/claim-evidence-remediation.test.ts",
           "src/components/retrieval/claim-evidence/claim-evidence.test.ts"
@@ -13912,7 +13924,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1385,
+              "line": 1397,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16763,7 +16775,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/conversation-item/conversation-item.class.ts",
-              "line": 450,
+              "line": 467,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17151,7 +17163,7 @@
           "evidence": [
             {
               "file": "src/components/utility/counter/counter.class.ts",
-              "line": 232,
+              "line": 233,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17584,6 +17596,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/viewers/csv-viewer/csv-viewer-input.test.ts",
+          "src/components/viewers/csv-viewer/csv-viewer-jump-search.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-load-lifecycle.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-max-height.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-move-while-loading.test.ts",
@@ -18212,7 +18225,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2539,
+              "line": 2534,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18669,7 +18682,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/dataset-viewer/dataset-viewer.class.ts",
-              "line": 18,
+              "line": 19,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18711,6 +18724,8 @@
           "src/components/viewers/dataset-viewer/dataset-peer-boundary.test.ts",
           "src/components/viewers/dataset-viewer/dataset-viewer-coverage-cells.test.ts",
           "src/components/viewers/dataset-viewer/dataset-viewer-coverage-page-scroll.test.ts",
+          "src/components/viewers/dataset-viewer/dataset-viewer-hardening.test.ts",
+          "src/components/viewers/dataset-viewer/dataset-viewer-jump-search.test.ts",
           "src/components/viewers/dataset-viewer/dataset-viewer-load-lifecycle.test.ts",
           "src/components/viewers/dataset-viewer/dataset-viewer-max-height.test.ts",
           "src/components/viewers/dataset-viewer/dataset-viewer-public-admission.test.ts",
@@ -19617,6 +19632,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -19710,14 +19726,9 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/details/accordion.test.ts",
-              "test": "renders motion by default and applies the reduced-motion kill switch to panel and icon",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -19788,7 +19799,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 611,
+              "line": 613,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19812,6 +19823,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -19869,6 +19881,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/overlays/dialog/confirm.test.ts",
+              "test": "is accessible while open",
+              "target": "dialog",
+              "state": "open"
+            },
             {
               "file": "src/components/overlays/dialog/dialog-close-composition.test.ts",
               "test": "is accessible while open with the composed close control",
@@ -19933,6 +19951,12 @@
               "file": "src/components/overlays/dialog/dialog.test.ts",
               "test": "removes the close button with without-close-button and keeps it by default",
               "target": "without",
+              "state": "open"
+            },
+            {
+              "file": "src/components/overlays/dialog/prompt.test.ts",
+              "test": "is accessible while open and returns focus to the opener",
+              "target": "dialog",
               "state": "open"
             },
             {
@@ -20094,6 +20118,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/dialog/confirm-lazy.test.ts",
           "src/components/overlays/dialog/confirm.test.ts",
           "src/components/overlays/dialog/dialog-close-composition.test.ts",
           "src/components/overlays/dialog/dialog-content-boundaries.test.ts",
@@ -20804,7 +20829,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 518,
+              "line": 538,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20843,6 +20868,7 @@
         "tests": [
           "src/components/viewers/document-compare/document-compare-b25.test.ts",
           "src/components/viewers/document-compare/document-compare-coverage-version-reset.test.ts",
+          "src/components/viewers/document-compare/document-compare-hardening.test.ts",
           "src/components/viewers/document-compare/document-compare-registration.test.ts",
           "src/components/viewers/document-compare/document-compare.test.ts"
         ],
@@ -21253,6 +21279,7 @@
           "src/components/viewers/document-preview/document-preview-b25.test.ts",
           "src/components/viewers/document-preview/document-preview-coverage-local-input.test.ts",
           "src/components/viewers/document-preview/document-preview-fetch-lifecycle.test.ts",
+          "src/components/viewers/document-preview/document-preview-hardening.test.ts",
           "src/components/viewers/document-preview/document-preview-local.test.ts",
           "src/components/viewers/document-preview/document-preview-remediation.test.ts",
           "src/components/viewers/document-preview/document-preview-transport-ownership.test.ts",
@@ -21395,7 +21422,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 459,
+              "line": 461,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21436,6 +21463,7 @@
           "src/components/viewers/document-viewer/citation-to-document.test.ts",
           "src/components/viewers/document-viewer/document-viewer-b25.test.ts",
           "src/components/viewers/document-viewer/document-viewer-data.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-hardening.test.ts",
           "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
           "src/components/viewers/document-viewer/document-viewer-kinds.test.ts",
           "src/components/viewers/document-viewer/document-viewer-remediation.test.ts",
@@ -21632,6 +21660,7 @@
         "tests": [
           "src/components/viewers/docx-viewer/docx-loader.test.ts",
           "src/components/viewers/docx-viewer/docx-resource-guard.test.ts",
+          "src/components/viewers/docx-viewer/docx-viewer-hardening.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-load-lifecycle.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-register.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-remediation.test.ts",
@@ -22463,15 +22492,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/media/drop-zone/drop-zone.test.ts",
-              "test": "fades the overlay verdict only without a reduced-motion preference",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -22561,6 +22585,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -23068,6 +23093,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
+          "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
@@ -23229,7 +23255,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23276,6 +23302,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -23445,7 +23472,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 766,
+              "line": 830,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23485,6 +23512,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/viewers/ebook-viewer/ebook-loader.test.ts",
+          "src/components/viewers/ebook-viewer/ebook-viewer-hardening.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-peer-boundaries.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-public-peer-data.test.ts",
           "src/components/viewers/ebook-viewer/ebook-viewer-register.test.ts",
@@ -23842,6 +23870,7 @@
         "tests": [
           "src/components/viewers/email-viewer/email-loader.test.ts",
           "src/components/viewers/email-viewer/email-viewer-coverage-content.test.ts",
+          "src/components/viewers/email-viewer/email-viewer-hardening.test.ts",
           "src/components/viewers/email-viewer/email-viewer-parser-results.test.ts",
           "src/components/viewers/email-viewer/email-viewer-quote-cost.test.ts",
           "src/components/viewers/email-viewer/email-viewer-register.test.ts",
@@ -24029,7 +24058,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/embedding-explorer/embedding-explorer-engine.ts",
-              "line": 77,
+              "line": 82,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24071,6 +24100,7 @@
           "src/components/retrieval/embedding-explorer/embedding-explorer-engine-reentry.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-engine.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-focus-regression.test.ts",
+          "src/components/retrieval/embedding-explorer/embedding-explorer-hardening.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-large-identity-scale.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-native.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-pagination.test.ts",
@@ -24502,6 +24532,12 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/retrieval/entity-card/entity-card-hardening.test.ts",
+              "test": "caps property rows at 500 with a localized notice",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/retrieval/entity-card/entity-card.test.ts",
               "test": "is accessible in the populated size=\"s\" and plain states",
               "target": "compactEl",
@@ -24647,6 +24683,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/entity-card/entity-card-hardening.test.ts",
           "src/components/retrieval/entity-card/entity-card-remediation.test.ts",
           "src/components/retrieval/entity-card/entity-card.test.ts"
         ],
@@ -24705,8 +24742,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/entity-chip/entity-chip-overlay-lifecycle.test.ts",
-              "test": "defers Escape to a newer dialog opened on top, instead of closing its own popover first",
+              "file": "src/components/retrieval/entity-chip/entity-chip-hardening.test.ts",
+              "test": "consumes held Space auto-repeats without opening again",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -24819,6 +24856,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/entity-chip/entity-chip-hardening.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-host-click.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-overlay-lifecycle.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-remediation.test.ts",
@@ -24995,6 +25033,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/entity-dossier/entity-dossier-hardening.test.ts",
           "src/components/retrieval/entity-dossier/entity-dossier-remediation.test.ts",
           "src/components/retrieval/entity-dossier/entity-dossier.test.ts"
         ],
@@ -25870,7 +25909,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1040,
+              "line": 1068,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26483,7 +26522,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 831,
+              "line": 832,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26697,7 +26736,7 @@
           "evidence": [
             {
               "file": "src/components/layout/filter-bar/filter-bar.class.ts",
-              "line": 1587,
+              "line": 1589,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28981,6 +29020,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/gantt/gantt-drag-click.test.ts",
           "src/components/data/gantt/gantt-keyboard.test.ts",
           "src/components/data/gantt/gantt-layout.property.test.ts",
           "src/components/data/gantt/gantt-model.property.test.ts",
@@ -29568,6 +29608,7 @@
           "src/components/viewers/geojson-view/geojson-view-scale.test.ts",
           "src/components/viewers/geojson-view/geojson-view.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-data.test.ts",
+          "src/components/viewers/geojson-view/geojson-viewer-hardening.test.ts",
           "src/components/viewers/geojson-view/geojson-viewer-proto-key.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -29920,6 +29961,7 @@
           "src/components/retrieval/graph/graph-engine.test.ts",
           "src/components/retrieval/graph/graph-fallbacks.test.ts",
           "src/components/retrieval/graph/graph-glow-visibility.test.ts",
+          "src/components/retrieval/graph/graph-hardening.test.ts",
           "src/components/retrieval/graph/graph-hull.test.ts",
           "src/components/retrieval/graph/graph-identity.test.ts",
           "src/components/retrieval/graph/graph-layout.test.ts",
@@ -29946,6 +29988,7 @@
           "src/components/retrieval/graph/graph-spatial-curvature-boundaries.test.ts",
           "src/components/retrieval/graph/graph-spatial-curvature.test.ts",
           "src/components/retrieval/graph/graph-spatial-engine-boundaries.test.ts",
+          "src/components/retrieval/graph/graph-spatial-hardening.test.ts",
           "src/components/retrieval/graph/graph-spatial-hover-scale.test.ts",
           "src/components/retrieval/graph/graph-spatial-interaction.test.ts",
           "src/components/retrieval/graph/graph-spatial-render.test.ts",
@@ -30131,6 +30174,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/graph-legend/graph-legend-hardening.test.ts",
           "src/components/retrieval/graph-legend/graph-legend-membership-cost.test.ts",
           "src/components/retrieval/graph-legend/graph-legend.test.ts"
         ],
@@ -30473,10 +30517,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/grounding-summary/grounding-summary.class.ts",
+              "line": 663,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -30501,7 +30551,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -30510,6 +30560,7 @@
         "tests": [
           "src/components/retrieval/grounding-summary/grounding-summary-admission-boundaries.test.ts",
           "src/components/retrieval/grounding-summary/grounding-summary-coverage-null-citations.test.ts",
+          "src/components/retrieval/grounding-summary/grounding-summary-hardening.test.ts",
           "src/components/retrieval/grounding-summary/grounding-summary-projection.test.ts",
           "src/components/retrieval/grounding-summary/grounding-summary.test.ts"
         ],
@@ -30954,7 +31005,7 @@
           "evidence": [
             {
               "file": "src/components/data/heatmap/heatmap-source-view.ts",
-              "line": 205,
+              "line": 210,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31269,8 +31320,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/highlight-layer/highlight-layer-remediation.test.ts",
-              "test": "leaves Enter alone and unactivated under ${name}",
+              "file": "src/components/viewers/highlight-layer/highlight-layer-hardening.test.ts",
+              "test": "ignores keys while an ancestor across a shadow boundary is inert",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -31356,7 +31407,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-              "line": 268,
+              "line": 288,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31393,6 +31444,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/viewers/highlight-layer/highlight-layer-hardening.test.ts",
           "src/components/viewers/highlight-layer/highlight-layer-remediation.test.ts",
           "src/components/viewers/highlight-layer/highlight-layer-timing.test.ts",
           "src/components/viewers/highlight-layer/highlight-layer.test.ts"
@@ -33680,7 +33732,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
-              "line": 813,
+              "line": 858,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33906,7 +33958,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33953,6 +34005,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -34500,7 +34553,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 797,
+              "line": 800,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35492,7 +35545,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts",
-              "line": 780,
+              "line": 848,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35534,6 +35587,7 @@
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-change-request.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-coverage.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-custom-nodes-glow.test.ts",
+          "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-hardening.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-lazy.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-rebinding.test.ts",
           "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer-remediation.test.ts",
@@ -35683,7 +35737,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 416,
+              "line": 417,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -35771,6 +35825,12 @@
             {
               "file": "src/components/media/lightbox/lightbox-item.test.ts",
               "test": "clears its closing state after the exit animation and passes axe while open",
+              "target": "el",
+              "state": "open"
+            },
+            {
+              "file": "src/components/media/lightbox/lightbox-remediation.test.ts",
+              "test": "keeps slotted control icons decorative and out of the tab order",
               "target": "el",
               "state": "open"
             },
@@ -35891,7 +35951,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 925,
+              "line": 926,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36093,7 +36153,7 @@
           "evidence": [
             {
               "file": "src/components/media/lightbox/lightbox.class.ts",
-              "line": 925,
+              "line": 926,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -37365,7 +37425,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1107,
+              "line": 1111,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39015,7 +39075,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 638,
+              "line": 646,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39608,10 +39668,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/memory-panel/memory-panel.class.ts",
+              "line": 548,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -39636,7 +39702,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -40158,6 +40224,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
+          "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
@@ -40423,6 +40490,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
+          "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
@@ -40632,6 +40700,7 @@
           "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-hardening.test.ts",
+          "src/components/layout/menu/menu-host-label.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
           "src/components/layout/menu/menu-item-text-zoom.test.ts",
@@ -41761,8 +41830,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/mind-map/mind-map-scale.test.ts",
-              "test": "lays out a collapsed branch only once when ArrowDown expands and focuses it",
+              "file": "src/components/retrieval/mind-map/mind-map-hardening.test.ts",
+              "test": "drives a focused source row pinned outside the loaded window from the diagram keyboard",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -41890,6 +41959,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/mind-map/mind-map-admission.test.ts",
+          "src/components/retrieval/mind-map/mind-map-hardening.test.ts",
           "src/components/retrieval/mind-map/mind-map-layout.test.ts",
           "src/components/retrieval/mind-map/mind-map-scale.test.ts",
           "src/components/retrieval/mind-map/mind-map-source-scale.test.ts",
@@ -42562,6 +42632,7 @@
         "tests": [
           "src/components/viewers/model-viewer/model-viewer-async.test.ts",
           "src/components/viewers/model-viewer/model-viewer-engine-reentry.test.ts",
+          "src/components/viewers/model-viewer/model-viewer-hardening.test.ts",
           "src/components/viewers/model-viewer/model-viewer-native.test.ts",
           "src/components/viewers/model-viewer/model-viewer-register.test.ts",
           "src/components/viewers/model-viewer/model-viewer-security.test.ts",
@@ -43113,7 +43184,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43160,6 +43231,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -43839,6 +43911,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/neighbor-list/neighbor-list-admission.test.ts",
+          "src/components/retrieval/neighbor-list/neighbor-list-hardening.test.ts",
           "src/components/retrieval/neighbor-list/neighbor-list-lazy.test.ts",
           "src/components/retrieval/neighbor-list/neighbor-list-provider-boundaries.test.ts",
           "src/components/retrieval/neighbor-list/neighbor-list-scale.test.ts",
@@ -43925,8 +43998,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/node-palette/node-palette-remediation.test.ts",
-              "test": "the actual WithCanvas story commits repeated native placements to visible canvas nodes",
+              "file": "src/components/retrieval/node-palette/node-palette-hardening.test.ts",
+              "test": "never requests a reorder from a focused disabled row",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -44012,7 +44085,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/node-palette/node-palette.class.ts",
-              "line": 588,
+              "line": 602,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44049,6 +44122,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/node-palette/node-palette-hardening.test.ts",
           "src/components/retrieval/node-palette/node-palette-remediation.test.ts",
           "src/components/retrieval/node-palette/node-palette-search-sizing.test.ts",
           "src/components/retrieval/node-palette/node-palette.test.ts"
@@ -44249,6 +44323,7 @@
           "src/components/viewers/notebook-viewer/notebook-viewer-ansi-styles.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-content.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-fallbacks.test.ts",
+          "src/components/viewers/notebook-viewer/notebook-viewer-hardening.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-markup.property.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-output.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-register.test.ts",
@@ -44429,6 +44504,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/notification-list/notification-list-locale.test.ts",
           "src/components/overlays/notification-list/notification-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -44599,7 +44675,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44646,6 +44722,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -45558,8 +45635,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/layout/page/page-top-layer.test.ts",
-              "test": "keeps mobile navigation above fixed headers and outside transformed ancestor bounds",
+              "file": "src/components/layout/page/page-hardening.test.ts",
+              "test": "leaves nothing watching the old document and still closes in the new one, ${move}",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -45855,7 +45932,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 525,
+              "line": 540,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45894,6 +45971,7 @@
         "tests": [
           "src/components/viewers/page-rail/page-rail-coverage-keys.test.ts",
           "src/components/viewers/page-rail/page-rail-fallbacks.test.ts",
+          "src/components/viewers/page-rail/page-rail-hardening.test.ts",
           "src/components/viewers/page-rail/page-rail-remediation.test.ts",
           "src/components/viewers/page-rail/page-rail-thumbnail-lifecycle.test.ts",
           "src/components/viewers/page-rail/page-rail.test.ts",
@@ -46193,7 +46271,7 @@
           "evidence": [
             {
               "file": "src/components/media/pan-zoom/pan-zoom-remediation.test.ts",
-              "line": 51,
+              "line": 52,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -46505,6 +46583,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/path-strip/path-strip-hardening.test.ts",
           "src/components/retrieval/path-strip/path-strip.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -46702,7 +46781,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 2155,
+              "line": 2230,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -46755,6 +46834,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-coverage.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-examples.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-forms.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-hardening.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",
@@ -49490,7 +49570,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 281,
+              "line": 286,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -49531,6 +49611,7 @@
           "src/components/viewers/pptx-viewer/pptx-resource-guard.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-data-view.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-hardening.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-register.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
@@ -50032,7 +50113,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/prompt-input/prompt-input.class.ts",
-              "line": 685,
+              "line": 705,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -50641,6 +50722,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/provenance-panel/provenance-panel-hardening.test.ts",
           "src/components/retrieval/provenance-panel/provenance-panel-registration.test.ts",
           "src/components/retrieval/provenance-panel/provenance-panel-remediation.test.ts",
           "src/components/retrieval/provenance-panel/provenance-panel.test.ts"
@@ -50783,7 +50865,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/push-to-talk/push-to-talk.class.ts",
-              "line": 407,
+              "line": 408,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52307,7 +52389,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/rag-answer/rag-answer.class.ts",
-              "line": 180,
+              "line": 224,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -52346,6 +52428,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/rag-answer/rag-answer-coverage-blank-source-name.test.ts",
+          "src/components/retrieval/rag-answer/rag-answer-hardening.test.ts",
           "src/components/retrieval/rag-answer/rag-answer-registration.test.ts",
           "src/components/retrieval/rag-answer/rag-answer.test.ts"
         ],
@@ -52522,6 +52605,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-hardening.test.ts",
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-keyed-rows.test.ts",
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-registration.test.ts",
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-scale.test.ts",
@@ -53235,7 +53319,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53282,6 +53366,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -54117,6 +54202,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/research-progress/research-progress-hardening.test.ts",
           "src/components/retrieval/research-progress/research-progress.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -54368,7 +54454,7 @@
           "evidence": [
             {
               "file": "src/components/layout/responsive-panel/responsive-panel-top-layer.test.ts",
-              "line": 9,
+              "line": 12,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -55050,6 +55136,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/retrieval-compare/retrieval-compare-hardening.test.ts",
           "src/components/retrieval/retrieval-compare/retrieval-compare-scale.test.ts",
           "src/components/retrieval/retrieval-compare/retrieval-compare.test.ts"
         ],
@@ -55233,7 +55320,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
-              "line": 720,
+              "line": 766,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55269,6 +55356,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/retrieval-results/retrieval-results-hardening.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-membership-cost.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-model.test.ts",
           "src/components/retrieval/retrieval-results/retrieval-results-scale.test.ts",
@@ -55440,7 +55528,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
-              "line": 282,
+              "line": 296,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55477,6 +55565,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/retrieval-search/retrieval-search-coverage.test.ts",
+          "src/components/retrieval/retrieval-search/retrieval-search-hardening.test.ts",
           "src/components/retrieval/retrieval-search/retrieval-search-size.test.ts",
           "src/components/retrieval/retrieval-search/retrieval-search.test.ts"
         ],
@@ -55652,6 +55741,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/retrieval-trace/retrieval-trace-hardening.test.ts",
           "src/components/retrieval/retrieval-trace/retrieval-trace-keyed-rows.test.ts",
           "src/components/retrieval/retrieval-trace/retrieval-trace.test.ts"
         ],
@@ -56028,7 +56118,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rubric-form/rubric-form.class.ts",
-              "line": 1066,
+              "line": 1067,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56823,6 +56913,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/scheduler/scheduler-coverage-keyboard.test.ts",
+          "src/components/data/scheduler/scheduler-drag-click.test.ts",
           "src/components/data/scheduler/scheduler-hardening.test.ts",
           "src/components/data/scheduler/scheduler-interaction.test.ts",
           "src/components/data/scheduler/scheduler-pickup-focus.test.ts",
@@ -58369,6 +58460,7 @@
         "tests": [
           "src/components/data/sequence-strip/sequence-strip-edge-cases.test.ts",
           "src/components/data/sequence-strip/sequence-strip-hardening.test.ts",
+          "src/components/data/sequence-strip/sequence-strip-private-locale.test.ts",
           "src/components/data/sequence-strip/sequence-strip-remediation-b09.test.ts",
           "src/components/data/sequence-strip/sequence-strip-scale.test.ts",
           "src/components/data/sequence-strip/sequence-strip-source-controller-boundaries.test.ts",
@@ -59172,6 +59264,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/source-card/source-card-hardening.test.ts",
           "src/components/retrieval/source-card/source-card.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -59352,6 +59445,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/source-list/source-list-hardening.test.ts",
           "src/components/retrieval/source-list/source-list-host-click.test.ts",
           "src/components/retrieval/source-list/source-list.test.ts"
         ],
@@ -59370,6 +59464,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -59420,8 +59515,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/source-picker/source-picker-remediation.test.ts",
-              "test": "restores a visible tree entry when search is re-enabled (${focused ? 'focused' : 'outside focus'})",
+              "file": "src/components/retrieval/source-picker/source-picker-hardening.test.ts",
+              "test": "keeps the composed search and select-all control events inside the picker",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -59431,17 +59526,17 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/source-picker/source-picker.test.ts",
-              "test": "keyboard: under dir=\"rtl\", ArrowLeft expands and ArrowRight collapses (expand/collapse keys swap)",
+              "file": "src/components/retrieval/source-picker/source-picker-remediation.test.ts",
+              "test": "turns and mirrors the wrapping disclosure part, not the svg inside it",
               "kind": "rendered RTL test signal"
             }
           ]
         },
         "reducedMotion": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
+          "applicability": "applicable",
+          "status": "not-recorded",
           "evidence": [],
-          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -59512,7 +59607,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 675,
+              "line": 692,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -59536,7 +59631,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-owned motion declaration or programmatic animation was detected.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -59549,6 +59644,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/source-picker/source-picker-filter-cost.test.ts",
+          "src/components/retrieval/source-picker/source-picker-hardening.test.ts",
           "src/components/retrieval/source-picker/source-picker-registration.test.ts",
           "src/components/retrieval/source-picker/source-picker-remediation.test.ts",
           "src/components/retrieval/source-picker/source-picker-search-sizing.test.ts",
@@ -59976,6 +60072,7 @@
         "evidenceGaps": [
           "scale",
           "rtl",
+          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -60037,14 +60134,9 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/overlays/spinner/spinner.test.ts",
-              "test": "stops the rendered indicator animation under prefers-reduced-motion",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -60130,6 +60222,7 @@
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
         "No component-local rendered RTL assertion is recorded.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -60545,6 +60638,7 @@
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-remediation.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-scale.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-source-ownership.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-yield.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.test.ts",
           "src/components/viewers/spreadsheet-viewer/xlsx-native-reader.property.test.ts",
@@ -62548,7 +62642,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/suggestion-chips/suggestion-chips.class.ts",
-              "line": 260,
+              "line": 261,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62670,7 +62764,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/svg-viewer/svg-viewer-remediation.test.ts",
-              "line": 10,
+              "line": 11,
               "kind": "320px allocation test signal"
             }
           ]
@@ -62778,6 +62872,7 @@
           "src/components/viewers/svg-viewer/dompurify-loader.test.ts",
           "src/components/viewers/svg-viewer/svg-viewer-fetch-abort-ownership.test.ts",
           "src/components/viewers/svg-viewer/svg-viewer-load-lifecycle.test.ts",
+          "src/components/viewers/svg-viewer/svg-viewer-pan-zoom-relay.test.ts",
           "src/components/viewers/svg-viewer/svg-viewer-remediation.test.ts",
           "src/components/viewers/svg-viewer/svg-viewer.test.ts"
         ],
@@ -62948,7 +63043,7 @@
           "evidence": [
             {
               "file": "src/components/forms/swatch-picker/swatch-picker.class.ts",
-              "line": 274,
+              "line": 208,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63432,7 +63527,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 659,
+              "line": 709,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63732,7 +63827,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 659,
+              "line": 709,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64027,7 +64122,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 659,
+              "line": 709,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65163,7 +65258,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -65229,10 +65323,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -65322,7 +65416,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -65989,7 +66083,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 952,
+              "line": 959,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66386,7 +66480,7 @@
           "evidence": [
             {
               "file": "src/components/forms/input/input-shared.ts",
-              "line": 1048,
+              "line": 1066,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66433,6 +66527,7 @@
           "src/components/forms/input/input-edit-integrity.test.ts",
           "src/components/forms/input/input-family-locale.test.ts",
           "src/components/forms/input/input-keypad.test.ts",
+          "src/components/forms/input/input-length-limits.test.ts",
           "src/components/forms/input/input-native-value-views.test.ts",
           "src/components/forms/input/input-remediation.test.ts",
           "src/components/forms/input/input-required.test.ts",
@@ -66621,7 +66716,7 @@
           "evidence": [
             {
               "file": "src/components/forms/time-range/time-range.class.ts",
-              "line": 777,
+              "line": 778,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67247,7 +67342,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1239,
+              "line": 1245,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67467,7 +67562,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1239,
+              "line": 1245,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67575,7 +67670,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2305,
+              "line": 2284,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -67777,7 +67872,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.test.ts",
-              "line": 2305,
+              "line": 2284,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -68663,7 +68758,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1411,
+              "line": 1413,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69446,7 +69541,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 775,
+              "line": 789,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71530,6 +71625,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/tree/hierarchy-source-cold-reveal.test.ts",
           "src/components/data/tree/tree-badges.test.ts",
           "src/components/data/tree/tree-blank-labels.test.ts",
           "src/components/data/tree/tree-bulk-motion.test.ts",
@@ -71789,6 +71885,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/tree/hierarchy-source-cold-reveal.test.ts",
           "src/components/data/tree/tree-badges.test.ts",
           "src/components/data/tree/tree-blank-labels.test.ts",
           "src/components/data/tree/tree-bulk-motion.test.ts",
@@ -73640,6 +73737,7 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
+          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -73745,14 +73843,9 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/layout/widget/widget.test.ts",
-              "test": "disables the rendered collapse/fullscreen icon rotate transition under reduced motion",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -73841,6 +73934,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
+        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -74442,7 +74536,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/xml-viewer/xml-viewer.class.ts",
-              "line": 27,
+              "line": 28,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

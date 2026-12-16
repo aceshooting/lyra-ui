@@ -18,7 +18,8 @@ function ensure(condition, message) { if (!condition) throw new Error(message); 
 function git(repository, args, maxBuffer = 32 * 1024 * 1024) {
   return execFileSync('git', ['-C', repository, ...args], { maxBuffer });
 }
-function regularTarMembers(tarball) {
+/** Member names and their tar type letters. */
+export function regularTarMembers(tarball) {
   const listing = execFileSync('tar', ['-tzf', resolve(tarball)], { encoding: 'utf8', maxBuffer: maxTarListBytes });
   const members = listing.replace(/\n$/u, '').split('\n');
   ensure(members.length > 0 && members.length <= 20000 && new Set(members).size === members.length, 'Tarball has duplicate or excessive members');
@@ -27,12 +28,11 @@ function regularTarMembers(tarball) {
     ensure(typeof normalized === 'string' && normalized.length > 0 && !normalized.startsWith('/') && !normalized.includes('\\') && !/[\u0000-\u001f]/u.test(normalized) && normalized.split('/').every(part => part && part !== '.' && part !== '..'), 'Tarball contains an unsafe member path');
   }
   const verbose = execFileSync('tar', ['-tvzf', resolve(tarball)], { encoding: 'utf8', maxBuffer: maxTarListBytes });
-  const types = new Map();
-  for (const line of verbose.trimEnd().split('\n')) {
-    const type = line[0]; const member = line.split(/\s+/u).slice(5).join(' ');
-    if (member) types.set(member, type);
-  }
-  return { members, types };
+  // The columns after the type letter differ between tar implementations, but both listings name the
+  // members in archive order, one per line.
+  const lines = verbose.replace(/\n$/u, '').split('\n');
+  ensure(lines.length === members.length, 'Tarball listings disagree on their member count');
+  return { members, types: new Map(members.map((member, index) => [member, lines[index][0]])) };
 }
 
 function gitTreePath(repository, rootTree, path, objects) {

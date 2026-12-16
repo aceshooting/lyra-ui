@@ -1,0 +1,209 @@
+// Quote, template-literal and comment boundaries shared by the migration scanners.
+
+import { htmlCommentEnd } from './html-comments.mjs';
+
+/** Index just past a same-line quoted string starting at `start`, or -1 when it never closes. */
+function lineStringEnd(text, start) {
+  for (let index = start + 1; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1;
+    else if (text[index] === text[start]) return index + 1;
+    else if (text[index] === '\n' || text[index] === '\r') return -1;
+  }
+  return -1;
+}
+
+/** Index just past the next `quote` from `index`, without reading interpolations. */
+function flatQuoteEnd(text, index, quote) {
+  while (index < text.length) {
+    if (text[index] === '\\') index += 2;
+    else if (text[index] === quote) return index + 1;
+    else index += 1;
+  }
+  return text.length;
+}
+
+/**
+ * Index just past the template literal opening at `open`, with every `${…}` read as code (nested
+ * templates, strings, comments and braces included). -1 when it does not close. Comments found
+ * inside interpolations are appended to `comments`.
+ */
+function nestedTemplateEnd(text, open, comments) {
+  // One frame per open construct: -1 for a template's text, otherwise the brace depth of a `${…}`.
+  const frames = [-1];
+  let index = open + 1;
+  while (index < text.length) {
+    const character = text[index];
+    if (frames.at(-1) === -1) {
+      if (character === '\\') index += 2;
+      else if (character === '`') {
+        index += 1;
+        frames.pop();
+        if (frames.length === 0) return index;
+      } else if (text.startsWith('${', index)) {
+        frames.push(1);
+        index += 2;
+      } else index += 1;
+      continue;
+    }
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) {
+      comments.push([index, comment]);
+      index = comment;
+    } else if (character === '`') {
+      frames.push(-1);
+      index += 1;
+    } else if (character === '"' || character === "'") {
+      const end = lineStringEnd(text, index);
+      index = end < 0 ? index + 1 : end;
+    } else {
+      if (character === '{') frames[frames.length - 1] += 1;
+      else if (character === '}' && --frames[frames.length - 1] === 0) frames.pop();
+      index += 1;
+    }
+  }
+  return -1;
+}
+
+/** Index just past the JavaScript comment starting at `index`, or -1. `://` and `url(//` are URLs, not comments. */
+export function codeCommentEnd(text, index) {
+  if (text[index] !== '/') return -1;
+  if (text[index + 1] === '*') {
+    const end = text.indexOf('*/', index + 2);
+    return end < 0 ? text.length : end + 2;
+  }
+  if (text[index + 1] === '/' && text[index - 1] !== ':' && text.slice(index - 4, index) !== 'url(') {
+    const end = text.indexOf('\n', index + 2);
+    return end < 0 ? text.length : end;
+  }
+  return -1;
+}
+
+/**
+ * Index just past the string or template literal starting at `start`, or the end of the text when it
+ * never closes. A template whose interpolations do not balance (prose in Markdown, say) falls back
+ * to the next backtick.
+ */
+export function quotedEnd(text, start, comments = []) {
+  if (text[start] !== '`') return flatQuoteEnd(text, start + 1, text[start]);
+  const found = [];
+  const end = nestedTemplateEnd(text, start, found);
+  if (end < 0) return flatQuoteEnd(text, start + 1, '`');
+  comments.push(...found);
+  return end;
+}
+
+export const isQuote = (character) => character === '"' || character === "'" || character === '`';
+
+const CLOSERS = { '(': ')', '{': '}', '[': ']' };
+
+/** The index of the bracket closing the one at `open`, skipping quoted text and comments, or -1. */
+export function closingBracket(text, open) {
+  const stack = [CLOSERS[text[open]]];
+  for (let index = open + 1; index < text.length; index += 1) {
+    const character = text[index];
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) index = comment - 1;
+    else if (isQuote(character)) {
+      const end = quotedEnd(text, index);
+      if (text[end - 1] !== character) return -1;
+      index = end - 1;
+    } else if (CLOSERS[character]) stack.push(CLOSERS[character]);
+    else if (character === stack.at(-1)) {
+      stack.pop();
+      if (!stack.length) return index;
+    }
+  }
+  return -1;
+}
+
+/**
+ * `[start, end)` of every HTML, block and line comment outside string and template text, plus the
+ * comments inside template interpolations. `sameLineStrings` reads a quote that does not close on
+ * its line as prose (JSX text, Markdown), which is what a script file means by it.
+ */
+export function commentRanges(text, { sameLineStrings = false } = {}) {
+  const ranges = [];
+  let index = 0;
+  while (index < text.length) {
+    if (text.startsWith('<!--', index)) {
+      const finish = htmlCommentEnd(text, index);
+      ranges.push([index, finish]);
+      index = finish;
+      continue;
+    }
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) {
+      ranges.push([index, comment]);
+      index = comment;
+    } else if (sameLineStrings && (text[index] === '"' || text[index] === "'")) {
+      const end = lineStringEnd(text, index);
+      index = end < 0 ? index + 1 : end;
+    } else if (isQuote(text[index])) index = quotedEnd(text, index, ranges);
+    else index += 1;
+  }
+  return ranges;
+}
+
+/** Top-level template literals in a script, skipping comments and quoted strings. */
+export function templateLiteralRanges(text, inComment) {
+  const ranges = [];
+  let index = 0;
+  while (index < text.length) {
+    if (inComment(index)) index += 1;
+    else if (text[index] === '`') {
+      const end = quotedEnd(text, index);
+      ranges.push([index, end]);
+      index = end;
+    } else if (text[index] === '"' || text[index] === "'") {
+      const end = lineStringEnd(text, index);
+      index = end < 0 ? index + 1 : end;
+    } else index += 1;
+  }
+  return ranges;
+}
+
+/** Every `<!-- -->` comment that starts inside `[start, end)`. */
+export function htmlCommentRanges(text, start = 0, end = text.length) {
+  const ranges = [];
+  for (let index = text.indexOf('<!--', start); index >= 0 && index < end;) {
+    const finish = htmlCommentEnd(text, index, end);
+    ranges.push([index, finish]);
+    index = text.indexOf('<!--', finish);
+  }
+  return ranges;
+}
+
+const MARKUP_EXTENSIONS = new Set(['html', 'htm', 'vue', 'svelte', 'astro']);
+
+/**
+ * `text` with its comments blanked for a scan that only wants live code and markup: HTML comments
+ * (also those in a template literal), and script comments where the file holds script.
+ */
+export function blankComments(text, extension) {
+  const ranges = [];
+  if (MARKUP_EXTENSIONS.has(extension)) {
+    ranges.push(...htmlCommentRanges(text));
+    const live = blankRanges(text, ranges);
+    for (const match of live.matchAll(/<script\b[^>]*>(?<body>[\s\S]*?)<\/script\s*>/gi)) {
+      const offset = match.index + match[0].indexOf('>') + 1;
+      for (const [start, end] of commentRanges(match.groups.body, { sameLineStrings: true })) ranges.push([offset + start, offset + end]);
+    }
+  } else {
+    ranges.push(...commentRanges(text, { sameLineStrings: true }));
+    const live = blankRanges(text, ranges);
+    for (const [start, end] of templateLiteralRanges(live, () => false)) ranges.push(...htmlCommentRanges(live, start, end));
+  }
+  return blankRanges(text, ranges.sort((left, right) => left[0] - right[0]));
+}
+
+/** `text` with the given ranges blanked, keeping every offset and line break. */
+export function blankRanges(text, ranges) {
+  let output = '';
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    if (start < cursor) continue;
+    output += text.slice(cursor, start) + text.slice(start, end).replace(/[^\r\n]/g, ' ');
+    cursor = end;
+  }
+  return output + text.slice(cursor);
+}

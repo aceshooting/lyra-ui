@@ -224,4 +224,21 @@ assert.equal(extracted.templates, 1);
 assert.deepEqual(extracted.tags.map((entry) => entry.tag), ['lr-fixture-child']);
 assert.deepEqual(extracted.tags[0].bindings.map((binding) => binding.name), ['ownValue']);
 
+// The docs site's stories sit in the repository root, above the package.
+{
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'lyra-composed-root-'));
+  const packageDir = path.join(workspace, 'packages', 'fixture');
+  fs.mkdirSync(path.dirname(packageDir));
+  fs.renameSync(writeFixture({ componentSource: 'html`<lr-fixture-child></lr-fixture-child>`;' }), packageDir);
+  fs.mkdirSync(path.join(workspace, '.storybook'));
+  fs.writeFileSync(path.join(workspace, '.storybook', 'Guide.stories.js'), 'html`<lr-fixture-child .unknown=${1}></lr-fixture-child>`;');
+  try {
+    const { findings, stats } = analyzeComposedChildContracts({ packageDir });
+    assert.equal(stats.storyFiles, 1);
+    assert.deepEqual(findings.map((finding) => finding.includes('.storybook/Guide.stories.js') && finding.includes('.unknown')), [true]);
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+}
+
 console.log('composed-child contract checker tests passed');

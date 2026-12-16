@@ -149,6 +149,8 @@ function inspectMouseCommandOrder(product = 'firefox', nativeScrollbar = false) 
     await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down' }, session });
     await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'up' }, session });
     await plugin.executeCommand({ command: 'reset-mouse', session });
+    await plugin.executeCommand({ command: 'send-mouse', payload: { type: 'down', button: 'right' }, session });
+    await plugin.executeCommand({ command: 'reset-mouse', session });
     await plugin.executeCommand({
       command: 'send-wheel',
       payload: { deltaX: 12, deltaY: -34 },
@@ -616,8 +618,12 @@ test('foregrounds non-WebKit pointer commands without suspending sibling WebKit 
     'up:default',
     'page:session-1',
     'front',
-    'up:left',
-    'up:middle',
+    'move:0,0',
+    'page:session-1',
+    'front',
+    'down',
+    'page:session-1',
+    'front',
     'up:right',
     'move:0,0',
     'page:session-1',
@@ -636,8 +642,10 @@ test('foregrounds non-WebKit pointer commands without suspending sibling WebKit 
     'page:session-1',
     'up:default',
     'page:session-1',
-    'up:left',
-    'up:middle',
+    'move:0,0',
+    'page:session-1',
+    'down',
+    'page:session-1',
     'up:right',
     'move:0,0',
     'page:session-1',
@@ -933,6 +941,15 @@ for (const method of ['warn', 'error']) {
     assert.equal(logs.length, 3, 'the one-shot guard keeps logging without recursive throws');
   });
 }
+
+test('records a violation whose arguments have no string conversion', async () => {
+  const { context, launcher } = await strictConsoleHarness();
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  assert.throws(() => context.console.warn(Object.create(null), proxy),
+    /Unexpected browser console.warn: \[object Object\] \[unprintable value\]/u);
+  await assert.rejects(launcher.stopSession('unprintable'), /Unexpected browser console.warn: \[object Object\]/u);
+});
 
 test('keeps intentional stubs and the existing Shiki advisory exemption armed for later violations', async () => {
   const { context, launcher, testCoverage, existingError } = await strictConsoleHarness();

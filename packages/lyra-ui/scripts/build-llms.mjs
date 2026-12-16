@@ -27,12 +27,25 @@ import {
 } from './component-inventory.mjs';
 import {
   optionalPeerAlternativesForComponent,
+  optionalPeerEnhancementsForComponent,
   optionalPeersForComponent,
   runtimeModuleSpecifiers,
 } from './generate-component-inventory.mjs';
 
 /** `` `a` + `b` `` for one interchangeable peer group. */
 const peerGroupText = (group) => group.map((peer) => `\`${peer}\``).join(' + ');
+const peerListText = (peers) => peers.map((peer) => `\`${peer}\``).join(', ');
+
+/** The peers `tag` needs (or its interchangeable groups), then the ones that only add to it. */
+function optionalPeerLine(tag, peers) {
+  if (peers.length === 0) return '- **Optional peers** none';
+  const alternatives = optionalPeerAlternativesForComponent(tag, peers);
+  const extras = optionalPeerEnhancementsForComponent(tag, peers) ?? [];
+  const required = peers.filter((peer) => !extras.includes(peer));
+  const needed = alternatives ? `any one of ${alternatives.map(peerGroupText).join('; ')}` : peerListText(required);
+  const added = extras.length ? `${peerListText(extras)} only for extra features` : '';
+  return `- **Optional peers** ${[needed, added].filter(Boolean).join('; ')} — see \`llms/peers.md\``;
+}
 import { formatDeprecationSubject } from './component-metadata.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { COMPANION_MANIFESTS, mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
@@ -42,6 +55,7 @@ import { readCurrentCompatibilityContextSync } from './check-published-compatibi
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
 import { SHARED_COMPAT_ORDER, SHARED_TOPICS } from './shared-topics.mjs';
 import { walk } from './lib/fs-walk.mjs';
+import { createFenceTracker } from './lib/markdown-fences.mjs';
 import { THEME_SCOPE_VOCABULARY } from './theme-scope-vocabulary.generated.mjs';
 
 export { SHARED_TOPICS } from './shared-topics.mjs';
@@ -176,10 +190,10 @@ export function readTagFacts(manifest) {
 export function splitSections(text) {
   const lines = text.split('\n');
   const sections = [];
-  let fenced = false;
+  const fence = createFenceTracker();
   let current = null;
   for (const line of lines) {
-    if (line.startsWith('```')) fenced = !fenced;
+    const { fenced } = fence(line);
     if (!fenced && line.startsWith('## ')) {
       current = { title: line.slice(3).trim(), lines: [line], tags: [] };
       sections.push(current);
@@ -523,7 +537,9 @@ export function buildPeers(tagFacts) {
   }
   // A tag satisfied by any one peer group names the other groups beside it in each peer's row.
   const neededBy = (peer, tag) => {
-    const others = (alternativesByTag.get(tag) ?? []).filter((group) => !group.includes(peer));
+    const groups = alternativesByTag.get(tag) ?? [];
+    // An enhancement peer belongs to no group, so nothing replaces it.
+    const others = groups.some((group) => group.includes(peer)) ? groups.filter((group) => !group.includes(peer)) : [];
     return others.length ? `\`${tag}\` (or ${others.map(peerGroupText).join(' or ')})` : `\`${tag}\``;
   };
   // Peers reached only from a non-component module (e.g. a shared loader) still get a row. A
@@ -1363,11 +1379,7 @@ export function buildComponentFile(
         ? `; family-wide breaking-change summaries: [${facts.family}](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/${facts.family}.md)`
         : ''),
     ...(deprecationLines.length ? deprecationLines : ['- **Deprecations** none']),
-    peers.length && optionalPeerAlternativesForComponent(tag, peers)
-      ? `- **Optional peers** any one of ${optionalPeerAlternativesForComponent(tag, peers).map(peerGroupText).join('; ')} — see \`llms/peers.md\``
-      : peers.length
-      ? `- **Optional peers** ${peers.map((p) => `\`${p}\``).join(', ') } — see \`llms/peers.md\``
-      : '- **Optional peers** none',
+    optionalPeerLine(tag, peers),
     cssPartNames.length || cssPropNames.length
       ? `- **Themeable via** ${cssPartNames.length} part${cssPartNames.length === 1 ? '' : 's'}, ${cssPropNames.length} custom propert${cssPropNames.length === 1 ? 'y' : 'ies'} — see ${isPrimary ? "this component's own `@csspart`/`@cssprop` list below" : `\`${primaryTag}.md\``}`
       : '- **Themeable via** nothing component-specific — inherits only the shared surface',
@@ -1403,9 +1415,15 @@ export function relocateMarkdownLinks(text, fromDir, toDir) {
     const relocated = path.posix.relative(toDir, path.posix.join(fromDir, file)) || '.';
     return `${open}${relocated.startsWith('.') ? relocated : `./${relocated}`}${fragment}`;
   });
-  return text
-    .split(/(^```[^\n]*\n[\s\S]*?^```[^\n]*$)/mu)
-    .map((part, index) => (index % 2
+  const fence = createFenceTracker();
+  const parts = [];
+  for (const line of text.split(/(?<=\n)/u)) {
+    const { fenced } = fence(line);
+    if (parts.at(-1)?.fenced === fenced) parts.at(-1).text += line;
+    else parts.push({ fenced, text: line });
+  }
+  return parts
+    .map(({ fenced, text: part }) => (fenced
       ? part
       : part.split(/(\n[ \t]*\n)/u).map((paragraph) => paragraph
         .replace(/(`+)[\s\S]*?\1|[^`]+/gu, (chunk) => (chunk.startsWith('`') ? chunk : relocate(chunk))))
@@ -1428,8 +1446,9 @@ function stripFocusedNativeStylesPointer(source, sourcePath) {
   return source.slice(0, start) + source.slice(end + FOCUSED_NATIVE_STYLES_END.length);
 }
 
-function splitSharedSections(text, sourcePath) {
+export function splitSharedSections(text, sourcePath) {
   const sections = new Map();
+  const fence = createFenceTracker();
   let title = null;
   let section = '';
   const finish = () => {
@@ -1438,7 +1457,7 @@ function splitSharedSections(text, sourcePath) {
     sections.set(title, section.trimEnd() + '\n');
   };
   for (const line of text.split(/(?<=\n)/u)) {
-    const match = line.match(/^## (.+?)\s*\n$/u);
+    const match = fence(line).fenced ? null : line.match(/^## (.+?)\s*\n$/u);
     if (match) {
       finish();
       title = match[1];

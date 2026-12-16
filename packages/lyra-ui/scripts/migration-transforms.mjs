@@ -41,6 +41,7 @@ import {
   scanClassTokens,
   scanCssUrlImports,
 } from './migration-upstream-assets.mjs';
+import { quotedEnd } from './migration-lexer.mjs';
 import { lookupUpstreamToken, scanUpstreamTokenRoutes } from './migration-token-routes.mjs';
 
 const TRANSLATIONS_PACKAGE = '@aceshooting/lyra-translations';
@@ -121,6 +122,8 @@ function documentedStates(mapping) {
 
 /** Whether an import names the package itself or an entry that registers every component. */
 function isRegistrationRoot(imported) {
+  // A stylesheet cannot register elements, whatever it names.
+  if (imported.kind === 'css-import') return false;
   return !imported.subpath || resolveUpstreamAssetRoute(imported.subpath)?.kind === 'registry';
 }
 
@@ -555,9 +558,16 @@ function migrateLocalText(original, contract, options) {
 export function scanUnrewrittenUpstreamReferences(text) {
   const found = [];
   const seen = new Set();
+  const cssBlocks = [...text.matchAll(/\bcss`/g)].map((match) => {
+    const backtick = match.index + match[0].length - 1;
+    const end = quotedEnd(text, backtick);
+    return [backtick + 1, text[end - 1] === '`' ? end - 1 : end];
+  }).filter(([start, end]) => end > start);
+  // Names in comments (JavaScript, HTML, and CSS ones inside a css`` template) reach nothing.
+  const comments = [...commentRanges(text), ...templateCssCommentRanges(text, cssBlocks)];
   const push = (offset, upstreamTag, member, code, target, message) => {
     const key = `${offset}:${code}`;
-    if (seen.has(key)) return;
+    if (seen.has(key) || insideRanges(offset, comments)) return;
     seen.add(key);
     found.push({ offset, upstreamTag, member, code, target, message });
   };
@@ -567,13 +577,8 @@ export function scanUnrewrittenUpstreamReferences(text) {
   // 1. Tag selectors inside a `css` tagged template. Lit is this library's own idiom, so
   //    `static styles = css\`\`` is exactly where a migrating consumer's tag selectors live --
   //    "standalone CSS is in scope but CSS-in-JS is not" inverts the likelihood.
-  for (const block of text.matchAll(/\bcss`/g)) {
-    const bodyStart = block.index + block[0].length;
-    const bodyEnd = text.indexOf('`', bodyStart);
-    if (bodyEnd === -1) continue;
-    // CSS comments are prose, not selectors; blank them so their offsets stay aligned.
-    const body = text.slice(bodyStart, bodyEnd).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, (comment) => ' '.repeat(comment.length));
-    for (const match of body.matchAll(TAG)) {
+  for (const [bodyStart, bodyEnd] of cssBlocks) {
+    for (const match of text.slice(bodyStart, bodyEnd).matchAll(TAG)) {
       const tag = match.groups.tag;
       push(
         bodyStart + match.index,
@@ -633,9 +638,12 @@ export function scanUnrewrittenUpstreamReferences(text) {
   //    the prefix, not an upstream token they are consuming; warning on it would be a false
   //    positive. Same "reads but never declares" discriminator check-manifest-coverage.mjs uses.
   const declaredHere = new Set(
-    [...text.matchAll(/(--(?:wa|sl)-[a-z0-9-]+)\s*:/g)].map((match) => match[1]),
+    [...text.matchAll(/(?<![\w-])(--(?:wa|sl)-[a-z0-9-]+)\s*:/g)]
+      .filter((match) => !insideRanges(match.index, comments))
+      .map((match) => match[1]),
   );
-  for (const match of text.matchAll(/--(?<ecosystem>wa|sl)-[a-z0-9-]+/g)) {
+  // Not preceded by a word character: `card--wa-large` is the author's own BEM modifier.
+  for (const match of text.matchAll(/(?<![\w-])--(?<ecosystem>wa|sl)-[a-z0-9-]+/g)) {
     const token = match[0];
     if (declaredHere.has(token)) continue;
     const hint = lookupUpstreamToken(token)?.note;
@@ -1358,6 +1366,7 @@ export function migrateText(original, contract, options = {}) {
   /** `[start, end)` of the whole statement owning a module specifier, or null when not provable. */
   const importStatementStart = (imported) => {
     const prefix = stripTrailingModuleTrivia(original.slice(0, imported.start - 1));
+    if (imported.kind === 'css-import') return /@import(?:\s+url\s*\()?$/i.exec(prefix)?.index ?? null;
     return /\bimport$/.test(prefix) ? prefix.length - 'import'.length : null;
   };
   /**
@@ -1483,6 +1492,11 @@ export function migrateText(original, contract, options = {}) {
           target: route.targets[0],
           message: `Rewrite the ${imported.packageName} ${route.kind === 'style' ? 'stylesheet' : 'loader'} import to its Lyra counterpart.`,
         });
+        // Layer, supports and media conditions written after a CSS import apply to every stylesheet
+        // that replaces it.
+        const conditions = imported.kind === 'css-import'
+          ? original.slice(imported.end + 1, imported.statementEnd).replace(imported.cssUrl ? /^\s*\)/ : /^/, '').replace(/;?\s*$/, '')
+          : '';
         for (const specifier of route.targets.slice(1).reverse()) {
           const quoted = `${imported.quote}${specifier}${imported.quote}`;
           edits.push({
@@ -1490,7 +1504,7 @@ export function migrateText(original, contract, options = {}) {
             end: imported.statementEnd,
             replacement:
               imported.kind === 'css-import'
-                ? `${lineEnding}@import url(${quoted});`
+                ? `${lineEnding}@import ${imported.cssUrl ? `url(${quoted})` : quoted}${conditions};`
                 : `${lineEnding}import ${quoted};`,
           });
           change(imported.start, null, 'module', 'insert-registration', specifier,
@@ -1514,12 +1528,15 @@ export function migrateText(original, contract, options = {}) {
           target: closure[0],
           message: `Rewrite ${imported.packageName} root registration import to its proven Lyra registration closure.`,
         });
-        for (const specifier of closure.slice(1)) {
+        // Edits at one offset are applied last to first, so insert in reverse to keep the closure order.
+        for (const specifier of closure.slice(1).reverse()) {
           edits.push({
             start: imported.statementEnd,
             end: imported.statementEnd,
             replacement: `${lineEnding}import ${imported.quote}${specifier}${imported.quote};`,
           });
+        }
+        for (const specifier of closure.slice(1)) {
           change(
             imported.start,
             null,

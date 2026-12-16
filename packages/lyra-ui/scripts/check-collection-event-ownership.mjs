@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { API, SignatureKind } from 'typescript/unstable/sync';
 import * as ts from 'typescript/unstable/ast';
 
-const packageRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-);
+// Usage: node check-collection-event-ownership.mjs [packageDir] -- the argument exists for the self-test.
+const isFixture = process.argv[2] !== undefined;
+const packageRoot = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
+const toPosix = (file) => file.split(path.sep).join('/');
 const configPath = path.join(packageRoot, 'tsconfig.json');
 const api = new API({ cwd: packageRoot });
 const snapshot = api.updateSnapshot({ openProjects: [configPath] });
@@ -17,7 +17,7 @@ const program = project.program;
 const checker = project.checker;
 
 /** Event-map entries intentionally declared by a pure event conduit rather than emitted locally. */
-const FORWARDED_EVENT_EXEMPTIONS = new Set([
+const FORWARDED_EVENT_EXEMPTIONS = new Set(isFixture ? [] : [
   'src/components/retrieval/entity-dossier/entity-dossier.class.ts#LyraEntityDossier#lr-chunk-open',
   'src/components/retrieval/provenance-panel/provenance-panel.class.ts#LyraProvenancePanel#lr-chunk-open',
   'src/components/conversation/message-parts/message-parts.class.ts#LyraMessageParts#lr-text-select',
@@ -32,6 +32,7 @@ const FORWARDED_EVENT_EXEMPTIONS = new Set([
   'src/components/viewers/document-compare/document-compare.class.ts#LyraDocumentCompare#lr-text-select',
   'src/components/overlays/context-menu/context-menu.class.ts#LyraContextMenu#lr-select',
   'src/components/layout/menubar/menubar.class.ts#LyraMenubar#lr-select',
+  'src/components/overlays/overlay/dropdown.class.ts#LyraDropdown#lr-select',
 ]);
 
 function hasStatic(modifiers) {
@@ -130,7 +131,7 @@ function collectionPaths(
         !declaration
           .resolve(project)
           ?.getSourceFile()
-          .fileName.startsWith(packageRoot),
+          .fileName.startsWith(`${toPosix(packageRoot)}/`),
     )
   ) {
     return [];
@@ -192,6 +193,24 @@ function sameFileSubclassEnrolls(
   });
 }
 
+/**
+ * Whether a heritage entry names `LyraElement`, applies a mixin to it, or names a generic base
+ * (`LyraFormControlElement<Events>`) that reaches it through any number of classes.
+ */
+function derivesFromLyraElement(entry, source) {
+  if (/\bLyraElement\b/.test(entry.expression.getText(source))) return true;
+  const seen = new Set();
+  const reaches = (type) => {
+    if (!type || seen.has(type)) return false;
+    seen.add(type);
+    if (type.getSymbol()?.name === 'LyraElement') return true;
+    if (type.isIntersectionType()) return (type.getTypes() ?? []).some(reaches);
+    const declared = type.isTypeReference() ? type.getTarget() : type;
+    return (declared.getBaseTypes() ?? []).some(reaches);
+  };
+  return reaches(checker.getTypeAtLocation(entry));
+}
+
 const anchorTargetPath = path.join(
   packageRoot,
   'src/internal/anchor-target.ts',
@@ -238,7 +257,7 @@ for (const sourceFileName of program.getSourceFileNames()) {
   ) {
     continue;
   }
-  const relativeFile = path.relative(packageRoot, source.fileName);
+  const relativeFile = toPosix(path.relative(packageRoot, source.fileName));
   const classes = classDeclarations(source);
   for (const classNode of classes) {
     const staticNames = new Set(classNode.members
@@ -250,9 +269,7 @@ for (const sourceFileName of program.getSourceFileNames()) {
     }
     const heritage =
       classNode.heritageClauses?.flatMap((clause) => clause.types) ?? [];
-    const lyra = heritage.find((entry) =>
-      entry.expression.getText(source).includes('LyraElement'),
-    );
+    const lyra = heritage.find((entry) => derivesFromLyraElement(entry, source));
     if (!lyra?.typeArguments?.length || !classNode.name) continue;
     const eventMap = checker.getTypeFromTypeNode(lyra.typeArguments[0]);
     if (!eventMap) continue;

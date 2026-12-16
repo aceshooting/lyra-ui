@@ -7,6 +7,7 @@ import test from 'node:test';
 import { API } from 'typescript/unstable/sync';
 
 import {
+  defaultTestFileFilter,
   allRelatedTypes,
   collectStructuralAssertionProxies,
   collectUnsafeAssertions,
@@ -204,7 +205,13 @@ test('accounting compares the scanned set with the files on disk, never a hand-p
   );
   const discovered = discoverComponentTestFiles();
   assert.ok(discovered.length > 0, 'the live tree has component test files');
-  assert.ok(discovered.every((file) => file.includes('/src/components/') && file.endsWith('.test.ts')));
+  assert.ok(discovered.every((file) => /\/(?:src|test)\//u.test(file) && file.endsWith('.test.ts')));
+  for (const outside of ['/src/internal/', '/src/utilities/', '/test/hydration/']) {
+    assert.ok(discovered.some((file) => file.includes(outside)), `${outside} test files are scanned too`);
+  }
+  assert.equal(defaultTestFileFilter('/p/src/internal/a11y.test.ts'), true);
+  assert.equal(defaultTestFileFilter('/p/test/hydration/a.hydration.test.ts'), true);
+  assert.equal(defaultTestFileFilter('/p/scripts/a.test.mjs'), false);
 });
 
 test('a syntax fallback cannot mask an operational checker failure', () => {

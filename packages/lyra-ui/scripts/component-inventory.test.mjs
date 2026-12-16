@@ -28,6 +28,7 @@ import {
   accessibilityProfileCatalog,
   migrationParityMetadata,
   optionalPeerAlternativesForComponent,
+  optionalPeerEnhancementsForComponent,
   optionalPeersForComponent,
   runtimeModuleSpecifiers,
   sourceForwardsRemoteIconCapability,
@@ -466,23 +467,11 @@ test('C-345 static API review status requires a real target comparison', () => {
   );
 });
 
-test('C-345 validator constructor type reviews are explicit for all 15 mapped tags', () => {
+test('C-345 validator constructor type reviews are explicit for every mapped tag that types them', () => {
+  // Web Awesome 3.16 types the static `validators` only on these two; the rest publish it untyped.
   const targets = new Map([
-    ['wa-button', 'LyraFormValidator<LyraButton>[]'],
-    ['wa-checkbox', 'LyraFormValidator<LyraCheckbox>[]'],
-    ['wa-color-picker', 'LyraFormValidator<LyraColorPicker>[]'],
-    ['wa-input', 'LyraFormValidator<LyraInput>[]'],
-    ['wa-known-date', 'LyraFormValidator<LyraKnownDate>[]'],
-    ['wa-number-input', 'LyraFormValidator<LyraInput>[]'],
-    ['wa-otp-input', 'LyraFormValidator<LyraOtpInput>[]'],
-    ['wa-radio', 'LyraFormValidator<LyraRadio>[]'],
-    ['wa-radio-group', 'LyraFormValidator<LyraRadioGroup>[]'],
-    ['wa-rating', 'LyraFormValidator<LyraRating>[]'],
-    ['wa-select', 'LyraFormValidator<LyraSelect>[]'],
     ['wa-slider', 'LyraFormValidator<LyraSlider>[]'],
-    ['wa-switch', 'LyraFormValidator<LyraSwitch>[]'],
-    ['wa-textarea', 'LyraFormValidator<LyraTextarea>[]'],
-    ['wa-time-input', 'LyraFormValidator<LyraTimeInput>[]'],
+    ['wa-tag-input', 'LyraFormValidator<LyraTokenInput>[]'],
   ]);
 
   for (const [tag, target] of targets) {
@@ -499,13 +488,15 @@ test('C-345 validator constructor type reviews are explicit for all 15 mapped ta
       },
     ]);
   }
-  assert.equal(
-    reviewedMappingNormalizations('wa-combobox').typeEquivalences.some(
-      ({ memberKind }) => memberKind === 'staticProperty'
-    ),
-    false,
-    'an instance-only validators property never inherits the constructor normalization'
-  );
+  for (const tag of ['wa-combobox', 'wa-button', 'wa-radio']) {
+    assert.equal(
+      reviewedMappingNormalizations(tag).typeEquivalences.some(
+        ({ memberKind }) => memberKind === 'staticProperty'
+      ),
+      false,
+      `${tag} has no typed static validators to normalize`
+    );
+  }
 });
 
 test('document-anchor adopter discovery follows shared abstract bases transitively', () => {
@@ -764,9 +755,9 @@ test('callout accessibility review records optional grouping and post-mount anno
   );
 });
 
-test('checked-in accessibility profiles cover all 154 upstream mappings', () => {
+test('checked-in accessibility profiles cover all 157 upstream mappings', () => {
   const inventory = readJson('scripts', 'fixtures', 'component-inventory.json');
-  assert.equal(inventory.mappings.length, 154);
+  assert.equal(inventory.mappings.length, 157);
   assert.deepEqual(
     inventory.accessibilityProfiles,
     accessibilityProfileCatalog()
@@ -782,7 +773,7 @@ test('checked-in accessibility profiles cover all 154 upstream mappings', () => 
     inventory.mappings.filter(
       (mapping) => mapping.parity.accessibility.reviewStatus === 'complete'
     ).length,
-    154
+    157
   );
 });
 
@@ -1768,6 +1759,34 @@ test('interchangeable optional-peer groups cover exactly the peers a component l
   }
 });
 
+test('enhancement peers are a reviewed part of the peers a component loads', () => {
+  const packageJson = readJson('package.json');
+  const needs = (tag) => {
+    const peers = optionalPeersForComponent({ registrationModule: `src/components/${tag}.ts` }, packageJson);
+    const extras = optionalPeerEnhancementsForComponent(tag, peers) ?? [];
+    return optionalPeerAlternativesForComponent(tag, peers) ?? peers.filter((peer) => !extras.includes(peer));
+  };
+  for (const tag of ['lr-icon', 'lr-icon-button', 'lr-combobox', 'lr-description-list', 'lr-help', 'lr-image-viewer',
+    'lr-video', 'lr-video-playlist', 'lr-data-view', 'lr-code-block', 'lr-dashboard-grid', 'lr-chart-3d']) {
+    assert.deepEqual(needs(tag), [], `${tag} works without any optional peer`);
+  }
+  assert.deepEqual(needs('lr-map'), [['@aceshooting/lyra-map'], ['maplibre-gl']]);
+  assert.deepEqual(needs('lr-geojson-viewer'), ['maplibre-gl']);
+  assert.deepEqual(needs('lr-line-chart'), ['chart.js']);
+  assert.deepEqual(needs('lr-markdown-core'), ['dompurify', 'marked']);
+  assert.deepEqual(needs('lr-graph'), ['d3-drag', 'd3-force', 'd3-selection', 'd3-zoom']);
+  assert.deepEqual(needs('lr-model-viewer'), ['@aceshooting/lyra-3d']);
+  assert.deepEqual(needs('lr-svg-viewer'), ['dompurify']);
+  assert.equal(optionalPeerEnhancementsForComponent('lr-svg-viewer', ['dompurify']), null);
+  assert.deepEqual(optionalPeerEnhancementsForComponent('lr-x', ['a', 'b', 'c'], { 'lr-x': ['c', 'a'] }), ['a', 'c']);
+  for (const peers of [[], ['a', 'a'], ['gone']]) {
+    assert.throws(() => optionalPeerEnhancementsForComponent('lr-x', ['a'], { 'lr-x': peers }), /lr-x/);
+  }
+  const groups = { 'lr-x': [['a'], ['b']] };
+  assert.deepEqual(optionalPeerAlternativesForComponent('lr-x', ['a', 'b', 'c'], groups, { 'lr-x': ['c'] }), [['a'], ['b']]);
+  assert.throws(() => optionalPeerAlternativesForComponent('lr-x', ['a', 'b', 'c'], groups, {}), /lr-x/);
+});
+
 test('the inventory contract accepts only alternatives that cover exactly the optional peers', () => {
   const inventory = readJson('scripts/fixtures/component-inventory.json');
   const viewer = inventory.components.find((component) => component.tag === 'lr-spreadsheet-viewer');
@@ -1784,6 +1803,9 @@ test('the inventory contract accepts only alternatives that cover exactly the op
   assert.equal(findingsFor({ optionalPeers: ['fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['xlsx']] }).length, 1);
   assert.equal(findingsFor({ optionalPeers: ['fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['fflate'], ['xlsx']] }).length, 1);
   assert.equal(findingsFor({ optionalPeers: ['xlsx'], optionalPeerAlternatives: 'xlsx' }).length, 1);
+  const extra = { optionalPeers: ['dompurify', 'fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['fflate', 'saxes'], ['xlsx']] };
+  assert.equal(findingsFor(extra).length, 1);
+  assert.deepEqual(findingsFor({ ...extra, optionalPeerEnhancements: ['dompurify'] }), []);
 });
 
 test('comment examples do not create optional-peer prerequisites', () => {
@@ -5964,14 +5986,14 @@ test('reviewed type equivalences stay exact per upstream tag and public member',
       'wa-rating',
       'attribute',
       'size',
-      "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+      "'xs' | 's' | 'm' | 'l' | 'xl'",
       'LyraRatingSize',
     ],
     [
       'wa-tag',
       'attribute',
       'size',
-      "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+      "'xs' | 's' | 'm' | 'l' | 'xl'",
       'BadgeSize',
     ],
     [
@@ -5985,7 +6007,7 @@ test('reviewed type equivalences stay exact per upstream tag and public member',
       'wa-toast-item',
       'attribute',
       'size',
-      "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+      "'xs' | 's' | 'm' | 'l' | 'xl'",
       'LyraToastSize',
     ],
   ]) {
@@ -6129,30 +6151,16 @@ test('carousel event-detail widenings require explicit migration review', () => 
       upstreamTag: 'wa-carousel',
       targetTag: 'lr-carousel',
       event: 'wa-slide-change',
-      flags: [
-        'event-detail-slide-type-widening',
-        'readonly-derived-slide-count',
-      ],
-      rationale: /arbitrary HTMLElement slides.*read-only live composition count.*write slides/iu,
+      // Web Awesome 3.16 stopped documenting `slides`; Lyra keeps its read-only count.
+      flags: ['event-detail-slide-type-widening'],
+      rationale: /arbitrary HTMLElement slides/iu,
       drift: [
-        {
-          code: 'missing-attribute',
-          section: 'attributes',
-          member: 'slides',
-        },
         {
           code: 'event-type-mismatch',
           section: 'events',
           member: 'wa-slide-change',
           expected: '{ index: number, slide: LyraCarouselItem }',
           actual: 'CustomEvent<{ index: number; slide: HTMLElement }>',
-        },
-        {
-          code: 'readonly-mismatch',
-          section: 'properties',
-          member: 'slides',
-          expected: false,
-          actual: true,
         },
       ],
     },
@@ -6263,7 +6271,23 @@ test('C-567 accordion readonly event-detail snapshot is reviewed warning-require
   );
 });
 
-test('C-576 wa-page records its reviewed method-edge sentinel divergence as migration-visible behavior', () => {
+// The reviewed 3.15 `wa-page` adjudication, kept as test data for the method-edge machinery. Web
+// Awesome 3.16 no longer documents the method, so the production table is empty.
+const PAGE_EDGE_RATIONALE =
+  'Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport.';
+const REVIEWED_PAGE_EDGES = new Map([['wa-page', [{
+  method: 'visiblePixelsInViewport',
+  cases: [
+    { case: 'null-argument', arguments: ['null'], upstream: { kind: 'sentinel', value: null }, target: { kind: 'sentinel', value: 0 } },
+    {
+      case: 'detached-document-element', arguments: ['detached-document-element'],
+      upstream: { kind: 'measurement', basis: 'ambient-page-viewport' }, target: { kind: 'sentinel', value: 0 },
+    },
+  ],
+  rationale: PAGE_EDGE_RATIONALE,
+}]]]);
+
+test('C-576 a reviewed method-edge sentinel divergence is migration-visible behavior', () => {
   const upstream = {
     tag: 'wa-page',
     review: { status: 'complete' },
@@ -6333,7 +6357,7 @@ test('C-576 wa-page records its reviewed method-edge sentinel divergence as migr
     },
   };
 
-  const review = reviewedMethodEdgeParity(upstream, target);
+  const review = reviewedMethodEdgeParity(upstream, target, REVIEWED_PAGE_EDGES);
   assert.equal(review.status, 'warning-required');
   assert.match(
     review.rationale,
@@ -6365,8 +6389,7 @@ test('C-576 wa-page records its reviewed method-edge sentinel divergence as migr
           status: 'different',
         },
       ],
-      rationale:
-        'Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport.',
+      rationale: PAGE_EDGE_RATIONALE,
     },
   ]);
 
@@ -6435,47 +6458,22 @@ test('C-576 wa-page records its reviewed method-edge sentinel divergence as migr
     value: 0,
   };
   assert.throws(
-    () => reviewedMethodEdgeParity(stale, target),
+    () => reviewedMethodEdgeParity(stale, target, REVIEWED_PAGE_EDGES),
     /wa-page#visiblePixelsInViewport: reviewed upstream method-edge evidence changed/u,
     'a package observation change invalidates the reviewed divergence instead of retaining stale guidance'
   );
 });
 
-test('C-576 wa-page method-edge fixture is bound to the exact reviewed Web Awesome artifact', () => {
+test('C-576 the pinned Web Awesome artifact carries no method-edge evidence once the method is undocumented', () => {
   const upstreamTags = readJson('scripts', 'fixtures', 'upstream-tags.json');
-  const pins = readJson(
-    'scripts',
-    'fixtures',
-    'upstream-package-pins.json'
-  );
-  const evidence = upstreamTags.webawesome.runtimeMethodEdgeSemantics;
-  const pin = pins.packages.webawesome;
-  assert.deepEqual(evidence.source, {
-    package: pin.name,
-    version: pin.version,
-    tarballIntegrity: pin.tarballIntegrity,
-  });
-  assert.deepEqual(evidence.methods, [
-    {
-      tag: 'wa-page',
-      method: 'visiblePixelsInViewport',
-      cases: [
-        {
-          case: 'null-argument',
-          arguments: ['null'],
-          outcome: { kind: 'sentinel', value: null },
-        },
-        {
-          case: 'detached-document-element',
-          arguments: ['detached-document-element'],
-          outcome: {
-            kind: 'measurement',
-            basis: 'ambient-page-viewport',
-          },
-        },
-      ],
-    },
-  ]);
+  assert.equal(upstreamTags.webawesome.version, '3.16.0');
+  assert.equal(upstreamTags.webawesome.runtimeMethodEdgeSemantics, undefined);
+  const upstream = {
+    tag: 'wa-page',
+    surface: { methods: [{ name: 'visiblePixelsInViewport', edgeSemantics: { evidence: 'pinned-runtime', cases: [] } }] },
+  };
+  assert.throws(() => reviewedMethodEdgeParity(upstream, null), /pinned method-edge evidence has no reviewed migration adjudication/u);
+  assert.equal(reviewedMethodEdgeParity({ tag: 'wa-page', surface: { methods: [] } }, null).status, 'not-applicable');
 });
 
 test('Shoelace lifecycle cancelability differences require migration warnings', () => {
@@ -7981,9 +7979,9 @@ test('checked-in inventory covers every pinned tag and every Lyra declaration', 
     .flatMap((module) => module.declarations ?? [])
     .filter((declaration) => declaration.customElement && declaration.tagName);
   assert.equal(inventory.components.length, declaredTags.length);
-  assert.equal(inventory.upstreams.webawesome.components.length, 96);
+  assert.equal(inventory.upstreams.webawesome.components.length, 99);
   assert.equal(inventory.upstreams.shoelace.components.length, 58);
-  assert.equal(inventory.mappings.length, 154);
+  assert.equal(inventory.mappings.length, 157);
   assert.deepEqual(
     inventory.accessibilityProfiles,
     accessibilityProfileCatalog()
@@ -8383,7 +8381,7 @@ test('pinned-manifest drift validation compares normalized public data, not raw 
 test('inventory generator facade preserves responsibility module identities', async () => {
   const facade = await import('./generate-component-inventory.mjs');
   const responsibilities = [
-    ['source-analysis', ['runtimeModuleSpecifiers', 'optionalPeersForComponent', 'optionalPeerAlternativesForComponent', 'rootRegistrationMetadata', 'rootRegistrationPredecessorTag', 'retainedComponentQualityMetadata', 'sourceForwardsRemoteIconCapability']],
+    ['source-analysis', ['runtimeModuleSpecifiers', 'optionalPeersForComponent', 'optionalPeerAlternativesForComponent', 'optionalPeerEnhancementsForComponent', 'rootRegistrationMetadata', 'rootRegistrationPredecessorTag', 'retainedComponentQualityMetadata', 'sourceForwardsRemoteIconCapability']],
     ['upstream-definitions', ['reviewedWebAwesomeChart', 'reviewedWebAwesomeSparkline', 'reviewedWebAwesomeCombobox', 'reviewedWebAwesomeFileInput', 'reviewedWebAwesomeDateInput', 'reviewedWebAwesomeDatePicker', 'reviewedWebAwesomeDataGrid', 'reviewedWebAwesomeVideo', 'reviewedWebAwesomeVideoPlaylist']],
     ['accessibility', ['accessibilityProfileCatalog', 'assertAccessibilityProfilesReferenced', 'reviewedAccessibilityMetadata']],
     ['migration-mappings', ['reviewedMigrationDecision', 'reviewedMethodEdgeParity', 'migrationParityMetadata']],

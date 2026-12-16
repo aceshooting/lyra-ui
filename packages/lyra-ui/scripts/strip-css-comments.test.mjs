@@ -157,3 +157,14 @@ test('ignores html, svg, and other tagged templates', () => {
   assert.equal(result.code, source);
   assert.equal(result.templates, 0);
 });
+
+test('leaves a css template nested in an interpolation as authored, and still strips the outer one', () => {
+  const inner = `css\`${comment('inner')} b{}\``;
+  const result = stripCssCommentsFromModule(
+    `const s=css\`${comment('outer')} a{}\${on ? ${inner} : css\`\`}\`;\n`,
+    'nested.js',
+  );
+
+  assert.ok(result.code.includes(inner));
+  assert.ok(!result.code.includes('outer'));
+});

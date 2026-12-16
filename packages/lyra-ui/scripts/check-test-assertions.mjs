@@ -604,13 +604,15 @@ export function collectUnsafeAssertions(project, { includeFile = defaultTestFile
   return { findings, ...counters };
 }
 
+/** Every browser test file: a failing assertion on a DOM node hangs any of them, not only components'. */
 export function defaultTestFileFilter(fileName) {
-  return fileName.includes('/src/components/') && fileName.endsWith('.test.ts');
+  return /\/(?:src|test)\//u.test(fileName) && fileName.endsWith('.test.ts');
 }
 
-/** Every component test file on disk, found independently of the TypeScript program. */
+/** Every browser test file on disk under src/ and test/, found independently of the TypeScript program. */
 export function discoverComponentTestFiles(cwd = packageDir) {
-  return walk(path.join(cwd, 'src', 'components'))
+  return [path.join(cwd, 'src'), path.join(cwd, 'test')]
+    .flatMap((root) => walk(root))
     .map((file) => file.split(path.sep).join('/'))
     .filter(defaultTestFileFilter)
     .sort();

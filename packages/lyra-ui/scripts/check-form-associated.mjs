@@ -81,6 +81,8 @@ import { isMainModule } from './is-main-module.mjs';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseProgram } from './lib/ast.mjs';
+import { classesOf, memberName, mixinAliases, optionValue, reactiveProperties, superclassNames } from './lib/class-members.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
 const packageDir = fileURLToPath(new URL('..', import.meta.url));
@@ -109,7 +111,7 @@ function extractBalanced(source, openBraceIndex) {
  *  them -- which made rule (b) vacuous for exactly the components most likely to redeclare
  *  name/required/disabled. */
 function findStaticPropertiesBlock(source) {
-  const markerIndex = source.search(/static\s+(?:override\s+)?properties/);
+  const markerIndex = source.search(/static\s+(?:override\s+)?(?:readonly\s+)?properties/);
   if (markerIndex === -1) return null;
   const braceIndex = source.indexOf('{', markerIndex);
   if (braceIndex === -1) return null;
@@ -123,8 +125,7 @@ function findStaticPropertiesBlock(source) {
  * Rule (c) cannot run on raw source: every hardened control documents the method in its
  * `@cssstate valid` JSDoc ("...including any `setCustomValidity()` error"), so a raw substring scan
  * answers the exact opposite of the truth for checkbox/select/switch/radio/model-select/
- * voice-picker -- all of which name the method in prose while never declaring it. Rules (a) and (b)
- * deliberately keep matching the raw source, which is what they were written and validated against.
+ * voice-picker -- all of which name the method in prose while never declaring it.
  */
 export function stripComments(source) {
   let out = '';
@@ -287,23 +288,34 @@ export function hasRequiredMarker(classCode, styleSources = []) {
   return /\brequired\s*\?[^?]{0,200}?\*/.test(classCode);
 }
 
-/** Every identifier this source extends, whether directly (`extends Base`) or through a mixin
- *  application (`extends FormAssociated(Base)` yields `FormAssociated`). */
-export function extendsBaseNames(code) {
-  return new Set([...code.matchAll(/\bextends\s+([A-Za-z_$][\w$]*)/g)].map((match) => match[1]));
+let parsedCode;
+let parsedProgram;
+
+/** The program of `code`; consecutive rules ask about the same source, so the last one is kept. */
+function programOf(code) {
+  if (code !== parsedCode) {
+    parsedProgram = parseProgram('form-associated-source.ts', code);
+    parsedCode = code;
+  }
+  return parsedProgram;
 }
 
 /**
- * True when this class extends one of `providers`, directly or through a locally aliased mixin
- * application (`const Base = FormAssociated(LyraElement); export class X extends Base`).
+ * True when a class here extends one of `providers`: directly, through a mixin application however
+ * deeply composed (`extends Outer(FormAssociated(Base))`), or through a local alias of either
+ * (`const Base = FormAssociated(LyraElement); export class X extends Base`).
  */
 export function inheritsFrom(code, providers) {
-  const localProviders = new Set(
-    [...code.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*)\s*\(/g)]
-      .filter((match) => providers.has(match[2]))
-      .map((match) => match[1]),
-  );
-  return [...extendsBaseNames(code)].some((base) => providers.has(base) || localProviders.has(base));
+  const program = programOf(code);
+  const aliases = mixinAliases(program);
+  const seen = new Set();
+  const provides = (name) => {
+    if (providers.has(name)) return true;
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return (aliases.get(name) ?? []).some(provides);
+  };
+  return classesOf(program).some((classNode) => superclassNames(classNode.superClass).some(provides));
 }
 
 /** Top-level exported binding names, used to publish a file's declarations as validity providers. */
@@ -368,84 +380,42 @@ export function usesSharedFormAssociatedMixin(code) {
   return inheritsFrom(code, new Set(['FormAssociated']));
 }
 
-function hasHandWrittenAccessorPair(source, field) {
-  const getRe = new RegExp(`\\bget\\s+${field}\\s*\\(`);
-  const setRe = new RegExp(`\\bset\\s+${field}\\s*\\(`);
-  return getRe.test(source) && setRe.test(source);
-}
-
 /**
  * Determines how (if at all) `field` (one of `name`/`required`/`disabled`) is redeclared in this
  * class's own source, returning:
  *   - `{ declared: false }` -- never redeclared here (fully inherited from the mixin -- fine).
- *   - `{ declared: true, safe: true }` -- redeclared via the `noAccessor: true` + hand-written
- *     `get`/`set` pattern (or an `@property({ noAccessor: true })`-decorated accessor pair).
+ *   - `{ declared: true, safe: true }` -- redeclared with a hand-written `get`/`set` pair: either
+ *     `noAccessor: true` metadata beside the pair, or `@property(...)` on the pair itself.
  *   - `{ declared: true, safe: false, reason }` -- redeclared as a plain reactive property with no
  *     synchronous accessor, or `noAccessor: true` was set but no hand-written pair was found.
  */
-function checkFieldDeclaration(source, field) {
-  let declared = false;
-
-  // Shape 1: an `@property(...)` decorator directly on a plain class-field declaration, e.g.
-  // `@property({ type: Boolean, reflect: true }) disabled = false;`. A decorator immediately
-  // followed by `field(` (not `=`/`:`/`;`) is instead decorating a getter directly -- a distinct,
-  // and in this codebase currently unused for these three fields, valid shape -- so that case is
-  // deliberately excluded from this match.
-  const decoratorRe = new RegExp(`@property\\(([^)]*)\\)\\s*(?:override\\s+)?(?:declare\\s+)?${field}\\s*[:=;]`);
-  const decoratorMatch = source.match(decoratorRe);
-  if (decoratorMatch) {
-    declared = true;
-    const noAccessor = /noAccessor\s*:\s*true/.test(decoratorMatch[1]);
-    if (noAccessor && hasHandWrittenAccessorPair(source, field)) {
-      return { declared, safe: true };
-    }
-    if (!noAccessor) {
-      return {
-        declared,
-        safe: false,
-        reason: `declared as a plain \`@property(...)\` field (no \`noAccessor: true\` + hand-written get/set pair)`,
-      };
-    }
-  }
-
-  // Shape 2: a `static properties = { field: { ... } }` reactive-metadata entry -- the paired
-  // hand-written `get`/`set` (if any) live elsewhere in the class body, not attached to this entry.
-  const staticBlock = findStaticPropertiesBlock(source);
-  if (staticBlock) {
-    const entryRe = new RegExp(`\\b${field}\\s*:\\s*\\{([^}]*)\\}`);
-    const entryMatch = staticBlock.match(entryRe);
-    if (entryMatch) {
-      declared = true;
-      const noAccessor = /noAccessor\s*:\s*true/.test(entryMatch[1]);
-      const hasPair = hasHandWrittenAccessorPair(source, field);
-      if (noAccessor && hasPair) return { declared, safe: true };
-      if (!noAccessor) {
-        return {
-          declared,
-          safe: false,
-          reason: `declared in \`static properties\` without \`noAccessor: true\` (Lit auto-generates an async accessor for it)`,
-        };
+function checkFieldDeclaration(code, field) {
+  for (const classNode of classesOf(programOf(code))) {
+    const accessorKinds = new Set(classNode.body.body
+      .filter((member) => member.type === 'MethodDefinition' && !member.static && memberName(member) === field)
+      .map((member) => member.kind));
+    const hasPair = accessorKinds.has('get') && accessorKinds.has('set');
+    for (const { name, options, member } of reactiveProperties(classNode)) {
+      if (name !== field) continue;
+      if (hasPair && (member?.type === 'MethodDefinition' || optionValue(options, 'noAccessor')?.value === true)) {
+        return { declared: true, safe: true };
       }
-      if (noAccessor && !hasPair) {
+      if (optionValue(options, 'noAccessor')?.value === true) {
         return {
-          declared,
+          declared: true,
           safe: false,
           reason: '`noAccessor: true` is set but no hand-written `get`/`set` pair was found for it',
         };
       }
+      return {
+        declared: true,
+        safe: false,
+        reason: member
+          ? 'declared as a plain `@property(...)` field (no `noAccessor: true` + hand-written get/set pair)'
+          : 'declared in `static properties` without `noAccessor: true` (Lit auto-generates an async accessor for it)',
+      };
     }
   }
-
-  if (declared) {
-    // Reached only if shape 1 matched with `noAccessor: true` but no accessor pair -- fall through
-    // to the same "missing pair" reason as shape 2's equivalent branch.
-    return {
-      declared,
-      safe: false,
-      reason: '`noAccessor: true` is set but no hand-written `get`/`set` pair was found for it',
-    };
-  }
-
   return { declared: false };
 }
 
@@ -474,12 +444,14 @@ export function findFormAssociatedViolations(source, options = {}) {
 
   const code = stripComments(source);
   const isDirectFormAssociated = /static\s+formAssociated\s*=\s*true\b/.test(code);
-  const isMixinConsumer = /extends\s+FormAssociated\s*\(/.test(code);
+  const isMixinConsumer = usesSharedFormAssociatedMixin(code);
   if (!isDirectFormAssociated && !isMixinConsumer) {
     return { formAssociated: false, handRolledFormValue: false, violations: [] };
   }
 
-  const classNameMatch = source.match(/export class (\w+)/);
+  const carriesValue = carriesFormValue(code) ||
+    classesOf(programOf(code)).some((classNode) => reactiveProperties(classNode).some(({ name }) => name === 'value'));
+  const classNameMatch = code.match(/export class (\w+)/);
   const componentName = component ?? (classNameMatch ? classNameMatch[1] : basename(dirname(file)));
   const violations = [];
   const add = (rule, message) => violations.push({ component: componentName, file, rule, message });
@@ -489,8 +461,9 @@ export function findFormAssociatedViolations(source, options = {}) {
   // merely *using* the inherited `effectiveDisabled` getter (e.g. in a `?disabled=...` binding)
   // must not be confused with *declaring* it.
   if (isDirectFormAssociated && !isMixinConsumer) {
-    const declaresFieldsetState = /\b_fieldsetDisabled\b/.test(source) || /\beffectiveDisabled\b/.test(source);
-    const implementsCallback = /formDisabledCallback\s*\([^)]*\)\s*(?::\s*[\w<>[\], ]+\s*)?\{/.test(source);
+    const declaresFieldsetState = /\b_fieldsetDisabled\b/.test(code) || /\beffectiveDisabled\b/.test(code);
+    const implementsCallback = classesOf(programOf(code)).some((classNode) =>
+      classNode.body.body.some((member) => memberName(member) === 'formDisabledCallback' && member.value?.type !== 'TSEmptyBodyFunctionExpression'));
     if (declaresFieldsetState && !implementsCallback) {
       add(
         'a',
@@ -504,7 +477,7 @@ export function findFormAssociatedViolations(source, options = {}) {
   // Rule (b): name/required/disabled must not be plain reflected properties on ANY form-associated
   // component (mixin consumer or direct implementer) if they're redeclared at all.
   for (const field of FORM_CRITICAL_FIELDS) {
-    const result = checkFieldDeclaration(source, field);
+    const result = checkFieldDeclaration(code, field);
     if (result.declared && !result.safe) {
       add(
         'b',
@@ -525,7 +498,7 @@ export function findFormAssociatedViolations(source, options = {}) {
   // never set `customError`, and never match `:invalid`. Shipping the method anyway would be a
   // public API that provably does nothing, which is worse than its absence.
   const isSubmitter = /\btype\s*[:=][^;\n]*['"]submit['"]/.test(code) && /\bformAction\b|\bformNoValidate\b|\bformnovalidate\b/.test(code);
-  if (carriesFormValue(code) && !isSubmitter && !declaresSetCustomValidity(code)) {
+  if (carriesValue && !isSubmitter && !declaresSetCustomValidity(code)) {
     if (!inheritsFrom(code, validityProviders)) {
       add(
         'c',
@@ -544,7 +517,7 @@ export function findFormAssociatedViolations(source, options = {}) {
   // `stripComments` -- so this reads `code`, keeping a JSDoc block's own `*` line prefixes from
   // reading as a rendered glyph.
   if (
-    checkFieldDeclaration(source, 'required').declared &&
+    checkFieldDeclaration(code, 'required').declared &&
     rendersFormControlLabelPart(code) &&
     !PENDING_REQUIRED_MARKER.has(file) &&
     !hasRequiredMarker(code, styleSources)
@@ -561,7 +534,7 @@ export function findFormAssociatedViolations(source, options = {}) {
 
   // Rule (e): a control carrying state a reset has to undo must implement `formResetCallback()`.
   if (
-    (carriesFormValue(code) || tracksInteractionState(code)) &&
+    (carriesValue || tracksInteractionState(code)) &&
     !isSubmitter &&
     !declaresFormResetCallback(code) &&
     !inheritsFrom(code, formResetProviders)
@@ -583,7 +556,7 @@ export function findFormAssociatedViolations(source, options = {}) {
   // backlog is frozen. A submitter carries a `value` only so the pressed button serialises, and is
   // exempt for the same reason it is exempt from rules (c) and (e).
   const handRolledFormValue =
-    carriesFormValue(code) && !isSubmitter && !usesSharedFormAssociatedMixin(code);
+    carriesValue && !isSubmitter && !usesSharedFormAssociatedMixin(code);
   if (handRolledFormValue && handRolledAllowlist && !handRolledAllowlist.has(file)) {
     add(
       'f',

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
 import assert from 'node:assert/strict';
+import { parseProgram } from './lib/ast.mjs';
 import {
   defaultStringKeys,
   findMissingDefaultStrings,
   literalLocalizeCalls,
   localizeCalls,
+  scanLocalizeCalls,
   sharedStringConstants,
   unresolvedLocalizeCalls,
 } from './check-default-strings.mjs';
@@ -277,6 +279,44 @@ assert.deepEqual(
   'a runtime table parameter does not resolve through a shadowed module constant',
 );
 
+assert.deepEqual(
+  unresolvedLocalizeCalls(`
+    const LABELS = { primary: 'present' };
+    let moduleKey = 'present';
+    function assigned(kind) {
+      let key = 'present';
+      key = kind;
+      this.localize(key);
+      this.localize(moduleKey);
+    }
+    function other() { const label = 'present'; return label; }
+    function parameter(label) { this.localize(label); }
+    function shadowed(LABELS, kind) { this.localize(LABELS[kind]); }
+    function hoisted(kind) { if (kind) { var late = 'present'; } this.localize(late); }
+    function caught() { try { run(); } catch (label) { this.localize(label); } }
+  `).map(({ expression }) => expression),
+  ['key', 'moduleKey', 'label', 'LABELS[kind]', 'late', 'label'],
+  'a reassignable or shadowing binding never resolves through a same-named constant',
+);
+assert.deepEqual(
+  localizeCalls(`
+    const LABELS = { primary: 'present' };
+    function local(kind) {
+      const LABELS = { primary: 'localKey' };
+      items.map((item) => this.localize(LABELS[item]));
+    }
+    function module(kind) { this.localize(LABELS[kind]); }
+  `).map(({ keys }) => keys),
+  [['localKey'], ['present']],
+  'the innermost constant decides',
+);
+assert.equal(
+  unresolvedLocalizeCalls('let SHARED = pick(); this.localize(SHARED);', 'a.ts',
+    new Map([['SHARED', { scalar: 'present', byProperty: new Map(), values: ['present'], exported: true }]])).length,
+  1,
+  'a shared constant does not stand in for a module binding of the same name',
+);
+
 const forwardingSources = [
   {
     file: 'internal/format.ts',
@@ -312,6 +352,38 @@ assert.deepEqual(
     .map(({ key }) => key),
   ['missingNotice', 'missingRegion', 'missingUnit'],
   'imported forwarders expose actual finite keys while runtime, escaped and unrelated callbacks remain unresolved',
+);
+
+assert.deepEqual(
+  localizeCalls(`
+    function self(cond) { const key = cond ? key : 'present'; this.localize(key); }
+    function mutual() { const a = b; const b = a; this.localize(a); }
+    function shared(x, y) {
+      const key = x ? 'present' : 'missingShared';
+      const either = y ? key : key;
+      const label = y ? either : key;
+      this.localize(label);
+    }
+  `).map(({ keys }) => keys),
+  [undefined, undefined, ['present', 'missingShared']],
+  'a cyclic local constant is undecidable, while one read through several paths still resolves',
+);
+
+const parsedFiles = [];
+// The trailing marker is a syntax error, so a pass that parses the raw source again would throw.
+const marker = '\n@@@';
+const scanned = scanLocalizeCalls(
+  forwardingSources.map(({ file, source }) => ({ file, source: source + marker })),
+  (file, source) => {
+    parsedFiles.push(file);
+    return parseProgram(file, source.slice(0, -marker.length));
+  },
+);
+assert.deepEqual(parsedFiles, forwardingSources.map(({ file }) => file), 'a scan parses each file once');
+assert.deepEqual(
+  scanned.filter(({ file }) => file === 'components/example.ts').map(({ keys }) => keys),
+  [['present', 'missingUnit'], ['missingRegion'], ['missingNotice'], undefined, undefined, undefined],
+  'and still resolves keys across files',
 );
 
 console.log('Default-string checker self-tests passed.');

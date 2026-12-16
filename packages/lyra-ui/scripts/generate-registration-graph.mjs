@@ -59,6 +59,7 @@ import { analyzeComponentDependencies, collectSources, locallyRegisteredTags } f
 import { DEFAULT_STRING_SLICE_EXCLUSIONS } from './default-string-slice-exclusions.mjs';
 import { applyConfiguredExclusions, catalogEntries, reachableCatalogKeys } from './generate-default-string-slices.mjs';
 import { deriveTagAliases } from './generate-tag-aliases.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -158,7 +159,7 @@ function registeredTagsFrom(entryFile, { files, registrationByModule, knownTags,
       queue.push(resolved);
     }
   }
-  return [...registered].sort((left, right) => left.localeCompare(right));
+  return [...registered].sort(compareCodeUnits);
 }
 
 /**
@@ -223,7 +224,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
   }
   async function localeKeysForRegisters(registers) {
     const perTag = await Promise.all(registers.map((tag) => localeKeysForTag(tag)));
-    return [...new Set(perTag.flat())].sort((left, right) => left.localeCompare(right));
+    return [...new Set(perTag.flat())].sort(compareCodeUnits);
   }
 
   // The subset of `registers` that importing the module does NOT define at evaluation time: tags
@@ -247,7 +248,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
       invariant(component, `${alias.tag}: missing from the component-dependency graph`);
       const registers = [
         ...new Set([alias.tag, ...component.directComponents, ...component.transitiveComponents]),
-      ].sort((left, right) => left.localeCompare(right));
+      ].sort(compareCodeUnits);
       assertPublished(alias.exportPath);
       const distModule = alias.exportPath;
       const localeKeys = await localeKeysForRegisters(registers);
@@ -286,7 +287,7 @@ export async function deriveRegistrationGraph(inventory, { packageDir = defaultP
       };
     }),
   );
-  integrationEntries.sort((left, right) => left.entry.localeCompare(right.entry));
+  integrationEntries.sort((left, right) => compareCodeUnits(left.entry, right.entry));
 
   // Integration bridges are kept OUT of `entries`. Every `entries` member has always carried a
   // `tag`, and a reader written against the first shape of this artifact keys by it; mixing in

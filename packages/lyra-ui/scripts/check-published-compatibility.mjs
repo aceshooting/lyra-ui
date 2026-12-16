@@ -56,6 +56,12 @@ function verifyPublishedCompatibility(directory) {
 }
 
 /** Bind historical facts to actual current package source, never an arbitrary target version. */
+/** Whether a changeset's frontmatter (LF or CRLF, quoted or plain bump) is a lyra-ui major. */
+export function declaresMajorRelease(changeset) {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/u.exec(changeset)?.[1] ?? '';
+  return /^\s*(['"])@aceshooting\/lyra-ui\1\s*:\s*(['"]?)major\2\s*(?:#.*)?$/mu.test(frontmatter);
+}
+
 export function readCurrentCompatibilityContextSync(packageDir = join(dirname(fileURLToPath(import.meta.url)), '..'), currentInventory = null) {
   const metadata = assembleComponentMetadata(readComponentMetadataSources(packageDir));
   const packageJson = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
@@ -106,7 +112,7 @@ export function readCurrentCompatibilityContextSync(packageDir = join(dirname(fi
   let releaseVersion = packageJson.version;
   if (existsSync(changesetDir)) {
     const pendingMajor = readdirSync(changesetDir).some(file => file.endsWith('.md') && file !== 'README.md' &&
-      /^---\n[\s\S]*?['"]@aceshooting\/lyra-ui['"]:\s*major\b[\s\S]*?\n---/u.test(readFileSync(join(changesetDir, file), 'utf8')));
+      declaresMajorRelease(readFileSync(join(changesetDir, file), 'utf8')));
     if (pendingMajor) releaseVersion = `${Number(packageJson.version.split('.')[0]) + 1}.0.0`;
   }
   return assembleCompatibilityContext({ packageVersion: packageJson.version, releaseVersion, successors: [...(lean?.successors ?? []), ...(direct?.successors ?? [])], currentInventory: inventory,

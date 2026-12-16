@@ -6,6 +6,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -92,17 +93,24 @@ export function deriveAutoloaderManifest(inventory, packageDir = defaultPackageD
       `${component.tag}: optionalPeers contains duplicates`,
     );
 
+    const enhancements = component.optionalPeerEnhancements ?? [];
+    invariant(
+      Array.isArray(enhancements) && new Set(enhancements).size === enhancements.length &&
+        enhancements.every((peer) => component.optionalPeers.includes(peer)),
+      `${component.tag}: optionalPeerEnhancements must be distinct optionalPeers`,
+    );
+    const required = component.optionalPeers.filter((peer) => !enhancements.includes(peer));
     const alternatives = component.optionalPeerAlternatives;
     if (alternatives !== undefined) {
       invariant(
         Array.isArray(alternatives) && alternatives.length >= 2 && alternatives.every((group) =>
           Array.isArray(group) && group.length > 0 && new Set(group).size === group.length &&
-          group.every((peer) => component.optionalPeers.includes(peer))),
-        `${component.tag}: optionalPeerAlternatives must be two or more non-empty groups of its optionalPeers`,
+          group.every((peer) => required.includes(peer))),
+        `${component.tag}: optionalPeerAlternatives must be two or more non-empty groups of the peers it requires`,
       );
       invariant(
-        new Set(alternatives.flat()).size === component.optionalPeers.length,
-        `${component.tag}: optionalPeerAlternatives must cover every optional peer`,
+        new Set(alternatives.flat()).size === required.length,
+        `${component.tag}: optionalPeerAlternatives must cover every peer it requires`,
       );
     }
 
@@ -114,13 +122,16 @@ export function deriveAutoloaderManifest(inventory, packageDir = defaultPackageD
       classModule: component.classModule,
       specifier: classSpecifier(component.classModule),
       optionalPeers: [...component.optionalPeers].sort(),
-      optionalPeerAlternatives: alternatives === undefined ? null : alternatives
-        .map((group) => [...group].sort())
-        .sort((left, right) => left.join('\0').localeCompare(right.join('\0'))),
+      // Null when the tag needs its whole optional-peer list.
+      minimumPeers: alternatives === undefined
+        ? (enhancements.length > 0 ? [[...required].sort()] : null)
+        : alternatives
+          .map((group) => [...group].sort())
+          .sort((left, right) => compareCodeUnits(left.join('\0'), right.join('\0'))),
     });
   }
 
-  entries.sort((left, right) => left.tag.localeCompare(right.tag));
+  entries.sort((left, right) => compareCodeUnits(left.tag, right.tag));
   return entries;
 }
 
@@ -166,18 +177,18 @@ export function renderAutoloaderManifest(entries) {
     '',
     "import type { AutoloadableTagName } from './autoloader-tags.js';",
     '',
-    '/** Optional-peer packages each autoloadable tag needs; a tag absent from this table needs none. */',
+    '/** Every optional-peer package each autoloadable tag can load; a tag absent from this table loads none. */',
     'export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagName, readonly string[]>>> = {',
     ...entries.filter((entry) => entry.optionalPeers.length > 0).map((entry) => `  '${entry.tag}': ${renderStringArray(entry.optionalPeers)},`),
     '};',
     '',
     '/**',
-    ' * Interchangeable optional-peer groups: a tag listed here is satisfied by any one group, instead of',
-    ' * by every peer in `AUTOLOADER_OPTIONAL_PEERS`.',
+    ' * Peers a tag works with: any one group is enough, and an empty group means the tag needs none. A',
+    ' * tag absent from this table needs every peer in `AUTOLOADER_OPTIONAL_PEERS`.',
     ' */',
-    'export const AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES: Readonly<Partial<Record<AutoloadableTagName, readonly (readonly string[])[]>>> = {',
-    ...entries.filter((entry) => entry.optionalPeerAlternatives).map((entry) =>
-      `  '${entry.tag}': [${entry.optionalPeerAlternatives.map(renderStringArray).join(', ')}],`),
+    'export const AUTOLOADER_MINIMUM_PEERS: Readonly<Partial<Record<AutoloadableTagName, readonly (readonly string[])[]>>> = {',
+    ...entries.filter((entry) => entry.minimumPeers).map((entry) =>
+      `  '${entry.tag}': [${entry.minimumPeers.map(renderStringArray).join(', ')}],`),
     '};',
     '',
   ].join('\n');

@@ -48,6 +48,7 @@ const RULE_MIGRATORS = Object.freeze({
  */
 export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = null, cwd = process.cwd(), collectDiff = false }) {
   invariant(MIGRATION_RULES.includes(rule), `unknown migration rule ${String(rule)}`);
+  if (collectDiff) assertDiffable(files, cwd);
   const changes = [];
   const warnings = [];
   const diffs = [];
@@ -63,6 +64,8 @@ export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = nul
       if (!dryRun) fs.writeFileSync(file, result.content, 'utf8');
     }
   }
+  sortReportEntries(changes);
+  sortReportEntries(warnings);
   const report = {
     schemaVersion: MIGRATION_REPORT_SCHEMA_VERSION,
     rule,
@@ -77,6 +80,26 @@ export function migrateRuleFiles({ files, rule, dryRun = false, reportPath = nul
   return collectDiff ? { ...report, diff: diffs.join('') } : report;
 }
 
+/** Orders report entries by file, position and action, whatever order the targets were scanned in. */
+function sortReportEntries(entries) {
+  return entries.sort((left, right) =>
+    left.file.localeCompare(right.file) || left.line - right.line || left.column - right.column ||
+    left.action.localeCompare(right.action));
+}
+
+/**
+ * `git apply` rejects `a/../x`, so a patch is only produced for files below the working directory,
+ * whose relative paths it can apply (with --directory from a repository root).
+ */
+function assertDiffable(files, cwd) {
+  const outside = files.filter((file) => {
+    const relative = path.relative(cwd, file);
+    return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  });
+  if (outside.length) {
+    throw new Error(`--diff needs every target inside the working directory; run it from a common parent of ${outside.join(', ')}.`);
+  }
+}
 
 export const MIGRATION_REPORT_SCHEMA_VERSION = 1;
 
@@ -254,17 +277,7 @@ export function migrateFiles({
   collectDiff = false,
   compatibilityContext = null,
 }) {
-  if (collectDiff) {
-    // `git apply` rejects `a/../x`, so a patch is only produced for files below the working
-    // directory, whose relative paths it can apply (with --directory from a repository root).
-    const outside = files.filter((file) => {
-      const relative = path.relative(cwd, file);
-      return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
-    });
-    if (outside.length) {
-      throw new Error(`--diff needs every target inside the working directory; run it from a common parent of ${outside.join(', ')}.`);
-    }
-  }
+  if (collectDiff) assertDiffable(files, cwd);
   const contract = buildMigrationContract(inventory, { renameLedger, exportDeprecations, lyraVersion, compatibilityContext });
   const originals = new Map(files.map((file) => [file, fs.readFileSync(file, 'utf8')]));
   const diffs = [];
@@ -312,11 +325,8 @@ export function migrateFiles({
         if (!dryRun) fs.writeFileSync(file, result.content, 'utf8');
       }
     }
-    const sortEntries = (entries) => entries.sort((left, right) =>
-      left.file.localeCompare(right.file) || left.line - right.line || left.column - right.column ||
-      left.action.localeCompare(right.action));
-    sortEntries(changes);
-    sortEntries(warnings);
+    sortReportEntries(changes);
+    sortReportEntries(warnings);
     const summary = { rewrites: changes.length, warnings: warnings.length };
     if (renameProfile) {
       summary.acknowledged = acknowledged;
@@ -418,11 +428,8 @@ export function migrateFiles({
       if (!dryRun) fs.writeFileSync(file, result.content, 'utf8');
     }
   }
-  const sortEntries = (entries) => entries.sort((left, right) =>
-    left.file.localeCompare(right.file) || left.line - right.line || left.column - right.column ||
-    left.action.localeCompare(right.action));
-  sortEntries(changes);
-  sortEntries(warnings);
+  sortReportEntries(changes);
+  sortReportEntries(warnings);
   return finish({
     schemaVersion: MIGRATION_REPORT_SCHEMA_VERSION,
     origin: null,
@@ -473,6 +480,7 @@ export function parseArgs(argv) {
           .map((extension) => extension.trim().replace(/^\./, '').toLowerCase())
           .filter(Boolean),
       );
+      if (options.extensions.size === 0) throw new Error('--ext requires at least one extension');
     } else if (!positional && argument.startsWith('--report=')) {
       options.report = argument.slice('--report='.length);
       if (!options.report) throw new Error('--report requires a path');
@@ -587,7 +595,8 @@ function globToRegExp(segments) {
   let source = '^';
   for (let index = 0; index < segments.length; index += 1) {
     const segment = segments[index];
-    if (segment === '**') source += '(?:.*/)?';
+    // A trailing `**` is every file below; elsewhere it is any number of directories.
+    if (segment === '**') source += index === segments.length - 1 ? '.*' : '(?:.*/)?';
     else {
       source += segment
         .replace(/[.+^${}()|[\]\\]/g, '\\$&')
@@ -599,21 +608,27 @@ function globToRegExp(segments) {
   return new RegExp(`${source}$`);
 }
 
-function expandGlob(pattern) {
+function expandGlob(pattern, extensions) {
   const segments = pattern.split(path.sep).join('/').split('/');
   let split = 0;
   while (split < segments.length && !/[*?]/.test(segments[split])) split += 1;
-  const base = path.resolve(segments.slice(0, split).join('/') || '.');
+  // `/*.ts` starts at the filesystem root: its leading segment is empty, not absent.
+  const prefix = segments.slice(0, split).join('/');
+  const base = path.resolve(prefix || (split > 0 ? '/' : '.'));
   if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) return [];
   const regex = globToRegExp(segments.slice(split));
-  return walkDir(base, () => true).filter((file) => regex.test(path.relative(base, file).split(path.sep).join('/')));
+  // `src/**` names no file pattern, so it selects what the directory target `src` would.
+  const selected = segments.at(-1) === '**' ? (_file, name) => hasExtension(name, extensions) : () => true;
+  return walkDir(base, selected).filter((file) => regex.test(path.relative(base, file).split(path.sep).join('/')));
 }
+
+const hasExtension = (name, extensions) => extensions.has(path.extname(name).slice(1).toLowerCase());
 
 export function collectFiles(targets, extensions) {
   const files = new Set();
   for (const target of targets) {
     if (/[*?]/.test(target)) {
-      for (const file of expandGlob(target)) files.add(file);
+      for (const file of expandGlob(target, extensions)) files.add(file);
       continue;
     }
     const resolved = path.resolve(target);
@@ -622,7 +637,7 @@ export function collectFiles(targets, extensions) {
       continue;
     }
     if (fs.statSync(resolved).isDirectory()) {
-      for (const file of walkDir(resolved, (_file, name) => extensions.has(path.extname(name).slice(1).toLowerCase()))) {
+      for (const file of walkDir(resolved, (_file, name) => hasExtension(name, extensions))) {
         files.add(file);
       }
     } else files.add(resolved);

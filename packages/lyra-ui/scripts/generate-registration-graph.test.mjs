@@ -64,7 +64,7 @@ const allRows = [...entries, ...integrations];
 assert.equal(perTagEntries.length, inventory.components.length, 'one per-tag entry per inventory component');
 assert.deepEqual(
   perTagEntries.map((entry) => entry.tag),
-  [...perTagEntries.map((entry) => entry.tag)].sort((left, right) => left.localeCompare(right)),
+  [...perTagEntries.map((entry) => entry.tag)].sort(),
   'per-tag entries must be sorted by tag',
 );
 
@@ -94,7 +94,7 @@ for (const entry of entries) {
   const label = entry.tag ?? entry.entry;
   assert.deepEqual(
     entry.registers,
-    [...entry.registers].sort((left, right) => left.localeCompare(right)),
+    [...entry.registers].sort(),
     `${label}: registers must be sorted`,
   );
   assert.deepEqual(entry.registers, [...new Set(entry.registers)], `${label}: registers must not repeat a tag`);
@@ -104,7 +104,7 @@ for (const entry of entries) {
   assert.ok(Array.isArray(entry.localeKeys), `${label}: localeKeys must be an array`);
   assert.deepEqual(
     entry.localeKeys,
-    [...entry.localeKeys].sort((left, right) => left.localeCompare(right)),
+    [...entry.localeKeys].sort(),
     `${label}: localeKeys must be sorted`,
   );
   assert.deepEqual(entry.localeKeys, [...new Set(entry.localeKeys)], `${label}: localeKeys must not repeat a key`);
@@ -163,7 +163,7 @@ for (const entry of allRows) {
 assert.equal(bridgeEntries.length, 3, 'exactly the three known published integration-bridge specifiers');
 assert.deepEqual(
   bridgeEntries.map((entry) => entry.entry),
-  [...bridgeEntries.map((entry) => entry.entry)].sort((left, right) => left.localeCompare(right)),
+  [...bridgeEntries.map((entry) => entry.entry)].sort(),
   'bridge entries must be sorted by entry (they have no tag to sort by)',
 );
 

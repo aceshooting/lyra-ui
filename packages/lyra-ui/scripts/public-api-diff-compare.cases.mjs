@@ -386,6 +386,22 @@ test('expands wildcard package exports against the actual package file inventory
   );
 });
 
+test('a wildcard export needs a non-empty capture its prefix and suffix do not share', () => {
+  const api = normalizePublicApi({
+    packageJson: { name: '@aceshooting/lyra-ui', version: '8.0.0', exports: { './a*': './dist/ab*ba.js' } },
+    manifest: { modules: [] },
+    declarations: { packageFiles: ['dist/aba.js', 'dist/abba.js', 'dist/abxba.js'] },
+  });
+  const routes = Object.keys(api.entries).filter((id) => id.startsWith('package-export:') && !id.includes('*'));
+  assert.deepEqual(routes, ['package-export:./ax:default']);
+});
+
+test('an arrow head inside a type argument list does not close the list', () => {
+  assert.equal(normalizeType("Map<string, (a: string) => 'b' | 'a'>"), "Map<string,(a:string)=>'a'|'b'>");
+  assert.equal(normalizeType('Array<() => void> | null'), 'Array<()=>void>|null');
+  assert.equal(normalizeType('Box<() => void, B | A>'), 'Box<()=>void,A|B>');
+});
+
 test('treats conditional export key order as part of the supported route contract', () => {
   const fixture = (rootExport) => ({
     packageJson: {

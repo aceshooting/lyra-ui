@@ -10,6 +10,7 @@ import {
   findOpaqueReviewTokens,
   findBareGlobalIsNaNCalls,
   findLiteralTagNames,
+  findDoubleQuotedStringLiterals,
   findInlineStyleWrites,
   findUnboundAnnouncerTimerHosts,
   findNulByteLines,
@@ -483,6 +484,56 @@ test('inline-style policy rejects CSP-blocked style writes and accepts CSSOM-onl
   ].join('\n');
 
   assert.deepEqual(findInlineStyleWrites(source, 'fixture.ts'), [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14]);
+});
+
+test('inline-style policy reads static templates, unquoted attributes and every style-map entry', () => {
+  const source = [
+    "import { styleMap as litStyleMap } from 'lit-html/directives/style-map.js';",
+    "export { styleMap } from 'lit/directives/style-map.js';",
+    "import { html as staticHtml } from 'lit/static-html.js';",
+    'const bad1 = staticHtml`<p style=${color}></p>`;',
+    'const bad2 = html`<p class="a" style=color:red></p>`;',
+    "const bad3 = '<p style=color:red></p>';",
+    'const ok1 = staticHtml`<p style=${styleMap({})}></p>`;',
+    "const ok2 = 'the style=value query';",
+    'const ok3 = html`<p data-style=x></p>`;',
+  ].join('\n');
+  assert.deepEqual(findInlineStyleWrites(source, 'fixture.ts'), [1, 2, 4, 5, 6]);
+});
+
+test('a locale expression is judged whole, not by its first call or its outer characters', () => {
+  for (const unsafe of [
+    "resolveIntlLocale(a) ? 'en' : bad()",
+    "(this.locale) || (this.effectiveLocale)",
+    "(resolveIntlLocale(a)) || ('en')",
+  ]) assert.equal(isSafeIntlLocaleExpression(unsafe), false, unsafe);
+  for (const safe of ["resolveIntlLocale(pick(')'))", '((this.effectiveLocale))', '(resolveIntlLocale(a)) ?? undefined']) {
+    assert.equal(isSafeIntlLocaleExpression(safe), true, safe);
+  }
+});
+
+test('pointercancel pairing covers a window reached through a realm', () => {
+  const findings = (source) => collectSourcePolicyFindings({ file: path.join(packageDir, 'src/internal/policy-probe.ts'), source })
+    .filter((finding) => finding.includes('[pointercancel-pairing]'));
+  for (const target of ['this.ownerDocument.defaultView?', 'el.ownerDocument.defaultView!', 'globalThis', 'window?']) {
+    const source = `${target}.addEventListener('pointermove', move);`;
+    assert.equal(findings(source).length, 1, target);
+    assert.equal(findings(`${source} ${target}.addEventListener('pointercancel', end);`).length, 0, target);
+  }
+});
+
+test('a directional rule does not excuse a physical one on the same line', () => {
+  const findings = (css) => collectSourcePolicyFindings({
+    file: path.join(packageDir, 'src/internal/policy-probe.styles.ts'),
+    source: 'export const styles = css`' + css + '`;',
+  });
+  assert.equal(findings(':host(:dir(rtl)) .a { left: 0; } .b { left: 0; }').length, 1);
+  assert.equal(findings(':host(:dir(rtl)) .a { left: 0; } :host(:dir(ltr)) .b { left: 0; }').length, 0);
+});
+
+test('a comment opened by /*/ does not hide the double-quoted literal after it', () => {
+  assert.deepEqual(findDoubleQuotedStringLiterals('/*/ "comment" /*/ const value = "text";'), [1]);
+  assert.deepEqual(findDoubleQuotedStringLiterals('/*/ "comment" */'), []);
 });
 
 test('inline-style policy honours a policy-allow(inline-style) marker', () => {

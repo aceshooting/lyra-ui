@@ -1,5 +1,7 @@
+// Usage: node check-numeric-guards.mjs [packageDir]
+//
 // Guards against a bug class that has already hit this package twice: a numeric reactive
-// property (`type: Number`) reaches layout/timer/simulation math while `NaN`, non-finite, or
+// property (`type: Number`, or a converter on a property typed `number`) reaches layout/timer/simulation math while `NaN`, non-finite, or
 // unbounded, because it bypasses the shared finite-number normalization layer at
 // `src/internal/numbers.ts` (`finiteNumber`/`finiteRange`/`finiteInteger`/`finiteCount`/
 // `finiteDuration`). That layer was built specifically to make this class of bug impossible; a
@@ -18,25 +20,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseProgram } from './lib/ast.mjs';
+import { classesOf, memberName, optionValue, reactiveProperties, unwrapExpression } from './lib/class-members.mjs';
 import { walk } from './lib/fs-walk.mjs';
 
-const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const packageDir = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const componentsRoot = path.join(packageDir, 'src', 'components');
 const internalRoot = path.join(packageDir, 'src', 'internal');
 
 // The provider-paging normalizers in `src/internal/source-paging.ts` are thin `finiteInteger`
 // wrappers shared by every `sourcePage`/`sourcePageSize` host, so they count as guard helpers too.
+// So do the length-limit, calendar-month and histogram-bin normalizers, whose result is always
+// bounded (or no limit). `lengthLimitConverter` and `lengthViolations` deliberately do not count: the
+// converter passes non-finite numbers through, and a validity test guards no other use of the limit.
 const GUARD_HELPERS = [
   'finiteNumber', 'finiteRange', 'finiteInteger', 'finiteCount', 'finiteDuration',
   'normalizeSourcePage', 'normalizeSourcePageSize', 'displayedSourcePage', 'sourcePageOfRecord',
+  'normalizeLengthLimit', 'normalizeCalendarMonths', 'normalizeHistogramBinCount',
 ];
 const GUARD_IMPORT_RE =
-  /import\s*\{([^}]*)\}\s*from\s*['"][^'"]*(?:\/internal\/|\.\/)(?:numbers|source-paging)(?:\.js)?['"]/g;
+  /import\s*\{([^}]*)\}\s*from\s*['"][^'"]*(?:\/internal\/|\.\/)(?:numbers|source-paging|length-constraints|calendar-core|histogram-bin)(?:\.js)?['"]/g;
 const GUARD_CALL_RE =
-  /\b(?:finite(?:Number|Range|Integer|Count|Duration)|normalizeSourcePage(?:Size)?|displayedSourcePage|sourcePageOfRecord)\s*\(/g;
+  /\b(?:finite(?:Number|Range|Integer|Count|Duration)|normalizeSourcePage(?:Size)?|displayedSourcePage|sourcePageOfRecord|normalize(?:LengthLimit|CalendarMonths|HistogramBinCount))\s*\(/g;
 const EXEMPT_RE = /^\s*\/\/\s*numeric-guard-exempt:\s*(.+?)\s*$/;
-// A numeric reactive property declares `type: Number` or its blank-safe replacement converter.
-const NUMERIC_OPTION_RE = /\btype\s*:\s*Number\b|\bconverter\s*:\s*blankNumberConverter\s*\(/;
 
 // How many lines around a guard-helper call site count as "near" a property's own name for the
 // proximity check -- generous on purpose (low false-positive rate matters more than precision
@@ -89,56 +95,78 @@ function makeLineLookup(source) {
   };
 }
 
-/** Finds every `type: Number` reactive property in `source`, covering both the
- *  `@property({ ..., type: Number, ... }) name = ...` decorator form and the
- *  `static properties = { name: { type: Number, ... }, ... }` object-literal form. Returns
- *  `{ name, siteIndex }[]`, where `siteIndex` is the character offset of the decorator/entry (used
- *  to find an exemption comment directly above it). */
-function findNumericProperties(source) {
-  const results = [];
+/** Whether a type annotation admits numbers and otherwise only `null`/`undefined`. */
+function isNumericType(type) {
+  const members = type?.type === 'TSUnionType' ? type.types : [type];
+  const isNumber = (member) => member?.type === 'TSNumberKeyword' ||
+    (member?.type === 'TSLiteralType' && isNumericLiteral(member.literal));
+  return members.some(isNumber) &&
+    members.every((member) => isNumber(member) || ['TSNullKeyword', 'TSUndefinedKeyword'].includes(member?.type));
+}
 
-  const decoratorRe = /@property\s*\(/g;
-  let match;
-  while ((match = decoratorRe.exec(source))) {
-    const openParenIndex = match.index + match[0].length - 1;
-    const closeParenIndex = matchBalanced(source, openParenIndex, '(', ')');
-    if (closeParenIndex === -1) continue;
-    const optionsText = source.slice(openParenIndex + 1, closeParenIndex);
-    if (!NUMERIC_OPTION_RE.test(optionsText)) continue;
+function isNumericLiteral(node) {
+  const value = unwrapExpression(node);
+  const signed = value?.type === 'UnaryExpression' && /^[-+]$/.test(value.operator);
+  return typeof (signed ? value.argument : value)?.value === 'number';
+}
 
-    const after = source.slice(closeParenIndex + 1, closeParenIndex + 1 + 200);
-    // Field form: `name = ...;` or `name?: number;` (no initializer, e.g. an optional numeric
-    // prop with no default). The type-annotation group deliberately excludes `=`/`;` so it can't
-    // run past the field it belongs to.
-    const fieldMatch = /^\s*(?:readonly\s+)?(\w+)\??\s*(?::\s*[^=;]+)?\s*[=;]/.exec(after);
-    // Getter/setter accessor form: `@property(...)` decorates the `get name()` half of the pair.
-    const accessorMatch = fieldMatch ? null : /^\s*(?:get|set)\s+(\w+)\s*\(/.exec(after);
-    const name = fieldMatch?.[1] ?? accessorMatch?.[1];
-    if (!name) continue;
-    results.push({ name, siteIndex: match.index });
-  }
-
-  const staticPropertiesRe = /static\s+(?:override\s+)?properties\s*=\s*\{/g;
-  while ((match = staticPropertiesRe.exec(source))) {
-    const openBraceIndex = match.index + match[0].length - 1;
-    const closeBraceIndex = matchBalanced(source, openBraceIndex, '{', '}');
-    if (closeBraceIndex === -1) continue;
-    const blockText = source.slice(openBraceIndex + 1, closeBraceIndex);
-    const blockOffset = openBraceIndex + 1;
-
-    const entryRe = /(\w+)\s*:\s*\{/g;
-    let entryMatch;
-    while ((entryMatch = entryRe.exec(blockText))) {
-      const entryOpenIndex = entryMatch.index + entryMatch[0].length - 1;
-      const entryCloseIndex = matchBalanced(blockText, entryOpenIndex, '{', '}');
-      if (entryCloseIndex === -1) continue;
-      const entryOptionsText = blockText.slice(entryOpenIndex + 1, entryCloseIndex);
-      if (NUMERIC_OPTION_RE.test(entryOptionsText)) {
-        results.push({ name: entryMatch[1], siteIndex: blockOffset + entryMatch.index });
-      }
+/** Top-level `const` declarators of `program`, by name. */
+function moduleConstants(program) {
+  const constants = new Map();
+  for (const statement of program.body) {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+    for (const declarator of declaration.declarations) {
+      if (declarator.id.type === 'Identifier') constants.set(declarator.id.name, declarator);
     }
   }
+  return constants;
+}
 
+/** The expression a name stands for, following same-module `const` aliases up to a numeric annotation. */
+function resolveConstant(node, constants) {
+  const seen = new Set();
+  let value = unwrapExpression(node);
+  while (value?.type === 'Identifier' && constants.has(value.name) && !seen.has(value.name)) {
+    seen.add(value.name);
+    const { id, init } = constants.get(value.name);
+    if (id.typeAnnotation && isNumericType(id.typeAnnotation.typeAnnotation)) return { type: 'Literal', value: 0 };
+    value = unwrapExpression(init);
+  }
+  return value;
+}
+
+/** Whether a class member (a field, an accessor, or one half of a get/set pair) holds a number. */
+function isNumericMember(member, constants) {
+  const annotation = member.type === 'MethodDefinition'
+    ? member.kind === 'get' ? member.value.returnType : member.value.params[0]?.typeAnnotation
+    : member.typeAnnotation;
+  return annotation ? isNumericType(annotation.typeAnnotation) : member.type !== 'MethodDefinition' &&
+    isNumericLiteral(resolveConstant(member.value, constants));
+}
+
+/**
+ * Finds every numeric reactive property in `source`: one whose options say `type: Number`, or one
+ * with a `converter` (which replaces `type`, whatever the converter is called) whose class member
+ * is typed or initialized as a number, directly or through a same-module `const`. Covers decorators and `static properties` with any
+ * TypeScript modifiers. Returns `{ name, siteIndex }[]`, where `siteIndex` is the character offset
+ * of the decorator/entry (used to find an exemption comment directly above it).
+ */
+function findNumericProperties(file, source) {
+  if (!source.includes('@property') && !/\bproperties\b/.test(source)) return [];
+  const results = [];
+  const program = parseProgram(file, source);
+  const constants = moduleConstants(program);
+  for (const classNode of classesOf(program)) {
+    for (const { name, options, start, member } of reactiveProperties(classNode)) {
+      const converter = resolveConstant(optionValue(options, 'converter'), constants);
+      const holders = classNode.body.body.filter((candidate) =>
+        candidate === member || (!candidate.static && memberName(candidate) === name));
+      if (optionValue(options, 'type')?.name === 'Number' ||
+        converter?.callee?.name === 'blankNumberConverter' ||
+        (converter && holders.some((holder) => isNumericMember(holder, constants)))) results.push({ name, siteIndex: start });
+    }
+  }
   return results;
 }
 
@@ -207,7 +235,7 @@ for (const file of sourceFiles) {
   const lineAt = makeLineLookup(source);
   const relPath = path.relative(packageDir, file);
 
-  const properties = findNumericProperties(source);
+  const properties = findNumericProperties(file, source);
   if (properties.length === 0) continue;
 
   const guardImports = importedGuardHelpers(source);

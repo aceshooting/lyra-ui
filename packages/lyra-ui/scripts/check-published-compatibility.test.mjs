@@ -5,7 +5,7 @@ import { mkdtemp, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPublishedCompatibility, checkPublishedCompatibilitySync, readCurrentCompatibilityContext } from './check-published-compatibility.mjs';
+import { declaresMajorRelease, checkPublishedCompatibility, checkPublishedCompatibilitySync, readCurrentCompatibilityContext } from './check-published-compatibility.mjs';
 import { decodeCaptureEvidence, decodeEvidence, encodeEvidence, sha256, jsonBytes, validatePublishedCapture } from './published-compatibility-io.mjs';
 
 import { commitSourceWritePlan } from './source-fixture-io.mjs';
@@ -296,4 +296,17 @@ test('the partition metadata write transaction rejects changed historical author
       assert.equal(actual, snapshot.original, snapshot.file);
     }
   } finally { await rm(temp, { recursive: true, force: true }); }
+});
+
+test('a pending major changeset is read in every form its tool accepts', () => {
+  for (const changeset of [
+    "---\n'@aceshooting/lyra-ui': major\n---\n\nText\n",
+    '---\r\n"@aceshooting/lyra-ui": major\r\n---\r\n\r\nText\r\n',
+    "---\n'@aceshooting/lyra-map': patch\n'@aceshooting/lyra-ui': 'major' # reviewed\n---\n",
+  ]) assert.equal(declaresMajorRelease(changeset), true, JSON.stringify(changeset));
+  for (const changeset of [
+    "---\n'@aceshooting/lyra-ui': minor\n---\n\n'@aceshooting/lyra-ui': major\n",
+    "---\n'@aceshooting/lyra-map': major\n---\n",
+    'no frontmatter',
+  ]) assert.equal(declaresMajorRelease(changeset), false, JSON.stringify(changeset));
 });

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { expandManifestInheritance } from './manifest-compact.mjs';
+import { wildcardCapture } from './lib/package-exports.mjs';
 import { SLIM_MANIFEST_FILE } from './slim-manifest.mjs';
 import {
   findTopLevel,
@@ -35,6 +36,10 @@ function typeAtoms(typeText) {
     : new Set(splitTopLevel(normalized, '|').map(normalizeType));
 }
 
+/** A type reference without arguments: `Name`, `ns.Name` or `import('./file.js').Name`. */
+const TYPE_REFERENCE_NAME =
+  /^(?:import\((?:'[^']*'|"[^"]*")\)\.)?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+
 /**
  * A generic instantiation (`Name<A, B, …>`) split into its name and top-level type arguments, or
  * `null` when `text` is not one.
@@ -42,9 +47,11 @@ function typeAtoms(typeText) {
 function genericTypeParts(text) {
   const normalized = normalizeType(text);
   const open = normalized.indexOf('<');
-  if (open === -1 || !normalized.endsWith('>')) return null;
+  // `Base<A> & Other<B>` also ends in `>`; only a list that spans to the end makes one instantiation.
+  if (open === -1 || matchingIndex(normalized, open) !== normalized.length - 1) return null;
   const name = normalized.slice(0, open).trim();
-  if (name.length === 0) return null;
+  // `Alpha & Other<B>`, `keyof Box<A>` and `() => Set<A>` end in an instantiation but are not one.
+  if (!TYPE_REFERENCE_NAME.test(name)) return null;
   const args = splitTopLevel(normalized.slice(open + 1, -1), ',').map(normalizeType);
   return { name, args };
 }
@@ -838,9 +845,9 @@ function normalizeExports(exportsValue, entries, packageFiles = []) {
 
   const expandWildcard = (specifier, condition, target) => {
     if (!specifier.includes('*') || !target.includes('*')) return;
-    const [targetPrefix, targetSuffix] = target.split('*');
     for (const packageFile of normalizedPackageFiles) {
-      if (!packageFile.startsWith(targetPrefix) || !packageFile.endsWith(targetSuffix)) continue;
+      const captured = wildcardCapture(target, packageFile);
+      if (captured === null) continue;
       // Broad runtime wildcards also match the declaration siblings that happen to be packed.
       // Those are type authorities for the `.js` route, not a second supported `.d.ts` import
       // surface. Explicit `types` wildcard conditions remain eligible.
@@ -850,10 +857,6 @@ function normalizeExports(exportsValue, entries, packageFiles = []) {
       ) {
         continue;
       }
-      const captured = packageFile.slice(
-        targetPrefix.length,
-        packageFile.length - targetSuffix.length || undefined,
-      );
       const publicSpecifier = specifier.replaceAll('*', captured);
       const publicTarget = target.replaceAll('*', captured);
       wildcardExpansions.push({

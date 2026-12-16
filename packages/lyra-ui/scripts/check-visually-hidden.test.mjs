@@ -128,6 +128,29 @@ test('does not flag an unrelated quoted string that merely contains the substrin
   assert.equal(rendersSrOnlyClass('const label = "not-sr-only-really";'), false);
 });
 
+test('reads every attribute quoting and nothing that is not a class attribute', () => {
+  for (const attribute of ["class='sr-only'", "class='label sr-only'", 'class=sr-only']) {
+    assert.equal(rendersSrOnlyClass('html`<span ' + attribute + '>x</span>`'), true, attribute);
+  }
+  for (const attribute of ['data-class="sr-only"', 'class="not-sr-only"', 'class=sr-only-label']) {
+    assert.equal(rendersSrOnlyClass('html`<span ' + attribute + '>x</span>`'), false, attribute);
+  }
+});
+
+test('a line comment is not markup, while a URL in a template hides nothing', () => {
+  assert.equal(rendersSrOnlyClass('// <span class="sr-only">\nhtml`<b>x</b>`'), false);
+  assert.equal(rendersSrOnlyClass('html`<a href="https://x.test"></a><b class="sr-only">x</b>`'), true);
+});
+
+test('composition accepts an aliased import and a styles field without override', () => {
+  const source = (imported, field, entry) =>
+    `import { ${imported} } from '../../../internal/a11y.js';\nclass X { static ${field} = [base, ${entry}]; }`;
+  assert.equal(composesSharedSrOnly(source('srOnly', 'styles', 'srOnly')), true);
+  assert.equal(composesSharedSrOnly(source('srOnly as hidden', 'override styles: CSSResultGroup', 'hidden')), true);
+  assert.equal(composesSharedSrOnly(source('srOnly as hidden', 'styles', 'srOnly')), false);
+  assert.equal(composesSharedSrOnly(source('srOnly', 'styles', '/* srOnly, */ other')), false);
+});
+
 // -- importsFromA11y -------------------------------------------------------------------------
 
 test('finds srOnly imported alone from a11y.js', () => {

@@ -7,6 +7,7 @@ import {
   QUALIFICATION_DIMENSIONS,
   axeEvidenceForTag,
   extractTestCases,
+  matchingDelimiter,
   normalizeExemptions,
   readComponentTestFiles,
 } from './qualification-core.mjs';
@@ -530,17 +531,13 @@ export function qualificationApplicabilitySignals({
 function clientRenderReasonsBlock(source) {
   const start = source.indexOf('LYRA_SSR_CLIENT_RENDER_REASONS');
   if (start === -1) return source;
-  const open = source.indexOf('{', start);
-  if (open === -1) return source;
-  let depth = 0;
-  for (let index = open; index < source.length; index += 1) {
-    if (source[index] === '{') depth += 1;
-    else if (source[index] === '}') {
-      depth -= 1;
-      if (depth === 0) return source.slice(open, index + 1);
-    }
-  }
-  return source;
+  // The literal follows the `=`; a brace before it belongs to a type annotation.
+  const assignment = /=\s*(?:Object\.freeze\(\s*)?\{/g;
+  assignment.lastIndex = start;
+  if (!assignment.exec(source)) return source;
+  const open = assignment.lastIndex - 1;
+  const close = matchingDelimiter(source, open, '{', '}');
+  return close === -1 ? source : source.slice(open, close + 1);
 }
 
 export function parseSsrSource(source, tags) {

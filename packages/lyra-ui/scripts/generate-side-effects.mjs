@@ -24,6 +24,14 @@ export const GENERATED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
   './dist/theme/theme-bootstrap.js',
   './dist/theme/theme-color-bootstrap.js',
 ]);
+// Authored classic script the build copies into dist; a bare import runs it for its effect alone.
+export const AUTHORED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
+  {
+    source: 'src/theme/optional-look-bootstrap.mjs',
+    exportPath: './theme/optional-look-bootstrap.mjs',
+    target: './dist/theme/optional-look-bootstrap.mjs',
+  },
+]);
 const themeBootstrapGenerator = 'scripts/generate-theme-bootstrap.mjs';
 
 /** Unwraps `void x()` / `await x()` down to the call it wraps, the two shapes a bare top-level
@@ -37,25 +45,72 @@ function unwrapVoidAndAwait(expression) {
   return current;
 }
 
+const containsCall = (node) => {
+  if (!node || typeof node !== 'object') return false;
+  // A callback runs only if the installer calls it, which is the installer's own effect.
+  if (node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression') return false;
+  if (['CallExpression', 'NewExpression', 'TaggedTemplateExpression', 'ImportExpression'].includes(node.type)) return true;
+  return Object.values(node).some((value) => (Array.isArray(value) ? value.some(containsCall) : containsCall(value)));
+};
+
+/** `install(Local.prototype, ...)` for a class this module declares: setup of the module's own export,
+ * which nothing can observe once that class is unused. Any other call among the arguments disqualifies it. */
+function isLocalPrototypeSetup(call, localClasses) {
+  const [target, ...rest] = call.type === 'CallExpression' ? call.arguments : [];
+  return call.callee.type === 'Identifier' && target?.type === 'MemberExpression' && !target.computed &&
+    target.property.name === 'prototype' && target.object.type === 'Identifier' &&
+    localClasses.has(target.object.name) && !rest.some(containsCall);
+}
+
+/** Names of the classes declared at the top level of `program`. */
+function declaredClasses(program) {
+  return new Set(program.body
+    .map((statement) => (statement.type.startsWith('Export') ? statement.declaration : statement))
+    .filter((node) => node?.type === 'ClassDeclaration' && node.id)
+    .map((node) => node.id.name));
+}
+
 /** A bare top-level `foo();` (or `void foo();` / `await foo();`) -- a statement whose entire
  * reason to exist is the call's own effect, not a value anything reads. */
-function isBareTopLevelCallStatement(statement) {
+function isBareTopLevelCallStatement(statement, localClasses) {
+  // A guard (`if (typeof window !== 'undefined') install();`) runs its call at import time too.
+  if (statement.type === 'IfStatement') {
+    return [statement.consequent, statement.alternate].some((branch) => branch && isBareTopLevelCallStatement(branch, localClasses));
+  }
+  if (statement.type === 'TryStatement') {
+    return [statement.block, statement.handler?.body, statement.finalizer].some((block) => block && isBareTopLevelCallStatement(block, localClasses));
+  }
+  if (statement.type === 'BlockStatement') return statement.body.some((child) => isBareTopLevelCallStatement(child, localClasses));
   if (statement.type !== 'ExpressionStatement') return false;
   const expression = unwrapVoidAndAwait(statement.expression);
-  return expression?.type === 'CallExpression' || expression?.type === 'NewExpression';
+  if (expression?.type !== 'CallExpression' && expression?.type !== 'NewExpression') return false;
+  return !isLocalPrototypeSetup(expression, localClasses);
+}
+
+/** Whether a statement exports anything that exists at runtime; `export { type X }` does not. */
+function exportsValue(statement) {
+  if (!statement.type.startsWith('Export') || statement.exportKind === 'type') return false;
+  return statement.type !== 'ExportNamedDeclaration' || Boolean(statement.declaration) ||
+    statement.specifiers.some((specifier) => specifier.exportKind !== 'type');
 }
 
 /** A same-package relative `export * from '<specifier>'` / `export { x } from '<specifier>'`
- * (never a type-only one), resolved from `<file>.js` back to the `<file>.ts` source path it
+ * (never a type-only one) or bare `import '<specifier>'`, resolved from `<file>.js` back to the `<file>.ts` source path it
  * forwards to -- so a barrel that only re-exports a side-effecting sibling is still discovered as
  * side-effecting itself, without hand-naming that barrel shape (`index.ts` and the stable
  * `lr-*.ts` tag aliases both work this way). */
 function reexportSourceTargets(program, file) {
   const targets = [];
+  // A module with exports of its own is kept, together with what it imports, once one is used. One
+  // without exports exists only for its imports.
+  const bareImports = program.body.every((statement) => !exportsValue(statement));
   for (const statement of program.body) {
+    const bareImport = bareImports && statement.type === 'ImportDeclaration' && statement.specifiers.length === 0;
     if (
-      (statement.type !== 'ExportAllDeclaration' && statement.type !== 'ExportNamedDeclaration') ||
+      (!bareImport && statement.type !== 'ExportAllDeclaration' && statement.type !== 'ExportNamedDeclaration') ||
       typeof statement.source?.value !== 'string' ||
+      // Only a statement-level `export type` is erased: under `verbatimModuleSyntax`,
+      // `export { type X } from` is emitted as `export {} from` and still evaluates its target.
       statement.exportKind === 'type'
     ) continue;
     const specifier = statement.source.value;
@@ -71,8 +126,9 @@ function reexportSourceTargets(program, file) {
  * `index.ts`, a top-level `lr-*.ts` alias) this used to hand-match: a component-tree `.ts` module
  * requires a `package.json#sideEffects` entry when either (a) it has its own top-level
  * side-effecting call -- `flag-peer.ts`'s `setFlagUrlResolver(...)`, an `-register.ts`'s
- * `registerDocumentRenderer(...)` -- or (b) it re-exports (`export ... from`) another module that
- * does, directly or transitively (an `index.ts` barrel, a stable `lr-*.ts` alias). Neither
+ * `registerDocumentRenderer(...)`, but not setup of a class the module itself declares
+ * (`installAccessors(LyraInputShared.prototype)`) -- or (b) it re-exports (`export ... from`) another module that does, or has no
+ * exports and bare-imports one, directly or transitively (an `index.ts` barrel, a stable `lr-*.ts` alias). Neither
  * condition names a file; a future side-effect-only module survives discovery under any name.
  *
  * `.class.ts` (and `-core.class.ts`) modules are the one deliberate exception: their whole
@@ -100,9 +156,10 @@ export function discoverComponentSideEffectModules(componentsRoot) {
       throw new Error(`${relative(componentsRoot, file)}: sideEffects discovery parser failed: ${detail}`);
     }
     const eligibleForDirectCall = !file.endsWith('.class.ts');
+    const localClasses = declaredClasses(result.program);
     let direct = false;
     for (const statement of result.program.body) {
-      if (eligibleForDirectCall && isBareTopLevelCallStatement(statement)) direct = true;
+      if (eligibleForDirectCall && isBareTopLevelCallStatement(statement, localClasses)) direct = true;
     }
     if (direct) directlySideEffecting.add(file);
     reexportTargets.set(file, reexportSourceTargets(result.program, file));
@@ -162,6 +219,17 @@ export function deriveSideEffects(packageDir = defaultPackageDir) {
     if (pkg.exports?.[exportPath] !== target) {
       throw new Error(`${exportPath} must export generated script ${target}`);
     }
+    required.add(target);
+  }
+
+  for (const { source, exportPath, target } of AUTHORED_THEME_SIDE_EFFECT_ENTRIES) {
+    // Small synthetic package fixtures ship neither the script nor its route.
+    if (!existsSync(join(packageDir, source))) {
+      if (pkg.exports?.[exportPath] === undefined) continue;
+      throw new Error(`public side-effect script is missing: ${source}`);
+    }
+    if (pkg.exports?.[exportPath] !== target) throw new Error(`${exportPath} must export script ${target}`);
+    required.add(`./${source}`);
     required.add(target);
   }
 

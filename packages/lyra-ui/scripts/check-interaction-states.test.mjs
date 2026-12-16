@@ -13,6 +13,9 @@
 
 import assert from 'node:assert/strict';
 import {
+  PRE_TOKEN_TRANSITION_GAPS,
+  PRE_TOKEN_TRANSITION_GAP_CEILING,
+  unpressedHoverBranches,
   expandInterpolations,
   hasStateQualifier,
   hoverContract,
@@ -73,6 +76,20 @@ test('hover rules are read from multi-line and single-line selectors alike', () 
 // ---------------------------------------------------------------------------
 // Rule reading
 // ---------------------------------------------------------------------------
+
+test('every comma-separated hover branch needs its own pressed counterpart', () => {
+  const hover = "[part='a']:hover, [part='b']:hover:not(:is([part='c'], :disabled))";
+  assert.deepEqual(unpressedHoverBranches(hover, ["[part='a']:active"]), [
+    "[part='b']:hover:not(:is([part='c'], :disabled))",
+  ]);
+  assert.deepEqual(unpressedHoverBranches(hover, ["[part='a']:active,\n[part='b']:active"]), []);
+  // A branch that hovers nothing owes nothing, and its part does not answer for the hovered one.
+  assert.deepEqual(unpressedHoverBranches("[part='a']:hover, [part='b']:focus-visible", ["[part='b']:active"]), ["[part='a']:hover"]);
+});
+
+test('the grandfathered transition list leaves no room above its ceiling', () => {
+  assert.equal(PRE_TOKEN_TRANSITION_GAP_CEILING, PRE_TOKEN_TRANSITION_GAPS.size);
+});
 
 test('readStyleRules pairs each selector with its declarations and its first line', () => {
   const source = [

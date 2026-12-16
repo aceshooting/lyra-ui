@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { isMainModule } from './is-main-module.mjs';
+import { resolveExportEntry } from './lib/package-exports.mjs';
 import { buildMigrationContract, buildMirrorMap, readRenameLedger } from './migrate-wa.mjs';
 import { readCurrentCompatibilityContext } from './check-published-compatibility.mjs';
 import { readComponentMetadataSources, assembleComponentMetadata } from './component-metadata-source.mjs';
@@ -264,10 +265,7 @@ function namedReadmeUpstream(readme) {
  */
 export function analyzeGlobalsSurface(renameLedger, surface) {
   const errors = [];
-  const patternMatches = (exportsMap, subpath) => Object.hasOwn(exportsMap, subpath) || Object.keys(exportsMap).some((key) => {
-    const star = key.indexOf('*');
-    return star !== -1 && subpath.startsWith(key.slice(0, star)) && subpath.endsWith(key.slice(star + 1));
-  });
+  const patternMatches = (exportsMap, subpath) => resolveExportEntry(exportsMap, subpath) !== null;
   const resolve = (specifier, sample) => {
     const [, scope, name, rest = ''] = /^(@[^/]+)\/([^/]+)(\/.*)?$/.exec(specifier) ?? [];
     return { packageName: `${scope}/${name}`, subpath: `.${rest}${sample}` };

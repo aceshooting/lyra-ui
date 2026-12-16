@@ -28,7 +28,7 @@ function opensUrlToken(source, index, previousCharacter) {
 
 /** Collapses CSS whitespace runs and drops the ones punctuation makes redundant, retaining strings,
  *  unquoted URLs, escapes, and expressions. */
-export function collapseCssWhitespaceChunks(chunks, tighten = true) {
+export function collapseCssWhitespaceChunks(chunks) {
   let state = NORMAL;
   let quote = '';
   let urlQuote = '';
@@ -84,7 +84,7 @@ export function collapseCssWhitespaceChunks(chunks, tighten = true) {
 
       if (character === '\'' || character === '"') {
         // An attribute selector value that is a plain identifier needs no quotes: [part='x'].
-        const close = tighten && !customValue && output.at(-1) === '=' && escapedEnd !== output.length
+        const close = !customValue && output.at(-1) === '=' && escapedEnd !== output.length
           ? source.indexOf(character, index + 1) : -1;
         const value = close > index ? source.slice(index + 1, close) : '';
         if (source[close + 1] === ']' && ATTRIBUTE_IDENTIFIER.test(value)) {
@@ -124,7 +124,7 @@ export function collapseCssWhitespaceChunks(chunks, tighten = true) {
         // it: an empty value is invalid in engines without empty custom property support.
         const emptyValue = previous === ':' && (next === undefined || next === ';' || next === '}');
         const insideCustomValue = customValue && !(previous === ':' && output.length === customStart);
-        if (tighten && !emptyValue && !insideCustomValue && ((previous !== undefined && escapedEnd !== output.length && SPACE_AFTER_OPTIONAL.has(previous)) ||
+        if (!emptyValue && !insideCustomValue && ((previous !== undefined && escapedEnd !== output.length && SPACE_AFTER_OPTIONAL.has(previous)) ||
           (next !== undefined && SPACE_BEFORE_OPTIONAL.has(next)))) continue;
         output += ' ';
         lastCharacter = ' ';
@@ -158,7 +158,7 @@ export function collapseCssWhitespaceChunks(chunks, tighten = true) {
         declaration += character;
       }
       // The last declaration of a block needs no terminator.
-      if (tighten && character === '}' && output.at(-1) === ';' && escapedEnd !== output.length) output = output.slice(0, -1);
+      if (character === '}' && output.at(-1) === ';' && escapedEnd !== output.length) output = output.slice(0, -1);
       output += character;
       index += 1;
       lastCharacter = character;
@@ -277,17 +277,153 @@ function isFrozenLiteral(node) {
     isInert(node.arguments[0]);
 }
 
+/**
+ * The shared helpers that module-level style fragments call. Each only builds CSS text from its
+ * arguments. A fragment calling anything else is kept whole, so a new pure helper belongs here.
+ */
+export const PURE_STYLE_HELPERS = new Set([
+  'activeFill',
+  'forcedColorsPart',
+  'formControlInvalidBorder',
+  'formControlLabelTypography',
+  'formControlTouchFontFloor',
+  'glassSurface',
+  'highlightToneStyles',
+  'hoverFill',
+  'iconActionStyles',
+]);
+const PURE_ARRAY_METHODS = new Set(['filter', 'join', 'map']);
+
+/** Every name a binding pattern introduces. */
+function bindPattern(pattern, names) {
+  if (!pattern) return names;
+  if (pattern.type === 'Identifier') names.add(pattern.name);
+  else if (pattern.type === 'ObjectPattern') pattern.properties.forEach((property) => bindPattern(property.value ?? property.argument, names));
+  else if (pattern.type === 'ArrayPattern') pattern.elements.forEach((element) => bindPattern(element, names));
+  else if (pattern.type === 'AssignmentPattern') bindPattern(pattern.left, names);
+  else if (pattern.type === 'RestElement') bindPattern(pattern.argument, names);
+  return names;
+}
+
+/**
+ * The top-level bindings of a module: the names it declares itself, its imports (local name to
+ * imported name and whether Lit exports it), and its functions by name.
+ */
+function moduleBindings(program) {
+  const declared = new Set();
+  const imports = new Map();
+  const functions = new Map();
+  for (const statement of program.body) {
+    if (statement.type === 'ImportDeclaration') {
+      const lit = /^(?:lit|@lit\/reactive-element)(?:\/|$)/u.test(statement.source.value);
+      for (const specifier of statement.specifiers) {
+        imports.set(specifier.local.name, { lit, imported: specifier.imported?.name ?? specifier.imported?.value });
+      }
+      continue;
+    }
+    const declaration = statement.declaration ?? statement;
+    if (declaration.type === 'VariableDeclaration') {
+      for (const { id, init } of declaration.declarations) {
+        bindPattern(id, declared);
+        if (declaration.kind === 'const' && id.type === 'Identifier' &&
+          ['ArrowFunctionExpression', 'FunctionExpression'].includes(init?.type)) functions.set(id.name, init);
+      }
+    } else if (declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') {
+      bindPattern(declaration.id, declared);
+      if (declaration.type === 'FunctionDeclaration' && declaration.id) functions.set(declaration.id.name, declaration);
+    }
+  }
+  return { declared, imports, functions, locals: new Set(), judging: new Set() };
+}
+
+/** Names a function binds: its parameters and every declaration inside it. */
+function functionBindings(fn) {
+  const names = new Set();
+  fn.params.forEach((param) => bindPattern(param, names));
+  if (fn.type !== 'ArrowFunctionExpression' && fn.id) names.add(fn.id.name);
+  const visit = (node) => {
+    if (node == null || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (node.type === 'VariableDeclarator') bindPattern(node.id, names);
+    if ((node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration') && node.id) names.add(node.id.name);
+    if (node.type === 'CatchClause') bindPattern(node.param, names);
+    for (const [key, value] of Object.entries(node)) if (key !== 'parent') visit(value);
+  };
+  visit(fn.body);
+  return names;
+}
+
+/** Whether `name` here means the global or Lit binding of that name, not a local or other import. */
+function meansGlobal(name, scope, fromLit = false) {
+  if (scope.locals.has(name) || scope.declared.has(name)) return false;
+  const imported = scope.imports.get(name);
+  return !imported || (fromLit && imported.lit && imported.imported === name);
+}
+
+const isLitHelper = (callee, name, scope) =>
+  callee.type === 'Identifier' && callee.name === name && meansGlobal(name, scope, true);
+
+/** A listed style helper, called by its own name: not declared here, and imported under that name. */
+function isStyleHelper(callee, scope) {
+  if (callee.type !== 'Identifier' || !PURE_STYLE_HELPERS.has(callee.name)) return false;
+  if (scope.locals.has(callee.name) || scope.declared.has(callee.name)) return false;
+  const imported = scope.imports.get(callee.name);
+  return !imported || imported.imported === callee.name;
+}
+
+/** A call of a function of this module is as pure as its parameters and body; a recursive one is not judged. */
+function isPureLocalCall(callee, scope) {
+  if (callee.type !== 'Identifier' || scope.locals.has(callee.name)) return false;
+  const declaration = scope.functions.get(callee.name);
+  if (!declaration || scope.judging.has(callee.name)) return false;
+  return isPureStyleValue(declaration, { ...scope, locals: new Set(), judging: new Set([...scope.judging, callee.name]) });
+}
+
+/** A callback an array method runs right away: written inline (judged with its body), or a pure function. */
+const isPureCallback = (callback, scope) =>
+  ['ArrowFunctionExpression', 'FunctionExpression'].includes(callback?.type) ||
+  isStyleHelper(callback ?? {}, scope) || isPureLocalCall(callback ?? {}, scope);
+
+/**
+ * Whether evaluating `node` only builds a value: no write, and no call but the ones known or
+ * seen to be pure. Function bodies are judged too, since a callback or an invoked function runs
+ * right here; their own bindings hide the module's names inside them.
+ */
+function isPureStyleValue(node, scope) {
+  if (node == null || typeof node !== 'object') return true;
+  if (Array.isArray(node)) return node.every((child) => isPureStyleValue(child, scope));
+  if (['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'].includes(node.type)) {
+    const inner = { ...scope, locals: new Set([...scope.locals, ...functionBindings(node)]) };
+    return isPureStyleValue([node.params, node.body], inner);
+  }
+  if (['AssignmentExpression', 'UpdateExpression', 'AwaitExpression', 'YieldExpression', 'NewExpression',
+    'ImportExpression', 'ThrowStatement'].includes(node.type)) return false;
+  if (node.type === 'UnaryExpression' && node.operator === 'delete') return false;
+  if (node.type === 'TaggedTemplateExpression' && !isLitHelper(node.tag, 'css', scope)) return false;
+  if (node.type === 'CallExpression') {
+    const { callee } = node;
+    const arrayMethod = callee.type === 'MemberExpression' && !callee.computed && PURE_ARRAY_METHODS.has(callee.property.name);
+    const pure = isLitHelper(callee, 'unsafeCSS', scope) || isStyleHelper(callee, scope) ||
+      (arrayMethod && (callee.property.name === 'join' || isPureCallback(node.arguments[0], scope))) ||
+      (meansGlobal('Object', scope) && isFrozenLiteral(node)) ||
+      isPureLocalCall(callee, scope);
+    if (!pure) return false;
+  }
+  return Object.entries(node).every(([key, value]) => key === 'parent' || isPureStyleValue(value, scope));
+}
+
 function droppableFragmentInitializers(program) {
   const found = [];
+  const scope = moduleBindings(program);
   for (const statement of program.body) {
     const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
     if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
     for (const variable of declaration.declarations) {
       const init = variable.init;
       if (variable.id.type !== 'Identifier' || variable.id.name === 'styles' || !init) continue;
-      const isFragment = (init.type === 'TaggedTemplateExpression' && init.tag.type === 'Identifier' && init.tag.name === 'css') ||
-        (init.type === 'CallExpression' && init.callee.type === 'Identifier' && init.callee.name === 'unsafeCSS');
-      if (isFragment || isFrozenLiteral(init)) found.push(init);
+      const isFragment = (init.type === 'TaggedTemplateExpression' && isLitHelper(init.tag, 'css', scope)) ||
+        (init.type === 'CallExpression' && isLitHelper(init.callee, 'unsafeCSS', scope));
+      if (isFragment ? isPureStyleValue(init, scope) : meansGlobal('Object', scope) && isFrozenLiteral(init)) found.push(init);
     }
   }
   return found;
@@ -313,10 +449,14 @@ export function compactCssModule(source, filename = 'module.js') {
       return quasi.value.cooked;
     });
     // A template nested in another template's interpolation is part of that interpolation's
-    // source, which must stay byte-identical; it keeps the lexical collapse only.
+    // source, which must stay byte-identical, so it is left as authored.
     const nested = templates.some((outer) => outer !== template &&
       outer.expressions.some((expression) => expression.start <= template.start && template.end <= expression.end));
-    let compacted = collapseCssWhitespaceChunks(chunks, !nested);
+    if (nested) {
+      expectedCooked.push(chunks);
+      continue;
+    }
+    let compacted = collapseCssWhitespaceChunks(chunks);
     if (template.expressions.length === 0) {
       try {
         const minified = minifyStylesheet(compacted[0], `${filename}#template-${templateIndex}`);

@@ -132,6 +132,18 @@ const LYRA_MODAL_CONTROLLER_DEFAULT =
 // changes fail validation instead of silently broadening a global alias rule.
 const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
   [
+    'wa-timeline',
+    [
+      ['attribute', ['orientation'], "'horizontal' | 'vertical' | 'auto'", 'LyraTimelineOrientation'],
+      ['attribute', ['marker-placement'], "'start' | 'end' | 'alternate'", 'LyraTimelineMarkerPlacement'],
+      ['attribute', ['marker-alignment'], "'start' | 'center'", 'LyraTimelineMarkerAlignment'],
+    ],
+  ],
+  [
+    'wa-timeline-item',
+    [['attribute', ['variant'], "'neutral' | 'brand' | 'success' | 'warning' | 'danger'", 'LyraVariant']],
+  ],
+  [
     'wa-counter',
     [
       ['attribute', ['direction'], "'down' | 'up'", 'LyraCounterDirection'],
@@ -200,7 +212,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       // Intentional difference: the `value` attribute accepts the upstream delimiter-separated
@@ -662,7 +674,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       ['attribute', ['type'], "'button' | 'submit' | 'reset'", 'ButtonType'],
@@ -697,7 +709,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'CalloutSize',
       ],
       [
@@ -738,7 +750,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -755,7 +767,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize | undefined',
       ],
     ],
@@ -772,7 +784,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -922,7 +934,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1056,7 +1068,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       [
@@ -1073,10 +1085,9 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
-      ['property', ['parts'], 'DateParts', 'LyraKnownDateParts'],
     ],
   ],
   [
@@ -1108,7 +1119,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1120,7 +1131,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       [
@@ -1254,7 +1265,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1271,7 +1282,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1325,7 +1336,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1336,7 +1347,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraRatingSize',
       ],
     ],
@@ -1357,7 +1368,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       [
@@ -1391,7 +1402,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1420,7 +1431,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'BadgeSize',
       ],
       [
@@ -1449,7 +1460,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
     ],
@@ -1478,7 +1489,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'s' | 'xs' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraSize',
       ],
       ['attribute', ['step'], "number | 'any'", 'LyraTimeInputStep'],
@@ -1501,7 +1512,7 @@ const REVIEWED_TYPE_EQUIVALENCE_GROUPS = new Map([
       [
         'attribute',
         ['size'],
-        "'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large'",
+        "'xs' | 's' | 'm' | 'l' | 'xl'",
         'LyraToastSize',
       ],
       [
@@ -2362,23 +2373,10 @@ const NULLABLE_STRING_ATTRIBUTE_TYPE_EQUIVALENCE_MEMBERS = new Map([
 // equivalent preserves that callable shape while naming the concrete element type in its public
 // generic. Keep every mirrored constructor explicit: a newly static member or a changed control
 // type must earn its own review instead of inheriting a blanket `Validator` spelling exception.
+// Web Awesome 3.16 types the static only on wa-slider and wa-tag-input; the others publish it untyped.
 const STATIC_VALIDATOR_TYPE_EQUIVALENCE_TARGETS = new Map([
-  ['wa-button', 'LyraFormValidator<LyraButton>[]'],
-  ['wa-checkbox', 'LyraFormValidator<LyraCheckbox>[]'],
-  ['wa-color-picker', 'LyraFormValidator<LyraColorPicker>[]'],
-  ['wa-input', 'LyraFormValidator<LyraInput>[]'],
-  ['wa-known-date', 'LyraFormValidator<LyraKnownDate>[]'],
-  ['wa-number-input', 'LyraFormValidator<LyraInput>[]'],
-  ['wa-otp-input', 'LyraFormValidator<LyraOtpInput>[]'],
-  ['wa-radio', 'LyraFormValidator<LyraRadio>[]'],
-  ['wa-radio-group', 'LyraFormValidator<LyraRadioGroup>[]'],
-  ['wa-rating', 'LyraFormValidator<LyraRating>[]'],
-  ['wa-select', 'LyraFormValidator<LyraSelect>[]'],
   ['wa-slider', 'LyraFormValidator<LyraSlider>[]'],
-  ['wa-switch', 'LyraFormValidator<LyraSwitch>[]'],
   ['wa-tag-input', 'LyraFormValidator<LyraTokenInput>[]'],
-  ['wa-textarea', 'LyraFormValidator<LyraTextarea>[]'],
-  ['wa-time-input', 'LyraFormValidator<LyraTimeInput>[]'],
 ]);
 
 // Chart.js 4.5.1's `ChartType = keyof ChartTypeRegistry` is the same eight built-in controller
@@ -2763,6 +2761,24 @@ const REVIEWED_REFLECTION_EQUIVALENCE_GROUPS = new Map([
 // Lyra token/fallback that supplies the same hook; `null` means the runtime stylesheet owns the
 // effective fallback while the target manifest deliberately does not claim a literal default.
 const REVIEWED_CSS_DEFAULT_EQUIVALENCE_GROUPS = new Map([
+  // The connector and gap defaults are the same tokens under Lyra names.
+  [
+    'wa-timeline',
+    [
+      ['--gap', 'var(--wa-space-l)', 'var(--lr-space-l)'],
+      ['--connector-color', 'var(--wa-color-neutral-fill-normal)', 'var(--lr-timeline-rail-color)'],
+      ['--connector-width', 'var(--wa-border-width-m)', 'var(--lr-timeline-rail-width)'],
+    ],
+  ],
+  // Upstream's item inherits these from its timeline; Lyra's item declares the same values.
+  [
+    'wa-timeline-item',
+    [
+      ['--connector-gap', null, '0.35em'],
+      ['--icon-marker-size', null, '2em'],
+      ['--marker-size', null, '1em'],
+    ],
+  ],
   [
     'sl-popup',
     [

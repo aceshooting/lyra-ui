@@ -232,6 +232,8 @@ export function runCli(argv = process.argv.slice(2)) {
       restoreManifest(packageDir);
       return;
     case 'guard':
+      // `kill(0)` and `kill(-n)` address process groups, which would keep the guard waiting.
+      if (!/^[1-9]\d*$/u.test(options.pid ?? '')) throw new TypeError('guard requires --pid <positive process id>.');
       guard(Number(options.pid), packageDir);
       return;
     case 'check': {

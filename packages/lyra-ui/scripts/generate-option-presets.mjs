@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
 import { quote, readStyleModel, validateLook } from './style-axes-model.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const KINDS = Object.freeze(['shape', 'typography', 'elevation']);
@@ -50,9 +51,9 @@ export function readOptionPresetSources(packageDir = defaultPackageDir) {
 }
 
 const orderedPresets = source => Object.fromEntries(Object.entries(source.presets)
-  .sort(([left], [right]) => left.localeCompare(right))
+  .sort(([left], [right]) => compareCodeUnits(left, right))
   .map(([id, tokens]) => [id, Object.fromEntries(Object.entries(tokens)
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compareCodeUnits(left, right))
     .map(([name, value]) => [name, typeof value === 'string' ? value : Object.fromEntries(
       ['light', 'dark'].filter(mode => Object.hasOwn(value, mode)).map(mode => [mode, value[mode]]),
     )]))]));
@@ -60,7 +61,7 @@ const orderedPresets = source => Object.fromEntries(Object.entries(source.preset
 export function buildOptionPresetInterchange(sources) {
   return {
     schemaVersion: 1,
-    presets: Object.fromEntries([...sources].sort((left, right) => left.kind.localeCompare(right.kind))
+    presets: Object.fromEntries([...sources].sort((left, right) => compareCodeUnits(left.kind, right.kind))
       .map(source => [source.kind, orderedPresets(source)])),
   };
 }

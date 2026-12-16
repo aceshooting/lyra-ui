@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { parseSync } from 'oxc-parser';
 
 // These private implementation helpers remain importable by source tests. They have no production
@@ -34,9 +34,14 @@ function sourceFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return entry.isFile() && path.endsWith('.ts') && !path.endsWith('.test.ts') &&
-      !path.endsWith('.stories.ts') && !path.includes('/fixtures/') ? [path] : [];
+    return entry.isFile() ? [path] : [];
   });
+}
+
+/** Whether a path below `src/`, in either separator style, is compiled into the package. */
+export function isProductionSource(path) {
+  return path.endsWith('.ts') && !path.endsWith('.test.ts') && !path.endsWith('.stories.ts') &&
+    !/(?:^|[\\/])fixtures[\\/]/u.test(path);
 }
 
 function declarationName(node) {
@@ -101,22 +106,35 @@ function stripExportPlan(file, source, names, internal = new Set()) {
   return updated;
 }
 
+/** Fail when a production source other than its owner names a test-only export. */
+function assertNoProductionReferences(sourceRoot, inventory, readSource) {
+  const ownerOf = new Map(Object.entries(inventory).flatMap(([module, names]) =>
+    names.map((name) => [name, join(sourceRoot, `${module}.ts`)])));
+  if (ownerOf.size === 0) return;
+  const reference = new RegExp(`\\b(?:${[...ownerOf.keys()].join('|')})\\b`, 'gu');
+  for (const file of sourceFiles(sourceRoot)) {
+    if (!isProductionSource(relative(sourceRoot, file))) continue;
+    for (const [name] of readSource(file).matchAll(reference)) {
+      if (ownerOf.get(name) !== file) throw new Error(`${name} is now referenced by production source ${file}`);
+    }
+  }
+}
+
 /** Validate every candidate and production source reference before changing emitted files. */
-export function stripTestOnlyBuildExports(packageDir, inventory = TEST_ONLY_EXPORTS) {
-  const sources = sourceFiles(join(packageDir, 'src'));
+export function stripTestOnlyBuildExports(
+  packageDir, inventory = TEST_ONLY_EXPORTS, readSource = (file) => readFileSync(file, 'utf8'),
+) {
+  const sourceRoot = join(packageDir, 'src');
+  const contents = new Map();
+  const readOnce = (file) => {
+    if (!contents.has(file)) contents.set(file, readSource(file));
+    return contents.get(file);
+  };
+  assertNoProductionReferences(sourceRoot, inventory, readOnce);
   const writes = [];
   for (const [module, names] of Object.entries(inventory)) {
-    const sourcePath = join(packageDir, 'src', `${module}.ts`);
-    const internal = assertNoOwnerReferences(sourcePath, readFileSync(sourcePath, 'utf8'), names);
-    for (const name of names) {
-      const reference = new RegExp(`\\b${name}\\b`, 'u');
-      for (const file of sources) {
-        if (file === sourcePath) continue;
-        if (reference.test(readFileSync(file, 'utf8'))) {
-          throw new Error(`${name} is now referenced by production source ${file}`);
-        }
-      }
-    }
+    const sourcePath = join(sourceRoot, `${module}.ts`);
+    const internal = assertNoOwnerReferences(sourcePath, readOnce(sourcePath), names);
     for (const extension of ['.js', '.d.ts']) {
       const file = join(packageDir, 'dist', `${module}${extension}`);
       const body = readFileSync(file, 'utf8');

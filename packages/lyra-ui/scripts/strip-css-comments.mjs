@@ -243,6 +243,10 @@ export function stripCssCommentsFromModule(source, filename = 'module.js') {
   const edits = [];
   let chunksChanged = 0;
   for (const template of templates) {
+    // A template nested in another template's interpolation is part of that interpolation's source,
+    // which must survive byte-identical.
+    if (templates.some((outer) => outer !== template &&
+      outer.expressions.some((expression) => expression.start <= template.start && template.end <= expression.end))) continue;
     const ranges = template.quasis.map((quasi) => [quasi.start, quasi.end]);
     const chunks = ranges.map(([start, end]) => source.slice(start, end));
     const stripped = stripCssTemplateChunks(

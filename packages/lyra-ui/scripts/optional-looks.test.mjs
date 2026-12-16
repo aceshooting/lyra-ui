@@ -45,7 +45,7 @@ for (const id of ['data', 'terminal', 'high-contrast']) {
 test('portable look CSS matches the static generator byte for byte, with and without mode aliases', async () => {
   const { lyraLookCss } = await import('../dist/theme/look-css.js');
   const model = readStyleModel(packageDir);
-  const inputs = await import('@aceshooting/lyra-ui/theme/look-inputs.js');
+  const inputs = await import('../dist/theme/look-inputs.js');
   assert.deepEqual(inputs.LOOK_SLOTTED_INPUTS, model.slotted);
   assert.equal(inputs.LOOK_STYLE_VERSION, model.version);
   assert.equal(inputs.LOOK_MODE_RESOLVER, modeResolverDeclarations(model).map(([name, value]) => `    ${name}: ${value};`).join('\n'));

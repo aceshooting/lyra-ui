@@ -29,13 +29,23 @@ function baseNames(node) {
 }
 
 const edges = new Map();
+// `const Base = Mixin(Parent)` gives `class X extends Base` a Lit base the plugin only sees by name.
+const aliases = new Map();
+const record = (map, name, parents) => map.set(name, new Set([...(map.get(name) ?? []), ...parents]));
+const unwrap = (node) => {
+  let current = node;
+  while (current?.expression && current.type !== 'ExpressionStatement') current = current.expression;
+  return current;
+};
 function visit(node) {
   if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) { node.forEach(visit); return; }
   if ((node.type === 'ClassDeclaration' || node.type === 'ClassExpression') && node.id?.name) {
-    const set = edges.get(node.id.name) ?? new Set();
-    baseNames(node.superClass).forEach((n) => set.add(n));
-    edges.set(node.id.name, set);
+    record(edges, node.id.name, baseNames(node.superClass));
+  }
+  if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') {
+    const init = unwrap(node.init);
+    if (init?.type === 'CallExpression') record(aliases, node.id.name, baseNames(init));
   }
   for (const k of Object.keys(node)) if (k !== 'parent') visit(node[k]);
 }
@@ -53,10 +63,12 @@ for (const root of roots) {
     files++;
   }
 }
+// An empty scan proves nothing: the roots are wrong.
+if (files === 0) console.error(`no TypeScript sources found under ${roots.join(', ') || '(no source root given)'}`);
 const lit = new Set(['LitElement']);
 for (let changed = true; changed;) {
   changed = false;
-  for (const [cls, parents] of edges) if (!lit.has(cls) && [...parents].some((p) => lit.has(p))) { lit.add(cls); changed = true; }
+  for (const [cls, parents] of [...edges, ...aliases]) if (!lit.has(cls) && [...parents].some((p) => lit.has(p))) { lit.add(cls); changed = true; }
 }
 const usedAsBase = new Set();
 for (const [, parents] of edges) for (const p of parents) if (lit.has(p)) usedAsBase.add(p);
@@ -70,5 +82,5 @@ const plugins = Object.fromEntries(['lit', 'wc'].map((name) => {
     stale: [...declared].filter((base) => !usedAsBase.has(base)).sort(),
   }];
 }));
-console.log(JSON.stringify({ files, classes: edges.size, litDerived: lit.size - 1, requiredBases: usedAsBase.size, plugins, parseErrors }, null, 1));
-process.exitCode = parseErrors || Object.values(plugins).some(({ missing, stale }) => missing.length || stale.length) ? 1 : 0;
+console.log(JSON.stringify({ files, classes: edges.size, litDerived: [...lit].filter((name) => edges.has(name)).length, requiredBases: usedAsBase.size, plugins, parseErrors }, null, 1));
+process.exitCode = files === 0 || parseErrors || Object.values(plugins).some(({ missing, stale }) => missing.length || stale.length) ? 1 : 0;

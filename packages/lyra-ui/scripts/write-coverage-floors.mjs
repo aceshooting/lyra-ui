@@ -33,6 +33,13 @@ const DEFAULT_MARGIN = 1.5;
 // A floor further than this below the measurement stopped being a gate.
 const STALE_SLACK = 5;
 
+/** Throws unless the totals are whole, non-negative and consistent; a NaN compares as a pass. */
+function checkTotals(name, covered, total) {
+  if (!Number.isSafeInteger(covered) || !Number.isSafeInteger(total) || covered < 0 || covered > total) {
+    throw new Error(`${name} totals are not usable: ${covered} of ${total}.`);
+  }
+}
+
 /** Totals -> percentage, matching istanbul (an empty metric counts as 100%). */
 export function percent(covered, total) {
   return total === 0 ? 100 : (covered / total) * 100;
@@ -51,6 +58,7 @@ export function parseLcov(text) {
   for (const raw of text.split('\n')) {
     const line = raw.trim();
     const add = (key, index, value) => {
+      if (!/^\d+$/u.test(value.trim())) throw new Error(`lcov record "${line}" has no whole number.`);
       totals[key][index] += Number(value);
     };
     if (line.startsWith('LF:')) add('lines', 1, line.slice(3));
@@ -60,6 +68,8 @@ export function parseLcov(text) {
     else if (line.startsWith('BRF:')) add('branches', 1, line.slice(4));
     else if (line.startsWith('BRH:')) add('branches', 0, line.slice(4));
   }
+  for (const [metric, [covered, total]] of Object.entries(totals)) checkTotals(`lcov ${metric}`, covered, total);
+  if (totals.lines[1] === 0) throw new Error('lcov report measures no lines.');
   const lines = percent(...totals.lines);
   return {
     statements: lines,
@@ -77,8 +87,10 @@ export function parseSummary(json) {
   for (const metric of METRICS) {
     const entry = total[metric];
     if (!entry) throw new Error(`coverage-summary.json is missing the ${metric} totals.`);
+    checkTotals(`coverage-summary.json ${metric}`, entry.covered, entry.total);
     measured[metric] = percent(entry.covered, entry.total);
   }
+  if (total.lines.total === 0) throw new Error('coverage-summary.json measures no lines.');
   return measured;
 }
 
@@ -133,6 +145,7 @@ export function nextFloors({ current, measured, margin = DEFAULT_MARGIN, allowLo
   const next = {};
   const changes = [];
   for (const metric of METRICS) {
+    if (!Number.isFinite(measured[metric])) throw new Error(`measured ${metric} is not a number: ${measured[metric]}.`);
     const minimum = minimums[metric];
     if (minimum !== undefined &&
       (!Number.isFinite(minimum) || minimum < 0 || minimum > 100 || minimum > measured[metric])) {
@@ -155,6 +168,28 @@ export function nextFloors({ current, measured, margin = DEFAULT_MARGIN, allowLo
   return { next, changes };
 }
 
+/** Why the stored floors do not gate `measured`, one sentence per metric. */
+export function floorProblems(current, measured) {
+  const problems = [];
+  for (const metric of METRICS) {
+    if (!Number.isFinite(measured[metric]) || !Number.isFinite(current[metric])) {
+      problems.push(`${metric}: floor ${current[metric]} or measured ${measured[metric]} is not a number, so nothing is compared.`);
+    } else if (current[metric] > measured[metric]) {
+      problems.push(
+        `${metric}: floor ${current[metric]} is above the measured ${measured[metric].toFixed(2)}% -- the suite cannot pass.`,
+      );
+    } else if (measured[metric] - current[metric] > STALE_SLACK) {
+      problems.push(
+        `${metric}: floor ${current[metric]} is ${(measured[metric] - current[metric]).toFixed(1)} points below the measured ${measured[metric].toFixed(2)}% -- it no longer gates anything.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** `Number('')` is 0, so a blank or missing argument must not read as a deliberate zero. */
+const numericArgument = (raw) => (raw === undefined || raw.trim() === '' ? NaN : Number(raw));
+
 export function parseArgs(argv) {
   const options = { write: false, allowLower: false, margin: DEFAULT_MARGIN, minimums: {} };
   for (let i = 0; i < argv.length; i += 1) {
@@ -162,12 +197,12 @@ export function parseArgs(argv) {
     if (arg === '--write-floors') options.write = true;
     else if (arg === '--allow-lower') options.allowLower = true;
     else if (arg === '--margin') {
-      const value = Number(argv[i + 1]);
+      const value = numericArgument(argv[i + 1]);
       if (!Number.isFinite(value) || value < 0) throw new Error(`--margin needs a non-negative number, got ${argv[i + 1]}`);
       options.margin = value;
       i += 1;
     } else if (arg === '--minimum-lines' || arg === '--minimum-statements') {
-      const value = Number(argv[i + 1]);
+      const value = numericArgument(argv[i + 1]);
       if (!Number.isFinite(value) || value < 0 || value > 100) {
         throw new Error(`${arg} needs a number between 0 and 100, got ${argv[i + 1]}`);
       }
@@ -208,18 +243,7 @@ function main() {
   });
 
   if (!options.write) {
-    const problems = [];
-    for (const metric of METRICS) {
-      if (current[metric] > measured[metric]) {
-        problems.push(
-          `${metric}: floor ${current[metric]} is above the measured ${measured[metric].toFixed(2)}% -- the suite cannot pass.`,
-        );
-      } else if (measured[metric] - current[metric] > STALE_SLACK) {
-        problems.push(
-          `${metric}: floor ${current[metric]} is ${(measured[metric] - current[metric]).toFixed(1)} points below the measured ${measured[metric].toFixed(2)}% -- it no longer gates anything.`,
-        );
-      }
-    }
+    const problems = floorProblems(current, measured);
     if (problems.length > 0) {
       for (const problem of problems) console.error(`  ${problem}`);
       console.error('Refresh with: node scripts/write-coverage-floors.mjs --write-floors');

@@ -4,6 +4,8 @@
 // whole class tokens and module specifiers and look them up. Names come from the upstream
 // packages' public surface; every target is a class or package subpath that exists in Lyra UI.
 
+import { blankRanges, closingBracket, commentRanges, quotedEnd } from './migration-lexer.mjs';
+
 const LYRA = '@aceshooting/lyra-ui';
 
 // ---------------------------------------------------------------------------------------------
@@ -220,14 +222,13 @@ const MASK = '#';
 function maskInterpolations(value) {
   let out = '';
   for (let index = 0; index < value.length; index += 1) {
-    const open = value.startsWith('${', index) ? 2 : value.startsWith('{{', index) ? 2 : 0;
-    if (!open) {
+    if (!value.startsWith('${', index) && !value.startsWith('{{', index)) {
       out += value[index];
       continue;
     }
-    const close = open === 2 && value[index] === '$' ? '}' : '}}';
-    const end = value.indexOf(close, index + open);
-    const stop = end === -1 ? value.length : end + close.length;
+    // Balanced, so an object literal or a nested `}` inside the expression does not end it early.
+    const close = closingBracket(value, value[index] === '$' ? index + 1 : index);
+    const stop = close === -1 ? value.length : close + 1;
     out += MASK.repeat(stop - index);
     index = stop - 1;
   }
@@ -245,10 +246,14 @@ function tokensOf(value, base, out) {
 /** The index just past the string literal starting at `start`, or -1. */
 function stringEnd(text, start) {
   const quote = text[start];
+  if (quote === '`') {
+    const end = quotedEnd(text, start);
+    return end > start + 1 && text[end - 1] === '`' ? end : -1;
+  }
   for (let index = start + 1; index < text.length; index += 1) {
     if (text[index] === '\\') index += 1;
     else if (text[index] === quote) return index + 1;
-    else if (quote !== '`' && (text[index] === '\n' || text[index] === '\r')) return -1;
+    else if (text[index] === '\n' || text[index] === '\r') return -1;
   }
   return -1;
 }
@@ -265,32 +270,15 @@ function literalTokens(text, from, to, out) {
   }
 }
 
-/** The index of the bracket closing the one at `open`, skipping string literals, or -1. */
-function closingBracket(text, open) {
-  const pairs = { '(': ')', '{': '}', '[': ']' };
-  const stack = [pairs[text[open]]];
-  for (let index = open + 1; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '\'' || char === '"' || char === '`') {
-      const end = stringEnd(text, index);
-      if (end === -1) return -1;
-      index = end - 1;
-    } else if (pairs[char]) stack.push(pairs[char]);
-    else if (char === stack.at(-1)) {
-      stack.pop();
-      if (!stack.length) return index;
-    }
-  }
-  return -1;
-}
-
 /**
  * Every class token the file writes in a class position: static `class=` / `className=` values,
  * framework class bindings (`:class`, `[class]`, `[ngClass]`, `className={...}`, `classMap()`),
  * `classList.add/remove/toggle/contains/replace()` arguments, and `.className =` / `setAttribute('class')`
  * assignments. Strings anywhere else (selectors, prose, other attributes) are never read.
  */
-export function scanClassTokens(text, isIgnored = () => false) {
+export function scanClassTokens(source, isIgnored = () => false) {
+  // Comments inside an expression can hold quotes and brackets; blank them, keeping offsets.
+  const text = blankRanges(source, commentRanges(source));
   const found = [];
   const add = (collect) => {
     for (const entry of collect) if (!isIgnored(entry.start)) found.push(entry);
@@ -591,6 +579,7 @@ export function scanCssUrlImports(text, contract, isIgnored = () => false) {
     imports.push({
       sideEffect: true,
       kind: 'css-import',
+      cssUrl: true,
       ecosystem: identity.ecosystem,
       tiers: identity.tiers,
       packageName: match.groups.package,
@@ -600,7 +589,6 @@ export function scanCssUrlImports(text, contract, isIgnored = () => false) {
       start: quoteStart + 1,
       end: quoteStart + 1 + specifier.length,
       statementEnd: semicolon !== -1 && semicolon < lineEnd ? semicolon + 1 : close + 1,
-      insertAfter: 'css-import',
     });
   }
   return imports;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -150,4 +150,21 @@ test('accepts every public input a shipped stylesheet reads, not only those it d
   const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'inputs.css'], { cwd, encoding: 'utf8' });
   assert.equal(scan.status, 0, scan.stderr);
   assert.match(scan.stdout, /found 0 unknown/);
+});
+
+test('scans a symlinked target and keeps reading after a comment opener inside a string', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-tokens-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const run = (...args) => spawnSync(process.execPath, [cli, 'check-tokens', ...args], { cwd, encoding: 'utf8' });
+  mkdirSync(join(cwd, 'real'));
+  writeFileSync(join(cwd, 'real', 'a.css'), '.x { content: "/*"; color: var(--lr-typo); }\n/* don\'t: var(--lr-ignored) */\n');
+  writeFileSync(join(cwd, 'real', 'b.html'), '<p style="color: red; /* var(--lr-inline-note) */">Don\'t <!-- var(--lr-hidden) --> can\'t</p>');
+  symlinkSync(join(cwd, 'real'), join(cwd, 'linked'), 'dir');
+  symlinkSync(join(cwd, 'real', 'a.css'), join(cwd, 'linked.css'));
+  for (const target of ['linked', 'linked.css']) {
+    const result = run(target);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Unknown token --lr-typo/);
+    assert.doesNotMatch(result.stderr, /ignored|inline-note|hidden/);
+  }
 });

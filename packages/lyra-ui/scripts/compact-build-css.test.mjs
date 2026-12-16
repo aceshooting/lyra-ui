@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseProgram, visitAst } from './lib/ast.mjs';
+import { walk } from './lib/fs-walk.mjs';
 import {
+  PURE_STYLE_HELPERS,
   compactBuildCss,
   compactCssModule,
   collapseCssWhitespaceChunks,
@@ -80,6 +84,85 @@ try {
   assert.doesNotMatch(await readFile(path.join(styles, 'theme.css'), 'utf8'), /published CSS comment|0px 0px/);
 } finally {
   await rm(fixture, { recursive: true, force: true });
+}
+
+// A nested template is interpolation source, so whitespace and rules inside it stay as authored.
+{
+  const input = "import{css}from'lit';export const styles=css`.a  { ${on ? css`\n  .b  { color : red }\n` : css``} }`;";
+  assert.equal(
+    compactCssModule(input, 'nested-rules.js').code,
+    "import{css}from'lit';export const styles=css`.a{${on ? css`\n  .b  { color : red }\n` : css``}}`;",
+  );
+}
+
+// Only a fragment whose evaluation writes nothing, built by the real helpers, may be dropped.
+for (const [label, declaration, droppable] of [
+  ['plain', 'const x=unsafeCSS(value);', true],
+  ['assignment', 'const x=css`${(count+=1)}`;', false],
+  ['update', 'const x=unsafeCSS(count++);', false],
+  ['await', 'const x=css`${await load()}`;', false],
+  ['synchronous callback write', 'const x=css`${names.map(name=>{seen=name;return name})}`;', false],
+  ['pure callback', 'const x=unsafeCSS(names.filter(name=>name!==skip).map(name=>`[name="${name}"]`).join(", "));', true],
+  ['shared style helper', 'const x=css`a{color:${hoverFill("red")};${formControlLabelTypography({size:css`1px`})}}`;', true],
+  ['local pure function', 'const part=name=>`[part="${name}"]`;const x=unsafeCSS(part("a"));', true],
+  ['local writing function', 'let n=0;function next(){n+=1;return n}const x=unsafeCSS(next());', false],
+  ['local recursive function', 'const loop=value=>loop(value);const x=unsafeCSS(loop(1));', false],
+  ['callback by reference', 'const x=unsafeCSS(names.map(sideEffect).join(","));', false],
+  ['filter by reference', 'const x=unsafeCSS(names.filter(recordAndReturn).join(","));', false],
+  ['member callback', 'const x=unsafeCSS(names.map(obj.mutate).join(","));', false],
+  ['missing callback', 'const x=unsafeCSS(names.map().join(","));', false],
+  ['local writing callback', 'let n=0;const mutate=v=>{n+=1;return v};const x=unsafeCSS(names.map(mutate).join(","));', false],
+  ['local pure callback', 'const quote=v=>`"${v}"`;const x=unsafeCSS(names.map(quote).join(","));', true],
+  ['style helper callback', 'const x=unsafeCSS(names.map(hoverFill).join(","));', true],
+  ['local style helper name', 'let n=0;function hoverFill(){n+=1;return "red"}const x=css`${hoverFill()}`;', false],
+  ['aliased style helper', 'import{sideEffect as hoverFill}from"./other.js";const x=css`${hoverFill()}`;', false],
+  ['imported style helper', 'import{hoverFill}from"./fill.js";const x=css`${hoverFill("red")}`;', true],
+  ['parameter named unsafeCSS', 'const x=unsafeCSS(names.map((unsafeCSS)=>unsafeCSS(1)).join(""));', false],
+  ['local named css in a callback', 'const x=unsafeCSS(names.map(v=>{const css=tag;return css`${v}`}).join(""));', false],
+  ['Object from Lit', 'import{Object}from"lit";const x=Object.freeze({a:1});', false],
+  ['unknown call', 'const x=unsafeCSS(sideEffect());', false],
+  ['unknown call in a template', 'const x=css`${sideEffect()}`;', false],
+  ['unknown call in a helper argument', 'const x=css`${hoverFill(sideEffect())}`;', false],
+  ['mutating array method', 'const x=unsafeCSS(list.push(1));', false],
+  ['constructor', 'const x=unsafeCSS(new SideEffect());', false],
+  ['invoked function', 'const x=unsafeCSS((()=>{sideEffect()})());', false],
+  ['foreign tagged template', 'const x=css`${other`a`}`;', false],
+  ['Lit import', 'import{css}from"lit";const x=css`a`;', true],
+  ['imported css', 'import{css}from"./other.js";const x=css`a`;', false],
+  ['renamed Lit import', 'import{html as css}from"lit";const x=css`a`;', false],
+  ['imported Object', 'import{Object}from"./shadow.js";const x=Object.freeze({a:1});', false],
+  ['local css', 'function css(){}const x=css`a`;', false],
+  ['local unsafeCSS', 'const{a:unsafeCSS}=helpers;const x=unsafeCSS(value);', false],
+  ['local Object', 'const Object=helpers;const x=Object.freeze({a:1});', false],
+  ['global Object', 'const x=Object.freeze({a:1});', true],
+]) {
+  assert.equal(compactCssModule(`${declaration}export{x};`, 'fragment.js').code.includes('@__PURE__'), droppable, label);
+}
+
+// A helper missing from the list costs every bundle its fragment, and one that writes is unsafe.
+{
+  const sources = walk(fileURLToPath(new URL('../src', import.meta.url)))
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && !file.endsWith('.stories.ts'));
+  const called = new Set();
+  for (const file of sources) {
+    const contents = await readFile(file, 'utf8');
+    if (!/\b(?:css`|unsafeCSS\()/u.test(contents)) continue;
+    for (const statement of parseProgram(file, contents).body) {
+      const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+      if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+      for (const { id, init } of declaration.declarations) {
+        const fragment = id.name !== 'styles' && ((init?.type === 'TaggedTemplateExpression' && init.tag.name === 'css') ||
+          (init?.type === 'CallExpression' && init.callee.name === 'unsafeCSS'));
+        if (fragment) visitAst(init, (node) => {
+          if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier') return;
+          const { name } = node.callee;
+          // A function of the same module is judged by its own body.
+          if (name !== 'unsafeCSS' && !new RegExp(`^(?:export )?(?:function|const) ${name}\\b`, 'mu').test(contents)) called.add(name);
+        });
+      }
+    }
+  }
+  assert.deepEqual([...PURE_STYLE_HELPERS].sort(), [...called].sort(), 'PURE_STYLE_HELPERS lists exactly the helpers style fragments call');
 }
 
 console.log('published CSS compaction test passed.');

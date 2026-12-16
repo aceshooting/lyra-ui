@@ -24,8 +24,9 @@ const serializedFunctions = new Map([
   ['theme/style-ownership.js', new Set(['readStyleOwnership'])],
 ]);
 
-// The public export names survive identifier minification; local variable/function names do not.
-// Restore only reviewed zero-argument calls and exact inert object freezes.
+// Initializers whose purity depends on their exact shape. Compaction stops when one changes, so a
+// side effect can never hide behind its annotation. Every authored annotation is kept by
+// minifyKeepingPureCalls; this list only adds the review.
 const pureInitializers = new Map([
   ['theme/theme.js', [{ exported: 'lyraThemeBootstrap', callee: 'createLyraThemeBootstrap' }]],
   ['internal/collection-snapshot.js', [
@@ -127,9 +128,54 @@ function restorePureAnnotations(code, relativePath) {
     positions.push(initializer.start);
   }
   for (const position of positions.sort((a, b) => b - a)) {
-    code = code.slice(0, position) + '/* @__PURE__ */' + code.slice(position);
+    code = code.slice(0, position) + PURE + code.slice(position);
   }
   return code;
+}
+
+const PURE = '/* @__PURE__ */';
+const PURE_COMMENT = /^\s*[@#]__PURE__\s*$/u;
+
+/** Start offset of every call and construction, in source order. */
+function callStarts(program) {
+  const starts = [];
+  visitAst(program, node => {
+    if (node.type === 'CallExpression' || node.type === 'NewExpression') starts.push(node.start);
+  });
+  return starts.sort((left, right) => left - right);
+}
+
+/**
+ * esbuild drops every comment, pure annotations included, once it minifies whitespace. Syntax is
+ * minified first, where the printer still keeps the annotations; whitespace minification then
+ * leaves the calls and their order alone, so each annotation returns to the same call.
+ */
+async function minifyKeepingPureCalls(source, filename, options) {
+  if (!/[@#]__PURE__/u.test(source)) {
+    return esbuild.transform(source, { ...options, minifySyntax: true, minifyWhitespace: true });
+  }
+  const folded = await esbuild.transform(source, { ...options, minifySyntax: true, minifyWhitespace: false });
+  const result = await esbuild.transform(folded.code, { ...options, minifySyntax: false, minifyWhitespace: true });
+  const annotated = parseSync(filename, folded.code);
+  const compacted = parseSync(filename, result.code);
+  if (annotated.errors.length || compacted.errors.length) throw new Error(`${filename}: cannot parse pure annotations`);
+  const before = callStarts(annotated.program);
+  const after = callStarts(compacted.program);
+  if (before.length !== after.length) throw new Error(`${filename}: whitespace compaction changed the calls`);
+  const positions = new Set();
+  for (const comment of annotated.comments) {
+    if (!PURE_COMMENT.test(comment.value)) continue;
+    const index = before.findIndex(start => start >= comment.end);
+    if (index === -1 || !/^[\s(]*$/u.test(folded.code.slice(comment.end, before[index]))) {
+      throw new Error(`${filename}: a pure annotation does not precede a call`);
+    }
+    positions.add(after[index]);
+  }
+  let code = result.code;
+  for (const position of [...positions].sort((left, right) => right - left)) {
+    code = code.slice(0, position) + PURE + code.slice(position);
+  }
+  return { ...result, code };
 }
 
 async function compactSerializedFunctions(source, relativePath) {
@@ -236,19 +282,16 @@ export async function compactBuildJavaScript(directory) {
   const results = await Promise.allSettled(files.map(async (file) => {
     const source = await readFile(file, 'utf8');
     beforeBytes += Buffer.byteLength(source);
-    // Validate before syntax folding can turn a spread or computed key into an inert-looking
-    // object, then restore the reviewed annotation again after the printer removes comments.
+    // Validate before syntax folding can turn a spread or computed key into an inert-looking object.
     const prepared = restorePureAnnotations(
       await compactSerializedFunctions(source, path.relative(directory, file)), path.relative(directory, file));
-    const result = await esbuild.transform(prepared, {
+    const result = await minifyKeepingPureCalls(prepared, path.relative(directory, file), {
       format: 'esm',
       legalComments: 'none',
       loader: 'js',
       // Renaming module bindings with keepNames emits top-level name setters. Consumer bundlers
       // treat those setters as side effects and retain otherwise-unused declarations.
       minifyIdentifiers: false,
-      minifySyntax: true,
-      minifyWhitespace: true,
       // ES modules are UTF-8; esbuild's default ASCII charset would rewrite every non-ASCII
       // character (most of each translation catalog) as a six-byte `\uXXXX` escape.
       charset: 'utf8',
@@ -266,7 +309,7 @@ export async function compactBuildJavaScript(directory) {
     // real (if inert) ES module into a 0-byte non-module file. Restore the marker whenever a
     // non-empty source would otherwise compact to nothing.
     const code = result.code.trim() === '' && source.trim() !== '' ? 'export {};\n' : restoreSideEffectFreeAnnotations(
-      restorePureAnnotations(compactLitStartTags(result.code, file), path.relative(directory, file)), path.relative(directory, file));
+      compactLitStartTags(result.code, file), path.relative(directory, file));
     afterBytes += Buffer.byteLength(code);
     await writeFile(file, code);
   }));

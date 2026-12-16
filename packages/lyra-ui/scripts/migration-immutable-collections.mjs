@@ -21,6 +21,8 @@
 // Report a site as reviewed with `lyra-migrate-reviewed: IMMUTABLE_COLLECTION_REVIEW:<property>` (or
 // `MAP_CENTER_REVIEW:center`) on the reported line or alone on the line above it.
 
+import { blankComments } from './migration-lexer.mjs';
+
 export const IMMUTABLE_COLLECTION_RULE = 'immutable-collections';
 const IMMUTABLE_COLLECTION_CODE = 'IMMUTABLE_COLLECTION_REVIEW';
 const MAP_CENTER_CODE = 'MAP_CENTER_REVIEW';
@@ -109,14 +111,16 @@ function acknowledged(text, offset, property, code = IMMUTABLE_COLLECTION_CODE) 
  * Analyzes one file's text without editing it. Returns `{ warnings }` in the migration report
  * schema (`file`, `line`, `column`, `action`, ...).
  */
-function analyzeImmutableCollections(text, { file = 'input' } = {}) {
+function analyzeImmutableCollections(source, { file = 'input' } = {}) {
   const warnings = [];
   if (SKIPPED_EXTENSIONS.has(extensionOf(file))) return { warnings };
+  // Commented-out code changes nothing. Acknowledgements and type mentions are read from the source.
+  const text = blankComments(source, extensionOf(file));
   const mentioned = new Map();
   const reported = new Set();
   const warn = (offset, property, tags, message) => {
     const key = `${offset}:${property}`;
-    if (reported.has(key) || acknowledged(text, offset, property)) return;
+    if (reported.has(key) || acknowledged(source, offset, property)) return;
     reported.add(key);
     warnings.push({
       file, ...lineColumn(text, offset), rule: IMMUTABLE_COLLECTION_RULE,
@@ -128,14 +132,14 @@ function analyzeImmutableCollections(text, { file = 'input' } = {}) {
   const acknowledgement = (property) => `Acknowledge a reviewed site with lyra-migrate-reviewed: ${IMMUTABLE_COLLECTION_CODE}:${property}.`;
 
   for (const match of text.matchAll(new RegExp(String.raw`(?:\.|\?\.)(${PROPERTY_PATTERN})\s*(?:\?\.|\.)\s*(${MUTATOR_PATTERN})\s*\(`, 'g'))) {
-    const tags = owners(text, match[1], mentioned);
+    const tags = owners(source, match[1], mentioned);
     if (!tags.length) continue;
     warn(match.index, match[1], tags,
       `${match[1]}.${match[2]}() changes ${describe(tags, match[1])} in place; assigning the same array again is ignored since Lyra 30, so the view does not update. Assign a new array (for example [...${match[1]}, item]) instead. ${acknowledgement(match[1])}`);
   }
 
   for (const match of text.matchAll(new RegExp(String.raw`(${RECEIVER})\.(${PROPERTY_PATTERN})\s*=(?!=)\s*\1\.\2(?![\w$.(\[?])`, 'g'))) {
-    const tags = owners(text, match[2], mentioned);
+    const tags = owners(source, match[2], mentioned);
     if (!tags.length) continue;
     warn(match.index, match[2], tags,
       `${match[1]}.${match[2]} = ${match[1]}.${match[2]} assigns the array the property already holds, which is ignored since Lyra 30 (${describe(tags, match[2])}). Assign a new array. ${acknowledgement(match[2])}`);
@@ -144,7 +148,7 @@ function analyzeImmutableCollections(text, { file = 'input' } = {}) {
   const alias = new RegExp(String.raw`(${RECEIVER})\.(${PROPERTY_PATTERN})\s*=(?!=)\s*([A-Za-z_$][\w$]*)\s*(?:as\s+[^;\n]+)?(?=[;\n,)]|$)`, 'g');
   for (const match of text.matchAll(alias)) {
     const [, receiver, property, name] = match;
-    const tags = owners(text, property, mentioned);
+    const tags = owners(source, property, mentioned);
     if (!tags.length) continue;
     const before = text.slice(0, match.index);
     const declaration = new RegExp(String.raw`(?:const|let|var)\s+${escapeRegExp(name)}\b[^=\n]*=\s*${escapeRegExp(receiver)}\.${property}\s*(?:as\s+[^;\n]+)?\s*[;\n]`, 'g');
@@ -157,7 +161,7 @@ function analyzeImmutableCollections(text, { file = 'input' } = {}) {
       `${name} is the array ${receiver}.${property} already holds and is changed in place before being assigned back; that assignment is ignored since Lyra 30 (${describe(tags, property)}). Copy it first (const ${name} = [...${receiver}.${property}]). ${acknowledgement(property)}`);
   }
 
-  analyzeMapCenter(text, file, warnings);
+  analyzeMapCenter(source, text, file, warnings);
 
   warnings.sort((left, right) => left.line - right.line || left.column - right.column);
   return { warnings };
@@ -168,10 +172,10 @@ const CENTER_ASSIGNMENT = new RegExp(String.raw`(${RECEIVER})\.center\s*=(?!=)`,
 
 /** `<receiver>.center = …` in a file that names `lr-map`: a re-centre that is now a no-op when the
  *  assigned coordinates equal the last assigned ones. */
-function analyzeMapCenter(text, file, warnings) {
-  if (!MAP_MENTION.test(text)) return;
+function analyzeMapCenter(source, text, file, warnings) {
+  if (!MAP_MENTION.test(source)) return;
   for (const match of text.matchAll(CENTER_ASSIGNMENT)) {
-    if (acknowledged(text, match.index, 'center', MAP_CENTER_CODE)) continue;
+    if (acknowledged(source, match.index, 'center', MAP_CENTER_CODE)) continue;
     warnings.push({
       file, ...lineColumn(text, match.index), rule: IMMUTABLE_COLLECTION_RULE,
       upstreamTag: 'lr-map', upstreamMember: 'center',

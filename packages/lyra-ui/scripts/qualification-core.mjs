@@ -37,6 +37,20 @@ function skipQuoted(source, index, quote) {
   return source.length - 1;
 }
 
+/** Index of the backtick closing the template literal at `index`, with every `${...}` skipped as code. */
+function skipTemplateLiteral(source, index) {
+  for (let cursor = index + 1; cursor < source.length; cursor += 1) {
+    if (source[cursor] === '\\') cursor += 1;
+    else if (source[cursor] === '`') return cursor;
+    else if (source[cursor] === '$' && source[cursor + 1] === '{') {
+      const end = matchingDelimiter(source, cursor + 1, '{', '}');
+      if (end === -1) return source.length - 1;
+      cursor = end;
+    }
+  }
+  return source.length - 1;
+}
+
 function skipLineComment(source, index) {
   const newline = source.indexOf('\n', index + 2);
   return newline === -1 ? source.length - 1 : newline;
@@ -100,18 +114,6 @@ function computeCodeMask(source) {
       if (masked[index] !== '\n') masked[index] = ' ';
     }
   };
-  const templateEnd = (start) => {
-    for (let index = start + 1; index < source.length; index += 1) {
-      if (source[index] === '\\') index += 1;
-      else if (source[index] === '`') return index;
-      else if (source[index] === '$' && source[index + 1] === '{') {
-        const end = matchingDelimiter(source, index + 1, '{', '}');
-        if (end === -1) return source.length - 1;
-        index = end;
-      }
-    }
-    return source.length - 1;
-  };
   for (let cursor = 0; cursor < source.length; cursor += 1) {
     const char = source[cursor];
     const next = source[cursor + 1];
@@ -120,7 +122,7 @@ function computeCodeMask(source) {
     else if (char === '/' && next === '*') end = skipBlockComment(source, cursor);
     else if (char === '/' && startsRegexLiteral(source, cursor)) end = skipRegexLiteral(source, cursor);
     else if (char === "'" || char === '"') end = skipQuoted(source, cursor, char);
-    else if (char === '`') end = templateEnd(cursor);
+    else if (char === '`') end = skipTemplateLiteral(source, cursor);
     else continue;
     blank(cursor, end);
     cursor = end;
@@ -153,8 +155,12 @@ function computeEvidenceMask(source) {
   for (let cursor = 0; cursor < source.length; cursor += 1) {
     const char = source[cursor];
     const next = source[cursor + 1];
-    if (char === "'" || char === '"' || char === '`') {
+    if (char === "'" || char === '"') {
       cursor = skipQuoted(source, cursor, char);
+      continue;
+    }
+    if (char === '`') {
+      cursor = skipTemplateLiteral(source, cursor);
       continue;
     }
     let end = cursor;
@@ -210,9 +216,8 @@ function topLevelComma(source) {
     else if (pair === '//') cursor = skipLineComment(source, cursor);
     else if (pair === '/*') cursor = skipBlockComment(source, cursor);
     else if (char === '/' && startsRegexLiteral(source, cursor)) cursor = skipRegexLiteral(source, cursor);
-    else if (char === '`') {
-      cursor = skipQuoted(source, cursor, '`');
-    } else if ('([{'.includes(char)) stack.push(char);
+    else if (char === '`') cursor = skipTemplateLiteral(source, cursor);
+    else if ('([{'.includes(char)) stack.push(char);
     else if (')]}'.includes(char)) stack.pop();
     else if (char === ',' && stack.length === 0) return cursor;
   }
@@ -297,7 +302,7 @@ function expressionEnd(source, start) {
     else if (pair === '//') cursor = skipLineComment(source, cursor);
     else if (pair === '/*') cursor = skipBlockComment(source, cursor);
     else if (char === '/' && startsRegexLiteral(source, cursor)) cursor = skipRegexLiteral(source, cursor);
-    else if (char === '`') cursor = skipQuoted(source, cursor, '`');
+    else if (char === '`') cursor = skipTemplateLiteral(source, cursor);
     else if ('([{'.includes(char)) stack.push(char);
     else if (')]}'.includes(char)) stack.pop();
     else if ((char === ';' || char === ',') && stack.length === 0) return cursor;

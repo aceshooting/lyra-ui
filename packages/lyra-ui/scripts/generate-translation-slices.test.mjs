@@ -281,4 +281,13 @@ try {
   const source = englishDefaultsModuleSource(new Map([['zh-HK', ['open', 'count']], ['fr', ['open']]]));
   assert.deepEqual([...parseEnglishDefaultsModule(source)].map(([tag, keys]) => [tag, [...keys]]),
     [['zh-hk', ['open', 'count']], ['fr', ['open']]]);
+  const ranged = new Map([['fr', ['a', 'b', 'c', 'e']], ['de', ['a', 'b', 'c', 'd']], ['it', ['d', 'a']]]);
+  const compact = englishDefaultsModuleSource(ranged);
+  assert.match(compact, /^const OMITTED_KEYS = 'a b c d e';$/mu, 'each key is written once, most shared first');
+  assert.match(compact, /^ {2}'fr': '0-2 4',$/mu);
+  assert.match(compact, /^ {2}'de': '0-3',$/mu);
+  assert.deepEqual([...parseEnglishDefaultsModule(compact)].map(([tag, keys]) => [tag, [...keys]]),
+    [['fr', ['a', 'b', 'c', 'e']], ['de', ['a', 'b', 'c', 'd']], ['it', ['a', 'd']]]);
+  assert.throws(() => parseEnglishDefaultsModule(compact.replace("'0-2 4'", "'0-9'")), /fr: invalid English-default range 0-9/u);
+  assert.throws(() => parseEnglishDefaultsModule('export {};'), /no OMITTED_KEYS/u);
 }

@@ -11,36 +11,91 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { sourceEventMapReferences } from './check-event-contracts.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const manifestFile = path.join(packageDir, 'custom-elements.json');
-const byName = (a, b) => a.localeCompare(b);
 const identifierPattern = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const builtInTypeNames = new Set([
+  'AbortController',
+  'AbortSignal',
   'Array',
+  'ArrayBuffer',
+  'ArrayLike',
+  'AsyncIterable',
+  'AsyncIterator',
+  'Awaited',
   'BigInt',
+  'Blob',
   'Boolean',
+  'CSSStyleSheet',
+  'CanvasRenderingContext2D',
+  'CustomEvent',
+  'DOMRect',
+  'DataTransfer',
   'Date',
+  'Document',
+  'DocumentFragment',
   'Element',
+  'ElementInternals',
+  'Error',
   'Event',
+  'EventTarget',
+  'Exclude',
+  'Extract',
+  'File',
+  'FileList',
+  'FocusEvent',
+  'FormData',
+  'Function',
+  'HTMLCollection',
   'HTMLElement',
   'HTMLFormElement',
+  'Headers',
+  'InputEvent',
+  'InstanceType',
   'Intl',
+  'Iterable',
+  'Iterator',
+  'KeyboardEvent',
   'Map',
+  'MouseEvent',
   'Node',
+  'NodeList',
+  'NonNullable',
   'Number',
   'Object',
+  'Omit',
+  'Parameters',
+  'Partial',
+  'Pick',
+  'PointerEvent',
   'Promise',
+  'PromiseLike',
+  'Range',
+  'ReadableStream',
   'Readonly',
   'ReadonlyArray',
   'ReadonlyMap',
   'ReadonlySet',
   'Record',
+  'RegExp',
+  'Request',
+  'Required',
+  'Response',
+  'ReturnType',
+  'Selection',
   'Set',
+  'ShadowRoot',
   'String',
   'Symbol',
+  'URL',
+  'URLSearchParams',
+  'Uint8Array',
+  'ValidityState',
   'WeakMap',
   'WeakSet',
+  'Window',
   'any',
   'bigint',
   'boolean',
@@ -86,16 +141,66 @@ function normalizeTypeText(type) {
   return text || undefined;
 }
 
+/** Platform element interfaces (`HTMLInputElement`, `SVGSVGElement`) come from the DOM library. */
+const platformElementName = /^(?:HTML|SVG|MathML)\w*Element$/;
+
+/** Index just past the string literal that opens at `start`. */
+function stringEnd(text, start) {
+  let index = start + 1;
+  while (index < text.length && text[index] !== text[start]) index += text[index] === '\\' ? 2 : 1;
+  return index + 1;
+}
+
+/**
+ * Type text from `start` with its string literals blanked; a template literal type keeps what its
+ * interpolations reference, read the same way. Inside an interpolation, stops after its closing brace.
+ */
+function scanTypeText(text, start = 0, interpolation = false) {
+  let output = '';
+  let depth = 0;
+  let index = start;
+  while (index < text.length) {
+    const character = text[index];
+    if (character === "'" || character === '"') {
+      output += ' ';
+      index = stringEnd(text, index);
+    } else if (character === '`') {
+      index += 1;
+      while (index < text.length && text[index] !== '`') {
+        if (text[index] === '\\') index += 2;
+        else if (text.startsWith('${', index)) {
+          const inner = scanTypeText(text, index + 2, true);
+          output += ` ${inner.output} `;
+          index = inner.end;
+        } else index += 1;
+      }
+      index += 1;
+    } else {
+      if (interpolation && character === '{') depth += 1;
+      if (interpolation && character === '}' && depth-- === 0) return { output, end: index + 1 };
+      output += character;
+      index += 1;
+    }
+  }
+  return { output, end: index };
+}
+
+/** Type text without its string literals; a template literal type keeps what it interpolates. */
+function withoutStringLiterals(typeText) {
+  return scanTypeText(typeText).output;
+}
+
 function referencedTypeSymbols(typeText) {
   if (!typeText) return [];
+  const text = withoutStringLiterals(typeText);
   return [
     ...new Set(
-      [...typeText.matchAll(/[A-Za-z_$][A-Za-z0-9_$]*/g)]
-        .filter(({ index = 0 }) => typeText[index - 1] !== '.')
+      [...text.matchAll(/[A-Za-z_$][A-Za-z0-9_$]*/g)]
+        .filter(({ index = 0 }) => text[index - 1] !== '.')
         .map(([name]) => name)
-        .filter((name) => /^[A-Z_$]/.test(name) && !builtInTypeNames.has(name)),
+        .filter((name) => /^[A-Z_$]/.test(name) && !builtInTypeNames.has(name) && !platformElementName.test(name)),
     ),
-  ].sort(byName);
+  ].sort(compareCodeUnits);
 }
 
 function sharedClassNames(manifest) {
@@ -143,7 +248,7 @@ function collectElements(manifest, eventMapReferences) {
           member.privacy !== 'protected' &&
           typeof member.name === 'string',
       );
-      const propertyNames = [...new Set(members.map((member) => member.name))].sort(byName);
+      const propertyNames = [...new Set(members.map((member) => member.name))].sort(compareCodeUnits);
       const propertySet = new Set(propertyNames);
       const propertyOverrides = members
         .filter((member) => member.lyraReadType !== undefined)
@@ -158,7 +263,7 @@ function collectElements(manifest, eventMapReferences) {
           return { name: member.name, readType, writeType };
         })
         .filter(({ readType, writeType }) => readType !== writeType)
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => compareCodeUnits(a.name, b.name));
 
       const memberByName = new Map(
         (declaration.members ?? [])
@@ -186,7 +291,7 @@ function collectElements(manifest, eventMapReferences) {
           typeText: normalizeTypeText(attribute.type),
         });
       }
-      aliases.sort((a, b) => a.name.localeCompare(b.name));
+      aliases.sort((a, b) => compareCodeUnits(a.name, b.name));
 
       elements.push({
         tagName,
@@ -200,16 +305,16 @@ function collectElements(manifest, eventMapReferences) {
         propertyOverrides,
         aliases,
         eventNames: [...new Set((declaration.events ?? []).map((event) => event.name).filter(Boolean))].sort(
-          byName,
+          compareCodeUnits,
         ),
         cssNames: [
           ...new Set((declaration.cssProperties ?? []).map((property) => property.name).filter(Boolean)),
-        ].sort(byName),
+        ].sort(compareCodeUnits),
       });
     }
   }
 
-  elements.sort((a, b) => a.tagName.localeCompare(b.tagName));
+  elements.sort((a, b) => compareCodeUnits(a.tagName, b.tagName));
   const byClassName = new Map(elements.map((element) => [element.className, element]));
   const sharedClasses = sharedClassNames(manifest);
 
@@ -284,10 +389,10 @@ function imports(elements) {
   return [
     "import type { LyraGlobalEventMap } from './events.js';",
     ...[...symbolsBySpecifier]
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => compareCodeUnits(a, b))
       .map(
         ([specifier, symbols]) =>
-          `import type { ${[...symbols].sort(byName).join(', ')} } from '${specifier}';`,
+          `import type { ${[...symbols].sort(compareCodeUnits).join(', ')} } from '${specifier}';`,
       ),
   ].join('\n');
 }

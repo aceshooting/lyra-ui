@@ -3,13 +3,13 @@
   "schemaVersion": 2,
   "source": {
     "path": "src/internal/localization.ts#DEFAULT_STRINGS",
-    "keyCount": 2139,
-    "sha256": "sha256:346f32ab7edebf7556369096c39fd16dab4021958e54477f051c64176a340b94"
+    "keyCount": 2144,
+    "sha256": "sha256:72e0ddf349ce070bb4d1b30c3d675c803cbe34da898f5624c46efd9da1022929"
   },
   "upstreamLocaleBreadth": {
     "webAwesome": {
-      "version": "3.15.0",
-      "commit": "9166643c4f340cd3a4771cb25d41c645c58bc3c6",
+      "version": "3.16.0",
+      "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b",
       "locales": [
         "ar",
         "cs",

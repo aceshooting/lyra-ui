@@ -15,21 +15,23 @@
 // The lesson both share is that a naming convention over the SOURCE tree cannot see a promise made
 // in prose. This check reads the promises instead: it starts from what is written down, not from
 // what the file tree happens to look like, so it catches the next one whatever it is called.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
 import { walk } from './lib/fs-walk.mjs';
+import { resolveExportEntry } from './lib/package-exports.mjs';
 
-const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
+const defaultPackageDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
-const defaultWorkspacePackageDirs = Object.freeze([
-  defaultPackageDir,
-  join(dirname(defaultPackageDir), 'lyra-flags'),
-  join(dirname(defaultPackageDir), 'lyra-docs'),
-  join(dirname(defaultPackageDir), 'lyra-ide'),
-  join(dirname(defaultPackageDir), 'lyra-translations'),
-]);
+/** Every published package of the workspace; each ships docs that may name any of the others. */
+export function workspacePackageDirs(packagesDir = dirname(defaultPackageDir)) {
+  return readdirSync(packagesDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(packagesDir, entry.name, 'package.json')))
+    .map((entry) => join(packagesDir, entry.name))
+    .filter((directory) => JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).private !== true)
+    .sort();
+}
 
 /**
  * Specifiers that appear inside a real import statement in a shipped file and are nonetheless
@@ -66,7 +68,7 @@ const IMPORT_PATTERNS = Object.freeze([
 function concreteModulePattern(packageName) {
   const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(
-    `(?<!node_modules/)${escaped}/[A-Za-z0-9._/-]+\\.(?:js|css|json)(?![A-Za-z0-9])`,
+    `(?<!node_modules/)${escaped}/[A-Za-z0-9._/-]+\\.(?:[cm]?js|css|json)(?![A-Za-z0-9])`,
     'g',
   );
 }
@@ -96,9 +98,14 @@ function scannedFiles(packageDir) {
   return files;
 }
 
-/** Every distinct specifier for `packageDir` that a shipped file tells a reader to import. */
-export function collectDocumentedSpecifiers(packageDir = defaultPackageDir) {
-  const packageName = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).name;
+/**
+ * Every distinct specifier of `packageName` (the package itself by default) that a file shipped by
+ * `packageDir` tells a reader to import.
+ */
+export function collectDocumentedSpecifiers(
+  packageDir = defaultPackageDir,
+  packageName = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).name,
+) {
   if (typeof packageName !== 'string' || packageName.length === 0) {
     throw new Error(`${join(packageDir, 'package.json')} has no package name.`);
   }
@@ -118,6 +125,8 @@ export function collectDocumentedSpecifiers(packageDir = defaultPackageDir) {
         // Vite resolves the exported CSS asset before applying its inline-text transform.
         const specifier = match[2].replace(/\.css\?inline$/, '.css');
         if (specifier !== packageName && !specifier.startsWith(`${packageName}/`)) continue;
+        // `<entry>` is a placeholder for any route, not a specifier a reader can copy.
+        if (/<[^>]*>/.test(specifier)) continue;
         if (!found.has(specifier)) found.set(specifier, new Set());
         found.get(specifier).add(relative(packageDir, file).replaceAll('\\', '/'));
       }
@@ -135,17 +144,15 @@ export function collectDocumentedSpecifiers(packageDir = defaultPackageDir) {
 
 function resolvesThroughExports(specifier, exportsMap, packageName) {
   const subpath = specifier === packageName ? '.' : `./${specifier.slice(packageName.length + 1)}`;
-  if (Object.hasOwn(exportsMap, subpath)) return true;
-  for (const key of Object.keys(exportsMap)) {
-    const star = key.indexOf('*');
-    if (star === -1) continue;
-    const prefix = key.slice(0, star);
-    const suffix = key.slice(star + 1);
-    if (subpath.length >= prefix.length + suffix.length
-      && subpath.startsWith(prefix)
-      && subpath.endsWith(suffix)) return true;
-  }
-  return false;
+  return resolveExportEntry(exportsMap, subpath) !== null;
+}
+
+/** The subpath map of `package.json#exports`, or `null` when the package publishes every file. */
+function packageExportsMap(pkg) {
+  if (pkg.exports === undefined) return null;
+  const isSubpathMap = pkg.exports && typeof pkg.exports === 'object' && !Array.isArray(pkg.exports)
+    && Object.keys(pkg.exports).every((key) => key.startsWith('.'));
+  return isSubpathMap ? pkg.exports : { '.': pkg.exports };
 }
 
 // Abbreviated module routes in prose: `components/<...>.js` without the package prefix,
@@ -189,11 +196,10 @@ export function componentDirectoryNames(packageDir) {
  * `componentDirectories` the names `componentDirectoryNames()` returns.
  */
 export function abbreviatedRouteFindings(documents, exportsMap, componentDirectories) {
-  const keys = Object.keys(exportsMap).map((key) => key.replace(/^\.\//, ''));
-  const exact = new Set(keys);
-  const wildcards = keys.filter((key) => key.includes('*')).map((key) => key.split('*'));
-  const listed = (route) => exact.has(route)
-    || wildcards.some(([prefix, suffix]) => route.startsWith(prefix) && route.endsWith(suffix));
+  const keys = Object.keys(exportsMap)
+    .filter((key) => exportsMap[key] !== null)
+    .map((key) => key.replace(/^\.\//, ''));
+  const listed = (route) => resolveExportEntry(exportsMap, `./${route}`) !== null;
   const findings = [];
   for (const [label, text] of documents) {
     text.split('\n').forEach((line, index) => {
@@ -225,13 +231,14 @@ export function abbreviatedRouteFindings(documents, exportsMap, componentDirecto
 export function checkDocumentedSpecifiers(
   packageDir = defaultPackageDir,
   exceptionList = DOC_SPECIFIER_EXCEPTIONS,
+  workspaceDirs = [],
 ) {
   const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
   const packageName = pkg.name;
   if (typeof packageName !== 'string' || packageName.length === 0) {
     throw new Error(`${join(packageDir, 'package.json')} has no package name.`);
   }
-  const exportsMap = pkg.exports ?? {};
+  const exportsMap = packageExportsMap(pkg);
   const exceptions = exceptionList.filter(
     (entry) => entry.specifier === packageName || entry.specifier.startsWith(`${packageName}/`),
   );
@@ -239,7 +246,7 @@ export function checkDocumentedSpecifiers(
   const findings = [];
 
   for (const entry of exceptions) {
-    if (!resolvesThroughExports(entry.specifier, exportsMap, packageName)) continue;
+    if (exportsMap && !resolvesThroughExports(entry.specifier, exportsMap, packageName)) continue;
     // A stale exception is as much a silent gap as a missing one: it excuses a specifier that no
     // longer needs excusing, and would go on excusing a genuinely-broken future namesake.
     findings.push(
@@ -262,14 +269,26 @@ export function checkDocumentedSpecifiers(
 
   for (const [specifier, files] of [...documented].sort()) {
     if (excused.has(specifier)) continue;
-    if (resolvesThroughExports(specifier, exportsMap, packageName)) continue;
+    if (!exportsMap || resolvesThroughExports(specifier, exportsMap, packageName)) continue;
     findings.push(
       `${specifier} is documented as an import in ${[...files].sort().join(', ')} but does not `
       + 'resolve through package.json#exports',
     );
   }
+  for (const siblingDir of workspaceDirs) {
+    const sibling = JSON.parse(readFileSync(join(siblingDir, 'package.json'), 'utf8'));
+    const siblingExports = packageExportsMap(sibling);
+    if (sibling.name === packageName || !siblingExports) continue;
+    for (const [specifier, files] of [...collectDocumentedSpecifiers(packageDir, sibling.name)].sort()) {
+      if (resolvesThroughExports(specifier, siblingExports, sibling.name)) continue;
+      findings.push(
+        `${specifier} is documented as an import in ${[...files].sort().join(', ')} of ${packageName} but does `
+        + `not resolve through the package.json#exports of ${sibling.name}`,
+      );
+    }
+  }
   const componentDirectories = componentDirectoryNames(packageDir);
-  if (componentDirectories.size > 0) {
+  if (exportsMap && componentDirectories.size > 0) {
     const documents = scannedFiles(packageDir).map((file) => [
       relative(packageDir, file).replaceAll('\\', '/'),
       readFileSync(file, 'utf8'),
@@ -279,16 +298,11 @@ export function checkDocumentedSpecifiers(
   return { findings };
 }
 
-export function checkWorkspaceDocumentedSpecifiers(packageDirs = defaultWorkspacePackageDirs) {
-  const findings = [];
-  for (const packageDir of packageDirs) {
-    try {
-      if (!statSync(packageDir).isDirectory()) continue;
-    } catch {
-      continue;
-    }
-    findings.push(...checkDocumentedSpecifiers(packageDir).findings);
-  }
+export function checkWorkspaceDocumentedSpecifiers(packageDirs = workspacePackageDirs()) {
+  const present = packageDirs.filter((packageDir) => existsSync(join(packageDir, 'package.json')));
+  const findings = present.flatMap(
+    (packageDir) => checkDocumentedSpecifiers(packageDir, DOC_SPECIFIER_EXCEPTIONS, present).findings,
+  );
   return { findings: findings.sort() };
 }
 

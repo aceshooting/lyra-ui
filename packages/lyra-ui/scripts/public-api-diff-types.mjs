@@ -8,6 +8,9 @@ export function normalizeWhitespace(value) {
 
 export const PAIRS = Object.freeze({ '(': ')', '[': ']', '{': '}', '<': '>' });
 
+/** Whether the character at `index` is the `>` of an arrow, which closes no type argument list. */
+const isArrowHead = (text, index) => text[index] === '>' && text[index - 1] === '=';
+
 export function matchingIndex(text, start) {
   const opening = text[start];
   const closing = PAIRS[opening];
@@ -28,7 +31,7 @@ export function matchingIndex(text, start) {
       continue;
     }
     if (character === opening) depth += 1;
-    else if (character === closing) {
+    else if (character === closing && !isArrowHead(text, index)) {
       depth -= 1;
       if (depth === 0) return index;
     }
@@ -56,7 +59,7 @@ export function splitTopLevel(text, delimiters) {
       continue;
     }
     if (PAIRS[character]) stack.push(PAIRS[character]);
-    else if (stack.at(-1) === character) stack.pop();
+    else if (stack.at(-1) === character && !isArrowHead(text, index)) stack.pop();
     else if (stack.length === 0 && wanted.has(character)) {
       parts.push(text.slice(start, index));
       start = index + 1;
@@ -83,7 +86,7 @@ export function findTopLevel(text, wanted) {
       continue;
     }
     if (PAIRS[character]) stack.push(PAIRS[character]);
-    else if (stack.at(-1) === character) stack.pop();
+    else if (stack.at(-1) === character && !isArrowHead(text, index)) stack.pop();
     else if (stack.length === 0 && wanted.includes(character)) return index;
   }
   return -1;

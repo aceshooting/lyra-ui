@@ -213,6 +213,11 @@ const polarityErrors = (result) =>
   };
   const only = (kind, change) => (entry) => (entry.kind === kind ? change : {});
   finding(only('module', { from: '@aceshooting/lyra-ui/kept.js', prefix: undefined, except: undefined }), /is still exported by @aceshooting\/lyra-ui/);
+  assert.deepEqual(
+    analyzeGlobalsSurface(ledger([entries[1]]), { ...surface, exports: { './data.json': null, './*': './*' } }),
+    [],
+    'a null target blocks the old subpath',
+  );
   finding(only('module', { to: '@aceshooting/lyra-ide/missing.json', prefix: undefined, except: undefined }), /does not export \.\/missing\.json/);
   finding((entry) => (entry.kind === 'module' && !entry.prefix ? { to: '@aceshooting/lyra-nope/data.json' } : {}), /is not a workspace package/);
   finding((entry) => (entry.except ? { except: ['@aceshooting/lyra-ui/translations/ghost/'] } : {}), /excepted prefix .* is not exported/);

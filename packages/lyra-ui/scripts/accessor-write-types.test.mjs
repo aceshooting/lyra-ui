@@ -357,6 +357,8 @@ test('source scanning marks conflicting or opaque duplicate alias declarations a
         '',
       ].join('\n'),
     );
+    mkdirSync(path.join(scratch, 'companion'));
+    writeFileSync(path.join(scratch, 'companion', 'c.ts'), "export type CompanionMode = 'edit' | 'view';\n");
     writeFileSync(
       path.join(scratch, 'nested', 'b.ts'),
       [
@@ -366,6 +368,9 @@ test('source scanning marks conflicting or opaque duplicate alias declarations a
         '',
       ].join('\n'),
     );
+    assert.equal(expandTypeText('Shared', readTypeAliases(path.join(scratch, 'nested'))), "'b'");
+    const split = readTypeAliases(path.join(scratch, 'nested'), path.join(scratch, 'companion'));
+    assert.equal(expandTypeText('CompanionMode', split), "'edit' | 'view'");
     const registry = readTypeAliases(scratch);
     assert.equal(registry.aliases.has('Shared'), false);
     assert.equal(registry.ambiguous.has('Shared'), true);
@@ -376,6 +381,34 @@ test('source scanning marks conflicting or opaque duplicate alias declarations a
       assert.equal(htmlDataValues(name, registry), undefined);
       assert.deepEqual(webTypesValue(name, registry), { type: [name] });
     }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('alias bodies are read past comments, escaped quotes and arrows', () => {
+  const scratch = mkdtempSync(path.join(os.tmpdir(), 'lyra-editor-alias-text-'));
+  try {
+    writeFileSync(
+      path.join(scratch, 'a.ts'),
+      [
+        "// export type Commented = 'x';",
+        "export type Documented = 'a' /* don't; */ | 'b'; // it's",
+        "export type Backslash = '\\\\' | 'c';",
+        "export type After = 'd';",
+        "export type Handlers = Map<string, () => void>;",
+        "export type Last = Extract<'e' | 'f', 'e'>;",
+        '',
+      ].join('\n'),
+    );
+    const registry = readTypeAliases(scratch);
+    assert.equal(registry.aliases.has('Commented'), false);
+    assert.equal(expandTypeText('Documented', registry), "'a' | 'b'");
+    assert.equal(expandTypeText('Backslash', registry), "'\\\\' | 'c'");
+    assert.equal(expandTypeText('After', registry), "'d'");
+    assert.equal(registry.aliases.get('Handlers'), 'Map<string, () => void>');
+    assert.equal(expandTypeText('Last', registry), "'e'");
+    assert.equal(expandTypeText("Extract<'a' | (() => void), 'a'>", registry), undefined);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

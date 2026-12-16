@@ -253,6 +253,37 @@ test('interface heritage that omits a key the interface redeclares itself is not
     heritageFixture("Pick<PanelEventMap, 'lr-open' | 'lr-close'>")), 'major');
 });
 
+test('an intersection of generics is not read as one generic with wider arguments', () => {
+  const property = (type) => packageFixture({
+    'dist/sample.d.ts': `export interface Options { value: ${type}; }`,
+  });
+  assert.equal(bump(property('Set<string>'), property('Set<string | number>')), 'minor');
+  assert.equal(bump(property('Set<string> & Iterable<string>'), property('Set<string> & Iterable<string | number>')), 'major');
+});
+
+test('only a plain type reference has arguments that widen on their own', () => {
+  const property = (type) => packageFixture({
+    'dist/sample.d.ts': `export interface Options { value: ${type}; }`,
+  });
+  for (const [before, after] of [
+    ['Alpha & Iterable<string>', 'Alpha & Iterable<string | number>'],
+    ['keyof Box<string>', 'keyof Box<string | number>'],
+    ['typeof create<string>', 'typeof create<string | number>'],
+    ['() => Set<string>', '() => Set<string | number>'],
+  ]) assert.equal(bump(property(before), property(after)), 'major', before);
+  for (const name of ['Set', 'ns.Box', '$Box_1', "import('./box.js').Box", 'import("./box.js").ns.Box']) {
+    assert.equal(bump(property(`${name}<string>`), property(`${name}<string | number>`)), 'minor', name);
+  }
+});
+
+test('a base that gains its first type arguments is a specialization only under the same name', () => {
+  const heritage = (clause) => packageFixture({
+    'dist/sample.d.ts': `export interface Sample extends ${clause} { own: string; }`,
+  });
+  assert.equal(bump(heritage('ns.Base'), heritage('ns.Base<string>')), 'minor');
+  assert.equal(bump(heritage('ns.Base'), heritage('ns.Other<string>')), 'major');
+});
+
 test('interface heritage that omits an inherited key nobody redeclares stays breaking', () => {
   assert.equal(bump(heritageFixture("Omit<PanelEventMap, 'lr-toggle'>"),
     heritageFixture("Omit<PanelEventMap, 'lr-toggle' | 'lr-open'>")), 'major');

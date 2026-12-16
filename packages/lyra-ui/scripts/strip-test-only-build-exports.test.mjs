@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { stripTestOnlyBuildExports } from './strip-test-only-build-exports.mjs';
+import { isProductionSource, stripTestOnlyBuildExports } from './strip-test-only-build-exports.mjs';
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'lyra-strip-test-exports-'));
@@ -59,4 +59,22 @@ test('a missing audited export fails before changing either emitted file', (t) =
   assert.throws(() => stripTestOnlyBuildExports(root, { 'internal/example': ['testOnly'] }),
     /expected exactly one test-only export/);
   assert.equal(readFileSync(js, 'utf8'), beforeJs);
+});
+
+test('each source is read once, and fixtures are excluded in both separator styles', (t) => {
+  const { root, write } = fixture(t);
+  write('src/internal/second.ts', 'export const testTwo = 1;\nexport const keep = 1;\n');
+  write('dist/internal/second.js', 'export const testTwo = 1;\nexport const keep = 1;\n');
+  write('dist/internal/second.d.ts', 'export declare const testTwo = 1;\nexport declare const keep = 1;\n');
+  write('src/internal/fixtures/probe.ts', 'testOnly(testTwo);\n');
+  const reads = [];
+  stripTestOnlyBuildExports(root, { 'internal/example': ['testOnly'], 'internal/second': ['testTwo'] }, (file) => {
+    reads.push(file);
+    return readFileSync(file, 'utf8');
+  });
+  assert.deepEqual(reads.sort(), ['example.ts', 'second.ts'].map((name) => join(root, 'src/internal', name)));
+  for (const path of ['fixtures/probe.ts', 'internal/fixtures/probe.ts', 'internal\\fixtures\\probe.ts']) {
+    assert.equal(isProductionSource(path), false, path);
+  }
+  assert.equal(isProductionSource('internal\\my-fixtures.ts'), true);
 });

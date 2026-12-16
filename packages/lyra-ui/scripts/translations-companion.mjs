@@ -17,13 +17,37 @@ export function retargetLocaleLoaders(source) {
   return source.replace(LOADER_TARGET, `$1${TRANSLATIONS_PACKAGE}/`);
 }
 
+const MODULE_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|`(?:[^`\\]|\\[\s\S])*`|[$\w]+|\S/gu;
+
+/**
+ * Specifiers of a module's imports and re-exports. Strings and comments are read as whole tokens, so
+ * translated text that mentions `import "../x"` is never taken for one. An escaped specifier is
+ * refused: no build emits one, and it would hide its path from the caller.
+ */
+function moduleSpecifiers(source) {
+  const specifiers = [];
+  let previous = '';
+  let beforePrevious = '';
+  for (const [token] of source.matchAll(MODULE_TOKEN)) {
+    if (token.startsWith('//') || token.startsWith('/*')) continue;
+    if (/^["'`]/u.test(token) && token.length > 1
+      && (previous === 'from' || previous === 'import' || (previous === '(' && beforePrevious === 'import'))) {
+      if (token.includes('\\')) throw new Error(`escaped module specifier ${token} in a catalog module`);
+      specifiers.push(token.slice(1, -1));
+    }
+    beforePrevious = previous;
+    previous = token;
+  }
+  return specifiers;
+}
+
 /**
  * Relative specifiers left in a companion module that would resolve outside the published package.
  * With `file` (the module's path inside the catalog tree, e.g. `de-CH/forms.js`), a specifier that
  * still resolves inside the tree, such as `../de/forms.js`, is fine; without it every `../` counts.
  */
 export function relativeSpecifiersOutsideCatalog(source, file) {
-  const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*(["'])(\.{1,2}\/[^"']*)\1/gu)].map((match) => match[2]);
+  const specifiers = moduleSpecifiers(source).filter((specifier) => /^\.{1,2}\//u.test(specifier));
   if (file === undefined) return specifiers.filter((specifier) => specifier.startsWith('../'));
   const depth = file.split('/').length - 1;
   return specifiers.filter((specifier) => {
@@ -63,30 +87,50 @@ function messageEnd(source, start) {
   throw new Error('unterminated plural record in a catalog module');
 }
 
+/** The catalog literal's messages in order: key and the source range of each `key:value` property. */
+function catalogProperties(source, start) {
+  const properties = [];
+  let index = start;
+  while (source[index] !== '}') {
+    const keyMatch = /^(?:[$A-Z_a-z][$\w]*|"[^"\\]*"|'[^'\\]*')/u.exec(source.slice(index, index + 300));
+    if (!keyMatch || source[index + keyMatch[0].length] !== ':')
+      throw new Error('unsupported property in a catalog module');
+    const end = messageEnd(source, index + keyMatch[0].length + 1);
+    if (source[end] !== ',' && source[end] !== '}') throw new Error('unsupported message expression in a catalog module');
+    properties.push({ key: keyMatch[0].replace(/^["']|["']$/gu, ''), start: index, end });
+    index = source[end] === ',' ? end + 1 : end;
+  }
+  return { properties, end: index };
+}
+
+const CATALOG_HEADER = /const strings=\{/u;
+
+/**
+ * Message keys of a compiled catalog module's `strings` literal, read without running the module;
+ * undefined when the module has no such literal. Throws on any other expression inside it.
+ */
+export function catalogMessageKeys(source) {
+  const header = CATALOG_HEADER.exec(source);
+  return header ? catalogProperties(source, header.index + header[0].length).properties.map(({ key }) => key) : undefined;
+}
+
 /**
  * Drops the named messages from a compiled catalog module's `strings` literal, leaving every other
  * byte of the module unchanged. Returns the rewritten source and the keys it removed; a module
  * without a catalog literal is returned untouched.
  */
 export function omitCatalogMessages(source, keys) {
-  const header = /const strings=\{/u.exec(source);
+  const header = CATALOG_HEADER.exec(source);
   if (!header || keys.size === 0) return { source, removed: [], catalog: Boolean(header) };
   const kept = [];
   const removed = [];
-  let index = header.index + header[0].length;
-  while (source[index] !== '}') {
-    const keyMatch = /^(?:[$A-Z_a-z][$\w]*|"[^"\\]*"|'[^'\\]*')/u.exec(source.slice(index, index + 300));
-    if (!keyMatch || source[index + keyMatch[0].length] !== ':')
-      throw new Error('unsupported property in a catalog module');
-    const valueStart = index + keyMatch[0].length + 1;
-    const end = messageEnd(source, valueStart);
-    const key = keyMatch[0].replace(/^["']|["']$/gu, '');
+  const { properties, end: literalEnd } = catalogProperties(source, header.index + header[0].length);
+  for (const { key, start, end } of properties) {
     if (keys.has(key)) removed.push(key);
-    else kept.push(source.slice(index, end));
-    index = source[end] === ',' ? end + 1 : end;
+    else kept.push(source.slice(start, end));
   }
   const body = `const strings={${kept.join(',')}`;
-  return { source: source.slice(0, header.index) + body + source.slice(index), removed, catalog: true };
+  return { source: source.slice(0, header.index) + body + source.slice(literalEnd), removed, catalog: true };
 }
 
 /**
@@ -94,9 +138,16 @@ export function omitCatalogMessages(source, keys) {
  * `locale-english-defaults.mjs`) into lowercase locale tag -> omitted key set.
  */
 export function parseEnglishDefaultsModule(source) {
+  const names = /^const OMITTED_KEYS = '([$\w ]*)';$/mu.exec(source)?.[1].split(' ').filter(Boolean);
+  if (!names) throw new Error('the generated English-default list has no OMITTED_KEYS');
   const result = new Map();
-  for (const match of source.matchAll(/^ {2}'([a-z0-9-]+)': '([$\w ]*)',$/gmu)) {
-    result.set(match[1], new Set(match[2].split(' ').filter(Boolean)));
+  for (const match of source.matchAll(/^ {2}'([a-z0-9-]+)': '([\d -]*)',$/gmu)) {
+    const keys = match[2].split(' ').filter(Boolean).flatMap((range) => {
+      const [first, last = first] = range.split('-').map(Number);
+      if (!(first <= last && last < names.length)) throw new Error(`${match[1]}: invalid English-default range ${range}`);
+      return names.slice(first, last + 1);
+    });
+    result.set(match[1], new Set(keys));
   }
   return result;
 }

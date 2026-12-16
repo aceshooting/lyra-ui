@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -7,6 +11,7 @@ import {
   shardVisualCaptures,
   visualCapturePlan,
 } from './visual-regression-shard.mjs';
+import { staticFileHandler, withCleanups } from './visual-regression-session.mjs';
 
 const manifest = JSON.parse(
   await readFile(new URL('../visual-baselines/manifest.json', import.meta.url), 'utf8'),
@@ -163,4 +168,46 @@ test('validates one-based visual shard coordinates and defaults to an unsharded 
     /cannot exceed/,
   );
   assert.throws(() => shardVisualCaptures([], 1, 0), /positive integer/);
+});
+
+test('the static server answers a malformed URL with 400 and keeps serving', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-visual-session-'));
+  writeFileSync(join(root, 'index.html'), '<p>ok</p>');
+  const server = createServer(staticFileHandler(root));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const status = (path) => new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port: server.address().port, path, agent: false }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    }).on('error', reject).end();
+  });
+  assert.equal(await status('/%E0%A4%A'), 400);
+  assert.equal(await status('/%2e%2e%2fsecret'), 403);
+  assert.equal(await status('/missing.js'), 404);
+  assert.equal(await status('/'), 200);
+});
+
+test('clean-ups all run in reverse order after a setup failure, which stays the reported error', async () => {
+  const closed = [];
+  await assert.rejects(withCleanups(async (defer) => {
+    defer(() => closed.push('server'));
+    defer(() => { closed.push('browser'); throw new Error('browser already gone'); });
+    defer(async () => { closed.push('page'); throw new Error('page already gone'); });
+    throw new Error('could not set the clock');
+  }), /could not set the clock/);
+  assert.deepEqual(closed, ['page', 'browser', 'server']);
+});
+
+test('a clean-up failure after a successful run is reported', async () => {
+  let serverClosed = false;
+  await assert.rejects(withCleanups(async (defer) => {
+    defer(() => { serverClosed = true; });
+    defer(() => { throw new Error('page did not close'); });
+  }), /page did not close/);
+  assert.equal(serverClosed, true);
+  assert.equal(await withCleanups(async () => 'result'), 'result');
 });

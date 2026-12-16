@@ -14,7 +14,7 @@ test('parallel lint runs all three authoritative shards with a bounded worker co
       const child = new EventEmitter();
       coordinates.push(args.at(-1));
       peak = Math.max(peak, ++active);
-      setImmediate(() => { active--; child.emit('exit', 0, null); });
+      setImmediate(() => { active--; child.emit('close', 0, null); });
       return child;
     },
   });
@@ -32,7 +32,7 @@ test('parallel lint preserves failures while draining every scheduled shard', as
       const coordinate = args.at(-1);
       setImmediate(() => {
         completed.push(coordinate);
-        child.emit('exit', coordinate === '2/3' ? 7 : 0, null);
+        child.emit('close', coordinate === '2/3' ? 7 : 0, null);
       });
       return child;
     },
@@ -42,14 +42,14 @@ test('parallel lint preserves failures while draining every scheduled shard', as
 });
 
 test('parallel lint fails closed on process launch errors and signals', async () => {
-  for (const event of ['error', 'exit']) {
+  for (const event of ['error', 'close']) {
     assert.equal(await runParallelLint({
       jobs: 3,
       spawn() {
         const child = new EventEmitter();
         setImmediate(() => event === 'error'
           ? child.emit('error', new Error('cannot launch'))
-          : child.emit('exit', null, 'SIGTERM'));
+          : child.emit('close', null, 'SIGTERM'));
         return child;
       },
     }), 1);
@@ -72,9 +72,13 @@ test('CI output keeps every concurrent lane attributable line by line', async ()
         child.stdout.emit('data', `first ${coordinate}\nsecond`);
         child.stdout.emit('data', ` ${coordinate}\n`);
         child.stderr.emit('data', `tail ${coordinate}`);
-        child.stdout.emit('end');
-        child.stderr.emit('end');
+        // A process can exit before its pipes have drained; the trailing lines must still appear.
         child.emit('exit', 0, null);
+        setImmediate(() => {
+          child.stdout.emit('end');
+          child.stderr.emit('end');
+          child.emit('close', 0, null);
+        });
       });
       return child;
     },

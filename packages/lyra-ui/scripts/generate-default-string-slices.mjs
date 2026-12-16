@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { literalLocalizeCalls } from './check-default-strings.mjs';
 import { DEFAULT_STRING_SLICE_EXCLUSIONS } from './default-string-slice-exclusions.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const IMPORT_START = '// GENERATED DEFAULT-STRING SLICE IMPORT: START';
@@ -896,7 +897,7 @@ async function defaultImportConsumers(directory, classFiles) {
     }
   }
   await scan(directory);
-  return new Map([...consumers].sort(([a], [b]) => a.localeCompare(b)));
+  return new Map([...consumers].sort(([a], [b]) => compareCodeUnits(a, b)));
 }
 
 function rewriteDefaultImports(source, file, imports, keyFiles) {
@@ -910,7 +911,7 @@ function rewriteDefaultImports(source, file, imports, keyFiles) {
       names.push(source.slice(specifier.start, specifier.end));
       grouped.set(target, names);
     }
-    const replacement = [...grouped].sort(([a], [b]) => a.localeCompare(b)).map(([target, names]) =>
+    const replacement = [...grouped].sort(([a], [b]) => compareCodeUnits(a, b)).map(([target, names]) =>
       `import ${declaration.importKind === 'type' ? 'type ' : ''}{ ${names.join(', ')} } from '${relativeImport(file, target)}';`,
     ).join('\n');
     source = source.slice(0, declaration.start) + replacement + source.slice(declaration.end);
@@ -1299,7 +1300,7 @@ export function rewriteClassSource(source, file, generatedFile, keys, keyFiles =
   const importBlock =
     `${IMPORT_START}\n` +
     `import type { LyraLocaleStrings } from '${relativeImport(file, generatedFile).replace(/default-strings\.generated\.js$/, 'localization.js')}';\n` +
-    [...imports].sort(([a], [b]) => a.localeCompare(b)).map(([target, names]) =>
+    [...imports].sort(([a], [b]) => compareCodeUnits(a, b)).map(([target, names]) =>
       `import { ${names.join(', ')} } from '${relativeImport(file, target)}';\n`).join('') +
     `${IMPORT_END}\n`;
   const lastImportEnd = program.body
@@ -1592,7 +1593,7 @@ export async function generateDefaultStringSlices({
   }
   const usedKeys = [...allUsedKeys].sort();
   const unusedKeys = [...entries.keys()].filter((key) => !allUsedKeys.has(key)).sort();
-  const outputs = new Map([...keysByModule].sort(([a], [b]) => a.localeCompare(b))
+  const outputs = new Map([...keysByModule].sort(([a], [b]) => compareCodeUnits(a, b))
     .map(([file, keys]) => [file, generatedCatalogSource(entries, keys.sort())]));
   const generatedFiles = async () => {
     try {

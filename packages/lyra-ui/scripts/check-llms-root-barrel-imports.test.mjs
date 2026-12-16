@@ -4,7 +4,7 @@
 // directly: `node scripts/check-llms-root-barrel-imports.test.mjs`.
 
 import assert from 'node:assert/strict';
-import { checkRootBarrelImports, tsJsCodeBlocks } from './check-llms-root-barrel-imports.mjs';
+import { checkRootBarrelImports, llmsDocuments, tsJsCodeBlocks } from './check-llms-root-barrel-imports.mjs';
 
 // Quiet by default (it runs inside the `pnpm lint` contract-policy chain); `--verbose` prints the
 // per-case lines.
@@ -41,6 +41,28 @@ test('flags a static `from` import of the bare root barrel inside a ```ts fence'
   assert.match(findings[0], /fixture\.md:4/);
   assert.match(findings[0], /bare root barrel/);
   assert.match(findings[0], /from '@aceshooting\/lyra-ui'/);
+});
+
+test('flags a bare side-effect import, which registers nothing since the root became side-effect-free', () => {
+  assert.equal(check(['```ts', "import '@aceshooting/lyra-ui';", '```'].join('\n')).length, 1);
+  assert.equal(check(['```ts', "import '@aceshooting/lyra-ui/all.js';", '```'].join('\n')).length, 0);
+});
+
+test('reads every JavaScript and TypeScript fence, whatever its marker and info string', () => {
+  for (const [open, close] of [
+    ['```typescript', '```'], ['```tsx', '```'], ['```javascript', '```'], ['```mjs', '```'],
+    ['```ts title="main.ts"', '```'], ['~~~ts', '~~~'], ['````ts', '````'], ['  ```ts', '  ```'],
+  ]) {
+    assert.equal(check([open, "import { LyraSelect } from '@aceshooting/lyra-ui';", close].join('\n')).length, 1, open);
+  }
+  const nested = ['````md', '```ts', "import '@aceshooting/lyra-ui';", '```', '````'].join('\n');
+  assert.equal(check(nested).length, 0);
+});
+
+test('covers the shared guides and generated component pages below llms/', () => {
+  const files = llmsDocuments().map((file) => file.replaceAll('\\', '/'));
+  assert.ok(files.some((file) => file.includes('/llms/shared/')));
+  assert.ok(files.some((file) => file.includes('/llms/components/')));
 });
 
 test('flags the same import inside a ```js fence, double-quoted', () => {

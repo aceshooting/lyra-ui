@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { walk } from './lib/fs-walk.mjs';
 import { cli as analyzeManifest } from '@custom-elements-manifest/analyzer/cli.js';
 import { compactManifest } from './manifest-compact.mjs';
-import { literalDOMPartNames, renderSurfaceFor } from './manifest-render-reachability.mjs';
+import { literalDOMPartNames, renderedSource, renderSurfaceFor, staticPartValues } from './manifest-render-reachability.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sourceDir = path.join(packageDir, 'src', 'components');
@@ -62,7 +62,7 @@ function addLiteralPartNames(source, names) {
  * the exact static token that precedes it. */
 function litPartBindings(source) {
   const expressions = [];
-  const pattern = /\bpart\s*=\s*\$\{/g;
+  const pattern = /(?<![\w[-])part\s*=\s*\$\{/g;
   for (const match of source.matchAll(pattern)) {
     const start = match.index + match[0].length;
     let depth = 1;
@@ -100,6 +100,11 @@ function litPartBindings(source) {
 function addPartBindingHelperLiterals(source, expression, names) {
   for (const identifier of new Set(expression.match(/[A-Za-z_$][\w$]*/g) ?? [])) {
     const escapedIdentifier = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // `part=${fieldPartNames(id)}`: the binding calls a module function itself.
+    if (new RegExp(`(?<![\\w$.])${escapedIdentifier}\\s*\\(`).test(expression)) {
+      const body = source.match(new RegExp(`\\bfunction\\s+${escapedIdentifier}\\s*\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n\\}`));
+      if (body) addLiteralPartNames(body[1], names);
+    }
     const declaration = source.match(
       new RegExp(`\\b(?:const|let)\\s+${escapedIdentifier}\\s*(?::\\s*[^=;]+)?=([^;]+);`),
     );
@@ -184,10 +189,11 @@ function balancedArguments(source, openIndex) {
   return [];
 }
 
-function namesFromTemplates(source) {
-  const names = literalDOMPartNames(source);
-  for (const match of source.matchAll(/\bpart\s*=\s*["']([^"']+)["']/g)) {
-    for (const name of match[1].trim().split(/\s+/)) {
+function namesFromTemplates(surface) {
+  const names = literalDOMPartNames(surface);
+  const source = renderedSource(surface);
+  for (const value of staticPartValues(source)) {
+    for (const name of value.trim().split(/\s+/)) {
       if (name) names.add(name);
     }
   }
@@ -260,7 +266,7 @@ function namesFromTemplates(source) {
   // Resolve every possible rendered value by cross-multiplying the literal prefix/suffix text
   // around the interpolation with that parameter's own string-literal union type (declared
   // anywhere else in the file), same source of truth as the `part: 'a' | 'b'` pass above.
-  for (const match of source.matchAll(/\bpart\s*=\s*["']([^"']*)\$\{(\w+)\}([^"']*)["']/g)) {
+  for (const match of source.matchAll(/(?<![\w[-])part\s*=\s*["']([^"']*)\$\{(\w+)\}([^"']*)["']/g)) {
     const [, prefix, identifier, suffix] = match;
     const typeMatch = source.match(
       new RegExp(`\\b${identifier}\\s*:\\s*((?:'[^']+'|"[^"]+")(?:\\s*\\|\\s*(?:'[^']+'|"[^"]+"))*)`),
@@ -287,7 +293,7 @@ function namesFromTemplates(source) {
     addLiteralPartNames(expression, names);
     addPartBindingHelperLiterals(source, expression, names);
   }
-  for (const match of source.matchAll(/\bpart\s*=\s*\$\{(\w+)\}/g)) {
+  for (const match of source.matchAll(/(?<![\w[-])part\s*=\s*\$\{(\w+)\}/g)) {
     const [, identifier] = match;
     const escapedIdentifier = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const declaration = source.match(
@@ -315,7 +321,7 @@ function namesFromTemplates(source) {
   // a render template (`this.inputWrapperParts`), or in a method shared by multiple render branches
   // (`this.itemPartNames()`). Follow every matching same-directory getter/method, including the
   // superclass implementation concatenated by renderSurfaceFor(), and accept only quoted tokens.
-  for (const match of source.matchAll(/\bpart\s*=\s*\$\{\s*(?:this|super)\.(\w+)/g)) {
+  for (const match of source.matchAll(/(?<![\w[-])part\s*=\s*\$\{\s*(?:this|super)\.(\w+)/g)) {
     const identifier = match[1];
     const escapedIdentifier = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const memberPattern = new RegExp(

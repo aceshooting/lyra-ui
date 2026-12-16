@@ -30,6 +30,9 @@ const REPOSITORY_ONLY_TARBALL_FILES = Object.freeze(['llms-full.txt']);
 // Published by @aceshooting/lyra-ide and @aceshooting/lyra-translations instead; the pseudo-locales stay.
 const COMPANION_TARBALL_FILE = /^(?:custom-elements\.json|web-types\.json|vscode-(?:html|css)-data\.json|dist\/translations\/(?!pseudo\/).+)$/u;
 const COMPANIONS = Object.freeze({
+  '@aceshooting/lyra-flags': { directory: 'lyra-flags', required: [
+    'index.js', 'standard-bulk.js', 'compact-bulk.js', 'flags/generated.js', 'flags/eager.js', 'flags/fr.svg', 'README.md', 'THIRD_PARTY_NOTICES.md',
+  ] },
   '@aceshooting/lyra-gen': { directory: 'lyra-gen', required: REQUIRED_GEN_FILES },
   '@aceshooting/lyra-translations': { directory: 'lyra-translations', required: ['dist/side-effect-only.d.ts', 'dist/fr.js', 'dist/fr/forms.js'] },
   '@aceshooting/lyra-ide': { directory: 'lyra-ide', required: ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'] },
@@ -417,7 +420,11 @@ async function main() {
     });
     reportMeasurement(manifest, metrics);
     console.log(`Package archive SHA-256: ${metrics.sha256}`);
-    const findings = companionBudgetFindings(metrics, options.package, budgets);
+    const findings = [
+      ...companionBudgetFindings(metrics, options.package, budgets),
+      // Every companion's prepack ends by stripping the contributor-only manifest fields.
+      ...packedManifestFindings(readArchiveManifest(options.tarball), manifest),
+    ];
     const summary = `${options.package}: ${formatBytes(metrics.packedBytes)} packed archive, ${formatBytes(metrics.unpackedBytes)} unpacked, ${metrics.fileCount.toLocaleString('en')} files`;
     if (findings.length > 0) {
       console.error(`${summary}\n${findings.join('\n')}`);

@@ -35,17 +35,8 @@ const CAROUSEL_EVENT_DETAIL_DRIFT = (member) => [
   },
 ];
 
-const WA_CAROUSEL_V9_DRIFT = [
-  { code: 'missing-attribute', section: 'attributes', member: 'slides' },
-  ...CAROUSEL_EVENT_DETAIL_DRIFT('wa-slide-change'),
-  {
-    code: 'readonly-mismatch',
-    section: 'properties',
-    member: 'slides',
-    expected: false,
-    actual: true,
-  },
-];
+// Web Awesome 3.16 no longer documents `slides`, so only the widened event detail remains.
+const WA_CAROUSEL_V9_DRIFT = CAROUSEL_EVENT_DETAIL_DRIFT('wa-slide-change');
 
 const WA_FILE_INPUT_V9_DRIFT = [
   {
@@ -343,7 +334,7 @@ const DECISION_OVERRIDES = new Map([
     {
       classification: 'warning-required',
       rationale:
-        'Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class; in v9 the slides member is a read-only live composition count rather than a writable reflected attribute. Migrated handlers that rely on item-specific members or write slides require review.',
+        'Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class. Migrated handlers that rely on item-specific members require review.',
       expectedDrift: WA_CAROUSEL_V9_DRIFT,
     },
   ],
@@ -699,7 +690,6 @@ const BEHAVIOR_PARITY_OVERRIDES = new Map([
     {
       behaviorReviewFlags: [
         'event-detail-slide-type-widening',
-        'readonly-derived-slide-count',
       ],
     },
   ],
@@ -759,44 +749,17 @@ const BEHAVIOR_PARITY_OVERRIDES = new Map([
   ],
 ]);
 
-const PAGE_METHOD_EDGE_RATIONALE =
-  'Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport.';
-
-const REVIEWED_METHOD_EDGE_SEMANTICS = new Map([
-  [
-    'wa-page',
-    [
-      {
-        method: 'visiblePixelsInViewport',
-        cases: [
-          {
-            case: 'null-argument',
-            arguments: ['null'],
-            upstream: { kind: 'sentinel', value: null },
-            target: { kind: 'sentinel', value: 0 },
-          },
-          {
-            case: 'detached-document-element',
-            arguments: ['detached-document-element'],
-            upstream: {
-              kind: 'measurement',
-              basis: 'ambient-page-viewport',
-            },
-            target: { kind: 'sentinel', value: 0 },
-          },
-        ],
-        rationale: PAGE_METHOD_EDGE_RATIONALE,
-      },
-    ],
-  ],
-]);
+// Reviewed adjudications of artifact-bound upstream method-edge observations, keyed by upstream tag.
+// Empty since Web Awesome 3.16 stopped documenting `wa-page` `visiblePixelsInViewport()`; Lyra keeps
+// the method, so there is no longer an upstream behavior to compare it with.
+const REVIEWED_METHOD_EDGE_SEMANTICS = new Map();
 
 /** Compares artifact-bound upstream method-edge observations with reviewed Lyra behavior. The
  * upstream half is pinned twice on purpose: once to the exact package fixture and once here to the
  * adjudication. A changed observation therefore stops generation until its migration impact is
  * reviewed instead of silently rewriting the warning. */
-export function reviewedMethodEdgeParity(upstream, target) {
-  const reviewed = REVIEWED_METHOD_EDGE_SEMANTICS.get(upstream?.tag) ?? [];
+export function reviewedMethodEdgeParity(upstream, target, reviewedTable = REVIEWED_METHOD_EDGE_SEMANTICS) {
+  const reviewed = reviewedTable.get(upstream?.tag) ?? [];
   const observed = (upstream?.surface?.methods ?? []).filter(
     (method) => method.edgeSemantics
   );
@@ -947,6 +910,13 @@ const DECISION_NOTES = new Map([
 // Upstream part names the target dropped in 30.0.0 (each is deprecated upstream, or replaced by the
 // component-named part a pinned upstream also publishes). Rewriting them keeps `::part()` selectors
 // working through the migration and records the name as migrated away, not mirrored.
+// Upstream component CSS properties are unprefixed; Lyra's carry the `--lr-<component>-` prefix.
+const timelineProperty = (name) => ({ from: `--${name}`, to: `--lr-timeline-${name}` });
+const REVIEWED_CSS_PROPERTY_REWRITES = new Map([
+  ['wa-timeline', ['gap', 'marker-size', 'icon-marker-size', 'connector-color', 'connector-width', 'connector-gap'].map(timelineProperty)],
+  ['wa-timeline-item', ['marker-size', 'icon-marker-size', 'connector-gap'].map(timelineProperty)],
+]);
+
 const REVIEWED_PART_REWRITES = new Map([
   ['wa-accordion-item', [{ from: 'base', to: 'accordion-item' }]],
   ['wa-button-group', [{ from: 'base', to: 'button-group' }]],
@@ -1179,6 +1149,9 @@ export function mappingDecisions({
         // `auto-width` is the boolean spelling of `canvas="auto"`; the rule carries the value.
         rewrites.attributes = [...rewrites.attributes, { from: 'auto-width', to: 'canvas', value: 'auto' }];
         rewrites.properties = [...rewrites.properties, { from: 'autoWidth', to: 'canvas', value: 'auto' }];
+      }
+      if (REVIEWED_CSS_PROPERTY_REWRITES.has(upstreamTag)) {
+        rewrites.cssProperties = REVIEWED_CSS_PROPERTY_REWRITES.get(upstreamTag).map((rule) => ({ ...rule }));
       }
       if (REVIEWED_PART_REWRITES.has(upstreamTag)) {
         rewrites.parts = REVIEWED_PART_REWRITES.get(upstreamTag).map((rule) => ({ ...rule }));

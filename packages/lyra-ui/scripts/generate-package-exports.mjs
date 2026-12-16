@@ -2,6 +2,7 @@ import { isMainModule } from './is-main-module.mjs';
 import { checkPublishedCompatibilitySync } from './check-published-compatibility.mjs';
 import { compatibilityKey } from './published-compatibility.mjs';
 import { compareVersions, parseVersion } from './component-metadata.mjs';
+import { wildcardCapture } from './lib/package-exports.mjs';
 import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
 
 // Replaces the broad component/AI wildcard package exports with the exact supported public
@@ -10,6 +11,7 @@ import { ssrComponentRegistration } from './lib/ssr-component-registration.mjs';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -205,6 +207,27 @@ export const CURATED_UTILITY_MODULES = Object.freeze([
   'src/utilities/tokens.ts',
 ]);
 
+// Every public module under src/theme/. The rest of that directory backs `./theme.js` and the startup
+// scripts, which have their own top-level routes, and stays private behind the closed `./theme/*`.
+export const CURATED_THEME_MODULES = Object.freeze([
+  'src/theme/chart-palette.ts',
+  'src/theme/gemstones-data.ts',
+  'src/theme/gemstones.ts',
+  'src/theme/look-css.ts',
+  'src/theme/looks/data.ts',
+  'src/theme/looks/high-contrast.ts',
+  'src/theme/looks/material.ts',
+  'src/theme/looks/shadcn.ts',
+  'src/theme/looks/terminal.ts',
+  // A classic script that applications append to their copied bootstrap; it has no exports to type.
+  'src/theme/optional-look-bootstrap.mjs',
+  'src/theme/options/charts.ts',
+  'src/theme/options/elevation.ts',
+  'src/theme/options/shape.ts',
+  'src/theme/options/typography.ts',
+  'src/theme/preferences.ts',
+]);
+
 // Shared document admission is used by both the viewer and the editor companion. Its consumer
 // route is intentionally exact; the remaining internal modules have no public deep-import path.
 export const CURATED_ADMISSION_MODULES = Object.freeze([
@@ -378,7 +401,7 @@ export function deriveExplicitComponentExports(
 
   return Object.fromEntries(
     [...routes.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => compareCodeUnits(left, right))
       .map(([exportPath, value]) => [exportPath, value.target]),
   );
 }
@@ -407,21 +430,34 @@ export function deriveExplicitUtilityExports(
   addRoute(routes, './utilities/*', null, 'documented closed utility subpath boundary');
   return Object.fromEntries(
     [...routes.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
+      .sort(([left], [right]) => compareCodeUnits(left, right))
       .map(([exportPath, value]) => [exportPath, value.target]),
   );
 }
 
-/**
- * Retains unrelated export targets, regenerates exact component and locale routes, removes the broad AI
- * wildcard, and replaces the complete component export region at its existing position. Keeping
- * `./ai` itself preserves the curated AI barrel while preventing private adapter/assertion modules
- * from becoming accidental public contracts.
- */
-function wildcardMatches(pattern, exportPath) {
-  const marker = pattern.indexOf('*');
-  return marker >= 0 && exportPath.startsWith(pattern.slice(0, marker)) &&
-    exportPath.endsWith(pattern.slice(marker + 1));
+export function deriveExplicitThemeExports(
+  { packageDir, themeModules = CURATED_THEME_MODULES } = {},
+) {
+  invariant(Array.isArray(themeModules), 'themeModules must be an array');
+  const routes = new Map();
+  for (const sourceModule of themeModules) {
+    invariant(
+      /^src\/theme\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:ts|mjs)$/.test(sourceModule),
+      `invalid theme source module ${String(sourceModule)}`,
+    );
+    assertSourceExists(packageDir, sourceModule);
+    const path = sourceModule.slice('src/'.length).replace(/\.ts$/, '.js');
+    const target = `./dist/${path}`;
+    const route = path.endsWith('.mjs') ? target : { types: target.replace(/\.js$/, '.d.ts'), default: target };
+    addRoute(routes, `./${path}`, route, 'curated public theme module');
+  }
+  // Closed like `./utilities/*`: the boundary stays visible in the exports map.
+  addRoute(routes, './theme/*', null, 'documented closed theme subpath boundary');
+  return Object.fromEntries(
+    [...routes.entries()]
+      .sort(([left], [right]) => compareCodeUnits(left, right))
+      .map(([exportPath, value]) => [exportPath, value.target]),
+  );
 }
 
 /** Internal test seam; production callers supply only the verifier's detached result. */
@@ -487,6 +523,12 @@ function deriveRetiredExportIdentities(packageDir, packageVersion) {
   );
 }
 
+/**
+ * Retains unrelated export targets, regenerates exact component and locale routes, removes the broad AI
+ * wildcard, and replaces the complete component export region at its existing position. Keeping
+ * `./ai` itself preserves the curated AI barrel while preventing private adapter/assertion modules
+ * from becoming accidental public contracts.
+ */
 export function closeWildcardPackageExports(
   currentExports,
   componentExports,
@@ -494,6 +536,7 @@ export function closeWildcardPackageExports(
   localeExports = {},
   retiredExportIdentities = [],
   admissionExports = {},
+  themeExports = {},
 ) {
   invariant(currentExports && typeof currentExports === 'object' && !Array.isArray(currentExports), 'package exports must be an object');
   invariant(Array.isArray(retiredExportIdentities), 'retired export identities must be an array');
@@ -506,14 +549,17 @@ export function closeWildcardPackageExports(
   }
   const generatedEntries = Object.entries(componentExports);
   const generatedUtilityEntries = Object.entries(utilityExports);
+  const generatedThemeEntries = Object.entries(themeExports);
   const generatedPaths = new Set([
     ...generatedEntries.map(([key]) => key),
     ...generatedUtilityEntries.map(([key]) => key),
     ...Object.keys(admissionExports),
+    ...generatedThemeEntries.map(([key]) => key),
   ]);
   const result = {};
   let insertedComponents = false;
   let insertedUtilities = false;
+  let insertedTheme = false;
 
   const insertComponents = () => {
     if (insertedComponents) return;
@@ -524,6 +570,12 @@ export function closeWildcardPackageExports(
     if (insertedUtilities) return;
     for (const [key, value] of generatedUtilityEntries) result[key] = value;
     insertedUtilities = true;
+  };
+
+  const insertTheme = () => {
+    if (insertedTheme) return;
+    for (const [key, value] of generatedThemeEntries) result[key] = value;
+    insertedTheme = true;
   };
 
   for (const [key, value] of Object.entries(currentExports)) {
@@ -539,6 +591,10 @@ export function closeWildcardPackageExports(
       insertUtilities();
       continue;
     }
+    if (generatedThemeEntries.length > 0 && key.startsWith('./theme/')) {
+      insertTheme();
+      continue;
+    }
     if (key === './ai/*') continue;
     // Real catalogs ship in @aceshooting/lyra-translations; only the pseudo-locales (which need
     // private runtime helpers) stay routed here.
@@ -552,11 +608,12 @@ export function closeWildcardPackageExports(
   for (const exportPath of retiredPaths) {
     if (generatedPaths.has(exportPath) || Object.hasOwn(result, exportPath)) continue;
     if (Object.entries(result).some(([pattern, target]) =>
-      target !== null && pattern.includes('*') && wildcardMatches(pattern, exportPath)
+      target !== null && wildcardCapture(pattern, exportPath) !== null
     )) result[exportPath] = null;
   }
   insertComponents();
   insertUtilities();
+  insertTheme();
   Object.assign(result, admissionExports);
   Object.assign(result, localeExports);
   return result;
@@ -569,6 +626,8 @@ function expectedPackage(packageDir) {
   const inventory = JSON.parse(readFileSync(inventoryPath, 'utf8'));
   const componentExports = deriveExplicitComponentExports(inventory, { packageDir });
   const utilityExports = deriveExplicitUtilityExports({ packageDir });
+  // Small synthetic package fixtures have no theme modules and keep whatever routes they declare.
+  const themeExports = existsSync(join(packageDir, 'src', 'theme')) ? deriveExplicitThemeExports({ packageDir }) : {};
   const admissionExports = Object.fromEntries(CURATED_ADMISSION_MODULES.map(({ source, route }) => {
     assertSourceExists(packageDir, source);
     const compiled = `./${source.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js')}`;
@@ -585,6 +644,7 @@ function expectedPackage(packageDir) {
     pkg,
     componentExports,
     utilityExports,
+    themeExports,
     exports: closeWildcardPackageExports(
       pkg.exports,
       componentExports,
@@ -592,6 +652,7 @@ function expectedPackage(packageDir) {
       {},
       retiredExportIdentities,
       admissionExports,
+      themeExports,
     ),
   };
 }
@@ -611,6 +672,9 @@ export function checkPackageExports(packageDir = defaultPackageDir) {
   // real, resolvable target here means the wildcard subpath was reopened.
   if (Object.hasOwn(current, './utilities/*') && current['./utilities/*'] !== null) {
     findings.push('package.json still exposes ./utilities/*');
+  }
+  if (Object.keys(expected.themeExports).length > 0 && current['./theme/*'] !== null) {
+    findings.push('package.json still exposes ./theme/*');
   }
   for (const key of Object.keys(current)) {
     if (key === './dist' || key.startsWith('./dist/')) {
@@ -639,6 +703,7 @@ export function generatePackageExports(packageDir = defaultPackageDir) {
   return {
     componentRoutes: Object.keys(expected.componentExports),
     utilityRoutes: Object.keys(expected.utilityExports),
+    themeRoutes: Object.keys(expected.themeExports),
   };
 }
 

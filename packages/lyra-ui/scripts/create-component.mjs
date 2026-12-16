@@ -2,7 +2,7 @@ import { isMainModule } from './is-main-module.mjs';
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import path, { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { normalizeManifest } from './component-inventory.mjs';
@@ -26,6 +26,11 @@ const PROFILE_GRADUATION =
 // such as `chart-3d` scaffolds (`lr-chart-3d` is a valid custom element name).
 const NAME_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 let temporaryFileCounter = 0;
+
+/** Whether `file` lies below `directory`, with the separator of the platform that joined them. */
+export function isBelow(directory, file, { sep } = path) {
+  return file.startsWith(`${directory}${sep}`);
+}
 
 function usage() {
   return 'Usage: pnpm create:component --family <family> --name <unprefixed-kebab-name>';
@@ -442,9 +447,9 @@ export async function scaffoldComponent({
   const snapshots = new Map(
     snapshotPaths.map((file) => [file, existsSync(file) ? readFileSync(file, 'utf8') : null]),
   );
-  const sourcePrefix = `${join(packageDir, 'scripts/fixtures/component-metadata')}/`;
+  const metadataDirectory = join(packageDir, 'scripts/fixtures/component-metadata');
   const metadataFiles = new Set(state.metadataSources.snapshots
-    .filter(entry => entry.file.startsWith(sourcePrefix) || entry.file === state.paths.metadata)
+    .filter(entry => isBelow(metadataDirectory, entry.file) || entry.file === state.paths.metadata)
     .map(entry => entry.file));
   metadataFiles.add(state.paths.inventory);
   const metadataWrites = new Map();
@@ -531,7 +536,7 @@ export async function scaffoldComponent({
     }
     const preserved = [];
     for (const entry of metadataWrites.values()) {
-      if (entry.file.startsWith(`${state.paths.componentDirectory}/`)) continue;
+      if (isBelow(state.paths.componentDirectory, entry.file)) continue;
       if (entry.conflicted) { preserved.push(entry.file); continue; }
       try {
         const current = readSourceSnapshot(packageDir, entry.file.slice(packageDir.length + 1), { missing: true });

@@ -1,7 +1,7 @@
 // Source scanning, lexical ownership, and location-aware migration analysis.
 import path from 'node:path';
 import { invariant } from './migration-contract.mjs';
-import { htmlCommentEnd } from './html-comments.mjs';
+import { codeCommentEnd, commentRanges, isQuote, quotedEnd } from './migration-lexer.mjs';
 
 
 export function ecosystemForTag(tag) {
@@ -57,45 +57,7 @@ export function reportEntry({
   return entry;
 }
 
-export function commentRanges(text) {
-  const ranges = [];
-  let index = 0;
-  while (index < text.length) {
-    if (text.startsWith('<!--', index)) {
-      const finish = htmlCommentEnd(text, index);
-      ranges.push([index, finish]);
-      index = finish;
-      continue;
-    }
-    if (text.startsWith('/*', index)) {
-      const end = text.indexOf('*/', index + 2);
-      const finish = end < 0 ? text.length : end + 2;
-      ranges.push([index, finish]);
-      index = finish;
-      continue;
-    }
-    if (text.startsWith('//', index)) {
-      const end = text.indexOf('\n', index + 2);
-      const finish = end < 0 ? text.length : end;
-      ranges.push([index, finish]);
-      index = finish;
-      continue;
-    }
-    if (text[index] === '"' || text[index] === "'" || text[index] === '`') {
-      const quote = text[index++];
-      while (index < text.length) {
-        if (text[index] === '\\') index += 2;
-        else if (text[index] === quote) {
-          index += 1;
-          break;
-        } else index += 1;
-      }
-      continue;
-    }
-    index += 1;
-  }
-  return ranges;
-}
+export { commentRanges };
 
 export function insideRanges(offset, ranges) {
   return ranges.some(([start, end]) => offset >= start && offset < end);
@@ -104,21 +66,12 @@ export function insideRanges(offset, ranges) {
 export function quotedRangeContaining(text, offset) {
   let index = 0;
   while (index < text.length) {
-    const character = text[index];
-    if (character !== '"' && character !== "'" && character !== '`') {
+    if (!isQuote(text[index])) {
       index += 1;
       continue;
     }
     const start = index;
-    const quote = character;
-    index += 1;
-    while (index < text.length) {
-      if (text[index] === '\\') index += 2;
-      else if (text[index] === quote) {
-        index += 1;
-        break;
-      } else index += 1;
-    }
+    index = quotedEnd(text, start);
     if (offset >= start && offset < index) return [start, index];
   }
   return null;
@@ -153,23 +106,13 @@ export function insideTemplateExpression(text, templateStart, offset) {
       }
       continue;
     }
-    if (text[index] === '"' || text[index] === "'") {
-      const quote = text[index];
-      index += 1;
-      while (index < offset && text[index] !== quote) {
-        if (text[index] === '\\') index += 1;
-        index += 1;
-      }
+    if (isQuote(text[index])) {
+      index = quotedEnd(text, index) - 1;
       continue;
     }
-    if (text.startsWith('//', index)) {
-      const end = text.indexOf('\n', index + 2);
-      index = end < 0 || end >= offset ? offset : end;
-      continue;
-    }
-    if (text.startsWith('/*', index)) {
-      const end = text.indexOf('*/', index + 2);
-      index = end < 0 || end >= offset ? offset : end + 1;
+    const comment = codeCommentEnd(text, index);
+    if (comment > 0) {
+      index = comment - 1;
       continue;
     }
     if (text[index] === '{') expressionDepth += 1;
@@ -179,17 +122,11 @@ export function insideTemplateExpression(text, templateStart, offset) {
 }
 
 export function findTagEnd(text, start) {
-  let quote = null;
   let braces = 0;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = quotedEnd(text, index) - 1;
       continue;
     }
     if (character === '{') braces += 1;
@@ -374,14 +311,8 @@ function codeBraceRanges(text) {
       continue;
     }
     const character = text[index];
-    if (character === '"' || character === "'" || character === '`') {
-      const quote = character;
-      index += 1;
-      while (index < text.length) {
-        if (text[index] === '\\') index += 2;
-        else if (text[index] === quote) break;
-        else index += 1;
-      }
+    if (isQuote(character)) {
+      index = quotedEnd(text, index) - 1;
       continue;
     }
     if (character === '{') stack.push(index);
@@ -408,16 +339,10 @@ function enclosingBraceRange(braceRanges, offset, textLength) {
 function topLevelIndex(source, wanted) {
   const pairs = { '(': ')', '[': ']', '{': '}' };
   const stack = [];
-  let quote = null;
   for (let index = 0; index < source.length; index += 1) {
     const character = source[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = quotedEnd(source, index) - 1;
       continue;
     }
     if (Object.hasOwn(pairs, character)) stack.push(pairs[character]);
@@ -474,14 +399,8 @@ function nextCodeIndex(text, start) {
 
 function matchingTypeParameterEnd(text, start) {
   let depth = 0;
-  let quote = null;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      continue;
-    }
     if (text.startsWith('//', index)) {
       const end = text.indexOf('\n', index + 2);
       index = end < 0 ? text.length : end;
@@ -492,8 +411,8 @@ function matchingTypeParameterEnd(text, start) {
       index = end < 0 ? text.length : end + 1;
       continue;
     }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = quotedEnd(text, index) - 1;
       continue;
     }
     if (character === '<') depth += 1;
@@ -1103,15 +1022,9 @@ export function scanApiTagReferences(text, ignoredRanges, suppliedFactoryBinding
 
 export function skipBalanced(text, start, open, close) {
   let depth = 0;
-  let quote = null;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      continue;
-    }
-    if (character === '"' || character === "'" || character === '`') quote = character;
+    if (isQuote(character)) index = quotedEnd(text, index) - 1;
     else if (character === open) depth += 1;
     else if (character === close && --depth === 0) return index + 1;
   }
@@ -1158,16 +1071,8 @@ function containsIdentifierCode(text, name) {
   let index = 0;
   while (index < text.length) {
     const character = text[index];
-    if (character === '"' || character === "'" || character === '`') {
-      const quote = character;
-      index += 1;
-      while (index < text.length) {
-        if (text[index] === '\\') index += 2;
-        else if (text[index] === quote) {
-          index += 1;
-          break;
-        } else index += 1;
-      }
+    if (isQuote(character)) {
+      index = quotedEnd(text, index);
       continue;
     }
     if (text.startsWith('//', index)) {
@@ -1190,14 +1095,8 @@ function containsIdentifierCode(text, name) {
 function simpleStatementEnd(text, start) {
   const depths = { '(': 0, '[': 0, '{': 0 };
   const closes = { ')': '(', ']': '[', '}': '{' };
-  let quote = null;
   for (let index = start; index < text.length; index += 1) {
     const character = text[index];
-    if (quote) {
-      if (character === '\\') index += 1;
-      else if (character === quote) quote = null;
-      continue;
-    }
     if (text.startsWith('//', index)) {
       const end = text.indexOf('\n', index + 2);
       return end < 0 ? text.length : end + 1;
@@ -1207,8 +1106,8 @@ function simpleStatementEnd(text, start) {
       index = end < 0 ? text.length : end + 1;
       continue;
     }
-    if (character === '"' || character === "'" || character === '`') {
-      quote = character;
+    if (isQuote(character)) {
+      index = quotedEnd(text, index) - 1;
       continue;
     }
     if (Object.hasOwn(depths, character)) depths[character] += 1;
@@ -1505,6 +1404,7 @@ export function moduleSpecifierContext(text, quoteStart) {
   if (/\bimport\s*\($/.test(prefix)) return { sideEffect: false, kind: 'dynamic-import' };
   if (/\brequire\s*\($/.test(prefix)) return { sideEffect: false, kind: 'require' };
   if (/\bfrom$/.test(prefix)) return { sideEffect: false, kind: 'binding' };
+  if (prefix.endsWith('@import')) return { sideEffect: true, kind: 'css-import', cssUrl: false };
   if (/\bimport$/.test(prefix)) return { sideEffect: true, kind: 'import' };
   return null;
 }

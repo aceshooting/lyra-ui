@@ -134,8 +134,8 @@ test('diffManifests reports tags, members, and new deprecations', () => {
   assert.deepEqual(diff.newlyDeprecatedTags, ['wa-b']);
   assert.deepEqual(Object.keys(diff.changedTags), ['wa-a']);
   const a = diff.changedTags['wa-a'];
-  assert.deepEqual(a.attributes, { added: ['tone'], removed: ['gone'], deprecated: [] });
-  assert.deepEqual(a.properties, { added: [], removed: [], deprecated: ['size'] });
+  assert.deepEqual(a.attributes, { added: ['tone'], removed: ['gone'], deprecated: [], typeChanged: [] });
+  assert.deepEqual(a.properties, { added: [], removed: [], deprecated: ['size'], typeChanged: [] });
   assert.deepEqual(a.methods.added, ['hide']);
   assert.deepEqual(a.slots.added, ['footer']);
   assert.deepEqual(a.parts.added, ['body']);
@@ -143,6 +143,35 @@ test('diffManifests reports tags, members, and new deprecations', () => {
   assert.deepEqual(a.events.removed, ['wa-x']);
   assert.ok(hasDrift(diff));
   assert.equal(hasDrift(diffManifests(OLD, OLD)), false);
+});
+
+test('diffManifests reports custom states and changed attribute and property types', () => {
+  const before = manifestOf('1.0.0', [cls('wa-c', {
+    attributes: [{ name: 'size', type: { text: "'s' | 'm' | 'small' | 'medium'" } }, { name: 'label' }],
+    members: [
+      { kind: 'field', name: 'size', type: { text: "'s' | 'm' | 'small' | 'medium'" } },
+      { kind: 'field', name: 'open', type: { text: 'boolean' } },
+    ],
+    cssStates: [{ name: 'open' }],
+  })]);
+  const after = manifestOf('1.1.0', [cls('wa-c', {
+    attributes: [{ name: 'size', type: { text: "'s' |\n  'm'" } }, { name: 'label', type: { text: 'string' } }],
+    members: [
+      { kind: 'field', name: 'size', type: { text: "'s' | 'm'" } },
+      { kind: 'field', name: 'open', type: { text: ' boolean ' } },
+    ],
+    cssStates: [{ name: 'open' }, { name: 'user-invalid' }],
+  })]);
+  const change = diffManifests(before, after).changedTags['wa-c'];
+  assert.deepEqual(change.cssStates, { added: ['user-invalid'], removed: [], deprecated: [], typeChanged: [] });
+  const narrowed = [{ name: 'size', from: "'s' | 'm' | 'small' | 'medium'", to: "'s' | 'm'" }];
+  // A type that only gained a declaration, or only changed whitespace, is not reported.
+  assert.deepEqual(change.attributes.typeChanged, narrowed);
+  assert.deepEqual(change.properties.typeChanged, narrowed);
+  const report = renderMarkdown([{ name: NAME, pinned: '1.0.0', latest: '1.1.0', drift: true, diff: diffManifests(before, after) }]);
+  assert.match(report, /cssStates added: `user-invalid`/u);
+  assert.match(report, /attributes type changed: `size` from `'s' \| 'm' \| 'small' \| 'medium'` to `'s' \| 'm'`/u);
+  assert.equal(hasDrift(diffManifests(before, before)), false);
 });
 
 test('runUpstreamDrift diffs a newer release against the verified pin without network', async () => {

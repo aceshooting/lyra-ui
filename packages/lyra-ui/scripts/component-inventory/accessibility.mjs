@@ -844,6 +844,19 @@ const REVIEWED_ACCESSIBILITY_PROFILES = Object.freeze({
       states: ['current', 'orientation'],
     }
   ),
+  timeline: accessibilityProfile(
+    'A list of events named by its label (or a localized default) that keeps the reading order of its items.',
+    {
+      semantics: ['list'],
+      naming: ['visible-or-author-label'],
+    }
+  ),
+  'timeline-item': accessibilityProfile(
+    'A list item that keeps the semantics and reading order of its authored content; its marker is decorative.',
+    {
+      semantics: ['listitem', 'transparent-content'],
+    }
+  ),
   'stepper-target': accessibilityProfile(
     'A named list of steps marks the current step, exposes orientation and disabled steps, and politely announces accepted step changes.',
     {
@@ -1083,6 +1096,9 @@ assignAccessibility('tag-field', ['wa-tag-input'], 'tag-field-target');
 // Deliberately unmirrored (see upstream-tags.json#noCounterpart): no Lyra element claims this
 // behavior, so the comparison stays warning-required and the tag is never migrated automatically.
 assignAccessibility('rich-text-editor', ['wa-rich-text-editor'], 'no-tag-owned-behavior');
+assignAccessibility('transparent-content', ['wa-ambiance'], 'no-tag-owned-behavior');
+assignAccessibility('timeline', ['wa-timeline']);
+assignAccessibility('timeline-item', ['wa-timeline-item']);
 
 assertAccessibilityProfilesReferenced(
   REVIEWED_ACCESSIBILITY_PROFILES,

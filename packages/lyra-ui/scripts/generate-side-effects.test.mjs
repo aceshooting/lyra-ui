@@ -90,6 +90,50 @@ try {
     join(familyDir, 'test-control', 'test-control-bootstrap.ts'),
     'bootstrapTestControl();\n',
   );
+  // Setup of a class the module itself declares is dead once that class is unused; the same call
+  // aimed at another module's class, or fed by a further call, still counts.
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-shared.ts'),
+    'export abstract class Shared {}\ninstallAliases(Shared.prototype);\n' +
+      'installAccessors(Shared.prototype, (host) => host.input(), { methods: false });\n',
+  );
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-foreign.ts'),
+    "import { Shared } from './test-control-shared.js';\ninstallAliases(Shared.prototype);\nexport const x = 1;\n",
+  );
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-fed.ts'),
+    'export class Fed {}\ninstallAliases(Fed.prototype, register());\n',
+  );
+  // Import-time effects behind a guard, and a module whose only content is a bare import of one.
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-guarded.ts'),
+    "if (typeof document !== 'undefined') {\n  try { bootstrapTestControl(); } catch {}\n}\n",
+  );
+  writeFileSync(join(familyDir, 'test-control', 'test-control-loader.ts'), "import './test-control-guarded.js';\n");
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-adapter.ts'),
+    "import './test-control-guarded.js';\nexport const adapter = {};\n",
+  );
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-helper.ts'),
+    "import { x } from './test-control-guarded.js';\nexport function help() { if (x) x(); }\n",
+  );
+  // `verbatimModuleSyntax` emits `export { type X } from` as `export {} from`, which still evaluates
+  // the target; only a statement-level `export type` disappears.
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-inline-types.ts'),
+    "export { type Guarded } from './test-control-guarded.js';\n",
+  );
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-statement-types.ts'),
+    "export type { Guarded } from './test-control-guarded.js';\n",
+  );
+  // Inline type exports give a bare-importing module no value that could keep it.
+  writeFileSync(
+    join(familyDir, 'test-control', 'test-control-typed-loader.ts'),
+    "import './test-control-guarded.js';\ninterface Options { on: boolean }\nexport { type Options };\n",
+  );
   writeFileSync(join(fixtureRoot, 'src', 'lyra.ts'), "export * from './components/forms/test-control/test-control.class.js';\n");
   writeFileSync(join(fixtureRoot, 'src', 'all.ts'), "import './components/forms/index.js';\n");
   mkdirSync(join(fixtureRoot, 'src', 'ssr'), { recursive: true });
@@ -138,8 +182,14 @@ try {
     './dist/autoloader-cdn.js',
     './dist/components/forms/index.js',
     './dist/components/forms/test-control/test-control-bootstrap.js',
+    './dist/components/forms/test-control/test-control-fed.js',
+    './dist/components/forms/test-control/test-control-foreign.js',
+    './dist/components/forms/test-control/test-control-guarded.js',
+    './dist/components/forms/test-control/test-control-inline-types.js',
+    './dist/components/forms/test-control/test-control-loader.js',
     './dist/components/forms/test-control/test-control-peer-bulk.js',
     './dist/components/forms/test-control/test-control-peer.js',
+    './dist/components/forms/test-control/test-control-typed-loader.js',
     './dist/components/forms/test-control/test-control.js',
     './dist/components/lr-test-control.js',
     './dist/hydration.js',
@@ -153,8 +203,14 @@ try {
     './src/autoloader-cdn.ts',
     './src/components/forms/index.ts',
     './src/components/forms/test-control/test-control-bootstrap.ts',
+    './src/components/forms/test-control/test-control-fed.ts',
+    './src/components/forms/test-control/test-control-foreign.ts',
+    './src/components/forms/test-control/test-control-guarded.ts',
+    './src/components/forms/test-control/test-control-inline-types.ts',
+    './src/components/forms/test-control/test-control-loader.ts',
     './src/components/forms/test-control/test-control-peer-bulk.ts',
     './src/components/forms/test-control/test-control-peer.ts',
+    './src/components/forms/test-control/test-control-typed-loader.ts',
     './src/components/forms/test-control/test-control.ts',
     './src/components/lr-test-control.ts',
     './src/hydration.ts',
@@ -196,6 +252,23 @@ try {
     first,
     'regeneration must be byte-for-byte idempotent',
   );
+
+  // The authored optional-look script needs both its route and its retention entry.
+  const run = () => execFileSync(process.execPath, [join(fixtureScripts, 'generate-side-effects.mjs')], { cwd: fixtureRoot, stdio: 'pipe' });
+  const lookScript = join(fixtureRoot, 'src', 'theme', 'optional-look-bootstrap.mjs');
+  mkdirSync(dirname(lookScript), { recursive: true });
+  writeFileSync(lookScript, '(() => {})();\n');
+  assert.throws(run, /optional-look-bootstrap\.mjs must export script/);
+  const routed = JSON.parse(first);
+  routed.exports['./theme/optional-look-bootstrap.mjs'] = './dist/theme/optional-look-bootstrap.mjs';
+  writeFileSync(join(fixtureRoot, 'package.json'), `${JSON.stringify(routed, null, 2)}\n`);
+  run();
+  const retained = JSON.parse(readFileSync(join(fixtureRoot, 'package.json'), 'utf8')).sideEffects;
+  assert.ok(retained.includes('./dist/theme/optional-look-bootstrap.mjs'));
+  assert.ok(retained.includes('./src/theme/optional-look-bootstrap.mjs'));
+  unlinkSync(lookScript);
+  assert.throws(run, /public side-effect script is missing/);
+  writeFileSync(join(fixtureRoot, 'package.json'), first);
 
   unlinkSync(join(fixtureScripts, 'generate-theme-bootstrap.mjs'));
   assert.throws(

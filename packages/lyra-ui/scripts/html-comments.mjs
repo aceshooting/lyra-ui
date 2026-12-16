@@ -31,3 +31,11 @@ export function replaceHtmlComments(text, replacement) {
 export function maskHtmlComments(text) {
   return replaceHtmlComments(text, (comment) => comment.replace(/[^\r\n]/g, ' '));
 }
+
+/**
+ * Mask the HTML comments of a script's templates. A backtick ends each scanned chunk, so an
+ * unfinished comment cannot reach a later template.
+ */
+export function maskTemplateHtmlComments(source) {
+  return source.replace(/(?:\\[\s\S]|[^`\\])+/g, (chunk) => maskHtmlComments(chunk));
+}

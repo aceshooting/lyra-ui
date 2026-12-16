@@ -123,7 +123,8 @@ export async function runParallelLint({
           console.error(`Lint shard ${shard}/${LINT_SHARD_TOTAL}: ${error.message}`);
           resolveStatus(1);
         });
-        child.once('exit', (code, signal) => resolveStatus(signal ? 1 : code ?? 1));
+        // 'close', not 'exit': buffered output can still arrive after the process has exited.
+        child.once('close', (code, signal) => resolveStatus(signal ? 1 : code ?? 1));
       });
     }
   }

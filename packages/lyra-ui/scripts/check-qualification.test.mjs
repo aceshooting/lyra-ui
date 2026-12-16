@@ -46,6 +46,19 @@ test('balanced extraction keeps nested templates and interpolation inside one te
   assert.equal(extractTestCases(source).length, 1);
 });
 
+test('a comma inside a nested template cannot end a title or an initializer early', () => {
+  const source = `it(\`a \${on ? \`b, \${1}\` : ''} title\`, async () => {
+    const markup = html\`<lr-a>\${on ? html\`<i>one, two;</i>\` : ''}<b>content</b></lr-a>\`;
+    const el = await fixture(markup);
+    await expect(el).to.be.accessible();
+  });`;
+  const [testCase, ...rest] = extractTestCases(source);
+  assert.equal(rest.length, 0);
+  assert.equal(testCase.title, "a ${on ? `b, ${1}` : ''} title");
+  assert.equal(mountsTag(source, 'lr-a'), true);
+  assert.deepEqual(evaluate([component('lr-a')], [], source).failures, []);
+});
+
 test('test extraction ignores it/test call shapes inside comments and string literals', () => {
   const source = `
     // reflects it (mirrors another control) without starting a test

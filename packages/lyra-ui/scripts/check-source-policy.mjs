@@ -57,7 +57,7 @@ import { isSuppressed, stripJsComments } from './lib/source-text.mjs';
 //                           under verbatim module syntax; use import type/export type instead.
 //   inline-style            Shipped source must work under a `style-src` CSP without
 //                           'unsafe-inline': no setAttribute('style'), created <style> elements,
-//                           quoted style attributes in html/svg templates, non-styleMap() style
+//                           literal style attributes in html/svg templates, non-styleMap() style
 //                           bindings, Lit's own styleMap (its first commit is an attribute write),
 //                           or markup strings carrying inline styles.
 // Suppressions (pointercancel-pairing / rtl-arrow-keys / physical-css / inline-style only): a comment on the
@@ -129,7 +129,7 @@ export function findDoubleQuotedStringLiterals(source) {
     const pair = source.slice(i, i + 2);
     if (state === 'code') {
       if (pair === '//') state = 'line';
-      else if (pair === '/*') state = 'block';
+      else if (pair === '/*') { state = 'block'; i++; }
       else if (c === "'") state = 'single';
       else if (c === '"') { state = 'double'; start = i + 1; }
       else if (c === '`') state = 'template';
@@ -214,6 +214,12 @@ export function findLiteralTagNames(source, file = '<source>') {
 }
 
 const INLINE_STYLE_TEMPLATE_TAGS = new Set(['html', 'svg']);
+/** Package entry points that export Lit's template tags, static-html variants included. */
+const LIT_TEMPLATE_MODULE = /^(?:lit|lit-html)(?:\/(?:html|static-html|static|index)(?:\.js)?)?$/u;
+const LIT_STYLE_MAP_MODULE = /^(?:lit|lit-html)\/directives\/style-map(?:\.js)?$/u;
+/** `style=color:red`: an attribute value may be written without quotes. */
+const UNQUOTED_STYLE_ATTRIBUTE = /(?:^|[\s"'])style\s*=\s*[^\s"'=<>`]/iu;
+const UNQUOTED_STYLE_MARKUP = /<[a-z][^<>]*\sstyle\s*=\s*[^\s"'=<>`]/iu;
 const QUOTED_STYLE_ATTRIBUTE = /(?:^|[\s"'])style\s*=\s*["']/iu;
 const BOUND_STYLE_ATTRIBUTE = /(?:^|[\s"'])style\s*=\s*$/iu;
 const STYLE_ELEMENT_MARKUP = /<style[\s>/]/iu;
@@ -229,10 +235,22 @@ function isCssomStyleBinding(node) {
   return expression?.type === 'CallExpression' && syntaxIdentifierName(expression.callee) === 'styleMap';
 }
 
+/** Local names bound to Lit's `html`/`svg`/`mathml` tags, however they are imported. */
+function litTemplateTags(program) {
+  const tags = new Set(INLINE_STYLE_TEMPLATE_TAGS);
+  for (const node of program.body) {
+    if (node.type !== 'ImportDeclaration' || !LIT_TEMPLATE_MODULE.test(node.source.value)) continue;
+    for (const specifier of node.specifiers) {
+      if (['html', 'svg', 'mathml'].includes(specifier.imported?.name)) tags.add(specifier.local.name);
+    }
+  }
+  return tags;
+}
+
 /**
  * Lines that write an inline style the way a `style-src` Content-Security-Policy without
  * `'unsafe-inline'` blocks: a `style` attribute written with setAttribute(NS), a created `<style>`
- * element, a quoted `style="..."` attribute in an html/svg template (static text is parsed into the
+ * element, a literal `style="..."` attribute in an html/svg template (static text is parsed into the
  * template; interpolated text commits through setAttribute), a `style=${...}` binding that is not
  * the CSSOM-only internal `styleMap()`, Lit's own `styleMap` import (its first commit writes the
  * attribute), and markup strings carrying a style attribute or `<style>` element.
@@ -241,29 +259,33 @@ export function findInlineStyleWrites(source, file = '<source>') {
   const lines = new Set();
   const add = (node) => lines.add(lineOf(source, node.start ?? 0));
   const templateQuasis = new Set();
-  visitSyntaxNodes(parseSyntaxProgram(source, file), (node) => {
-    if (node.type === 'ImportDeclaration' && node.importKind !== 'type' && node.source?.value === 'lit/directives/style-map.js') {
+  const program = parseSyntaxProgram(source, file);
+  const templateTags = litTemplateTags(program);
+  visitSyntaxNodes(program, (node) => {
+    if ((node.type === 'ImportDeclaration' && node.importKind !== 'type' ||
+      node.type === 'ExportNamedDeclaration' && node.exportKind !== 'type' || node.type === 'ExportAllDeclaration') &&
+      LIT_STYLE_MAP_MODULE.test(node.source?.value ?? '')) {
       add(node);
     } else if (node.type === 'CallExpression') {
       const method = syntaxMemberName(node.callee);
       const argument = method === 'setAttributeNS' || method === 'createElementNS' ? node.arguments[1] : node.arguments[0];
       if ((method === 'setAttribute' || method === 'setAttributeNS') && staticLiteralText(argument).trim().toLowerCase() === 'style') add(node);
       if ((method === 'createElement' || method === 'createElementNS') && staticLiteralText(argument).trim().toLowerCase() === 'style') add(node);
-    } else if (node.type === 'TaggedTemplateExpression' && INLINE_STYLE_TEMPLATE_TAGS.has(syntaxIdentifierName(node.tag))) {
+    } else if (node.type === 'TaggedTemplateExpression' && templateTags.has(syntaxIdentifierName(node.tag))) {
       templateQuasis.add(node.quasi);
       const { quasis, expressions } = node.quasi;
       quasis.forEach((quasi, index) => {
         const text = quasi.value.cooked ?? quasi.value.raw ?? '';
-        if (QUOTED_STYLE_ATTRIBUTE.test(text) || STYLE_ELEMENT_MARKUP.test(text)) add(quasi);
+        if (QUOTED_STYLE_ATTRIBUTE.test(text) || UNQUOTED_STYLE_ATTRIBUTE.test(text) || STYLE_ELEMENT_MARKUP.test(text)) add(quasi);
         if (index < expressions.length && BOUND_STYLE_ATTRIBUTE.test(text) && !isCssomStyleBinding(expressions[index])) add(expressions[index]);
       });
     } else if (node.type === 'TemplateLiteral' && !templateQuasis.has(node)) {
       if (node.quasis.some((quasi) => {
         const text = quasi.value.cooked ?? quasi.value.raw ?? '';
-        return QUOTED_STYLE_ATTRIBUTE.test(text) || STYLE_ELEMENT_MARKUP.test(text);
+        return QUOTED_STYLE_ATTRIBUTE.test(text) || UNQUOTED_STYLE_MARKUP.test(text) || STYLE_ELEMENT_MARKUP.test(text);
       })) add(node);
     } else if (node.type === 'Literal' && typeof node.value === 'string') {
-      if (STYLE_ELEMENT_MARKUP.test(node.value) || QUOTED_STYLE_ATTRIBUTE.test(node.value)) add(node);
+      if (STYLE_ELEMENT_MARKUP.test(node.value) || QUOTED_STYLE_ATTRIBUTE.test(node.value) || UNQUOTED_STYLE_MARKUP.test(node.value)) add(node);
     }
   });
   return [...lines].sort((left, right) => left - right);
@@ -444,6 +466,11 @@ function safeConstInitializer(identifier, source, beforeIndex) {
   return initializer === undefined ? undefined : { initializer, initializerIndex };
 }
 
+/** Whether the parenthesis opened at `openIndex` closes on the last character of `text`. */
+function closesAtEnd(text, openIndex) {
+  return text.endsWith(')') && openIndex + 1 + balancedArgText(text, openIndex + 1).length === text.length - 1;
+}
+
 /**
  * Positive proof that one locale expression crossed the safe Intl boundary. An arbitrary variable
  * name is never evidence by itself: a local identifier is accepted only when its nearest preceding
@@ -452,9 +479,10 @@ function safeConstInitializer(identifier, source, beforeIndex) {
 function isSafeDirectLocale(expression, source, beforeIndex, seen = new Set()) {
   if (expression === undefined) return false;
   let locale = expression.trim();
-  while (locale.startsWith('(') && locale.endsWith(')')) locale = locale.slice(1, -1).trim();
+  while (locale.startsWith('(') && closesAtEnd(locale, 0)) locale = locale.slice(1, -1).trim();
   if (/^this\s*\.\s*(?:effectiveLocale|effectiveIntlLocale)$/u.test(locale)) return true;
-  if (/^resolveIntlLocale\s*\([\s\S]*\)$/u.test(locale)) return true;
+  const resolved = /^resolveIntlLocale\s*\(/u.exec(locale);
+  if (resolved && closesAtEnd(locale, resolved[0].length - 1)) return true;
 
   const fallback = locale.match(/^([\s\S]+?)\s*(?:\|\||\?\?)\s*undefined$/u);
   if (fallback) return isSafeDirectLocale(fallback[1], source, beforeIndex, seen);
@@ -531,7 +559,7 @@ function checkUnsafeIntlLocale(file, stripped, findings) {
 // Rule 4: pointercancel-pairing
 // ---------------------------------------------------------------------------
 
-const GLOBAL_POINTERMOVE = /\b(?:window|document|ownerDocument)\s*\.\s*addEventListener\s*\(\s*['"]pointermove['"]/;
+const GLOBAL_POINTERMOVE = /\b(?:window|document|ownerDocument|defaultView|globalThis)\s*!?\s*\??\.\s*addEventListener\s*\(\s*['"]pointermove['"]/;
 
 function checkPointercancelPairing(file, stripped, rawLines, findings) {
   const match = stripped.match(GLOBAL_POINTERMOVE);
@@ -879,11 +907,13 @@ function checkPhysicalCss(file, rawSource, findings) {
   let offset = 0;
   lines.forEach((lineText, index) => {
     for (const [pattern, label, replacement] of PHYSICAL_PATTERNS) {
-      const match = lineText.match(pattern);
-      if (!match) continue;
-      const position = offset + match.index;
-      const innermost = blocks.filter((b) => b.start < position && position < b.end).at(-1);
-      if (innermost?.dirScoped || innermost?.ltrPinned) continue;
+      // One line can hold several rules: a directional one does not excuse its neighbour.
+      const isPhysical = [...lineText.matchAll(new RegExp(pattern, 'g'))].some((match) => {
+        const position = offset + match.index + match[0].search(/[\w-]/u);
+        const innermost = blocks.filter((b) => b.start < position && position < b.end).at(-1);
+        return !innermost?.dirScoped && !innermost?.ltrPinned;
+      });
+      if (!isPhysical) continue;
       const line = index + 1;
       if (isSuppressed(rawLines, strippedLines, line, 'physical-css')) continue;
       findings.push(
@@ -895,9 +925,16 @@ function checkPhysicalCss(file, rawSource, findings) {
   });
 }
 
+let lastParsed = { source: undefined, file: undefined, program: undefined };
+
 function parseSyntaxProgram(source, file) {
+  // Consecutive rules read the same file, so the last program is worth keeping.
+  if (lastParsed.source === source && lastParsed.file === file) return lastParsed.program;
   const parsed = parseSync(file, source);
-  if (parsed.errors.length === 0) return parsed.program;
+  if (parsed.errors.length === 0) {
+    lastParsed = { source, file, program: parsed.program };
+    return parsed.program;
+  }
   const detail = parsed.errors
     .slice(0, 3)
     .map((error) => error.message)
@@ -1378,7 +1415,7 @@ export function runSourcePolicy() {
     path.join(packageDir, 'llms.txt'),
     path.join(packageDir, 'llms-full.txt'),
   ].filter((file) => fs.existsSync(file));
-  for (const file of [...shippedSourceFiles, ...packageDocs]) {
+  const readPolicySource = (file) => {
     const source = fs.readFileSync(file, 'utf8');
     for (const match of findOpaqueReviewTokens(source)) {
       findings.push(
@@ -1386,19 +1423,30 @@ export function runSourcePolicy() {
           'with a public technical rationale',
       );
     }
-  }
+    return source;
+  };
+  for (const file of packageDocs) readPolicySource(file);
 
-  for (const file of shippedSourceFiles.filter((candidate) => candidate.endsWith('.ts') && !candidate.startsWith(componentsRoot) && !candidate.startsWith(internalRoot))) {
-    const source = fs.readFileSync(file, 'utf8');
-    for (const { line, kind } of findAllInlineTypeBlocks(source)) {
-      findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);
+  const policyTreeFiles = new Set([...componentFiles, ...allInternalFiles]);
+  const findNulBytes = (file, source) => {
+    for (const line of findNulByteLines(source)) {
+      findings.push(
+        `${rel(file)}:${line} [nul-byte] literal NUL makes source tooling treat this text file as ` +
+          'binary; use an escaped source spelling such as \\u0000 for an intentional delimiter',
+      );
     }
+  };
+  for (const file of [...componentTreeFiles, ...internalTreeFiles]) {
+    if (file.endsWith('.ts') && !policyTreeFiles.has(file)) findNulBytes(file, fs.readFileSync(file, 'utf8'));
   }
 
-  for (const file of shippedSourceFiles.filter((candidate) => candidate.endsWith('.ts'))) {
-    const source = fs.readFileSync(file, 'utf8');
+  // Every rule sees a source file in one visit, so it is read and parsed once.
+  for (const file of shippedSourceFiles) {
+    const source = readPolicySource(file);
+    if (!file.endsWith('.ts')) continue;
     const rawLines = source.split('\n');
-    const strippedLines = stripJsComments(source).split('\n');
+    const stripped = stripJsComments(source);
+    const strippedLines = stripped.split('\n');
     for (const line of findInlineStyleWrites(source, file)) {
       if (isSuppressed(rawLines, strippedLines, line, 'inline-style')) continue;
       findings.push(
@@ -1407,20 +1455,14 @@ export function runSourcePolicy() {
           'an adopted constructed stylesheet (or add a policy-allow(inline-style): reason)',
       );
     }
-  }
-
-  for (const file of [...componentTreeFiles, ...internalTreeFiles].filter((candidate) => candidate.endsWith('.ts'))) {
-    const source = fs.readFileSync(file, 'utf8');
-    for (const line of findNulByteLines(source)) {
-      findings.push(
-        `${rel(file)}:${line} [nul-byte] literal NUL makes source tooling treat this text file as ` +
-          'binary; use an escaped source spelling such as \\u0000 for an intentional delimiter',
-      );
+    if (!policyTreeFiles.has(file)) {
+      for (const { line, kind } of findAllInlineTypeBlocks(source)) {
+        findings.push(`${rel(file)}:${line} [type-only-import-form] use ${kind} type for an all-type block`);
+      }
+      continue;
     }
-  }
-
-  for (const file of [...componentTreeFiles, ...internalTreeFiles].filter(isSource)) {
-    const source = fs.readFileSync(file, 'utf8');
+    strippedByFile.set(file, stripped);
+    findNulBytes(file, source);
     for (const line of findDoubleQuotedStringLiterals(source)) {
       findings.push(
         `${rel(file)}:${line} [double-quoted-literal] this codebase uses single-quoted string ` +
@@ -1428,28 +1470,16 @@ export function runSourcePolicy() {
           'verbatim, so a stray double quote silently desyncs an otherwise-identical upstream mapping',
       );
     }
-  }
-
-  for (const file of [...componentFiles, ...allInternalFiles]) {
-    const source = fs.readFileSync(file, 'utf8');
-    strippedByFile.set(file, stripJsComments(source));
-  }
-
-  for (const file of componentFiles) {
-    const rawSource = fs.readFileSync(file, 'utf8');
-    const testSource = STRUCTURAL_STRINGS_TEST_FILES.has(rel(file)) ? colocatedTestSource(file) : undefined;
-    findings.push(...collectSourcePolicyFindings({ file, source: rawSource, knownKeys, testSource }));
-  }
-
-  for (const file of allInternalFiles) {
+    const isInternal = file.startsWith(internalRoot);
     findings.push(
       ...collectSourcePolicyFindings({
         file,
-        source: fs.readFileSync(file, 'utf8'),
+        source,
         knownKeys,
-        skipIntlOutsideCache: path.basename(file) === 'intl-cache.ts',
-        skipAnnouncementSource: path.basename(file) === 'announcer.ts',
-      })
+        testSource: STRUCTURAL_STRINGS_TEST_FILES.has(rel(file)) ? colocatedTestSource(file) : undefined,
+        skipIntlOutsideCache: isInternal && path.basename(file) === 'intl-cache.ts',
+        skipAnnouncementSource: isInternal && path.basename(file) === 'announcer.ts',
+      }),
     );
   }
 

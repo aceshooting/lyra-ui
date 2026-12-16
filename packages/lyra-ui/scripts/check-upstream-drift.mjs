@@ -1,6 +1,7 @@
 // Informational watch: compares the newest stable npm release of each upstream package against the
 // reviewed pin in upstream-package-pins.json and reports surface drift (tags, attributes, properties,
-// slots, parts, CSS custom properties, events, methods, new deprecations). It never gates a build:
+// slots, parts, CSS custom properties, custom states, events, methods, new deprecations, and changed
+// attribute or property types). It never gates a build:
 // "drift found" exits 0; only tool errors exit non-zero. The newest tarball is verified against the
 // integrity the registry publishes for it, and only package.json and the published custom-elements
 // manifest are read, so no lifecycle script ever runs.
@@ -26,7 +27,10 @@ import { isMainModule } from './is-main-module.mjs';
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PIN_FIXTURE = path.join(packageDir, 'scripts', 'fixtures', 'upstream-package-pins.json');
 const STABLE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
-const KINDS = ['attributes', 'properties', 'methods', 'slots', 'parts', 'cssProperties', 'events'];
+const KINDS = ['attributes', 'properties', 'methods', 'slots', 'parts', 'cssProperties', 'cssStates', 'events'];
+// Kinds whose items carry a declared type; a changed union (a dropped size value) is API drift too.
+const TYPED_KINDS = new Set(['attributes', 'properties']);
+const typeText = (item) => (typeof item?.type?.text === 'string' ? item.type.text.replace(/\s+/gu, ' ').trim() : undefined);
 
 export function compareVersions(a, b) {
   const left = a.split('.').map(Number);
@@ -58,6 +62,7 @@ export function collectSurface(manifest) {
       for (const slot of declaration.slots ?? []) put('slots', slot.name || '(default)', slot);
       for (const part of declaration.cssParts ?? []) put('parts', part.name, part);
       for (const property of declaration.cssProperties ?? []) put('cssProperties', property.name, property);
+      for (const state of declaration.cssStates ?? []) put('cssStates', state.name, state);
       for (const event of declaration.events ?? []) put('events', event.name, event);
       tags.set(declaration.tagName, { deprecated: isDeprecated(declaration), surface });
     }
@@ -89,7 +94,14 @@ export function diffManifests(pinnedManifest, latestManifest) {
           (name) => old[kind].has(name) && isDeprecated(next[kind].get(name)) && !isDeprecated(old[kind].get(name)),
         ),
       );
-      if (added.length || removed.length || deprecated.length) entry[kind] = { added, removed, deprecated };
+      const typeChanged = TYPED_KINDS.has(kind)
+        ? sorted([...next[kind].keys()].filter((name) => old[kind].has(name)))
+          .map((name) => ({ name, from: typeText(old[kind].get(name)), to: typeText(next[kind].get(name)) }))
+          .filter(({ from, to }) => from !== undefined && to !== undefined && from !== to)
+        : [];
+      if (added.length || removed.length || deprecated.length || typeChanged.length) {
+        entry[kind] = { added, removed, deprecated, typeChanged };
+      }
     }
     if (Object.keys(entry).length) changedTags[tag] = entry;
   }
@@ -173,6 +185,9 @@ export function renderMarkdown(results, { heading = '# Upstream drift report' } 
           if (!change) continue;
           for (const [label, values] of [['added', change.added], ['removed', change.removed], ['newly deprecated', change.deprecated]]) {
             if (values.length) lines.push(`  - ${kind} ${label}: ${list(values)}`);
+          }
+          for (const { name, from, to } of change.typeChanged) {
+            lines.push(`  - ${kind} type changed: \`${name}\` from \`${from}\` to \`${to}\``);
           }
         }
       }

@@ -12,6 +12,8 @@ const packageDir = fileURLToPath(new URL('..', import.meta.url));
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const baselinePath = join(packageDir, 'scripts/duplication-baseline.json');
 const jscpd = join(packageDir, 'node_modules/.bin', process.platform === 'win32' ? 'jscpd.cmd' : 'jscpd');
+const installedJscpdVersion = () =>
+  JSON.parse(readFileSync(join(packageDir, 'node_modules/jscpd/package.json'), 'utf8')).version;
 const SCOPE_TOKENS = Object.freeze({ logic: 60, tooling: 60, tests: 80, css: 60 });
 const GENERATED_HEADER = /GENERATED (?:FILE|by )|Generated (?:from|by)|<generated:/u;
 
@@ -36,7 +38,7 @@ export function duplicationScopes(repositoryRoot = root) {
   const ui = join(repositoryRoot, 'packages/lyra-ui');
   const src = filesUnder(join(ui, 'src'));
   const logic = src.filter((file) => file.endsWith('.ts') && !/\.(?:test|stories|styles)\.ts$/u.test(file) &&
-    !file.includes('/translations/') && authored(file));
+    !/[\\/]translations[\\/]/u.test(file) && authored(file));
   const tests = [...src.filter((file) => /\.test\.(?:ts|mjs)$/u.test(file)),
     ...filesUnder(join(ui, 'test')).filter((file) => /\.(?:ts|js|mjs)$/u.test(file))].filter(authored);
   const tooling = [...filesUnder(join(ui, 'scripts'), { excludeFixtures: true }).filter((file) => file.endsWith('.mjs')),
@@ -124,9 +126,11 @@ function runJscpd(scope, sourceDir, reportDir, minTokens) {
 }
 
 /** A ratchet cannot pass with absent scopes, missing dependency, or an unreviewed baseline. */
-export function compareDuplication(measured, baseline) {
+export function compareDuplication(measured, baseline, jscpdVersion = installedJscpdVersion()) {
   const findings = [];
-  if (baseline?.version !== 1 || baseline?.jscpdVersion !== '5.4.0') {
+  // A patch release of jscpd keeps its detection; a minor or major one needs a reviewed baseline.
+  const release = (version) => String(version).split('.', 2).join('.');
+  if (baseline?.version !== 1 || release(baseline?.jscpdVersion) !== release(jscpdVersion)) {
     findings.push('missing or incompatible reviewed duplication baseline');
   }
   for (const scope of Object.keys(SCOPE_TOKENS)) {
@@ -179,7 +183,7 @@ export function checkDuplication(repositoryRoot = root, options = {}) {
         const findings = compareDuplication(measured, baseline);
         if (findings.length) throw new Error(`Refusing to relax duplication baselines:\n${findings.join('\n')}`);
       }
-      const reviewed = { version: 1, jscpdVersion: '5.4.0', scopes: Object.fromEntries(
+      const reviewed = { version: 1, jscpdVersion: installedJscpdVersion(), scopes: Object.fromEntries(
         Object.entries(measured).map(([scope, total]) => [scope, {
           maxPercentage: Math.ceil(total.percentage * 100) / 100,
           measuredSources: total.sources,

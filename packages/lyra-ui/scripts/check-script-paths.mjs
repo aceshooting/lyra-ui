@@ -1,4 +1,5 @@
 import { isMainModule } from './is-main-module.mjs';
+import { resolveExportEntry } from './lib/package-exports.mjs';
 
 // Guards two silent-drift classes in repository automation:
 //   1. a package.json test script names a literal source path that no longer exists, and a runner
@@ -51,18 +52,10 @@ export function resolvePackageExport(specifier, pkg) {
       : null;
   if (!key) return null;
 
-  if (Object.hasOwn(pkg.exports, key)) return runtimeExportTarget(pkg.exports[key]);
-  for (const [pattern, value] of Object.entries(pkg.exports)) {
-    const star = pattern.indexOf('*');
-    if (star < 0) continue;
-    const prefix = pattern.slice(0, star);
-    const suffix = pattern.slice(star + 1);
-    if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
-    const capture = key.slice(prefix.length, key.length - suffix.length);
-    const target = runtimeExportTarget(value);
-    return target?.replaceAll('*', capture) ?? null;
-  }
-  return null;
+  const entry = resolveExportEntry(pkg.exports, key);
+  if (!entry) return null;
+  const target = runtimeExportTarget(entry.target);
+  return entry.key === key ? target : target?.replaceAll('*', entry.capture) ?? null;
 }
 
 function sourceCandidate(packageDir, exportTarget) {

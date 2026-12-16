@@ -134,6 +134,25 @@ test('the job passes with a clean hunt or a single flake, and fails on a broken 
   assert.match(outcome({ runs: lost }).markdown, /did not report 2 file\(s\)/u);
 });
 
+test('a runner that ends abnormally after every file reported fails the job', () => {
+  for (const status of [1, 'SIGKILL', 'error: spawn wtr ENOENT']) {
+    const runs = huntRuns();
+    runs[1] = { ...runs[1], status };
+    const outcome = evaluateHunt({ runs, files });
+    assert.equal(outcome.exitCode, 1, String(status));
+    assert.match(outcome.markdown, /### chromium #2 crashed/u);
+    assert.doesNotMatch(outcome.markdown, /No test failed on its first attempt/u);
+    assert.deepEqual(outcome.annotations, [
+      `::error title=Flake hunt run crashed::chromium #2 ended abnormally (exit ${status}) after every file reported; its result cannot be trusted.`,
+    ]);
+  }
+  // A signal is a crash even when the run also recorded a flaky test; a plain failing exit is explained by it.
+  const killed = huntRuns({ failures: [flaky] });
+  assert.deepEqual(summarizeRuns(killed).crashed, []);
+  killed[1] = { ...killed[1], status: 'SIGTERM' };
+  assert.equal(evaluateHunt({ runs: killed, files }).exitCode, 1);
+});
+
 test('writes GitHub annotations: an error per broken test, a warning per flaky one, an error per lost run', () => {
   const lines = annotationsFor(summarizeRuns(huntRuns({ failures: [broken, flaky] })), { runCount: 3 });
   assert.deepEqual(lines, [

@@ -17,10 +17,7 @@ function write(root, relative, source) {
 }
 
 function run(root) {
-  return spawnSync(process.execPath, [checker], {
-    cwd: root,
-    encoding: 'utf8',
-  });
+  return spawnSync(process.execPath, [checker, root], { encoding: 'utf8' });
 }
 
 test('allows only the exact path-scoped data-grid compatibility variables', () => {
@@ -189,5 +186,54 @@ test('allows typed zero lengths only inside CSS math while still rejecting nonze
       assert.equal(result.status, 1, value);
       assert.match(result.stderr, /raw dimension literal/);
     }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('fails when the package holds no stylesheet', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const result = run(root);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no \*\.styles\.ts file/u);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('judges every declaration of a line, beside an at-rule or another declaration', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  const target = 'src/internal/line-probe.styles.ts';
+  try {
+    for (const [css, finding] of [
+      ['@media (max-width: 20rem) { .a { margin: 12px; } }', /raw dimension literal/],
+      ['@container (max-width: ${limit}) and (min-width: 10rem) { .a { color: #fff; } }', /raw color literal/],
+      ['.a { color: var(--lr-color-text); --stray: var(--lr-color-text); }', /--stray/],
+      ['.a { color: var(--lr-color-text); z-index: 4; }', /semantic property/],
+      ['.a { container-type: inline-size }', /contain-intrinsic-inline-size/],
+      ['.a { container: card / inline-size; }', /contain-intrinsic-inline-size/],
+    ]) {
+      write(root, target, 'export const styles = css`\n' + css + '\n`;\n');
+      const result = run(root);
+      assert.equal(result.status, 1, css);
+      assert.match(result.stderr, finding, css);
+    }
+    for (const css of [
+      '@media (max-width: 20rem) { .a { margin: var(--lr-space-m); } }',
+      '@container card (min-width: 10rem) and\n (max-width: 20rem) { .a { z-index: var(--lr-z); } }',
+      '.a { container: card / inline-size; contain-intrinsic-inline-size: var(--lr-size-10rem) }',
+      '.a { container: card; }',
+    ]) {
+      write(root, target, 'export const styles = css`\n' + css + '\n`;\n');
+      const result = run(root);
+      assert.equal(result.status, 0, result.stderr);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('reports a runtime declaration once, however many stylesheets sit beside the class', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  const directory = 'src/components/utility/fixture';
+  try {
+    write(root, `${directory}/fixture.class.ts`, "/** @cssprop --lr-fixture-color - Paint. */\nthis.style.setProperty('--lr-fixture-color', 'red');\n");
+    for (const name of ['fixture', 'fixture-extra']) write(root, `${directory}/${name}.styles.ts`, 'export const styles = css`:host {}`;\n');
+    assert.equal(run(root).stderr.match(/component runtime code/gu).length, 1);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

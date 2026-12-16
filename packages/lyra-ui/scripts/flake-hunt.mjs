@@ -5,7 +5,8 @@
 // Verdicts, over the runs of one invocation (the "Quality tools" workflow does three):
 //   broken  a test fails its first attempt in `--broken-after` (default 2) or more runs: the job fails;
 //   flaky   a test fails its first attempt in fewer runs: reported as a warning annotation, job passes;
-//   lost    a run never reported some file (the harness crashed, so those files proved nothing): the job fails.
+//   lost    a run never reported some file (the harness crashed, so those files proved nothing): the job fails;
+//   crashed a run ended abnormally (a signal, a spawn error, or a failing exit no finding explains): the job fails.
 // `--fail-on-failure` also fails the job on a flaky test, for a strict local run.
 //
 //   node scripts/flake-hunt.mjs [--count 40] [--runs 3] [--engine chromium] [--concurrency 4]
@@ -68,6 +69,16 @@ export function describeRun({ engine, run, status, seconds, report, expectedFile
 }
 
 /**
+ * Whether a run ended in a way its report does not explain: killed or never started (a non-numeric
+ * status), or a failing exit although every file reported and nothing failed.
+ */
+function crashed(run) {
+  if (run.missing.length > 0) return false;
+  if (typeof run.status !== 'number') return true;
+  return run.status !== 0 && run.failures.length === 0 && run.errors.length === 0;
+}
+
+/**
  * Folds the runs into one list of failing tests with how often each failed. A test that failed its
  * first attempt in `brokenAfter` or more runs is `broken` (a real defect); one that failed in fewer
  * is `flaky`. `failing` holds both, most frequent first.
@@ -90,6 +101,7 @@ export function summarizeRuns(runs, { brokenAfter = DEFAULT_BROKEN_AFTER } = {})
     broken: failing.filter((entry) => entry.runs.length >= brokenAfter),
     flaky: failing.filter((entry) => entry.runs.length < brokenAfter),
     incomplete: runs.filter((run) => run.missing.length > 0),
+    crashed: runs.filter(crashed),
   };
 }
 
@@ -98,13 +110,13 @@ export function renderMarkdown({ runs, summary, files, brokenAfter = DEFAULT_BRO
   const out = ['## Flake hunt', ''];
   const engines = [...new Set(runs.map((run) => run.engine))].join(', ');
   out.push(`${runs.length} run(s) on ${engines} of the ${files.length} most expensive test files with \`WTR_RETRIES=0\` (a test must pass on its first attempt).`, '');
-  out.push(`The job fails when a test fails its first attempt in ${brokenAfter} or more of the ${runs.length} runs (a broken test) or when a run loses a file; a test that fails in fewer runs is flaky and is reported as a warning.`, '');
+  out.push(`The job fails when a test fails its first attempt in ${brokenAfter} or more of the ${runs.length} runs (a broken test), when a run loses a file or when a run crashes; a test that fails in fewer runs is flaky and is reported as a warning.`, '');
   out.push('| Run | Exit | Seconds | Tests | Failed | File errors | Files not reported |', '|---|---|---|---|---|---|---|');
   for (const run of runs) {
     out.push(`| ${run.engine} #${run.run} | ${run.status} | ${run.seconds} | ${run.tests} | ${run.failures.length} | ${run.errors.length} | ${run.missing.length} |`);
   }
   out.push('');
-  if (summary.failing.length === 0 && summary.incomplete.length === 0) {
+  if (summary.failing.length === 0 && summary.incomplete.length === 0 && summary.crashed.length === 0) {
     out.push('No test failed on its first attempt.');
   }
   const cell = (value) => String(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
@@ -124,6 +136,9 @@ export function renderMarkdown({ runs, summary, files, brokenAfter = DEFAULT_BRO
   for (const run of summary.incomplete) {
     out.push('', `### ${run.engine} #${run.run} did not report ${run.missing.length} file(s) (exit ${run.status})`, '', ...run.missing.map((file) => `- \`${file}\``));
   }
+  for (const run of summary.crashed) {
+    out.push('', `### ${run.engine} #${run.run} crashed (exit ${cell(run.status)})`, '', 'Every file reported, but the runner ended abnormally, so the run proves nothing. Read its log in the output directory.');
+  }
   return `${out.join('\n')}\n`;
 }
 
@@ -142,13 +157,16 @@ export function annotationsFor(summary, { runCount }) {
   for (const run of summary.incomplete) {
     lines.push(`::error title=Flake hunt incomplete::${escapeData(`${run.engine} #${run.run} did not report ${run.missing.length} file(s) (exit ${run.status}); a test that never ran cannot be called stable.`)}`);
   }
+  for (const run of summary.crashed) {
+    lines.push(`::error title=Flake hunt run crashed::${escapeData(`${run.engine} #${run.run} ended abnormally (exit ${run.status}) after every file reported; its result cannot be trusted.`)}`);
+  }
   return lines;
 }
 
 /** Everything the command line prints and decides once the runs are done (no I/O, so it is testable). */
 export function evaluateHunt({ runs, files, brokenAfter = DEFAULT_BROKEN_AFTER, failOnFailure = false }) {
   const summary = summarizeRuns(runs, { brokenAfter });
-  const fatal = summary.broken.length + summary.incomplete.length + (failOnFailure ? summary.flaky.length : 0);
+  const fatal = summary.broken.length + summary.incomplete.length + summary.crashed.length + (failOnFailure ? summary.flaky.length : 0);
   return {
     summary,
     markdown: renderMarkdown({ runs, summary, files, brokenAfter }),

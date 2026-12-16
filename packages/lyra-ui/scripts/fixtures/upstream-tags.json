@@ -40,42 +40,12 @@
     "                    package, method signature, or reviewed case changes."
   ],
   "webawesome": {
-    "version": "3.15.0",
-    "commit": "9166643c4f340cd3a4771cb25d41c645c58bc3c6",
-    "runtimeMethodEdgeSemantics": {
-      "source": {
-        "package": "@awesome.me/webawesome",
-        "version": "3.15.0",
-        "tarballIntegrity": "sha512-r2RWOu/QAaTShbTy3QfpOw+j2Mc7z+iY/PA1rBbsmrWOm2DMv7K2wNYe4IXt6TgTswkrKuQM19RCGC5FJh7GFg=="
-      },
-      "methods": [
-        {
-          "tag": "wa-page",
-          "method": "visiblePixelsInViewport",
-          "cases": [
-            {
-              "case": "null-argument",
-              "arguments": ["null"],
-              "outcome": {
-                "kind": "sentinel",
-                "value": null
-              }
-            },
-            {
-              "case": "detached-document-element",
-              "arguments": ["detached-document-element"],
-              "outcome": {
-                "kind": "measurement",
-                "basis": "ambient-page-viewport"
-              }
-            }
-          ]
-        }
-      ]
-    },
+    "version": "3.16.0",
+    "commit": "3702c1d678887e8b7a40fd693714dd251f21fa7b",
     "free": [
       "wa-accordion",
       "wa-accordion-item",
+      "wa-ambiance",
       "wa-animated-image",
       "wa-animation",
       "wa-avatar",
@@ -146,6 +116,8 @@
       "wa-tag-input",
       "wa-textarea",
       "wa-time-input",
+      "wa-timeline",
+      "wa-timeline-item",
       "wa-toast",
       "wa-toast-item",
       "wa-tooltip",
@@ -369,6 +341,7 @@
     ]
   },
   "noCounterpart": {
+    "wa-ambiance": "wa-ambiance samples an image into a palette and recolors its subtree from it. Lyra has no image-derived theming primitive yet, so the tag is not rewritten; keep wa-ambiance or set the --lr-theme-* inputs on a container by hand.",
     "wa-rich-text-editor": "lr-rich-text-editor is an original, experimental editor whose value is a sanitized HTML fragment and whose attributes, events and parts follow this library's form-control conventions rather than the upstream surface, so the tag is not rewritten mechanically; port each usage to lr-rich-text-editor by hand. lr-docx-editor in @aceshooting/lyra-docs edits DOCX documents and is not a migration target either."
   },
   "unaliasedEvents": {

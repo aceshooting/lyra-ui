@@ -35,6 +35,13 @@ assert.equal(
   './dist/components/lr-input.js',
 );
 assert.equal(resolvePackageExport('@aceshooting/lyra-ui/private.js', pkg), null);
+{
+  const wildcards = { name: 'x', exports: { './*': './dist/*', './a/*.a.js': './dist/a/*.js', './a/closed/*': null } };
+  assert.equal(resolvePackageExport('x/a/b.a.js', wildcards), './dist/a/b.js');
+  assert.equal(resolvePackageExport('x/a/closed/b.a.js', wildcards), null);
+  assert.equal(resolvePackageExport('x/a/.a.js', wildcards), './dist/a/.a.js');
+  assert.equal(resolvePackageExport('x/ab', { name: 'x', exports: { './ab*b': './y/*' } }), null);
+}
 assert.deepEqual(
   extractPackageSpecifiers(
     `

@@ -39,10 +39,13 @@ export function lookupUpstreamToken(token) {
  * reported.
  *
  * @param {string} text
+ * @param {(offset: number) => boolean} isIgnored
  * @returns {Set<string>}
  */
-function declaredUpstreamTokens(text) {
-  return new Set([...text.matchAll(/(--(?:wa|sl)-[a-z0-9-]+)\s*:/g)].map((match) => match[1]));
+function declaredUpstreamTokens(text, isIgnored) {
+  return new Set([...text.matchAll(/(?<![\w-])(--(?:wa|sl)-[a-z0-9-]+)\s*:/g)]
+    .filter((match) => !isIgnored(match.index))
+    .map((match) => match[1]));
 }
 
 /**
@@ -54,7 +57,7 @@ function declaredUpstreamTokens(text) {
  *   kind: 'exact' | 'approximate', target: string, note: string | null }>}
  */
 export function scanUpstreamTokenRoutes(text, isIgnored = () => false) {
-  const declared = declaredUpstreamTokens(text);
+  const declared = declaredUpstreamTokens(text, isIgnored);
   const found = [];
   for (const match of text.matchAll(UPSTREAM_TOKEN_REFERENCE)) {
     const token = match[0];

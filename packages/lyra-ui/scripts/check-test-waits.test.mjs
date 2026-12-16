@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { literalLongWaits, newLongWaits } from './check-test-waits.mjs';
+import { literalLongWaits, newLongWaits, prunedBaseline, staleAllowances } from './check-test-waits.mjs';
 
 test('counts literal waits by test title across line moves', () => {
   const original = literalLongWaits("it('copy', async () => {\n  await aTimeout(1600);\n});", 'src/copy.test.ts');
@@ -94,4 +94,39 @@ test('ignores timer-shaped prose and ordinary functions near a real wait helper'
     });
   `;
   assert.deepEqual(literalLongWaits(source, 'src/plain.test.ts').map(({ key }) => key.split('\t')[2]), ['pause(800)']);
+});
+
+test('sees arrow callbacks that settle the promise and constant arithmetic delays', () => {
+  const source = [
+    'const BASE = 50;',
+    'const SETTLE = BASE * 4;',
+    "it('settles', async () => {",
+    '  await new Promise<void>((resolve) => setTimeout(() => resolve(), 150));',
+    '  await new Promise<void>((done) => { window.setTimeout(function () { done(); }, BASE + 100); });',
+    '  await aTimeout(SETTLE);',
+    '  await aTimeout(BASE * 3 - 60);',
+    "  await new Promise<void>((resolve, reject) => setTimeout(() => reject(new Error('late')), 900));",
+    '  setTimeout(() => console.log(1), 500);',
+    '});',
+  ].join('\n');
+  assert.deepEqual(literalLongWaits(source, 'src/arrow.test.ts').map(({ key }) => key.split('\t')[2]), [
+    'setTimeout(150)',
+    'setTimeout(BASE+100=150)',
+    'aTimeout(SETTLE=200)',
+  ]);
+});
+
+test('reports and prunes allowances no wait uses any more', () => {
+  const rows = literalLongWaits("it('a', async () => {\n  await aTimeout(300);\n});", 'src/a.test.ts');
+  const used = rows[0].key;
+  const baseline = { [used]: 2, 'src/gone.test.ts\tgone\taTimeout(500)': 1 };
+  assert.deepEqual(staleAllowances(rows, baseline).map(({ key, used: count }) => [key, count]), [
+    [used, 1],
+    ['src/gone.test.ts\tgone\taTimeout(500)', 0],
+  ]);
+  assert.deepEqual(prunedBaseline(rows, baseline), { [used]: 1 });
+  assert.deepEqual(staleAllowances(rows, prunedBaseline(rows, baseline)), []);
+  // A wait with its own reason needs no allowance, so an allowance for it is unused.
+  const reasoned = literalLongWaits("it('a', async () => {\n  // wait-reason: real timeout.\n  await aTimeout(300);\n});", 'src/a.test.ts');
+  assert.equal(staleAllowances(reasoned, { [used]: 1 }).length, 1);
 });

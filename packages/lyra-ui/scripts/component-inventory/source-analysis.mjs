@@ -62,18 +62,85 @@ export function runtimeModuleSpecifiers(source, file = 'component.ts') {
   return runtimeModuleSpecifiersFromProgram(parseOptionalPeerProgram(source, file));
 }
 
+const CHART_PLUGINS = ['chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'];
+const MARKDOWN_EXTRAS = ['katex', 'shiki'];
+const WEBGL_ENGINE = ['@aceshooting/lyra-3d'];
+const CODE_HIGHLIGHTER = ['shiki'];
+const SANITIZER = ['dompurify'];
+
+/**
+ * Optional peers a tag can load but does its documented job without: an opted-in renderer, plugin or
+ * export format, or a highlighter with a plain-text fallback. Every other discovered peer is part of
+ * the tag's minimum, so a new peer is required until it is reviewed here, and an entry for a peer the
+ * tag no longer loads fails generation.
+ */
+const OPTIONAL_PEER_ENHANCEMENTS = Object.freeze({
+  ...Object.fromEntries([
+    'lr-bar-chart', 'lr-bubble-chart', 'lr-chart', 'lr-doughnut-chart', 'lr-histogram',
+    'lr-line-chart', 'lr-pie-chart', 'lr-polar-area-chart', 'lr-radar-chart', 'lr-scatter-chart',
+  ].map((tag) => [tag, CHART_PLUGINS])),
+  ...Object.fromEntries([
+    'lr-agent-workspace', 'lr-eval-run', 'lr-markdown', 'lr-markdown-core', 'lr-markdown-editor',
+    'lr-message-parts', 'lr-notebook-viewer', 'lr-rag-answer', 'lr-streaming-text',
+    'lr-streaming-text-core',
+  ].map((tag) => [tag, MARKDOWN_EXTRAS])),
+  // Only a Markdown widget, one of many widget types, reaches these.
+  'lr-dashboard-grid': [...SANITIZER, 'marked', ...MARKDOWN_EXTRAS],
+  'lr-widget-renderer': [...SANITIZER, 'marked', ...MARKDOWN_EXTRAS],
+  ...Object.fromEntries([
+    'lr-change-review', 'lr-code-block', 'lr-code-block-core', 'lr-code-editor', 'lr-diff-view',
+    'lr-document-compare', 'lr-eval-result', 'lr-openapi-viewer',
+  ].map((tag) => [tag, CODE_HIGHLIGHTER])),
+  // `engine="webgl"` or a spherical `projection` asks for the 3D engine; the default renders without it.
+  ...Object.fromEntries([
+    'lr-chart-3d', 'lr-embedding-explorer', 'lr-graph', 'lr-image-viewer', 'lr-knowledge-graph-explorer',
+  ].map((tag) => [tag, WEBGL_ENGINE])),
+  'lr-video': [...WEBGL_ENGINE, ...SANITIZER],
+  // Only an icon fetched from `src` or a library, or option html returned by a `source`, is sanitized.
+  ...Object.fromEntries([
+    'lr-combobox', 'lr-description-list', 'lr-help', 'lr-icon', 'lr-icon-button', 'lr-video-playlist',
+  ].map((tag) => [tag, SANITIZER])),
+  // SVG map images and exported attribution.
+  'lr-map': SANITIZER,
+  // Its map always runs the MapLibre engine, so the modular engine cannot stand in for `maplibre-gl`.
+  'lr-geojson-viewer': ['@aceshooting/lyra-map', ...SANITIZER],
+  // `.xlsx` export only.
+  'lr-data-view': ['xlsx'],
+});
+
+/** Sorted peers `tag` works without, or `null` when it needs every optional peer. */
+export function optionalPeerEnhancementsForComponent(tag, optionalPeers, table = OPTIONAL_PEER_ENHANCEMENTS) {
+  const peers = Object.hasOwn(table, tag) ? table[tag] : undefined;
+  if (peers === undefined) return null;
+  if (!Array.isArray(peers) || peers.length === 0 || new Set(peers).size !== peers.length) {
+    throw new Error(`${tag}: optional-peer enhancements must be a non-empty list of distinct peers`);
+  }
+  const unknown = peers.filter((peer) => !optionalPeers.includes(peer));
+  if (unknown.length > 0) {
+    throw new Error(`${tag}: the component no longer loads ${unknown.join(', ')}; update OPTIONAL_PEER_ENHANCEMENTS`);
+  }
+  return [...peers].sort();
+}
+
 /**
  * Optional peers that are interchangeable for a tag: any one group satisfies it, rather than every
- * peer the tag can load. A tag's discovered optional peers must be exactly the union of its groups,
- * so a peer added or dropped in source fails generation until this table is reviewed.
+ * peer the tag needs. The groups must cover exactly the tag's optional peers that are not
+ * enhancements, so a peer added or dropped in source fails generation until this table is reviewed.
  */
 const OPTIONAL_PEER_ALTERNATIVES = Object.freeze({
+  // The default modular engine, or canonical MapLibre with `engine="maplibre"`.
+  'lr-map': [['@aceshooting/lyra-map'], ['maplibre-gl']],
   // SheetJS reads every workbook; without it, a built-in reader reads .xlsx through fflate and saxes.
   'lr-spreadsheet-viewer': [['xlsx'], ['fflate', 'saxes']],
 });
 
-/** Canonical (sorted) peer groups for `tag`, or `null` when every optional peer is required. */
-export function optionalPeerAlternativesForComponent(tag, optionalPeers, table = OPTIONAL_PEER_ALTERNATIVES) {
+/** Canonical (sorted) peer groups for `tag`, or `null` when no peer it needs can stand in for another. */
+export function optionalPeerAlternativesForComponent(
+  tag,
+  optionalPeers,
+  table = OPTIONAL_PEER_ALTERNATIVES,
+  enhancements = OPTIONAL_PEER_ENHANCEMENTS,
+) {
   const groups = Object.hasOwn(table, tag) ? table[tag] : undefined;
   if (groups === undefined) return null;
   if (!Array.isArray(groups) || groups.length < 2) {
@@ -86,7 +153,8 @@ export function optionalPeerAlternativesForComponent(tag, optionalPeers, table =
     return [...group].sort();
   }).sort((left, right) => left.join('\0').localeCompare(right.join('\0')));
   const union = [...new Set(canonical.flat())].sort();
-  const discovered = [...optionalPeers].sort();
+  const extras = optionalPeerEnhancementsForComponent(tag, optionalPeers, enhancements) ?? [];
+  const discovered = optionalPeers.filter((peer) => !extras.includes(peer)).sort();
   if (union.join('\0') !== discovered.join('\0')) {
     throw new Error(
       `${tag}: optional-peer alternatives cover ${union.join(', ') || 'nothing'} but the component loads ` +
@@ -554,12 +622,15 @@ export function lyraComponents(manifest, existing, packageJson) {
     };
     component.optionalPeers = optionalPeersForComponent(component, packageJson);
     const alternatives = optionalPeerAlternativesForComponent(entry.tag, component.optionalPeers);
-    if (alternatives) {
-      // Keep the alternatives beside the peers they qualify in the generated inventory.
+    const enhancements = optionalPeerEnhancementsForComponent(entry.tag, component.optionalPeers);
+    if (alternatives || enhancements) {
+      // Keep both beside the peers they qualify in the generated inventory.
       const ordered = {};
       for (const [key, value] of Object.entries(component)) {
         ordered[key] = value;
-        if (key === 'optionalPeers') ordered.optionalPeerAlternatives = alternatives;
+        if (key !== 'optionalPeers') continue;
+        if (alternatives) ordered.optionalPeerAlternatives = alternatives;
+        if (enhancements) ordered.optionalPeerEnhancements = enhancements;
       }
       for (const key of Object.keys(component)) delete component[key];
       Object.assign(component, ordered);

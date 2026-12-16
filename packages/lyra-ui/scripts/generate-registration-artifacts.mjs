@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveSideEffects, generateSideEffects } from './generate-side-effects.mjs';
 import { ssrRegistrationSpecifier } from './lib/ssr-component-registration.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const defaultPackageDir = fileURLToPath(new URL('..', import.meta.url));
 
@@ -82,7 +83,7 @@ export function deriveRegistrationArtifacts(inventory) {
     }
   }
 
-  const byTag = (left, right) => left.tag.localeCompare(right.tag);
+  const byTag = (left, right) => compareCodeUnits(left.tag, right.tag);
   rootComponents.sort(byTag);
   allComponents.sort(byTag);
   optionalTags.sort();

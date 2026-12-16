@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { isMainModule } from './is-main-module.mjs';
 import { htmlCommentEnd } from './html-comments.mjs';
+import { mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
 
 // Prevent silent no-op composition bugs. Every statically named `<lr-*>` child in a Lit template
 // must receive only public attributes/properties from the package's custom-elements manifest.
@@ -382,9 +383,18 @@ export function analyzeComposedChildContracts({
   manifestPath = path.join(packageDir, 'custom-elements.json'),
 } = {}) {
   const absolutePackageDir = path.resolve(packageDir);
-  const manifest = JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf8'));
+  const ownManifest = JSON.parse(fs.readFileSync(path.resolve(manifestPath), 'utf8'));
+  // The docs site also renders the companion packages' elements.
+  const manifest = absolutePackageDir === path.resolve(defaultPackageDir)
+    ? mergeManifests(ownManifest, readCompanionManifests())
+    : ownManifest;
   const contracts = contractsFromManifest(manifest);
-  const roots = [path.join(absolutePackageDir, 'src', 'components'), path.join(absolutePackageDir, '.storybook')];
+  // The docs site lives at the repository root, two levels above the package.
+  const roots = [
+    path.join(absolutePackageDir, 'src', 'components'),
+    path.join(absolutePackageDir, '.storybook'),
+    path.resolve(absolutePackageDir, '..', '..', '.storybook'),
+  ];
   const files = roots.flatMap((root) => collectFiles(root)).filter(eligibleSource).sort();
   const stats = { files: files.length, storyFiles: 0, templates: 0, tags: 0, bindings: 0 };
   const findings = [];

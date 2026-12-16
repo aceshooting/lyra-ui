@@ -32,13 +32,16 @@
 // Run: node scripts/scaffold-translation.mjs <tag> [--force]
 //      node scripts/scaffold-translation.mjs --report
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { pinnedPluralCategories, validatePluralCategoryPin } from './cldr-plural-categories.mjs';
 import { readTranslationEnglish } from './check-translations.mjs';
 import { translationFamilyIndex } from './generate-default-string-slices.mjs';
+import {
+  isLocaleTag, obsoleteSliceFiles, registersLocaleDelta, translationSliceFiles,
+} from './scaffold-translation-rules.mjs';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const translationsRoot = join(packageRoot, 'src/translations');
@@ -245,6 +248,18 @@ function readCurrentEntries(tag) {
 }
 
 const args = process.argv.slice(2);
+// Checked before any path is built from it: the tag names files below src/translations/.
+const tag = args.find((arg) => !arg.startsWith('--'));
+if (!args.includes('--report')) {
+  if (!tag) {
+    console.error('usage: node scripts/scaffold-translation.mjs <tag> [--force]  |  --report');
+    process.exit(1);
+  }
+  if (!isLocaleTag(tag)) {
+    console.error(`${JSON.stringify(tag)} is not a locale tag such as de or zh-HK`);
+    process.exit(1);
+  }
+}
 const sourceErrors = [];
 const { englishEntries: entries, standaloneFamilies } = await readTranslationEnglish(packageRoot, sourceErrors);
 if (sourceErrors.length > 0) throw new Error(sourceErrors.join('\n'));
@@ -283,16 +298,21 @@ if (args.includes('--report')) {
   process.exit(0);
 }
 
-const tag = args.find((arg) => !arg.startsWith('--'));
-if (!tag) {
-  console.error('usage: node scripts/scaffold-translation.mjs <tag> [--force]  |  --report');
-  process.exit(1);
-}
 const sliceDir = join(translationsRoot, tag);
 const flatTarget = join(translationsRoot, `${tag}.ts`);
 const alreadyExists = existsSync(sliceDir) || existsSync(flatTarget);
 if (alreadyExists && !args.includes('--force')) {
   console.error(`${relativeish(sliceDir)}/ already exists; pass --force to overwrite its SHAPE (translations are lost)`);
+  process.exit(1);
+}
+const sliceFiles = existsSync(sliceDir) ? translationSliceFiles(sliceDir) : [];
+const deltaFile = [...sliceFiles.map((name) => join(sliceDir, name)), flatTarget]
+  .find((file) => existsSync(file) && registersLocaleDelta(readFileSync(file, 'utf8')));
+if (deltaFile) {
+  console.error(
+    `${relativeish(deltaFile)} registers only its differences from a base locale (registerLyraLocaleDelta); ` +
+      'a reshape would replace it with a full standalone catalog. Edit its slices directly.',
+  );
   process.exit(1);
 }
 // Preserved meta beats derived meta: the catalog that is already on disk is the authority on its
@@ -324,6 +344,8 @@ for (const name of emittedSliceNames) {
     'utf8',
   );
 }
+// The aggregate no longer imports a slice whose family is gone or empty; do not leave it behind.
+for (const name of obsoleteSliceFiles(sliceFiles, emittedSliceNames)) rmSync(join(sliceDir, name));
 writeFileSync(join(translationsRoot, `${tag}.ts`), emitAggregate(tag, emittedSliceNames), 'utf8');
 console.log(
   `wrote ${relativeish(sliceDir)}/ (${emittedSliceNames.length} slices) and ${relativeish(flatTarget)}: ` +

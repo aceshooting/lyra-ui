@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   collectRepositoryEventContracts,
   eventContractManifestDeclarations,
@@ -939,6 +941,27 @@ try {
   rmSync(copyReporterRoot, { recursive: true, force: true });
 }
 
+const controllerRoot = mkdtempSync(path.join(tmpdir(), 'lyra-controller-events-'));
+try {
+  mkdirSync(path.join(controllerRoot, 'src/internal'), { recursive: true });
+  writeFileSync(path.join(controllerRoot, 'src/internal/form-control-controller.ts'), controllerSource);
+  writeFileSync(path.join(controllerRoot, 'src/fixture.ts'), `
+    import { FormControlController } from './internal/form-control-controller.js';
+    export class Fixture {
+      constructor() {
+        this.controller = new FormControlController(this, { invalid: (init) => this.emit('lr-invalid', null, init) });
+      }
+    }
+  `);
+  const { components: [fixture] } = collectRepositoryEventContracts(controllerRoot, { modules: [{
+    path: 'src/fixture.ts', declarations: [{ name: 'Fixture', customElement: true, tagName: 'lr-fixture' }],
+  }] });
+  assert.deepEqual([...fixture.runtimeEventCancelability], [['lr-invalid', 'always']],
+    'the controller contract is read from the repository being checked');
+} finally {
+  rmSync(controllerRoot, { recursive: true, force: true });
+}
+
 const typedEmitRoot = mkdtempSync(path.join(tmpdir(), 'lyra-typed-emit-callback-'));
 try {
   mkdirSync(path.join(typedEmitRoot, 'src'), { recursive: true });
@@ -996,5 +1019,40 @@ assert.equal(inputReferences.get('lr-input').exportedFrom, 'src/components/forms
 assert.equal(inputReferences.get('lr-native-time-input').name, 'LyraInputEventMap');
 assert.equal(inputReferences.get('lr-native-time-input').module, inputReferences.get('lr-input').module);
 assert.equal(inputReferences.get('lr-native-time-input').exportedFrom, undefined);
+
+// The collection-ownership gate follows a generic base class to LyraElement instead of its name.
+{
+  const fixture = mkdtempSync(path.join(tmpdir(), 'lyra-collection-ownership-'));
+  const write = (file, text) => {
+    mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
+    writeFileSync(path.join(fixture, file), text);
+  };
+  try {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', strict: true, types: [] }, include: ['src'] }));
+    write('src/internal/anchor-target.ts', 'export {};\n');
+    write('src/internal/base.ts', `export class LyraElement<Events> { declare events: Events; }
+export class FieldBase<Events> extends LyraElement<Events> {}
+export class FieldElement<Events> extends FieldBase<Events> {}
+export class Unrelated<Events> { declare events: Events; }
+`);
+    const component = (base, enrolled) => `import { ${base} } from '../../../internal/base.js';
+export interface Events { 'lr-change': CustomEvent<{ items: string[] }>; }
+export class Fixture extends ${base}<Events> { static immutableEventDetails = [${enrolled}]; static collectionSupport = {}; }
+`;
+    const run = (base, enrolled = '') => {
+      write('src/components/forms/fixture/fixture.class.ts', component(base, enrolled));
+      return spawnSync(process.execPath, [fileURLToPath(new URL('./check-collection-event-ownership.mjs', import.meta.url)), fixture], { encoding: 'utf8' });
+    };
+    for (const base of ['LyraElement', 'FieldElement']) {
+      const missing = run(base);
+      assert.equal(missing.status, 1, `${base}: ${missing.stdout}${missing.stderr}`);
+      assert.match(missing.stderr, /src\/components\/forms\/fixture\/fixture\.class\.ts Fixture\.lr-change: detail\.items/);
+      assert.equal(run(base, "'lr-change'").status, 0, base);
+    }
+    assert.equal(run('Unrelated').status, 0);
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}
 
 console.log('Event-contract checker self-tests passed.');

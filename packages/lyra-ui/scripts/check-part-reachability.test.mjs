@@ -361,6 +361,22 @@ test('flags ::part() followed by an attribute, class, id, combinator or descenda
   assert.match(findings[0], /fixture\.styles\.ts:3/);
 });
 
+test('flags a tight combinator and anything after a chained pseudo-class', () => {
+  const css = `
+    lr-x::part(a)>div { color: red; }
+    lr-x::part(a)+b { color: red; }
+    lr-x::part(a):hover[disabled] { color: red; }
+    lr-x::part(a):not(:is(.b, [c])):hover .child { color: red; }
+    lr-x::part(a)::before.b { color: red; }
+  `;
+  const findings = checkPartCompounds('fixture.styles.ts', css);
+  assert.equal(findings.length, 5);
+  for (const [index, reason] of [/a combinator/, /a combinator/, /an attribute/, /a descendant/, /a class/].entries()) {
+    assert.match(findings[index], reason);
+  }
+  assert.match(findings[3], /'::part\(a\):not\(:is\(\.b, \[c\]\)\):hover' is followed by/);
+});
+
 test('does NOT flag the valid ::part() forms', () => {
   const styles = `
     export const styles = css\`

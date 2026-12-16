@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { isMainModule } from './is-main-module.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 const packageDir = fileURLToPath(new URL('..', import.meta.url));
 const outputPath = 'src/internal/scoped-definitions.generated.ts';
 const quote = (value) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
@@ -21,7 +22,7 @@ export function generateScopedDefinitions(manifest, graph) {
       classes.add(declaration.tagName);
     }
   }
-  const entries = [...graph.entries].sort((a, b) => a.tag.localeCompare(b.tag));
+  const entries = [...graph.entries].sort((a, b) => compareCodeUnits(a.tag, b.tag));
   const tags = new Set();
   for (const entry of entries) {
     if (!classes.has(entry.tag)) throw new Error(`Missing scoped class for ${entry.tag}`);

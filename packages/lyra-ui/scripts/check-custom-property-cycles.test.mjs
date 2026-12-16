@@ -59,6 +59,20 @@ test('concatenates more than one css`` template in the same file', () => {
   assert.ok(cycle, 'a cycle split across two templates in the same file is still detected');
 });
 
+test('a template quoted in a comment or nested in an interpolation does not hide the real stylesheet', () => {
+  const contents = cssTemplateContents(`
+    // Adopt it from the component's own css\` template.
+    /** e.g. css\`:host { --doc: var(--doc); }\` */
+    export const styles = css\`
+      \${wide ? css\`.wide { --nested: 1px; }\` : css\`\`}
+      :host { --loop: var(--loop); }
+    \`;
+  `);
+  assert.ok(!contents.includes('--doc'));
+  assert.equal(contents.split('--nested').length - 1, 1, 'the nested template is listed once');
+  assert.ok(findTokenCycle(contents), 'the declaration after the nested template is still read');
+});
+
 test('parses a single custom-property declaration', () => {
   const declarations = customPropertyDeclarations(':host { --_lr-x-default: var(--lr-radius); }');
   assert.deepEqual(declarations, [{ name: '--_lr-x-default', value: 'var(--lr-radius)' }]);

@@ -130,6 +130,47 @@ export class LyraFixture extends FormAssociated(LyraElement) {}
   assert.deepEqual(rulesFor(source, { requireLabelSupport: true }), []);
 });
 
+check('an aliased or composed mixin application is checked like a direct one', () => {
+  const members = `@property({ type: Boolean }) required = false;
+  render() { return html\`<span part="form-control-label"></span>\`; }`;
+  for (const source of [
+    `const Base = FormAssociated(LyraElement);\nexport class LyraFixture extends Base { ${members} }`,
+    `const Base = Outer(FormAssociated(LyraElement)) as Ctor;\nexport class LyraFixture extends Base { ${members} }`,
+    `export class LyraFixture extends Outer(FormAssociated(LyraElement, { adapter })) { ${members} }`,
+  ]) {
+    assert.deepEqual(rulesFor(source), ['b', 'd'], source);
+  }
+  assert.equal(findFormAssociatedViolations('export class X extends Outer(LyraElement) {}').formAssociated, false);
+});
+
+check('rule (a) is not satisfied by a commented-out formDisabledCallback', () => {
+  const source = (callback) => `export class LyraFixture extends LyraElement {
+  static formAssociated = true;
+  private _fieldsetDisabled = false;
+  ${callback}
+}`;
+  assert.deepEqual(rulesFor(source('// formDisabledCallback(disabled: boolean) {}')), ['a']);
+  assert.deepEqual(rulesFor(source('formDisabledCallback(disabled: boolean): void { this._fieldsetDisabled = disabled; }')), []);
+});
+
+check('rule (b) reads options, modifiers and static blocks of any shape', () => {
+  const fixture = (members) => `export class LyraFixture extends FormAssociated(LyraElement) { ${members} }`;
+  for (const members of [
+    '@property({ converter: blankNumberConverter(0) }) required = false;',
+    '@property({ type: Boolean }) public accessor disabled = false;',
+    '@property() @state() protected override name = "";',
+    'static readonly properties: PropertyDeclarations = { required: { type: Boolean } };',
+    'static get properties() { return { required: { converter: make({ a: 1 }) } }; }',
+  ]) {
+    assert.deepEqual(rulesFor(fixture(members)), ['b'], members);
+  }
+  assert.deepEqual(rulesFor(fixture('// @property() required = false;\n')), []);
+  assert.deepEqual(
+    rulesFor(fixture('static properties = { name: { noAccessor: true } }; get name() { return ""; } set name(v) {}')),
+    [],
+  );
+});
+
 // --- rule (c): a value-carrying form-associated control must expose setCustomValidity -----------
 
 const HARDENED_JSDOC = [

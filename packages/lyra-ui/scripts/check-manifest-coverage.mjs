@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { readCompanionManifests } from './companion-manifests.mjs';
+import { renderedSource, staticPartValues } from './manifest-render-reachability.mjs';
 import { collectStyleSources, declaredStyleTokens, sharedStyleHooks } from './manifest-style-reachability.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -121,16 +122,12 @@ for (const { module: mod, root, companion } of scanned) {
     // parts rather than declaring one of this component's own:
     //   - JSDoc/line comments describing a collaborator's contract in prose;
     //   - CSS attribute selectors, `[part="x"]`, used to query into a child's shadow root.
-    // A rendered part is `part="x"`; a selector is `[part="x"]`, so the preceding `[` discriminates.
     const usedParts = new Set();
     const classFile = path.join(root, mod.path);
     if (existsSync(classFile)) {
-      const text = readFileSync(classFile, 'utf8')
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-      for (const m of text.matchAll(/(\[?)part="([a-z0-9 -]+)"/g)) {
-        if (m[1] === '[') continue;
-        for (const name of m[2].split(/\s+/)) if (name) usedParts.add(name);
+      for (const value of staticPartValues(renderedSource(readFileSync(classFile, 'utf8')))) {
+        if (!/^[a-z0-9 -]+$/.test(value)) continue;
+        for (const name of value.split(/\s+/)) if (name) usedParts.add(name);
       }
     }
 

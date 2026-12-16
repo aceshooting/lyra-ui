@@ -22,11 +22,12 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFile, stat, mkdir, writeFile, rm, appendFile } from 'node:fs/promises';
-import { extname, join, normalize, sep } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { comparePngs } from './visual-regression-compare.mjs';
+import { staticFileHandler, withCleanups } from './visual-regression-session.mjs';
 import {
   readVisualShardCoordinates,
   shardVisualCaptures,
@@ -120,41 +121,6 @@ const VIEWPORT_OVERRIDES = {
   'layout-page--mobile-drawer': { width: 390, height: 800 },
   'responsivepanel--forced-overlay-bottom-sheet': { width: 390, height: 800 },
 };
-
-const mimeTypes = {
-  '.css': 'text/css; charset=utf-8',
-  '.gif': 'image/gif',
-  '.html': 'text/html; charset=utf-8',
-  '.ico': 'image/x-icon',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-};
-
-async function serve(request, response) {
-  const requestPath = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  const relativePath = requestPath === '/' ? 'index.html' : requestPath.slice(1);
-  const filePath = normalize(join(staticRoot, relativePath));
-  if (filePath !== staticRoot && !filePath.startsWith(`${staticRoot}${sep}`)) {
-    response.writeHead(403).end('Forbidden');
-    return;
-  }
-  try {
-    const fileStat = await stat(filePath);
-    if (!fileStat.isFile()) throw new Error('not a file');
-    response.writeHead(200, { 'content-type': mimeTypes[extname(filePath)] ?? 'application/octet-stream' });
-    response.end(await readFile(filePath));
-  } catch {
-    response.writeHead(404).end('Not found');
-  }
-}
 
 async function listen(server) {
   await new Promise((resolve, reject) => {
@@ -773,27 +739,33 @@ async function main() {
 
   await rm(outputDir, { recursive: true, force: true });
 
-  const server = createServer(serve);
-  const baseUrl = await listen(server);
-  const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({
-    deviceScaleFactor: 1,
-    reducedMotion: 'reduce',
-    timezoneId: FIXED_TIME_ZONE,
-  });
-  // Pins Date.now()/new Date() for every story in the run while leaving setTimeout/setInterval/
-  // rAF running at real speed. Together with the browser context's fixed timezone, date-rendering
-  // components are reproducible while streaming and polling components still settle. Installed
-  // once -- it survives the per-story navigations.
-  await page.clock.setFixedTime(FIXED_CLOCK);
-  const browserErrors = [];
-  page.on('pageerror', (error) => browserErrors.push(String(error)));
-  page.on('console', (message) => {
-    if (message.type() === 'error') browserErrors.push(`${message.text()}`);
-  });
-
   const results = [];
-  try {
+  await withCleanups(async (defer) => {
+    const server = createServer(staticFileHandler(staticRoot));
+    const baseUrl = await listen(server);
+    defer(() => new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+      server.closeAllConnections();
+    }));
+    const browser = await chromium.launch({ headless: true });
+    defer(() => browser.close());
+    const page = await browser.newPage({
+      deviceScaleFactor: 1,
+      reducedMotion: 'reduce',
+      timezoneId: FIXED_TIME_ZONE,
+    });
+    defer(() => page.close());
+    // Pins Date.now()/new Date() for every story in the run while leaving setTimeout/setInterval/
+    // rAF running at real speed. Together with the browser context's fixed timezone, date-rendering
+    // components are reproducible while streaming and polling components still settle. Installed
+    // once -- it survives the per-story navigations.
+    await page.clock.setFixedTime(FIXED_CLOCK);
+    const browserErrors = [];
+    page.on('pageerror', (error) => browserErrors.push(String(error)));
+    page.on('console', (message) => {
+      if (message.type() === 'error') browserErrors.push(`${message.text()}`);
+    });
+
     for (const { story, axisName } of targetCaptures) {
       const axis = VISUAL_AXES.get(axisName);
       if (!axis) throw new Error(`${story.id} names unknown visual axis ${axisName}`);
@@ -873,11 +845,7 @@ async function main() {
         console.error(`  [error] ${label}: ${comparison.message}`);
       }
     }
-  } finally {
-    await page.close();
-    await browser.close();
-    await new Promise((resolve) => server.close(resolve));
-  }
+  });
 
   await mkdir(outputDir, { recursive: true });
   await writeFile(join(outputDir, 'report.json'), JSON.stringify(results, null, 2));

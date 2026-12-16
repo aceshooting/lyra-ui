@@ -394,11 +394,11 @@ export const EXEMPTIONS = Object.freeze({
 // Root (repository-level) entry points that separately hand-list individual regeneration steps
 // instead of delegating to this package's own `regen` script -- see `computeRootScriptCoverage`'s
 // own doc comment. Each maps to the OTHER script source(s) folded into its check, for an entry
-// that itself only delegates further (`scripts/regen.sh`/`scripts/upgrade.sh` both end by running
-// `./package.sh`, which is what actually reaches the `llms` generator on their behalf).
-const ROOT_SCRIPT_DELEGATES = Object.freeze({
+// that itself only delegates further (`scripts/regen.sh` ends by running `./package.sh`, which is what actually
+// reaches the `llms` generator, and `scripts/upgrade.sh` runs `scripts/regen.sh` for every step).
+export const ROOT_SCRIPT_DELEGATES = Object.freeze({
   'scripts/regen.sh': Object.freeze(['package.sh']),
-  'scripts/upgrade.sh': Object.freeze(['package.sh']),
+  'scripts/upgrade.sh': Object.freeze(['scripts/regen.sh', 'package.sh']),
 });
 const repositoryRoot = path.join(packageDir, '..', '..');
 

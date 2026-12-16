@@ -225,6 +225,43 @@ describe('init-agents agent selection', () => {
     assert.deepEqual(parseArguments(['--agents=claude', '-n', '-y']).agents, ['claude']);
     assert.equal(parseArguments(['-y']).yes, true);
   });
+
+  test('rejects a value on a boolean flag and an empty value on a value flag', () => {
+    for (const flag of ['--dry-run=false', '--force=false', '--json=', '--copy=no']) {
+      assert.throws(() => parseArguments([flag]), /takes no value/u, flag);
+    }
+    for (const flag of ['--dir=', '--agents=']) assert.throws(() => parseArguments([flag]), /needs a value/u, flag);
+    assert.equal(parseArguments(['--dir=app']).dir, 'app');
+  });
+
+  test('accepts a symlinked project directory and writes links that resolve from its real location', async () => {
+    const { root, pkg, project } = workspace();
+    mkdirSync(path.join(root, 'deep', 'nested'), { recursive: true });
+    const linked = path.join(root, 'deep', 'nested', 'project-link');
+    symlinkSync(project, linked, 'dir');
+    const result = await run(linked, pkg);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(readlinkSync(path.join(project, '.agents/skills/lyra-ui')), linkTo('lyra-ui'));
+    assert.equal(existsSync(path.join(project, '.agents/skills/lyra-ui/SKILL.md')), true);
+  });
+
+  test('a package hoisted to the workspace root is not reported as uninstalled; a bare relink is', async () => {
+    const { project, pkg } = workspace();
+    const member = path.join(project, 'packages', 'app');
+    mkdirSync(member, { recursive: true });
+    const hoisted = await run(member, pkg);
+    assert.equal(hoisted.code, 0);
+    assert.match(hoisted.text, /linked/u);
+    assert.doesNotMatch(hoisted.text, /Skills link into node_modules/u);
+
+    const { root, pkg: other } = workspace();
+    const bare = path.join(root, 'bare');
+    mkdirSync(bare);
+    await run(bare, other, ['--copy']);
+    const relinked = await run(bare, other, ['--link']);
+    assert.match(relinked.text, /relinked/u);
+    assert.match(relinked.text, /Skills link into node_modules/u);
+  });
 });
 
 describe('invoking-agent detection and precedence', () => {

@@ -3,8 +3,8 @@
 // selector of its rule and the preludes of the at-rules that enclose it. It is not a validator;
 // malformed input produces best-effort output.
 
-/** Replaces comments with spaces (same length), leaving strings intact. */
-function stripComments(text) {
+/** Blanks comments, leaving strings, offsets and line breaks intact. */
+export function stripCssComments(text) {
   let output = '';
   let index = 0;
   let quote = '';
@@ -30,7 +30,7 @@ function stripComments(text) {
     if (character === '/' && text[index + 1] === '*') {
       const end = text.indexOf('*/', index + 2);
       const stop = end < 0 ? text.length : end + 2;
-      output += ' '.repeat(stop - index);
+      output += text.slice(index, stop).replace(/[^\r\n]/g, ' ');
       index = stop;
       continue;
     }
@@ -71,7 +71,7 @@ export function splitTopLevel(text, separator) {
  * at-rule); `atRules` lists the enclosing at-rule preludes, outermost first, as `@name params`.
  */
 export function readDeclarations(css) {
-  const text = stripComments(css);
+  const text = stripCssComments(css);
   const declarations = [];
   const stack = [];
   let buffer = '';
@@ -80,7 +80,7 @@ export function readDeclarations(css) {
   const flushDeclaration = () => {
     const chunk = buffer.trim();
     buffer = '';
-    if (!chunk) return;
+    if (!chunk || chunk.startsWith('@')) return;
     const colon = chunk.indexOf(':');
     if (colon <= 0) return;
     const property = chunk.slice(0, colon).trim();
@@ -123,7 +123,8 @@ export function readDeclarations(css) {
       flushDeclaration();
       stack.pop();
     } else if (character === ';' && depth === 0) {
-      if (stack.length && stack[stack.length - 1].kind === 'rule') flushDeclaration();
+      // Also directly inside an at-rule: a nested `@media`, `@property` and `@font-face` hold declarations.
+      if (stack.length) flushDeclaration();
       else buffer = '';
     } else {
       buffer += character;

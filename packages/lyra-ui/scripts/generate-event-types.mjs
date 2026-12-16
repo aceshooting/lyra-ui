@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { parseSync } from 'oxc-parser';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { walk } from './lib/fs-walk.mjs';
+import { compareCodeUnits } from './lib/compare-code-units.mjs';
 
 const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const sourceDir = path.join(packageDir, 'src');
@@ -37,7 +38,6 @@ const EVENT_MAP_NAME_RE = /^(?:Lyra\w*EventMap|AutoloaderEventMap)$/;
 const EVENT_MAP_DECLARATION_RE = /export\s+interface\s+(?:Lyra\w*EventMap|AutoloaderEventMap)\b/;
 const DOC_WIDTH = 96;
 
-const byLocale = (a, b) => a.localeCompare(b);
 
 // The generated file itself lives under src/ and declares `LyraGlobalEventMap`, which matches the
 // same naming convention this script scans for — reading it back would fold the previous run's
@@ -93,7 +93,7 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
     .filter(
       (candidate) => isShippedSource(candidate) && !excludedFiles.has(path.resolve(candidate)),
     )
-    .sort(byLocale)) {
+    .sort(compareCodeUnits)) {
     const source = readFileSync(file, 'utf8');
     if (!EVENT_MAP_DECLARATION_RE.test(source)) continue;
 
@@ -125,7 +125,7 @@ export function collectEventMaps({ excludeFiles = [] } = {}) {
     .filter((name, index, names) => names.indexOf(name) !== index);
   if (duplicates.length > 0) {
     throw new Error(
-      `event-map interface name declared in more than one module: ${[...new Set(duplicates)].sort(byLocale).join(', ')}`,
+      `event-map interface name declared in more than one module: ${[...new Set(duplicates)].sort(compareCodeUnits).join(', ')}`,
     );
   }
   return maps;
@@ -217,7 +217,7 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
   // A manifest event this file cannot type is a real hole in the surface, not a formatting nit.
   const untyped = [...manifestEvents]
     .filter((event) => event.startsWith(eventPrefix) && !declarers.has(event))
-    .sort(byLocale);
+    .sort(compareCodeUnits);
   if (untyped.length > 0) {
     throw new Error(
       `custom-elements.json advertises ${untyped.length} event(s) that no Lyra*EventMap declares: ` +
@@ -232,16 +232,16 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
     return tag ? `\`<${tag}>\`` : `\`${mapName}\``;
   };
 
-  const eventNames = [...declarers.keys()].sort(byLocale);
+  const eventNames = [...declarers.keys()].sort(compareCodeUnits);
   const entries = eventNames.map((event) => {
-    const owners = [...declarers.get(event)].sort(byLocale);
+    const owners = [...declarers.get(event)].sort(compareCodeUnits);
     const alias = aliasTypeName(event, prefix);
     const manifestLabels = [...(emittersByEvent.get(event) ?? [])]
       .map((tag) => `\`<${tag}>\``)
-      .sort(byLocale);
+      .sort(compareCodeUnits);
     const labels = manifestLabels.length > 0
       ? manifestLabels
-      : [...new Set(owners.map(labelFor))].sort(byLocale);
+      : [...new Set(owners.map(labelFor))].sort(compareCodeUnits);
     return { event, owners, alias, labels };
   });
 
@@ -250,7 +250,7 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
     .filter((alias, index, all) => all.indexOf(alias) !== index);
   if (aliasDuplicates.length > 0) {
     throw new Error(
-      `two event names collapse to the same alias type: ${[...new Set(aliasDuplicates)].sort(byLocale).join(', ')}`,
+      `two event names collapse to the same alias type: ${[...new Set(aliasDuplicates)].sort(compareCodeUnits).join(', ')}`,
     );
   }
 
@@ -258,7 +258,7 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
   // would fail `noUnusedLocals`.
   const usedMaps = [...new Set(entries.flatMap(({ owners }) => owners))]
     .map((name) => mapByName.get(name))
-    .sort((a, b) => byLocale(a.specifier, b.specifier) || byLocale(a.name, b.name));
+    .sort((a, b) => compareCodeUnits(a.specifier, b.specifier) || compareCodeUnits(a.name, b.name));
   const importsBySpecifier = new Map();
   for (const map of usedMaps) {
     if (!importsBySpecifier.has(map.specifier)) importsBySpecifier.set(map.specifier, []);
@@ -277,8 +277,8 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
     '',
   );
 
-  for (const [specifier, names] of [...importsBySpecifier].sort(([a], [b]) => byLocale(a, b))) {
-    const sortedNames = [...names].sort(byLocale);
+  for (const [specifier, names] of [...importsBySpecifier].sort(([a], [b]) => compareCodeUnits(a, b))) {
+    const sortedNames = [...names].sort(compareCodeUnits);
     const single = `import type { ${sortedNames.join(', ')} } from '${specifier}';`;
     // A one-name import always stays on one line: breaking it buys no width back, since the
     // module specifier is what makes these lines long.
@@ -332,7 +332,7 @@ export function generateEventTypeSource({ prefix, maps, manifest }) {
         'dispatched by several components with different details, each entry is the *union* of those ' +
         "components' own entries.",
       `Native-named events some form controls re-emit (${[...nativeEventNames]
-        .sort(byLocale)
+        .sort(compareCodeUnits)
         .map((name) => `\`${name}\``)
         .join(', ')}) are intentionally absent: they already exist in the DOM's own event maps with ` +
         'their standard types, and redeclaring them globally would either conflict or widen a ' +
@@ -374,7 +374,7 @@ export function generateEventClassSource({ prefix, maps }) {
   const eventPrefix = `${prefix}-`;
   const names = [
     ...new Set(maps.flatMap((map) => map.events).filter((event) => event.startsWith(eventPrefix))),
-  ].sort(byLocale);
+  ].sort(compareCodeUnits);
   const lines = [
     '// GENERATED FILE — do not edit by hand. Per-event classes for `instanceof` narrowing.',
     '// Regenerate with `pnpm --filter @aceshooting/lyra-ui run events`',
@@ -398,7 +398,9 @@ export function generateEventClassSource({ prefix, maps }) {
           'components dispatch and narrows `detail`.',
       ]),
       `export class ${className} extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['${event}']>> {`,
-      `  static override readonly eventName = '${event}';`,
+      // A getter, not a field: a compiled static field is an assignment that stops a bundler from
+      // dropping the class, so one imported event class would retain every other one.
+      `  static override get eventName(): '${event}' { return '${event}'; }`,
       `  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['${event}']>, options?: LyraEventOptions) {`,
       `    super('${event}', detail, options);`,
       '  }',
@@ -410,14 +412,16 @@ export function generateEventClassSource({ prefix, maps }) {
 }
 
 export function generate({ write = true } = {}) {
+  const prefix = readTagPrefix();
+  const maps = collectEventMaps();
   const text = generateEventTypeSource({
-    prefix: readTagPrefix(),
-    maps: collectEventMaps(),
+    prefix,
+    maps,
     manifest: readManifest(),
   });
   const output = new Map([
     [outputFile, text],
-    [classesFile, generateEventClassSource({ prefix: readTagPrefix(), maps: collectEventMaps() })],
+    [classesFile, generateEventClassSource({ prefix, maps })],
   ]);
   if (write) {
     for (const [file, contents] of output) writeFileSync(file, contents);

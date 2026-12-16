@@ -1,4 +1,4 @@
-import { globSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { globSync, lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 
@@ -74,7 +74,8 @@ function inventory() {
 function sourceFiles(targets) {
   const files = new Set();
   const visit = (target, found) => {
-    const info = lstatSync(target);
+    // Only an explicitly named target can be a symlink here; the recursion skips linked entries.
+    const info = statSync(target);
     if (info.isFile() && extensions.has(extname(target).toLowerCase())) found.add(resolve(target));
     if (!info.isDirectory()) return;
     for (const entry of readdirSync(target, { withFileTypes: true })) {
@@ -84,7 +85,7 @@ function sourceFiles(targets) {
   };
   for (const target of targets) {
     const found = new Set();
-    if (lstatSync(target, { throwIfNoEntry: false })) {
+    if (statSync(target, { throwIfNoEntry: false })) {
       visit(target, found);
     } else {
       const matches = globSync(target, {
@@ -131,7 +132,13 @@ function nearest(name, names) {
 function sourceTokens(text, file) {
   // Retain original UTF-16 offsets and newlines for editor diagnostics.
   const blank = comment => comment.replace(/[^\r\n]/g, ' ');
-  let content = text.replace(/\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$)/g, blank);
+  // A comment opener inside a one-line string (`content: "/*"`) does not start a comment, but a
+  // complete comment inside one (a style attribute) is still blanked. A quote after a word character
+  // is an apostrophe.
+  let content = text.replace(
+    /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$)/g,
+    part => (part[0] === '"' || part[0] === "'") ? part.replace(/\/\*.*?\*\/|<!--.*?-->/g, blank) : blank(part),
+  );
   if (/\.tsx?$/i.test(file)) content = content.replace(/(^|\s)\/\/[^\n\r]*/gm, blank);
   const pattern = /(?<![\w-])var\(\s*(--lr-[\w-]+)(?=\s*[,)])|(?<![\w-])(--lr-[\w-]+)(?=\s*:)|(['"])(--lr-[\w-]+)\3(?=\s*:)|\b(?:setProperty|getPropertyValue|removeProperty)\(\s*(['"])(--lr-[\w-]+)\5/g;
   const tokens = [];

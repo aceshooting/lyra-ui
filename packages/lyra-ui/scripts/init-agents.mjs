@@ -11,6 +11,7 @@ import {
   readlinkSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -71,6 +72,8 @@ Options:
   --help, -h             show this message
 `;
 
+const BOOLEAN_FLAGS = new Set(['--help', '--dry-run', '--force', '--yes', '--json', '--copy', '--link']);
+
 export function parseArguments(argv) {
   const options = { agents: undefined, yes: false, json: false, mode: undefined, dryRun: false, force: false, dir: undefined, help: false };
   for (let index = 0; index < argv.length; index += 1) {
@@ -78,9 +81,10 @@ export function parseArguments(argv) {
     const [flag, inline] = argument.startsWith('--') ? argument.split(/=(.*)/su, 2) : [argument];
     const value = () => {
       const next = inline ?? argv[++index];
-      if (next === undefined || next.startsWith('--')) throw new Error(`${flag} needs a value`);
+      if (next === undefined || next === '' || next.startsWith('--')) throw new Error(`${flag} needs a value`);
       return next;
     };
+    if (inline !== undefined && BOOLEAN_FLAGS.has(flag)) throw new Error(`${flag} takes no value; got "${argument}"`);
     if (flag === '--help' || flag === '-h') options.help = true;
     else if (flag === '--dry-run' || flag === '-n') options.dryRun = true;
     else if (flag === '--force') options.force = true;
@@ -247,6 +251,14 @@ function stablePackageRoot(projectDir, packageRoot) {
   }
 }
 
+/** Whether the package resolves from the project, including a workspace root's hoisted node_modules. */
+function isInstalled(projectDir) {
+  for (let directory = projectDir; ; directory = path.dirname(directory)) {
+    if (existsSync(path.join(directory, 'node_modules', ...PACKAGE_NAME.split('/')))) return true;
+    if (path.dirname(directory) === directory) return false;
+  }
+}
+
 /** Replaces the marked block, or appends it; never alters text outside the markers. */
 export function applyInstructionBlock(original) {
   const eol = original.includes('\r\n') ? '\r\n' : '\n';
@@ -293,7 +305,7 @@ export async function runInitAgents(argv, environment = {}) {
     return 1;
   }
   const projectDir = path.resolve(environment.cwd ?? process.cwd(), options.dir ?? '.');
-  if (!existsSync(projectDir) || !lstatSync(projectDir).isDirectory()) {
+  if (!statSync(projectDir, { throwIfNoEntry: false })?.isDirectory()) {
     err(`lyra-ui init-agents: ${projectDir} is not a directory.`);
     return 1;
   }
@@ -315,7 +327,9 @@ export async function runInitAgents(argv, environment = {}) {
   const selected = AGENTS.filter((agent) => selectedIds.includes(agent.id));
   const ownDirectories = selected.filter((agent) => agent.ownSkillDir);
 
-  const linkSource = stablePackageRoot(projectDir, packageRoot);
+  // A relative link resolves from the real directory, so compute it there when the project path is linked.
+  const physicalDir = realpathSync(projectDir);
+  const linkSource = stablePackageRoot(physicalDir, packageRoot);
   const platform = environment.platform ?? process.platform;
   const dry = options.dryRun;
   const rel = (target) => path.relative(projectDir, target).split(path.sep).join('/') || '.';
@@ -335,7 +349,7 @@ export async function runInitAgents(argv, environment = {}) {
     const canonical = path.join(projectDir, UNIVERSAL_SKILL_DIR, skill);
     const targets = [
       { target: canonical, label: rel(canonical), canonical: true,
-        linkTarget: path.relative(path.dirname(canonical), path.join(linkSource, 'skills', skill)).split(path.sep).join('/') },
+        linkTarget: path.relative(path.join(physicalDir, UNIVERSAL_SKILL_DIR), path.join(linkSource, 'skills', skill)).split(path.sep).join('/') },
       ...ownDirectories.map((agent) => {
         const target = path.join(projectDir, agent.ownSkillDir, skill);
         return { target, label: rel(target), canonical: false,
@@ -380,14 +394,14 @@ export async function runInitAgents(argv, environment = {}) {
   }
 
   // 3. Result.
-  const dangling = !dry && records.some((record) => record.status === 'linked')
-    && !existsSync(path.join(projectDir, 'node_modules', ...PACKAGE_NAME.split('/')));
+  const uninstalled = !dry && records.some((record) => record.status === 'linked' || record.status === 'relinked')
+    && !isInstalled(physicalDir);
   const next = [];
   if (!failed) {
     const targets = selected.length > 0 ? selected : [];
     for (const agent of targets) next.push(`${agent.name}: ${agent.reload}.`);
     if (targets.length === 0) next.push(`Agents reading ${UNIVERSAL_SKILL_DIR}/ (Codex, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Amp, Windsurf) pick the skill up on their next session; ${AGENTS_MD_NOTE}`);
-    if (dangling) next.push("Skills link into node_modules: run your package manager's install first, or re-run with --copy.");
+    if (uninstalled) next.push("Skills link into node_modules: run your package manager's install first, or re-run with --copy.");
     if (source !== 'flag') next.push(`Not you? Re-run with --agent <${AGENT_IDS.join('|')}> or --agents all.`);
   }
   const code = failed ? 1 : 0;

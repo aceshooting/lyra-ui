@@ -1,8 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const componentsRoot = join(process.cwd(), 'src', 'components');
-const internalRoot = join(process.cwd(), 'src', 'internal');
+// Usage: node check-style-policy.mjs [packageDir] -- the argument exists for the self-test.
+const packageDir = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
+const componentsRoot = join(packageDir, 'src', 'components');
+const internalRoot = join(packageDir, 'src', 'internal');
 
 // These files are the reviewed source of the raw token values that every other stylesheet must
 // consume. Shared structural styles remain in scope; only value-definition modules are exempt.
@@ -120,15 +123,19 @@ function styleFiles(directory) {
   });
 }
 
-const policyStyleFiles = () => [
-  ...styleFiles(componentsRoot),
-  ...styleFiles(internalRoot).filter((file) => !internalTokenDefinitionFiles.has(file)),
-];
+const allStyleFiles = [...styleFiles(componentsRoot), ...styleFiles(internalRoot)];
+const policyStyleFiles = allStyleFiles.filter((file) => !internalTokenDefinitionFiles.has(file));
 
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
     comment.replace(/[^\n]/g, ' ')
   );
+}
+
+// Media and container conditions cannot consume CSS variables, so their thresholds stay literal.
+// Only the condition is blanked: a declaration on the same line is judged like any other.
+function maskQueryConditions(source) {
+  return source.replace(/@(?:media|container)\b(?:\$\{[^}]*\}|[^{;])*/g, (condition) => condition.replace(/[^\n]/g, ' '));
 }
 
 // CSS math does not coerce a number zero to a length. Keep the canonical 0px identity in
@@ -143,35 +150,34 @@ function maskTypedMathZeros(source) {
   });
 }
 
-function documentedCssProperties(styleFile) {
-  const directory = dirname(styleFile);
-  const classSource = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.class.ts'))
-    .map((entry) => readFileSync(join(directory, entry.name), 'utf8'))
-    .join('\n');
+const componentDirectories = new Map();
 
-  return new Set(
-    [
-      ...classSource.matchAll(/@cssprop\s+(?:\[)?(--[A-Za-z_][A-Za-z0-9_-]*)/g),
-    ].map((match) => match[1])
-  );
+/** The class sources of a directory and the CSS custom properties they document, read once. */
+function componentDirectory(directory) {
+  let component = componentDirectories.get(directory);
+  if (!component) {
+    const classes = readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.class.ts'))
+      .map((entry) => ({ file: join(directory, entry.name), source: readFileSync(join(directory, entry.name), 'utf8') }));
+    const documented = new Set(classes.flatMap(({ source }) =>
+      [...source.matchAll(/@cssprop\s+(?:\[)?(--[A-Za-z_][A-Za-z0-9_-]*)/g)].map((match) => match[1])));
+    component = { classes, documented };
+    componentDirectories.set(directory, component);
+  }
+  return component;
 }
 
 const findings = [];
 const rawColor = /#[0-9a-fA-F]{3,8}\b|\brgb(?:a)?\(/;
 const rawDimension = /(?<![\w-])[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|ch)\b/;
 const semanticProperty =
-  /^\s*(?:font-size|--[\w-]*font-size|font-weight|line-height|z-index|border(?:-[\w]+)*-radius)\s*:\s*([^;]+)/;
-const customProperty = /^\s*(--[A-Za-z][A-Za-z0-9-]*)\s*:/;
+  /(?:^|[;{])\s*(?:font-size|--[\w-]*font-size|font-weight|line-height|z-index|border(?:-[\w]+)*-radius)\s*:\s*([^;}]+)/g;
+const customProperty = /(?:^|[;{])\s*(--[A-Za-z][A-Za-z0-9-]*)\s*:([^;}]*)/g;
 
-for (const file of policyStyleFiles()) {
-  const source = stripComments(readFileSync(file, 'utf8'));
-  const publicCssProperties = documentedCssProperties(file);
-
-  for (const entry of readdirSync(dirname(file), { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith('.class.ts')) continue;
-    const classFile = join(dirname(file), entry.name);
-    const classSource = stripComments(readFileSync(classFile, 'utf8'));
+for (const directory of new Set(policyStyleFiles.map(dirname))) {
+  const { classes, documented: publicCssProperties } = componentDirectory(directory);
+  for (const { file: classFile, source: rawClassSource } of classes) {
+    const classSource = stripComments(rawClassSource);
     const declarations = [
       ...classSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\1\s*:/g),
       ...classSource.matchAll(/(["'`])(--[A-Za-z_][A-Za-z0-9_-]*)\s*:/g),
@@ -181,7 +187,7 @@ for (const file of policyStyleFiles()) {
     ];
     for (const declaration of declarations) {
       const name = declaration[2];
-      const exemption = `${relative(componentsRoot, classFile)}:${name}`;
+      const exemption = `${relative(componentsRoot, classFile).replaceAll('\\', '/')}:${name}`;
       if (
         !publicCssProperties.has(name) ||
         classCssPropertyDeclarationExemptions.has(exemption)
@@ -194,6 +200,11 @@ for (const file of policyStyleFiles()) {
       );
     }
   }
+}
+
+for (const file of policyStyleFiles) {
+  const source = stripComments(readFileSync(file, 'utf8'));
+  const publicCssProperties = componentDirectory(dirname(file)).documented;
 
   // `container-type: inline-size` applies inline-size containment to the declaration's own box,
   // which removes content-based intrinsic sizing. In a shrink-to-fit flex/grid placement that
@@ -201,7 +212,7 @@ for (const file of policyStyleFiles()) {
   // (host or internal part), so every new responsive surface is safe without relying on a distant
   // consumer allocation.
   for (const match of source.matchAll(
-    /container-type\s*:\s*inline-size\s*;/g
+    /(?<![\w-])(?:container-type\s*:\s*|container\s*:[^;{}/]*\/\s*)inline-size\s*(?=[;}]|$)/g
   )) {
     const ruleStart = source.lastIndexOf('{', match.index);
     const ruleEnd = source.indexOf('}', match.index);
@@ -214,10 +225,9 @@ for (const file of policyStyleFiles()) {
     }
   }
 
-  const dimensionLines = maskTypedMathZeros(source).split('\n');
-  source.split('\n').forEach((line, index) => {
-    if (line.includes('@media') || line.includes('@container')) return;
-
+  const declarations = maskQueryConditions(source);
+  const dimensionLines = maskTypedMathZeros(declarations).split('\n');
+  declarations.split('\n').forEach((line, index) => {
     if (rawColor.test(line) || /\bblack\b/.test(line)) {
       findings.push(`${file}:${index + 1}: raw color literal`);
     }
@@ -225,28 +235,23 @@ for (const file of policyStyleFiles()) {
       findings.push(`${file}:${index + 1}: raw dimension literal`);
     }
 
-    const custom = customProperty.exec(line)?.[1];
-    const isDataGridCompatibilityProperty =
-      file === dataGridStyleFile &&
-      custom !== undefined &&
-      dataGridCompatibilityProperties.has(custom);
-    if (
-      custom &&
-      !/^(?:--lr-|--shiki-)/.test(custom) &&
-      !isDataGridCompatibilityProperty
-    ) {
-      findings.push(
-        `${file}:${
-          index + 1
-        }: custom property must use a library or integration prefix (${custom})`
-      );
-    }
-    if (isDataGridCompatibilityProperty && !line.includes('var(--lr-')) {
-      findings.push(
-        `${file}:${
-          index + 1
-        }: data-grid compatibility property must resolve through a --lr-* token (${custom})`
-      );
+    for (const [, custom, value] of line.matchAll(customProperty)) {
+      const isDataGridCompatibilityProperty =
+        file === dataGridStyleFile && dataGridCompatibilityProperties.has(custom);
+      if (!/^(?:--lr-|--shiki-)/.test(custom) && !isDataGridCompatibilityProperty) {
+        findings.push(
+          `${file}:${
+            index + 1
+          }: custom property must use a library or integration prefix (${custom})`
+        );
+      }
+      if (isDataGridCompatibilityProperty && !value.includes('var(--lr-')) {
+        findings.push(
+          `${file}:${
+            index + 1
+          }: data-grid compatibility property must resolve through a --lr-* token (${custom})`
+        );
+      }
     }
 
     // A documented CSS custom property is a consumer input, so it must remain undeclared inside
@@ -270,8 +275,7 @@ for (const file of policyStyleFiles()) {
       }
     }
 
-    const property = semanticProperty.exec(line);
-    if (property) {
+    for (const property of line.matchAll(semanticProperty)) {
       const value = property[1].trim();
       const isGeometricRadius =
         /border(?:-[\w]+)*-radius/.test(property[0]) &&
@@ -291,12 +295,15 @@ for (const file of policyStyleFiles()) {
   });
 }
 
-if (findings.length > 0) {
+if (allStyleFiles.length === 0) {
+  console.error(`Style policy found no *.styles.ts file below ${packageDir}.`);
+  process.exitCode = 1;
+} else if (findings.length > 0) {
   console.error(`Style policy failed with ${findings.length} finding(s):`);
   for (const finding of findings) console.error(`- ${finding}`);
   process.exitCode = 1;
 } else {
   console.log(
-    `Style policy passed for ${policyStyleFiles().length} style files.`
+    `Style policy passed for ${policyStyleFiles.length} style files.`
   );
 }

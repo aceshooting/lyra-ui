@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPublishedFieldHistorySync, readPublishedFieldAttachmentSync } from './published-field-compatibility-io.mjs';
+import { checkPublishedFieldHistorySync, readPublishedFieldAttachmentSync, regularTarMembers } from './published-field-compatibility-io.mjs';
 import {
   buildFieldEvidenceIndex,
   derivePublishedFieldFacts,
@@ -358,4 +359,20 @@ test('attachment validation binds exact Git blobs, source/packed contracts, and 
   wrongCapture.ordinaryCaptureBytes = jsonBytes(wrongCapture.ordinaryCapture);
   wrongCapture.attachment.captureDescriptorSha256 = sha256(wrongCapture.ordinaryCaptureBytes);
   assert.throws(() => validatePublishedFieldAttachment(wrongCapture), /npm identity differs/u);
+});
+
+test('tar member types do not depend on the columns of the verbose listing', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-tar-members-'));
+  try {
+    mkdirSync(join(root, 'package'));
+    writeFileSync(join(root, 'package', 'two  spaces.txt'), 'x');
+    symlinkSync('two  spaces.txt', join(root, 'package', 'link'));
+    const tarball = join(root, 'package.tgz');
+    execFileSync('tar', ['-czf', tarball, '-C', root, 'package/two  spaces.txt', 'package/link']);
+    const { members, types } = regularTarMembers(tarball);
+    assert.deepEqual(members, ['package/two  spaces.txt', 'package/link']);
+    assert.deepEqual([...types.values()], ['-', 'l']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

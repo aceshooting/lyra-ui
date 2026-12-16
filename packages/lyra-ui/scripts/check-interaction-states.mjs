@@ -362,6 +362,26 @@ export const targetsPart = (selector) => /\[part[~*^$|]?=/.test(selector) || /::
 /** The same selector with :hover swapped for :active, which is what a sibling rule looks like. */
 export const pressedForm = (selector) => selector.replace(/:hover/g, ':active');
 
+// Normalised so a sibling written with different whitespace still counts as present.
+const normaliseSelector = (text) => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * The comma-separated branches of a hover selector that have no pressed counterpart among
+ * `selectors`: neither their exact :active twin, nor any :active branch mentioning the same part --
+ * a component is free to express the pressed state on a different, simpler selector. Each branch
+ * answers for itself, so a pressed part does not excuse the parts hovered beside it.
+ */
+export function unpressedHoverBranches(selector, selectors) {
+  const branches = [...selectors].flatMap(selectorList).map(normaliseSelector);
+  const active = branches.filter((branch) => branch.includes(':active'));
+  return selectorList(selector).map(normaliseSelector).filter((branch) => {
+    if (!branch.includes(':hover') || !targetsPart(branch)) return false;
+    const partNames = [...branch.matchAll(/part[~*^$|]?=["']([^"']+)["']/g)].map((match) => match[1]);
+    return !active.some((candidate) => candidate === pressedForm(branch) ||
+      partNames.some((part) => candidate.includes(`'${part}'`) || candidate.includes(`"${part}"`)));
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Hover contract (rules 1 and 2 in the header)
 // ---------------------------------------------------------------------------
@@ -828,32 +848,18 @@ function templateSourcesFor(styleFile) {
  * the ceiling below fails), and an entry that no longer names a real finding fails too, so a fixed
  * part cannot leave its line behind. Delete the line in the same change that adds the transition.
  */
-const PRE_TOKEN_TRANSITION_GAPS = new Set([
-  'src/components/forms/color-picker/color-picker.styles.ts:slider',
-  'src/components/forms/combobox/combobox.styles.ts:clear-button',
-  'src/components/forms/combobox/combobox.styles.ts:option',
+export const PRE_TOKEN_TRANSITION_GAPS = new Set([
   'src/components/forms/select/select.styles.ts:trigger',
-  'src/components/forms/select/select.styles.ts:option',
-
-  // Second block, same class of defect, found only once rule 3 learned to read a transition's
-  // VALUE and stopped counting an ancestor's transition or a `:host` one. Each of these carries a
-  // transition that animates something OTHER than what changes under the pointer -- `opacity`,
-  // `transform`, `inline-size`, the container's own fade -- or carries one only inside
-  // `@media (prefers-reduced-motion: reduce)`, where it is `none`. To the eye they are identical
-  // to the block above: a fill that jumps in one frame. They are listed rather than repaired for
-  // the same reason, and they discharge the same way.
-  'src/components/data/calendar/calendar.styles.ts:event',
 ]);
 /**
  * The list may only shrink. A new part with no transition is a finding, never a new entry.
  *
- * This number has moved UP exactly once, from 77 to 96, in the change that taught rule 3 to read a
- * transition's value and to stop believing a `:host` or ancestor declaration. That is the only
- * reason it may ever move up: the DETECTOR got stricter and named nineteen more instances of the
- * defect it already knew about. It may not move up because a component regressed, and it may not
- * move up to admit a newly written part -- new code writes the declaration.
+ * Lower it with every entry deleted above, so the room a fix frees is not left for a regression.
+ * The only reason it may ever move up is a stricter DETECTOR naming more instances of the defect it
+ * already knew about; it may not move up because a component regressed, nor to admit a newly
+ * written part -- new code writes the declaration.
  */
-const PRE_TOKEN_TRANSITION_GAP_CEILING = 96;
+export const PRE_TOKEN_TRANSITION_GAP_CEILING = 1;
 
 // ---------------------------------------------------------------------------
 // State-masked fallback (rule 4 in the header)
@@ -968,30 +974,17 @@ if (isMainModule(import.meta.url)) {
   for (const file of files) {
     const raw = readFileSync(file, 'utf8');
     const source = expandInterpolations(raw.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' ')));
-    const where = relative(packageDir, file);
-    // Normalised so a sibling written with different whitespace still counts as present.
-    const normalise = (text) => text.replace(/\s+/g, ' ').trim();
+    const where = relative(packageDir, file).replaceAll('\\', '/');
     const allSelectors = new Set(
-      [...source.matchAll(/^([^{}\n][^{}]*)\{/gm)].map((match) => normalise(match[1])),
+      [...source.matchAll(/^([^{}\n][^{}]*)\{/gm)].map((match) => normaliseSelector(match[1])),
     );
 
     for (const rule of readHoverRules(raw)) {
       if (!targetsPart(rule.selector)) continue;
       checked += 1;
       if (rule.optedOut) continue;
-      const pressed = normalise(pressedForm(rule.selector));
-      // Either the exact :active twin, or any :active rule mentioning the same part -- a component
-      // is free to express the pressed state on a different, simpler selector.
-      const partNames = [...rule.selector.matchAll(/part[~*^$|]?=["']([^"']+)["']/g)].map((m) => m[1]);
-      const hasTwin =
-        allSelectors.has(pressed) ||
-        [...allSelectors].some(
-          (candidate) =>
-            candidate.includes(':active') &&
-            partNames.some((part) => candidate.includes(`'${part}'`) || candidate.includes(`"${part}"`)),
-        );
-      if (!hasTwin) {
-        findings.push(`${where}:${rule.line}: \`${rule.selector}\` has no :active counterpart`);
+      for (const branch of unpressedHoverBranches(rule.selector, allSelectors)) {
+        findings.push(`${where}:${rule.line}: \`${branch}\` has no :active counterpart`);
       }
     }
 

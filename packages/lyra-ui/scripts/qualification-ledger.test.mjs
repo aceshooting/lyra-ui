@@ -302,6 +302,21 @@ test('SSR classification accepts reviewed multiline/double-quoted reason declara
   assert.deepEqual(result.get('lr-client'), { mode: 'client-render', reason: 'browser-constructor' });
 });
 
+test('SSR classification ends the reason table at its own brace, not one in a type, string or comment', () => {
+  const result = parseSsrSource(
+    `export const LYRA_SSR_CLIENT_RENDER_REASONS: Readonly<Record<string, { code: string }>> = Object.freeze({
+      // don't stop at this }
+      [tag('client')]: reason('browser-constructor', 'reads a "}" while parsing'),
+      [tag('second')]: reason('browser-global', 'later entry'),
+    });
+    export const OTHER = { [tag('other')]: capability('x') };`,
+    ['lr-client', 'lr-second', 'lr-server'],
+  );
+  assert.equal(result.get('lr-client').mode, 'client-render');
+  assert.equal(result.get('lr-second').mode, 'client-render');
+  assert.equal(result.get('lr-server').mode, 'render-and-hydrate');
+});
+
 test('SSR classification fails closed on unparsed, duplicate, and unknown declarations', () => {
   assert.throws(
     () => parseSsrSource(`[tag('client')]: unsupported('browser-constructor'),`, ['lr-client']),

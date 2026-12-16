@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import path, { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import {
+  isBelow,
   parseCreateComponentArgs,
   scaffoldComponent,
 } from './create-component.mjs';
@@ -183,6 +184,12 @@ function successfulRunner(packageDir, steps, { manifest, since = '8.0.0' } = {})
 
 test.after(() => {
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true });
+});
+
+test('recognizes the files of a directory on either path separator', () => {
+  assert.equal(isBelow('/pkg/src/a', '/pkg/src/a/a.ts', path.posix), true);
+  assert.equal(isBelow('/pkg/src/a', '/pkg/src/a-b/a.ts', path.posix), false);
+  assert.equal(isBelow('C:\\pkg\\src\\a', 'C:\\pkg\\src\\a\\a.ts', path.win32), true);
 });
 
 test('parses the documented --family/--name interface and rejects ambiguous arguments', () => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { isMainModule } from './is-main-module.mjs';
-import { maskHtmlComments } from './html-comments.mjs';
+import { maskTemplateHtmlComments } from './html-comments.mjs';
+import { stripJsComments } from './lib/source-text.mjs';
 
 // `src/internal/a11y.ts` exports a shared `srOnly` css block that defines the `.sr-only`
 // visually-hidden class (position: absolute, clip-path: inset(50%), a hairline box). A component
@@ -21,14 +22,10 @@ import { maskHtmlComments } from './html-comments.mjs';
 //
 // Detection is regex-based, matching the level of rigor `check-custom-property-cycles.mjs` uses for
 // its own template scanning, not a full parse. `/* ... */` block comments and `<!-- ... -->` HTML
-// comments (the latter reachable INSIDE an `html` template's literal text, unlike a `//` line
-// comment) are blanked before matching, so a comment that merely prose-mentions `class="sr-only"`
-// -- as one already does, describing a sibling element -- cannot masquerade as a real usage. `//`
-// line comments are deliberately NOT stripped: unlike the two bounded forms above, blanking them
-// blind risks truncating real template text such as an `href="https://..."` attribute value that
-// happens to follow a `//`. The residual gap is a hand-written `// class="sr-only"`-shaped line
-// comment written with real quote characters (not this codebase's own backtick-quoted-code-in-prose
-// convention) never appears today; the checker under-reports that specific shape, not over-reports.
+// comments (the latter reachable INSIDE an `html` template's literal text) are blanked before
+// matching, so a comment that merely prose-mentions `class="sr-only"` cannot masquerade as a real
+// usage. Script comments are blanked by the template-aware `stripJsComments()`, which leaves real
+// template text such as an `href="https://..."` attribute value alone.
 //
 // Run: node scripts/check-visually-hidden.mjs
 
@@ -52,11 +49,9 @@ export function classFiles(directory) {
  *  reported line number stays accurate), leaving every other character -- including real template
  *  text -- untouched. */
 export function stripNonRenderedText(source) {
-  // Keep template delimiters intact so an unfinished HTML comment cannot reach a later template.
-  // Escaped backticks belong to their source chunk and cannot prematurely end that comment.
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
-    .replace(/(?:\\[\s\S]|[^`\\])+/g, (chunk) => maskHtmlComments(chunk));
+  return maskTemplateHtmlComments(
+    source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' ')),
+  );
 }
 
 /** Every `${...}` expression bound to `attrName=`, extracted by brace-depth counting (mirrors
@@ -70,7 +65,7 @@ export function stripNonRenderedText(source) {
  */
 export function dynamicAttributeExpressions(text, attrName) {
   const results = [];
-  const open = new RegExp(`${attrName}\\s*=\\s*\\$\\{`, 'g');
+  const open = new RegExp(`(?<![\\w.-])${attrName}\\s*=\\s*\\$\\{`, 'g');
   while (open.exec(text)) {
     let index = open.lastIndex;
     let depth = 1;
@@ -85,19 +80,22 @@ export function dynamicAttributeExpressions(text, attrName) {
   return results;
 }
 
-const STATIC_CLASS_ATTR_RE = /class\s*=\s*"[^"]*\bsr-only\b[^"]*"/;
-const QUOTED_SR_ONLY_TOKEN_RE = /['"][^'"]*\bsr-only\b[^'"]*['"]/;
+const SR_ONLY_TOKEN = '(?<![\\w-])sr-only(?![\\w-])';
+const STATIC_CLASS_ATTR_RE = new RegExp(
+  `(?<![\\w.-])class\\s*=\\s*(?:"[^"]*${SR_ONLY_TOKEN}[^"]*"|'[^']*${SR_ONLY_TOKEN}[^']*'|${SR_ONLY_TOKEN})`,
+);
+const QUOTED_SR_ONLY_TOKEN_RE = new RegExp(`['"][^'"]*${SR_ONLY_TOKEN}[^'"]*['"]`);
 
 /** Whether `source`'s own render template ever applies the `sr-only` class, statically or through
  *  a `class=${...}` binding. */
 export function rendersSrOnlyClass(source) {
-  const text = stripNonRenderedText(source);
+  const text = stripNonRenderedText(stripJsComments(source));
   if (STATIC_CLASS_ATTR_RE.test(text)) return true;
   return dynamicAttributeExpressions(text, 'class').some((expr) => QUOTED_SR_ONLY_TOKEN_RE.test(expr));
 }
 
-/** Whether `source` imports the named export from a `.../internal/a11y.js` specifier, tolerating a
- *  multi-line named-import list (`menu-item.class.ts`'s own a11y.js import is one).
+/** The local name `source` gives the named export of a `.../internal/a11y.js` specifier (undefined when it
+ *  does not import it), tolerating an `as` alias and a multi-line named-import list (`menu-item.class.ts`'s own a11y.js import is one).
  *
  *  Matches each `import { ... } from '...'` statement one at a time (the closing brace ends the
  *  match before the following `from` clause is even inspected), then filters to the specifier --
@@ -106,7 +104,7 @@ export function rendersSrOnlyClass(source) {
  *  '...'` doesn't satisfy the a11y.js suffix, so a single combined pattern keeps expanding right
  *  through the next statement's opening `import {` looking for one that does) and silently fold two
  *  or more real import statements into one bogus captured name list. */
-export function importsFromA11y(source, exportName) {
+function localNameFromA11y(source, exportName) {
   const importRe = /import\s*\{([\s\S]*?)\}\s*from\s*['"]([^'"]*)['"]/g;
   let match;
   while ((match = importRe.exec(source))) {
@@ -115,15 +113,23 @@ export function importsFromA11y(source, exportName) {
       .split(',')
       .map((name) => name.trim().replace(/^type\s+/, ''))
       .filter(Boolean);
-    if (names.includes(exportName)) return true;
+    for (const name of names) {
+      const [imported, local = imported] = name.split(/\s+as\s+/);
+      if (imported === exportName) return local;
+    }
   }
-  return false;
+  return undefined;
 }
 
-/** Whether `source`'s `static override styles` array literal composes the identifier `name`,
+/** Whether `source` imports the named export from `internal/a11y.js`. */
+export function importsFromA11y(source, exportName) {
+  return localNameFromA11y(source, exportName) !== undefined;
+}
+
+/** Whether `source`'s `static [override] styles` array literal composes the identifier `name`,
  *  tolerating the multi-line array shape (`graph.class.ts`'s own styles array is one). */
 export function stylesArrayIncludes(source, name) {
-  const match = source.match(/static\s+override\s+styles\s*=\s*\[([\s\S]*?)\]/);
+  const match = source.match(/\bstatic\s+(?:(?:override|readonly)\s+)*styles\s*(?::[^=]+)?=\s*\[([\s\S]*?)\]/);
   if (!match) return false;
   const identifiers = match[1]
     .split(',')
@@ -134,7 +140,9 @@ export function stylesArrayIncludes(source, name) {
 
 /** Whether a `.class.ts` file composes the shared `srOnly` export into its own styles. */
 export function composesSharedSrOnly(source) {
-  return importsFromA11y(source, 'srOnly') && stylesArrayIncludes(source, 'srOnly');
+  const code = stripJsComments(source);
+  const name = localNameFromA11y(code, 'srOnly');
+  return name !== undefined && stylesArrayIncludes(code, name);
 }
 
 const STYLES_SR_ONLY_RULE_RE = /\.sr-only\b[^;{}]*\{/;

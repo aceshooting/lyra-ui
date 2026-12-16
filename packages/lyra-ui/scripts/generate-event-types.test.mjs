@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import test from "node:test";
 
-import { collectEventMaps, generateEventTypeSource } from "./generate-event-types.mjs";
+import { collectEventMaps, generateEventClassSource, generateEventTypeSource } from "./generate-event-types.mjs";
 
 /** Collapses `docComment()`'s `\n * ` line-continuations so an assertion doesn't depend on the
  *  greedy-width-wrap point. */
@@ -134,4 +135,35 @@ test("the production source census enrolls the free-function autoloader map", ()
       "lr-autoload-traversal-error",
     ],
   });
+});
+
+test("a consumer that imports one event class does not retain the others", async () => {
+  const require = createRequire(import.meta.url);
+  const esbuild = createRequire(require.resolve("@web/dev-server-esbuild"))("esbuild");
+  const source = generateEventClassSource({
+    prefix: "lr",
+    maps: [{ name: "Map", specifier: "./map.js", events: ["lr-open", "lr-close", "lr-row-select"] }],
+  });
+  assert.match(source, /static override get eventName\(\): 'lr-open' \{ return 'lr-open'; \}/);
+  // The published build compiles class fields to assignments, then folds the syntax.
+  const compiled = await esbuild.transform(source, {
+    loader: "ts", format: "esm", target: "es2022", minifySyntax: true,
+    tsconfigRaw: { compilerOptions: { useDefineForClassFields: false } },
+  });
+  const bundled = await esbuild.build({
+    stdin: { contents: "export { LyraOpenEvent } from 'classes';" },
+    bundle: true, write: false, format: "esm", minifySyntax: true,
+    plugins: [{ name: "classes", setup(build) {
+      build.onResolve({ filter: /.*/ }, ({ path }) => ({ path, namespace: "fixture" }));
+      build.onLoad({ filter: /^classes$/, namespace: "fixture" }, () => ({ contents: compiled.code }));
+      build.onLoad({ filter: /lyra-event/, namespace: "fixture" }, () => ({
+        contents: "export class LyraEvent { constructor(type) { this.type = type; } static get [Symbol.species]() { return this; } }",
+      }));
+    } }],
+  });
+  const text = bundled.outputFiles[0].text;
+  assert.doesNotMatch(text, /lr-close|lr-row-select|LyraCloseEvent|LyraRowSelectEvent/);
+  const { LyraOpenEvent } = await import(`data:text/javascript;base64,${Buffer.from(text).toString("base64")}`);
+  assert.equal(LyraOpenEvent.eventName, "lr-open");
+  assert.equal(new LyraOpenEvent().type, "lr-open");
 });

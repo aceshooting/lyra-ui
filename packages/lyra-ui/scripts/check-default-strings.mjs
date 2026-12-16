@@ -89,6 +89,15 @@ function stringTable(node) {
   return byProperty;
 }
 
+/** The keys one initializer holds, when it is a string literal or a table of them. */
+function stringConstant(init) {
+  const value = unwrap(init);
+  const scalar = literalString(value);
+  if (scalar !== undefined) return { scalar, byProperty: new Map(), values: [scalar] };
+  const byProperty = stringTable(value);
+  return byProperty && { byProperty, values: [...byProperty.values()] };
+}
+
 /**
  * `Map<name, {scalar?: string, byProperty: Map<string, string>, values: string[]}>` for every
  * module-level `const` whose value is a string literal or an object literal of string literals.
@@ -99,37 +108,19 @@ function stringTable(node) {
  */
 export function stringConstants(program) {
   const constants = new Map();
-  // Names another module can import, so the runner can resolve a shared table
-  // (`FILE_SIZE_UNIT_KEYS`, declared once beside <lr-attachment-chip> and read by five components).
-  const exported = new Set();
   for (const statement of program.body ?? []) {
-    if (statement.type !== 'ExportNamedDeclaration') continue;
-    for (const declarator of statement.declaration?.declarations ?? []) {
-      if (declarator.id?.type === 'Identifier') exported.add(declarator.id.name);
+    const exported = statement.type === 'ExportNamedDeclaration';
+    const declaration = exported ? statement.declaration : statement;
+    // Only a module-level `const` keeps its value for every reader: `let`/`var` are reassignable and
+    // a function's own locals are resolved from the call site instead (see `lexicalConstants`).
+    if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
+    for (const { id, init } of declaration.declarations) {
+      const constant = id.type === 'Identifier' ? stringConstant(init) : undefined;
+      // Names another module can import, so the runner can resolve a shared table
+      // (`FILE_SIZE_UNIT_KEYS`, declared once beside <lr-attachment-chip> and read by five components).
+      if (constant) constants.set(id.name, { ...constant, exported });
     }
   }
-  visitAst(program, (node) => {
-    if (node.type !== 'VariableDeclarator' || node.id?.type !== 'Identifier') return;
-    const init = unwrap(node.init);
-    const scalar = literalString(init);
-    if (scalar !== undefined) {
-      constants.set(node.id.name, {
-        scalar,
-        byProperty: new Map(),
-        values: [scalar],
-        exported: exported.has(node.id.name),
-      });
-      return;
-    }
-    const byProperty = stringTable(init);
-    if (byProperty) {
-      constants.set(node.id.name, {
-        byProperty,
-        values: [...byProperty.values()],
-        exported: exported.has(node.id.name),
-      });
-    }
-  });
   return constants;
 }
 
@@ -208,7 +199,7 @@ export function resolveKeys(node, constants) {
     }
     case 'Identifier': {
       const constant = constants.get(expression.name);
-      return constant?.scalar === undefined ? undefined : [constant.scalar];
+      return constant?.scalar === undefined ? constant?.keys?.() : [constant.scalar];
     }
     default:
       return undefined;
@@ -280,31 +271,74 @@ function collectBindings(pattern, names) {
   }
 }
 
-/** Look for a preceding const in the call's own block or a parameterless expression closure. */
-function localAlias(argument, call, parents) {
-  const expression = unwrap(argument);
-  if (expression?.type !== 'Identifier') return undefined;
-  let statement = call;
-  for (let parent = parents.get(statement); parent; parent = parents.get(statement)) {
-    if (parent.type === 'BlockStatement') {
-      for (const declaration of parent.body) {
-        if (declaration === statement) break;
-        if (declaration.type !== 'VariableDeclaration' || declaration.kind !== 'const') continue;
-        const binding = declaration.declarations.find((item) =>
-          item.id.type === 'Identifier' && item.id.name === expression.name
-        );
-        if (binding) return binding.init;
-      }
-      return undefined;
+/** Whether `pattern` binds `name`. */
+function binds(pattern, name) {
+  const names = new Set();
+  collectBindings(pattern, names);
+  return names.has(name);
+}
+
+/** How `statements` declare `name` directly: its `const` initializer, `opaque`, or not at all. */
+function declarationIn(statements, name) {
+  for (const statement of statements) {
+    const declaration = statement.declaration ?? statement;
+    if (declaration.type === 'VariableDeclaration') {
+      const binding = declaration.declarations.find((item) => binds(item.id, name));
+      if (!binding) continue;
+      return declaration.kind === 'const' && binding.id.type === 'Identifier' ? { init: binding.init } : { opaque: true };
     }
-    const simpleClosure = parent.type === 'ArrowFunctionExpression' &&
-      parent.params.length === 0 && parent.body === statement;
-    if ((!simpleClosure && parent.type.includes('Function')) || parent.type.startsWith('For') ||
-        parent.type === 'CatchClause' || parent.type === 'ClassExpression' ||
-        parent.type === 'SwitchStatement') return undefined;
-    statement = parent;
+    if (['FunctionDeclaration', 'ClassDeclaration', 'TSEnumDeclaration'].includes(declaration.type) && binds(declaration.id, name)) {
+      return { opaque: true };
+    }
   }
   return undefined;
+}
+
+/** A `var` anywhere in `body`, outside nested functions, is bound in the whole function. */
+function hoistsVar(body, name) {
+  if (!body || typeof body !== 'object') return false;
+  if (Array.isArray(body)) return body.some((child) => hoistsVar(child, name));
+  if (body.type?.includes('Function') || body.type?.startsWith('Class')) return false;
+  if (body.type === 'VariableDeclaration' && body.kind === 'var') return body.declarations.some((item) => binds(item.id, name));
+  return Object.values(body).some((child) => hoistsVar(child, name));
+}
+
+/** The innermost binding of `name` visible at `node`, stopping short of the module scope. */
+function localBinding(name, node, parents) {
+  for (let scope = parents.get(node); scope && scope.type !== 'Program'; scope = parents.get(scope)) {
+    if (scope.type === 'BlockStatement' || scope.type === 'StaticBlock') {
+      const found = declarationIn(scope.body, name);
+      if (found) return found;
+    } else if (scope.type === 'SwitchStatement') {
+      const found = declarationIn(scope.cases.flatMap((branch) => branch.consequent), name);
+      if (found) return found;
+    } else if (scope.type.includes('Function')) {
+      if ((scope.params ?? []).some((parameter) => binds(parameter, name)) || binds(scope.id, name) ||
+        hoistsVar(scope.body?.body, name)) return { opaque: true };
+    } else if (scope.type.startsWith('For')) {
+      const declaration = scope.init ?? scope.left;
+      if (declaration?.type === 'VariableDeclaration' && declarationIn([declaration], name)) return { opaque: true };
+    } else if ((scope.type === 'CatchClause' && binds(scope.param, name)) ||
+      (scope.type === 'ClassExpression' && binds(scope.id, name))) return { opaque: true };
+  }
+  return undefined;
+}
+
+/**
+ * The constants as an expression at `node` sees them: a local `const` by its own initializer, any
+ * other local binding as unknown, and everything else from the module-level `constants`. `resolving`
+ * holds the initializers being resolved on this path, so a cyclic declaration reads as unknown.
+ */
+function lexicalConstants(node, constants, parents, resolving = []) {
+  return {
+    get(name) {
+      const binding = localBinding(name, node, parents);
+      if (!binding) return constants.get(name);
+      if (binding.opaque || !binding.init || resolving.includes(binding.init)) return undefined;
+      return stringConstant(binding.init) ??
+        { keys: () => resolveKeys(binding.init, lexicalConstants(binding.init, constants, parents, [...resolving, binding.init])) };
+    },
+  };
 }
 
 function literalTypeKeys(type) {
@@ -403,10 +437,18 @@ function forwardedKeys(argument, call, parents, callbacks) {
  * property read off a runtime object). Those are the calls the gate cannot vouch for, and the
  * runner counts and lists them rather than passing over them in silence.
  */
-export function localizeCalls(source, file = 'component.ts', sharedConstants = new Map(), callbackModules = new Map()) {
-  const program = parseProgram(file, source);
+export function localizeCalls(
+  source,
+  file = 'component.ts',
+  sharedConstants = new Map(),
+  callbackModules = new Map(),
+  program = parseProgram(file, source),
+) {
   // A module's own declarations win; the shared pool only fills in names it imported.
-  const constants = new Map([...sharedConstants, ...stringConstants(program)]);
+  const declared = [...sharedConstants.keys()].filter((name) => declarationIn(program.body, name));
+  const constants = new Map(sharedConstants);
+  for (const name of declared) constants.delete(name);
+  for (const [name, constant] of stringConstants(program)) constants.set(name, constant);
   const calls = [];
   const callExpressions = [];
   const parents = new WeakMap();
@@ -433,8 +475,6 @@ export function localizeCalls(source, file = 'component.ts', sharedConstants = n
       collectBindings(node.id, localBindings);
     }
   });
-  // Refuse to resolve an alias's input through a table or scalar that can be shadowed.
-  const aliasConstants = new Map([...constants].filter(([name]) => !localBindings.has(name)));
   const callbacks = importedCallbackKeys(program, file, callbackModules, localBindings);
   for (const node of callExpressions) {
     // Helpers that receive `localize` as a parameter call it bare.
@@ -446,8 +486,7 @@ export function localizeCalls(source, file = 'component.ts', sharedConstants = n
     const bareCall = node.callee?.type === 'Identifier' && node.callee.name === 'localize';
     if (!memberCall && !bareCall) continue;
     const argument = node.arguments?.[0];
-    const alias = localAlias(argument, node, parents);
-    const keys = (alias ? resolveKeys(alias, aliasConstants) : resolveKeys(argument, constants)) ??
+    const keys = resolveKeys(argument, lexicalConstants(node, constants, parents)) ??
       forwardedKeys(argument, node, parents, callbacks);
     calls.push({
       keys: keys && keys.length > 0 ? keys : undefined,
@@ -481,12 +520,13 @@ export function unresolvedLocalizeCalls(source, file = 'component.ts', sharedCon
  *
  * A name declared differently in two modules is dropped rather than merged: an over-wide key set
  * would invent findings, and "cannot resolve this" is the honest answer when two files disagree.
+ * An entry may carry its already parsed `program`.
  */
 export function sharedStringConstants(componentSources) {
   const shared = new Map();
   const conflicting = new Set();
-  for (const { file, source } of componentSources) {
-    for (const [name, constant] of stringConstants(parseProgram(file, source))) {
+  for (const { file, source, program = parseProgram(file, source) } of componentSources) {
+    for (const [name, constant] of stringConstants(program)) {
       if (!constant.exported || conflicting.has(name)) continue;
       const existing = shared.get(name);
       if (!existing) {
@@ -504,13 +544,13 @@ export function findMissingDefaultStrings(componentSources, localizationSource) 
   return missingDefaultStrings(scanLocalizeCalls(componentSources), defaultStringKeys(localizationSource));
 }
 
-function scanLocalizeCalls(sources) {
-  const shared = sharedStringConstants(sources);
-  const modules = new Map(sources.map(({ file, source }) =>
-    [file, exportedCallbackKeys(parseProgram(file, source))]
-  ));
-  return sources.flatMap(({ file, source }) =>
-    localizeCalls(source, file, shared, modules).map((call) => ({ ...call, file })),
+/** Every `localize()` call across `sources`, parsing each file once for all the passes over it. */
+export function scanLocalizeCalls(sources, parse = parseProgram) {
+  const parsed = sources.map(({ file, source }) => ({ file, source, program: parse(file, source) }));
+  const shared = sharedStringConstants(parsed);
+  const modules = new Map(parsed.map(({ file, program }) => [file, exportedCallbackKeys(program)]));
+  return parsed.flatMap(({ file, source, program }) =>
+    localizeCalls(source, file, shared, modules, program).map((call) => ({ ...call, file })),
   );
 }
 

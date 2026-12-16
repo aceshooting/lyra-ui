@@ -1854,7 +1854,7 @@ function eventMapForClass(graph, module, classDeclaration, seen = new Set()) {
  * requires every directly owned EventMap member to be documented.
  */
 export function sourceEventTypeContracts(manifest, root = packageDir) {
-  const graph = moduleGraph();
+  const graph = moduleGraph(root);
   const contracts = new Map();
   for (const moduleDoc of manifest.modules ?? []) {
     const relative = String(moduleDoc.path ?? '').replace(/^\/+/, '');
@@ -1906,7 +1906,7 @@ function exportsEventMap(module, reference) {
 
 /** Exported source identity for framework event maps inherited through private shared classes. */
 export function sourceEventMapReferences(manifest, root = packageDir) {
-  const graph = moduleGraph();
+  const graph = moduleGraph(root);
   const references = new Map();
   for (const moduleDoc of manifest.modules ?? []) {
     for (const declaration of moduleDoc.declarations ?? []) {
@@ -2157,7 +2157,7 @@ export function formControlInvalidInitValuesFromSource(source) {
 
 /** Read the imported API before treating a contextually typed `init` as known. */
 function contextualFormInvalidCallbackInits(graph, module, classDeclaration) {
-  const controllerFile = path.join(packageDir, 'src/internal/form-control-controller.ts');
+  const controllerFile = path.resolve(graph.root, 'src/internal/form-control-controller.ts');
   const controllerImports = new Set(
     [...module.imports].filter(([, imported]) =>
       imported.imported === 'FormControlController' && imported.file === controllerFile,

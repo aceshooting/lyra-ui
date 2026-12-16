@@ -259,6 +259,43 @@ try {
   await rm(collectionFixture, { recursive: true, force: true });
 }
 
+// Every authored pure annotation survives compaction, not only the reviewed initializers: a consumer
+// that imports one lazy loader must not retain its unused siblings and their chunks.
+const pureFixture = await mkdtemp(path.join(tmpdir(), 'lyra-compact-pure-'));
+try {
+  await writeFile(path.join(pureFixture, 'factory.js'), 'export function createLoader(load) { let held; return () => held ??= load(); }\n');
+  for (const name of ['first', 'second', 'third']) {
+    await writeFile(path.join(pureFixture, `${name}-runtime.js`), `export const marker = 'runtime-${name}';\n`);
+  }
+  const loaders = path.join(pureFixture, 'loaders.js');
+  await writeFile(loaders, `
+    import { createLoader } from './factory.js';
+    const prefix = [1, 2].map((value) => value * 2);
+    export const loadFirst = /* @__PURE__ */ createLoader(() => import('./first-runtime.js'));
+    export const loadSecond = /* @__PURE__ */ createLoader(() => import('./second-runtime.js').then((module) => module));
+    export const loadThird = /*#__PURE__*/ (createLoader)(() => import('./third-runtime.js'));
+    export const table = /* @__PURE__ */ new Map([['kept', /* @__PURE__ */ createLoader(() => 1)]]);
+    export const length = true ? prefix.length : 0;
+  `);
+  await compactBuildJavaScript(pureFixture);
+  const compacted = await readFile(loaders, 'utf8');
+  assert.equal(compacted.match(/\/\* @__PURE__ \*\//gu)?.length, 5, compacted);
+  assert.match(compacted, /table=\/\* @__PURE__ \*\/new Map\(\[\["kept",\/\* @__PURE__ \*\/createLoader/u);
+  assert.doesNotMatch(compacted, /PURE__ \*\/\[1,2\]\.map|PURE__ \*\/import/u, 'an unannotated call stays unannotated');
+  const consumer = await esbuild.build({
+    stdin: { contents: "export { loadFirst } from './loaders.js';", resolveDir: pureFixture },
+    bundle: true, write: false, format: 'esm', splitting: true, outdir: pureFixture,
+  });
+  // esbuild still splits a chunk for each dynamic import it saw, so judge the entry chunk itself.
+  const entry = consumer.outputFiles.find((file) => file.path.endsWith('stdin.js')).text;
+  assert.match(entry, /first-runtime/u);
+  assert.doesNotMatch(entry, /second-runtime|third-runtime|new Map/u, 'unused annotated initializers leave the bundle');
+  await compactBuildJavaScript(pureFixture);
+  assert.equal(await readFile(loaders, 'utf8'), compacted, 'a second pass is stable');
+} finally {
+  await rm(pureFixture, { recursive: true, force: true });
+}
+
 // Production diagnostics are marked side-effect free, so a consumer bundle drops each call and the
 // message it carries, while a used return value and every other module keep working.
 const diagnosticsFixture = await mkdtemp(path.join(tmpdir(), 'lyra-compact-diagnostics-'));

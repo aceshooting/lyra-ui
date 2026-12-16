@@ -37,7 +37,7 @@ function isRootOnlySelector(selector) {
 /** Violations as `selector: --name -> --referenced` strings. */
 export function rootResolvedReferenceViolations(css) {
   const rootOnly = new Map();
-  const reDeclared = new Set();
+  const reDeclared = new Map();
   for (const declaration of readDeclarations(css)) {
     if (!declaration.property.startsWith('--') || !declaration.selector) continue;
     const selectors = splitTopLevel(declaration.selector, ',').map((selector) => selector.trim().replace(/\s+/g, ' '));
@@ -45,18 +45,22 @@ export function rootResolvedReferenceViolations(css) {
       if (!rootOnly.has(declaration.property)) rootOnly.set(declaration.property, { selector: declaration.selector.trim(), refs: new Set() });
       for (const name of references(declaration.value)) rootOnly.get(declaration.property).refs.add(name);
     } else {
-      reDeclared.add(declaration.property);
+      const boundaries = reDeclared.get(declaration.property) ?? new Set();
+      for (const selector of selectors) boundaries.add(selector);
+      reDeclared.set(declaration.property, boundaries);
     }
   }
   const violations = [];
   for (const [name, { selector, refs }] of rootOnly) {
+    // A boundary that re-declares this name too substitutes its value again there.
+    const own = reDeclared.get(name) ?? new Set();
     const seen = new Set();
     const stack = [...refs];
     while (stack.length) {
       const ref = stack.pop();
       if (seen.has(ref) || ALLOWED.has(ref)) continue;
       seen.add(ref);
-      if (reDeclared.has(ref)) violations.push(`${selector}: ${name} -> ${ref}`);
+      if ([...(reDeclared.get(ref) ?? [])].some((boundary) => !own.has(boundary))) violations.push(`${selector}: ${name} -> ${ref}`);
       else if (rootOnly.has(ref)) stack.push(...rootOnly.get(ref).refs);
     }
   }

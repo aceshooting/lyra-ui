@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -11,6 +11,7 @@ import {
   checkDocumentedSpecifiers,
   checkWorkspaceDocumentedSpecifiers,
   collectDocumentedSpecifiers,
+  workspacePackageDirs,
 } from './check-doc-specifiers.mjs';
 
 // The production tree must always pass -- this is the gate itself, run against reality.
@@ -222,6 +223,9 @@ try {
     './components/lr-markdown-core.js': './dist/components/lr-markdown-core.js',
     './components/charts/chart/chart-colors.js': './dist/components/charts/chart/chart-colors.js',
     './theme/*': './dist/theme/*',
+    './components/closed/*': null,
+    './components/open/*': './dist/open/*',
+    './components/open/private.js': null,
   };
   const directories = new Set(['pdf-viewer', 'markdown', 'chart']);
   const text = [
@@ -232,17 +236,50 @@ try {
     'The palette is in `.../chart/chart-colors.js`; the peer is `chart.js`.',
     'A theme route `theme/gemstones.js` and an unrelated `helper.js` are not judged.',
     '| module | `pdf-viewer.js` | removed |',
+    'Blocked: `components/closed/a.js`, `components/open/private.js`; open: `components/open/a.js`.',
   ].join('\n');
   assert.deepEqual(abbreviatedRouteFindings([['doc.md', text]], exportsMap, directories), [
     'doc.md:1 names `pdf-viewer.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
     'doc.md:2 names `.../markdown/markdown-core.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
     'doc.md:2 names `../markdown/markdown-core.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
     'doc.md:3 names `components/viewers/pdf-viewer/pdf-viewer.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
+    'doc.md:8 names `components/closed/a.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
+    'doc.md:8 names `components/open/private.js`, which no package.json#exports route provides; registration entries are `components/lr-<tag>.js`',
   ]);
   assert.ok(
     [...BARE_ROUTE_EXCEPTIONS.values()].every((reason) => reason.length > 0),
     'every bare-route exception states what the name refers to',
   );
+}
+
+// Cross-package references, blocked routes, and a package without an exports map.
+{
+  const workspace = mkdtempSync(join(tmpdir(), 'lyra-doc-workspace-'));
+  const file = (name, contents) => {
+    mkdirSync(dirname(join(workspace, name)), { recursive: true });
+    writeFileSync(join(workspace, name), contents);
+  };
+  try {
+    file('ui/package.json', JSON.stringify({
+      name: '@scope/ui',
+      exports: { '.': './a.js', './open/*': './open/*', './open/private.js': null, './closed/*': null, './worker.mjs': './w.mjs' },
+    }));
+    file('ui/README.md', 'Use `@scope/ui/worker.mjs`, `@scope/ui/open/a.js` and `@scope/ui/closed/a.js`.\n');
+    file('map/package.json', JSON.stringify({ name: '@scope/map', exports: './index.js' }));
+    file('map/README.md', "import '@scope/map';\nimport '@scope/ui/open/private.js';\nSee `@scope/ui/missing.cjs`.\n");
+    file('open/package.json', JSON.stringify({ name: '@scope/open' }));
+    file('open/README.md', "import '@scope/open/anything.js';\nimport('@scope/ui/<entry>');\n");
+    file('tool/package.json', JSON.stringify({ name: '@scope/tool', private: true }));
+    const directories = workspacePackageDirs(workspace);
+    assert.deepEqual(directories.map((directory) => basename(directory)), ['map', 'open', 'ui']);
+    assert.deepEqual(checkWorkspaceDocumentedSpecifiers(directories).findings, [
+      '@scope/ui/closed/a.js is documented as an import in README.md but does not resolve through package.json#exports',
+      '@scope/ui/missing.cjs is documented as an import in README.md of @scope/map but does not resolve through the package.json#exports of @scope/ui',
+      '@scope/ui/open/private.js is documented as an import in README.md of @scope/map but does not resolve through the package.json#exports of @scope/ui',
+    ]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 }
 
 console.log('documented package specifier checks passed.');

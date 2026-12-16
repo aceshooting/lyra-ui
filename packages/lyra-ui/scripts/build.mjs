@@ -163,3 +163,5 @@ console.log(`Optional peer imports guarded: ${guardedPeers.imports} across ${gua
 // every JavaScript rewrite so its source ships as written, outside the browser module graph.
 await cp(join(packageDir, 'src', 'vite', 'theme-bootstrap.mjs'), join(packageDir, 'dist', 'vite', 'theme-bootstrap.js'));
 await cp(join(packageDir, 'src', 'theme', 'optional-look-bootstrap.mjs'), join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.mjs'));
+// A bare import of the classic script is its only use, so its declaration has no exports.
+await writeFile(join(packageDir, 'dist', 'theme', 'optional-look-bootstrap.d.mts'), 'export {};\n');

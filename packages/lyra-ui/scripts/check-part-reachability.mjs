@@ -483,16 +483,36 @@ export function checkRecursivePartForwarding(classFile, classSource) {
 // Rule 3: part-compound
 // ---------------------------------------------------------------------------
 
+/** Offset just past the pseudo-classes and pseudo-elements chained directly at `start`. */
+function pseudoChainEnd(css, start) {
+  let end = start;
+  for (;;) {
+    const pseudo = /^::?[A-Za-z-][\w-]*/.exec(css.slice(end, end + 64));
+    if (!pseudo) return end;
+    end += pseudo[0].length;
+    if (css[end] !== '(') continue;
+    let depth = 0;
+    do {
+      if (css[end] === '(') depth += 1;
+      else if (css[end] === ')') depth -= 1;
+      end += 1;
+    } while (depth > 0 && end < css.length);
+  }
+}
+
 /**
  * Findings for `::part(x)` followed by anything a pseudo-element may not be followed by: an
  * attribute selector, a class or id, or any combinator (descendant, `>`, `+`, `~`). Pseudo-classes
- * and pseudo-elements attached directly to the `)` are valid and pass.
+ * and pseudo-elements attached directly to the `)` are valid and pass; what follows them is held to
+ * the same rule.
  */
 export function checkPartCompounds(file, styleSource) {
   const stripped = stripStyleComments(styleSource);
   const findings = [];
   for (const match of stripped.matchAll(/::part\([^)]*\)/g)) {
-    const after = stripped.slice(match.index + match[0].length);
+    const partEnd = match.index + match[0].length;
+    const compoundEnd = pseudoChainEnd(stripped, partEnd);
+    const after = stripped.slice(compoundEnd);
     const line = lineOf(stripped, match.index);
     const gap = /^\s*/.exec(after)[0];
     const next = after.slice(gap.length)[0];
@@ -505,7 +525,7 @@ export function checkPartCompounds(file, styleSource) {
       reason = 'a class selector -- a class inside another shadow root is not selectable; give the element its own part name';
     else if (gap.length === 0 && after[0] === '#')
       reason = 'an id selector -- an id inside another shadow root is not selectable; give the element its own part name';
-    else if (gap.length > 0 && next !== undefined && '>+~'.includes(next))
+    else if (next !== undefined && '>+~'.includes(next))
       reason = 'a combinator -- ::part() matches a single element and cannot reach its subtree or siblings; give the target its own part name';
     // A gap followed by the start of another compound selector is a descendant combinator. Anything
     // that ends or continues the *same* selector (`{`, `,`, `)`, a closing template backtick, a `$`
@@ -514,7 +534,7 @@ export function checkPartCompounds(file, styleSource) {
       reason = 'a descendant selector -- ::part() matches a single element and cannot reach into its subtree; give the descendant its own part name';
     if (!reason) continue;
     findings.push(
-      `${rel(file)}:${line} [part-compound] '${match[0]}' is followed by ${reason}. Per Selectors L4 a ` +
+      `${rel(file)}:${line} [part-compound] '${stripped.slice(match.index, compoundEnd)}' is followed by ${reason}. Per Selectors L4 a ` +
         `pseudo-element may only be followed by pseudo-classes, so this rule parses but never matches`,
     );
   }
