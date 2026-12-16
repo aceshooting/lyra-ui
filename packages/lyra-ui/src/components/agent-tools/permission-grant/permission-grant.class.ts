@@ -45,9 +45,9 @@ const DECISION_LABEL_KEY: Record<PermissionGrantDecision, string> = {
  *   decision }`. The host owns authorization and the controlled `status` value. Not cancelable,
  *   because the event is itself the request: a click changes no state. A host refuses or defers a
  *   decision by leaving `status` at `pending`, and settles it by assigning `status`.
- * @csspart base - The fieldset and overall request group.
+ * @csspart base - The labelled `role="group"` request panel.
  * @cssprop [--lr-panel-frame-bg=var(--lr-color-surface)] - Fill of `[part='base']`. Shared by every
- *   fieldset panel of this family, so one declaration retunes them together.
+ *   group panel of this family, so one declaration retunes them together.
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
@@ -165,7 +165,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
   override render(): TemplateResult {
     const visibleLabel = this.label == null ? this.localize('permissionGrantLabel') : this.label;
     const hostLabel = hostAriaLabel(this);
-    // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
+    // The legend names the group; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('permissionGrantLabel') : undefined);
     const scope = this.scope;
     const status = this.status;
@@ -178,8 +178,10 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
     const requestId = this.identifiedRequestId;
     const identified = requestId !== null;
     return html`
-      <fieldset part="base" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
-        <legend part="legend">${visibleLabel}</legend>
+      <div part="base" role="group"
+        aria-label=${groupName ?? nothing}
+        aria-labelledby=${groupName === undefined ? 'legend' : nothing}>
+        <div part="legend" id="legend">${visibleLabel}</div>
         ${this.description ? html`<p part="description">${this.description}</p>` : nothing}
         <div part="scope-row">
           <span part="scope-label">${this.localize('permissionGrantScopeLabel')}</span>
@@ -204,7 +206,7 @@ export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap
               `)}
             </div>`
           : nothing}
-      </fieldset>
+      </div>
     `;
   }
 }

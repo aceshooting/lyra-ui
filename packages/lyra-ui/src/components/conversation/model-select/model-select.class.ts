@@ -7,6 +7,7 @@ import { publicCollectionTruncation, collectionSupport } from '../../../internal
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { isLiveDisabled } from '../../../internal/form-associated.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
 import { emitPopupEvent } from '../../../internal/popup-controller.js';
 import type { LyraSize } from '../../../internal/variants.js';
@@ -327,7 +328,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     },
     onControlFocus: (event) => this.captureModeFocus(event),
     onControlBlur: (event) => {
-      if (!this.effectiveDisabled) this.touched = true;
+      if (!isLiveDisabled(this)) this.touched = true;
       this.retireModeFocusAfterBlur(event);
     },
     forwardFreeInputClick: true,
@@ -494,7 +495,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         aria-describedby=${describedBy || nothing}
         aria-required=${this.required ? 'true' : 'false'}
         aria-readonly=${this.readonly ? 'true' : 'false'}
-        aria-invalid=${hasError || (this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+        aria-invalid=${hasError || this.showsInvalid ? 'true' : 'false'}
         ?disabled=${this.effectiveDisabled}
         @click=${this.onTriggerClick}
         @keydown=${this.onTriggerKeyDown}
@@ -530,7 +531,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
           value: this.open ? this.query : this.labelFor(this.value),
           name: catalogControlName(this, hasLabel, this.placeholder, this.localize('model')),
           describedBy,
-          invalid: hasError || (this.touched && !this.internals.validity.valid),
+          invalid: hasError || this.showsInvalid,
           onInput: this.onInput,
           onKeyDown: this.onInputKeyDown,
           onFocus: this.onInputFocus,

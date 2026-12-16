@@ -8,7 +8,7 @@ import { hasSlotContent } from '../../../internal/slot-content.js';
 import { downloadIcon, fileIcon } from '../../../internal/icons.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { safeDownloadHref, safeFetchUrl, safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeDownloadHref, safeFetchUrlFor, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import {
   isResourceLimitError,
   LyraUserFacingError,
@@ -19,6 +19,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './document-preview.styles.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { RegionHitTargetsController } from '../../../internal/region-hit-targets.js';
+import { VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
 import { viewerErrorStyles, viewerFrameStyles } from '../viewer-frame.js';
 import {
   regionHighlightLabel,
@@ -322,8 +323,9 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   @property({ converter: blankNumberConverter(undefined) }) progress?: number;
 
   /** Shown (via `[part="error"]`) while `status="error"`. Caller-supplied text, not routed through
-   *  `localize()` -- app/network data, not library copy. */
-  @property({ attribute: 'error-text' }) errorText = '';
+   *  `localize()` -- app/network data, not library copy. Unset shows the localized generic error;
+   *  an explicit empty string shows none. */
+  @property({ attribute: 'error-text' }) errorText?: string;
 
   /** A CSS length (e.g. `"24rem"`); once set, `[part="body"]` scrolls
    *  internally past this height instead of growing the page — same
@@ -346,7 +348,8 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** Display-only region highlights over the image-format preview (see the class doc's format-
    * dispatch scope -- text/generic formats never render these). IDs are trimmed and must be
    * nonempty; the first record for an ID is retained and blank or later duplicates are ignored.
-   * Re-assigning the same array is a no-op. */
+   * At most 100 region highlights paint at once: the first ones in caller order, with the
+   * `activeHighlightId` match always among them. Re-assigning the same array is a no-op. */
   @property({ attribute: false })
   get highlights(): readonly LyraHighlight[] { return this._highlights; }
   set highlights(value: readonly LyraHighlight[]) {
@@ -367,7 +370,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   /** The `src` whose image failed to load; a different `src` clears the failure. */
   @state() private imageFailedSrc: string | null = null;
   private readonly regionTargets = new RegionHitTargetsController(this, () =>
-    this._regionHighlights.map(({ anchor }) => anchor.rect));
+    this.paintedRegionHighlights().map(({ anchor }) => anchor.rect));
   // The scroll bodies are the preview's only named owners, so they take the host name first.
   private readonly scrollRegions = trackScrollRegions(this, () => {
     const name = resolveAccessibleName(this, this.displayName) ?? this.localize('documentPreviewGenericFile');
@@ -504,7 +507,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.syncAnnouncementState();
-    if (changed.has('highlights')) {
+    if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.regionTargets.sync();
       // Hit-target sizing runs after the controller measured, and can change the body's overflow.
       this.scrollRegions.sync();
@@ -526,10 +529,10 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     await this.textSource.begin(src, this.localBlob);
   }
 
-  /** `safeFetchUrl()` against the owner document's realm, which can differ after adoption. */
+  /** `safeFetchUrl()` against the owner document, which can differ after adoption; a windowless
+   *  document applies only the fixed scheme allowlist, never this window's location. */
   private ownerSafeFetchUrl(url: string): string | null {
-    const view = this.ownerDocument?.defaultView;
-    return view ? safeFetchUrl(url, view.URL, view.location) : safeFetchUrl(url);
+    return safeFetchUrlFor(this, url);
   }
 
   private syncAnnouncementState(): void {
@@ -545,7 +548,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       this.announcements.transition(
         'preview',
         'error',
-        this.errorText || this.localize('documentPreviewGenericError'),
+        this.errorText ?? this.localize('documentPreviewGenericError'),
       );
       return;
     }
@@ -672,8 +675,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   };
 
   private ownerSafeMediaSrc(url: string): string | null {
-    const view = this.ownerDocument?.defaultView;
-    return view ? safeMediaSrc(url, view.URL, view.location) : safeMediaSrc(url);
+    return safeMediaSrcFor(this, url);
   }
 
   private stopPanZoomEvent(event: Event): void {
@@ -681,7 +683,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   }
 
   private renderZoomableWrapper(content: TemplateResult): TemplateResult {
-    const highlights = this._regionHighlights;
+    const highlights = this.paintedRegionHighlights();
     const showActions = this.regionTargets.showActions(highlights.length);
     const inner = html`<div class="zoom-content" ${ref(this.regionTargets.bind)}>
       ${content}${renderRegionHighlightLayer(highlights, this.activeHighlightId, !showActions,
@@ -689,10 +691,37 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
     </div>`;
     const frame = this.zoomable ? html`<lr-pan-zoom
       exportparts="viewport:frame-viewport, content:frame-content, controls:frame-controls, zoom-in:frame-zoom-in, zoom-out:frame-zoom-out, reset:frame-reset"
+      .strings=${this.strings}
       @lr-zoom-change=${this.stopPanZoomEvent}
+      @focus=${this.stopPanZoomEvent}
+      @blur=${this.stopPanZoomEvent}
     >${inner}</lr-pan-zoom>` : inner;
     return html`${frame}${renderRegionHighlightActions(highlights, this.activeHighlightId, this.highlightActionLabel,
       this.renderRoot, () => this.effectiveDirection === 'rtl', this.activateHighlight, showActions)}`;
+  }
+
+  private paintedMemo?: {
+    regions: readonly ProjectedRegionHighlight[];
+    active: string | null;
+    painted: readonly ProjectedRegionHighlight[];
+  };
+
+  /** At most `VIEWER_PAINTED_HIGHLIGHT_LIMIT` region highlights, in caller order, always including
+   *  the active one; memoized per region set and active id for render and hit-target sizing. */
+  private paintedRegionHighlights(): readonly ProjectedRegionHighlight[] {
+    const regions = this._regionHighlights;
+    const active = this.activeHighlightId;
+    const memo = this.paintedMemo;
+    if (memo && memo.regions === regions && memo.active === active) return memo.painted;
+    let painted = regions;
+    if (regions.length > VIEWER_PAINTED_HIGHLIGHT_LIMIT) {
+      const activeIndex = active === null ? -1 : regions.findIndex((region) => region.id === active);
+      const keepActive = activeIndex >= VIEWER_PAINTED_HIGHLIGHT_LIMIT;
+      const head = regions.slice(0, VIEWER_PAINTED_HIGHLIGHT_LIMIT - (keepActive ? 1 : 0));
+      painted = Object.freeze(keepActive ? [...head, regions[activeIndex]!] : head);
+    }
+    this.paintedMemo = { regions, active, painted };
+    return painted;
   }
 
   private projectRegionHighlights(
@@ -731,17 +760,18 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
     const { src, data, mimeType, ownerDocument } = this;
     const regions = this._regionHighlights;
+    const painted = this.paintedRegionHighlights();
     let region: ProjectedRegionHighlight | undefined;
     if (typeof target === 'string') {
-      region = regions.find((highlight) => highlight.id === target);
+      region = painted.find((highlight) => highlight.id === target);
     } else {
       const directHighlight = this.highlights.find((highlight) => highlight.anchor === target);
       if (directHighlight) {
-        region = regions.find((highlight) => highlight.id === directHighlight.id);
+        region = painted.find((highlight) => highlight.id === directHighlight.id);
       } else {
         const targetRegion = projectRegionAnchor(target);
         if (targetRegion) {
-          region = regions.find((highlight) =>
+          region = painted.find((highlight) =>
             sameRegionRect(highlight.anchor, targetRegion),
           );
         }
@@ -802,7 +832,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   private renderBody(): TemplateResult {
     if (this.status === 'converting')
       return this.renderSpinner(this.localize('convertingDocument'), this.progress);
-    if (this.status === 'error') return this.renderError(this.errorText);
+    if (this.status === 'error') return html`<div part="error">${this.errorText ?? this.localize('documentPreviewGenericError')}</div>`;
 
     if (this.localFailure) return this.renderError(this.localFailure());
     switch (this.format) {

@@ -10,6 +10,8 @@ import type JSZipType from 'jszip';
 import { assembleZip, zipEntry } from './fixtures/zip-builder.js';
 import { viewerHostRole } from '../viewer-semantic-owner.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+import { TextQuoteIndex } from '../../../internal/text-quote-index.js';
+import type { TextQuoteScope } from '../../../internal/text-quote.js';
 
 /** Adopted constructed sheets in a root that carry the archive's nested highlight rules. */
 const highlightSheetCount = (root: ShadowRoot | null | undefined): number =>
@@ -1477,6 +1479,120 @@ describe('<lr-archive-viewer> search input and live labels', () => {
       el.strings = { archiveViewerFile: 'Fichier', archiveViewerFolder: 'Dossier' };
       await el.updateComplete;
       await waitUntil(() => kinds().includes('Fichier') && kinds().includes('Dossier'), 'the rows take the new labels');
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe('lr-archive-viewer source, scope and locale hardening', () => {
+  it('retires a pending entry anchor when the archive is replaced', async () => {
+    const el = await fixture<LyraArchiveViewer>(html`<lr-archive-viewer></lr-archive-viewer>`);
+    const first = await buildZip({ 'a.txt': 'x' });
+    const second = await buildZip({ 'target.txt': 'x' });
+    let restore = stubFetch(first);
+    try {
+      el.src = 'https://example.test/first.zip';
+      await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list') !== null);
+      const pending = el.scrollToAnchor({ kind: 'fragment', id: 'target.txt' });
+      await aTimeout(20);
+      restore();
+      restore = stubFetch(second);
+      el.src = 'https://example.test/second.zip';
+      expect(await pending).to.equal(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps hidden entry kind and size text out of the text-quote scope', async () => {
+    const { el, list, restore } = await listingWithEntries(['folder/', 'report.txt']);
+    try {
+      await settleVirtualList();
+      const root = list.shadowRoot!.querySelector('[part="spacer"]')!;
+      const scope = (el as unknown as { buildTextScope(root: Element): TextQuoteScope }).buildTextScope(root);
+      expect(scope.text).to.include('report.txt');
+      expect(scope.text).not.to.include('File');
+      expect(scope.text).not.to.include('Folder');
+      expect(scope.text).not.to.match(/\d\s*B/);
+    } finally {
+      restore();
+    }
+  });
+
+  it('normalizes the quote once instead of once per entry probe', async () => {
+    const names = Array.from({ length: 1_500 }, (_, index) => `e${String(index).padStart(5, '0')}.txt`);
+    const { el, restore } = await listingWithEntries(names);
+    const original = TextQuoteIndex.prototype.resolve;
+    let probes = 0;
+    TextQuoteIndex.prototype.resolve = function (this: TextQuoteIndex, ...args: Parameters<TextQuoteIndex['resolve']>) {
+      probes++;
+      return original.apply(this, args);
+    };
+    // One resolution pass, without the retry loop repeating it.
+    (el as unknown as { anchorTimeoutMs: number }).anchorTimeoutMs = 0;
+    try {
+      const quote = 'q'.repeat(4_000);
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote })).to.equal(false);
+      // The quote is normalized once; an entry name that cannot contain it costs no anchor work.
+      expect(probes).to.equal(0);
+    } finally {
+      TextQuoteIndex.prototype.resolve = original;
+      restore();
+    }
+  });
+
+  it('relabels mounted rows on a strings change after the virtual list has settled', async () => {
+    const { el, list, restore } = await listingWithEntries(['folder/', 'sample.txt']);
+    try {
+      const kinds = (): string[] => Array.from(list.shadowRoot!.querySelectorAll('[part~="entry-kind"]'), node => node.textContent ?? '');
+      await settleVirtualList();
+      await settleVirtualList();
+      await list.updateComplete;
+      expect(kinds()).to.include('File');
+      el.strings = { archiveViewerFile: 'Fichier', archiveViewerFolder: 'Dossier' };
+      await el.updateComplete;
+      await list.updateComplete;
+      await settleVirtualList();
+      expect(kinds()).to.include('Fichier');
+      expect(kinds()).to.include('Dossier');
+    } finally {
+      restore();
+    }
+  });
+
+  it('reaches a late entry with a long quote and skips entries that cannot hold it', async () => {
+    const long = 'LÉ '.repeat(900).trim();
+    const names = [...Array.from({ length: 1_400 }, (_, index) => `e${String(index).padStart(5, '0')}.txt`), `${long}.txt`];
+    const { el, restore } = await listingWithEntries(names);
+    const original = TextQuoteIndex.prototype.resolve;
+    let probes = 0;
+    TextQuoteIndex.prototype.resolve = function (this: TextQuoteIndex, ...args: Parameters<TextQuoteIndex['resolve']>) {
+      probes++;
+      return original.apply(this, args);
+    };
+    (el as unknown as { anchorTimeoutMs: number }).anchorTimeoutMs = 0;
+    try {
+      // Another case and a decomposed accent still match, as they do in the rendered row.
+      const quote = long.toLowerCase().normalize('NFD').slice(0, 3_000);
+      expect(await el.scrollToAnchor({ kind: 'text-quote', quote })).to.equal(true);
+      expect(probes).to.be.below(10);
+    } finally {
+      TextQuoteIndex.prototype.resolve = original;
+      restore();
+    }
+  });
+
+  it('reads an accessor-backed quote once per pass, so its cost cannot change mid-scan', async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `e${index}.txt`);
+    const { el, restore } = await listingWithEntries(names);
+    try {
+      let reads = 0;
+      const anchor = { kind: 'text-quote' as const, get quote(): string { reads++; return reads === 1 ? '' : 'q'.repeat(4_000); } };
+      expect(await (el as unknown as { applyAnchor(anchor: unknown): Promise<boolean> }).applyAnchor(anchor)).to.equal(false);
+      expect(reads).to.equal(1);
+      const throwing = { kind: 'text-quote' as const, get quote(): string { throw new Error('hostile'); } };
+      expect(await (el as unknown as { applyAnchor(anchor: unknown): Promise<boolean> }).applyAnchor(throwing)).to.equal(false);
     } finally {
       restore();
     }

@@ -9,6 +9,7 @@ import {
 } from '../../../../test/wtr-mouse.js';
 import { LyraGraph, type LyraGraphEdge } from '../../lr-graph.js';
 import { drawGraphScene } from './graph-canvas.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const nodes = [
@@ -656,4 +657,41 @@ describe('graph input and lifecycle hardening', () => {
     frameDoc.body.appendChild(frameDoc.adoptNode(graph));
     expect(await pending).to.equal(false);
   });
+});
+
+for (const renderer of ['svg', 'canvas'] as const) {
+  it(`renders no template whitespace around the ${renderer} graph under an inherited preserving white-space`, async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap"
+      ><lr-graph renderer=${renderer} .nodes=${nodes} .edges=${[{ source: 'a', target: 'b', label: 'links' }]}></lr-graph
+      ><lr-graph renderer=${renderer}></lr-graph></div>`);
+    const [graph, empty] = [...wrapper.querySelectorAll<LyraGraph>('lr-graph')];
+    expect(renderedTemplateWhitespace(wrapper), 'before the layout engine is ready').to.deep.equal([]);
+    await waitUntil(() => graph!.getNodePosition('b') != null && empty!.shadowRoot!.querySelector('[part="empty"]'),
+      'graphs rendered', { timeout: 5000 });
+    await graph!.updateComplete;
+    expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
+  });
+}
+
+it('renders no template whitespace around the source navigator under an inherited preserving white-space', async () => {
+  const records = nodes.map((value, order) => ({ key: `node:${value.id}`, order, value: { kind: 'node' as const, value } }));
+  const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap"><lr-graph></lr-graph></div>`);
+  const graph = wrapper.querySelector<LyraGraph>('lr-graph')!;
+  const total = { nodes: 2, edges: 0 };
+  graph.graphSource = {
+    revision: 1,
+    records: {
+      revision: 1,
+      query: async () => ({ rows: records, total: 2, summary: total }),
+      locate: async (key) => records.findIndex((record) => record.key === key),
+      lookup: async (keys) => records.filter((record) => keys.includes(record.key)),
+    },
+    scene: async () => ({
+      nodes: records.map((record, index) => ({ key: record.key, value: record.value.value, position: { x: index * 50, y: 0, z: 0 } })),
+      edges: [], total, coverage: 'neighborhood', worldBounds: null,
+    }),
+  };
+  await waitUntil(() => graph.shadowRoot!.querySelector('[data-source-key]'), 'source rows rendered', { timeout: 5000 });
+  await graph.updateComplete;
+  expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
 });

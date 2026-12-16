@@ -27,6 +27,13 @@ export interface LyraSourceListEventMap {
 /** Author attributes that decide whether a slotted item can take list semantics. */
 const ITEM_SEMANTIC_ATTRIBUTES = ['role', 'tabindex', 'contenteditable'];
 
+/** The id a card reports in its own events: a card normalizes a missing or non-string
+ *  `sourceId` to `''`, so the ownership check compares against that same spelling. */
+function cardEventId(card: Element): string {
+  const sourceId = (card as Element & { sourceId?: unknown }).sourceId;
+  return typeof sourceId === 'string' ? sourceId : '';
+}
+
 /**
  * `<lr-source-list>` — a collapsible "Sources" panel for one chat message,
  * grouping a set of `<lr-source-card>` children (its default-slot light-DOM
@@ -51,6 +58,8 @@ const ITEM_SEMANTIC_ATTRIBUTES = ['role', 'tabindex', 'contenteditable'];
  * semantics. Native controls and other semantic children retain their
  * semantics; their presence leaves the wrapper unroled rather than imposing
  * an invalid list context.
+ * The list writes item roles only while connected: children changed on a
+ * detached list keep their authored roles until it reconnects.
  *
  * @customElement lr-source-list
  * @slot - `<lr-source-card>` elements, neutral `<div>`/`<span>` wrappers, or
@@ -184,7 +193,9 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
   private syncItemRoles(elements: Element[]): void {
     this.roleObserver.clear();
     const assigned = new Set(elements);
-    const hasListSemantics = elements.every((element) =>
+    // A detached list owns no semantics: writing `listitem` onto children while the role observer
+    // is off would later be reconciled against author roles it never saw.
+    const hasListSemantics = this.isConnected && elements.every((element) =>
       this.isCompatibleListItem(element)
     );
     const list = this.shadowRoot?.querySelector('[part="list"]');
@@ -341,7 +352,7 @@ export class LyraSourceList extends LyraElement<LyraSourceListEventMap> {
     if (!origin || !isElement(origin) || origin.localName !== tag('source-card') ||
       !(this.contains(origin) || (this.assignedItems() ?? []).some((item) => item.contains(origin))) ||
       !detail || typeof detail.expanded !== 'boolean' ||
-      typeof detail.itemId !== 'string' || detail.itemId !== (origin as Element & { sourceId?: unknown }).sourceId) return;
+      typeof detail.itemId !== 'string' || detail.itemId !== cardEventId(origin)) return;
     event.stopPropagation();
     this.emit('lr-toggle', { expanded: detail.expanded, itemId: detail.itemId });
   };

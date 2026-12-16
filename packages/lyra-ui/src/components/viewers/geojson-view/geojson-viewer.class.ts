@@ -187,8 +187,37 @@ function defineClonedMember(parent: GraphParent, key: string | number, value: un
   } else (parent as Record<string | number, unknown>)[key] = value;
 }
 
+/** Brand checks that succeed only on a built-in carrying internal slots. Each reads the slot
+ *  directly, so neither a prototype swap nor `Symbol.toStringTag` can disguise or fake one. */
+const SLOT_BRAND_CHECKS: ReadonlyArray<(value: object) => unknown> = [
+  (value) => Date.prototype.getTime.call(value),
+  (value) => Reflect.apply(Object.getOwnPropertyDescriptor(Map.prototype, 'size')!.get!, value, []),
+  (value) => Reflect.apply(Object.getOwnPropertyDescriptor(Set.prototype, 'size')!.get!, value, []),
+  (value) => WeakMap.prototype.has.call(value as WeakMap<object, unknown>, value),
+  (value) => WeakSet.prototype.has.call(value as WeakSet<object>, value),
+  (value) => Reflect.apply(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!, value, []),
+  (value) => Reflect.apply(Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')!.get!, value, []),
+  (value) => Boolean.prototype.valueOf.call(value),
+  (value) => Number.prototype.valueOf.call(value),
+  (value) => String.prototype.valueOf.call(value),
+];
+
+/** Whether `value` is a typed array, `DataView` or another slot-backed built-in object. */
+function isSlotBackedBuiltin(value: object): boolean {
+  if (ArrayBuffer.isView(value)) return true;
+  for (const check of SLOT_BRAND_CHECKS) {
+    try {
+      check(value);
+      return true;
+    } catch {
+      // Not this brand.
+    }
+  }
+  return false;
+}
+
 /** Walks the graph under the node/depth/text ceilings, rejecting cycles, shared objects and
- *  non-JSON values. With `copy`, the same single read of every own enumerable member also builds
+ *  non-JSON values (including slot-backed built-ins such as `Date` or `Map`). With `copy`, the same single read of every own enumerable member also builds
  *  a plain private clone (a getter runs once, an inherited `toJSON()` never does), returned as
  *  the admitted value; without it the walk only validates and returns `root`. */
 function admitGeoJsonGraph(root: unknown, copy = false): unknown {
@@ -204,6 +233,8 @@ function admitGeoJsonGraph(root: unknown, copy = false): unknown {
   const seen = new WeakSet<object>();
   let graphUnits = 0;
   let textUnits = 0;
+  /** Every container clone, frozen once the walk completes so the published snapshot is immutable. */
+  const frozen: object[] = [];
 
   const accountGraphUnit = (): void => {
     graphUnits++;
@@ -253,6 +284,7 @@ function admitGeoJsonGraph(root: unknown, copy = false): unknown {
         );
       }
       const clone: unknown[] | null = copy ? new Array<unknown>(length) : null;
+      if (clone) frozen.push(clone);
       place(task, clone);
       for (let index = length - 1; index >= 0; index--) {
         const descriptor = Object.getOwnPropertyDescriptor(value, index);
@@ -262,7 +294,11 @@ function admitGeoJsonGraph(root: unknown, copy = false): unknown {
       continue;
     }
 
+    // JSON has no Date, Map, Set, typed-array or similar built-in values: their contents live in
+    // internal slots, so copying own members would silently render `{}` in their place.
+    if (isSlotBackedBuiltin(value)) throw new TypeError('invalid JSON value');
     const clone: Record<string, unknown> | null = copy ? {} : null;
+    if (clone) frozen.push(clone);
     place(task, clone);
     for (const key of Object.keys(value)) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
@@ -277,6 +313,7 @@ function admitGeoJsonGraph(root: unknown, copy = false): unknown {
       });
     }
   }
+  for (const container of frozen) Object.freeze(container);
   return result;
 }
 
@@ -546,6 +583,8 @@ type GeoJsonViewerState =
       zoom: number;
       peerAvailable: boolean;
       dataLayers?: readonly LyraMapGeoJsonDataLayer[];
+      /** Data bounds, kept to frame a map that was rebuilt after a genuine reconnect. */
+      bounds?: GeoBounds | null;
     }
   | { kind: 'error'; message: () => string };
 
@@ -646,12 +685,13 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
    * Already-parsed GeoJSON (a `FeatureCollection`, `Feature` or bare geometry) to render instead of
    * fetching `src`. When set to anything but `null`/`undefined` it takes precedence over `src`,
    * which is not fetched; `null` restores `src`. The value must be JSON-compatible plain data (no
-   * `undefined`, functions, accessors, non-finite numbers, or object reused at two places in the
-   * graph) and is admitted under the same shape validation and feature, position, nesting, text and
+   * `undefined`, functions, accessors, non-finite numbers, object reused at two places in the
+   * graph, or slot-backed built-in such as a `Date`, `Map`, `Set` or typed array) and is
+   * admitted under the same shape validation and feature, position, nesting, text and
    * serialized-size ceilings as a fetched document, rendering the localized invalid or too-large
-   * message on failure. Assignment synchronously snapshots each own data member into a private copy
-   * and never calls getters or `toJSON()`: later mutation of the host object never reaches the view,
-   * so reassign a new object to change it.
+   * message on failure. Assignment synchronously snapshots each own data member into a private,
+   * deeply frozen copy (the value this getter returns) and never calls getters or `toJSON()`: later
+   * mutation of the host object never reaches the view, so reassign a new object to change it.
    */
   @property({ attribute: false, noAccessor: true, hasChanged: () => true })
   get data(): unknown {
@@ -661,6 +701,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     const normalized = value ?? null;
     if (normalized === null) {
       if (this._data === null && this.dataSnapshot === null) return;
+      // Clearing host data supersedes its in-flight admission at once, like a new assignment does.
+      this.transport?.cancel();
       const previous = this._data;
       this._data = null;
       this.dataSnapshot = null;
@@ -702,6 +744,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     },
   });
   private lastLoadSrc = '';
+  /** The host data behind the latest load; null when it came from `src`. */
+  private lastLoadData: GeoJsonDataSnapshot | null = null;
   private registeredMap: LyraMap | null = null;
   private readonly announcements = new ViewerAnnouncementController(this);
 
@@ -731,7 +775,10 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       this.shadowRoot?.querySelector(tag('map')) !== map ||
       this.loadState.kind !== 'loaded' ||
       !this.loadState.peerAvailable ||
-      this.src !== this.lastLoadSrc
+      // Data assigned or cleared since has not rendered yet, so this canvas shows the old document.
+      this.dataSnapshot !== this.lastLoadData ||
+      // `src` is ignored while host data is authoritative.
+      (this.dataSnapshot === null && this.src !== this.lastLoadSrc)
     )
       return;
     this.mapReady = true;
@@ -781,6 +828,8 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       });
     }
     this.announcements.connect();
+    // A loaded document survives reconnection; its map is framed again once it is rebuilt.
+    if (this.hasUpdated && this.loadState.kind === 'loaded' && this.loadState.peerAvailable) this.reframeAfterReconnect = true;
     if (this.hasUpdated && (this.dataSnapshot !== null || (this.src.trim() && this.src === this.lastLoadSrc)) && this.loadState.kind !== 'loaded') {
       this.scheduleAfterUpdate(() => {
         void this.load();
@@ -807,6 +856,16 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     this.announcements.adopted();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    // Replacing the document retires navigation aimed at it. This runs before the inherited hook
+    // applies a declarative anchor assigned in the same update, which must survive.
+    if (
+      (changed.has('data') && (changed.get('data') != null || Boolean(this.src)))
+      || (this.dataSnapshot === null && changed.has('src') && changed.get('src'))
+    ) this.cancelPendingAnchor();
+    super.willUpdate(changed);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.loadState.kind === 'loaded') {
@@ -829,6 +888,13 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       );
     }
     this.syncMapCanvasReadyCallback();
+    if (this.reframeAfterReconnect) {
+      this.reframeAfterReconnect = false;
+      const map = this.registeredMap;
+      // A same-task move keeps the live engine and the reader's camera; only a rebuilt map reframes.
+      const live = (map?.map as { getCanvas?: () => HTMLCanvasElement | undefined } | undefined)?.getCanvas?.();
+      if (map && !live && this.loadState.kind === 'loaded' && this.loadState.bounds) this.pendingFitBounds = this.loadState.bounds;
+    }
     this.fitLoadedData();
     // While data is set, src is ignored: a src-only write keeps the rendered data and its map.
     if (changed.has('data') || (changed.has('src') && this.dataSnapshot === null))
@@ -840,6 +906,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   }
 
   private fitGeneration = 0;
+  private reframeAfterReconnect = false;
 
   private fitLoadedData(): void {
     const bounds = this.pendingFitBounds;
@@ -866,6 +933,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
 
   private async load(): Promise<void> {
     this.lastLoadSrc = this.src;
+    this.lastLoadData = this.dataSnapshot;
     this.mapReady = false;
     this.mapCanvas = null;
     if (this.dataSnapshot !== null) {
@@ -925,6 +993,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
       center,
       zoom,
       peerAvailable: maplibre !== null,
+      bounds: analysis.bounds ?? null,
       dataLayers: Object.freeze([{ sourceId: 'lr-geojson', geojson: analysis.value as never }]),
     };
     if (!maplibre) {
@@ -961,6 +1030,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
             <pre part="metadata">${metadata}</pre>
             <lr-json-viewer
               .data=${value}
+              .strings=${this.strings}
               expand-depth="2"
               @lr-copy=${this.stopChildEvent}
               @lr-search-change=${this.stopChildEvent}
@@ -982,6 +1052,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
             .mapStyle=${GEOJSON_BASE_MAP_STYLE}
             .dataLayers=${guard([dataLayers], () => dataLayers)}
             label=${this.effectiveLabel}
+            .strings=${this.strings}
           ></lr-map>
         `;
       }

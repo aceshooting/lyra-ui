@@ -41,7 +41,8 @@ import { applyComposedFocusRepair, captureComposedFocusRepair, type ComposedFocu
 import { specialistTokens } from '../../../internal/specialist-host-tokens.styles.js';
 import { nextId, srOnly } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { parseCssTimeToken } from '../../../internal/css-motion-time.js';
+import { literalSetConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { styles } from './graph.styles.js';
 import {
@@ -85,12 +86,7 @@ import {
 import { displayedSourcePage, normalizeSourcePage, normalizeSourcePageSize, sourcePageOfRecord } from '../../../internal/source-paging.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import {
-  getOwnDataDescriptor,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-  requireOwnDataValue,
-} from '../../../internal/data-descriptors.js';
+import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -102,6 +98,7 @@ import {
   graphLengthConverter,
   graphLinkIdentity,
   normalizeGraphModel,
+  ownGraphText,
   type LyraGraphCamera,
   type LyraGraphPosition,
   type LyraGraphView,
@@ -123,7 +120,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphCommunity, LYRA_DEFAULT_graphCustomNodesError, LYRA_DEFAULT_graphCustomNodesUnavailable, LYRA_DEFAULT_graphDataList, LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphDiagram, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExpandableItem, LYRA_DEFAULT_graphFit, LYRA_DEFAULT_graphGlowUnavailable, LYRA_DEFAULT_graphItemAnnouncement, LYRA_DEFAULT_graphLink, LYRA_DEFAULT_graphMissingLibrary, LYRA_DEFAULT_graphNode, LYRA_DEFAULT_graphNodeFocused, LYRA_DEFAULT_graphNodeLimit, LYRA_DEFAULT_graphNodesHidden, LYRA_DEFAULT_graphOrbitDown, LYRA_DEFAULT_graphOrbitLeft, LYRA_DEFAULT_graphOrbitRight, LYRA_DEFAULT_graphOrbitUp, LYRA_DEFAULT_graphSelectionCount, LYRA_DEFAULT_graphSpatialControls, LYRA_DEFAULT_graphSpatialInstructions, LYRA_DEFAULT_graphSpatialPage, LYRA_DEFAULT_graphSpatialUnavailable, LYRA_DEFAULT_graphTypedNode, LYRA_DEFAULT_graphView3d, LYRA_DEFAULT_graphViewList } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_graphSourceAllRecords, LYRA_DEFAULT_graphSourceBothDirections, LYRA_DEFAULT_graphSourceCoverageAggregate, LYRA_DEFAULT_graphSourceCoverageComplete, LYRA_DEFAULT_graphSourceCoverageNeighborhood, LYRA_DEFAULT_graphSourceDirection, LYRA_DEFAULT_graphSourceEdgeCount, LYRA_DEFAULT_graphSourceEdges, LYRA_DEFAULT_graphSourceIncidentEdges, LYRA_DEFAULT_graphSourceNodeCount, LYRA_DEFAULT_graphSourceNodes, LYRA_DEFAULT_graphSourceRecordMissing, LYRA_DEFAULT_graphSourceRecords, LYRA_DEFAULT_graphSourceRecordsError, LYRA_DEFAULT_graphSourceSceneError, LYRA_DEFAULT_graphSourceShownEdges, LYRA_DEFAULT_graphSourceShownNodes, LYRA_DEFAULT_graphSourceTotals, LYRA_DEFAULT_largeDataInvalid, LYRA_DEFAULT_loading, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_next, LYRA_DEFAULT_noData, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFAULT_engine3dLoading, LYRA_DEFAULT_engine3dShowingBuiltin, LYRA_DEFAULT_engine3dShowingList, LYRA_DEFAULT_engine3dSoftwareRendering, LYRA_DEFAULT_engine3dUnavailable, LYRA_DEFAULT_engine3dUnsupported, LYRA_DEFAULT_graphSourceAllRecords, LYRA_DEFAULT_graphSourceBothDirections, LYRA_DEFAULT_graphSourceCoverageAggregate, LYRA_DEFAULT_graphSourceCoverageComplete, LYRA_DEFAULT_graphSourceCoverageNeighborhood, LYRA_DEFAULT_graphSourceDirection, LYRA_DEFAULT_graphSourceEdgeCount, LYRA_DEFAULT_graphSourceEdges, LYRA_DEFAULT_graphSourceIncidentEdges, LYRA_DEFAULT_graphSourceNodeCount, LYRA_DEFAULT_graphSourceNodes, LYRA_DEFAULT_graphSourceRecordMissing, LYRA_DEFAULT_graphSourceRecords, LYRA_DEFAULT_graphSourceRecordsError, LYRA_DEFAULT_graphSourceSceneError, LYRA_DEFAULT_graphSourceShownEdges, LYRA_DEFAULT_graphSourceShownNodes, LYRA_DEFAULT_graphSourceTotals, LYRA_DEFAULT_largeDataInvalid, LYRA_DEFAULT_loading, LYRA_DEFAULT_neighborDirectionIn, LYRA_DEFAULT_neighborDirectionOut, LYRA_DEFAULT_next, LYRA_DEFAULT_noData, LYRA_DEFAULT_previous, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_sentencePair, LYRA_DEFAULT_zoomIn, LYRA_DEFAULT_zoomOut } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Complete host-owned node/edge catalog with bounded graph scenes. Source edges require stable IDs. */
@@ -191,6 +188,10 @@ export type LyraGraphNodeLabelsMode = 'always' | 'zoom' | 'none';
 /** See `fitTo`'s own doc. `'none'` keeps the numeric `width`/`height` as the drawing space;
  *  `'container'` measures the host's own content box instead. */
 export type LyraGraphFit = 'none' | 'container';
+const GRAPH_RENDERER = literalSetConverter<LyraGraphRenderer>(['svg', 'canvas'], 'svg');
+const GRAPH_SELECTION_MODE = literalSetConverter<LyraGraphSelectionMode>(['none', 'single', 'multiple'], 'none');
+const GRAPH_FIT = literalSetConverter<LyraGraphFit>(['none', 'container'], 'none');
+const GRAPH_NODE_LABELS = optionalLiteralSetConverter<LyraGraphNodeLabelsMode>(['always', 'zoom', 'none']);
 
 type BrowserWindow = Window & typeof globalThis;
 
@@ -231,17 +232,6 @@ const NODE_HIT_SEGMENT_HALF = 0.5;
 
 /** Admits only own data-string values from controlled graph rows. This keeps malformed runtime
  * input out of rendered text without evaluating an accessor or coercing an arbitrary object. */
-function ownGraphText(
-  value: object,
-  property: PropertyKey
-): string | undefined {
-  const descriptor = getOwnDataDescriptor(value, property);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-    descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
-    typeof descriptor.value !== 'string'
-    ? undefined
-    : descriptor.value;
-}
 
 /**
  * Tiny deterministic PRNG (mulberry32, public-domain) used only when `seed`
@@ -317,7 +307,8 @@ function sameIds(
   b: readonly string[] | undefined
 ): boolean {
   if (a === b) return true;
-  if (!a || !b || a.length !== b.length) return false;
+  // Untyped hosts can assign any value; only two real arrays are comparable element-wise.
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
   return a.every((id, index) => id === b[index]);
 }
 
@@ -612,6 +603,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     previous: LYRA_DEFAULT_previous,
     retry: LYRA_DEFAULT_retry,
     search: LYRA_DEFAULT_search,
+    sentencePair: LYRA_DEFAULT_sentencePair,
     zoomIn: LYRA_DEFAULT_zoomIn,
     zoomOut: LYRA_DEFAULT_zoomOut,
   };
@@ -798,7 +790,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           },
           locate: async (key, query, context) => { const result = await records.locate(key, query, context); check(); return result; },
         };
-        if (!this.sourceScene.bind({ source, epoch, locale }) || epoch !== this.sourceEpoch || source !== this.graphSource) return;
+        const bound = this.sourceScene.bind({ source, epoch, locale });
+        if (epoch !== this.sourceEpoch || source !== this.graphSource) return;
+        // A refused binding is a binding failure: the catch below retires the previous source's
+        // pages and records the failure inputs, so later updates neither show stale rows nor retry.
+        if (!bound) throw this.sourceScene.state.error ?? new TypeError('Invalid graph source');
         this.sourcePages.bind({ source: wrapped, revision, epoch, locale });
         if (epoch !== this.sourceEpoch || source !== this.graphSource) return;
         this.sourceInputs = inputs;
@@ -843,6 +839,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     return () => readRevision() === revision && this.isConnected && this.ownerDocument === owner &&
       this.graphSource === source && this.sourceEpoch === epoch && this.sourceNavigation === navigation;
   }
+
+  /** A navigator action button unmounts with the query it changes; the next settled page moves
+   *  focus that was lost with it to the first row or the navigator (see updated()). */
+  private captureSourceActionFocus(): void {
+    const navigator = this.shadowRoot?.querySelector<HTMLElement>('[part="source-navigator"]');
+    this.sourceRestoreFocus = navigator ? captureComposedFocusRepair(navigator, navigator) : null;
+    this.sourceRestorePager = false; this.sourceRestoreOnlyIfLost = true;
+  }
+  private sourceRestoreOnlyIfLost = false;
 
   private setSourceQuery(query: LyraGraphSourceQuery): void {
     this.sourceNavigation++; this.sourceQuery = Object.freeze({ ...query, nodeTypes: Object.freeze([...query.nodeTypes]) });
@@ -952,19 +957,15 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.communityIndexBase() + i - this.simNodes.length - this.simLinks.length
       );
     });
-    return html`
-      <ul
+    return html`<ul
         part="data-list"
         class="sr-only"
         aria-label=${this.localize('graphDataList')}
-      >
-        ${dataItems.map((text) => html`<li>${text}</li>`)}
-      </ul>
-      ${dataCount > shownCount ? html`<p class="sr-only" role="note">${this.localize('graphDataListLimit', undefined, {
+        >${dataItems.map((text) => html`<li>${text}</li>`)}</ul
+      >${dataCount > shownCount ? html`<p class="sr-only" role="note">${this.localize('graphDataListLimit', undefined, {
         shown: getNumberFormat(this.effectiveLocale).format(shownCount),
         total: getNumberFormat(this.effectiveLocale).format(dataCount),
-      })}</p>` : nothing}
-    `;
+      })}</p>` : nothing}`;
   }
 
   private renderSourceNavigator(): TemplateResult {
@@ -981,25 +982,20 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const countText = summary ? graphSourceCountText((key, values) => this.localize(key, undefined, values), format, summary,
       scene ? { coverage: scene.coverage, shown: { nodes: scene.nodes.length, edges: scene.edges.length } } : undefined) : undefined;
     const stop = (event: Event) => event.stopPropagation();
-    return html`<section part="source-navigator" aria-label=${this.localize('graphSourceRecords')} aria-busy=${state.pending ? 'true' : 'false'} tabindex="-1">
-      <div class="source-toolbar">
-        <select part="source-kind" data-source-kind aria-label=${this.localize('graphSourceRecords')} .value=${this.sourceQuery.kind} @change=${(event: Event) => this.setSourceQuery({ ...this.sourceQuery, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' })}>
-          <option value="nodes">${this.localize('graphSourceNodes')}</option><option value="edges">${this.localize('graphSourceEdges')}</option>
-        </select>
-        ${this.sourceComposition.profile ? nothing : html`<span class="source-search">${renderNativeSearch({
+    return html`<section part="source-navigator" aria-label=${this.localize('graphSourceRecords')} aria-busy=${state.pending ? 'true' : 'false'} tabindex="-1" @input=${stop}
+      ><div class="source-toolbar"
+        ><select part="source-kind" data-source-kind aria-label=${this.localize('graphSourceRecords')} .value=${this.sourceQuery.kind} @change=${(event: Event) => this.setSourceQuery({ ...this.sourceQuery, kind: (event.target as HTMLSelectElement).value === 'edges' ? 'edges' : 'nodes' })}
+          ><option value="nodes">${this.localize('graphSourceNodes')}</option><option value="edges">${this.localize('graphSourceEdges')}</option
+        ></select
+        >${this.sourceComposition.profile ? nothing : html`<span class="source-search">${renderNativeSearch({
           host: this, part: 'source-search', value: this.sourceQuery.search, label: this.localize('search'),
-          placeholder: '', clearLabel: this.localize('clear'), autocomplete: 'off', spellcheck: false,
+          placeholder: '', clearLabel: this.localize('clear'), autocomplete: 'off', spellcheck: false, autocorrect: 'off',
           onValue: search => this.setSourceQuery({ ...this.sourceQuery, search: search.slice(0, 65_536) }),
-        })}</span>`}
-        ${this.sourceQuery.centerKey ? html`<button type="button" part="source-action" @click=${() => this.setSourceQuery({ ...this.sourceQuery, centerKey: null, direction: 'both' })}>${this.localize('graphSourceAllRecords')}</button>
-          <select part="source-direction" aria-label=${this.localize('graphSourceDirection')} .value=${this.sourceQuery.direction} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.setSourceQuery({ ...this.sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}>
-            <option value="both">${this.localize('graphSourceBothDirections')}</option><option value="in">${this.localize('neighborDirectionIn')}</option><option value="out">${this.localize('neighborDirectionOut')}</option>
-          </select>` : nothing}
-      </div>
-      ${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}
-      ${failed || state.pending || this.sourceMissing ? html`<p part="source-status">${this.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}
-      ${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}
-      ${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {
+        })}</span>`}${this.sourceQuery.centerKey ? html`<button type="button" part="source-action" @click=${() => { this.captureSourceActionFocus(); this.setSourceQuery({ ...this.sourceQuery, centerKey: null, direction: 'both' }); }}>${this.localize('graphSourceAllRecords')}</button
+          ><select part="source-direction" aria-label=${this.localize('graphSourceDirection')} .value=${this.sourceQuery.direction} @change=${(event: Event) => { const value = (event.target as HTMLSelectElement).value; this.setSourceQuery({ ...this.sourceQuery, direction: value === 'in' || value === 'out' ? value : 'both' }); }}
+            ><option value="both">${this.localize('graphSourceBothDirections')}</option><option value="in">${this.localize('neighborDirectionIn')}</option><option value="out">${this.localize('neighborDirectionOut')}</option
+          ></select>` : nothing}</div
+      >${countText ? html`<p part="source-coverage">${countText}</p>` : nothing}${failed || state.pending || this.sourceMissing ? html`<p part="source-status">${this.localize(failed ? 'graphSourceRecordsError' : state.pending ? 'loading' : 'graphSourceRecordMissing')}</p>` : nothing}${failed ? html`<button type="button" part="source-action" @click=${() => { if (currentPage()) { this.captureSourceActionFocus(); this.requestUpdate(); } }}>${this.localize('retry')}</button>` : nothing}${!failed && !state.pending ? html`<ul class="source-rows">${rows.length ? rows.map(record => {
         const value = record.value.value;
         const label = value.accessibleLabel || value.label || value.id;
         const selected = this.isSelected(record.value.kind === 'node' ? 'node' : 'link', value.id);
@@ -1007,18 +1003,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           tabindex=${active === record.key ? '0' : '-1'} aria-pressed=${this.selectionMode === 'none' ? nothing : selected ? 'true' : 'false'}
           @focus=${() => { queueMicrotask(() => { if (currentPage() && this.sourceRovingKey !== record.key && this.renderRoot.querySelector('[data-source-key]:focus')?.getAttribute('data-source-key') === record.key) { this.sourceRovingKey = record.key; this.requestUpdate('sourceState', null); } }); }}
           @keydown=${(event: KeyboardEvent) => { if (currentPage()) this.onSourceRowKey(event); }}
-          @click=${(event: MouseEvent) => this.activateSourceRecord(record, event)}>${label}</button>
-          ${record.value.kind === 'node' ? html`<button type="button" part="source-incident" tabindex=${active === record.key ? '0' : '-1'} data-source-incident=${record.key} aria-label=${this.localize('graphSourceIncidentEdges', undefined, { label })}
+          @click=${(event: MouseEvent) => this.activateSourceRecord(record, event)}>${label}</button
+          >${record.value.kind === 'node' ? html`<button type="button" part="source-incident" tabindex=${active === record.key ? '0' : '-1'} data-source-incident=${record.key} aria-label=${this.localize('graphSourceIncidentEdges', undefined, { label })}
             @click=${() => {
-              if (currentPage() && !state.pending && !bindingError && this.sourceRows.includes(record))
+              if (currentPage() && !state.pending && !bindingError && this.sourceRows.includes(record)) {
+                this.captureSourceActionFocus();
                 this.setSourceQuery({ ...EMPTY_SOURCE_QUERY, kind: 'edges', centerKey: record.key });
+              }
             }}>${this.localize('graphSourceIncidentEdges', undefined, { label })}</button>` : nothing}</li>`;
-      }) : html`<li>${this.localize('noData')}</li>`}</ul>` : nothing}
-      <lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
+      }) : html`<li>${this.localize('noData')}</li>`}</ul>` : nothing}<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${this.sourceTotal ?? -1} .disabled=${failed || state.pending || this.sourceTotal === null}
         .strings=${this.strings} @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); this.sourcePage = event.detail.page - 1; }}
-        @lr-before-page-change=${stop} @lr-activate=${stop} @focus=${stop} @blur=${stop}></lr-pagination>
-    </section>`;
+        @lr-before-page-change=${stop} @lr-activate=${stop} @focus=${stop} @blur=${stop}></lr-pagination></section>`;
   }
 
   /** Readonly nodes in the controlled graph model. Node ids provide stable render and interaction identity. */
@@ -1093,10 +1089,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private _engine: Engine3dPreference = 'builtin';
   /** Optional 3D renderer preference. The default never downloads the companion. Failures use
    * the builtin spatial renderer, then the paginated list. Has no effect in the 2D view.
+   * Re-assigning the current value retries a failed spatial renderer; it never refreshes data.
    * @default 'builtin' */
   @property({ converter: ENGINE_3D_PREFERENCE })
   get engine(): Engine3dPreference { return this._engine; }
-  set engine(value: Engine3dPreference) { const old = this._engine; this._engine = ENGINE_3D_PREFERENCE.normalize(value); if (old === this._engine && this.isConnected) { this.spatial?.retryEngine(); this.requestUpdate(); } else this.requestUpdate('engine', old); }
+  set engine(value: Engine3dPreference) {
+    const old = this._engine; this._engine = ENGINE_3D_PREFERENCE.normalize(value);
+    if (old !== this._engine) { this.requestUpdate('engine', old); return; }
+    // retryEngine() repaints through paintGraph(), a keyed state change. A bare requestUpdate()
+    // would be an explicit refresh that re-queries an authoritative graphSource.
+    if (this.isConnected && this.view !== '2d') this.spatial?.retryEngine();
+  }
   private _graphColumns?: LyraGraphColumns;
   private engineColumns?: GraphEngineColumns;
   private engineColumnsInvalid = false;
@@ -1113,7 +1116,23 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this._graphColumns = value; this.engineColumns = undefined; this.engineColumnsInvalid = false;
     if (value !== undefined) { const result = admitGraphEngineColumns(value); if (result.ok) this.engineColumns = result.value; else this.engineColumnsInvalid = true; }
     this.requestUpdate('graphColumns', old);
-    if (this.engineColumnsInvalid) this.scheduleAfterUpdate(() => { if (this.isConnected && this.graphColumns === value && this.engineColumnsInvalid && !this.sourceMode) this.announcements.announceAssertive(this.localize('largeDataInvalid')); }, 'graph-columns-error');
+  }
+  /** Columns that cannot render here (invalid, or in the 2D view) show the error part instead. */
+  private get graphColumnsBlocked(): boolean {
+    return !this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d');
+  }
+  private graphColumnsAnnounced?: LyraGraphColumns;
+  /** Announces each newly blocked columns value once, whichever input (columns, view, source)
+   *  made it blocked, after the update that renders the error part. */
+  private announceBlockedColumns(): void {
+    const value = this.graphColumns;
+    if (!this.graphColumnsBlocked) { this.graphColumnsAnnounced = undefined; return; }
+    if (this.graphColumnsAnnounced === value) return;
+    this.graphColumnsAnnounced = value;
+    this.scheduleAfterUpdate(() => {
+      if (this.isConnected && this.graphColumns === value && this.graphColumnsBlocked)
+        this.announcements.announceAssertive(this.localize('largeDataInvalid'));
+    }, 'graph-columns-error');
   }
   private _view: LyraGraphView = '2d';
   /** Default '2d' preserves existing SVG/canvas layouts. '3d' uses perspective and true x/y/z
@@ -1170,8 +1189,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  by design: no `::part(node)`/`::part(link)` styling (pixels, not elements -- theme via
    *  cssprops), no SVG `<title>`, a drawn focus ring instead of a CSS one. All events/methods/
    *  props otherwise behave identically across renderers. Runtime changes tear down and rebuild
-   *  the surface; positions survive via `prevById`/`lastPositionById`. */
-  @property() renderer: LyraGraphRenderer = 'svg';
+   *  the surface; positions survive via `prevById`/`lastPositionById`. A removed or unsupported
+   *  value resolves to `'svg'`.
+   * @default 'svg' */
+  @property({ converter: GRAPH_RENDERER })
+  get renderer(): LyraGraphRenderer { return this._renderer; }
+  set renderer(value: LyraGraphRenderer) {
+    const next = GRAPH_RENDERER.normalize(value), old = this._renderer;
+    if (next === old) return;
+    this._renderer = next;
+    this.requestUpdate('renderer', old);
+  }
+  private _renderer: LyraGraphRenderer = 'svg';
   /** Where the drawing space comes from. `'none'` (the default) uses the numeric `width`/`height`
    *  below, unchanged. `'container'` measures the host's own content box -- through the same
    *  `ResizeObserver` the canvas renderer already owns -- and feeds that measurement to the SVG
@@ -1183,11 +1212,22 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  explicit override path under the `'none'` default. This does not change how the host itself
    *  is sized -- an outer `block-size`, `--lr-canvas-reserved-height` and `height` still do that,
    *  and `'container'` simply follows whichever of them won. Falls back to `width`/`height` when
-   *  the box is unmeasurable (detached, `display: none`, or a realm with no `ResizeObserver`). */
-  @property({ attribute: 'fit-to' }) fitTo: LyraGraphFit = 'none';
+   *  the box is unmeasurable (detached, `display: none`, or a realm with no `ResizeObserver`).
+   *  A removed or unsupported value resolves to `'none'`.
+   * @default 'none' */
+  @property({ attribute: 'fit-to', converter: GRAPH_FIT })
+  get fitTo(): LyraGraphFit { return this._fitTo; }
+  set fitTo(value: LyraGraphFit) {
+    const next = GRAPH_FIT.normalize(value), old = this._fitTo;
+    if (next === old) return;
+    this._fitTo = next;
+    this.requestUpdate('fitTo', old);
+  }
+  private _fitTo: LyraGraphFit = 'none';
   /** Requested graph viewport width: a number of CSS pixels, or a CSS length in `px`, `rem`, `em`,
    *  `vw` or `vh` resolved to pixels when the drawing space is laid out (`rem` against the root
-   *  font size, `em` against this element's own). Any other value uses the 800px default. Ignored
+   *  font size, `em` against this element's own) and again after a reparent, an adoption or a theme
+   *  change. Any other value uses the 800px default. Ignored
    *  while `fitTo === 'container'`. */
   @property({ converter: graphLengthConverter }) width: number | string = 800;
   /** Requested graph viewport height, in the same forms as `width` (any other value uses the 600px
@@ -1231,8 +1271,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `<g>`, mirroring `withEdgeLabels`/`edgeLabelMinZoom`'s own zoom-gate mechanism, no Lit
    *  re-render); `'none'` never renders them. Unset (the default) preserves each renderer's
    *  pre-existing behavior exactly -- `'always'` for `renderer="svg"`, `'zoom'` for
-   *  `renderer="canvas"` -- so this stays a purely additive opt-in. */
-  @property({ attribute: 'node-labels' }) nodeLabels?: LyraGraphNodeLabelsMode;
+   *  `renderer="canvas"` -- so this stays a purely additive opt-in. A removed or unsupported value
+   *  is unset. */
+  @property({ attribute: 'node-labels', converter: GRAPH_NODE_LABELS })
+  get nodeLabels(): LyraGraphNodeLabelsMode | undefined { return this._nodeLabels; }
+  set nodeLabels(value: LyraGraphNodeLabelsMode | undefined) {
+    const next = GRAPH_NODE_LABELS.normalize(value), old = this._nodeLabels;
+    if (next === old) return;
+    this._nodeLabels = next;
+    this.requestUpdate('nodeLabels', old);
+  }
+  private _nodeLabels?: LyraGraphNodeLabelsMode;
   /** Declaratively centers the camera on this node id once, the first time it resolves (on mount
    *  or when the id first appears in `nodes`) -- does not re-center on later mutations, so it
    *  can't fight a user's panning on a streaming graph. Renders a persistent halo
@@ -1241,9 +1290,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   /** `'none'` (default): no selection gestures or `lr-selection-change`; a controlled selection still
    *  paints `data-selected` and reads as `aria-current`. In `'single'`, activating the selected item
    *  clears it, except as the second press of the expand gesture. Controlled, like
-   *  `lr-heatmap.selectedCell`: the component only emits intent; the host assigns the ids back. */
-  @property({ attribute: 'selection-mode' })
-  selectionMode: LyraGraphSelectionMode = 'none';
+   *  `lr-heatmap.selectedCell`: the component only emits intent; the host assigns the ids back.
+   *  A removed or unsupported value resolves to `'none'`.
+   * @default 'none' */
+  @property({ attribute: 'selection-mode', converter: GRAPH_SELECTION_MODE })
+  get selectionMode(): LyraGraphSelectionMode { return this._selectionMode; }
+  set selectionMode(value: LyraGraphSelectionMode) {
+    const next = GRAPH_SELECTION_MODE.normalize(value), old = this._selectionMode;
+    if (next === old) return;
+    this._selectionMode = next;
+    this.requestUpdate('selectionMode', old);
+  }
+  private _selectionMode: LyraGraphSelectionMode = 'none';
   /** Controlled ids of selected nodes. Selection gestures emit intent without mutating this array. */
   @property({ attribute: false }) selectedNodeIds: readonly string[] = [];
   /** Controlled ids of selected edges, using each edge's stable effective key. */
@@ -1375,8 +1433,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   private expandIndicatorEls: (SVGGElement | null)[] = [];
   /** Tracks the index/time of the last Enter/Space activation, for double-Enter expand detection
    *  (mirroring native dblclick semantics for keyboard users). */
-  private lastKeyActivateIndex: number | null = null;
+  /** Keyed by node id: an index can name a different node after the graph changes between presses. */
+  private lastKeyActivateNodeId: string | null = null;
   private lastKeyActivateTime = 0;
+  private repairGraphItemFocus?: number;
+  private graphFocusGeneration = 0;
   /** The last activated item and when: the second press of an expand gesture never deselects it. */
   private lastActivation?: { id: string; time: number };
   /** Declarative focus applies once per value, until that value is cleared. */
@@ -1569,7 +1630,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     sourceMode: () => this.sourceMode,
     engineFallback: (detail) => {
       this.emit('lr-engine-fallback', detail);
-      this.announcements.announceAssertive(`${this.localize(ENGINE_3D_REASON_MESSAGE[detail.reason])} ${this.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to])}`);
+      this.announcements.announceAssertive(this.localize('sentencePair', undefined, {
+        first: this.localize(ENGINE_3D_REASON_MESSAGE[detail.reason]), second: this.localize(ENGINE_3D_SHOWING_MESSAGE[detail.to]),
+      }));
     },
     // Annotated so the default-string slice resolves the closed key set this lazily loaded
     // controller can request, rather than every literal in the graph.
@@ -1644,6 +1707,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   constructor() {
     super();
+    // Normalizing accessors keep their defaults in private fields; record the same first-update
+    // changes the former plain reactive fields did, which the first-pass observer arming reads.
+    for (const name of ['renderer', 'fitTo', 'selectionMode'] as const) this.requestUpdate(name, undefined);
     new ThemeWatcher(this, () => {
       const reduced = prefersReducedMotion(this);
       if (reduced !== this.reducedMotion) {
@@ -1651,8 +1717,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         if (reduced) this.simulation?.stop();
         else if (this.visible && this.view === '2d' && this.safeSeed == null) this.simulation?.restart();
       }
-      this.linkPaintVisibilityCache.clear();
-      this.resolvedCssColorCache.clear();
+      this.invalidateStyleCaches();
+      this.refreshRelativeSize();
       if (this.view !== '2d') this.spatial?.invalidate();
       else if (this.renderer === 'canvas') this.markCanvasDirty();
     }, ['(prefers-reduced-motion: reduce)']);
@@ -1695,8 +1761,20 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     return view ? view.getComputedStyle(this) : this.style;
   }
 
+  /** Resolved colors, paint visibility and label widths all read the inherited cascade, which a
+   *  reparent, adoption or theme change can replace without any property change. */
+  private invalidateStyleCaches(): void {
+    this.linkPaintVisibilityCache.clear();
+    this.resolvedCssColorCache.clear();
+    this.edgeLabelWidthCache.clear();
+    this.navigableLinksCache = undefined;
+    this.canvasScene = undefined;
+    this.pickDirty = true;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.hasUpdated) { this.invalidateStyleCaches(); this.refreshRelativeSize(); }
     this.sourceInputs = undefined; this.syncGraphSource();
     // A detached property can round-trip to its original value while replacing its render node.
     // Even when every keyed request is a no-op, rebind d3 to the surviving renderer on reconnect.
@@ -1743,6 +1821,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       });
       this.intersectionObserver.observe(this);
     }
+    // Disconnecting abandoned an unfinished layered load. Restart it here, not in the next update:
+    // `updateComplete` read right after the reconnect can settle before that update starts.
+    if (this.hasUpdated && !this.loadFailed) void this.ensureLayered();
     // A reconnect (e.g. a drag-and-drop reparent that keeps this same
     // element instance) fires disconnectedCallback then connectedCallback
     // synchronously with no update in between — this.d3 is already set from
@@ -1849,6 +1930,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.announcements.adopted();
     this.sourceEpoch++; this.sourceNavigation++; this.sourceInputs = undefined; this.sourceFailureInputs = undefined;
     this.sourceScene.adopted(); this.sourcePages.adopted(); this.requestUpdate('sourceState', null);
+    this.invalidateStyleCaches();
     this.ensureCanvasOwnerRealm();
   }
 
@@ -2024,10 +2106,25 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `fitTo === 'container'` safeHeight IS the measured box, and writing that back into the
    *  property that sizes the host would close a measure -> resize -> measure loop. */
   private syncRequestedHeightVar(): void {
+    this.resolvedSize = this.relativeSizeKey();
     this.style.setProperty(
       '--_lr-graph-requested-height',
       `${this.requestedHeight}px`
     );
+  }
+
+  /** The pixel size a string `width`/`height` last resolved to; empty while both are numbers. */
+  private resolvedSize = '';
+  private relativeSizeKey(): string {
+    return typeof this.width === 'string' || typeof this.height === 'string'
+      ? `${this.requestedWidth}|${this.requestedHeight}` : '';
+  }
+
+  /** `em`, `rem`, viewport and `var()` sizes resolve against the cascade, which a reparent, an
+   *  adoption or a theme change replaces without a property change. Re-enters the ordinary
+   *  `height` update only when the pixel size really moved. */
+  private refreshRelativeSize(): void {
+    if (this.isConnected && this.relativeSizeKey() !== this.resolvedSize) this.requestUpdate('height', undefined);
   }
 
   /** `minZoom`/`maxZoom` normalized to finite, positive scale bounds before ever reaching
@@ -2245,11 +2342,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.emit('lr-community-activate', { communityId: community.id });
   }
 
+  /** The leading `<time>` of the motion token, in either CSS unit (`180ms ease-out`, `0.3s`). */
   private cameraTransitionMs(): number {
-    const parsed = parseFloat(
+    const parsed = parseCssTimeToken(
       this.computedStyle().getPropertyValue('--lr-transition-base')
-    );
-    return Number.isFinite(parsed) ? parsed : 180;
+    )?.ms;
+    return parsed !== undefined && parsed >= 0 ? parsed : 180;
   }
 
   private cancelCameraTween(): void {
@@ -2297,7 +2395,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  layout as after it's settled. `prefers-reduced-motion` jumps straight to one write of the
    *  then-current target. A concurrent call cancels the previous tween -- resolves `true` on
    *  genuine arrival, `false` if superseded or interrupted by a user gesture before completing. */
-  private tweenCamera(computeTarget: () => D3ZoomTransform): Promise<boolean> {
+  private tweenCamera(computeTarget: () => D3ZoomTransform | null): Promise<boolean> {
     return new Promise((resolve) => {
       if (!this.d3 || !this.zoomedEl || !this.zoomBehavior) {
         resolve(false);
@@ -2316,10 +2414,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         return;
       }
       if (prefersReducedMotion(this)) {
-        this.applyZoomTransform(computeTarget());
+        const target = computeTarget();
         this.isCameraTweening = false;
         this.cameraTweenResolve = undefined;
-        resolve(true);
+        if (target) this.applyZoomTransform(target);
+        resolve(target !== null);
         return;
       }
       const current = this.d3.zoomTransform(this.zoomedEl);
@@ -2342,8 +2441,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           this.cancelCameraTween();
           return;
         }
-        const t = !prefersReducedMotion(this) && duration > 0 ? Math.min(1, (now - start) / duration) : 1;
-        const target = computeTarget();
+        // A frame timestamp is the frame's start, which can precede the moment the tween began.
+        const t = !prefersReducedMotion(this) && duration > 0 ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+        const target = this.zoomedEl?.isConnected ? computeTarget() : null;
+        // The framed content can disappear mid-tween (every node removed): settle, don't throw.
+        if (!target) { this.cancelCameraTween(); return; }
         const targetK = target.k as number;
         const targetX = target.x as number;
         const targetY = target.y as number;
@@ -2382,7 +2484,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (!await this.ensureSourceScene(`node:${id}`, current) || !current()) return false;
       return this.focusSceneNode(id, options, current);
     }
-    if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return false;
+    if (this.graphColumnsBlocked) return false;
     return this.focusSceneNode(id, options);
   }
 
@@ -2423,8 +2525,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       bounds.min,
       bounds.max
     );
+    // A node removed mid-tween ends the move (resolving false) instead of flying to a stale point.
     const arrived = await this.tweenCamera(() =>
-      this.d3!.zoomIdentity.translate(
+      this.simNodeById.get(node.id) !== node ? null : this.d3!.zoomIdentity.translate(
         this.safeWidth / 2 - k * (node.x ?? 0),
         this.safeHeight / 2 - k * (node.y ?? 0)
       ).scale(k)
@@ -2442,7 +2545,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    *  `padding` viewport-px on each side (clamped to `[minZoom, maxZoom]`). Silent -- no data
    *  changed, so no announcement. A no-op with no visible nodes. */
   fit(options?: { padding?: number | undefined }): void {
-    if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return;
+    if (this.graphColumnsBlocked) return;
     if (this.view !== '2d') {
       if (this.spatial) this.spatial.fit(options?.padding);
       // The renderer's canvas is only measurable after the update that paints it.
@@ -2476,7 +2579,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
           fitPoints.push({ x: p.x + HULL_PADDING, y: p.y + HULL_PADDING });
         }
       }
-      const { minX, maxX, minY, maxY } = extent(fitPoints, (point) => point.x, (point) => point.y)!;
+      const box = extent(fitPoints, (point) => point.x, (point) => point.y);
+      if (!box) return null;
+      const { minX, maxX, minY, maxY } = box;
       const bounds = this.effectiveZoomBounds;
       const transform = fitTransform(
         { minX, minY, maxX, maxY },
@@ -2595,7 +2700,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       // surface that does not exist; `applyCanvasInteractions()` marks it dirty the moment it
       // does. `canvasEl` is a live @query, so this tracks the rendered tree rather than a flag.
       if (this.renderer === 'canvas' && this.canvasEl) this.markCanvasDirty();
-      if (this.zoomedEl) this.resumeMeasuredCamera();
+      // Unconditional: an empty or not-yet-drawn graph binds no zoom surface, and a deferred camera
+      // call must still settle (to false) once the host becomes measurable.
+      this.resumeMeasuredCamera();
     });
     this.hostResizeObserverDocument = this.ownerDocument;
     this.hostResizeObserver.observe(this);
@@ -2904,8 +3011,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const allocation = resolveBoundedCanvasAllocation({
       cssWidth: w, cssHeight: h, desiredScale: dpr, maxDimension: 16_384, maxPixels: 16_777_216,
     });
-    if (this.canvasEl.width !== allocation.pixelWidth) this.canvasEl.width = allocation.pixelWidth;
-    if (this.canvasEl.height !== allocation.pixelHeight) this.canvasEl.height = allocation.pixelHeight;
+    if (this.canvasEl.width !== allocation.pixelWidth || this.canvasEl.height !== allocation.pixelHeight) {
+      this.canvasEl.width = allocation.pixelWidth;
+      this.canvasEl.height = allocation.pixelHeight;
+      // The picking surface mirrors this backing store; a resize the observer has not reported yet
+      // must not leave hit testing on the previous size.
+      this.pickDirty = true;
+    }
     const ctx = this.canvasCtx;
     ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -3003,9 +3115,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     clientY: number
   ): (typeof this.pickItems)[number] | undefined {
     if (!this.canvasEl || !this.pickCtx) return undefined;
-    if (this.pickDirty) this.redrawPickCanvas();
     const rect = this.canvasEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return undefined;
+    if (this.pickDirty) this.redrawPickCanvas();
     const px = Math.round((clientX - rect.left) * this.pickCtx.canvas.width / rect.width);
     const py = Math.round((clientY - rect.top) * this.pickCtx.canvas.height / rect.height);
     if (
@@ -3022,6 +3134,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   private bindCanvasZoom(): void {
     if (!this.d3 || !this.canvasEl) return;
+    // A fresh <canvas> starts at d3-zoom's identity: mirror its own transform rather than carrying
+    // the camera of a surface a renderer or view switch replaced.
+    const transform = this.d3.zoomTransform(this.canvasEl);
+    this.canvasCamera = { k: transform.k, x: transform.x, y: transform.y };
     const bounds = this.effectiveZoomBounds;
     const zoomBehavior = this.d3
       .zoom<HTMLCanvasElement, unknown>()
@@ -3047,6 +3163,13 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       .on('end', () => {
         this.isPanning = false;
       });
+    // The node drag and d3-zoom share this one <canvas>: a press that onCanvasPointerDown() (bound
+    // first, and pointer events precede their mouse/touch compatibility events) already claimed for
+    // a node must not also start a pan. Wheel and double-click keep d3-zoom's default admission.
+    zoomBehavior.filter?.((event) => {
+      if (this.canvasDragNode && (event.type === 'mousedown' || event.type === 'touchstart')) return false;
+      return (!event.ctrlKey || event.type === 'wheel') && !event.button;
+    });
     this.zoomBehavior = zoomBehavior as unknown as typeof this.zoomBehavior;
     this.d3
       .select<HTMLCanvasElement, unknown>(this.canvasEl)
@@ -3074,6 +3197,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.layout === 'layered') return; // drag disabled in layered mode, same as svg mode
     const hit = this.hitTest(e.clientX, e.clientY);
     if (hit?.kind === 'node') {
+      // A node drag is a user camera gesture too: like a pan, it ends any camera tween, which
+      // would otherwise keep re-framing the node under the pointer.
+      this.cancelCameraTween();
       this.canvasDragNode = hit.node;
       this.canvasPointerId = e.pointerId;
       capturePointer(this.canvasEl!, e.pointerId);
@@ -3151,10 +3277,25 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (!pending || !redraw || !this.isConnected || !this.canvasEl) return;
     const node = this.canvasDragNode && this.simNodeById.get(this.canvasDragNode.id);
     if (!node) return;
-    const rect = this.canvasEl.getBoundingClientRect();
-    node.fx = (pending.x - rect.left - this.canvasCamera.x) / this.canvasCamera.k;
-    node.fy = (pending.y - rect.top - this.canvasCamera.y) / this.canvasCamera.k;
+    const point = this.canvasLayoutPoint(pending.x, pending.y);
+    node.fx = (point.x - this.canvasCamera.x) / this.canvasCamera.k;
+    node.fy = (point.y - this.canvasCamera.y) / this.canvasCamera.k;
     this.markCanvasCameraDirty();
+  }
+
+  /** A viewport point as canvas layout pixels (the camera's space): the offset from the canvas's
+   *  visual box divided by any ancestor transform scale, from one geometry read. */
+  private canvasLayoutPoint(clientX: number, clientY: number): { x: number; y: number } {
+    const canvas = this.canvasEl!;
+    const rect = canvas.getBoundingClientRect();
+    const axis = (visual: number, layout: number) => {
+      const scale = visual / layout;
+      return layout > 0 && Number.isFinite(scale) && scale > 0 ? scale : 1;
+    };
+    return {
+      x: (clientX - rect.left) / axis(rect.width, canvas.offsetWidth),
+      y: (clientY - rect.top) / axis(rect.height, canvas.offsetHeight),
+    };
   }
 
   /** Releases the force pin and capture belonging to one active canvas node drag. Pointer state is
@@ -3290,11 +3431,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     clientY: number
   ): SimNode | undefined {
     if (!this.canvasEl) return undefined;
-    const rect = this.canvasEl.getBoundingClientRect();
-    const worldX =
-      (clientX - rect.left - this.canvasCamera.x) / this.canvasCamera.k;
-    const worldY =
-      (clientY - rect.top - this.canvasCamera.y) / this.canvasCamera.k;
+    const point = this.canvasLayoutPoint(clientX, clientY);
+    const worldX = (point.x - this.canvasCamera.x) / this.canvasCamera.k;
+    const worldY = (point.y - this.canvasCamera.y) / this.canvasCamera.k;
     let closest: SimNode | undefined;
     let closestDistance = Infinity;
     for (const node of this.simNodes) {
@@ -3439,7 +3578,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       const active = activeElementIn(this.shadowRoot);
       const navigator = this.shadowRoot?.querySelector<HTMLElement>('[part="source-navigator"]');
       this.sourceRestoreFocus = navigator ? captureComposedFocusRepair(navigator, navigator) : null;
-      this.sourceRestorePager = active === this.shadowRoot?.querySelector(tag('pagination'));
+      this.sourceRestorePager = active === this.shadowRoot?.querySelector(tag('pagination')); this.sourceRestoreOnlyIfLost = false;
     }
     if (args[0] === undefined || ['graphSource', 'sourcePage', 'sourcePageSize'].includes(String(args[0]))) this.syncGraphSource();
     super.requestUpdate(...args);
@@ -3520,13 +3659,28 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.takeCanvasPointerDown();
       this.isDragging = false;
       this.isPanning = false;
+      if (this.renderer !== 'canvas') {
+        // The canvas surface and its per-frame work leave with the renderer; setUpCanvasSurface()
+        // re-arms all of it if the canvas returns.
+        this.stopCanvasDpr?.();
+        this.stopCanvasDpr = undefined;
+        this.canvasDrawFrame.cancel();
+        this.canvasDrawPending = false;
+        this.canvasDragFrame.cancel();
+        this.pendingCanvasDrag = undefined;
+        this.hoverFrame.cancel();
+        this.pendingHover = undefined;
+        this.canvasScene = undefined;
+      }
     }
-    this.loading = this.view === '2d' && !this.loadFailed &&
+    // Blocked columns render only the error part, which waits on no optional module.
+    this.loading = this.view === '2d' && !this.loadFailed && !this.graphColumnsBlocked &&
       (!this.d3 || (this.layout === 'layered' && !this.layeredEngine));
+    this.announceBlockedColumns();
     // Keeps the rendered host height following the `height` property -- see syncRequestedHeightVar()
     // for why the property it writes is private and why it normalizes `height` itself.
     // measureHostBox() writes it too, so a connect-time measurement never reads an unsized host.
-    if (changed.has('height')) this.syncRequestedHeightVar();
+    if (changed.has('height') || changed.has('width')) this.syncRequestedHeightVar();
     // Leaving container mode drops the stale box, so re-opting-in later measures afresh rather
     // than drawing one frame at the size some previous container happened to be. Assigning null
     // over an existing box is itself a reactive change, so updated()'s branch below re-centers
@@ -3609,9 +3763,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     );
     const activePart =
       shadowFocusTarget(this)?.getAttribute('part') ?? '';
-    const hadGraphItemFocus =
-      graphItemsChanged &&
-      ['node', 'link', 'hull', 'cursor-item'].includes(activePart);
+    const focusedGraphItem = ['node', 'link', 'hull', 'cursor-item'].includes(activePart);
+    const hadGraphItemFocus = graphItemsChanged && focusedGraphItem;
+    if (!graphItemsChanged && focusedGraphItem && !wasMounting &&
+      (changed.has('nodeTypes') || changed.has('renderer') || changed.has('withEdgeLabels') || changed.has('nodeLabels')))
+      this.repairGraphItemFocus = this.normalizedGraphItem();
     const previousIndex = this.normalizedGraphItem();
     const previousIdentity = graphItemsChanged
       ? this.graphItemIdentity(previousIndex)
@@ -3670,17 +3826,19 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // alone re-announced "N selected" on every such re-render -- e.g. a live-region assertion
     // count observably doubling whenever this graph's own initial d3 load had already settled
     // (graphAnnouncementsReady) by the time an unrelated host re-render landed.
+    // Canonical projections: a duplicate or blank id never counts toward the announced selection,
+    // so adding or removing one is not a selection change either.
     const selectedNodeIdsChanged =
       changed.has('selectedNodeIds') &&
       !sameIds(
-        changed.get('selectedNodeIds') as string[] | undefined,
-        this.selectedNodeIds
+        canonicalIdentityList((changed.get('selectedNodeIds') as string[] | undefined) ?? []),
+        canonicalIdentityList(this.selectedNodeIds)
       );
     const selectedLinkIdsChanged =
       changed.has('selectedEdgeIds') &&
       !sameIds(
-        changed.get('selectedEdgeIds') as string[] | undefined,
-        this.selectedEdgeIds
+        canonicalIdentityList((changed.get('selectedEdgeIds') as string[] | undefined) ?? []),
+        canonicalIdentityList(this.selectedEdgeIds)
       );
     if ((selectedNodeIdsChanged || selectedLinkIdsChanged) && !wasMounting) {
       this.graphLiveText = this.localize('graphSelectionCount', undefined, {
@@ -3698,8 +3856,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.sourceMode) ensureLazyChildren(this, GRAPH_CHILDREN);
     this.publishSourceComposition();
     if (this.sourceMode && !this.sourcePages.state.pending && this.sourceRestoreFocus) {
-      const repair = this.sourceRestoreFocus;
-      this.sourceRestoreFocus = null;
+      const repair = this.sourceRestoreFocus, onlyIfLost = this.sourceRestoreOnlyIfLost;
+      this.sourceRestoreFocus = null; this.sourceRestoreOnlyIfLost = false;
       const target = this.sourceRestorePager
         ? this.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(tag('pagination'))
         : undefined;
@@ -3707,7 +3865,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (target) {
         const current = this.sourceAuthority();
         void target.updateComplete.then(() => { if (current()) applyComposedFocusRepair(repair, target); });
-      } else applyComposedFocusRepair(repair, [
+      } else if (!onlyIfLost || !repair.activeElement.isConnected || activeElementIn(this.shadowRoot) !== repair.activeElement) applyComposedFocusRepair(repair, [
         this.renderRoot.querySelector<HTMLElement>('[data-source-key]'),
         this.renderRoot.querySelector<HTMLElement>('[part="source-navigator"]'),
       ]);
@@ -3832,7 +3990,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       this.pendingGraphItemFocus = undefined;
       if (pendingFocus === 'base') {
         (
-          this.renderRoot.querySelector('[part="canvas"], [part="svg"]') as
+          this.renderRoot.querySelector('[part="canvas"], [part="svg"], [part="base"][tabindex]') as
             | HTMLElement
             | SVGElement
             | null
@@ -3841,6 +3999,21 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         this.focusGraphItemElement(pendingFocus);
       }
     }
+    // A render that replaced the focused item's element without changing the item set (a shape,
+    // renderer or edge-label wrapper change) returns focus to the same item only if it was lost.
+    const repair = this.repairGraphItemFocus;
+    this.repairGraphItemFocus = undefined;
+    if (repair !== undefined && repair >= 0 && !activeElementIn(this.shadowRoot)) {
+      if (!this.focusIsElsewhere()) this.focusGraphItemElement(repair);
+    }
+  }
+
+  /** Whether the user's focus sits on something outside this graph. The document reports only the
+   *  outermost shadow host, so a graph composed in another component is judged by its own root. */
+  private focusIsElsewhere(): boolean {
+    if (activeElementIn(this.shadowRoot) || activeElementIn(this.getRootNode() as Document | ShadowRoot) === this) return false;
+    const active = activeElementIn(this.ownerDocument);
+    return active !== null && active !== this.ownerDocument.body && active !== this.ownerDocument.documentElement;
   }
 
   /** Suppresses hover events/`data-hovered` while a node drag is in progress (tracked from the
@@ -3968,12 +4141,12 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     this.linkHitEls = Array.from(
       this.renderRoot.querySelectorAll('[data-hit-area="link"]')
     ) as SVGLineElement[];
-    this.linkLabelEls = this.linkEls.map(
-      (el) =>
-        (el.parentElement?.querySelector(
-          '[part="link-label"]'
-        ) as SVGTextElement | null) ?? null
-    );
+    // A labeled link renders `<g>hit, line, text</g>`; an unlabeled one shares its parent with every
+    // other link, so only the line's own next sibling can be its label.
+    this.linkLabelEls = this.linkEls.map((el) => {
+      const next = el.nextElementSibling;
+      return next?.getAttribute('part') === 'link-label' ? next as SVGTextElement : null;
+    });
     this.linkLabelHiddenByLength = [];
     this.danglingLinkEls = Array.from(
       this.renderRoot.querySelectorAll('[part="link"][data-dangling]')
@@ -3999,8 +4172,10 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
             this.d3!.drag<Element, SimNode>()
               .on('start', (event) => {
                 this.isDragging = true;
-                // Keep a node drag from also triggering the svg's own pan gesture.
+                // Keep a node drag from also triggering the svg's own pan gesture, and end any
+                // camera tween the way that pan gesture would.
                 (event.sourceEvent as Event | undefined)?.stopPropagation();
+                this.cancelCameraTween();
                 if (!event.active) this.simulation?.alphaTarget(0.3).restart();
                 const n = this.simNodeById.get(id);
                 if (n) {
@@ -4108,12 +4283,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
    * this component's highest-frequency code path.
    */
   private onTick(): void {
-    for (const l of this.danglingLinks) {
-      const source = l.source as SimNode;
-      const target = l.target as SimNode;
-      target.x = (source.x ?? 0) + STUB_OFFSET_PX;
-      target.y = (source.y ?? 0) + STUB_OFFSET_PX;
-    }
+    this.syncDanglingStubTargets();
     // Keep the remembered-position cache current with a position captured mid-settle or mid-drag
     // (not just the one snapshotted at the end of rebuildSimulation()) -- a hiddenTypes toggle
     // that lands before the next structural rebuild should still restore a node to where it
@@ -4227,6 +4397,18 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // A settling/dragged simulation moves rendered node screen positions the same way a pan/zoom
     // does, even with the camera transform unchanged -- see `lr-viewport-change`'s class doc.
     this.scheduleViewportChange();
+  }
+
+  /** Places each dangling stub's synthetic target a fixed offset from its source. Every layout path
+   *  calls it once positions are known: the animated tick, the synchronous seeded/reduced-motion
+   *  settle (whose manual ticks dispatch no tick event) and the layered layout (which never ticks). */
+  private syncDanglingStubTargets(): void {
+    for (const l of this.danglingLinks) {
+      const source = l.source as SimNode;
+      const target = l.target as SimNode;
+      target.x = (source.x ?? 0) + STUB_OFFSET_PX;
+      target.y = (source.y ?? 0) + STUB_OFFSET_PX;
+    }
   }
 
   private rebuildSimulation(): void {
@@ -4407,6 +4589,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     // calls onTick() to write positions straight to the DOM — reassigning
     // simNodes/simLinks on every tick (as before) would force a full Lit
     // re-render up to ~300 times on load and continuously while dragging.
+    this.syncDanglingStubTargets();
     this.simNodes = nodes;
     this.simNodeById = byId;
     this.simLinks = links;
@@ -4484,6 +4667,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const { resolved, dangling } = this.resolveLinksAgainst(byId);
     this.danglingLinks = dangling;
+    this.syncDanglingStubTargets();
     this.simulation = undefined;
     this.simNodes = nodes;
     this.simNodeById = byId;
@@ -4520,7 +4704,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
 
   /** Returns a node's current position in the graph's local drawing space. */
   getNodePosition(id: string): { x: number; y: number } | undefined {
-    if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return undefined;
+    if (this.graphColumnsBlocked) return undefined;
     if (this.view !== '2d') {
       const position = this.getNodePosition3d(id);
       return position ? { x: position.x, y: position.y } : undefined;
@@ -4543,10 +4727,11 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   /** Projected CSS pixels relative to this element's border-box top-left. Undefined for list
-   * view, missing/hidden nodes or a spatial point behind the near plane. Add the host's viewport
+   * view, missing/hidden nodes, a spatial point behind the near plane or a 3D surface without a
+   * visible box. Add the host's viewport
    * rect left/top to anchor a viewport-positioned overlay. This method does not move the camera. */
   getNodeScreenPosition(id: string): { x: number; y: number } | undefined {
-    if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return undefined;
+    if (this.graphColumnsBlocked) return undefined;
     if (this.view !== '2d') return this.spatial?.screenPosition(id);
     const position = this.getNodePosition(id);
     if (!position || !this.zoomedEl || !this.d3) return undefined;
@@ -4559,7 +4744,9 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (!matrix) return undefined;
       return { x: matrix.a * x + matrix.c * y + matrix.e - hostRect.left, y: matrix.b * x + matrix.d * y + matrix.f - hostRect.top };
     }
-    return { x: rect.left - hostRect.left + x, y: rect.top - hostRect.top + y };
+    // The canvas camera works in layout pixels; the result, like the SVG branch, is visual pixels.
+    const scale = layoutScale(this.zoomedEl);
+    return { x: rect.left - hostRect.left + x * scale.x, y: rect.top - hostRect.top + y * scale.y };
   }
 
   private onLinkClick(link: SimLink, e?: MouseEvent | KeyboardEvent): void {
@@ -4926,7 +5113,14 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (normalized < 0) return;
     this.activeGraphItem = normalized;
     this.graphLiveText = this.graphItemAnnouncement(normalized);
-    void this.updateComplete.then(() => this.focusGraphItemElement(normalized));
+    const generation = ++this.graphFocusGeneration, owner = this.ownerDocument;
+    void this.updateComplete.then(() => {
+      // A later move, a disconnect or focus the user already took elsewhere wins over this move.
+      if (generation !== this.graphFocusGeneration || !this.isConnected || this.ownerDocument !== owner ||
+        this.activeGraphItem !== normalized) return;
+      if (this.focusIsElsewhere()) return;
+      this.focusGraphItemElement(normalized);
+    });
   }
 
   private focusGraphItemElement(index: number): void {
@@ -4959,17 +5153,17 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
       if (e.repeat) return;
       this.onGraphItemFocus(index);
       activate(e);
-      if (index < this.simNodes.length) {
+      const node = index < this.simNodes.length ? this.simNodes[index] : undefined;
+      if (node) {
         const now = this.ownerWindow?.performance.now() ?? 0;
         if (
-          this.lastKeyActivateIndex === index &&
+          this.lastKeyActivateNodeId === node.id &&
           now - this.lastKeyActivateTime <= EXPAND_KEY_INTERVAL_MS
         ) {
-          const node = this.simNodes[index];
-          if (node) this.emit('lr-node-expand', { nodeId: node.id });
-          this.lastKeyActivateIndex = null;
+          this.emit('lr-node-expand', { nodeId: node.id });
+          this.lastKeyActivateNodeId = null;
         } else {
-          this.lastKeyActivateIndex = index;
+          this.lastKeyActivateNodeId = node.id;
           this.lastKeyActivateTime = now;
         }
       }
@@ -5007,8 +5201,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         !sceneState.pending && (sceneState.error || bindingError)) this.requestUpdate();
     };
     const diagram = this.sourceMode && (this.sourceScene.state.pending || this.sourceScene.state.error || this.sourceBindingError)
-      ? html`<div part="source-status" aria-busy=${this.sourceScene.state.pending ? 'true' : 'false'}>${this.localize(this.sourceScene.state.pending ? 'loading' : 'graphSourceSceneError')}
-        ${!this.sourceScene.state.pending ? html`<button type="button" @click=${retryScene}>${this.localize('retry')}</button>` : nothing}</div>` : result;
+      ? html`<div part="source-status" aria-busy=${this.sourceScene.state.pending ? 'true' : 'false'}>${this.localize(this.sourceScene.state.pending ? 'loading' : 'graphSourceSceneError')}${!this.sourceScene.state.pending ? html`<button type="button" @click=${retryScene}>${this.localize('retry')}</button>` : nothing}</div>` : result;
     const content = this.sourceMode ? html`<div class="source-layout"><div class="source-diagram">${diagram}</div>${this.renderSourceNavigator()}</div>` : result;
     return html`${content}${svg ? html`<div part="live-region" class="sr-only" aria-hidden="true">${
       this.graphLiveText || (this.normalizedGraphItem() >= 0
@@ -5017,7 +5210,7 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
   }
 
   private renderGraph(): TemplateResult {
-    if (!this.sourceMode && this.graphColumns !== undefined && (this.engineColumnsInvalid || this.view === '2d')) return html`<div part="base"><p part="error">${this.localize('largeDataInvalid')}</p></div>`;
+    if (this.graphColumnsBlocked) return html`<div part="base"><p part="error">${this.localize('largeDataInvalid')}</p></div>`;
     const nodeLimit = this.sourceMode || this.graphColumns !== undefined ? undefined : publicCollectionTruncation(this, 'nodes');
     const edgeLimit = this.sourceMode || this.graphColumns !== undefined ? undefined : publicCollectionTruncation(this, 'edges');
     const limitNotices = html`${this.view === '2d' && this.nodeRenderer != null ? html`<p part="custom-node-notice">${this.localize('graphCustomNodesUnavailable')}</p>` : nothing}${this.view === '2d' && this.glow === true ? html`<p part="glow-notice">${this.localize('graphGlowUnavailable')}</p>` : nothing}${nodeLimit ? html`<p part="limit" role="note">${this.localize('graphNodeLimit', undefined, {
@@ -5030,29 +5223,21 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
     if (this.view !== '2d' && this.spatial) return this.spatial.render(limitNotices);
     if (this.view !== '2d') return html`<div part="base"><span part=${this.loadFailed ? 'error' : 'loading'}>${this.localize(this.loadFailed ? 'graphSpatialUnavailable' : 'loading')}</span>${limitNotices}</div>`;
     if (this.loading) {
-      return html`
-        <div part="base">
-          <lr-skeleton
+      return html`<div part="base"
+          ><lr-skeleton
             shape="rect"
             .announce=${false}
             style=${styleMap({ '--lr-skeleton-w': `${this.safeWidth}px`, '--lr-skeleton-h': `${this.safeHeight}px` })}
-          ></lr-skeleton>
-          <span class="sr-only loading-label">${this.localize('loading')}</span>
-          ${limitNotices}
-        </div>
-      `;
+          ></lr-skeleton
+          ><span class="sr-only loading-label">${this.localize('loading')}</span
+          >${limitNotices}</div>`;
     }
     if (this.loadFailed) {
-      return html`<div part="base">
-        <div part="error">${this.localize('graphMissingLibrary')}</div>
-        ${limitNotices}
-      </div>`;
+      return html`<div part="base"><div part="error">${this.localize('graphMissingLibrary')}</div>${limitNotices}</div>`;
     }
     if (!this.graphModel.nodes.length) {
-      return html`<div part="base">
-        <div part="empty">${this.localize('noData')}</div>
-        ${limitNotices}
-      </div>`;
+      // Programmatically focusable only, so focus that was on a removed last item stays in the graph.
+      return html`<div part="base" tabindex="-1"><div part="empty">${this.localize('noData')}</div>${limitNotices}</div>`;
     }
     if (this.renderer === 'canvas') {
       const hostOwnsGraphSemantics = this.hostOwnsGraphSemantics();
@@ -5068,9 +5253,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         else if (link) this.onLinkClick(link, event);
         else if (community) this.onCommunityClick(community.community);
       };
-      return html`
-        <div part="base">
-          <canvas
+      return html`<div part="base"
+          ><canvas
             part="canvas"
             role=${hostOwnsGraphSemantics ? nothing : 'group'}
             aria-label=${hostOwnsGraphSemantics
@@ -5086,17 +5270,14 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                   ),
                 })}
             tabindex=${this.graphItemCount() ? '-1' : '0'}
-          ></canvas>
-          <div part="tooltip" hidden></div>
-          ${limitNotices}
-          <div part="live-region" class="sr-only" aria-hidden="true">
-            ${this.graphLiveText ||
+          ></canvas
+          ><div part="tooltip" hidden></div
+          >${limitNotices}<div part="live-region" class="sr-only" aria-hidden="true"
+            >${this.graphLiveText ||
             (this.normalizedGraphItem() >= 0
               ? this.graphItemAnnouncement(this.normalizedGraphItem())
-              : '')}
-          </div>
-          ${this.renderDataList()}
-          <div
+              : '')}</div
+          >${this.renderDataList()}<div
             part="cursor-items"
             class="sr-only"
             role="list"
@@ -5104,10 +5285,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
               if (event.key === 'Escape') this.clearSelection();
             }}
             @focusout=${() => this.scheduleCanvasDraw()}
-          >
-            ${identity ? html`<div role="listitem" aria-posinset=${index + 1} aria-setsize=${this.graphItemCount()}>
-              <!-- hit-area-exempt: offscreen virtual cursor; the canvas owns pointer hit targets. -->
-              <button
+            >${identity ? html`<div role="listitem" aria-posinset=${index + 1} aria-setsize=${this.graphItemCount()}
+              ><!-- hit-area-exempt: offscreen virtual cursor; the canvas owns pointer hit targets. --><button
                 part="cursor-item"
                 type="button"
                 tabindex="0"
@@ -5121,19 +5300,16 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
                 }}
                 @keydown=${(event: KeyboardEvent) => this.onGraphKeyDown(event, index, activate)}
                 @click=${activate}
-              ></button>
-            </div>` : nothing}
-          </div>
-        </div>
-      `;
+              ></button
+            ></div>` : nothing}</div
+        ></div>`;
     }
     const navigableIndexByLink = new Map(
       this.navigableLinks().map((link, index) => [link, index])
     );
     const hostOwnsGraphSemantics = this.hostOwnsGraphSemantics();
-    return html`
-      <div part="base">
-        <svg
+    return html`<div part="base"
+        ><svg
           part="svg"
           role=${hostOwnsGraphSemantics ? nothing : 'group'}
           aria-label=${hostOwnsGraphSemantics
@@ -5464,11 +5640,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
               cy="0"
             ></circle>
           </g>
-        </svg>
-        ${this.renderDataList()}
-        ${limitNotices}
-      </div>
-    `;
+        </svg
+        >${this.renderDataList()}${limitNotices}</div>`;
   }
 }
 

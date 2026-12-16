@@ -16,6 +16,7 @@ import {
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { RovingToolbarController } from '../../../internal/roving-toolbar.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -373,7 +374,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   override render(): TemplateResult {
     const suggestions = this.effectiveSuggestions;
     if (suggestions.length === 0) return html``;
-    const label = this.getAttribute('aria-label') ?? this.label;
+    const label = hostAriaLabel(this) ?? this.label;
     const ariaLabel = label === '' ? '' : normalizeLabel(label) ?? this.localize('suggestionsLabel');
     const activeIndex = this.effectiveActiveIndex(suggestions);
     const chips = repeat(

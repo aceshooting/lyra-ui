@@ -5,7 +5,12 @@ import '../lr-connector-manager.js';
 import '../lr-background-runs.js';
 import '../lr-message-parts.js';
 import '../lr-stream-status.js';
+import '../lr-artifact-panel.js';
+import '../lr-browser-frame.js';
+import '../lr-commit-card.js';
+import '../lr-test-results.js';
 import type { MessagePart } from '../../ai/types.js';
+import { resolvedInShadow } from '../../../test/shadow-style.js';
 import { setForcedColors } from '../../../test/wtr-media.js';
 import { agentActionButtonStyles } from './agent-action-button.styles.js';
 
@@ -89,4 +94,71 @@ it('gives a pressed shared action a system-colour state under forced colors', as
   } finally {
     await setForcedColors('none');
   }
+});
+
+describe('agent actions with a compact font size', () => {
+  const style = 'font-size: 20px; --lr-font-size-xs: 11px; --lr-transition-fast: 0s';
+  const hostOf = (button: HTMLElement): HTMLElement => (button.getRootNode() as ShadowRoot).host as HTMLElement;
+  const compactActions = async (): Promise<Map<string, HTMLButtonElement>> => {
+    const artifact = await fixture<HTMLElement>(html`<lr-artifact-panel
+      style=${style} copy-text="text" download-src="data:text/plain,a" active-version-id="v1"
+      .versions=${[{ id: 'v1', label: 'v1' }, { id: 'v2', label: 'v2' }]}
+    ></lr-artifact-panel>`);
+    const browser = await fixture<HTMLElement>(html`<lr-browser-frame style=${style}></lr-browser-frame>`);
+    const commit = await fixture<HTMLElement>(html`<lr-commit-card style=${style} hash="abc1234" message="Fix"></lr-commit-card>`);
+    const tests = await fixture<HTMLElement>(html`<lr-test-results style=${style} .statusFilter=${['failed']} .suites=${[
+      { id: 's', name: 'Suite', tests: [{ id: 't', name: 'Test', status: 'failed', message: 'boom' }] },
+    ]}></lr-test-results>`);
+    const actions = new Map<string, HTMLButtonElement>();
+    for (const [owner, parts] of [
+      [artifact, ['restore-button', 'copy-button', 'download-button']],
+      [browser, ['take-over-button', 'stop-button']],
+      [commit, ['copy-button']],
+      [tests, ['filter-toggle', 'test-expand-toggle']],
+    ] as const) {
+      for (const part of parts) {
+        const button = owner.shadowRoot!.querySelector<HTMLButtonElement>(`button[part="${part}"]`);
+        expect(button !== null, `${owner.localName} renders ${part}`).to.equal(true);
+        actions.set(`${owner.localName} ${part}`, button!);
+      }
+    }
+    return actions;
+  };
+
+  it('renders each action at its own size rather than the inherited one', async () => {
+    const actions = await compactActions();
+    const sizes = [...actions].map(([name, button]) => `${name} ${getComputedStyle(button).fontSize}`);
+    expect(sizes).to.deep.equal([...actions.keys()].map((name) => `${name} 11px`));
+  });
+
+  it('still lets hover, pressed and disabled states win', async () => {
+    const actions = await compactActions();
+    for (const button of actions.values()) {
+      button.scrollIntoView({ block: 'center' });
+      await assertHoverAndPress(button, '--lr-button-hover-bg', '--lr-button-active-bg');
+    }
+    const copy = actions.get('lr-artifact-panel copy-button')!;
+    const panel = hostOf(copy) as HTMLElement & { disabled: boolean; updateComplete: Promise<unknown> };
+    panel.disabled = true;
+    await panel.updateComplete;
+    expect(getComputedStyle(copy).cursor).to.equal('not-allowed');
+    expect(Number(getComputedStyle(copy).opacity)).to.be.lessThan(1);
+  });
+
+  it('still paints a pressed filter with system colors under forced colors', async () => {
+    const host = hostOf((await compactActions()).get('lr-test-results filter-toggle')!);
+    const pressed = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="filter-toggle"][aria-pressed="true"]')!;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const highlight = resolvedInShadow(host, 'background-color: Highlight', 'background-color');
+      await waitUntil(() => getComputedStyle(pressed).backgroundColor === highlight, 'the pressed filter takes Highlight');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

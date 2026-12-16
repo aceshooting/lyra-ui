@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { blockHost, wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, limitNote, wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -62,6 +62,9 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
+  }
+  [part='limit'] {
+    ${limitNote}
   }
   [part='actions'] {
     flex: 0 0 auto;

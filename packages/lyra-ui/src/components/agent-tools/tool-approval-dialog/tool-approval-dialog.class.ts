@@ -12,6 +12,7 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import type { LyraButton } from '../../forms/button/button.class.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { renderApproveAction, renderDenyAction } from '../approval-action-buttons.js';
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
@@ -437,9 +438,12 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     this.suppressNextErrorAnnouncement = false;
     if (changed.has('open') && this.open) {
       this.overlay?.focusInitial();
-      const deny = this.shadowRoot?.querySelector<HTMLElement & { disabled?: boolean }>('[part="deny-button"]');
+      const deny = this.shadowRoot?.querySelector<LyraButton>('[part="deny-button"]');
       if (deny && !deny.disabled && shadowFocusTarget(this) !== deny) {
         deny.focus();
+        // Deny renders after this dialog, so one that a pending approval had disabled cannot take
+        // focus yet. (A Deny that has never rendered queues the call itself.)
+        if (deny.hasUpdated && shadowFocusTarget(this) !== deny) void this.focusDenyOnceEnabled(deny);
       }
       return;
     }
@@ -453,6 +457,15 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
         if (!shadowFocusTarget(this)) this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]')?.focus();
       }
     }
+  }
+
+  /** Holds focus on the panel, away from an Approve button still carrying the previous proposal's
+   *  focus, until Deny's native button is enabled. Focus the user moves meanwhile is kept. */
+  private async focusDenyOnceEnabled(deny: LyraButton): Promise<void> {
+    const panel = this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]');
+    panel?.focus({ preventScroll: true });
+    await deny.updateComplete;
+    if (this.isConnected && this.open && shadowFocusTarget(this) === panel) deny.focus();
   }
 
   override adoptedCallback(): void {
@@ -658,7 +671,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
                 ></textarea>
                 <p part="error" id=${this.errorId} ?hidden=${!hasError}>${hasError ? this.localize('invalidJson') : nothing}</p>
               `
-            : html`<lr-json-viewer part="args-view" .data=${this.args}></lr-json-viewer>`}
+            : html`<lr-json-viewer .strings=${this.strings} part="args-view" .data=${this.args}></lr-json-viewer>`}
         </div>
         <div part="footer">
           <slot name="footer"></slot>
@@ -667,7 +680,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
             disabled: this.disabled || this.pendingAction === 'approve', onClick: this.onDeny,
           })}
           ${!this.readonly
-            ? html`<lr-button
+            ? html`<lr-button .strings=${this.strings}
                 part="edit-button"
                 variant="neutral"
                 appearance="outlined"

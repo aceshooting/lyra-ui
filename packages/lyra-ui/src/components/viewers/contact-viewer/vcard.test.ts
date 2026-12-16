@@ -272,3 +272,29 @@ describe('parseVCards folding and parameter lists', () => {
     expect(first(parseVCards(source)).fn).to.equal('HelloWorld');
   });
 });
+
+describe('parseVCards parameter quoting and quoted-printable cost', () => {
+  const card = (...lines: string[]) => ['BEGIN:VCARD', 'VERSION:4.0', 'FN:Bob', ...lines, 'END:VCARD'].join('\r\n');
+
+  it('accepts escaped quotes inside quoted parameter values', () => {
+    const contact = first(parseVCards(card('TEL;X-LABEL="Bob\\"s":+1', 'EMAIL;TYPE="home\\"x",work:bob@example.com', 'TEL;TYPE="work,voice":+2')));
+    expect(contact.tel).to.deep.equal([{ value: '+1', types: [] }, { value: '+2', types: ['work', 'voice'] }]);
+    expect(first(contact.email).types).to.deep.equal(['home"x', 'work']);
+  });
+
+  it('decodes ASCII quoted-printable text without per-character encoding work', () => {
+    const encode = TextEncoder.prototype.encode;
+    let calls = 0;
+    TextEncoder.prototype.encode = function (this: TextEncoder, input?: string) {
+      calls++;
+      return encode.call(this, input);
+    };
+    try {
+      const contact = first(parseVCards(['BEGIN:VCARD', 'VERSION:2.1', `FN;ENCODING=QUOTED-PRINTABLE:${'a'.repeat(1000)}=C3=A9`, 'END:VCARD'].join('\r\n')));
+      expect(contact.fn).to.equal(`${'a'.repeat(1000)}é`);
+    } finally {
+      TextEncoder.prototype.encode = encode;
+    }
+    expect(calls).to.be.below(10);
+  });
+});

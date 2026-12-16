@@ -71,14 +71,14 @@ const CANCELLABLE_STATUSES: ReadonlySet<NormalizedRun['status']> = new Set(['que
  *   spelling (the same detail shape `lr-subagent-panel` emits).
  * @event lr-run-cancel - An active (queued, running, collecting or waiting) run was requested for cancellation. `detail: { runId }`.
  *   Terminal or missing runs cannot emit this event.
- * @csspart base - The fieldset and group.
+ * @csspart base - The labelled `role="group"` panel.
  * @cssprop [--lr-panel-frame-bg=var(--lr-color-surface)] - Fill of `[part='base']`. Shared by every
- *   fieldset panel of this family, so one declaration retunes them together.
+ *   group panel of this family, so one declaration retunes them together.
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
  * @cssprop --lr-decision-legend-font-size - Font size of the panel legend, shared with the other
- *   fieldset panels of this family.
+ *   group panels of this family.
  * @csspart legend - The visible component label.
  * @csspart list - The run rows.
  * @csspart run - One run row, keyed by `data-run-id`.
@@ -294,11 +294,13 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     const rendered = runs.slice(0, MAX_RENDERED_RUNS);
     const visibleLabel = this.label == null ? this.localize('backgroundRunsLabel') : this.label;
     const hostLabel = hostAriaLabel(this);
-    // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
+    // The legend names the group; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('backgroundRunsLabel') : undefined);
     return html`
-      <fieldset part="base" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
-        <legend part="legend">${visibleLabel}</legend>
+      <div part="base" role="group"
+        aria-label=${groupName ?? nothing}
+        aria-labelledby=${groupName === undefined ? 'legend' : nothing}>
+        <div part="legend" id="legend">${visibleLabel}</div>
         ${runs.length === 0
           ? html`<p part="empty" tabindex="-1">${this.localize('backgroundRunsEmpty')}</p>`
           : html`<div part="list" role="list" @keydown=${this.onListKeyDown} @focusin=${this.onListFocusIn}>
@@ -307,7 +309,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
         ${runs.length > MAX_RENDERED_RUNS
           ? html`<p part="limit" role="note">${this.limitText()}</p>`
           : nothing}
-      </fieldset>
+      </div>
     `;
   }
 }

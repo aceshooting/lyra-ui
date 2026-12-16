@@ -177,7 +177,7 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    :where([part='header']):hover {
+    :where([part='header']):hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

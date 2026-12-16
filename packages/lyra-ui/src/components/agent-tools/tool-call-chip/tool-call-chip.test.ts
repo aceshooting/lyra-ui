@@ -388,15 +388,20 @@ it('localizes the status labels and the unnamed-tool fallback via .strings', asy
   );
 });
 
-it('keeps its button purpose-named instead of cloning non-empty or empty host labels', async () => {
+it('names its button from a non-blank host aria-label and keeps the computed name otherwise', async () => {
   const el = (await fixture(
     html`<lr-tool-call-chip name="web_search" aria-label="Custom label"></lr-tool-call-chip>`,
   )) as LyraToolCallChip;
   const base = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement;
-  expect(el.getAttribute('aria-label')).to.equal('Custom label');
-  expect(base.getAttribute('aria-label')).to.equal('web_search — Pending');
+  expect(base.getAttribute('aria-label')).to.equal('Custom label');
 
   el.setAttribute('aria-label', '');
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('web_search — Pending');
+  el.setAttribute('aria-label', '   ');
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('web_search — Pending');
+  el.removeAttribute('aria-label');
   await el.updateComplete;
   expect(base.getAttribute('aria-label')).to.equal('web_search — Pending');
 });

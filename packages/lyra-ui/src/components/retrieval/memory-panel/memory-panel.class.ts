@@ -1,7 +1,8 @@
 export type {} from '../provenance-panel/provenance-panel.class.js';
 export type {} from '../../agent-tools/confirm-bar/confirm-bar.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -17,7 +18,7 @@ import {
   projectFrozenRows,
 } from '../../../internal/data-descriptors.js';
 import { nextId } from '../../../internal/a11y.js';
-import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type {
   LyraProvenance,
   LyraProvenancePanelDisclosureDetail,
@@ -31,7 +32,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -43,6 +44,9 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_citationHighConfidence, LYRA_DEFAULT_citationLowConfidence, LYRA_DEFAULT_citationMediumConfidence, LYRA_DEFAULT_memoryPanelAdd, LYRA_DEFAULT_memoryPanelAddPosition, LYRA_DEFAULT_memoryPanelAddWithContext, LYRA_DEFAULT_memoryPanelConfirmAddHeading, LYRA_DEFAULT_memoryPanelConfirmForgetBody, LYRA_DEFAULT_memoryPanelConfirmForgetHeading, LYRA_DEFAULT_memoryPanelConfirmRemoveHeading, LYRA_DEFAULT_memoryPanelForgetAll, LYRA_DEFAULT_memoryPanelItemsLimit, LYRA_DEFAULT_memoryPanelLabel, LYRA_DEFAULT_memoryPanelLongTermHeading, LYRA_DEFAULT_memoryPanelShortTermHeading, LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_showMore } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_noData, LYRA_DEFAULT_remove, LYRA_DEFAULT_removeWithContext, LYRA_DEFAULT_showLess } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+const MEMORY_PANEL_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const MEMORY_PANEL_FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
@@ -349,6 +353,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   private readonly rovingRemoveByScope = new Set<MemoryScope>();
 
   private onPrimaryKeyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     const target = event.currentTarget as HTMLButtonElement;
     const column = target.dataset['rovingColumn'];
     if (column && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
@@ -430,10 +435,30 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
    *  explicitly empty host label stays empty on the group, and so does an explicitly empty
    *  `label`. */
   @property() label?: string;
-  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="item"]` padding; `m` (the default) and larger keep the full padding. */
-  @property({ reflect: true }) size: LyraSize = 'm';
-  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each memory item's bordered, filled box. `'plain'` removes the border, background and corner radius from every `[part="item"]`, for use inside an already-bordered container. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  private _size: LyraSize = 'm';
+  private _frame: LyraFrame = 'card';
+  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens `[part="item"]` padding; `m` (the default) and larger keep the full padding. A removed or unrecognized value falls back to `m`.
+   * @default 'm' */
+  @property({ reflect: true, converter: MEMORY_PANEL_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = MEMORY_PANEL_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each memory item's bordered, filled box. `'plain'` removes the border, background and corner radius from every `[part="item"]`, for use inside an already-bordered container. A removed or unrecognized value falls back to `card`.
+   * @default 'card' */
+  @property({ reflect: true, converter: MEMORY_PANEL_FRAME })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = MEMORY_PANEL_FRAME.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
 
   @state() private expandedIds = new Set<string>();
   @state() private pending: PendingAction | null = null;
@@ -452,8 +477,14 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     | 'forget-all'
     | undefined;
 
+  /** Invalidates a deferred focus recovery scheduled by an earlier update. */
+  private focusRecoveryGeneration = 0;
+
   override disconnectedCallback(): void {
     this.pendingControlledFocus = undefined;
+    this.focusRecoveryGeneration++;
+    // An open confirmation is transient: it belongs to the controlled collection the user saw.
+    this.pending = null;
     super.disconnectedCallback();
   }
 
@@ -507,10 +538,14 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     }
     if (pending.lostFrom) {
       const { lostFrom, scope, index, action } = pending;
-      if (lostFrom.isConnected || shadowFocusTarget(this) !== null) return;
+      // Recover only focus the replacement dropped: not one already inside, nor one that moved
+      // to another control.
+      if (lostFrom.isConnected || !mayRestoreHostFocus(this)) return;
+      const continuous = captureFocusContinuity(this);
+      const generation = ++this.focusRecoveryGeneration;
       // After the update: focusing a roving action records it, which requests another update.
       void this.updateComplete.then(() => {
-        if (!this.isConnected || shadowFocusTarget(this) !== null) return;
+        if (generation !== this.focusRecoveryGeneration || !continuous() || shadowFocusTarget(this) !== null) return;
         const row = this.itemFocusTarget(scope, index);
         (action ? row?.querySelector<HTMLElement>(`[part="${action}-button"]`) : null)?.focus();
         if (shadowFocusTarget(this) === null) row?.focus();
@@ -729,7 +764,8 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
    *  (none), same focus return. Scoped to the bar rather than the document: this is an inline,
    *  non-modal confirmation, so it must not swallow Escape for an enclosing dialog or popover. */
   private onConfirmKeyDown(event: KeyboardEvent, cancel: () => void): void {
-    if (event.key !== 'Escape') return;
+    // An Escape that ends IME composition, is chorded, or was already handled is not a cancel.
+    if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
     // Stop propagation only when the cancel actually closed something. `resolveItemDecision()`
     // bails when the pending item is no longer in its array, so stopping first would swallow
     // Escape while doing nothing -- and an enclosing dialog would refuse to close for no reason.
@@ -803,6 +839,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
   private renderItemConfirm(p: ItemPending): TemplateResult {
     return html`
       <lr-confirm-bar
+        .strings=${this.strings}
         variant=${p.kind === 'add'
           ? ('neutral' as ConfirmBarVariant)
           : ('danger' as ConfirmBarVariant)}
@@ -917,6 +954,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
                       .provenance=${item.provenance}
                       .types=${this.types}
                       .thresholds=${this.thresholds}
+                      .strings=${this.strings}
                       @lr-chunk-open=${(event: CustomEvent<{ chunkId: string; sourceId: string; anchor?: NonNullable<LyraChunk['anchor']> }>) => {
                         event.stopPropagation();
                         this.emit('lr-chunk-open', { memoryId: item.id, scope, ...event.detail });
@@ -941,6 +979,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
     if (forgetPending) {
       return html`
         <lr-confirm-bar
+          .strings=${this.strings}
           part="forget-all-confirm"
           variant="danger"
           heading=${this.localize('memoryPanelConfirmForgetHeading')}

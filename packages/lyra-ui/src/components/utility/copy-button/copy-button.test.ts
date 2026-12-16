@@ -120,7 +120,7 @@ describe('lazy copy values', () => {
         expect((await copied).detail).to.deep.equal({ ok: true, text: 'Generated text' });
         expect(await (await item!).text()).to.equal('Generated text');
         await el.updateComplete;
-        expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+        expect(baseButton(el).getAttribute('aria-busy')).to.equal('false');
         expect(direct).to.deep.equal([]);
       });
     } finally {
@@ -275,7 +275,7 @@ describe('lazy copy values', () => {
 
       el.valueProvider = () => 'Replacement';
       await el.updateComplete;
-      expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+      expect(baseButton(el).getAttribute('aria-busy')).to.equal('false');
       const copied = oneEvent(el, 'lr-copy');
       el.click();
       expect((await copied).detail).to.deep.equal({ ok: true, text: 'Replacement' });
@@ -331,7 +331,7 @@ describe('lazy copy values', () => {
       complete('Obsolete source');
       await settle(el);
       expect(writes).to.deep.equal([]);
-      expect(baseButton(el).hasAttribute('aria-busy')).to.equal(false);
+      expect(baseButton(el).getAttribute('aria-busy')).to.equal('false');
     });
   });
 });

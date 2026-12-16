@@ -6,6 +6,7 @@ import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace
 import '../../lr-random-content.js';
 import type { LyraRandomContent } from '../../lr-random-content.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 // A stand-in for a wrapper component that re-projects its own light-DOM
 // children through a nested `<slot>` (e.g. a card wrapper rendering its own
@@ -802,27 +803,12 @@ it('explicitly stops the rendered ::slotted entrance animation under prefers-red
     expect(getComputedStyle(shown).animationName).to.equal('none');
     return;
   }
-  const reducedRule = el
-    .shadowRoot!.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule &&
-            nested.selectorText.includes('::slotted') &&
-            nested.style.getPropertyPriority('animation') === 'important',
-        ),
-    );
-  expect(reducedRule).to.exist;
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(getComputedStyle(shown).animationName).to.equal('none');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

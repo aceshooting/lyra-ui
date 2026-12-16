@@ -497,3 +497,22 @@ it('has no tree-source match to step to before the source runtime binds', async 
   expect(await el.searchPrevious()).to.equal(false);
   await ready(el);
 });
+
+it('replays a reveal requested before the first source render and scrolls its row into view', async () => {
+  expectDevWarning('virtual-list-scroll-scaling');
+  const { provider } = source();
+  const el = document.createElement('lr-json-viewer') as LyraJsonViewer;
+  el.strings = strings;
+  el.maxHeight = '240px';
+  el.treeSource = provider;
+  document.body.append(el);
+  try {
+    expect(await el.revealSourceKey('k999999')).to.equal(true);
+    const target = el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="k999999"]')!;
+    const view = el.shadowRoot!.querySelector('lr-virtual-list')!.getBoundingClientRect();
+    const box = target.getBoundingClientRect();
+    expect(box.height).to.be.greaterThan(0);
+    expect(box.top).to.be.at.least(view.top - 1);
+    expect(box.bottom).to.be.at.most(view.bottom + 1);
+  } finally { el.remove(); }
+});

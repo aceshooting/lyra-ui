@@ -175,3 +175,23 @@ describe('lr-calendar-viewer plain events', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+describe('lr-calendar-viewer hostile event arrays', () => {
+  it('never invokes element accessors and reads the array length once', async () => {
+    const records: unknown[] = [{ title: 'Plain', start: '2026-07-14' }];
+    let getterCalls = 0;
+    Object.defineProperty(records, 1, {
+      enumerable: true,
+      get() {
+        getterCalls++;
+        for (let index = 0; index < 3000; index++) records.push({ title: `Grown ${index}`, start: '2026-07-14' });
+        return { title: 'Accessor', start: '2026-07-14' };
+      },
+    });
+    const el = await withEvents(records);
+    expect(getterCalls).to.equal(0);
+    expect(el.events?.length).to.equal(1);
+    expect(el.events?.[0]?.title).to.equal('Plain');
+  });
+
+});

@@ -26,7 +26,8 @@ import {
 import { lengthLimitConverter } from '../../../internal/length-constraints.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { normalizeCatalog } from '../../../internal/catalog-picker.js';
 import { composedContains } from '../../../internal/overlay-manager.js';
@@ -364,8 +365,10 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readOnly =
     false;
   /** Minimum character count forwarded to the composed textarea. */
+  // numeric-guard-exempt: pass-through to <lr-chat-composer>, which applies normalizeLengthLimit().
   @property({ converter: lengthLimitConverter, attribute: 'minlength' }) minLength?: number | undefined;
   /** Maximum character count forwarded to the composed textarea. */
+  // numeric-guard-exempt: same <lr-chat-composer> pass-through as minLength above.
   @property({ converter: lengthLimitConverter, attribute: 'maxlength' }) maxLength?: number | undefined;
   /** Forwarded to the composed composer: plain Enter inserts a newline instead of submitting. */
   @property({ type: Boolean, attribute: 'without-enter-submit' }) withoutEnterSubmit = false;
@@ -463,6 +466,8 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private suggestionAnchor?: HTMLTextAreaElement;
   private pendingSuggestionValue: string | undefined;
   private suggestionNavigationGeneration = 0;
+  /** The composed control holding focus as `readOnly` turns on, which may hide part of it. */
+  private focusedBeforeReadOnly?: LyraElement;
 
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
@@ -563,6 +568,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     if (invalidate) {
       this.closeSuggestions();
     }
+    this.focusedBeforeReadOnly = this.hasUpdated && changed.has('readOnly') && this.readOnly
+      ? (shadowFocusTarget(this) as LyraElement | null) ?? undefined
+      : undefined;
   }
 
   override adoptedCallback(): void {
@@ -608,10 +616,20 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     super.updated(_changed);
     ensureLazyChildren(this, 'prompt-input');
     this.syncInputLimitAnnouncement();
+    const focused = this.focusedBeforeReadOnly;
+    this.focusedBeforeReadOnly = undefined;
+    if (focused) void this.repairReadOnlyFocus(focused);
     const popover = this.suggestionPopover;
     if (popover && this.suggestionAnchor) {
       popover.anchor = this.suggestionAnchor;
     }
+  }
+
+  /** Read-only mode hides attachment retry and remove buttons. Once the control that held focus has
+   *  rendered that (and the queue has repaired its own focus), lost focus goes to the editor. */
+  private async repairReadOnlyFocus(focused: LyraElement): Promise<void> {
+    await focused.updateComplete;
+    if (this.isConnected && this.readOnly) restoreComposedFocus(this, true, this.input);
   }
 
   private suggestions(): readonly LyraPromptSuggestion[] {
@@ -672,7 +690,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       this.disabled ||
       this.readOnly ||
       !this.activeSuggestion ||
-      !popover?.open
+      !popover?.open ||
+      // The popup is still registering; there is no option list to navigate yet.
+      !popover.hasUpdated
     )
       return;
     if (popover.handleKeyDown(event)) {
@@ -941,7 +961,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
 
   private renderDefaultAttachmentTrigger(): TemplateResult {
-    return html`<lr-attachment-trigger multiple
+    return html`<lr-attachment-trigger .strings=${this.strings} multiple
       .capabilities=${this.attachmentCapabilities}
       .disabled=${this.disabled || this.readOnly}
       @lr-files=${this.onFiles}
@@ -975,7 +995,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private renderAttachment(
     attachment: LyraPromptInputAttachment
   ): TemplateResult {
-    return html`<lr-attachment-chip
+    return html`<lr-attachment-chip .strings=${this.strings}
       .attachmentId=${attachment.attachmentId}
       .file=${attachment.file}
       .name=${attachment.name}
@@ -1030,7 +1050,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       aria-label=${this.localize('promptInputControls')}
     >
       ${modelCatalog.length
-        ? html`<lr-model-select
+        ? html`<lr-model-select .strings=${this.strings}
             .readonly=${this.readOnly}
             .catalog=${this.modelCatalog}
             .value=${live(this.model)}
@@ -1044,7 +1064,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
           ></lr-model-select>`
         : nothing}
       ${voiceCatalog.length
-        ? html`<lr-voice-picker
+        ? html`<lr-voice-picker .strings=${this.strings}
             .readonly=${this.readOnly}
             .catalog=${this.voiceCatalog}
             .value=${live(this.voice)}
@@ -1067,7 +1087,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
               <span class="sources-marker">${chevronIcon()}</span>
               ${this.localize('promptInputSources')}
             </summary>
-            <lr-source-picker
+            <lr-source-picker .strings=${this.strings}
               part="source-picker"
               .readonly=${this.readOnly}
               .sources=${sources}
@@ -1102,7 +1122,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
       @focusout=${this.onCompositeFocusOut}
     >
       ${queue.length
-        ? html`<lr-prompt-queue
+        ? html`<lr-prompt-queue .strings=${this.strings}
             part="queue"
             .readonly=${this.readOnly}
             .items=${queue}
@@ -1115,7 +1135,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
         : nothing}
       <slot name="controls">${this.renderControls()}</slot>
       ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
-      <lr-chat-composer
+      <lr-chat-composer .strings=${this.strings}
         part="composer"
         .spellcheck=${this.spellcheck}
         .autocapitalize=${this.autocapitalize}
@@ -1172,7 +1192,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
           ? html`<slot name="end" slot="end"></slot>`
           : nothing}
       </lr-chat-composer>
-      <lr-mention-popover
+      ${this.mentionItems?.length || this.commandItems?.length || this.activeSuggestion
+        ? html`<lr-mention-popover
+        .strings=${this.strings}
         .anchor=${this.suggestionAnchor}
         .items=${this.suggestions()}
         .query=${this.activeSuggestion?.query ?? ''}
@@ -1184,7 +1206,8 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
           event.stopPropagation();
           this.closeSuggestions();
         }}
-      ></lr-mention-popover>
+      ></lr-mention-popover>`
+        : nothing}
       <div part=${hasFooter ? 'footer' : nothing} ?hidden=${!hasFooter}>
         <slot name="footer"></slot>
       </div>

@@ -8,7 +8,7 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
 export const tableColumnDivider = css`
   border-inline-end: var(--_lr-table-column-divider, var(--lr-border-width-thin)) solid var(--lr-color-border-subtle);
 `;
-import { activeFill, focusRingShorthandInward, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthandInsetOffset, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /**
  * Grid chrome shared by the csv and spreadsheet viewers; `maxHeightToken` names the viewer's own
@@ -162,7 +162,8 @@ export function tableCellHighlightStyles({
   }
   [part='cell-highlight-action']:focus-visible,
   lr-virtual-list::part(cell-highlight-action):focus-visible {
-    ${focusRingShorthandInward}
+    /* The action fills a clipping cell, so the ring is drawn fully inside it. */
+    ${focusRingShorthandInsetOffset}
   }
 `;
 }

@@ -51,3 +51,10 @@ for (const [name, content, scrollPart] of [
     }
   });
 }
+
+it('keeps column windowing bounded when the column width token does not resolve to a length', async () => {
+  const el = await fixture<LyraCsvViewer>(html`<lr-csv-viewer style="--lr-size-8rem: 10%; inline-size: 400px" .rows=${matrix}></lr-csv-viewer>`);
+  const headers = () => el.shadowRoot!.querySelectorAll('[part="header-row"] [aria-colindex]').length;
+  await waitUntil(() => headers() > 0);
+  expect(headers()).to.be.within(1, 12);
+});

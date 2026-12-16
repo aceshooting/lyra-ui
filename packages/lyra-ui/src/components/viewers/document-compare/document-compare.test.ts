@@ -8,18 +8,10 @@ import type { LyraDocumentCompare } from '../../lr-document-compare.js';
 import type { LyraDocumentPreview } from '../document-preview/document-preview.class.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { stubClipboard } from '../../../../test/clipboard.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-document-compare', 'sync-scroll');
-
-function stubClipboard(target: Navigator, value: unknown): () => void {
-  const descriptor = Object.getOwnPropertyDescriptor(target, 'clipboard');
-  Object.defineProperty(target, 'clipboard', { configurable: true, value });
-  return () => {
-    if (descriptor) Object.defineProperty(target, 'clipboard', descriptor);
-    else Reflect.deleteProperty(target, 'clipboard');
-  };
-}
 
 describe('lr-document-compare', () => {
   it('normalizes unsupported view and diff-layout attributes and untyped property writes', async () => {

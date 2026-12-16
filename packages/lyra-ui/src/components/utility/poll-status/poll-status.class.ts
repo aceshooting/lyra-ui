@@ -161,28 +161,29 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   private syncVisibility(): void {
     const hide = this.isConnected && this.pauseWhenHidden && this.ownerDocument.visibilityState === 'hidden';
     if (hide === this.hiddenSuspended) return;
+    // Read first: the state write below requests an update of its own.
+    const updatePending = this.isUpdatePending;
     this.hiddenSuspended = hide;
-    if (hide) {
-      this.disarmTicker();
-    } else if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-      this.armTicker();
-    }
+    if (hide) this.disarmTicker();
+    else this.resumeTicker(updatePending);
+  }
+
+  /**
+   * Arms the ticker after a mount, move or return to a visible tab. With no scheduled deadline yet
+   * (nextInMs never set, so targetAt is still its 0 default) it must not start: the first tick
+   * would see an overdue target and fire a spurious lr-poll-due for a countdown that never ran.
+   * While an update is pending (always before the first one, which hydration can hold back)
+   * willUpdate() may still compute the deadline, so arming waits for updated().
+   */
+  private resumeTicker(updatePending: boolean): void {
+    if (updatePending) this.armAfterUpdate = true;
+    else this.armTicker();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.bindVisibility();
-    // A mount/reconnect with no scheduled deadline yet (nextInMs never set,
-    // so targetAt is still its 0 default) must not start a ticker -- it
-    // would immediately see targetAt - Date.now() <= 0 on its very first
-    // tick and fire a spurious lr-poll-due for a countdown that never ran.
-    // While an update is pending (always on first mount) willUpdate() may still
-    // compute the deadline, so arming waits for updated().
-    if (this.isUpdatePending) {
-      this.armAfterUpdate = true;
-    } else if (this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-      this.armTicker();
-    }
+    this.resumeTicker(this.isUpdatePending);
   }
 
   private armAfterUpdate = false;
@@ -197,10 +198,9 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.disarmTicker();
+    const updatePending = this.isUpdatePending;
     this.bindVisibility();
-    if (this.isConnected && this.active && !this.paused && this.nextInMs != null && !this.deadlineConsumed) {
-      this.armTicker();
-    }
+    if (this.isConnected) this.resumeTicker(updatePending);
   }
 
   protected override willUpdate(changed: PropertyValues): void {

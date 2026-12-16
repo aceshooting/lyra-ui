@@ -5,6 +5,15 @@ import { css } from 'lit';
 export const styles = css`
   .source-shell { min-inline-size: 0; }
   .source-shell .source-tree { block-size: var(--lr-xml-viewer-max-height, var(--lr-size-20rem)); max-block-size: var(--lr-xml-viewer-max-height, var(--lr-size-20rem)); }
+  /* The provider tree takes the same frame and type as the legacy base. */
+  .source-shell .source-tree {
+    box-sizing: border-box;
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-radius: var(--lr-radius);
+    background: var(--lr-color-surface);
+    font-family: var(--lr-font-mono);
+    font-size: var(--lr-font-size-sm);
+  }
   .source-shell [part~='source-list'] { block-size: 100%; }
 
   :host {

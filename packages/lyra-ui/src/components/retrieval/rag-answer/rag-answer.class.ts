@@ -10,6 +10,11 @@ import { property } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { firstByRetrievalIdentity, isRecord } from '../retrieval-identity.js';
+import {
+  getOwnDataDescriptor,
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+} from '../../../internal/data-descriptors.js';
 import type {
   Citation,
   CitationSelectEventDetail,
@@ -30,10 +35,35 @@ import { announceAfterFirstPaint } from '../retrieval-announcements.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_ragAnswerCitations, LYRA_DEFAULT_ragAnswerEmpty, LYRA_DEFAULT_ragAnswerLabel, LYRA_DEFAULT_ragAnswerRetry, LYRA_DEFAULT_ragAnswerSources } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_groundingSummaryCitationsLimit, LYRA_DEFAULT_ragAnswerCitations, LYRA_DEFAULT_ragAnswerEmpty, LYRA_DEFAULT_ragAnswerLabel, LYRA_DEFAULT_ragAnswerRetry, LYRA_DEFAULT_ragAnswerSources, LYRA_DEFAULT_ragAnswerSourcesLimit } from '../../../internal/default-strings/retrieval.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraRagAnswerState = 'idle' | 'loading' | 'answer' | 'error';
+
+/** Answer citation badges and data-driven source cards mounted at once; `[part="limit"]` discloses
+ *  the rest. Matches the 500-row ceiling of the library's other bounded retrieval lists. */
+const MAX_RENDERED_ANSWER_ROWS = 500;
+
+/** The documented assessment fields; a record carrying none of them is no assessment. */
+const ASSESSMENT_FIELDS = [
+  'supportedClaims',
+  'unsupportedClaims',
+  'coverage',
+  'confidence',
+  'warnings',
+  'claims',
+] as const;
+
+function hasAssessmentContent(assessment: object): boolean {
+  return ASSESSMENT_FIELDS.some((field) => {
+    const descriptor = getOwnDataDescriptor(assessment, field);
+    return (
+      descriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
+      descriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+      descriptor.value != null
+    );
+  });
+}
 
 type CitationAction = 'activate' | 'open';
 
@@ -64,8 +94,17 @@ export interface LyraRagAnswerEventMap {
  * Both child citation signals (`lr-citation-activate` and `lr-citation-open`) are contained and
  * translated to this component's single `lr-citation-select` event, with `section` identifying
  * whether the answer citation row or grounding summary owned the badge and `action` which signal
- * it was. The generated source cards' `lr-open` crosses this host; the source cards' and the source
- * list's `lr-toggle`, and the Markdown renderer's housekeeping events stay inside.
+ * it was. The generated source cards' `lr-open` crosses this host; the generated source cards' and
+ * the source list's own `lr-toggle`, and the Markdown renderer's housekeeping events stay inside.
+ * A source card slotted into `sources` is the caller's own content: its `lr-toggle` (re-emitted by
+ * the composed source list with `detail: { expanded, itemId }`) still reaches listeners on and
+ * above this host.
+ *
+ * At most 500 answer citation badges and 500 data-driven source cards render; a longer list shows
+ * a localized `[part="limit"]` notice in its section. An `assessment` that carries none of its
+ * documented fields (for example one that lost all of its data at the collection boundary) is
+ * treated as no assessment, so no grounding summary with fabricated zero metrics renders. A
+ * source's `mimeType` renders only when it is non-blank text.
  *
  * @customElement lr-rag-answer
  * @slot answer - Replaces the data-driven Markdown answer body.
@@ -90,6 +129,8 @@ export interface LyraRagAnswerEventMap {
  * @csspart source-list - The data-driven source list.
  * @csspart section-heading - A localized section heading.
  * @csspart empty - The empty-state container.
+ * @csspart limit - Localized notice shown when the answer citations or the data-driven sources
+ *   exceed the 500-row render ceiling, inside the section it limits.
  * @status stable
  * @since 6.2.0
  */
@@ -98,11 +139,13 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    groundingSummaryCitationsLimit: LYRA_DEFAULT_groundingSummaryCitationsLimit,
     ragAnswerCitations: LYRA_DEFAULT_ragAnswerCitations,
     ragAnswerEmpty: LYRA_DEFAULT_ragAnswerEmpty,
     ragAnswerLabel: LYRA_DEFAULT_ragAnswerLabel,
     ragAnswerRetry: LYRA_DEFAULT_ragAnswerRetry,
     ragAnswerSources: LYRA_DEFAULT_ragAnswerSources,
+    ragAnswerSourcesLimit: LYRA_DEFAULT_ragAnswerSourcesLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
   protected static override collectionSupport = collectionSupport;
@@ -158,9 +201,10 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
   /** Visible answer label and fallback article name, used when omitted; falls back to the
    *  localized `ragAnswerLabel`. An explicitly empty override stays empty. */
   @property() label?: string;
-  /** JS-only accessible-name override for the article while the host attribute is absent. A
-   *  non-empty markup `aria-label` makes the host the sole overall owner; an explicitly empty host
-   *  label stays empty on the article. */
+  /** JS-only accessible-name override for the article while the host attribute is absent: the
+   *  article keeps its role and takes this (trimmed, non-blank) name. A non-empty markup
+   *  `aria-label` makes the host the sole overall owner; an explicitly empty host label stays empty
+   *  on the article. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   private isMounting = true;
@@ -232,32 +276,46 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     return this.slotPresence.has(name);
   }
 
-  private citationsCache?: { source: unknown; value: Citation[] };
+  private citationsCache?: { source: unknown; value: Citation[]; rendered: readonly Citation[] };
 
   private get normalizedCitations(): Citation[] {
-    if (!this.citationsCache || this.citationsCache.source !== this.citations)
-      this.citationsCache = {
-        source: this.citations,
-        value: firstByRetrievalIdentity(
-          Array.isArray(this.citations) ? this.citations : [],
-          (citation) => citation.id
-        ),
-      };
-    return this.citationsCache.value;
+    return this.citationRows().value;
   }
 
-  private sourcesCache?: { source: unknown; value: DocumentRef[] };
+  private citationRows(): NonNullable<LyraRagAnswer['citationsCache']> {
+    if (!this.citationsCache || this.citationsCache.source !== this.citations) {
+      const value = firstByRetrievalIdentity(
+        Array.isArray(this.citations) ? this.citations : [],
+        (citation) => citation.id
+      );
+      this.citationsCache = {
+        source: this.citations,
+        value,
+        rendered: value.length > MAX_RENDERED_ANSWER_ROWS ? value.slice(0, MAX_RENDERED_ANSWER_ROWS) : value,
+      };
+    }
+    return this.citationsCache;
+  }
+
+  private sourcesCache?: { source: unknown; value: DocumentRef[]; rendered: readonly DocumentRef[] };
 
   private get normalizedSources(): DocumentRef[] {
-    if (!this.sourcesCache || this.sourcesCache.source !== this.sources)
+    return this.sourceRows().value;
+  }
+
+  private sourceRows(): NonNullable<LyraRagAnswer['sourcesCache']> {
+    if (!this.sourcesCache || this.sourcesCache.source !== this.sources) {
+      const value = firstByRetrievalIdentity(
+        Array.isArray(this.sources) ? this.sources : [],
+        (source) => source.id
+      );
       this.sourcesCache = {
         source: this.sources,
-        value: firstByRetrievalIdentity(
-          Array.isArray(this.sources) ? this.sources : [],
-          (source) => source.id
-        ),
+        value,
+        rendered: value.length > MAX_RENDERED_ANSWER_ROWS ? value.slice(0, MAX_RENDERED_ANSWER_ROWS) : value,
       };
-    return this.sourcesCache.value;
+    }
+    return this.sourcesCache;
   }
 
   private assessmentCache?: {
@@ -272,7 +330,9 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
         source: assessment,
         // A runtime value that is not an assessment record is no assessment: it must neither
         // claim the citations nor suppress the empty state.
-        value: !isRecord(assessment)
+        // A record with none of the documented fields (an empty or fully dropped snapshot) would
+        // otherwise render a grounding summary of fabricated zero metrics.
+        value: !isRecord(assessment) || !hasAssessmentContent(assessment)
           ? null
           : assessment.claims === undefined
             ? assessment
@@ -315,10 +375,15 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     event.stopPropagation();
   }
 
-  /** Stops the events of the cards and list this component generates, not slotted consumer content. */
-  private stopGeneratedEvent = (event: Event): void => {
-    if ((event.target as Node).getRootNode() === this.renderRoot)
-      event.stopPropagation();
+  /** Stops the toggles of the source list and the cards this component generates. A card toggle
+   *  re-emitted by the list (`itemId` present) for consumer-slotted `sources` content is the
+   *  caller's own event and keeps propagating. */
+  private onSourceListToggle = (event: CustomEvent<{ expanded: boolean; itemId?: string }>): void => {
+    if ((event.target as Node).getRootNode() !== this.renderRoot) return;
+    const detail = event.detail as { itemId?: unknown } | null | undefined;
+    const slottedCard =
+      this.slotPresence.hasResolved('sources') && typeof detail?.itemId === 'string';
+    if (!slottedCard) event.stopPropagation();
   };
 
   private presentationState(): LyraRagAnswerState {
@@ -334,8 +399,9 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
       .sourceId=${source.id}
       .heading=${normalizeLabel(source.name) ?? ''}
       .href=${source.uri ?? ''}
+      .strings=${this.strings}
     >
-      ${source.mimeType
+      ${normalizeLabel(source.mimeType) !== undefined
         ? html`<span slot="excerpt">${source.mimeType}</span>`
         : nothing}
     </lr-source-card>`;
@@ -349,7 +415,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     // forwarding slot makes the child list first see one slot and later see N flattened cards,
     // forcing a redundant post-update reconciliation when N differs from one. Keyed by id, so a
     // reordered source keeps its own card and that card's disclosure state.
-    return repeat(sources, (source) => source.id, (source) => this.renderSource(source));
+    return repeat(this.sourceRows().rendered, (source) => source.id, (source) => this.renderSource(source));
   }
   override render(): TemplateResult {
     const citations = this.normalizedCitations;
@@ -357,7 +423,8 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
     const assessment = this.normalizedAssessment;
     const label = retrievalSemanticLabel(
       this,
-      this.accessibleLabel ??
+      // A JS-set empty label stays an explicit empty name; a whitespace-only one counts as absent.
+      (this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel)) ??
         (this.label == null ? this.localize('ragAnswerLabel') : this.label)
     );
     const articleRole = retrievalSemanticRole(this, 'article');
@@ -374,19 +441,20 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
       data-state=${state}
     >
       ${busy
-        ? html`<lr-spinner part="loading"></lr-spinner>`
+        ? html`<lr-spinner part="loading" .strings=${this.strings}></lr-spinner>`
         : nothing}
       ${this.errorText
         ? html`<div part="error">${this.errorText}</div>
             <lr-button
               part="retry"
               variant="neutral"
+              .strings=${this.strings}
               @click=${() => this.emit('lr-retry')}
               >${this.localize('ragAnswerRetry')}</lr-button
             >`
         : nothing}
       ${state === 'idle' && citations.length === 0 && !hasVisibleSources && assessment === null
-        ? html`<lr-empty part="empty" heading=${this.localize('ragAnswerEmpty')}></lr-empty>`
+        ? html`<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('ragAnswerEmpty')}></lr-empty>`
         : nothing}
       ${this.answer || this.hasSlot('answer')
         ? html`<div part="answer">
@@ -395,6 +463,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
                 ? nothing
                 : html`<lr-markdown
                     .content=${this.answer}
+                    .strings=${this.strings}
                     @lr-render-error=${this.stopOwnedEvent}
                     @lr-link-activate=${this.stopOwnedEvent}
                     @lr-highlight-activate=${this.stopOwnedEvent}
@@ -414,6 +483,7 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
             .citations=${citations}
             .withoutClaims=${this.withoutClaims}
             .headingLevel=${this.headingLevel}
+            .strings=${this.strings}
             @lr-citation-select=${this.onGroundingCitationSelect}
             @lr-citation-open=${this.onGroundingCitationOpen}
           ></lr-grounding-summary>`
@@ -425,11 +495,12 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
             </div>
             <div part="citation-list">
               ${repeat(
-                citations,
+                this.citationRows().rendered,
                 (citation) => citation.id,
                 (citation, index) =>
                   html`<lr-citation-badge
                     .index=${index + 1}
+                    .strings=${this.strings}
                     .sourceId=${citation.sourceId ?? ''}
                     .label=${citation.label ?? ''}
                     ${ref((badge) => { if (badge) this.renderedCitations.set(badge, citation); })}
@@ -438,6 +509,11 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
                   ></lr-citation-badge>`
               )}
             </div>
+            ${citations.length > MAX_RENDERED_ANSWER_ROWS
+              ? html`<p part="limit" role="note">${this.localize('groundingSummaryCitationsLimit', undefined, {
+                  count: this.formatLocaleNumber(MAX_RENDERED_ANSWER_ROWS),
+                })}</p>`
+              : nothing}
           </section>`
         : nothing}
       ${hasVisibleSources
@@ -447,9 +523,15 @@ export class LyraRagAnswer extends LyraElement<LyraRagAnswerEventMap> {
               part="source-list"
               .label=${this.localize('ragAnswerSources')}
               expanded
-              @lr-toggle=${this.stopGeneratedEvent}
+              .strings=${this.strings}
+              @lr-toggle=${this.onSourceListToggle}
               >${this.renderSourceItems(sources)}</lr-source-list
             >
+            ${!this.slotPresence.hasResolved('sources') && sources.length > MAX_RENDERED_ANSWER_ROWS
+              ? html`<p part="limit" role="note">${this.localize('ragAnswerSourcesLimit', undefined, {
+                  count: this.formatLocaleNumber(MAX_RENDERED_ANSWER_ROWS),
+                })}</p>`
+              : nothing}
           </section>`
         : nothing}
     </article>`;

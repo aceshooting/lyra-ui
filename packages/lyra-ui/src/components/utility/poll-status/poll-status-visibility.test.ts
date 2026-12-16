@@ -72,4 +72,34 @@ describe('lr-poll-status pause-when-hidden', () => {
     el.remove();
     setVisibility('visible');
   });
+
+  // Hydration can hold the first update back past a timer turn, before any deadline exists.
+  for (const trigger of ['the tab becomes visible', 'the element moves to another document'] as const) {
+    it(`does not poll before its first update when ${trigger}`, async () => {
+      const moves = trigger !== 'the tab becomes visible';
+      const host = await fixture<HTMLElement>(html`<div><iframe></iframe></div>`);
+      if (!moves) setVisibility('hidden');
+      const el = document.createElement('lr-poll-status') as LyraPollStatus;
+      const updating = el as unknown as { scheduleUpdate(): unknown };
+      const scheduleUpdate = updating.scheduleUpdate.bind(el);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      updating.scheduleUpdate = async () => { await held; await scheduleUpdate(); };
+      let due = 0;
+      el.addEventListener('lr-poll-due', () => due++);
+      el.pauseWhenHidden = true;
+      el.nextInMs = 60_000;
+      host.append(el);
+      if (moves) host.querySelector('iframe')!.contentDocument!.body.append(el);
+      else setVisibility('visible');
+      // wait-reason: asserting no overdue timer fires while the first update is held back
+      await aTimeout(60);
+      expect(due).to.equal(0);
+      release();
+      await el.updateComplete;
+      expect(due).to.equal(0);
+      await waitUntil(() => /^(1:00|0:59)$/.test(countdown(el)), 'the countdown starts with the first update');
+      el.remove();
+    });
+  }
 });

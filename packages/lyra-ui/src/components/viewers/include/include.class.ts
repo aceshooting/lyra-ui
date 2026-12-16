@@ -2,7 +2,7 @@ import { isShadowRootNode } from '../../../internal/dom-guards.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { nextId, srOnly } from '../../../internal/a11y.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import {
@@ -107,8 +107,6 @@ const ID_REFERENCE_ATTRIBUTES = [
   'list',
 ] as const;
 
-let nextClonePrefix = 0;
-
 function decodedFragment(hash: string): string {
   const encoded = hash.startsWith('#') ? hash.slice(1) : hash;
   try {
@@ -150,9 +148,11 @@ const utf8 = new TextEncoder();
  * actually re-execute embedded `<script>` tags) is incompatible with this
  * library's sanitize-always contract, so that option is simply omitted
  * rather than shipped as a documented no-op.
- * The post-sanitization transclusion profile is network-silent and non-interactive: anchors are
- * retained, but only resolvable same-document `#fragment` links survive and those ids are rebased
- * per include instance. Other navigation and resource attributes such as `href`, `src`, `srcset`,
+ * The post-sanitization transclusion profile is network-silent and non-interactive: HTML anchors
+ * are retained, but only resolvable same-document `#fragment` links survive and those ids are
+ * rebased per include instance (SVG links, MathML `href` and image-map areas never survive).
+ * `<slot>`/`<marquee>` are unwrapped and `slot`/`inert` attributes removed, so included content
+ * stays in the default slot and the accessibility tree. Other navigation and resource attributes such as `href`, `src`, `srcset`,
  * `action`, `ping`, and `poster` are removed, so images never load. Form controls and custom
  * elements cannot remain interactive; their wrappers are unwrapped when their ordinary children
  * are safe, while elements such as inputs that have no passive content are removed.
@@ -275,7 +275,24 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
 
   private generation = 0;
   private resourceLease?: ResourceCacheLease<string>;
-  private readonly clonePrefix = `include-fragment-${++nextClonePrefix}`;
+  // Drawn from the realm-shared id sequence, so instances from separately bundled copies of the
+  // library (or other generated ids) can never collide in one document.
+  private readonly clonePrefix = nextId('include-fragment');
+  /** Source parameters and generation of the most recent `load()`. */
+  private loadKey?: string;
+  private loadGeneration = -1;
+
+  private sourceKey(): string {
+    return JSON.stringify([this.src, this.mode, this.withoutCache, this.withoutFragment]);
+  }
+
+  /** A scheduled load is redundant when `reload()` already started one for the same parameters. */
+  private scheduleLoad(): void {
+    this.scheduleAfterUpdate(() => {
+      if (this.loadGeneration === this.generation && this.loadKey === this.sourceKey()) return;
+      void this.load();
+    });
+  }
 
   protected override textContentRoot(): Element | null {
     return this;
@@ -285,7 +302,14 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
     super.updated(changed);
     if (changed.has('src') || changed.has('mode') || changed.has('withoutCache') ||
       changed.has('withoutFragment')) {
-      this.scheduleAfterUpdate(() => { void this.load(); });
+      // Retire a superseded load now, not when its replacement starts: until then it could still
+      // fetch, fail, or (after a swap back to the same source) pass for the pending load.
+      if (this.loadKey !== undefined && this.loadKey !== this.sourceKey()) {
+        this.generation++;
+        this.releaseResourceLease();
+        this.setAttribute('aria-busy', 'false');
+      }
+      this.scheduleLoad();
     }
   }
 
@@ -293,7 +317,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
     super.connectedCallback();
     if (this.detached.cancel()) return;
     this.setAttribute('aria-busy', 'false');
-    if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (this.hasUpdated && this.src) this.scheduleLoad();
   }
 
   /** A same-task DOM move keeps the transcluded content and its lease; a genuine disconnect ends both. */
@@ -314,7 +338,8 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
   }
 
   /** Invalidates this remote source's retained value and loads it again. Same-page fragments are
-   *  simply cloned again from their current source DOM. */
+   *  simply cloned again from their current source DOM. Called right after a property change, it
+   *  loads the new source once and resolves after that load settles. */
   async reload(): Promise<void> {
     const source = this.resolveSource();
     if (source?.kind === 'remote') {
@@ -353,6 +378,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
   private async sanitizeSamePage(
     source: Element,
     generation: number,
+    key: string,
   ): Promise<string | null> {
     const markup = source.innerHTML;
     // UTF-8 never takes fewer bytes than UTF-16 code units, so a long string fails without encoding.
@@ -361,7 +387,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       return null;
     }
     const sanitizer = await loadDompurify();
-    if (!this.isConnected || generation !== this.generation) return null;
+    if (!this.isConnected || generation !== this.generation || this.sourceKey() !== key) return null;
     if (!sanitizer) {
       this.fail(0, 'missing-sanitizer');
       return null;
@@ -410,8 +436,11 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
         else element.removeAttribute(attribute);
       }
       for (const attribute of ['href', 'xlink:href'] as const) {
-        const value = element.getAttribute(attribute);
-        if (!value) continue;
+        const value = element.getAttribute(attribute)?.trim();
+        if (!value) {
+          element.removeAttribute(attribute);
+          continue;
+        }
         if (!value.startsWith('#')) {
           element.removeAttribute(attribute);
           continue;
@@ -433,6 +462,9 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
 
   private async load(): Promise<void> {
     const generation = ++this.generation;
+    const key = this.sourceKey();
+    this.loadKey = key;
+    this.loadGeneration = generation;
     this.releaseResourceLease();
     // Unconditionally reset first: a superseded generation's in-flight fetch
     // may still be settling (as an aborted/rejected promise) after this new
@@ -466,7 +498,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
           this.fail(0, 'missing-fragment');
           return;
         }
-        markup = await this.sanitizeSamePage(target, generation);
+        markup = await this.sanitizeSamePage(target, generation, key);
         fragmentId = '';
       } else {
         lease = acquireSanitizedIncludeResource(
@@ -482,6 +514,8 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
         markup == null ||
         !this.isConnected ||
         generation !== this.generation ||
+        // Parameters changed before their own load started; that load owns the next result.
+        this.sourceKey() !== key ||
         (source.kind === 'remote' && this.ownerDocument.defaultView !== source.owner)
       ) return;
 
@@ -493,6 +527,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       if (
         generation !== this.generation ||
         !this.isConnected ||
+        this.sourceKey() !== key ||
         (source.kind === 'remote' && this.ownerDocument.defaultView !== source.owner)
       ) return;
       this.replaceChildren(fragment);
@@ -506,6 +541,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
       if (
         !this.isConnected ||
         generation !== this.generation ||
+        this.sourceKey() !== key ||
         (source.kind === 'remote' && this.ownerDocument.defaultView !== source.owner)
       ) return; // silent
       if (error instanceof IncludeResourceError) {

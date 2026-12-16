@@ -1475,3 +1475,21 @@ it('drops the trailing column divider so the frame alone draws the inline-end ed
     restore();
   }
 });
+
+it('lets the newest cell jump own the active row when an older jump resumes later', async () => {
+  const header = Array.from({ length: 80 }, (_, index) => `H${index}`);
+  const rows = [header, ...Array.from({ length: 1000 }, (_, row) => header.map((_, col) => `r${row}c${col}`))];
+  rows[2]![77] = 'zz';
+  rows[900]![77] = 'zz';
+  const el = await fixture<LyraCsvViewer>(html`<lr-csv-viewer style="inline-size: 300px" max-height="300px" .rows=${rows}></lr-csv-viewer>`);
+  const list = () => el.shadowRoot!.querySelector('lr-virtual-list') as (HTMLElement & { activeItemId: unknown }) | null;
+  await waitUntil(() => list() !== null);
+  // The first match's jump waits on a column scroll; stepping to the second (now in the column
+  // window) starts a newer jump that sets its row first.
+  const older = el.search('zz');
+  const newer = el.searchNext();
+  expect(await newer).to.equal(true);
+  expect(await older).to.equal(2);
+  await el.updateComplete;
+  expect(list()!.activeItemId).to.equal(899);
+});

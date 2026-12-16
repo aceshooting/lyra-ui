@@ -18,7 +18,7 @@ import {
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { FLOW_PALETTE_MIME_TYPE } from '../../../internal/flow-palette-mime.js';
 import { styles } from './node-palette.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { renderNativeSearch } from '../../../internal/native-search.js';
 import { createHaystackMemo } from '../../../internal/search-haystack.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -191,6 +191,9 @@ export interface LyraNodePaletteEventMap {
  * here. `items` stays host-owned; nothing moves until the host applies the reported indices and
  * reassigns it. The move is scoped to the item's own category group, matching the group-first
  * rendering order, and mirrors `<lr-tree>`'s already-shipped `reorderable`/`lr-reorder` contract.
+ * A disabled item never requests a reorder, placement or drag, and arrow keys from a
+ * pointer-focused disabled row move to the neighbouring enabled rows. The search field's native
+ * `input` events stay inside the component; only the documented `focus`/`blur` relay crosses it.
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
@@ -364,7 +367,9 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
 
   private get filtered(): readonly CanonicalPaletteItem[] {
     const locale = this.effectiveLocale;
-    const q = this.queryText.trim().toLocaleLowerCase(locale);
+    // A registered catalog tag need not be a valid BCP 47 tag; case folding uses the same
+    // resolved Intl locale as the item haystack, so both sides of the match fold alike.
+    const q = this.queryText.trim().toLocaleLowerCase(resolveIntlLocale(locale));
     const items = this.canonicalItems;
     const cache = this.filteredCache;
     if (
@@ -470,6 +475,8 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     // The cleared live text starts a new announcement baseline for the next connection.
     this.lastAnnouncedCount = '';
     this.isMounting = true;
+    // Release the former window as the throttle timer host; reconnecting installs the new one.
+    this.announcer.setTimerHost(undefined);
     super.disconnectedCallback();
   }
 
@@ -477,8 +484,9 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     super.adoptedCallback();
     this.connectionGeneration += 1;
     this.announcementSink.adopted();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.announcer.setTimerHost(ownerWindow);
+    // A viewless document (e.g. from `document.implementation`) has no window to own timers, so
+    // the former window is released instead of being retained.
+    this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -582,10 +590,17 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     }
   };
 
+  private focusMoveGeneration = 0;
+
+  /** Focuses the enabled item at `index` once the pending render commits. A newer move, a
+   *  disconnect or adoption, or focus deliberately moved elsewhere meanwhile cancels it. */
   private focusItem(index: number): void {
     const generation = this.connectionGeneration;
+    const move = ++this.focusMoveGeneration;
+    const retainsFocus = captureFocusContinuity(this);
     void this.updateComplete.then(() => {
-      if (!this.isConnected || generation !== this.connectionGeneration) return;
+      if (!this.isConnected || generation !== this.connectionGeneration ||
+        move !== this.focusMoveGeneration || !retainsFocus()) return;
       this.itemElements()[index]?.focus();
     });
   }
@@ -605,36 +620,61 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
       (e.key === 'ArrowUp' || e.key === 'ArrowDown')
     ) {
       e.preventDefault();
-      this.requestReorder(item, e.key === 'ArrowDown' ? 1 : -1);
+      // A disabled row (focusable by pointer) or a row whose item has already left the palette
+      // cannot be moved; only a live, enabled item requests a reorder.
+      if (!item.disabled && this.isLiveItem(item))
+        this.requestReorder(item, e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (shouldIgnoreNavigationKey(e)) return;
+    // A disabled row holds no roving index; it navigates from its place among the enabled rows,
+    // and with no enabled row at all there is no target, so the active index never goes negative.
+    const enabledBefore = rovingIndex >= 0 ? rovingIndex : this.enabledItemsBefore(item);
+    const moveTo = (index: number): void => {
+      this.activeIndex = index;
+      this.focusItem(index);
+    };
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      this.activeIndex = Math.min(list.length - 1, rovingIndex + 1);
-      this.focusItem(this.activeIndex);
+      const next = rovingIndex >= 0 ? Math.min(list.length - 1, rovingIndex + 1) : enabledBefore;
+      if (next >= 0 && next < list.length) moveTo(next);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (rovingIndex === 0) {
+      if (enabledBefore === 0) {
         (
           this.renderRoot.querySelector('input') as HTMLInputElement | null
         )?.focus();
         return;
       }
-      this.activeIndex = Math.max(0, rovingIndex - 1);
-      this.focusItem(this.activeIndex);
+      if (list.length > 0) moveTo(Math.min(list.length - 1, enabledBefore - 1));
     } else if (e.key === 'Home') {
       e.preventDefault();
-      this.activeIndex = 0;
-      this.focusItem(0);
+      if (list.length > 0) moveTo(0);
     } else if (e.key === 'End') {
       e.preventDefault();
-      this.activeIndex = list.length - 1;
-      this.focusItem(this.activeIndex);
+      if (list.length > 0) moveTo(list.length - 1);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (!e.repeat) this.place(item);
     }
+  }
+
+  /** Whether `item` is still one of the items the palette currently shows. A handler bound by an
+   *  earlier render can run after `items` or the filter changed but before the re-render. */
+  private isLiveItem(item: CanonicalPaletteItem): boolean {
+    return this.filtered.includes(item);
+  }
+
+  /** Enabled items rendered before `item`, in group-first render order. */
+  private enabledItemsBefore(item: CanonicalPaletteItem): number {
+    let count = 0;
+    for (const group of this.categorized(this.filtered)) {
+      for (const candidate of group.items) {
+        if (candidate === item) return count;
+        if (!candidate.disabled) count += 1;
+      }
+    }
+    return count;
   }
 
   /** The rendered items of one category group, disabled entries included: a reorder moves the
@@ -712,7 +752,7 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   }
 
   private place(item: CanonicalPaletteItem): void {
-    if (item.disabled) return;
+    if (item.disabled || !this.isLiveItem(item)) return;
     const items = this.items;
     this.emit('lr-palette-place', { type: item.type });
     if (!this.isConnected || this.items !== items) return;
@@ -720,7 +760,12 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
   }
 
   private onItemDragStart(e: DragEvent, item: CanonicalPaletteItem): void {
-    if (item.disabled || !e.dataTransfer) return;
+    if (item.disabled || !this.isLiveItem(item)) {
+      // Never start a drag carrying an unavailable item's payload.
+      e.preventDefault();
+      return;
+    }
+    if (!e.dataTransfer) return;
     e.dataTransfer.setData(
       FLOW_PALETTE_MIME_TYPE,
       JSON.stringify({ type: item.type })
@@ -780,9 +825,11 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
       <slot name="header"></slot>
       <div part="search-field">
         ${renderNativeSearch({
-          host: this, part: 'search', value: this.queryText,
+          host: this, part: 'search', value: this.queryText, containInput: true,
           label: this.localize('search'), placeholder: this.localize('nodePalettePlaceholder'),
           clearLabel: this.localize('clear'), controls: this.listId,
+          // A node-type name is not prose: no spelling marks or autocorrection.
+          spellcheck: false, autocorrect: 'off',
           onValue: (value) => { this.queryText = value; this.activeIndex = 0; },
           onKeydown: this.onFieldKeyDown,
         })}
@@ -802,22 +849,17 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
                 return this.itemTemplate(item, rovingIndex);
               });
               return group.category
-                ? html`<div role="group" aria-labelledby=${headingId}>
-                    <div
+                ? html`<div role="group" aria-labelledby=${headingId}
+                    ><div
                       id=${headingId}
                       part="group-header"
                       role="presentation"
-                    >
-                      ${group.category}
-                    </div>
-                    ${content}
-                  </div>`
+                    >${group.category}</div
+                    >${content}</div>`
                 : content;
             })}
       </div>
-      <div part="live-region" class="sr-only" aria-hidden="true">
-        ${this.liveText}
-      </div>
+      <div part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</div>
       <span id=${this.hintId} class="sr-only"
         >${this.localize('nodePaletteDragHint')}</span
       >

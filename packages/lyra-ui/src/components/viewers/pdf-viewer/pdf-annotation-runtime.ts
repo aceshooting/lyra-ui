@@ -238,6 +238,17 @@ export class PdfDrawingController {
     this.paintDraft(gesture.surface, []);
   }
 
+  /** Abandons a keyboard gesture drafted on `surface` once that surface loses focus: its keys can
+   *  no longer reach it, and an orphaned draft would block pointer drawing and history. */
+  cancelKeyboard(surface: HTMLElement): void {
+    if (this.gesture?.pointerId === null && this.gesture.surface === surface) this.reset();
+  }
+
+  /** Abandons any gesture on `page`, whose surface is unmounting. */
+  cancelForPage(page: number): void {
+    if (this.gesture?.page === page) this.reset();
+  }
+
   private viewportPoint(surface: HTMLElement, geometry: PdfPageGeometry, event: PointerEvent): Point | undefined {
     const box = surface.getBoundingClientRect();
     if (!(box.width > 0 && box.height > 0)) return undefined;
@@ -266,6 +277,16 @@ export class PdfDrawingController {
   private readonly move = (event: PointerEvent): void => {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
+    // Without capture a mouse released outside the window (or over a frame) never reports its
+    // pointerup here; the next move with the primary button up ends the stroke where it was.
+    if (gesture.listenerTarget !== gesture.surface && event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+      this.end(gesture);
+      return;
+    }
+    this.track(gesture, event);
+  };
+
+  private track(gesture: Gesture, event: PointerEvent): void {
     const geometry = this.host.geometry(gesture.page);
     const next = geometry && this.viewportPoint(gesture.surface, geometry, event);
     if (!next) return;
@@ -278,18 +299,22 @@ export class PdfDrawingController {
       gesture.points.push(next);
     }
     this.paintDraft(gesture.surface, this.draftPoints(gesture));
-  };
+  }
 
   private readonly up = (event: PointerEvent): void => {
     const gesture = this.gesture;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    this.move(event);
+    this.track(gesture, event);
+    this.end(gesture);
+  };
+
+  private end(gesture: Gesture): void {
     this.gesture = undefined;
     togglePointerGesture(gesture.listenerTarget!, false, this.move, this.up, this.cancel);
-    releasePointer(gesture.surface, gesture.pointerId);
+    releasePointer(gesture.surface, gesture.pointerId!);
     this.paintDraft(gesture.surface, []);
     this.finish(gesture);
-  };
+  }
 
   /** pointercancel and a lost capture abandon the gesture without committing it. */
   private readonly cancel = (event: PointerEvent): void => {

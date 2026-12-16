@@ -205,6 +205,22 @@ describe('readXlsxWorkbook', () => {
     expect(third).to.deep.equal([1]);
   });
 
+  it('reads shared-string indices and number format ids as decimal digits only, and scopes phonetic runs to their cell', async () => {
+    const [blank] = await read({ sharedStrings: ['first', 'second'], sheets: [{ name: 'S', data: '<row r="1"><c r="A1" t="s"><v>1</v></c><c r="B1" t="s"><v/></c><c r="C1" t="s"><v>1</v></c></row>' }] });
+    expect(JSON.stringify(blank!.rows), 'an empty shared-string value is a blank cell, not the first string').to.equal(JSON.stringify([['second', null, 'second']]));
+    for (const index of ['0x1', '1e0', '+1', '1.0']) {
+      const error = await rejection({ sharedStrings: ['first', 'second'], sheets: [{ name: 'S', data: `<row r="1"><c r="A1" t="s"><v>${index}</v></c></row>` }] });
+      expect(error, index).to.be.instanceOf(Error);
+      expect(error, index).to.not.be.instanceOf(LyraResourceLimitError);
+    }
+    const styles = '<numFmts><numFmt numFmtId="" formatCode="yyyy-mm-dd"/><numFmt numFmtId="0x0" formatCode="yyyy-mm-dd"/></numFmts>'
+      + '<cellXfs><xf numFmtId="0"/><xf numFmtId=""/><xf numFmtId="0xE"/></cellXfs>';
+    const [general] = await read({ styles, sheets: [{ name: 'S', data: '<row r="1"><c r="A1" s="0"><v>45292</v></c><c r="B1" s="1"><v>45292</v></c><c r="C1" s="2"><v>45292</v></c></row>' }] });
+    expect(general!.rows).to.deep.equal([[45292, 45292, 45292]]);
+    const [phonetic] = await read({ sheets: [{ name: 'S', data: '<row r="1"><rPh><t>stray</t></rPh><c r="A1" t="inlineStr"><is><t>kept</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>also</t></is></c></row>' }] });
+    expect(phonetic!.rows).to.deep.equal([['kept'], ['also']]);
+  });
+
   it('places the 1900 system\'s early serials and rejects non-letter columns', () => {
     expect(excelSerialToDate(1)!.getTime()).to.equal(utc(1900, 0, 1));
     expect(excelSerialToDate(59)!.getTime()).to.equal(utc(1900, 1, 28));

@@ -101,4 +101,19 @@ describe('formatBoundedRetrievalValue', () => {
       maxDepth: 1,
     })).to.equal('{nested: {value: [truncated]}}');
   });
+
+  it('renders an accessor entry as the invalid sentinel at any depth, without bounding it', () => {
+    const value = { nested: Object.defineProperty({}, 'computed', { enumerable: true, get: () => 'never read' }) };
+    expect(formatBoundedRetrievalValue(value, { ...valueFormatOptions, maxDepth: 1 }))
+      .to.equal('{nested: {computed: [invalid]}}');
+    const longInvalid = 'x'.repeat(10);
+    expect(formatBoundedRetrievalValue(value.nested, { ...valueFormatOptions, invalid: longInvalid, maxStringLength: 3 }))
+      .to.equal(`{com[truncated]: ${longInvalid}}`);
+  });
+
+  it('formats a bigint through the locale and bounds its length', () => {
+    expect(formatBoundedRetrievalValue(1234567n, valueFormatOptions)).to.equal('1,234,567');
+    expect(formatBoundedRetrievalValue(10n ** 400n, { ...valueFormatOptions, maxStringLength: 8 }))
+      .to.equal('10,000,0[truncated]');
+  });
 });

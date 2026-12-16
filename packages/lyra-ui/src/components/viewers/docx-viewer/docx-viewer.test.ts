@@ -12,6 +12,7 @@ import { DEFAULT_MAX_RESOURCE_BYTES } from '../../../internal/resource-loader.js
 import { MINIMAL_DOCX_BASE64 } from './fixtures/minimal-docx-fixture.js';
 import { HIGHLIGHT_SNAPSHOT_LIMIT } from '../../../internal/anchor-target.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binary = atob(base64);
@@ -1252,7 +1253,7 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
       }];
       await waitUntil(() => el.shadowRoot!.querySelector('[part="highlight-action"]') !== null);
       const action = el.shadowRoot!.querySelector('[part="highlight-action"]') as HTMLButtonElement;
-      action.focus();
+      await focusByKeyboard(action);
       expect(action.matches(':focus-visible')).to.equal(true);
       const computed = getComputedStyle(action);
       expect(computed.outlineStyle).to.equal('dashed');
@@ -2510,7 +2511,7 @@ it('fails closed on revoked converter diagnostics and renders a subsequent valid
 });
 
 describe('lr-docx-viewer remediation', () => {
-  it('does not activate a highlight when a drag selection ends over it', async () => {
+  it('does not activate a highlight when a drag selection ends over it', async function () {
     const { el, restore } = await loadWithMarkup('<p>Hello world</p>');
     try {
       el.highlights = [{ id: 'h1', anchor: { kind: 'text-quote', quote: 'world' } }];
@@ -2523,9 +2524,10 @@ describe('lr-docx-viewer remediation', () => {
       const selection = window.getSelection()!;
       selection.removeAllRanges();
       selection.addRange(range);
+      // An engine that drops a range set inside a shadow root leaves nothing to test: skip, visibly.
       if (selection.isCollapsed) {
         selection.removeAllRanges();
-        return;
+        this.skip();
       }
       const originalGetClientRects = Range.prototype.getClientRects;
       Range.prototype.getClientRects = (() => [new DOMRect(0, 0, 1000, 1000)] as unknown as DOMRectList) as typeof Range.prototype.getClientRects;

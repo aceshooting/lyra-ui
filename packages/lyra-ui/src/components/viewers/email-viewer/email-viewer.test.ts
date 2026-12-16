@@ -4,6 +4,7 @@ import { expectLabelInName, reviewComponentLabels } from '../../../../test/revie
 import { twoFrames } from '../../../../test/frames.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-email-viewer.js";
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from "../../../internal/localization.js";
 import type { LyraEmailViewer } from "../../lr-email-viewer.js";
 import type { PostalMessageApi } from './email-loader.js';
 import { DEFAULT_MAX_RESOURCE_BYTES } from "../../../internal/resource-loader.js";
@@ -414,6 +415,31 @@ describe("lr-email-viewer", () => {
       ).to.equal(
         "Ada, ada@example.test and Grace, grace@example.test — Reviewers"
       );
+    } finally {
+      restore();
+    }
+  });
+
+  it("re-formats header addresses when a private-use catalog is registered again", async () => {
+    setEmailDeps({
+      PostalMime: {
+        parse: () => Promise.resolve({
+          from: { name: "Reviewers", group: [{ name: "Ada", address: "ada@example.test" }] },
+          text: "Hello",
+          attachments: [],
+        }),
+      },
+      DOMPurify: undefined,
+    });
+    registerLyraLocale("x-emlg", { ...LYRA_DEFAULT_STRINGS, emailViewerGroupAddress: "First {name}" });
+    const restore = stubFetch(TEXT_EML);
+    try {
+      const el = await fixture<LyraEmailViewer>(html`<lr-email-viewer locale="x-emlg" src="https://example.test/message.eml"></lr-email-viewer>`);
+      await untilRendered(el, '[part="from"]');
+      const from = () => el.shadowRoot!.querySelector('[part="from"]')?.textContent ?? "";
+      expect(from()).to.equal("First Reviewers");
+      registerLyraLocale("x-emlg", { ...LYRA_DEFAULT_STRINGS, emailViewerGroupAddress: "Second {name}" });
+      await waitUntil(() => from() === "Second Reviewers", "the re-registered catalog re-formats the sender");
     } finally {
       restore();
     }

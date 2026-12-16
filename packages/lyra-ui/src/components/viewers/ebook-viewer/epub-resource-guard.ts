@@ -4,7 +4,7 @@ import {
   createXmlComplexityInspectorFactory,
   zipEntryLookupNames,
   type ZipEntryInspector,
-} from '../archive-viewer/zip-resource-guard.js';
+} from '../../../internal/zip-resource-guard.js';
 
 const DEFAULT_MAX_EPUB_ENTRIES = 10_000;
 const DEFAULT_MAX_EPUB_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;

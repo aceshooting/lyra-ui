@@ -16,17 +16,18 @@ export type { ChatComposerStatus } from '../internal/chat-composer-status.js';
 export * from './conversation/prompt-input/prompt-input.class.js';
 import './lr-attachment-chip.js';
 import './lr-attachment-trigger.js';
-import './lr-mention-popover.js';
 import './lr-chat-composer.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
 import { LyraPromptInput } from './conversation/prompt-input/prompt-input.class.js';
 
-// The model, voice and source pickers and the queue register the first time their data is set.
+// The model, voice and source pickers, the queue and the suggestion popup register the first time
+// their data is set.
 defineLazyChildren('prompt-input', {
   'model-select': () => import('./lr-model-select.js'),
   'voice-picker': () => import('./lr-voice-picker.js'),
   'source-picker': () => import('./lr-source-picker.js'),
   'prompt-queue': () => import('./lr-prompt-queue.js'),
+  'mention-popover': () => import('./lr-mention-popover.js'),
 });
 defineElement('prompt-input', LyraPromptInput);

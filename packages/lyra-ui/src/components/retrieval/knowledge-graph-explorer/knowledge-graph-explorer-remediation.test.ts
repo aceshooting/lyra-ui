@@ -295,3 +295,22 @@ it('emits lr-search-change even when source composition accepts synchronously du
     internal.bindSourceChild = originalBind;
   }
 });
+
+for (const [inlineSize, blockSize, pins] of [[320, 384, 6], [320, 300, 2], [420, 384, 6]] as const) {
+  it(`keeps the graph and results usable with search open and ${pins} pins at ${inlineSize}x${blockSize}`, async () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({ id: `n${index}`, label: `Node number ${index}`, type: `t${index % 12}` }));
+    const el = await fixture<LyraKnowledgeGraphExplorer>(html`<lr-knowledge-graph-explorer
+      style=${`inline-size: ${inlineSize}px; block-size: ${blockSize}px`} .nodes=${many} .edges=${[]}
+      .nodeTypes=${Array.from({ length: 12 }, (_, index) => ({ id: `t${index}`, label: `Type ${index}` }))}
+      .query=${'Node'} .pinnedNodeIds=${many.slice(0, pins).map((node) => node.id)}></lr-knowledge-graph-explorer>`);
+    await el.updateComplete;
+    const part = (name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    expect(part('graph').getBoundingClientRect().height).to.be.at.least(95);
+    expect(part('search-results').getBoundingClientRect().height).to.be.at.least(24);
+    // The column stays inside its host and scrolls to whatever no longer fits.
+    const base = part('base');
+    expect(base.getBoundingClientRect().height).to.be.closeTo(blockSize, 1);
+    base.scrollTop = base.scrollHeight;
+    expect(part('graph').getBoundingClientRect().bottom).to.be.at.most(el.getBoundingClientRect().bottom + 1);
+  });
+}

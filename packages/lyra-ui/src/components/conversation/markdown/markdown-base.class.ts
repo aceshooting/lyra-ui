@@ -744,7 +744,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const generation = ++this.renderGeneration;
     const outcome = renderMarkdownDocument({
       tag: this.markdownVariant.tag, deps, htmlMode: normalizeMarkdownHtmlMode(this.htmlMode), math: this.math,
-      codeBlockHeader: this.codeBlockHeader, withoutImages: this.withoutImages, linkSchemes: parseLinkSchemes(this.linkSchemes),
+      withoutImages: this.withoutImages, linkSchemes: parseLinkSchemes(this.linkSchemes),
       parse: (marked, pendingKeys, headingTreeOut) => this.parseMarkdown(marked, pendingKeys, headingTreeOut),
       onParsed: () => this.maybeLoadKatex(),
       isKatexConfirmedMissing: () => this.markdownVariant.katexState.isConfirmedMissing(),
@@ -813,7 +813,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
     const withoutImages = this.withoutImages;
     const linkSchemes = parseLinkSchemes(this.linkSchemes);
-    const policy = markdownSanitizerPolicy({ htmlMode: mode, math: this.math, codeBlockHeader: this.codeBlockHeader, withoutImages });
+    const policy = markdownSanitizerPolicy({ htmlMode: mode, math: this.math });
     const activeHighlightKeys = new Set<string>();
     const session = new MarkdownProgressiveSession({
       parser: context.instance, gfm: !this.withoutGfm, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
@@ -1015,6 +1015,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       trustedHtmlOption: normalizeMarkdownHtmlMode(this.htmlMode) === 'trusted',
       withoutImagesOption: this.withoutImages,
       linkSchemesOption: parseLinkSchemes(this.linkSchemes),
+      urlOwner: this,
       codeBlockHeaderOption: this.codeBlockHeader,
       codeFrameNonce: this.codeBlockHeader ? this.codeHeader.nonce : undefined, tabSize: finiteInteger(this.tabSize, 4, 1, 32),
       highlightCodeOption: !this.withoutSyntaxHighlighting && !this.streaming,

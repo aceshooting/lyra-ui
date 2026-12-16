@@ -1030,7 +1030,7 @@ it('shows a focus ring on the trigger via :focus-visible', async () => {
   const el = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
   await el.updateComplete;
   const trigger = el.shadowRoot!.querySelector('[part="trigger"]') as HTMLButtonElement;
-  trigger.focus();
+  await focusByKeyboard(trigger);
   await el.updateComplete;
   const style = getComputedStyle(trigger);
   expect(style.outlineWidth).to.equal('3px');
@@ -1046,7 +1046,7 @@ it('shows a focus ring on menu items via :focus-visible', async () => {
   await el.updateComplete;
   await waitForOpenMenu(el);
   const menuItem = el.shadowRoot!.querySelector('[part="menu-item"]') as HTMLButtonElement;
-  menuItem.focus();
+  await focusByKeyboard(menuItem);
   await el.updateComplete;
   const style = getComputedStyle(menuItem);
   expect(style.outlineWidth).to.equal('3px');
@@ -2650,6 +2650,78 @@ it('skips sparse holes and non-object entries returned by getRows during CSV and
     URL.createObjectURL = originalCreateObjectURL;
   }
   expect(JSON.parse(await capturedBlob!.text())).to.deep.equal([{ id: 'a', name: 'Alpha' }]);
+});
+
+describe('lr-export-button large and sparse sources', () => {
+  /** A sparse array that throws past 10,000 traps, so an index walk fails the test. */
+  function hugeSparse<T extends object>(
+    length: number,
+    entries: readonly (readonly [number, T])[],
+  ): { source: T[]; lookups: () => number } {
+    const target: T[] = [];
+    target.length = length;
+    for (const [index, entry] of entries) target[index] = entry;
+    let lookups = 0;
+    const count = (): void => {
+      if (++lookups > 10_000) throw new Error('unbounded walk');
+    };
+    return {
+      lookups: () => lookups,
+      source: new Proxy(target, {
+        get: (array, key, receiver) => { count(); return Reflect.get(array, key, receiver); },
+        has: (array, key) => { count(); return Reflect.has(array, key); },
+        getOwnPropertyDescriptor: (array, key) => { count(); return Reflect.getOwnPropertyDescriptor(array, key); },
+        ownKeys: (array) => { count(); return Reflect.ownKeys(array); },
+      }),
+    };
+  }
+
+  it('exports the present entries of a huge sparse getRows result in index order', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+    const lazy = hugeSparse(2 ** 32 - 1, [[2 ** 32 - 2, { id: 'd' }], [3, { id: 'c' }]]);
+    el.getRows = () => lazy.source;
+    let failed = 0;
+    el.addEventListener('lr-export-error', () => failed++);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!.click();
+    expect(failed, 'the walk stays within its budget').to.equal(0);
+    expect(await exportedCsv(el)).to.equal('id\r\nc\r\nd');
+    expect(lazy.lookups()).to.be.lessThan(10_000);
+  });
+
+  it('snapshots the present entries of huge sparse rows and columns in index order', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+    // Snapshots swallow trap errors, so this length stays short enough for an index walk to finish and fail.
+    const length = 3_000_000;
+    const data = hugeSparse(length, [[length - 1, { id: 'b', name: 'Beta' }], [3, { id: 'a', name: 'Alpha' }]]);
+    const heads = hugeSparse(length, [[length - 1, { key: 'id', label: 'ID' }], [7, { key: 'name', label: 'Name' }]]);
+    el.rows = data.source;
+    el.columns = heads.source;
+    expect([data.lookups() < 10_000, heads.lookups() < 10_000]).to.deep.equal([true, true]);
+    expect(await exportedCsv(el)).to.equal('Name,ID\r\nAlpha,a\r\nBeta,b');
+  });
+
+  it('exports every row of a dense source longer than the indexed walk', async function () {
+    this.timeout(20_000);
+    const length = 1_000_002;
+    const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+    const row = { id: 1 };
+    const dense = Array.from({ length }, (_, index) => index === length - 1 ? { id: 2 } : row);
+    el.getRows = () => dense;
+    const csv = await exportedCsv(el);
+    expect(csv.length).to.equal('id'.length + length * '\r\n1'.length);
+    expect(csv.endsWith('\r\n1\r\n2')).to.equal(true);
+  });
+
+  it('keeps the column policy read before getRows reassigns columns', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+    (el as unknown as { columns: unknown }).columns = [{ label: 'no key' }];
+    el.getRows = () => {
+      el.columns = [{ key: 'id', label: 'ID' }];
+      return [{ id: 'a', secret: 'x' }];
+    };
+    expect(await exportedCsv(el), 'an unusable allow-list still exports no field').to.not.include('secret');
+    expect(await exportedCsv(el)).to.equal('ID\r\na');
+  });
 });
 
 // The menu fades in over --lr-transition-fast; closing mid-fade reverses a running transition,

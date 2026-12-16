@@ -133,7 +133,11 @@ describe('lr-research-progress', () => {
     source[0]!.label = 'Changed outside';
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="step"]')).to.have.lengthOf(100);
-    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.contain('100');
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Some earlier research steps are not shown.');
+    el.strings = { researchProgressLimit: 'Showing {count} steps.' };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent, 'an override still receives the rendered count').to.equal('Showing 100 steps.');
+    el.strings = {};
     expect(el.shadowRoot!.textContent).to.contain('Step 101');
     expect(el.shadowRoot!.textContent).not.to.contain('Duplicate should not win');
     el.steps = [{ id: 'replacement', label: 'Replacement', status: 'completed' }];
@@ -349,7 +353,7 @@ describe('blank label', () => {
     const rows = el.shadowRoot!.querySelectorAll('[part="step"]').length;
     expect(rows).to.be.greaterThan(0);
     expect(rows).to.be.lessThan(8);
-    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.contain(String(rows));
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Some earlier research steps are not shown.');
   });
 
   it('renders a description only when it is text', async () => {

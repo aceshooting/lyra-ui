@@ -78,6 +78,9 @@ export const styles = css`
         var(--lr-push-to-talk-recording-color, var(--lr-color-danger))
       );
     pointer-events: none;
+    /* The look of a still ring: the running pulse overrides it, and every reduced-motion path drops
+       the pulse. */
+    opacity: 0.6;
     animation: var(--_lr-motion-animation, lr-push-to-talk-pulse var(--lr-transition-ambient) infinite);
   }
   @keyframes lr-push-to-talk-pulse {
@@ -94,8 +97,6 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     [part='pulse'] {
       animation: none !important;
-      transform: none;
-      opacity: 0.6;
     }
   }
   [part='status'] {

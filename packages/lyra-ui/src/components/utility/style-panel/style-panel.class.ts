@@ -24,6 +24,7 @@ import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
 import {
   LYRA_LOOKS,
   getLyraStyle,
+  parseLyraStyleRecord,
   selectLyraLookChange,
   selectLyraStyleChange,
   setLyraStyle,
@@ -42,8 +43,8 @@ import { styles } from './style-panel.styles.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_popover, LYRA_DEFAULT_search, LYRA_DEFAULT_select } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline, LYRA_DEFAULT_styleLookData, LYRA_DEFAULT_styleLookHighContrast, LYRA_DEFAULT_styleLookLyra, LYRA_DEFAULT_styleLookMaterial, LYRA_DEFAULT_styleLookShadcn, LYRA_DEFAULT_styleLookTerminal, LYRA_DEFAULT_stylePanelAccent, LYRA_DEFAULT_stylePanelAutomatic, LYRA_DEFAULT_stylePanelChartPalette, LYRA_DEFAULT_stylePanelContrast, LYRA_DEFAULT_stylePanelContrastMore, LYRA_DEFAULT_stylePanelCustomAccent, LYRA_DEFAULT_stylePanelDensity, LYRA_DEFAULT_stylePanelDensityComfortable, LYRA_DEFAULT_stylePanelDensityCompact, LYRA_DEFAULT_stylePanelDensityTouch, LYRA_DEFAULT_stylePanelElevation, LYRA_DEFAULT_stylePanelElevationFlat, LYRA_DEFAULT_stylePanelElevationRaised, LYRA_DEFAULT_stylePanelElevationTonal, LYRA_DEFAULT_stylePanelLabel, LYRA_DEFAULT_stylePanelLook, LYRA_DEFAULT_stylePanelLookDefault, LYRA_DEFAULT_stylePanelMode, LYRA_DEFAULT_stylePanelModeDark, LYRA_DEFAULT_stylePanelModeLight, LYRA_DEFAULT_stylePanelModeSystem, LYRA_DEFAULT_stylePanelMotion, LYRA_DEFAULT_stylePanelMotionReduce, LYRA_DEFAULT_stylePanelNoAccent, LYRA_DEFAULT_stylePanelReset, LYRA_DEFAULT_stylePanelShape, LYRA_DEFAULT_stylePanelShapeRounded, LYRA_DEFAULT_stylePanelShapeSquare, LYRA_DEFAULT_stylePanelSurface, LYRA_DEFAULT_stylePanelSurfaceGlass, LYRA_DEFAULT_stylePanelSurfaceOpacity, LYRA_DEFAULT_stylePanelSurfaceSolid, LYRA_DEFAULT_stylePanelTypography, LYRA_DEFAULT_styleSelectedAccent } from '../../../internal/default-strings/utility.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_navigation, LYRA_DEFAULT_popover, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_styleLookData, LYRA_DEFAULT_styleLookHighContrast, LYRA_DEFAULT_styleLookLyra, LYRA_DEFAULT_styleLookMaterial, LYRA_DEFAULT_styleLookShadcn, LYRA_DEFAULT_styleLookTerminal, LYRA_DEFAULT_stylePanelAccent, LYRA_DEFAULT_stylePanelAutomatic, LYRA_DEFAULT_stylePanelChartPalette, LYRA_DEFAULT_stylePanelContrast, LYRA_DEFAULT_stylePanelContrastMore, LYRA_DEFAULT_stylePanelCustomAccent, LYRA_DEFAULT_stylePanelDensity, LYRA_DEFAULT_stylePanelDensityComfortable, LYRA_DEFAULT_stylePanelDensityCompact, LYRA_DEFAULT_stylePanelDensityTouch, LYRA_DEFAULT_stylePanelElevation, LYRA_DEFAULT_stylePanelElevationFlat, LYRA_DEFAULT_stylePanelElevationRaised, LYRA_DEFAULT_stylePanelElevationTonal, LYRA_DEFAULT_stylePanelLabel, LYRA_DEFAULT_stylePanelLook, LYRA_DEFAULT_stylePanelLookDefault, LYRA_DEFAULT_stylePanelMode, LYRA_DEFAULT_stylePanelModeDark, LYRA_DEFAULT_stylePanelModeLight, LYRA_DEFAULT_stylePanelModeSystem, LYRA_DEFAULT_stylePanelMotion, LYRA_DEFAULT_stylePanelMotionReduce, LYRA_DEFAULT_stylePanelNoAccent, LYRA_DEFAULT_stylePanelReset, LYRA_DEFAULT_stylePanelShape, LYRA_DEFAULT_stylePanelShapeRounded, LYRA_DEFAULT_stylePanelShapeSquare, LYRA_DEFAULT_stylePanelSurface, LYRA_DEFAULT_stylePanelSurfaceGlass, LYRA_DEFAULT_stylePanelSurfaceOpacity, LYRA_DEFAULT_stylePanelSurfaceSolid, LYRA_DEFAULT_stylePanelTypography, LYRA_DEFAULT_styleSelectedAccent } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -57,6 +58,8 @@ export type LyraStylePanelLayout = 'panel' | 'launcher';
 export type LyraStylePanelAxis =
   | 'mode' | 'look' | 'surface' | 'surface-opacity' | 'density' | 'accent'
   | 'contrast' | 'motion' | 'shape' | 'elevation' | 'typography' | 'chart-palette' | 'custom-accent';
+
+const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
 
 const DEFAULT_STYLE_PANEL_AXES: readonly LyraStylePanelAxis[] = [
   'mode', 'look', 'surface', 'surface-opacity', 'density', 'accent',
@@ -384,7 +387,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   /** Disables every control. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  @state() private current: Readonly<LyraStyle> = getLyraStyle();
+  /** The shown style. In a browser it starts as the defaults a server renders; connecting reads the
+   *  saved style, after hydration has adopted the server markup. */
+  @state() private current: Readonly<LyraStyle> =
+    typeof window === 'undefined' ? getLyraStyle() : parseLyraStyleRecord(null);
   /** Whether the launcher's design dialog has opened, which builds its controls. */
   @state() private designBuilt = false;
   private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
@@ -394,15 +400,27 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     this.current = event.detail.style;
   };
 
+  /** The owner window's operating-system scheme, which an unset mode follows without a style event. */
+  private systemScheme?: MediaQueryList | undefined;
+
+  private readonly onSystemSchemeChange = (): void => {
+    if (this.current.resolvedMode === null) this.requestUpdate();
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener('lr-style-change', this.onStyleChange);
-    this.current = getLyraStyle();
+    // A move between documents disconnects first, so this always binds the current window.
+    this.systemScheme = this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY);
+    this.systemScheme?.addEventListener?.('change', this.onSystemSchemeChange);
+    this.updateBrowserDerivedState(() => { this.current = getLyraStyle(); });
     if (this.hasUpdated) this.loadOptionalControls();
   }
 
   override disconnectedCallback(): void {
     window.removeEventListener('lr-style-change', this.onStyleChange);
+    this.systemScheme?.removeEventListener?.('change', this.onSystemSchemeChange);
+    this.systemScheme = undefined;
     super.disconnectedCallback();
   }
 
@@ -537,7 +555,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       else this.requestUpdate();
     };
     const result = selectLyraStyleChange(selection);
-    if (result instanceof Promise) {
+    if (result !== null && 'then' in result) {
       void result.then(finish, (error: unknown) => {
         const named = (error as { axis?: unknown } | null)?.axis;
         const axis = isFailureAxis(named) ? named : axes[0];
@@ -620,7 +638,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       if (newest('look')) this.reportFailure('look', value, error, () => this.selectLook(value));
     };
     const result = selectLyraLookChange(value, () => fail(new Error('Could not load the look stylesheet.')));
-    if (result instanceof Promise) {
+    if (result !== null && 'then' in result) {
       void result.then(notify, (error: unknown) => {
         fail(error);
         notify(null);
@@ -845,7 +863,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   private renderLaunchers(axes: readonly LyraStylePanelAxis[]): TemplateResult {
     const { accentName, resolvedMode } = this.current;
     const dark = resolvedMode === 'dark' ||
-      (resolvedMode === null && Boolean(this.ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)').matches));
+      (resolvedMode === null && Boolean(this.ownerDocument.defaultView?.matchMedia?.(SYSTEM_DARK_QUERY).matches));
     const nextMode = dark ? 'light' : 'dark';
     const nextModeLabel = nextMode === 'dark' ? this.localize('stylePanelModeDark') : this.localize('stylePanelModeLight');
     // Accent and mode have their own launchers. The dialog keeps the mode selector for System, but

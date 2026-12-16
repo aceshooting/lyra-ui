@@ -1398,3 +1398,166 @@ it('formats huge sparse constraint arrays from their present entries and truncat
   expect(examplesRow).to.not.include('tail omitted');
   expect(defaultRow).to.equal('default: ["three", "late"]');
 });
+
+/** Counts `Object` enumeration and index probes that name one of `targets`, and nothing else. */
+async function countArrayAndRecordReads(
+  targets: readonly object[],
+  run: () => Promise<void>,
+): Promise<{ enumerations: number; probes: number; includes: number }> {
+  const counts = { enumerations: 0, probes: 0, includes: 0 };
+  const watched = new Set<unknown>(targets);
+  const { keys, entries, values, hasOwn, getOwnPropertyNames } = Object;
+  const includes = Array.prototype.includes;
+  const enumerating = <T extends (value: object) => unknown>(original: T): T =>
+    ((value: object) => {
+      if (watched.has(value)) counts.enumerations += 1;
+      return original(value);
+    }) as T;
+  Object.keys = enumerating(keys) as typeof Object.keys;
+  Object.entries = enumerating(entries) as typeof Object.entries;
+  Object.values = enumerating(values) as typeof Object.values;
+  Object.getOwnPropertyNames = enumerating(getOwnPropertyNames) as typeof Object.getOwnPropertyNames;
+  Object.hasOwn = (value, key) => {
+    if (watched.has(value)) counts.probes += 1;
+    return hasOwn(value, key);
+  };
+  Array.prototype.includes = function (this: unknown[], ...args: Parameters<typeof includes>) {
+    if (watched.has(this)) counts.includes += 1;
+    return includes.apply(this, args);
+  };
+  try {
+    await run();
+  } finally {
+    Object.keys = keys;
+    Object.entries = entries;
+    Object.values = values;
+    Object.getOwnPropertyNames = getOwnPropertyNames;
+    Object.hasOwn = hasOwn;
+    Array.prototype.includes = includes;
+  }
+  return counts;
+}
+
+it('scans a sparse constraint array once however many nodes and renders share it', async () => {
+  const shared: unknown[] = [];
+  shared[0] = 'first';
+  shared[49_999] = 'last';
+  const el = document.createElement('lr-json-schema-viewer') as LyraJsonSchemaViewer;
+  el.schema = {
+    type: 'object',
+    properties: Object.fromEntries(Array.from({ length: 40 }, (_, index) => [
+      `p${index}`,
+      { type: 'string', examples: shared, default: { nested: shared } },
+    ])),
+  } as unknown as JsonSchemaNode;
+  const retained = el.schema!.properties!['p0']!.examples as readonly unknown[];
+  expect(el.schema!.properties!['p39']!.examples === retained, 'the snapshot keeps the alias').to.equal(true);
+  expect(retained.length).to.equal(50_000);
+  try {
+    const first = await countArrayAndRecordReads([retained], async () => {
+      document.body.append(el);
+      await el.updateComplete;
+    });
+    const rows = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+      .map((item) => item.textContent?.trim() ?? '');
+    expect(rows.filter((row) => row === 'examples: ["first", "last"]')).to.have.length(40);
+    expect(rows.filter((row) => row === 'default: {"nested": ["first", "last"]}')).to.have.length(40);
+    expect(first.enumerations).to.be.at.most(1);
+    expect(first.probes).to.be.at.most(50_000);
+
+    const second = await countArrayAndRecordReads([retained], async () => {
+      el.selectedPath = '/properties/p1';
+      await el.updateComplete;
+    });
+    expect(el.shadowRoot!.querySelector('[part~="node-selected"]') !== null).to.equal(true);
+    expect([second.enumerations, second.probes]).to.deep.equal([0, 0]);
+  } finally {
+    el.remove();
+  }
+});
+
+it('does not walk every empty position of many distinct sparse constraint arrays', async () => {
+  const sparse = (index: number): unknown[] => {
+    const items: unknown[] = [];
+    items[49_000 + index] = `late-${index}`;
+    return items;
+  };
+  const el = document.createElement('lr-json-schema-viewer') as LyraJsonSchemaViewer;
+  el.schema = {
+    type: 'object',
+    properties: Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`p${index}`, { examples: sparse(index) }])),
+  } as unknown as JsonSchemaNode;
+  const retained = Object.values(el.schema!.properties!).map((node) => node.examples as readonly unknown[]);
+  try {
+    const counts = await countArrayAndRecordReads(retained, async () => {
+      document.body.append(el);
+      await el.updateComplete;
+    });
+    const rows = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+      .map((item) => item.textContent?.trim() ?? '');
+    expect(rows).to.include('examples: ["late-0"]');
+    expect(rows).to.include('examples: ["late-19"]');
+    expect(counts.probes).to.be.below(20 * 5_000);
+  } finally {
+    el.remove();
+  }
+});
+
+it('formats a wide constraint record without listing its keys and with one trailing ellipsis', async () => {
+  const el = document.createElement('lr-json-schema-viewer') as LyraJsonSchemaViewer;
+  el.schema = {
+    type: 'object',
+    const: Object.fromEntries(Array.from({ length: 5_000 }, (_, index) => [`k${index}`, index])),
+  };
+  const record = el.schema!.const as object;
+  expect(Object.keys(record)).to.have.length(5_000);
+  try {
+    const counts = await countArrayAndRecordReads([record], async () => {
+      document.body.append(el);
+      await el.updateComplete;
+    });
+    const row = [...el.shadowRoot!.querySelectorAll('[part="constraints"] li')]
+      .map((item) => item.textContent?.trim() ?? '')
+      .find((text) => text.startsWith('const: '));
+    // The record itself uses one of the 50 formatted nodes.
+    const expected = Array.from({ length: 49 }, (_, index) => `"k${index}": ${index}`).join(', ');
+    expect(row).to.equal(`const: {${expected}, …}`);
+    expect(counts.enumerations).to.equal(0);
+    expect(counts.probes).to.be.at.most(51);
+  } finally {
+    el.remove();
+  }
+});
+
+it('indexes a shared required array once across nodes and selection updates', async () => {
+  const required: string[] = [];
+  required[49_999] = 'query';
+  const el = document.createElement('lr-json-schema-viewer') as LyraJsonSchemaViewer;
+  el.schema = {
+    type: 'object',
+    properties: Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`p${index}`, {
+      type: 'object',
+      required,
+      properties: { query: { type: 'string' }, optional: { type: 'number' } },
+    }])),
+  };
+  const retained = el.schema!.properties!['p0']!.required!;
+  expect(el.schema!.properties!['p29']!.required === retained, 'the snapshot keeps the alias').to.equal(true);
+  const badges = (): number => el.shadowRoot!.querySelectorAll('[data-path$="/properties/query"] [part="required"]').length;
+  try {
+    const counts = await countArrayAndRecordReads([retained], async () => {
+      document.body.append(el);
+      await el.updateComplete;
+      el.selectedPath = '/properties/p0/properties/query';
+      await el.updateComplete;
+      el.selectedPath = '/properties/p0/properties/optional';
+      await el.updateComplete;
+    });
+    expect(badges()).to.equal(30);
+    expect(el.shadowRoot!.querySelectorAll('[part="required"]').length).to.equal(30);
+    expect([counts.enumerations, counts.includes]).to.deep.equal([1, 0]);
+    expect(counts.probes).to.be.below(100);
+  } finally {
+    el.remove();
+  }
+});

@@ -14,11 +14,11 @@ export type { LyraViewerSource } from './viewers/viewer-source.js';
 export type { LyraAnchorTargetEventMap } from '../internal/anchor-target-base.js';
 export type { LyraSearchChangeDetail } from '../internal/text-viewer-target.js';
 export * from './viewers/notebook-viewer/notebook-viewer.class.js';
-import { html } from 'lit';
 import { LyraNotebookViewer } from './viewers/notebook-viewer/notebook-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
 import { defineLazyChildren } from '../internal/lazy-children.js';
-import { registerDocumentRenderer, type LyraDocumentFile } from './viewers/document-viewer/registry.js';
+import { registerDocumentRenderer } from './viewers/document-viewer/registry.js';
+import { matchesNotebookFile, NOTEBOOK_MIME_TYPE, notebookRendererCapabilities, renderNotebookFile } from './viewers/notebook-viewer/notebook-renderer.js';
 import './lr-virtual-list.js';
 
 defineLazyChildren('notebook-viewer', {
@@ -28,13 +28,8 @@ defineLazyChildren('notebook-viewer', {
 });
 defineElement('notebook-viewer', LyraNotebookViewer);
 
-registerDocumentRenderer('application/x-ipynb+json', {
-  matches: (file: LyraDocumentFile) => file.name.toLowerCase().endsWith('.ipynb'),
-  capabilities: { anchors: ['node-path', 'fragment'], search: true },
-  render: (file: LyraDocumentFile) => html`<lr-notebook-viewer
-    src=${file.src}
-    name=${file.name}
-    .anchor=${file.anchor ?? null}
-    .highlights=${file.highlights ?? []}
-  ></lr-notebook-viewer>`,
+registerDocumentRenderer(NOTEBOOK_MIME_TYPE, {
+  matches: matchesNotebookFile,
+  capabilities: notebookRendererCapabilities(),
+  render: renderNotebookFile,
 });

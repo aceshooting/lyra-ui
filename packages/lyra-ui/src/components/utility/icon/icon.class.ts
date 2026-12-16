@@ -7,7 +7,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { BUILTIN_ICON_PATHS, isBuiltInIconName } from '../../../internal/builtin-icons.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { safeFetchUrl } from '../../../internal/safe-url.js';
-import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
+import { cloneSafeSvg } from '../../../internal/safe-svg.js';
 import { resolveOwnerFetchTarget } from '../../../internal/resource-loader.js';
 import type { ResourceCacheLease } from '../../../internal/safe-resource-cache.js';
 import {
@@ -304,7 +304,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     const slot = this.customSlot;
     if (!slot) return;
     for (const node of slot.assignedNodes({ flatten: true })) {
-      const copy = this.cloneSvgNode(node);
+      const copy = node.nodeType === 1 ? cloneSafeSvg(node as Element, this.ownerDocument) : null;
       if (!copy) continue;
       copy.setAttribute('data-lr-custom-copy', '');
       svgEl.append(copy);
@@ -330,42 +330,6 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
         });
       }
     }
-  }
-
-  private cloneSvgNode(node: Node): SVGElement | null {
-    if (node.nodeType !== 1) return null;
-    const element = node as Element;
-    // A hyphenated light-DOM child is a custom element, not an SVG primitive.
-    // Creating it with the SVG namespace produces an inert node that can never
-    // upgrade; skip it rather than silently changing its semantics.
-    if (element.localName.includes('-')) return null;
-    if (isUnsafeSvgCloneElement(element.localName)) return null;
-    let copy: SVGElement;
-    try {
-      copy = this.ownerDocument.createElementNS('http://www.w3.org/2000/svg', element.localName);
-    } catch {
-      return null;
-    }
-    for (const attribute of element.attributes) {
-      const name = attribute.name.toLowerCase();
-      if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, element.localName)) continue;
-      // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
-      // unreachable by name yet still take keyboard focus or editing state.
-      if (name === 'tabindex' || name === 'autofocus' || name === 'contenteditable') continue;
-      try {
-        copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
-      } catch {
-        // HTML5 parsers admit attribute names that fail XML Name validation; skip them so valid siblings still clone.
-      }
-    }
-    for (const child of element.childNodes) {
-      const childCopy = this.cloneSvgNode(child);
-      if (childCopy) copy.append(childCopy);
-      else if (child.nodeType === 3) {
-        copy.append(this.ownerDocument.createTextNode((child as Text).data));
-      }
-    }
-    return copy;
   }
 
   /** A host `aria-label` wins, and an empty one is the explicit opt-out; a whitespace-only label

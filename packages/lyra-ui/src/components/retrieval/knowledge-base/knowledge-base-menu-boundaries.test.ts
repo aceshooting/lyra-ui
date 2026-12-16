@@ -79,13 +79,14 @@ describe('knowledge base provider and row menu boundaries', () => {
     const actions: string[] = [];
     el.addEventListener('lr-source-sync', event => actions.push(event.detail.sourceId));
     const veto = (event: Event) => event.preventDefault();
-    el.addEventListener('lr-show', veto);
+    // The menu's lifecycle events stay inside the component, so the veto sits on the menu itself.
+    dropdown.addEventListener('lr-show', veto);
     try {
       await dropdown.show();
       await waitUntil(() => !dropdown.open && dropdown.querySelectorAll('lr-menu-item').length === 0);
       expect(actions).to.deep.equal([]);
     } finally {
-      el.removeEventListener('lr-show', veto);
+      dropdown.removeEventListener('lr-show', veto);
     }
     await dropdown.show();
     expect(dropdown.open).to.equal(true);

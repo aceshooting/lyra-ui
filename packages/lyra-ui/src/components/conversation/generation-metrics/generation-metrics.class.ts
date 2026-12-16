@@ -293,6 +293,11 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.stopFocused = shadowFocusTarget(this)?.getAttribute('part') === 'stop-button';
+    this.seedFirstRenderState(() => {
+      this.clockReady = true;
+      // Reached after hydration: the browser's own clock takes over from the server's zero reading.
+      if (this.hasUpdated && this.status === 'running') this.elapsedMs = this.computeElapsedMs();
+    });
     if (changed.has('status')) {
       if (this.status === 'running') {
         this.fallbackStartMs = this.validStartedAt == null ? Date.now() : undefined;
@@ -370,7 +375,12 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     return normalizeStartedAt(this.startedAt);
   }
 
+  /** False on a server and while its markup hydrates: a running clock reads zero until a browser
+   *  can time it, because server and browser would otherwise render different readings. */
+  private clockReady = false;
+
   private computeElapsedMs(): number {
+    if (!this.clockReady) return 0;
     const start = this.validStartedAt ?? this.fallbackStartMs;
     return start == null ? 0 : Math.max(0, Date.now() - start);
   }

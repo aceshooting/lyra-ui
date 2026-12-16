@@ -11,7 +11,7 @@ it('coalesces drag geometry reads and uses the latest canvas bounds', async () =
   const canvas = graph.shadowRoot!.querySelector('canvas')!;
   const nativeBounds = canvas.getBoundingClientRect;
   let left = 0;
-  canvas.getBoundingClientRect = () => new DOMRect(left, 0, 400, 300);
+  canvas.getBoundingClientRect = () => new DOMRect(left, 0, canvas.offsetWidth, canvas.offsetHeight);
   const reads = countCalls(canvas, 'getBoundingClientRect');
   const nativeFrame = window.requestAnimationFrame, nativeCancel = window.cancelAnimationFrame;
   const frames = new Map<number, FrameRequestCallback>(); let id = 0;

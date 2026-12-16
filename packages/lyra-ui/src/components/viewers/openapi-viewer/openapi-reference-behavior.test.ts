@@ -118,7 +118,13 @@ describe('OpenAPI reference browsing', () => {
       expect(calls).to.equal(1);
       viewer.spec = undefined;
       await waitUntil(() => rootOf(viewer).querySelector('button')?.textContent?.includes('/books'));
+      // A same-task move keeps the loaded reference; a genuine reconnect reloads the URL.
       viewer.remove();
+      container.append(viewer);
+      await viewer.updateComplete;
+      expect(calls).to.equal(2);
+      viewer.remove();
+      await new Promise(resolve => setTimeout(resolve, 0));
       container.append(viewer);
       await waitUntil(() => calls === 3 && rootOf(viewer).querySelector('button')?.textContent?.includes('/books'));
     } finally { window.fetch = original; }

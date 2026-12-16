@@ -1,4 +1,5 @@
 import type { LyraGraphNode } from './graph-model.js';
+import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 
 /** Frozen identity shell supplied to the synchronous renderer. */
 export interface LyraGraphNodeRenderContext {
@@ -138,8 +139,9 @@ export async function admitGraphNodeRenderer(renderer: unknown, nodeCount: numbe
       checkpoint(); callbacks++;
       if (entry === null || entry === undefined) continue;
       if (!entry || typeof entry !== 'object') return invalid();
-      const prototype = read(() => Object.getPrototypeOf(entry) as unknown);
-      if (prototype !== null && prototype !== Object.prototype) return invalid();
+      // Plain records from any realm (an iframe's renderer returns its own Object): the check
+      // compares prototype shape, not this realm's Object.prototype identity.
+      if (!read(() => isPlainDataRecord(entry))) return invalid();
       const keys = read(() => Reflect.ownKeys(entry as object));
       if (keys.some(key => key !== 'positions' && key !== 'normals' && key !== 'color')) return invalid();
       const positions = floats(field(entry, 'positions'));

@@ -125,6 +125,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   @property({ attribute: 'currency-display' }) currencyDisplay: LyraNumberTickerCurrencyDisplay = 'symbol';
 
   /** Minimum integer digits, 1-21. */
+  // numeric-guard-exempt: resolveNumberFormatter() drops a non-finite count and clamps the rest to 1-21.
   @property({ attribute: 'minimum-integer-digits', converter: optionalDigits }) minimumIntegerDigits?: number;
 
   /** Minimum fraction digits, 0-100. When only one fraction option is set it is used for both. */

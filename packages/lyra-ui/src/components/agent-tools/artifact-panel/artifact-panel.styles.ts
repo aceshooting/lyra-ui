@@ -68,7 +68,10 @@ export const styles = css`
     background: var(--lr-artifact-panel-view-active-bg, var(--lr-color-brand-quiet));
     color: var(--lr-artifact-panel-view-active-color, var(--lr-color-brand));
   }
-  [part='restore-button'], [part='copy-button'], [part='download-button'] {
+  /* [data-agent-action] outranks the shared action sheet's font: inherit, which is adopted later. */
+  [part='restore-button'][data-agent-action],
+  [part='copy-button'][data-agent-action],
+  [part='download-button'][data-agent-action] {
     font-size: var(--lr-font-size-xs);
   }
   [part='view-button']:hover:where(:not(:disabled, [aria-pressed='true'])) {

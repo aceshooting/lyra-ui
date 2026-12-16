@@ -72,7 +72,7 @@ import {
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_neighborExpand, LYRA_DEFAULT_neighborGroupHeader, LYRA_DEFAULT_neighborListEmpty, LYRA_DEFAULT_neighborListLabel, LYRA_DEFAULT_neighborRowLabel, LYRA_DEFAULT_neighborSourceChoose, LYRA_DEFAULT_neighborSourceError, LYRA_DEFAULT_neighborSourceSummary } from '../../../internal/default-strings/retrieval.generated.js';
@@ -94,7 +94,24 @@ export interface LyraNeighborRow {
 }
 
 function relationshipKey(row: LyraNeighborRow): string {
-  return isNonBlankIdentity(row?.node?.id) ? JSON.stringify([row.node.id, row.relation, row.direction]) : '';
+  return isNonBlankIdentity(row?.node?.id) ? JSON.stringify([row.node.id, rowText(row.relation), row.direction]) : '';
+}
+
+/** Caller text that renders: a string as given, anything else (including an object with no
+ *  `toString`) as empty, so an untyped row can neither show "undefined" nor throw. */
+function rowText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** One rendered row whose relation and node label are plain strings; a well-formed row is reused. */
+function renderableRow(row: LyraNeighborRow): LyraNeighborRow {
+  const label: unknown = row.node.label;
+  if (typeof row.relation === 'string' && (label === undefined || typeof label === 'string')) return row;
+  return Object.freeze({
+    ...row,
+    relation: rowText(row.relation),
+    node: Object.freeze({ ...row.node, label: typeof label === 'string' ? label : undefined }),
+  }) as LyraNeighborRow;
 }
 
 export interface LyraNeighborListEventMap {
@@ -202,8 +219,9 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   }
   /** Canonical node key whose neighborhood is shown; null makes no provider request. */
   @property({ attribute: false }) centerKey: string | null = null;
-  /** Direction filter for the entire neighborhood, not a per-row edge direction. */
-  @property({ attribute: 'source-direction' }) sourceDirection: NeighborSourceDirection = 'both';
+  /** Direction filter for the entire neighborhood, not a per-row edge direction. Removing the
+   *  attribute restores `'both'`; any other unsupported value fails the source request visibly. */
+  @property({ attribute: 'source-direction', converter: declaredDefaultConverter('both') }) sourceDirection: NeighborSourceDirection = 'both';
   private _sourceNodeTypes: readonly string[] = Object.freeze([]);
   private sourceTypesError = false;
   private sourceTypesVersion = 0;
@@ -414,7 +432,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
       this.sortedRowsCache = this.computeSortedRows();
     }
     const groupDeps = [this.sortedRowsCache, this.effectiveLocale, this.strings,
-      lyraLocaleCatalogVersion(this.effectiveLocale), this.explicitRefresh];
+      lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh];
     if (!this.groupDeps || groupDeps.some((value, index) => value !== this.groupDeps![index])) {
       this.groupDeps = groupDeps;
       this.groupsCache = this.computeGroups(this.sortedRowsCache);
@@ -436,9 +454,9 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
   }
 
   private computeSortedRows(): readonly LyraNeighborRow[] {
-    const rows = this.separateRelations
+    const rows = (this.separateRelations
       ? firstByRetrievalIdentity(this.rows, relationshipKey)
-      : firstByRetrievalIdentity(this.rows, (row) => row?.node?.id);
+      : firstByRetrievalIdentity(this.rows, (row) => row?.node?.id)).map(renderableRow);
     if (!this.groupByRelation) return rows;
     // Array.prototype.sort is spec-guaranteed stable (ES2019+) -- rows sharing a relation keep
     // their original relative order.
@@ -578,7 +596,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
    *  and reaches any depth of the target shadow tree -- doubling the row's padding and divider
    *  border. The non-virtualized path below supplies the identical wrapper itself. */
   private renderNeighborRow(row: LyraNeighborRow, index: number): TemplateResult {
-    const nodeLabel = row.node.label || row.node.id;
+    const nodeLabel = isNonBlankIdentity(row.node.label) ? row.node.label : row.node.id;
     const directionText = this.directionText(row.direction);
     const accessibleName = this.localize('neighborRowLabel', undefined, {
       label: nodeLabel,
@@ -592,7 +610,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     if (this.typeLabels?.[0] !== this.types)
       this.typeLabels = [
         this.types,
-        new Map(firstByRetrievalIdentity(this.types, (type) => type?.id).map((type) => [type.id, type.label])),
+        // An entry without a nonblank label never claims its id, so a later valid one still names it.
+        new Map(firstByRetrievalIdentity(this.types, (type) => (isNonBlankIdentity(type?.label) ? type.id : undefined)).map((type) => [type.id, type.label])),
       ];
     const meta = [
       nodeType && (this.typeLabels[1].get(nodeType) ?? nodeType),
@@ -658,11 +677,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const status = this.centerKey === null ? this.localize('neighborSourceChoose') : failed ? this.localize('neighborSourceError') : state.pending ? this.localize('loading') : rows.length ? '' : this.localize('neighborListEmpty');
     const total = this.sourceTotal;
     const numberFormat = getNumberFormat(this.effectiveLocale);
-    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}>
-      ${status ? html`<p part="source-status">${status}</p>` : nothing}
-      ${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}
-      ${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}
-      ${rows.length ? html`<div role="list">${repeat(rows, (row) => row.key, (row, index) => {
+    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing} aria-busy=${String(state.pending)}
+      >${status ? html`<p part="source-status">${status}</p>` : nothing}${failed ? html`<button part="source-retry" type="button" @click=${() => { if (current() && this.sourcePages.state === state && (this.sourceError || Boolean(state.error))) this.requestUpdate(); }}>${this.localize('retry')}</button>` : nothing}${total !== null ? html`<p part="source-summary">${this.localize('neighborSourceSummary', undefined, { shown: numberFormat.format(rows.length), total: numberFormat.format(total) })}</p>` : nothing}${rows.length ? html`<div role="list">${repeat(rows, (row) => row.key, (row, index) => {
         const visible = row.value.label || row.value.id;
         const custom = normalizeLabel(row.value.accessibleLabel);
         const name = custom === undefined ? visible
@@ -670,17 +686,16 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
           : labelWithVisibleText(visible, custom);
         return html`<div part="row" role="listitem"><button part="node-label" data-row=${index} tabindex=${this.rowTabIndex(index, false, rows.length)}
           @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" data-source-key=${row.key} aria-label=${name}
-          @click=${() => { if (valid() && rows.includes(row)) this.emit('lr-entity-select', { entityId: row.value.id }); }}>${row.value.label || row.value.id}</button>
-          ${this.expandable ? html`<button part="expand-button" data-row=${index} tabindex=${this.rowTabIndex(index, true, rows.length)}
+          @click=${() => { if (valid() && rows.includes(row)) this.emit('lr-entity-select', { entityId: row.value.id }); }}>${row.value.label || row.value.id}</button
+          >${this.expandable ? html`<button part="expand-button" data-row=${index} tabindex=${this.rowTabIndex(index, true, rows.length)}
             @focus=${this.onRowFocus} @keydown=${onRowKey} type="button" aria-label=${this.localize('neighborExpand', undefined, { label: name })}
             @click=${() => { if (valid() && this.expandable && rows.includes(row)) this.emit('lr-node-expand', { nodeId: row.value.id }); }}>${expandIcon()}</button>` : nothing}</div>`;
-      })}</div>` : nothing}
-      ${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
+      })}</div>` : nothing}${this.centerKey !== null ? html`<lr-pagination format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${total ?? -1} .disabled=${failed || state.pending || total === null}
         .strings=${this.strings} @lr-before-page-change=${(event: Event) => { event.stopPropagation(); }}
-        @lr-activate=${this.stopOwnedEvent}
-        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (valid()) this.sourcePage = event.detail.page - 1; }}></lr-pagination>` : nothing}
-    </div>`;
+        @lr-activate=${this.stopOwnedEvent} @focus=${this.stopOwnedEvent} @blur=${this.stopOwnedEvent}
+        @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (valid()) this.sourcePage = event.detail.page - 1; }}></lr-pagination>` : nothing}</div
+    >`;
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -724,20 +739,16 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
         part="base"
         role=${role ?? nothing}
         aria-label=${label ?? nothing}
-      >
-        ${this.renderInputLimit()}
-        <lr-empty part="empty"
+      >${this.renderInputLimit()}<lr-empty part="empty"
           ><span slot="heading"
             >${this.localize('neighborListEmpty')}</span
           ></lr-empty
-        >
-      </div>`;
+        ></div
+      >`;
     }
     if (sorted.length > this.effectiveVirtualizeAt) {
-      return html`
-        <div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}>
-          ${this.renderInputLimit()}
-          <lr-virtual-list
+      return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
+          >${this.renderInputLimit()}<lr-virtual-list
             exportparts="row:row, node-label:node-label, direction:direction, relation:relation, node-meta:node-meta, expand-button:expand-button, group:group-header"
             .items=${guard([sorted], () => sorted)}
             .renderItem=${this.renderRow}
@@ -750,9 +761,8 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
             @lr-virtual-scroll=${this.stopOwnedEvent}
             .keyFunction=${this.virtualListKeyFunction}
             .groups=${this.groupsCache}
-          ></lr-virtual-list>
-        </div>
-      `;
+          ></lr-virtual-list></div
+        >`;
     }
     const groups = this.groupsCache;
     // Looked up once per row below -- indexing by startIndex up front keeps the render O(rows +
@@ -762,27 +772,24 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     const groupsByStartIndex = new Map(
       groups?.map((g) => [g.startIndex, g]) ?? []
     );
-    return html`
-      <div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}>
-        ${this.renderInputLimit()}
-        <div role="list">
-          ${repeat(sorted, relationshipKey, (row, i) => {
-            const group = groupsByStartIndex.get(i);
-            // `role="presentation"` (not `role="heading"`) -- ARIA's `list` role only owns
-            // `listitem` children, so an explicit `heading` role here would be a disallowed child
-            // (same convention as `<lr-node-palette>`'s identical category-header part).
-            return html`${group
-                ? html`<div part="group-header" role="presentation">
-                    ${group.label}
-                  </div>`
-                : nothing}
-              <div part="row" role="listitem">
-                ${this.renderNeighborRow(row, i)}
-              </div>`;
-          })}
-        </div>
-      </div>
-    `;
+    // Flush bindings: a preserving inherited `white-space` would render template indentation.
+    return html`<div part="base" role=${role ?? nothing} aria-label=${label ?? nothing}
+      >${this.renderInputLimit()}<div role="list"
+        >${repeat(sorted, relationshipKey, (row, i) => {
+          const group = groupsByStartIndex.get(i);
+          // `role="presentation"` (not `role="heading"`) -- ARIA's `list` role only owns
+          // `listitem` children, so an explicit `heading` role here would be a disallowed child
+          // (same convention as `<lr-node-palette>`'s identical category-header part).
+          return html`${group
+              ? html`<div part="group-header" role="presentation"
+                  >${group.label}</div
+                >`
+              : nothing}<div part="row" role="listitem"
+              >${this.renderNeighborRow(row, i)}</div
+            >`;
+        })}</div
+      ></div
+    >`;
   }
 }
 

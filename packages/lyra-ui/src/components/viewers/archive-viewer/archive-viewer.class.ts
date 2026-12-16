@@ -10,12 +10,12 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { TextViewerTarget, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import { fileIcon, folderIcon } from '../../../internal/icons.js';
-import { buildQuoteAnchor, scopeFromElement, TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
-import { createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
+import { buildQuoteAnchor, normalizeQuoteText, scopeFromElement, TEXT_QUOTE_LIMITS, type TextQuoteScope } from '../../../internal/text-quote.js';
+import { caseFold, createTextQuoteIndex, type TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
-import { assertZipArchiveMetadataWithinLimits } from './zip-resource-guard.js';
+import { assertZipArchiveMetadataWithinLimits } from '../../../internal/zip-resource-guard.js';
 import { styles, virtualListHighlightStyles } from './archive-viewer.styles.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
@@ -38,6 +38,21 @@ export interface LyraArchiveViewerEventMap extends LyraTextViewerTargetEventMap 
   'lr-render-error': CustomEvent<{ error: unknown }>; }
 
 const MAX_ARCHIVE_ENTRIES = 10_000;
+type QuoteAnchor = Extract<LyraAnchor, { kind: 'text-quote' }>;
+
+/** Reads a caller-supplied quote anchor's fields once, so an accessor cannot answer each entry
+ *  differently; undefined when a field is unreadable, mistyped or over the query ceiling. */
+function snapshotQuoteAnchor(anchor: QuoteAnchor): QuoteAnchor | undefined {
+  try {
+    const { quote, prefix, suffix }: { quote: unknown; prefix?: unknown; suffix?: unknown } = anchor;
+    const bounded = (value: unknown): value is string =>
+      typeof value === 'string' && value.length <= TEXT_QUOTE_LIMITS.maxQueryCodeUnits;
+    if (!bounded(quote) || (prefix != null && !bounded(prefix)) || (suffix != null && !bounded(suffix))) return undefined;
+    return { kind: 'text-quote', quote, ...(prefix == null ? {} : { prefix }), ...(suffix == null ? {} : { suffix }) };
+  } catch {
+    return undefined;
+  }
+}
 /** Shared, never-mutated style maps, so rendering a row allocates none. */
 const EMPTY_STYLE: Readonly<Record<string, string>> = Object.freeze({});
 const LAST_ENTRY_STYLE: Readonly<Record<string, string>> = Object.freeze({ '--_lr-archive-viewer-entry-divider': '0' });
@@ -202,6 +217,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
   private readonly announcements = new ViewerAnnouncementController(this);
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing or clearing an archive retires navigation aimed at it. This runs before the
+    // inherited hook applies a declarative anchor assigned in the same update, which must survive.
+    if (changed.has('src') && changed.get('src')) this.cancelPendingAnchor();
     super.willUpdate(changed);
     if (changed.has('src')) {
       this.pendingSearchResetEvent ||= this.archiveSearchQuery !== ''
@@ -269,6 +287,15 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     return this.archiveVirtualList()?.shadowRoot?.querySelector('[part="spacer"]') ?? null;
   }
 
+  /** Quotes, highlights and selections address entry paths only: the decorative icon and the
+   *  visually hidden kind and size text are not part of the quotable text. */
+  protected override buildTextScope(root: Element): TextQuoteScope {
+    return scopeFromElement(root, undefined, (element) => {
+      const part = element.getAttribute('part');
+      return part === 'entry-icon' || part === 'entry-kind' || part === 'entry-size';
+    });
+  }
+
   /** Resolves a `fragment` anchor's `id` against the exact ZIP entry path (see the class-level
    *  JSDoc) via `Array.prototype.findIndex`, so a duplicate-named entry's `id` always resolves to
    *  its first central-directory occurrence -- the same first-occurrence precedent as
@@ -282,22 +309,39 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
     const loadGeneration = this.transport.generation;
     let index = -1;
     let resolvedName: string | undefined;
+    let textAnchor = anchor;
     if (anchor.kind === 'fragment') {
       index = this.fetchState.entries.findIndex((entry) => entry.name === anchor.id);
       resolvedName = this.fetchState.entries[index]?.name;
     } else if (anchor.kind === 'text-quote') {
+      const snapshot = snapshotQuoteAnchor(anchor);
+      if (!snapshot) return false;
+      textAnchor = snapshot;
+      const locale = this.effectiveLocale;
+      const quote = normalizeQuoteText(snapshot.quote);
+      if (!quote) return false;
+      const foldedQuote = caseFold(quote, locale);
       const probe = this.ownerDocument.createElement('span');
+      const probeText = this.ownerDocument.createTextNode('');
+      probe.append(probeText);
       const workBudget: TextQuoteWorkBudget = {
         remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits,
       };
+      // The quote is folded once above. Only an entry whose name holds it pays for a full probe,
+      // which normalizes the anchor's own fields again.
+      const anchorCost = snapshot.quote.length + (snapshot.prefix?.length ?? 0) + (snapshot.suffix?.length ?? 0);
       for (let candidateIndex = 0; candidateIndex < this.fetchState.entries.length; candidateIndex++) {
         const entry = this.fetchState.entries[candidateIndex]!;
-        const buildCost = Math.max(1, entry.name.length);
-        if (buildCost > workBudget.remainingCodeUnits) break;
-        workBudget.remainingCodeUnits -= buildCost;
-        probe.textContent = entry.name;
-        const match = createTextQuoteIndex(scopeFromElement(probe), this.effectiveLocale)
-          .resolve(anchor, workBudget);
+        const nameCost = Math.max(1, entry.name.length);
+        if (nameCost > workBudget.remainingCodeUnits) break;
+        workBudget.remainingCodeUnits -= nameCost;
+        const name = normalizeQuoteText(entry.name);
+        if (!name.includes(quote) && !caseFold(name, locale).includes(foldedQuote)) continue;
+        if (anchorCost > workBudget.remainingCodeUnits) break;
+        workBudget.remainingCodeUnits -= anchorCost;
+        probeText.data = entry.name;
+        const match = createTextQuoteIndex(scopeFromElement(probe), locale)
+          .resolve(snapshot, workBudget);
         if (match) {
           index = candidateIndex;
           break;
@@ -341,7 +385,7 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
         applyAnchor(target: LyraAnchor): Promise<boolean>;
       }
     ).applyAnchor;
-    return applyTextAnchor.call(this, anchor);
+    return applyTextAnchor.call(this, textAnchor);
   }
 
   /** A quote emitted from selection is scoped to one entry path; a cross-row selection is not a
@@ -484,7 +528,9 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
 
   private renderBody(): TemplateResult {
     switch (this.fetchState.kind) {
-      case 'loaded': return this.fetchState.entries.length ? html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${this.renderEntry} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey()} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>` : html`<p class="empty-note">${this.localize('archiveViewerEmpty')}</p>`;
+      // Rows read strings and locale while the entries array is unchanged, so a fresh renderItem is
+      // the list's per-render invalidation.
+      case 'loaded': return this.fetchState.entries.length ? html`<lr-virtual-list exportparts="entry:entry, entry-icon:entry-icon, entry-kind:entry-kind, entry-name:entry-name, entry-name-dir:entry-name-dir, entry-size:entry-size, highlight:highlight" .items=${this.fetchState.entries} .renderItem=${(item: unknown, index: number) => this.renderEntry(item, index)} .keyFunction=${this.archiveEntryKey} .activeItemId=${this.activeArchiveMatchKey()} @lr-visible-range-change=${this.stopVirtualListEvent} @lr-virtual-scroll=${this.stopVirtualListEvent}></lr-virtual-list>` : html`<p class="empty-note">${this.localize('archiveViewerEmpty')}</p>`;
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.fetchState.message()}</div>`;
       case 'idle': default: return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeDocument') })}</p>`;

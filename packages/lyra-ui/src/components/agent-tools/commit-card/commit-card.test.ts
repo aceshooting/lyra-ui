@@ -648,15 +648,15 @@ describe('lr-commit-card', () => {
     await el.updateComplete;
 
     const toggle = el.shadowRoot!.querySelector('[part="files-toggle"]') as HTMLButtonElement;
-    toggle.focus();
+    await focusByKeyboard(toggle);
     expect(getComputedStyle(toggle).outlineStyle).to.equal('solid');
 
     const fileRow = el.shadowRoot!.querySelector('[part="file"]') as HTMLButtonElement;
-    fileRow.focus();
+    await focusByKeyboard(fileRow);
     expect(getComputedStyle(fileRow).outlineStyle).to.equal('solid');
 
     const copyButton = el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement;
-    copyButton.focus();
+    await focusByKeyboard(copyButton);
     expect(getComputedStyle(copyButton).outlineStyle).to.equal('solid');
   });
 

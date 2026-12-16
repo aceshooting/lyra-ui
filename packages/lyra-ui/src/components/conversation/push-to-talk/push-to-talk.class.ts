@@ -1,5 +1,6 @@
 export type {} from '../../utility/live-region/live-region.class.js';
 import { tag } from '../../../internal/prefix.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { shouldIgnoreNavigationKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
@@ -1062,11 +1063,10 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
 
   private get triggerLabel(): string {
     // A host-level `aria-label` (set directly on `<lr-push-to-talk>`, not the shadow-DOM button
-    // that actually owns the button role) wins over the computed default -- mirrors lr-slider's
-    // identical `this.getAttribute('aria-label')` fallback for the same reason: the host itself
-    // carries no role, so its `aria-label` is otherwise inert, but a caller supplying one clearly
-    // intends it to name the interactive control inside.
-    const override = this.getAttribute('aria-label');
+    // that actually owns the button role) wins over the computed default: the host itself carries no
+    // role, so its `aria-label` is otherwise inert, but a caller supplying one clearly intends it to
+    // name the interactive control inside. A whitespace-only value names nothing and is ignored.
+    const override = hostAriaLabel(this);
     if (override !== null) return override;
     if (this.mode === 'hold') return this.localize('pushToTalkHold');
     return this._state === 'recording' ? this.localize('pushToTalkStop') : this.localize('pushToTalkStart');

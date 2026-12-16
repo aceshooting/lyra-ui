@@ -1719,6 +1719,10 @@ it("blocks a required, empty model-select from submitting the form", async () =>
     </form>
   `)) as HTMLFormElement;
   expect(form.reportValidity()).to.be.false;
+  // Firefox anchors its native validation bubble to the reported control and keeps that panel
+  // painted after the fixture is gone until focus moves. It sits exactly where a later test's
+  // open listbox renders and swallows the synthesized pointer, so close it with this test.
+  form.querySelector<LyraModelSelect>("lr-model-select")!.blur();
 });
 
 it("allows a required model-select to submit once a value is set", async () => {
@@ -1796,6 +1800,8 @@ it("rebinds the validity focus anchor when switching from trigger to free-text m
   expect(el.shadowRoot!.activeElement?.getAttribute("part")).to.equal(
     "combobox-input"
   );
+  // Closes Firefox's native validation bubble, which would otherwise cover a later test's listbox.
+  el.blur();
 });
 
 it("updates dynamic required validity synchronously without awaiting a Lit update", async () => {
@@ -3093,16 +3099,13 @@ describe("row state feedback on the already-selected option", () => {
   const measureRow = (pick: (rows: HTMLElement[]) => HTMLElement) =>
     measureListboxRow(openWithSelectedMiddleRow, pick);
 
-  it("hovers and presses the selected row exactly like an unselected one", async function () {
+  it("hovers and presses the selected row exactly like an unselected one", async () => {
     const control = await measureRow(
       (rows) => rows.find((row) => row.getAttribute("aria-selected") !== "true")!
     );
     const selected = await measureRow(
       (rows) => rows.find((row) => row.getAttribute("aria-selected") === "true")!
     );
-      if (control === null || selected === null) {
-        this.skip();
-      }
     expect(control.hover, "an unselected row hovers to the row tint").to.equal(
       "rgb(1, 2, 3)"
     );
@@ -4091,6 +4094,12 @@ describe('catalog picker reflection, mode focus, and RTL alignment', () => {
       () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(201, 21, 31)',
       'user-invalid trigger border never painted',
     );
+    el.open = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === null, 'the trigger is open without focus').to.equal(true);
+    expect(getComputedStyle(trigger(el)).borderTopColor, 'an open trigger yields').to.not.equal('rgb(201, 21, 31)');
+    el.open = false;
+    await el.updateComplete;
 
     el.allowCustom = true;
     await el.updateComplete;
@@ -4136,3 +4145,92 @@ describe('catalog picker reflection, mode focus, and RTL alignment', () => {
     }
   });
 });
+
+class DisabledProbe extends HTMLElement {
+  static formAssociated = true;
+  onDisabled?: () => void;
+  formDisabledCallback(disabled: boolean): void {
+    if (disabled) this.onDisabled?.();
+  }
+}
+customElements.define('test-model-select-disabled-probe', DisabledProbe);
+
+for (const custom of [false, true]) {
+  const mode = custom ? 'free-text' : 'closed';
+  const controlOf = (el: LyraModelSelect): HTMLElement => (custom ? input(el) : trigger(el));
+
+  it(`hides a custom error while the touched ${mode} picker is barred and shows it again after`, async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset><lr-model-select ?allow-custom=${custom} .catalog=${CATALOG}></lr-model-select></fieldset>
+    `);
+    const el = fieldset.querySelector<LyraModelSelect>('lr-model-select')!;
+    await el.updateComplete;
+    el.reportValidity();
+    el.setCustomValidity('Rejected');
+    await el.updateComplete;
+    const shown = (): string[] => [String(el.hasAttribute('data-invalid')), controlOf(el).getAttribute('aria-invalid')!];
+    expect(shown()).to.deep.equal(['true', 'true']);
+    const bars: Record<string, (on: boolean) => void> = {
+      disabled: (on) => { el.disabled = on; },
+      fieldset: (on) => { fieldset.disabled = on; },
+      readonly: (on) => { el.readonly = on; },
+    };
+    for (const [name, bar] of Object.entries(bars)) {
+      bar(true);
+      await el.updateComplete;
+      expect(shown(), `${name} on`).to.deep.equal(['false', 'false']);
+      bar(false);
+      await el.updateComplete;
+      expect(shown(), `${name} off`).to.deep.equal(['true', 'true']);
+    }
+  });
+
+  it(`ignores interaction with the ${mode} picker before it hears that its fieldset is disabled`, async () => {
+    // The probe's own callback runs first, while the picker already matches `:disabled`.
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset><test-model-select-disabled-probe></test-model-select-disabled-probe
+        ><lr-model-select required ?allow-custom=${custom} .catalog=${CATALOG}></lr-model-select></fieldset>
+    `);
+    const el = fieldset.querySelector<LyraModelSelect>('lr-model-select')!;
+    const probe = fieldset.querySelector<DisabledProbe>('test-model-select-disabled-probe')!;
+    await el.updateComplete;
+    const disableWhile = (action: () => void): void => {
+      let early = false;
+      probe.onDisabled = () => {
+        early = el.matches(':disabled') && !el.effectiveDisabled;
+        action();
+      };
+      fieldset.disabled = true;
+      probe.onDisabled = undefined;
+      expect(early, 'the probe ran inside the window under test').to.equal(true);
+    };
+
+    let state: boolean[] = [];
+    disableWhile(() => {
+      el.focus();
+      state = [el.shadowRoot!.activeElement !== null];
+      el.click();
+      state.push(el.open, el.shadowRoot!.activeElement !== null);
+      controlOf(el).click();
+      state.push(el.open);
+    });
+    expect(state).to.deep.equal([false, false, false, false]);
+
+    fieldset.disabled = false;
+    await el.updateComplete;
+    el.focus();
+    expect(el.shadowRoot!.activeElement === controlOf(el)).to.equal(true);
+    disableWhile(() => controlOf(el).blur());
+    await el.updateComplete;
+    fieldset.disabled = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    expect(controlOf(el).getAttribute('aria-invalid')).to.equal('false');
+
+    // An ordinary blur still reveals the missing value.
+    el.focus();
+    el.blur();
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+  });
+}

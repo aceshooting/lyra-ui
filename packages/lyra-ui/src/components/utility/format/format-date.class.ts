@@ -1,4 +1,5 @@
-import { html, type TemplateResult } from 'lit';
+import { readServerTime, type ServerTime } from './server-time.js';
+import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { bdi } from '../../../internal/bidi.js';
 import { getDateTimeFormat } from '../../../internal/intl-cache.js';
@@ -72,6 +73,22 @@ export class LyraFormatDate extends LyraElement {
   /** Hour cycle (attribute `hour-format`): `'auto'` (default) follows the locale, `'12'` forces a 12-hour clock, `'24'` a 24-hour clock. */
   @property({ attribute: 'hour-format' }) hourFormat: LyraFormatDateHour = 'auto';
 
+  /** What a server rendered from its own clock and time zone, shown by the hydrating render only. */
+  private serverTime?: ServerTime;
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated) return;
+    let settled = false;
+    this.seedFirstRenderState(() => {
+      settled = true;
+      if (!this.serverTime) return;
+      this.serverTime = undefined;
+      this.requestUpdate();
+    });
+    if (!settled) this.serverTime = readServerTime(this.shadowRoot);
+  }
+
   override render(): TemplateResult {
     const value = resolveDateSource(this.date);
     if (!value) return html`<slot></slot>`;
@@ -88,7 +105,7 @@ export class LyraFormatDate extends LyraElement {
     const text = formatWithFallbacks(this.effectiveLocale, attempts, (locale, attempt) =>
       getDateTimeFormat(resolveActiveOrExplicitLocale(locale), attempt).format(value),
     );
-    return text ? html`<time datetime=${value.toISOString()}>${bdi(text)}</time>` : html`<slot></slot>`;
+    return text ? html`<time datetime=${this.serverTime?.datetime ?? value.toISOString()}>${bdi(this.serverTime?.text ?? text)}</time>` : html`<slot></slot>`;
   }
 }
 declare global {

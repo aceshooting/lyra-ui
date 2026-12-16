@@ -41,8 +41,9 @@ export function formatBoundedRetrievalValue(
     if (remaining-- <= 0 || depth > maxDepth) return options.truncated;
     if (typeof current === 'string') return boundedText(current);
     if (typeof current === 'number') return numberFormat.format(finiteNumber(current, 0));
-    if (typeof current === 'boolean' || typeof current === 'bigint')
-      return String(current);
+    // A bigint is locale-formatted like any number and bounded like text: its digits are unbounded.
+    if (typeof current === 'bigint') return boundedText(numberFormat.format(current));
+    if (typeof current === 'boolean') return String(current);
     if (current == null) return '';
     if (typeof current !== 'object') return options.invalid;
     if (seen.has(current)) return options.invalid;
@@ -66,7 +67,9 @@ export function formatBoundedRetrievalValue(
         return listFormat.format(items);
       }
 
-      const entries: Array<readonly [string, unknown]> = [];
+      // `unsafe` marks an accessor or unreadable entry: it renders the invalid sentinel directly,
+      // never as a value fed back through `format()` (which would bound, count or depth-cut it).
+      const entries: Array<readonly [string, unknown, boolean]> = [];
       let truncated = false;
       let scanned = 0;
       for (const key in current as Record<string, unknown>) {
@@ -77,13 +80,12 @@ export function formatBoundedRetrievalValue(
           truncated = true;
           break;
         }
-        entries.push([
-          boundedText(key),
-          descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? options.invalid : descriptor.value,
-        ]);
+        entries.push(descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+          ? [boundedText(key), undefined, true]
+          : [boundedText(key), descriptor.value, false]);
       }
       const parts = entries.map(
-        ([key, item]) => `${key}: ${format(item, depth + 1)}`
+        ([key, item, unsafe]) => `${key}: ${unsafe ? options.invalid : format(item, depth + 1)}`
       );
       if (truncated) parts.push(options.truncated);
       return `{${parts.join(', ')}}`;

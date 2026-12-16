@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import { expectResourceLimit } from '../../../../test/zip-fixtures.js';
 import { assembleZip, zipEntry } from '../archive-viewer/fixtures/zip-builder.js';
-import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from './ooxml-part-guard.js';
+import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../../../internal/ooxml-part-guard.js';
 
 const guardOptions = { description: 'Office document', maxEntries: 10, maxUncompressedBytes: 10_000, verifyCrc: true };
 

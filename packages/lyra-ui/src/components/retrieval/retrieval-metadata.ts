@@ -30,7 +30,8 @@ export function renderRetrievalMetadata(
   truncated: string,
   traceAliases = false
 ): TemplateResult | typeof nothing {
-  const entries: [string, unknown][] = [];
+  // The flag marks an accessor or unreadable entry, rendered as the invalid sentinel itself.
+  const entries: [string, unknown, boolean][] = [];
   let wasTruncated = false;
   if (metadata && typeof metadata === 'object') {
     try {
@@ -46,7 +47,9 @@ export function renderRetrievalMetadata(
           wasTruncated = true;
           break;
         }
-        entries.push([key, descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? invalid : descriptor.value]);
+        entries.push(descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
+          ? [key, undefined, true]
+          : [key, descriptor.value, false]);
       }
     } catch {
       wasTruncated = true;
@@ -59,10 +62,10 @@ export function renderRetrievalMetadata(
   const valuePart = traceAliases ? 'metadata-value evidence-metadata-value' : 'metadata-value';
   return html`
     <dl part=${listPart}>
-      ${entries.map(([key, value]) => html`
+      ${entries.map(([key, value, unsafe]) => html`
         <div part=${rowPart}>
           <dt part=${termPart}>${bdi(key)}</dt>
-          <dd part=${valuePart}>${bdi(formatBoundedRetrievalValue(value, {
+          <dd part=${valuePart}>${bdi(unsafe ? invalid : formatBoundedRetrievalValue(value, {
             locale,
             invalid,
             truncated,
@@ -70,7 +73,7 @@ export function renderRetrievalMetadata(
         </div>
       `)}
       ${wasTruncated
-        ? html`<div part=${rowPart}><dt part=${termPart}>${truncated}</dt></div>`
+        ? html`<div part=${rowPart}><dt part=${termPart}>${truncated}</dt><dd part=${valuePart}></dd></div>`
         : nothing}
     </dl>
   `;

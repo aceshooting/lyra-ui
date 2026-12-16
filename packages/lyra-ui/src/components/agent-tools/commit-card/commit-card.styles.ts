@@ -144,7 +144,8 @@ export const styles = css`
   [part='file']:focus-visible {
     ${focusRing}
   }
-  [part='copy-button'] {
+  /* [data-agent-action] outranks the shared action sheet's font: inherit, which is adopted later. */
+  [part='copy-button'][data-agent-action] {
     font-size: var(--lr-font-size-xs);
     --_lr-agent-action-fill: transparent;
     --_lr-agent-action-hover-base: var(--lr-color-brand-quiet);

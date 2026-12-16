@@ -25,6 +25,9 @@ import { resolveLyraLocale } from "../../../internal/localization-runtime.js";
 // tripping the partial-catalog fallback warning. 'ar-EG' chains down to the registered base 'ar'.
 import "../../../translations/ar.js";
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 expectLocaleFallback('ar', ['jsonViewerLabel']);
 expectLocaleFallback('ar-EG', ['jsonViewerLabel']);
 

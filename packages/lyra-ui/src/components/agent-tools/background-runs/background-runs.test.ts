@@ -106,7 +106,7 @@ describe('lr-background-runs', () => {
     const el = await fixture<LyraBackgroundRuns>(html`
       <lr-background-runs disabled aria-label="Long-running work" .runs=${runs}></lr-background-runs>
     `);
-    expect(el.shadowRoot!.querySelector('fieldset')?.getAttribute('aria-label')).to.equal('Long-running work');
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Long-running work');
     expect([...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="open"], [part="cancel"]')].every((button) => button.disabled)).to.be.true;
   });
 
@@ -147,9 +147,9 @@ describe('lr-background-runs', () => {
     await expect(populated).to.be.accessible();
     expect(getComputedStyle(populated.shadowRoot!.querySelector('[part="label"]')!).overflowWrap).to.equal('anywhere');
     const hostWidth = populated.getBoundingClientRect().width;
-    const fieldset = populated.shadowRoot!.querySelector('[part="base"]')!;
-    expect(fieldset.getBoundingClientRect().width).to.be.at.most(hostWidth);
-    expect(fieldset.scrollWidth).to.be.at.most(fieldset.clientWidth);
+    const group = populated.shadowRoot!.querySelector('[part="base"]')!;
+    expect(group.getBoundingClientRect().width).to.be.at.most(hostWidth);
+    expect(group.scrollWidth).to.be.at.most(group.clientWidth);
     const hostRect = populated.getBoundingClientRect();
     const row = populated.shadowRoot!.querySelector('[part="run"]')!.getBoundingClientRect();
     const copy = populated.shadowRoot!.querySelector('[part="run-copy"]')!.getBoundingClientRect();
@@ -166,7 +166,7 @@ describe('lr-background-runs', () => {
     const el = await fixture<LyraBackgroundRuns>(html`
       <lr-background-runs .strings=${{ backgroundRunsLabel: 'Ongoing tasks' }}></lr-background-runs>
     `);
-    expect(el.shadowRoot!.querySelector('legend')?.textContent).to.equal('Ongoing tasks');
+    expect(el.shadowRoot!.querySelector('[part="legend"]')?.textContent).to.equal('Ongoing tasks');
   });
 
   it('restores the localized visible label when the label attribute is removed', async () => {

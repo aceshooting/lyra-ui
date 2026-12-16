@@ -9,6 +9,7 @@ import '../../lr-ingestion-queue.js';
 import type {
   LyraIngestionQueue,
   IngestionQueueItem,
+  IngestionQueueSource,
 } from '../../lr-ingestion-queue.js';
 import type { LyraVirtualList } from '../../layout/virtual-list/virtual-list.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -1250,4 +1251,95 @@ it('repairs focus to the next mounted action after a keyboard retry removes its 
   const next = oneEvent(el, 'lr-retry');
   await sendKeys({ press: 'Enter' });
   expect((await next).detail).to.deep.equal({ itemId: 'neighbor', attempt: 1 });
+});
+
+it('announces a fresh failure while keyboard focus rests on a row action', async () => {
+  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue
+    .items=${[item({ id: 'a', stage: 'queued' }), item({ id: 'b', stage: 'queued' })]}
+  ></lr-ingestion-queue>`);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-ingestion-item="a"][part="cancel-button"]')!);
+  const before = sinkTexts('assertive').length;
+  el.items = [item({ id: 'a', stage: 'queued' }), item({ id: 'b', stage: 'failed', error: 'Parser crashed' })];
+  await el.updateComplete;
+  expect(sinkTexts('assertive').slice(before)).to.deep.equal(['Parser crashed']);
+  expect(el.shadowRoot!.querySelector('[part="failure-live"]')!.textContent!.trim()).to.equal('Parser crashed');
+});
+
+it('renders the replacement items when a row getter reassigns items mid-normalization', async () => {
+  const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue></lr-ingestion-queue>`);
+  const replacement = [item({ id: 'r1', stage: 'queued' }), item({ id: 'r2', stage: 'queued' })];
+  let reassigned = false;
+  const hostile = new Proxy(item({ id: 'h1', stage: 'queued' }), {
+    getOwnPropertyDescriptor(target, key) {
+      if (key === 'actions' && !reassigned) { reassigned = true; el.items = replacement; }
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
+  });
+  el.items = [hostile, item({ id: 'h2', stage: 'queued' })];
+  await el.updateComplete;
+  await el.updateComplete;
+  expect(reassigned).to.equal(true);
+  const names = () => [...el.shadowRoot!.querySelectorAll('[part="item-name"]')].map(node => node.textContent);
+  expect(names()).to.deep.equal(['Doc r1', 'Doc r2']);
+});
+
+describe('source lifecycle', () => {
+  const sourceEntry = (order: number) => ({ key: `s${order}`, order,
+    value: { id: `s${order}`, document: { id: `d${order}`, name: `Source ${order}` }, stage: 'queued' as const } });
+  function provider(total = 250): IngestionQueueSource & { pages: number[] } {
+    const pages: number[] = [];
+    return { pages, revision: 1,
+      query: async ({ page, pageSize }) => { pages.push(page); return { total, rows: Array.from(
+        { length: Math.max(0, Math.min(pageSize, total - page * pageSize)) }, (_, i) => sourceEntry(page * pageSize + i)) }; },
+      lookup: async keys => keys.map(key => sourceEntry(Number(key.slice(1)))), locate: async key => Number(key.slice(1)) };
+  }
+  const firstName = (el: LyraIngestionQueue) => el.shadowRoot!.querySelector('[part="item-name"]')?.textContent;
+
+  it('loads a page changed during a same-task DOM move instead of failing', async () => {
+    const source = provider();
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${source}></lr-ingestion-queue>`);
+    await waitUntil(() => firstName(el) === 'Source 0');
+    const parent = el.parentNode!;
+    el.remove(); el.sourcePage = 1; parent.appendChild(el);
+    await waitUntil(() => firstName(el) === 'Source 100' ||
+      el.shadowRoot!.querySelector('[part="source-retry"]') !== null);
+    expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);
+    expect(firstName(el)).to.equal('Source 100');
+  });
+
+  it('never queries a provider superseded by an abort listener during the switch to it', async () => {
+    const first = provider();
+    const query = first.query;
+    const second = provider();
+    const third = provider(150);
+    first.query = request => {
+      request.signal.addEventListener('abort', () => { el.dataSource = third; }, { once: true });
+      return query(request);
+    };
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${first}></lr-ingestion-queue>`);
+    await waitUntil(() => firstName(el) === 'Source 0');
+    el.dataSource = second;
+    await waitUntil(() => third.pages.length > 0 && firstName(el) === 'Source 0');
+    expect(el.dataSource === third).to.equal(true);
+    expect(second.pages).to.deep.equal([]);
+    expect(el.sourceTotal).to.equal(150);
+  });
+
+  it('releases provider rows and the binding on a real disconnect and on adoption', async () => {
+    const source = provider();
+    const el = await fixture<LyraIngestionQueue>(html`<lr-ingestion-queue .dataSource=${source}></lr-ingestion-queue>`);
+    await waitUntil(() => firstName(el) === 'Source 0');
+    type SourceInternals = { sourceRows: readonly unknown[]; sourcePages: { binding?: unknown } };
+    const internals = el as unknown as SourceInternals;
+    el.remove();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(internals.sourceRows.length).to.equal(0);
+    expect(internals.sourcePages.binding === undefined).to.equal(true);
+    document.body.appendChild(el);
+    await waitUntil(() => firstName(el) === 'Source 0');
+    const other = document.implementation.createHTMLDocument('');
+    other.adoptNode(el);
+    expect(internals.sourceRows.length).to.equal(0);
+    expect(internals.sourcePages.binding === undefined).to.equal(true);
+  });
 });

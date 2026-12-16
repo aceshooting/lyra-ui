@@ -404,7 +404,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     },
     onControlFocus: (event) => this.captureModeFocus(event),
     onControlBlur: (event) => {
-      if (!this.effectiveDisabled) this.touched = true;
+      if (!isLiveDisabled(this)) this.touched = true;
       this.retireModeFocusAfterBlur(event);
     },
     forwardFreeInputClick: true,
@@ -830,7 +830,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
           aria-describedby=${describedBy || nothing}
           aria-required=${this.required ? 'true' : 'false'}
           aria-readonly=${this.readonly ? 'true' : 'false'}
-          aria-invalid=${hasError || (this.touched && !this.internals.validity.valid) ? 'true' : 'false'}
+          aria-invalid=${hasError || this.showsInvalid ? 'true' : 'false'}
           ?disabled=${this.effectiveDisabled}
           @click=${this.onTriggerClick}
           @keydown=${this.onTriggerKeyDown}
@@ -869,7 +869,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
             value: this.open ? this.query : this.labelFor(this.value),
             name: catalogControlName(this, hasLabel, this.placeholder, this.localize('voice')),
             describedBy,
-            invalid: hasError || (this.touched && !this.internals.validity.valid),
+            invalid: hasError || this.showsInvalid,
             onInput: this.onInput,
             onKeyDown: this.onInputKeyDown,
             onFocus: this.onInputFocus,

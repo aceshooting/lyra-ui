@@ -2192,8 +2192,24 @@ it('blocks click(), focus(), and pointer focus when disabled, and blurs the row 
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
   expect(document.activeElement === other).to.equal(true);
 
+  const nativeClicks: string[] = [];
+  const onHostClick = (): void => { nativeClicks.push('host'); };
+  const onAncestorClick = (): void => { nativeClicks.push('ancestor'); };
+  el.addEventListener('click', onHostClick);
+  wrapper.addEventListener('click', onAncestorClick);
   el.click();
   expect(selects).to.equal(0);
+  expect(nativeClicks, 'a disabled host dispatches no native click').to.deep.equal([]);
+  el.disabled = false;
+  await el.updateComplete;
+  el.click();
+  expect(nativeClicks, 'the same listeners see an enabled click').to.deep.equal(['host', 'ancestor']);
+  expect(selects).to.equal(1);
+  el.removeEventListener('click', onHostClick);
+  wrapper.removeEventListener('click', onAncestorClick);
+  el.disabled = true;
+  await el.updateComplete;
+  selects = 0;
 
   try {
     await hoverUntilMatched(row, 'disabled row hover');

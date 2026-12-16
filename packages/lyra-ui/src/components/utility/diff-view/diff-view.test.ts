@@ -17,15 +17,7 @@ import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-m
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { resolveLyraLocale } from "../../../internal/localization-runtime.js";
-
-function stubClipboard(target: Navigator, value: unknown): () => void {
-  const descriptor = Object.getOwnPropertyDescriptor(target, "clipboard");
-  Object.defineProperty(target, "clipboard", { configurable: true, value });
-  return () => {
-    if (descriptor) Object.defineProperty(target, "clipboard", descriptor);
-    else Reflect.deleteProperty(target, "clipboard");
-  };
-}
+import { stubClipboard } from '../../../../test/clipboard.js';
 
 expectLocaleFallback('ar', ['diffViewHiddenLines', 'diffViewLabel']);
 
@@ -2251,7 +2243,6 @@ it('does not search diff operations rejected by the render ceiling', async () =>
   expect(Boolean(el.shadowRoot!.querySelector('[part="limit"]'))).to.equal(true);
 });
 
-
 let lazyDiffFailureRun = 0;
 it('keeps a readable diff after a public lazy grammar rejects and highlights a supported replacement', async function () {
   this.timeout(20000);
@@ -2558,4 +2549,12 @@ it('renders no template whitespace under inherited white-space: pre', async () =
   el.maxLines = 1;
   await el.updateComplete;
   expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+});
+
+it('treats a non-string search query as empty', async () => {
+  const el = await fixture<LyraDiffView>(html`<lr-diff-view .oldText=${'null 42 undefined'} .newText=${'null 42 undefined b'}></lr-diff-view>`);
+  const queries: unknown[] = [];
+  el.addEventListener('lr-search-change', (event) => queries.push((event as CustomEvent<{ query: unknown }>).detail.query));
+  for (const query of [null, undefined, 42]) expect(await el.search(query as unknown as string), String(query)).to.equal(0);
+  expect(queries.every((query) => query === ''), JSON.stringify(queries)).to.equal(true);
 });

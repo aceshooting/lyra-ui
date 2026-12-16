@@ -545,10 +545,11 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
    *  previous request is still in flight. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Accessible name for the nested example grid. This wins over the localized
-   *  `evalDatasetLabel` default, which also applies when it is empty since the grid needs a name; a
-   *  host `aria-label` names the host itself and is not cloned onto the independently interactive grid. */
-  @property() label = '';
+  /** Accessible name for the nested example grid. Omitted, it is the localized
+   *  `evalDatasetLabel` message; explicit text is used as given, and an explicit empty string leaves
+   *  the grid without a name. A host `aria-label` names the host itself and is not cloned onto the
+   *  independently interactive grid. */
+  @property() label?: string;
 
   @state() private searchText = '';
   @state() private activeTags = new Set<string>();
@@ -926,7 +927,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   }
 
   override render(): TemplateResult {
-    const label = this.label || this.localize('evalDatasetLabel');
+    const label = this.label ?? this.localize('evalDatasetLabel');
     const tags = this.sourceMode ? this.sourceTags : this.allTags();
     const visible = this.sourceMode ? this.sourceRows : this.visibleExamples;
     const examples = this.sourceMode ? this.sourceRows : this.normalizedExamples;

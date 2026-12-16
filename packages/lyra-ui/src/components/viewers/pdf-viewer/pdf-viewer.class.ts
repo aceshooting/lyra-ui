@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -44,7 +45,7 @@ import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout
 import { hasExpandedTextSelection } from '../../../internal/text-selection-observer.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT, VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
@@ -80,11 +81,14 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { historyShortcut } from '../../../internal/history-shortcut.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { scheduleDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
+import { cancelDeferredFocusReturn, scheduleDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import {
   createPdfAnnotationId,
   isPdfAnnotationTool,
@@ -470,6 +474,21 @@ type PdfAnnotationOperation =
 
 type PdfAnnotationRuntime = typeof import('./pdf-annotation-runtime.js');
 
+/** Drops a retired page canvas's bitmap now: engines with a per-process canvas memory ceiling
+ *  (WebKit) otherwise keep up to 64 MiB per page pinned until the element is collected. */
+function releaseCanvasBackingStore(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+/** Events the internally rendered dialog, signature pad, page list and AcroForm/comment controls
+ *  raise. None is this viewer's own; each is contained at its shadow root so an ancestor never
+ *  mistakes it for one (the viewer's own handlers on those children still run first). */
+const PDF_CHILD_EVENTS = Object.freeze([
+  'lr-show', 'lr-after-show', 'lr-initial-focus', 'lr-request-close', 'lr-close-request', 'lr-hide',
+  'lr-after-hide', 'lr-close', 'lr-change', 'lr-clear', 'lr-invalid', 'lr-load-more', 'input', 'change',
+]);
+
 const PDF_SIGNATURE_CHILDREN = {
   dialog: () => import('../../lr-dialog.js'),
   'signature-pad': () => import('../../lr-signature-pad.js'),
@@ -525,10 +544,12 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * rotation and reloads. Undo history holds the last 100 committed changes and is cleared by
  * assigning `annotations` and by loading another document. Drawing tools cover the page with a
  * capture surface; the select and highlight tools leave text and form fields reachable. On the
- * keyboard, each page's annotations form one tab stop: arrows move between them (Left/Right swap
- * under RTL), Enter or Space activates, Delete or Backspace requests deletion and Escape clears the
- * active one; on a drawing surface the arrows move a marker (the page itself never mirrors), Enter
- * starts and finishes and Escape cancels. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y
+ * keyboard, each page's annotations form one tab stop that stays on the target focused last (a
+ * newly assigned `activeAnnotationId` moves it): arrows move between them (Left/Right swap
+ * under RTL), Enter or Space activates, Delete or Backspace requests deletion (focus moves to a
+ * neighbour unless it already went elsewhere) and Escape clears the active one; on a drawing
+ * surface the arrows move a marker (the page itself never mirrors), Enter
+ * starts and finishes and Escape cancels, as does leaving the surface. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y
  * redoes unless a text field has focus. At most 1,000 annotations are kept; malformed or excess
  * entries are dropped with a polite notice.
  *
@@ -538,7 +559,12 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * other fields show the PDF's own value. A signature field (or the signature tool) opens a dialog
  * with `<lr-signature-pad>`; placing creates a `signature` annotation through the same create
  * request, whose detail also carries the PNG for export. The signature is an image of a drawn
- * mark, not a cryptographic signature. At most 500 fields per page are shown.
+ * mark, not a cryptographic signature. At most 500 fields per page are shown. A comment editor or
+ * signature dialog closed while focus is elsewhere leaves that focus alone. Events raised by the
+ * internal dialog, signature pad and native field controls (`input`, `change`, `lr-show`,
+ * `lr-after-hide`, `lr-change` and the like) stay inside the viewer; the viewer reports its own
+ * `lr-form-field-*` and `lr-annotation-*` events. `strings` overrides reach the dialog, the pad and
+ * each page's highlight layer.
  *
  * Nothing is written back into the PDF bytes. To save, the host applies the data itself: form
  * values through pdf.js `annotationStorage` and `saveDocument()`, annotations and signature strokes
@@ -877,6 +903,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     open: boolean;
   };
   @state() private signatureDrawn = false;
+  /** Identifies one signature request's dialog and pad, so a later request never inherits the
+   *  previous one's strokes and a retired dialog's late events never settle the current request. */
+  private signatureSession = 0;
+  /** Whether the current session's dialog has started showing; one dismissed before that never
+   *  hides, so its request is settled directly instead of waiting for `lr-after-hide`. */
   @state() private annotationToolbarStop = 0;
   private focusedAnnotationId: string | null = null;
   private lastTextSelection?: Range;
@@ -989,6 +1020,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.fittedZoom = undefined;
       for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
     }
+    if (changed.has('activeAnnotationId') && this.activeAnnotationId !== null) {
+      this.focusedAnnotationId = this.activeAnnotationId;
+    }
     if (changed.has('annotate') || changed.has('annotationTool') || changed.has('forms')) {
       this.drawingController?.reset();
       if (!this.annotate && this.commentEditor) this.closeCommentEditor();
@@ -1008,11 +1042,27 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
   }
 
+  /** Keeps focus on the toolbar's paired control, or on the viewer region when neither pager nor
+   *  zoom twin can take it (a one-page document, or a toolbar replaced by a load). The region is a
+   *  programmatic stop only while it holds that focus. */
+  private keepToolbarFocus(focusedPart: string | null): void {
+    const base = focusedPart === null ? null : this.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
+    const prepared = base !== null && !base.hasAttribute('tabindex');
+    if (prepared) base.tabIndex = -1;
+    keepPagerFocus(this, focusedPart, TOOLBAR_FOCUS_TWINS, base);
+    if (!prepared) return;
+    if (shadowFocusTarget(this) === base) {
+      base.addEventListener('focusout', () => base.removeAttribute('tabindex'), { once: true });
+    } else {
+      base.removeAttribute('tabindex');
+    }
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const focusedPart = this.focusedToolbarPart;
     this.focusedToolbarPart = null;
-    keepPagerFocus(this, focusedPart, TOOLBAR_FOCUS_TWINS);
+    this.keepToolbarFocus(focusedPart);
     if (changed.has('fit') || changed.has('page') || changed.has('loadState')) {
       this.scheduleAfterUpdate(this.updateFit, 'pdf-fit');
     }
@@ -1122,6 +1172,19 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
   }
 
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, PDF_CHILD_EVENTS);
+    return root;
+  }
+
+  /** Also settles once a lazily registered signature dialog and pad have rendered. Only a
+   *  signature request loads them, so other updates keep the plain update timing. */
+  protected override getUpdateComplete(): Promise<boolean> {
+    const updated = super.getUpdateComplete();
+    return this.signatureRequest ? awaitLazyChildren(this, updated) : updated;
+  }
+
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     const base = this.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null;
@@ -1152,6 +1215,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     // An in-progress stroke cannot survive losing its pointer capture and listeners.
     this.drawingController?.reset();
     this.signatureRequest = undefined;
+    this.signatureDrawn = false;
+    cancelDeferredFocusReturn(this);
     this.announcements.disconnect();
     super.disconnectedCallback();
     this.detached.schedule();
@@ -1179,6 +1244,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.pendingSearchResetEvent = false;
     this.retireDocumentWork();
     this.resetAnnotationDocumentState();
+    for (const canvas of this.pageCanvases.values()) releaseCanvasBackingStore(canvas);
     this.pageCanvases.clear();
     this.failedPageFallbacks.clear();
     this.textLayerContainers.clear();
@@ -1281,11 +1347,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }
   }
 
-  /** The loaded document, only while it still belongs to the current `src`. A `src` assigned in
-   *  the same task as a document query has not started loading yet, so the previous document must
-   *  not answer for it. */
+  /** The loaded document, only while it still belongs to the current
+   *  `src`. A `src` assigned in the same task as a document query has not started loading yet, and a
+   *  viewer removed in that task has not been torn down yet; neither may answer from the old document. */
   private currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined {
-    return this.loadState.kind === 'ready' && this.loadSrc === this.documentSource && this.loadWorkerSrc === this.workerSrc ? this.loadState : undefined;
+    return !this.detached.scheduled && this.loadState.kind === 'ready' && this.loadSrc === this.documentSource && this.loadWorkerSrc === this.workerSrc ? this.loadState : undefined;
   }
 
   private isLoadStale(token: ViewerSourceToken): boolean {
@@ -1476,15 +1542,16 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (this.loadState.kind !== 'ready') return false;
-    const doc = this.loadState.doc;
+    const ready = this.isConnected ? this.currentDocument() : undefined;
+    if (!ready) return false;
+    const doc = ready.doc;
     const operation = this.anchorOperationGeneration;
     switch (anchor.kind) {
       case 'page': {
         if (
           !Number.isInteger(anchor.page)
           || anchor.page < 1
-          || anchor.page > this.loadState.pageCount
+          || anchor.page > ready.pageCount
           || !this.isCurrentAnchorOperation(operation, doc)
         ) return false;
         if (this.page !== anchor.page) {
@@ -1504,10 +1571,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   }
 
   private isCurrentAnchorOperation(operation: number, doc: PdfDocumentApi): boolean {
+    // The current source, not merely a ready state: a source assigned in this task has retired
+    // `doc` before the update that starts its replacement runs.
     return (
       operation === this.anchorOperationGeneration
-      && this.loadState.kind === 'ready'
-      && this.loadState.doc === doc
+      && this.isConnected
+      && this.currentDocument()?.doc === doc
     );
   }
 
@@ -1604,7 +1673,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private resolveQuoteRangeOnPage(pageNumber: number, anchor: { quote: string; prefix?: string; suffix?: string }): Range | null {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container) return null;
-    if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
+    // Painted search marks only split text nodes; the mounted scope indexes the text inside them,
+    // so resolution leaves them (and any live selection range) untouched.
     const mounted = this.mountedPageTextIndex(pageNumber)!; // the page's text layer is mounted
     const match = mounted.index.resolve(anchor);
     return match ? rangeFromTextQuoteMatch(mounted.scope, match) : null;
@@ -1680,7 +1750,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (this.effectiveAnnotationTool === 'highlight') this.highlightRange(range, range.toString());
     const container = this.textLayerContainers.get(pageNumber);
     if (!container?.contains(range.endContainer)) return null;
-    if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
+    // Unwrapping search marks here would merge the very text nodes `range` and the retained
+    // selection point into, collapsing both; the mounted scope already reads through the marks.
     const mounted = this.mountedPageTextIndex(pageNumber)!; // the page's text layer is mounted
     const anchor = buildQuoteAnchor(range, mounted.scope);
     return anchor.kind === 'text-quote' ? { ...anchor, page: pageNumber } : anchor;
@@ -1775,11 +1846,11 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     page: number,
     entry: PdfPageTextCacheEntry,
   ): Promise<PdfPageTextResult> {
-    if (this.loadState.kind !== 'ready') throw new Error('No PDF document is loaded.');
-    const doc = this.loadState.doc;
+    const doc = this.currentDocument()?.doc;
+    if (!doc) throw new Error('No PDF document is loaded.');
     const pdfPage = await doc.getPage(page);
     const DOMExceptionCtor = this.ownerDocument.defaultView?.DOMException ?? DOMException;
-    if (entry.cancelled || this.loadState.kind !== 'ready' || this.loadState.doc !== doc) {
+    if (entry.cancelled || this.currentDocument()?.doc !== doc) {
       throw new DOMExceptionCtor('Superseded', 'AbortError');
     }
     const accumulator: PdfTextAccumulator = {
@@ -1799,7 +1870,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     try {
       while (inspectedChunks++ < MAX_PDF_TEXT_CHUNKS) {
         const result = await reader.read();
-        if (entry.cancelled || this.loadState.kind !== 'ready' || this.loadState.doc !== doc) {
+        if (entry.cancelled || this.currentDocument()?.doc !== doc) {
           void reader.cancel().catch(() => undefined);
           throw new DOMExceptionCtor('Superseded', 'AbortError');
         }
@@ -1822,14 +1893,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       if (entry.reader === reader) entry.reader = undefined;
       reader.releaseLock();
     }
-    if (entry.cancelled || this.loadState.kind !== 'ready' || this.loadState.doc !== doc) {
+    if (entry.cancelled || this.currentDocument()?.doc !== doc) {
       throw new DOMExceptionCtor('Superseded', 'AbortError');
     }
     return { text: accumulator.chunks.join(''), truncated: accumulator.truncated };
   }
 
   /** Renders `page` into `canvas` at `width` CSS px (default 96), devicePixelRatio-aware. Cancels a
-   *  prior in-flight render for the same canvas. Resolves `false` when not ready or out of range.
+   *  prior in-flight render for the same canvas. Resolves `false` when not ready or out of range, or
+   *  when a newly assigned source retires the document before the render finishes.
    *  Caller owns the canvas -- no bitmap transfer, no hidden cache. */
   async renderPageThumbnail(page: number, canvas: HTMLCanvasElement, options?: { width?: number | undefined }): Promise<boolean> {
     const ready = this.currentDocument();
@@ -1847,8 +1919,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     try {
       const pdfPage = await doc.getPage(page);
       if (
-        this.loadState.kind !== 'ready' ||
-        this.loadState.doc !== doc ||
+        this.currentDocument()?.doc !== doc ||
         this.thumbnailRenderVersions.get(canvas) !== version
       ) return false;
       const unscaledViewport = pdfPage.getViewport({ scale: 1 });
@@ -1868,7 +1939,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       await renderTask.promise;
       return this.thumbnailRenderTasks.get(canvas) === renderTask &&
         this.thumbnailRenderVersions.get(canvas) === version &&
-        this.loadState.kind === 'ready' && this.loadState.doc === doc;
+        this.currentDocument()?.doc === doc;
     } catch (error) {
       if (isPdfRenderCancellation(error)) return false;
       throw error;
@@ -1887,18 +1958,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Maps pdf.js's own `getOutline()` tree to `PdfOutlineItem[]`, resolving each entry's
    *  destination to a 1-based page number best-effort -- an unresolvable destination keeps its
    *  `title`/`children` with `page` omitted rather than dropping the entry. Peer output is capped at
-   *  10,000 unique entries and 100 levels; cycles are ignored. `[]` for a document with no outline
-   *  or before one is loaded. */
+   *  10,000 unique entries and 100 levels; cycles are ignored. `[]` for a document with no outline,
+   *  before one is loaded, or once a newly assigned source retires the document it was read from. */
   async getOutline(): Promise<PdfOutlineItem[]> {
     const doc = this.currentDocument()?.doc;
     if (!doc) return [];
     if (!doc.getOutline) return [];
     const raw = await doc.getOutline();
-    if (
-      !Array.isArray(raw)
-      || this.loadState.kind !== 'ready'
-      || this.loadState.doc !== doc
-    ) return [];
+    if (!Array.isArray(raw) || this.currentDocument()?.doc !== doc) return [];
     const result = await this.mapOutlineItems(
       doc,
       raw,
@@ -1906,7 +1973,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       new WeakSet<object>(),
       { count: 0 },
     );
-    return this.loadState.kind === 'ready' && this.loadState.doc === doc ? result : [];
+    return this.currentDocument()?.doc === doc ? result : [];
   }
 
   private async mapOutlineItems(
@@ -1928,7 +1995,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       seen.add(rawItem as object);
       budget.count++;
       const page = await this.resolveOutlineDestPage(doc, rawItem.dest);
-      if (this.loadState.kind !== 'ready' || this.loadState.doc !== doc) return [];
+      if (this.currentDocument()?.doc !== doc) return [];
       const rawChildren = Array.isArray(rawItem.items) ? rawItem.items : [];
       const children = depth < MAX_OUTLINE_DEPTH
         ? await this.mapOutlineItems(doc, rawChildren, depth + 1, seen, budget)
@@ -2124,8 +2191,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  scoped to search only (see `paintSearchMatches()`). An empty/whitespace-only query behaves like
    *  `clearSearch()` and resolves `0`. Queries are capped at 4,096 code units, a pass at 1,000
    *  pages/1,000,000 corpus code units/4,000,000 search code units, and retained matches at 10,000;
-   *  `lr-search-change.detail.matchCountExact=false` identifies that return as a lower bound. */
+   *  `lr-search-change.detail.matchCountExact=false` identifies that return as a lower bound. A
+   *  `src`/`data`/`workerSrc` assigned before or during the scan retires the document it started on:
+   *  the call then resolves `0` without publishing results for it. */
   async search(query: string): Promise<number> {
+    // A removed viewer keeps its loaded state until its teardown runs, but answers for nothing.
+    if (this.detached.scheduled) return 0;
     // `lang` can change without a Lit property update; validate against a fresh effective locale
     // before the unloaded/empty branches so locale-fold expansion still reports inexact rejection.
     invalidateLyraLocaleCache(this);
@@ -2137,11 +2208,15 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       return 0;
     }
     const trimmedQuery = query.trim();
-    if (this.loadState.kind !== 'ready' || !trimmedQuery) {
+    // A `src`/`data`/`workerSrc` assigned in this task retires the loaded document before its
+    // update runs; the outgoing document must not answer, nor its remembered page text.
+    const ready = this.currentDocument();
+    if (!ready || !trimmedQuery) {
       this.searchState.publish();
       return 0;
     }
-    const { pageCount } = this.loadState;
+    const stale = (): boolean => this.currentDocument() !== ready;
+    const { pageCount } = ready;
     const matches: PdfSearchMatch[] = [];
     let matchCountExact = true;
     let remainingCorpus = TEXT_QUOTE_LIMITS.maxCorpusCodeUnits;
@@ -2153,6 +2228,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (pageCount > inspectedPages) matchCountExact = false;
     for (let page = 1; page <= inspectedPages; page++) {
       if (generation !== this.searchGeneration) return this.searchMatches.length;
+      if (stale()) return 0;
       if (remainingCorpus <= 0 || remainingNormalizationWork <= 0 || searchBudget.remainingCodeUnits <= 0) {
         matchCountExact = false;
         break;
@@ -2171,8 +2247,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           continue;
         }
         pageTruncated = this.pageTextTruncated.has(page);
+        // A replacement document empties the corpus; late text of the old one must not refill it.
         if (
-          generation === this.searchGeneration
+          !stale() && generation === this.searchGeneration
           && this.searchCorpusCodeUnits + raw.length <= TEXT_QUOTE_LIMITS.maxCorpusCodeUnits
         ) {
           this.searchCorpus.set(page, { text: raw, truncated: pageTruncated });
@@ -2180,6 +2257,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         }
       }
       if (generation !== this.searchGeneration) return this.searchMatches.length;
+      if (stale()) return 0;
       const fullPageFits = raw.length <= remainingNormalizationWork;
       const pageIndex = this.rawPageTextIndex(
         page,
@@ -2215,6 +2293,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       }
     }
     if (generation !== this.searchGeneration) return this.searchMatches.length;
+    if (stale()) return 0;
     if (!this.searchState.publish(matches, matchCountExact)) return 0;
     if (this.searchActiveIndex >= 0) await this.focusSearchMatch(this.searchActiveIndex);
     return matches.length;
@@ -2223,17 +2302,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   /** Advances to the next match, wrapping to the first after the last. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchNext(): Promise<boolean> {
-    if (!this.searchState.step(1)) return false;
-    await this.focusSearchMatch(this.searchActiveIndex);
-    return true;
+    return this.stepSearch(1);
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `false` (no-op)
    *  when there are no matches. */
   async searchPrevious(): Promise<boolean> {
-    if (!this.searchState.step(-1)) return false;
+    return this.stepSearch(-1);
+  }
+
+  private async stepSearch(direction: 1 | -1): Promise<boolean> {
+    const ready = this.currentDocument();
+    if (!ready || !this.searchState.step(direction)) return false;
     await this.focusSearchMatch(this.searchActiveIndex);
-    return true;
+    return this.currentDocument() === ready;
   }
 
   /** Clears the query, matches, and any painted marks, and resets `lr-search-change` to a
@@ -2260,7 +2342,18 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     // attempt lands on real content instead of an empty container -- the renderTextLayer() hook below
     // re-paints anyway once ready, but this avoids a needless empty-container round-trip.
     await this.textLayerReadyPromises.get(match.page);
-    if (current()) this.paintSearchMatches(match.page);
+    if (current()) this.repaintMountedSearchPages(match.page);
+  }
+
+  /** Repaints every mounted page around the active match: the previous active mark may sit on
+   *  another mounted page, and the shared mark budget must go to the active page first. */
+  private repaintMountedSearchPages(priority: number): void {
+    this.clearSearchPaint();
+    const pages = this.searchMatchPages();
+    if (pages.has(priority)) this.paintSearchMatches(priority);
+    for (const page of this.textLayerContainers.keys()) {
+      if (page !== priority && pages.has(page)) this.paintSearchMatches(page);
+    }
   }
 
   /** Unwraps every painted `<mark part="search-match">` back into plain text, across every mounted
@@ -2491,7 +2584,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       const layer = this.pageHighlightLayerElements.get(pageNumber);
       if (layer) layer.items = pageItems;
     }
-    for (const pageNumber of searchPaintPages) this.paintSearchMatches(pageNumber);
+    const searchPage = this.activeSearchPage();
+    if (searchPage !== undefined && searchPaintPages.has(searchPage)) this.repaintMountedSearchPages(searchPage);
+    else for (const pageNumber of searchPaintPages) this.paintSearchMatches(pageNumber);
+  }
+
+  private activeSearchPage(): number | undefined {
+    return this.searchMatches[this.searchActiveIndex]?.page;
   }
 
   private *mountedPagesForHighlight(
@@ -2592,7 +2691,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const base = this.shadowRoot?.querySelector('[part="base"]');
     if (base && hasExpandedTextSelection(base, this.selectionShadowRoots(base))) return;
     // Form controls and a drawing surface own their own clicks.
-    const own = e.composedPath().some((node) => node instanceof Element && /\b(form-layer|annotation-surface)\b/.test(node.getAttribute('part') ?? ''));
+    const own = e.composedPath().some((node) => isElementNode(node) && /\b(form-layer|annotation-surface)\b/.test(node.getAttribute('part') ?? ''));
     if (own) return;
     if (canvas && this.activateAnnotationAt(pageNumber, canvas, e)) return;
     const items = this.pageHighlightItems.get(pageNumber);
@@ -2701,7 +2800,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.annotationHistoryIndex = 0;
     this.lastTextSelection = undefined;
     this.commentEditor = undefined;
-    if (this.signatureRequest?.open) this.signatureRequest = { ...this.signatureRequest, open: false };
+    this.closeSignatureRequest();
   }
 
   private annotationsOnPage(page: number): readonly LyraPdfAnnotation[] {
@@ -2870,22 +2969,44 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   // comments --------------------------------------------------------------------------------------------
 
   private commentOpener: HTMLElement | null = null;
+  /** Bumped by every open and close, so only the latest one's deferred focus step runs. */
+  private commentEditorGeneration = 0;
+
+  private commentEditorElement(): HTMLElement | null {
+    return this.shadowRoot?.querySelector<HTMLElement>('[part="comment-editor"]') ?? null;
+  }
 
   private openCommentEditor(target: { page: number; point: LyraPdfPoint } | { id: string }): void {
-    const active = deepActiveElementIn(this.ownerDocument);
-    this.commentOpener = active instanceof HTMLElement ? active : null;
     if (!this.annotate || !this.currentDocument()) return;
+    const active = deepActiveElementIn(this.ownerDocument);
+    const editor = this.commentEditorElement();
+    // Reopening from inside an open editor keeps the control that first opened it.
+    if (!(editor && isElementNode(active) && composedContains(editor, active))) {
+      this.commentOpener = isHtmlElement(active) ? active : null;
+    }
     this.commentEditor = target;
+    const generation = ++this.commentEditorGeneration;
     void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.commentEditorGeneration || !this.commentEditor) return;
       this.shadowRoot?.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea')?.focus();
     });
   }
 
+  /** Closes the editor; focus returns to its opener only when the editor itself held focus and
+   *  nothing else has taken it by the time the editor is gone. */
   private closeCommentEditor(): void {
+    const editor = this.commentEditorElement();
+    const active = deepActiveElementIn(this.ownerDocument);
+    const hadFocus = Boolean(editor && isElementNode(active) && composedContains(editor, active));
     this.commentEditor = undefined;
     const opener = this.commentOpener;
     this.commentOpener = null;
+    const generation = ++this.commentEditorGeneration;
+    if (!hadFocus) return;
     void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.commentEditorGeneration || this.commentEditor) return;
+      const now = deepActiveElementIn(this.ownerDocument);
+      if (now && now !== this.ownerDocument.body && !composedContains(this, now)) return;
       if (opener?.isConnected) opener.focus();
       else this.focusAnnotationToolbar();
     });
@@ -2917,8 +3038,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const mode = opener ? 'forms' : 'annotate';
     if (this.signatureRequest?.open || !this[mode] || !this.currentDocument()) return;
     const active = opener ?? deepActiveElementIn(this.ownerDocument);
+    cancelDeferredFocusReturn(this);
+    this.signatureSession++;
     this.signatureDrawn = false;
-    this.signatureRequest = { page, rect, field, mode, opener: active instanceof HTMLElement ? active : null, open: true };
+    this.signatureRequest = { page, rect, field, mode, opener: isHtmlElement(active) ? active : null, open: true };
   }
 
   private onSignatureChange = (event: Event): void => {
@@ -2933,15 +3056,38 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     if (!request?.open || !this[request.mode] || !this.currentDocument() || !strokes.length) return;
     const image = typeof pad?.value === 'string' && pad.value.startsWith('data:image/png;base64,') ? pad.value : undefined;
     this.createAnnotation({ kind: 'signature', page: request.page, rect: request.rect, strokes, field: request.field }, image);
-    this.signatureRequest = { ...request, open: false };
+    this.closeSignatureRequest();
   };
 
   private cancelSignature = (): void => {
-    if (this.signatureRequest?.open) this.signatureRequest = { ...this.signatureRequest, open: false };
+    this.closeSignatureRequest();
   };
 
-  private onSignatureDialogAfterHide = (event: Event): void => {
-    if (event.target !== event.currentTarget) return;
+  /** Closes the open request's dialog. A dialog that has not rendered open (its lazy module is
+   *  still loading) will never report `lr-after-hide`, so that request is settled here; nothing
+   *  moved focus into it, so there is no focus to return. */
+  private closeSignatureRequest(): void {
+    const request = this.signatureRequest;
+    if (!request?.open) return;
+    // The dialog's own state: one rendered initially open reports no `lr-show`.
+    const dialog = this.shadowRoot?.querySelector(tag('dialog')) as (HTMLElement & { open?: boolean; hasUpdated?: boolean }) | null;
+    if (dialog?.hasUpdated && dialog.open) {
+      this.signatureRequest = { ...request, open: false };
+      return;
+    }
+    this.signatureRequest = undefined;
+    this.signatureDrawn = false;
+  }
+
+  /** A dismissal the dialog accepted itself (Escape, its close button) ends the request at once:
+   *  its buttons stay rendered, but place nothing, while the exit plays. */
+  private onSignatureDialogClose(event: Event, session: number): void {
+    if (event.target !== event.currentTarget || session !== this.signatureSession || !this.signatureRequest?.open) return;
+    this.signatureRequest = { ...this.signatureRequest, open: false };
+  }
+
+  private onSignatureDialogAfterHide(event: Event, session: number): void {
+    if (event.target !== event.currentTarget || session !== this.signatureSession) return;
     const request = this.signatureRequest;
     this.signatureRequest = undefined;
     this.signatureDrawn = false;
@@ -2950,7 +3096,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       candidates: () => [request?.opener, this.annotationToolbarButtons()[0], this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')],
       stranded: (active) => active === this || this.shadowRoot?.contains(active) === true || active === this.ownerDocument.body,
     });
-  };
+  }
 
   // toolbar ---------------------------------------------------------------------------------------------
 
@@ -3025,17 +3171,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     </div>`;
   }
 
-  private renderSignatureDialog(): TemplateResult | typeof nothing {
+  private renderSignatureDialog(): unknown {
     const request = this.signatureRequest;
     if (!request) return nothing;
-    return html`<lr-dialog ?open=${request.open} label=${this.localize('pdfViewerSignatureDialog')} with-footer
-      @lr-after-hide=${this.onSignatureDialogAfterHide}>
-      <lr-signature-pad label=${this.localize('pdfViewerAnnotationSignature')} @lr-change=${this.onSignatureChange}></lr-signature-pad>
+    const session = this.signatureSession;
+    return keyed(session, html`<lr-dialog ?open=${request.open} label=${this.localize('pdfViewerSignatureDialog')} with-footer
+      .strings=${this.strings}
+      @lr-close=${(event: Event) => this.onSignatureDialogClose(event, session)}
+      @lr-after-hide=${(event: Event) => this.onSignatureDialogAfterHide(event, session)}>
+      <lr-signature-pad label=${this.localize('pdfViewerAnnotationSignature')} .strings=${this.strings} @lr-change=${this.onSignatureChange}></lr-signature-pad>
       <div slot="footer" class="signature-actions">
         <button type="button" @click=${this.cancelSignature}>${this.localize('cancel')}</button>
         <button type="button" data-action="place-signature" aria-disabled=${this.signatureDrawn ? 'false' : 'true'} @click=${this.placeSignature}>${this.localize('pdfViewerPlaceSignature')}</button>
       </div>
-    </lr-dialog>`;
+    </lr-dialog>`);
   }
 
   private onBaseKeydown = (event: KeyboardEvent): void => {
@@ -3059,7 +3208,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.focusedAnnotationId = neighbour;
     const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     void Promise.resolve(list?.updateComplete).then(() => {
-      const next = neighbour === null ? null : list?.shadowRoot?.querySelector<HTMLElement>(`[part~="annotation"][data-annotation-id="${CSS.escape(neighbour)}"]`);
+      if (!this.isConnected) return;
+      // Focus the user or host already moved elsewhere is theirs; only stranded focus is repaired.
+      const active = deepActiveElementIn(this.ownerDocument);
+      if (active && active !== this.ownerDocument.body && !composedContains(this, active)) return;
+      const next = neighbour === null
+        ? undefined
+        : Array.from(list?.shadowRoot?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? [])
+          .find((candidate) => candidate.dataset['annotationId'] === neighbour);
       if (next) next.focus();
       else this.focusAnnotationToolbar();
     });
@@ -3096,7 +3252,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   };
 
   private onSurfaceBlur = (event: FocusEvent): void => {
-    this.drawingController?.showMarker(event.currentTarget as HTMLElement, false);
+    const surface = event.currentTarget as HTMLElement;
+    this.drawingController?.showMarker(surface, false);
+    this.drawingController?.cancelKeyboard(surface);
   };
 
   private radioGroup = (name: string): string => {
@@ -3178,8 +3336,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const annotations = this.annotationsOnPage(pageNumber);
     const drawing = this.annotate && this.drawingToolActive && this.drawingController !== undefined;
     const onPage = (id: string | null): boolean => id !== null && annotations.some((annotation) => annotation.id === id);
-    const tabStopId = onPage(this.activeAnnotationId) ? this.activeAnnotationId
-      : onPage(this.focusedAnnotationId) ? this.focusedAnnotationId : annotations[0]?.id ?? null;
+    // The roving stop is the target focused last; a host-assigned `activeAnnotationId` moves it
+    // (see willUpdate()), but a later arrow move is not overridden by an unchanged active id.
+    const tabStopId = onPage(this.focusedAnnotationId) ? this.focusedAnnotationId
+      : onPage(this.activeAnnotationId) ? this.activeAnnotationId : annotations[0]?.id ?? null;
     const controller = this.drawingController;
     const layer = !annotations.length && !drawing ? nothing : runtime.renderAnnotationLayer({
       page: pageNumber,
@@ -3193,7 +3353,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       }),
       onTargetClick: (annotation, event) => { if (event.detail <= 1) this.activateAnnotation(annotation.id); },
       onTargetKeydown: this.onAnnotationTargetKeydown,
-      onTargetFocus: (annotation) => { this.focusedAnnotationId = annotation.id; },
+      onTargetFocus: (annotation) => {
+        if (this.focusedAnnotationId === annotation.id) return;
+        this.focusedAnnotationId = annotation.id;
+        // Rows repaint only on request; move the single tab stop to the focused target now.
+        this.refreshPageRows();
+      },
       surface: drawing && controller ? {
         label: this.localize('pdfViewerDrawingSurface', undefined, { page }),
         description: this.localize('pdfViewerDrawingInstructions'),
@@ -3405,7 +3570,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       // A page that mounts (or remounts, e.g. after a zoom change re-renders every visible page) while
       // it already has search matches needs its marks painted here too -- focusSearchMatch() only
       // paints the page it just navigated to, not every page that might scroll into view afterward.
-      if (this.searchMatchPages().has(pageNumber)) this.paintSearchMatches(pageNumber);
+      // Pages finish in any order, so the active match's page reclaims the mark budget when it does.
+      if (pageNumber === this.activeSearchPage()) this.repaintMountedSearchPages(pageNumber);
+      else if (this.searchMatchPages().has(pageNumber)) this.paintSearchMatches(pageNumber);
     }
   }
 
@@ -3434,10 +3601,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           // Global render generations make deletion itself an invalidation: a later remount can
           // never reuse an old call's token, so this per-page map need not retain every seen page.
           this.pageRenderVersions.delete(pageNumber);
+          const canvas = this.pageCanvases.get(pageNumber);
           this.pageCanvases.delete(pageNumber);
+          this.drawingController?.cancelForPage(pageNumber);
           this.failedPageFallbacks.delete(pageNumber);
           this.pageRenderTasks.get(pageNumber)?.cancel();
           this.pageRenderTasks.delete(pageNumber);
+          if (canvas) releaseCanvasBackingStore(canvas);
           this.pageHighlightItems.delete(pageNumber);
           this.pageGeometries.delete(pageNumber);
           this.pageFormFields.delete(pageNumber);
@@ -3480,6 +3650,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       <div part="page-error" hidden></div>
       <lr-highlight-layer
         ${ref(this.highlightLayerRef(number))}
+        .strings=${this.strings}
         aria-label=${this.localize('pdfViewerPageHighlights', undefined, { page: getNumberFormat(this.effectiveLocale).format(number) })}
         style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: 'translateX(var(--_lr-pdf-viewer-highlight-shift, -50%))' })}
         @lr-highlight-activate=${this.onHighlightLayerActivate}

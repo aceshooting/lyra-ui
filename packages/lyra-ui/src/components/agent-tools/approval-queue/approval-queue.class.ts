@@ -69,7 +69,9 @@ export interface LyraApprovalQueueEventMap {
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  * Equivalent JSON arguments keep an open draft and pending decision across new arrays, including
  * reordered object keys. A comparison exceeding 50,000 entries and containers or 256 nested levels
- * starts a fresh draft. A resolved decision is announced, and focus lost with it moves to the next pending row.
+ * starts a fresh draft. A resolved decision is announced once, and focus lost with it moves to the next pending row.
+ * A held decision whose `waitUntil()` promise rejected, or whose review was reverted, closed or
+ * deselected by the host, is not announced when the request resolves later.
  * Newly arriving pending requests (after the first render) announce the updated pending count politely.
  *
  * @customElement lr-approval-queue
@@ -158,7 +160,9 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   @query('[part="count"]') private countEl?: HTMLElement;
 
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
-  private readonly decidedInvocationIds = new Set<string>();
+  /** Decisions awaiting the host's resolved request: the dialog proposing one, then `'committed'`
+   *  once that dialog closed with it. */
+  private readonly decisions = new Map<string, LyraToolApprovalDialog | 'committed'>();
   private settledAnnouncements: string[] = [];
   private focusAnchorId: string | null = null;
   private focusAnchorIndex = -1;
@@ -170,7 +174,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.decidedInvocationIds.clear();
+    this.decisions.clear();
     this.settledAnnouncements = [];
     this.dialogArgs = undefined;
     this.focusAnchorId = null;
@@ -190,7 +194,6 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
 
   /** Releases the held decision after a failed save, keeping the dialog and its edits for a retry. */
   revertPendingApproval(): void {
-    if (this.selectedInvocationId !== null) this.decidedInvocationIds.delete(this.selectedInvocationId);
     if (this.dialogEl) this.dialogEl.pendingAction = null;
   }
 
@@ -290,13 +293,24 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     } else {
       this.focusAnchorIndex = -1;
     }
-    for (const id of this.decidedInvocationIds) {
-      const request = this.normalizedRequests.find((candidate) => candidate.id === id);
+    if (this.decisions.size === 0) return;
+    const requests = new Map(this.normalizedRequests.map((request) => [request.id, request]));
+    for (const [id, decision] of this.decisions) {
+      const request = requests.get(id);
       const status = request ? this.normalizedStatus(request.status) : undefined;
       if (status === 'pending') continue;
-      this.decidedInvocationIds.delete(id);
-      if (status === 'approved' || status === 'denied') this.settledAnnouncements.push(this.statusLabel(status));
+      this.decisions.delete(id);
+      if ((status === 'approved' || status === 'denied') && this.decisionStands(decision)) {
+        this.settledAnnouncements.push(this.statusLabel(status));
+      }
     }
+  }
+
+  /** Whether a proposed decision is committed or still held by its open dialog. A rejected
+   *  `waitUntil()` and a revert clear the dialog's pending action; a host that closes or deselects
+   *  the review closes or removes the dialog. */
+  private decisionStands(decision: LyraToolApprovalDialog | 'committed'): boolean {
+    return decision === 'committed' || (decision.isConnected && decision.open && decision.pendingAction !== null);
   }
 
   /** A host-driven arrival of new pending requests speaks the updated pending count once. */
@@ -353,7 +367,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     }
     this.decisionDispatching = true;
     try {
-      this.decidedInvocationIds.add(request.id);
+      this.decisions.set(request.id, event.currentTarget as LyraToolApprovalDialog);
       const detail = event.type === 'lr-approve-request'
         ? { invocationId: request.id, approved: true, args: event.detail?.args }
         : { invocationId: request.id, approved: false };
@@ -373,7 +387,10 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     if (event.composedPath()[0] !== event.currentTarget) return;
     event.stopPropagation();
     if (event.detail.reason !== 'approve' && event.detail.reason !== 'deny') {
-      this.decidedInvocationIds.delete(request.id);
+      this.decisions.delete(request.id);
+    } else if (this.decisions.has(request.id)) {
+      // An already announced decision is no longer tracked, so a late close never repeats it.
+      this.decisions.set(request.id, 'committed');
     }
     this.nestedCloseInvocationId = request.id;
     if (request.id === this.selectedInvocationId) {

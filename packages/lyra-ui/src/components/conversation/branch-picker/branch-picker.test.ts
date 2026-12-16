@@ -426,14 +426,14 @@ it('announces the next navigation after a reparent that changed nothing', async 
   await waitUntil(() => (region.shadowRoot!.querySelector('[part="region"]')!.textContent ?? '') !== '', 'position never announced');
 });
 
-it('uses the localized group name for a whitespace-only label or host name', async () => {
+it('uses the localized group name for a whitespace-only label and the label for a whitespace-only host name', async () => {
   const el = await fixture<LyraBranchPicker>(html`<lr-branch-picker count="2" label="  "></lr-branch-picker>`);
   const group = el.shadowRoot!.querySelector('[role="group"]')!;
   expect(group.getAttribute('aria-label')).to.equal('Response versions');
   el.label = 'Revision history';
   el.setAttribute('aria-label', '   ');
   await el.updateComplete;
-  expect(group.getAttribute('aria-label')).to.equal('Response versions');
+  expect(group.getAttribute('aria-label')).to.equal('Revision history');
 });
 
 it('applies the shared icon action border to its buttons', async () => {
@@ -589,4 +589,22 @@ it('defers newly-mounted live-region announcements to the next task and cancels 
   detached.remove();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(announceCalls).to.equal(0);
+});
+
+it('mirrors the previous and next glyphs under dir="rtl" so each still points the way it moves', async () => {
+  const transforms = async (dir: 'ltr' | 'rtl'): Promise<[string, string]> => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div dir=${dir}><lr-branch-picker index="1" count="3"></lr-branch-picker></div>`,
+    );
+    const el = wrapper.querySelector('lr-branch-picker') as LyraBranchPicker;
+    await el.updateComplete;
+    const glyph = (part: string): string =>
+      getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!).transform;
+    return [glyph('previous-glyph'), glyph('next-glyph')];
+  };
+  const [ltrPrevious, ltrNext] = await transforms('ltr');
+  const [rtlPrevious, rtlNext] = await transforms('rtl');
+  expect(ltrPrevious, 'the two glyphs point opposite ways').to.not.equal(ltrNext);
+  expect(rtlPrevious, 'previous points the other way in RTL').to.equal(ltrNext);
+  expect(rtlNext, 'next points the other way in RTL').to.equal(ltrPrevious);
 });

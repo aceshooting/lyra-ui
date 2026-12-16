@@ -1,6 +1,6 @@
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { html, nothing, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
@@ -576,7 +576,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
   }
 
   private keydown(event: KeyboardEvent): void {
-    if (shouldIgnoreNavigationKey(event) || event.currentTarget !== event.target || this.closest('[inert]')) return;
+    if (shouldIgnoreNavigationKey(event) || event.currentTarget !== event.target || isInertInComposedTree(this)) return;
     const action = Object.hasOwn(KEY_ACTIONS, event.key) ? KEY_ACTIONS[event.key] : undefined;
     if (!action || this.status !== 'ready') return;
     event.preventDefault();

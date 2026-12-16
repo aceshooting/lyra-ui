@@ -3,7 +3,7 @@ import { isElementNode } from '../../../internal/dom-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -77,6 +77,8 @@ function pathElementIdentity(
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * Focus that sits on a path element, or on the empty state's base after the path was cleared,
+ * follows the path through reassignment instead of falling back to the document.
  *
  * @customElement lr-path-strip
  * @event lr-entity-select - A node element activated. `detail: { entityId, occurrenceIndex }`.
@@ -90,7 +92,8 @@ function pathElementIdentity(
  * @csspart relation - One `edge`-kind element's relation label (a `<button>`).
  * @csspart arrow - The `aria-hidden` directed-edge arrow glyph, logical (mirrors under RTL).
  * @csspart empty - The empty-state message, shown when `path` is empty.
- * @csspart limit - Localized note shown when the path has more than the first 200 rendered elements.
+ * @csspart limit - Localized note shown when the path has more than the first 200 rendered elements,
+ *   or when an assignment over the shared collection limits lost entries; its total counts them.
  * @status stable
  * @since 4.0.0
  */
@@ -156,9 +159,10 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (!changed.has('path')) return;
+    // The empty state's base is a focus target too: repopulating replaces it with a new base.
     this.restoreFocusAfterPathChange =
       shadowFocusTarget(this)?.matches(
-        '[part="node"], [part="relation"]'
+        '[part="node"], [part="relation"], [part="base"]'
       ) ? captureFocusContinuity(this) : undefined;
     const path = this.pathOccurrences;
     const previousIndex = this.activeIndex;
@@ -336,6 +340,9 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
     }
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const total = numberFormat.format(path.length);
+    // Entries the collection boundary dropped on assignment are part of the disclosed total too.
+    const loss = publicCollectionTruncation(this, 'path');
+    const disclosedTotal = this.pathOccurrenceTotal + (loss ? Math.max(0, loss.source - loss.retained) : 0);
     return html`
       <div
         part="base"
@@ -345,7 +352,7 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
           if (path === this.pathOccurrences) this.onKeyDown(event);
         }}
       >
-        <lr-scroller orientation="horizontal" controls>
+        <lr-scroller orientation="horizontal" controls .strings=${this.strings}>
           ${path.map(({ element }, i) => {
             const activate = (): void => this.activate(i, path);
             return element.kind === 'node'
@@ -353,10 +360,10 @@ export class LyraPathStrip extends LyraElement<LyraPathStripEventMap> {
               : this.renderEdge(element, i, activate);
           })}
         </lr-scroller>
-        ${this.pathOccurrenceTotal > path.length
+        ${disclosedTotal > path.length
           ? html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
               shown: total,
-              total: numberFormat.format(this.pathOccurrenceTotal),
+              total: numberFormat.format(disclosedTotal),
             })}</p>`
           : nothing}
       </div>

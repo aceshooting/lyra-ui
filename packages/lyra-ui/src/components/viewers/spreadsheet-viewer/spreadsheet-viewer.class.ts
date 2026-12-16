@@ -1,6 +1,5 @@
 import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import type { LyraWorkbookSource } from '../../../data-sources.js';
 export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularReadRequest, LyraSourceSearchRequest, LyraSourceSearchResult, LyraWorkbookHit } from '../../../data-sources.js';
@@ -8,13 +7,14 @@ export type { LyraTabularColumn, LyraSourceCell, LyraTabularHit, LyraTabularRead
 export type SpreadsheetViewerSource = LyraWorkbookSource;
 import { TabularInputSnapshot, tabularInputLimits, type TabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { snapshotViewerRows, ownTableValue } from '../../../internal/delimited-data.js';
+import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import {
   assertTableDimensions,
   DEFAULT_MAX_RESOURCE_BYTES,
@@ -24,7 +24,7 @@ import {
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
-import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
+import { ownCellRangeAnchor, TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import { delimitedColumnCount } from '../../../internal/delimited-data.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
@@ -85,9 +85,20 @@ function cell(value: unknown, locale: string): string {
       timeStyle: timed ? (seconds ? 'medium' : 'short') : undefined,
     }).format(value);
   }
-  return typeof value === 'number'
-    ? formatChartValue(value, locale, getNumberFormat(locale, { useGrouping: false }))
-    : String(value);
+  return typeof value === 'number' ? generalNumber(value, locale) : String(value);
+}
+
+/**
+ * A General number as a spreadsheet shows it: locale digits without grouping, at the 15
+ * significant digits a workbook stores, with magnitudes below 1e-18 in scientific notation. A
+ * non-finite number has no cell text.
+ */
+function generalNumber(value: number, locale: string): string {
+  if (!Number.isFinite(value)) return '';
+  const magnitude = Math.abs(value);
+  return getNumberFormat(locale, magnitude > 0 && magnitude < 1e-18
+    ? { notation: 'scientific', maximumSignificantDigits: 15 }
+    : { useGrouping: false, maximumSignificantDigits: 15 }).format(value);
 }
 
 export interface LyraSpreadsheetViewerEventMap
@@ -119,7 +130,8 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
  * persistent DOM to keep in sync. `search()` is a case-insensitive
  * substring match over every sheet's stringified cell values (the same stringification `cell()`
  * already renders), ordered sheet then row then column, switching tabs as navigation crosses sheets.
- * Cells render through their number formats; dates and General numbers use the effective locale.
+ * Cells render through their number formats; dates and General numbers use the effective locale,
+ * General numbers at up to 15 significant digits; a non-finite number renders as a blank cell.
  * By default, each sheet's used range is limited to 10,000 rows and 1,000 columns before it is expanded; a
  * workbook additionally retains at most 256 sheets and 1,000,000 aggregate cells. Internal tab and
  * virtual-list lifecycle events stay contained inside the viewer.
@@ -255,6 +267,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   get workbook(): SpreadsheetViewerWorkbook | undefined { return this.input.value; }
   set workbook(value: SpreadsheetViewerWorkbook | undefined) {
     const previous = this.input.value;
+    // An owned workbook supersedes a fetch still in flight; retire it before that fetch can paint.
+    if (value !== undefined) this.transport?.cancel();
     if (this.input.assign(value, this.limits)) this.requestUpdate('workbook', previous);
   }
   private snapshotWorkbook(value: SpreadsheetViewerWorkbook, limits: TabularInputLimits): SpreadsheetViewerWorkbook {
@@ -262,14 +276,13 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (!Array.isArray(source)) throw new TypeError('Invalid workbook sheets.');
     if (source.length > MAX_SPREADSHEET_SHEETS) throw new LyraResourceLimitError();
     const budget = { cells: 0, bytes: 0 };
-    const encoder = new TextEncoder();
     const sheets: SpreadsheetViewerWorkbook['sheets'] = [];
     for (let index = 0; index < source.length; index++) {
       const sheet = ownTableValue(source, String(index));
       const name = ownTableValue(sheet, 'name');
       if (typeof name !== 'string') throw new TypeError('Invalid sheet name.');
       if (name.length > limits.bytes - budget.bytes) throw new LyraResourceLimitError();
-      budget.bytes += encoder.encode(name).byteLength;
+      budget.bytes += utf8ByteLength(name);
       if (budget.bytes > limits.bytes) throw new LyraResourceLimitError();
       const rows = snapshotViewerRows(ownTableValue(sheet, 'rows'), limits.rows, limits.columns, limits.bytes, budget);
       sheets.push(Object.freeze({ name, rows }));
@@ -339,7 +352,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     pageScroll: () => this.scrollMode === 'page',
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
     load: () => this.load(),
-    research: (query) => this.search(query),
+    // A re-search scheduled for the legacy workbook must not query a source assigned since.
+    research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
     // Search navigation supersedes a pending anchor, whose retry would otherwise undo the jump.
     jump: (match) => { this.cancelPendingAnchor(); return this.jumpToCell(match.sheetIndex, match.row, match.col); },
     supersededInputs: () => this.supersededInputs(),
@@ -361,10 +375,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     // The active sheet's table renders inside its own panel, as on the in-memory path, so the
     // selected tab controls the panel that holds it.
     renderSheetTabs: (names, active, select, content) => html`<lr-tab-group ?fill-body=${this.fill && this.scrollMode !== 'page'} part="tabs" .active=${`source-${active}`}
-      @lr-activate=${this.stopInternalEvent} @lr-tab-hide=${this.stopInternalEvent}
+      .strings=${this.strings}
+      @lr-activate=${this.stopInternalEvent} @lr-tab-hide=${this.stopInternalEvent} @lr-tab-group-select-request=${this.stopInternalEvent}
       @lr-tab-show=${(event: CustomEvent<{ name: string }>) => {
         event.stopPropagation(); select(Number(event.detail.name.slice(7)));
-      }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`}>${name}</lr-tab>`)}${names.map((_name, index) =>
+      }}>${names.map((name, index) => html`<lr-tab panel=${`source-${index}`}>${normalizeLabel(name) ?? getNumberFormat(this.effectiveLocale).format(index + 1)}</lr-tab>`)}${names.map((_name, index) =>
         html`<lr-tab-panel name=${`source-${index}`}>${index === active ? content : nothing}</lr-tab-panel>`)}</lr-tab-group>`,
     header: () => true,
     columnLimit: () => this.limits.columns,
@@ -375,7 +390,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     error: error => this.emit('lr-render-error', { error }),
     emitSearch: detail => this.emit('lr-search-change', detail),
     format: value => cell(value, this.effectiveLocale),
-    label: () => normalizeLabel(this.name) ?? this.localize('spreadsheetViewerLabel'),
+    label: () => hostAriaLabel(this) ?? normalizeLabel(this.name) ?? this.localize('spreadsheetViewerLabel'),
     colorVar: '--_lr-spreadsheet-viewer-highlight-color',
     headerPart: 'cell',
     activeHighlight: () => this.activeHighlightId,
@@ -402,9 +417,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   protected override willUpdate(changed: PropertyValues): void {
     this.provider.update();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
-    this.table.willUpdate(changed, this.highlights, this.activeHighlightId, true);
+    this.table.willUpdate(changed, this.highlights, this.activeHighlightId, true, this.fetchState);
     const superseded = this.supersededInputs();
     if (['src', 'workbook', 'dataSource'].some(key => changed.has(key) && !superseded.includes(key))) this.activeSheetIndex = 0;
+    // A reload of the same input (a limit change, a refresh) can yield fewer sheets.
+    if (this.fetchState.kind === 'loaded' && this.activeSheetIndex >= this.fetchState.sheets.length) this.activeSheetIndex = 0;
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -425,6 +442,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       try {
         const workbook = this.input.admitted(this.limits)!;
         this.fetchState = { kind: 'loaded', sheets: workbook.sheets.map(sheet => ({ ...sheet, body: sheet.rows.slice(1), columns: delimitedColumnCount(sheet.rows) })) };
+        this.table.replaySearch();
       } catch (error) {
         this.fetchState = {
           kind: 'error',
@@ -629,7 +647,7 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       @scroll=${(event: Event) => this.table.scrollColumns(sheet.name, event.currentTarget as HTMLElement)}
       data-sheet-index=${index}
       role="table"
-      aria-label=${normalizeLabel(sheet.name) ?? this.localize('spreadsheetViewerLabel')}
+      aria-label=${normalizeLabel(sheet.name) ?? hostAriaLabel(this) ?? this.localize('spreadsheetViewerLabel')}
       aria-rowcount=${sheet.rows.length}
       aria-colcount=${count}
     >
@@ -671,7 +689,9 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     if (sheets.length === 1) return this.renderSheet(sheets[0]!, 0);
     return html`<lr-tab-group
       ?fill-body=${this.fill && this.scrollMode !== 'page'}
+      .strings=${this.strings}
       @lr-activate=${this.stopInternalEvent}
+      @lr-tab-group-select-request=${this.stopInternalEvent}
       part="tabs"
       .active=${`sheet-${this.activeSheetIndex}`}
       @lr-tab-hide=${this.stopInternalEvent}
@@ -752,11 +772,11 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (this.dataSource !== undefined) return this.provider.revealAnchor(anchor);
-    if (anchor.kind !== 'cell-range' || this.fetchState.kind !== 'loaded')
-      return false;
-    const parsed = parseCellRange(anchor.range);
+    const cellRange = ownCellRangeAnchor(anchor);
+    if (!cellRange || this.fetchState.kind !== 'loaded') return false;
+    const parsed = parseCellRange(cellRange.range);
     if (!parsed) return false;
-    const sheetName = anchor.sheet ?? parsed.sheet;
+    const sheetName = cellRange.sheet ?? parsed.sheet;
     const sheetIndex = sheetName
       ? this.fetchState.sheets.findIndex((s) => s.name === sheetName)
       : this.activeSheetIndex;

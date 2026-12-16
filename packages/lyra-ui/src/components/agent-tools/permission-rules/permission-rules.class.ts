@@ -68,9 +68,9 @@ const DECISION_LABEL_KEY: Record<PermissionRuleDecision, string> = {
  *   controlled decision and suppresses `lr-permission-rule-change`.
  * @event lr-permission-rule-change - A decision change was requested. `detail: { ruleId, decision }`.
  *   The collection remains controlled by the host; programmatic assignment is silent.
- * @csspart base - The fieldset and overall group (`tabindex="-1"`, a focus fallback).
+ * @csspart base - The labelled `role="group"` panel (`tabindex="-1"`, a focus fallback).
  * @cssprop [--lr-panel-frame-bg=var(--lr-color-surface)] - Fill of `[part='base']`. Shared by every
- *   fieldset panel of this family, so one declaration retunes them together.
+ *   group panel of this family, so one declaration retunes them together.
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
@@ -136,7 +136,8 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated && !this.isUpdatePending) {
+    // Seeds from the committed render, so a crossing still waiting to render is announced.
+    if (this.hasUpdated) {
       const limited = this.renderRoot.querySelector('[part="limit"]') !== null;
       this.announcements.transition('limit', limited ? 'limited' : 'complete', '', 'polite', true);
     }
@@ -181,7 +182,8 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
         select(rows[focused.index]),
         select(rows[Math.min(focused.index - 1, rows.length - 1)]),
         this.renderRoot.querySelector<HTMLElement>('[part="legend"][tabindex]'),
-        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+        // While disabled the group is skipped, as the disabled fieldset it replaced was.
+        this.disabled ? null : this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
         this.renderRoot.querySelector<HTMLElement>('[part="list"], [part="empty"]'),
       ]);
     }
@@ -250,20 +252,22 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     const rules = this.normalizedRules;
     const visibleLabel = this.label ?? this.localize('permissionRulesLabel');
     const hostLabel = hostAriaLabel(this);
-    // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
+    // The legend names the group; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('permissionRulesLabel') : undefined);
     const truncated = rules.length > MAX_RENDERED_RULES;
     const visibleRules = truncated ? rules.slice(0, MAX_RENDERED_RULES) : rules;
     return html`
-      <fieldset part="base" tabindex="-1" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
-        <legend part="legend" tabindex=${normalizeLabel(visibleLabel) === undefined ? nothing : '-1'}>${visibleLabel}</legend>
+      <div part="base" role="group" tabindex="-1"
+        aria-label=${groupName ?? nothing}
+        aria-labelledby=${groupName === undefined ? 'legend' : nothing}>
+        <div part="legend" id="legend" tabindex=${normalizeLabel(visibleLabel) === undefined ? nothing : '-1'}>${visibleLabel}</div>
         ${rules.length === 0
           ? html`<p part="empty" tabindex="-1">${this.localize('permissionRulesEmpty')}</p>`
           : html`<div part="list" tabindex="-1">${repeat(visibleRules, (rule) => rule.id, (rule) => this.renderRule(rule))}</div>`}
         ${truncated
           ? html`<p part="limit" role="note">${this.limitText()}</p>`
           : nothing}
-      </fieldset>
+      </div>
     `;
   }
 }

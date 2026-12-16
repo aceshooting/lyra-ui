@@ -13,6 +13,7 @@ import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyr
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
 import { scopeFromElement, TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
 import { createTextQuoteIndex } from '../../../internal/text-quote-index.js';
+import { rangesFromTextQuoteMatches } from '../../../internal/text-quote.js';
 import {
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
@@ -189,6 +190,12 @@ function projectAddress(
 /** Clones admitted attachment bytes immediately so later peer/caller mutation cannot alter the
  * rendered size or a future public attachment snapshot. */
 const ARRAY_BUFFER_BYTE_LENGTH = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get;
+/** The intrinsic `%TypedArray%.prototype[@@toStringTag]` getter reads the internal
+ * [[TypedArrayName]] slot, so an own or inherited `Symbol.toStringTag` cannot spoof it. */
+const TYPED_ARRAY_NAME = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype) as object,
+  Symbol.toStringTag,
+)?.get;
 
 /** Brand checks rather than `instanceof`, so bytes created in another realm (an iframe) are kept;
  * the copy also reads through internal slots, never a caller-shadowed accessor. */
@@ -196,8 +203,11 @@ function normalizeAttachmentContent(content: unknown): Uint8Array | undefined {
   try {
     if (typeof content === 'string') return new TextEncoder().encode(content);
     if (ArrayBuffer.isView(content)) {
-      if (Object.prototype.toString.call(content) !== '[object Uint8Array]') return undefined;
-      return new Uint8Array(content as unknown as ArrayLike<number>);
+      // Cross-realm Uint8Arrays share the slot-based name; DataViews and other element types do not.
+      if (!TYPED_ARRAY_NAME || Reflect.apply(TYPED_ARRAY_NAME, content, []) !== 'Uint8Array') return undefined;
+      // A genuine typed-array source is copied through its internal slots: no iterator, no
+      // `length` getter, no species lookup. A detached buffer throws and is dropped.
+      return new Uint8Array(content as Uint8Array);
     }
     if (typeof content === 'object' && content !== null && ARRAY_BUFFER_BYTE_LENGTH) {
       // Throws for anything without an [[ArrayBufferData]] slot, including SharedArrayBuffer.
@@ -298,6 +308,51 @@ function splitTrailingQuoteBlock(text: string): { visible: string; quoted: strin
 }
 
 const QUOTE_SELECTOR = 'blockquote[type="cite" i], div.gmail_quote, div.yahoo_quoted, div[id^="divRplyFwdMsg"]';
+
+/**
+ * Indices (in `QUOTE_SELECTOR` document order) of the quote blocks that must open to reveal a
+ * match. Each outermost quote is scanned once, so nested replies never re-walk their text; every
+ * match then opens its enclosing chain. Scope text is charged to the shared work budget, and the
+ * scan stops once it is spent.
+ */
+function matchingQuoteIndices(
+  root: DocumentFragment,
+  query: string,
+  locale: string,
+  budget: { remainingCodeUnits: number },
+): Set<number> {
+  const blocks = Array.from(root.querySelectorAll(QUOTE_SELECTOR));
+  const indexOf = new Map(blocks.map((block, index) => [block, index]));
+  const opened = new Set<number>();
+  const enclosingQuote = (node: Node | null): Element | null => {
+    for (let current = node; current && current !== root; current = current.parentNode) {
+      if (indexOf.has(current as Element)) return current as Element;
+    }
+    return null;
+  };
+  const open = (node: Node): void => {
+    for (let block = enclosingQuote(node); block; block = enclosingQuote(block.parentNode)) {
+      const index = indexOf.get(block)!;
+      if (opened.has(index)) return; // its ancestors were opened with it
+      opened.add(index);
+    }
+  };
+  for (const block of blocks) {
+    if (budget.remainingCodeUnits <= 0) break;
+    if (enclosingQuote(block.parentNode)) continue; // covered by its outermost quote's scan
+    const scope = scopeFromElement(block);
+    budget.remainingCodeUnits -= scope.text.length;
+    if (budget.remainingCodeUnits <= 0) break;
+    const matches = createTextQuoteIndex(scope, locale).search(query, budget);
+    if (matches.length === 0) continue;
+    for (const range of rangesFromTextQuoteMatches(scope, [...matches])) {
+      if (!range) continue;
+      open(range.startContainer);
+      open(range.endContainer);
+    }
+  }
+  return opened;
+}
 
 function foldHtmlQuotes(
   body: EmailHtml,
@@ -465,6 +520,8 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
    * inside a folded quote reveals matching quotes before navigating the active match, using the
    * same bounded Unicode/whitespace normalization and locale matching as the shared text index. */
   override async search(query: string): Promise<number> {
+    // A non-string query is an empty search, as the shared text search treats it.
+    query = typeof query === 'string' ? query : '';
     const generation = ++this.quoteSearchGeneration;
     const fetchState = this.fetchState;
     // Revealing a quote awaits an update; a newer search, clearSearch(), a new message or a
@@ -480,9 +537,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       const { htmlBody } = this.fetchState;
       if (htmlBody) {
         const next = new Set(this.expandedHtmlQuoteIndices);
-        htmlBody.template.content.querySelectorAll(QUOTE_SELECTOR).forEach((block, index) => {
-          if (!next.has(index) && matchesQuote(block)) next.add(index);
-        });
+        for (const index of matchingQuoteIndices(htmlBody.template.content, query, this.effectiveLocale, budget)) next.add(index);
         const expanded = [...next];
         if (
           expanded.length !== this.expandedHtmlQuoteIndices.length
@@ -492,11 +547,11 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
           await this.updateComplete;
           if (superseded()) return 0;
         }
-      } else if (bodyText !== null) {
+      } else if (bodyText !== null && !this.textQuoteExpanded) {
         const split = splitTrailingQuoteBlock(bodyText);
         const quote = this.ownerDocument.createElement('pre');
         quote.textContent = split?.quoted ?? '';
-        if (split && !this.textQuoteExpanded && matchesQuote(quote)) {
+        if (split && matchesQuote(quote)) {
           this.textQuoteExpanded = true;
           await this.updateComplete;
           if (superseded()) return 0;
@@ -596,6 +651,9 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing the message retires navigation aimed at it. This runs before the inherited hook
+    // applies a declarative anchor assigned in the same update, which must survive.
+    if (changed.has('src') && changed.get('src')) this.cancelPendingAnchor();
     super.willUpdate(changed);
     if (changed.has('src') || changed.has('foldQuotes')) {
       this.quoteSearchGeneration++;
@@ -732,7 +790,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
   /** Formats up to 10,000 recipients once per message, locale and string set, not on every render. */
   private formattedHeaders(fromAddress?: Address, toAddresses?: readonly Address[]): { fromText: string; toText: string } {
     const locale = this.effectiveLocale;
-    const key = `${locale}|${lyraLocaleCatalogVersion(locale)}`;
+    const key = `${locale}|${lyraLocaleCatalogVersion(this.renderMessageLocale)}`;
     const cache = this.headerCache;
     if (cache && cache.from === fromAddress && cache.to === toAddresses && cache.key === key && cache.strings === this.strings) {
       return cache;

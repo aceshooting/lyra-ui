@@ -718,7 +718,7 @@ export class LyraCopyButton extends LyraElement<LyraCopyButtonEventMap> {
                 exportparts="button:base-control"
                 ?disabled=${this.disabled}
                 aria-label=${buttonLabel}
-                aria-busy=${this.status === 'pending' ? 'true' : nothing}
+                aria-busy=${this.status === 'pending' ? 'true' : 'false'}
                 @click=${this.onClick}
               >
                 ${this.renderIcon()}

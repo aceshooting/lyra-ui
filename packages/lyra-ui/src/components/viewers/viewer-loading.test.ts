@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { LyraElement } from '../../internal/lyra-element.js';
 import { renderViewerLoading, viewerLoadingStyles } from './viewer-loading.js';
-import { setReducedMotion } from '../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../test/wtr-media.js';
 import '../lr-archive-viewer.js';
 import '../lr-calendar-viewer.js';
 import '../lr-contact-viewer.js';
@@ -125,6 +125,30 @@ describe('shared viewer loading treatment', () => {
       }
     } finally {
       await setReducedMotion('no-preference');
+    }
+  });
+
+  it('stops the indicator under the shared reduced-motion preference attribute', async () => {
+    await setReducedMotion('no-preference');
+    const el = await fixture<HTMLElement>(html`<test-viewer-loading style="--_lr-motion-animation: none; --_lr-motion-duration: 0.001ms"></test-viewer-loading>`);
+    const indicator = el.shadowRoot!.querySelector<HTMLElement>('.viewer-loading-indicator')!;
+    expect(getComputedStyle(indicator).animationName).to.equal('none');
+  });
+
+  it('keeps the moving segment distinct from the track under forced colors', async () => {
+    const el = await fixture<HTMLElement>(html`<test-viewer-loading></test-viewer-loading>`);
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const indicator = getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('.viewer-loading-indicator')!);
+      if (CSS.supports('forced-color-adjust', 'none')) expect(indicator.forcedColorAdjust).to.equal('none');
+      expect(indicator.borderTopColor).not.to.equal(indicator.borderRightColor);
+    } finally {
+      await setForcedColors('none');
     }
   });
 });

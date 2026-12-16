@@ -6,7 +6,7 @@ import '../../lr-thinking-panel.js';
 import type { LyraThinkingPanel } from '../../lr-thinking-panel.js';
 import '../../lr-streaming-text.js';
 import '../../lr-markdown.js';
-import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { contrastRatio, effectiveBackground, resolvedColorToken } from '../../../../test/color-contrast.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -1056,6 +1056,8 @@ describe('the tabbable scroll region\'s own affordances', () => {
       expect(hovered.outlineOffset).to.equal('-2px');
 
       await sendMouse({ type: 'down' });
+      // The press must keep the outline: give it two frames to change before asserting it did not.
+      await settlePointer();
       const pressed = getComputedStyle(body);
       expect(pressed.outlineWidth).to.equal('3px');
       expect(pressed.outlineStyle).to.equal('dashed');

@@ -301,6 +301,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
           ? () => this.localize('documentPreviewResourceTooLarge')
           : () => this.localize('documentPreviewFailedToLoad'),
       };
+      this.headingTree = [];
       this.emit('lr-render-error', { error });
     },
     retainAcrossMove: () => this.pendingTransport === undefined,
@@ -313,6 +314,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   /** Document-ordered heading outline, cached on every successful load (see `getHeadingTree()`). */
   private headingTree: DocxHeadingItem[] = [];
+  /** A genuine disconnect ended the published outline; the reload on reconnect publishes it again. */
+  private outlineReleased = false;
 
   /** Lazily acquired the first time a highlight needs painting; released on disconnect. */
   private highlightHandle?: HighlightHandle;
@@ -333,6 +336,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private textIndexLocale?: string;
 
   private readonly detached = new DeferredTeardown(() => this.releaseDetachedDocument());
+  /** Set when an update ran while detached, so the next connected update re-binds and repaints. */
+  private repaintOnReconnect = false;
 
   private scrollRegionsTracked = false;
 
@@ -348,6 +353,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       });
     }
     this.announcements.connect();
+    if (this.repaintOnReconnect) this.requestUpdate();
     const moved = this.detached.cancel();
     if (moved) {
       // The mixin's disconnect released the selection listener; the content itself stayed.
@@ -372,6 +378,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     this.highlightHandle?.release();
     this.highlightHandle = undefined;
     this.clearSearchPaint(false);
+    this.outlineReleased = true;
     // The bounded text index is rebuilt on demand, so a detached viewer does not retain it.
     this.textIndexCache = null;
   }
@@ -383,8 +390,17 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
     const sourceChanged = changed.has('data') || (this.data == null && changed.has('src'));
+    // Replacing or clearing a document retires navigation aimed at it. This runs before the
+    // inherited hook applies a declarative anchor assigned in the same update, which must survive.
+    if (sourceChanged) {
+      const previousData = changed.has('data') ? changed.get('data') as Blob | ArrayBuffer | null | undefined : this.data;
+      const previousSrc = changed.has('src') ? changed.get('src') as string | undefined : this.src;
+      if (previousData != null || previousSrc) this.cancelPendingAnchor();
+    }
+    super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
+    // The outline describes loaded content only: a loading, failed or cleared viewer has none.
+    if (changed.has('fetchState') && this.fetchState.kind !== 'loaded') this.headingTree = [];
     if (sourceChanged || changed.has('highlights')) {
       this.resetResolvedHighlightActions();
     }
@@ -393,6 +409,15 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has('data') || (this.data == null && changed.has('src'))) this.scheduleAfterUpdate(() => { void this.load(); });
+    // An update flushed after disconnect must not re-bind document-level selection listeners or
+    // re-register ranges in the document-global highlight registry; reconnecting repaints.
+    if (!this.isConnected) {
+      this.repaintOnReconnect = true;
+      return;
+    }
+    const repaintOnReconnect = this.repaintOnReconnect;
+    this.repaintOnReconnect = false;
     const locale = this.effectiveLocale;
     const localeChanged = this.textIndexLocale !== undefined && this.textIndexLocale !== locale;
     this.textIndexLocale = locale;
@@ -402,8 +427,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('data') || (this.data == null && changed.has('src'))) this.scheduleAfterUpdate(() => { void this.load(); });
-    if (changed.has('fetchState')) {
+    if (changed.has('fetchState') || repaintOnReconnect) {
       const root = this.contentRoot();
       if (root) (this as unknown as { bindTextSelection(root: Element): void }).bindTextSelection(root);
       this.textIndexCache = null;
@@ -414,6 +438,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       || changed.has('highlights')
       || changed.has('activeHighlightId')
       || (localeChanged && this.highlights.length > 0)
+      || repaintOnReconnect
     ) {
       this.repaintHighlights();
     }
@@ -436,10 +461,10 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
 
   private async load(): Promise<void> {
     this.lastLoadSrc = this.documentSource;
+    this.headingTree = [];
     if (!this.documentSource) {
       this.source.cancel();
       this.fetchState = { kind: 'idle' };
-      this.headingTree = [];
       return;
     }
     const transport = {};
@@ -506,6 +531,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   private failWithLocalizedMessage(message: () => string): void {
     const error = new LyraUserFacingError(message());
     this.fetchState = { kind: 'error', message };
+    this.headingTree = [];
     this.emit('lr-render-error', { error });
   }
 
@@ -530,12 +556,14 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       tree.push({ id: slug, label, level });
     }
     this.headingTree = tree;
+    this.outlineReleased = false;
     return content;
   }
 
-  /** A document-ordered, flattened heading outline -- empty until a document has finished loading. */
+  /** A document-ordered, flattened heading outline -- empty until a document has finished loading,
+   *  as soon as its source is replaced, and after a failure or a disconnect. */
   getHeadingTree(): DocxHeadingItem[] {
-    return [...this.headingTree];
+    return !this.outlineReleased && !this.detached.scheduled && this.lastLoadSrc === this.documentSource ? [...this.headingTree] : [];
   }
 
   // -- anchor-target: applyAnchor per kind -----------------------------------------------------
@@ -571,6 +599,12 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
   }
 
   private repaintHighlights(): void {
+    // Nothing to paint and nothing painted: acquiring a handle would only register empty state.
+    if (this.highlights.length === 0 && !this.highlightHandle) {
+      this.resolvedHighlightRanges = [];
+      this.syncResolvedHighlightActions([]);
+      return;
+    }
     const root = this.contentRoot();
     const handle = this.highlightHandle ??= acquireHighlightHandle(this, this.ownerDocument, { part: 'highlight' });
     if (root) {
@@ -717,6 +751,8 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     // searches without scheduling a render pass to invalidate LyraElement's per-update locale
     // memo. A search is itself a fresh locale-sensitive operation.
     invalidateLyraLocaleCache(this);
+    // Caller data: a non-string query searches for nothing rather than throwing here or later.
+    if (typeof query !== 'string') query = '';
     this.searchState.query = query;
     if (!boundedViewerSearchQuery(query, this.effectiveLocale).accepted) {
       this.clearSearchPaint();

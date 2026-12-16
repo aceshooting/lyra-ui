@@ -195,3 +195,18 @@ it('applies --lr-font-size-sm to cancel and retry buttons over shared action sty
   const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
   expect(getComputedStyle(retry).fontSize).to.equal('13px');
 });
+
+it('paints a primary metric with the brand metric color', async () => {
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run
+    style="--lr-agent-run-metric-brand-color: rgb(1, 2, 3)"
+    .run=${{ id: 'r-variant', status: { kind: 'done' }, steps: [] }}
+    .metrics=${[
+      { id: 'primary', label: 'Primary', value: 1, variant: 'primary' },
+      { id: 'brand', label: 'Brand', value: 2, variant: 'brand' },
+      { id: 'plain', label: 'Plain', value: 3 },
+    ]}
+  ></lr-agent-run>`);
+  const colors = [...el.shadowRoot!.querySelectorAll('[part="metric-value"]')].map((node) => getComputedStyle(node).color);
+  expect(colors.slice(0, 2)).to.deep.equal(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
+  expect(colors[2]).to.not.equal('rgb(1, 2, 3)');
+});

@@ -61,7 +61,7 @@ describe("defaults", () => {
     expect(el.mimeType).to.equal("");
     expect(el.filename).to.equal("");
     expect(el.progress).to.be.undefined;
-    expect(el.errorText).to.equal("");
+    expect(el.errorText).to.be.undefined;
   });
 
   it("hides the header entirely when filename is unset", async () => {
@@ -1409,6 +1409,17 @@ describe("localization", () => {
     )) as LyraDocumentPreview;
     const error = el.shadowRoot!.querySelector('[part="error"]') as HTMLElement;
     expect(error.textContent).to.equal("Something went wrong.");
+  });
+
+  it("treats an explicit empty error-text as empty and a removed one as the default again", async () => {
+    const el = (await fixture(
+      html`<lr-document-preview status="error" error-text=""></lr-document-preview>`
+    )) as LyraDocumentPreview;
+    const error = () => el.shadowRoot!.querySelector('[part="error"]') as HTMLElement;
+    expect(error().textContent).to.equal("");
+    el.removeAttribute("error-text");
+    await el.updateComplete;
+    expect(error().textContent).to.equal("Something went wrong.");
   });
 
   it("localizes the generic error fallback via .strings (documentPreviewGenericError)", async () => {

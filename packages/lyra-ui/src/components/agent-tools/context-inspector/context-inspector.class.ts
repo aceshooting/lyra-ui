@@ -350,7 +350,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
           <span part="segment-label">${segment.label}</span>
           <span part="segment-tokens">${tokensText}</span>
           ${segment.citation
-            ? html`<lr-citation-badge part="citation" source-id=${segment.citation.sourceId ?? ''} index=${citationIndex}
+            ? html`<lr-citation-badge .strings=${this.strings} part="citation" source-id=${segment.citation.sourceId ?? ''} index=${citationIndex}
                 >${segment.citation.label ?? ''}</lr-citation-badge
               >`
             : nothing}
@@ -383,14 +383,14 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     const limit = this.limitText(numberFormat);
     return html`
       <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
-        <lr-context-meter part="meter" .segments=${this.derivedViews.meter} .total=${this.safeTotal} label=${this.label ?? ''}></lr-context-meter>
+        <lr-context-meter .strings=${this.strings} part="meter" .segments=${this.derivedViews.meter} .total=${this.safeTotal} label=${this.label ?? ''}></lr-context-meter>
         <div part="toolbar">
-          <lr-copy-button
+          <lr-copy-button .strings=${this.strings}
             part="copy-button"
             .value=${this.derivedViews.text}
             aria-label=${this.localize('contextInspectorCopyLabel')}
           ></lr-copy-button>
-          <lr-export-button
+          <lr-export-button .strings=${this.strings}
             part="export-button"
             .rows=${this.derivedViews.rows}
             .formats=${this.exportFormats}

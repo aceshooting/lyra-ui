@@ -902,7 +902,8 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const generation = ++this.searchGeneration;
     const ownsSource = this.scrollAuthority();
     const isCurrent = (): boolean => generation === this.searchGeneration && ownsSource();
-    this.searchQuery = query;
+    // A non-string query is an empty search, and the published query is always a string.
+    this.searchQuery = typeof query === 'string' ? query : '';
     this.recomputeSearchMatches();
     this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
     const active = this.searchMatches[this.searchActiveIndex];
@@ -1173,7 +1174,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>`
       : nothing}${guard([this.layout, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
       this.searchActiveIndex, this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
-      this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit() : this.renderUnified())}</div>${this.renderAnchorLiveRegion()}`;
+      this.effectiveLocale, this.renderMessageLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit() : this.renderUnified())}</div>${this.renderAnchorLiveRegion()}`;
   }
 }
 

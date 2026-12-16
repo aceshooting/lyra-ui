@@ -152,6 +152,12 @@ export const styles = css`
       opacity: 0.45;
     }
   }
+  /* The static flash also applies when the page opts into reduced motion via data-lr-motion. */
+  [part='rect']:where([data-flash='reduced']) {
+    animation: none;
+    background: var(--_lr-highlight-layer-background);
+    --_lr-highlight-layer-width: var(--lr-highlight-layer-active-outline-width, var(--lr-border-width-thick));
+  }
   @media (prefers-reduced-motion: reduce) {
     [part='rect']:where([data-flash]) {
       animation: none;

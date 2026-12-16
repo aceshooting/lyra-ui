@@ -648,6 +648,8 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         ? event.clientX <= rect.left + borderLeft + gutter
         : event.clientX >= rect.right - borderRight - gutter;
     if (!inGutter) return;
+    // The drag owns scrolling from here; a key pressed earlier must not claim its movement.
+    this.clearKeyboardScrollIntent();
     this.scrollbarDragActive = true;
     const owner = this.ownerDocument.defaultView;
     if (!owner || this.scrollbarDragWindow === owner) return;
@@ -702,7 +704,13 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       settlement = win.requestAnimationFrame(() => {
         settlement = undefined;
         settlingAt = undefined;
-        if (this.keyboardScrollIntent !== intent || owner.scrollTop !== position) return;
+        if (this.keyboardScrollIntent !== intent) return;
+        // A position that moved without rearming the quiet timer (back to the start, for example)
+        // has no other event left to settle this gesture.
+        if (owner.scrollTop !== position) {
+          if (startDeadline === undefined) stable(owner.scrollTop, 2);
+          return;
+        }
         if (frames > 1) stable(position, frames - 1);
         else finish();
       });

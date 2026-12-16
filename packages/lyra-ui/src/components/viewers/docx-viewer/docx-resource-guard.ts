@@ -4,7 +4,7 @@ import {
   assertOoxmlPartsWithinLimits,
   OFFICE_RELATIONSHIP,
   type VerifiedZipEntry,
-} from '../document-viewer/ooxml-part-guard.js';
+} from '../../../internal/ooxml-part-guard.js';
 
 const DEFAULT_MAX_DOCX_ENTRIES = DOCX_ZIP_LIMITS.entries;
 const DEFAULT_MAX_DOCX_UNCOMPRESSED_BYTES = DOCX_ZIP_LIMITS.expanded;

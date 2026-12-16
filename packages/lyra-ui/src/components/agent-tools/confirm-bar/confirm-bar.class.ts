@@ -602,13 +602,13 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
         >${this.renderHeading()}</div>
         <div part="body" ?hidden=${!this.slotPresence.has('')}><slot></slot></div>
         ${this.args !== undefined
-          ? html`<lr-details part="args" summary=${this.localize('toolApprovalArgsLabel')}
+          ? html`<lr-details .strings=${this.strings} part="args" summary=${this.localize('toolApprovalArgsLabel')}
               @lr-toggle=${this.stopNestedLifecycle}
               @lr-show=${this.stopNestedLifecycle}
               @lr-after-show=${this.stopNestedLifecycle}
               @lr-hide=${this.stopNestedLifecycle}
               @lr-after-hide=${this.stopNestedLifecycle}>
-              <lr-json-viewer
+              <lr-json-viewer .strings=${this.strings}
                 .data=${this.args}
                 @lr-copy=${this.stopNestedLifecycle}
                 @lr-error=${this.stopNestedLifecycle}

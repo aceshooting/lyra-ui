@@ -194,6 +194,7 @@ it('disposes a late concurrent engine after disconnect and surfaces a rejected c
     failing.src = 'data:text/plain,v%200%200%200';
     await waitUntil(() => failed === 1);
     expect(failing.shadowRoot!.querySelector('[part="error"]')).to.not.equal(null);
-  });
-  expect(warnings.some((message) => message.includes('@aceshooting/lyra-3d/model'))).to.equal(true);
+  }, ['lyra-3d-model-unavailable']);
+  expect(warnings).to.have.length(1);
+  expect(warnings[0]).to.include('@aceshooting/lyra-3d/model');
 });

@@ -152,7 +152,7 @@ describe('tool approval interactions', () => {
     expect(getComputedStyle(part(host, 'decision')).borderTopLeftRadius).to.equal('17px');
   });
 
-  it('paints every fieldset panel from the shared panel hooks and drops the chrome under frame="plain"', async () => {
+  it('paints every group panel from the shared panel hooks and drops the chrome under frame="plain"', async () => {
     const theme = '--lr-panel-frame-bg: rgb(1, 2, 3); --lr-panel-frame-border-color: rgb(4, 5, 6)';
     const panels = [
       await fixture<HTMLElement>(html`<lr-permission-grant request-id="g" scope="s" style=${theme}></lr-permission-grant>`),

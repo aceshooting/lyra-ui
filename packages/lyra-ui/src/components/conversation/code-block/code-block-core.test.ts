@@ -832,7 +832,7 @@ describe("text selection (lr-text-select)", () => {
     expect(fired).to.be.false;
   });
 
-  it("does not emit lr-text-select for a whitespace-only selection", async () => {
+  it("does not emit lr-text-select for a whitespace-only selection", async function () {
     const el = (await fixture(
       html`<lr-code-block-core code=${"a  \nb"}></lr-code-block-core>`
     )) as LyraCodeBlockCore;
@@ -849,6 +849,8 @@ describe("text selection (lr-text-select)", () => {
     const selection = shadowSelection ?? window.getSelection()!;
     selection.removeAllRanges();
     selection.addRange(range);
+    // WebKit drops a range set inside a shadow root; without one there is nothing to test.
+    if (selection.rangeCount === 0) this.skip();
     let fired = false;
     el.addEventListener("lr-text-select", () => {
       fired = true;

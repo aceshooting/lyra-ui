@@ -1758,8 +1758,9 @@ it('reports a toggle only as lr-selection-change, never the removed lr-sources-c
 });
 
 describe('folder disclosure glyph', () => {
+  // The wrapping part turns and mirrors, so a replaced glyph follows too.
   const transformOf = (el: LyraSourcePicker) =>
-    getComputedStyle(el.shadowRoot!.querySelector('[role="treeitem"] [part="disclosure"] svg')!).transform;
+    getComputedStyle(el.shadowRoot!.querySelector('[role="treeitem"] [part="disclosure"]')!).transform;
 
   it('renders a chevron icon that rotates when expanded and mirrors under RTL', async () => {
     await setReducedMotion('reduce');

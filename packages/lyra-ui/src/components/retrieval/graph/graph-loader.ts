@@ -79,6 +79,8 @@ export interface D3Selection<ElementType extends Element, Datum> {
 
 export interface D3ZoomBehavior<ElementType extends Element, Datum> {
   scaleExtent(extent: [number, number]): this;
+  /** d3-zoom's gesture admission predicate (default: no Ctrl except wheel, primary button only). */
+  filter?(predicate: (event: { readonly type: string; readonly button?: number; readonly ctrlKey?: boolean }) => boolean): this;
   on(type: 'start' | 'end', listener: () => void): this;
   on(type: 'zoom', listener: (event: { transform: D3ZoomTransform }) => void): this;
   transform(selection: D3Selection<ElementType, Datum>, transform: D3ZoomTransform): void;

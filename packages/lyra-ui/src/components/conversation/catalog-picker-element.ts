@@ -19,6 +19,7 @@ import { LyraFormControlElement } from '../../internal/form-control-element.js';
 import {
   getFormOwner,
   isBarredFromValidation,
+  isLiveDisabled,
   setFormOwner,
   type FormOwnerValue,
 } from '../../internal/form-associated.js';
@@ -275,6 +276,12 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
   /** Own `disabled`/`readonly` and a disabled fieldset bar constraint validation. */
   protected get barredFromValidation(): boolean { return isBarredFromValidation(this, this.internals); }
 
+  /** Whether a touched control presents its violation. `ElementInternals` keeps a custom error while
+   *  validation is barred, so `validity` alone would still read invalid. */
+  protected get showsInvalid(): boolean {
+    return !this.barredFromValidation && this.touched && !this.internals.validity.valid;
+  }
+
   /** `''` is the one "nothing committed" sentinel here (a catalog id is never blank), so `!value` is exact. */
   protected updateValidity(): void {
     if (this.barredFromValidation) {
@@ -411,7 +418,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     this.syncCatalogDescription(this.controlId);
     this.catalogEditing.updated(this.shouldRepositionPopup(changed));
     if (changed.has('readonly')) this.updateValidity();
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute('data-invalid', this.showsInvalid);
     // Unconditional so the first update also publishes `optional`/`valid` (or `required`/`invalid`)
     // and `data-invalid` never goes stale when `disabled`, fieldset state, or `customError` flips.
     this.publishValidityStates();
@@ -510,7 +517,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
       return;
     }
     queueMicrotask(() => {
-      if (!this.suppressControlBlur && !this.effectiveDisabled && !this.hasAttribute('inert')) {
+      if (!this.suppressControlBlur && !isLiveDisabled(this) && !this.hasAttribute('inert')) {
         this.focusedModeRepair = undefined;
       }
     });
@@ -526,7 +533,7 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
 
   // Template handlers, resolved through `catalogEditing` at event time.
   protected readonly onTriggerClick = (): void => {
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     const editing = this.catalogEditing;
     if (editing.open) editing.hide(); else editing.show();
   };

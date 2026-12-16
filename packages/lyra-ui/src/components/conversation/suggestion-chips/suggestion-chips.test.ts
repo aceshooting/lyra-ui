@@ -748,7 +748,7 @@ it('keeps the keyboard focus ring inside the chip in its scrolling row', async (
   expect(parseFloat(style.outlineOffset)).to.be.at.most(-parseFloat(style.outlineWidth));
 });
 
-it('uses the localized group name for a whitespace-only label or host name', async () => {
+it('uses the localized group name for a whitespace-only label and the label for a whitespace-only host name', async () => {
   const el = await fixture<LyraSuggestionChips>(html`
     <lr-suggestion-chips label="  " .suggestions=${suggestions}></lr-suggestion-chips>
   `);
@@ -758,7 +758,7 @@ it('uses the localized group name for a whitespace-only label or host name', asy
   el.label = 'Starter prompts';
   el.setAttribute('aria-label', '   ');
   await el.updateComplete;
-  expect(group.getAttribute('aria-label')).to.equal(name);
+  expect(group.getAttribute('aria-label')).to.equal('Starter prompts');
 });
 
 it('disables the entire row without losing individual suggestion availability', async () => {

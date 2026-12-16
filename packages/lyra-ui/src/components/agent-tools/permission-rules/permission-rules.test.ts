@@ -174,15 +174,15 @@ describe('lr-permission-rules', () => {
     const el = await fixture<LyraPermissionRules>(html`
       <lr-permission-rules aria-label="Workspace rules" .strings=${{ permissionRulesLabel: 'Access rules' }} .rules=${rules}></lr-permission-rules>
     `);
-    expect(el.shadowRoot!.querySelector('fieldset')?.getAttribute('aria-label')).to.equal('Workspace rules');
-    expect(el.shadowRoot!.querySelector('legend')?.textContent).to.equal('Access rules');
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Workspace rules');
+    expect(el.shadowRoot!.querySelector('[part="legend"]')?.textContent).to.equal('Access rules');
   });
 
   it('restores the localized label when its attribute is removed', async () => {
     const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules label="Custom" .strings=${{ permissionRulesLabel: 'Access rules' }}></lr-permission-rules>`);
     el.removeAttribute('label');
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('legend')?.textContent).to.equal('Access rules');
+    expect(el.shadowRoot!.querySelector('[part="legend"]')?.textContent).to.equal('Access rules');
   });
 
   it('is accessible in empty and populated states, including narrow long-content layout', async () => {
@@ -196,9 +196,9 @@ describe('lr-permission-rules', () => {
     await expect(populated).to.be.accessible();
     expect(getComputedStyle(populated.shadowRoot!.querySelector('[part="rule-label"]')!).overflowWrap).to.equal('anywhere');
     const hostWidth = populated.getBoundingClientRect().width;
-    const fieldset = populated.shadowRoot!.querySelector('[part="base"]')!;
-    expect(fieldset.getBoundingClientRect().width).to.be.at.most(hostWidth);
-    expect(fieldset.scrollWidth).to.be.at.most(fieldset.clientWidth);
+    const group = populated.shadowRoot!.querySelector('[part="base"]')!;
+    expect(group.getBoundingClientRect().width).to.be.at.most(hostWidth);
+    expect(group.scrollWidth).to.be.at.most(group.clientWidth);
     const hostRect = populated.getBoundingClientRect();
     const row = populated.shadowRoot!.querySelector('[part="rule"]')!.getBoundingClientRect();
     const copy = populated.shadowRoot!.querySelector('[part="rule-copy"]')!.getBoundingClientRect();
@@ -460,3 +460,45 @@ it('paints light and dark option surfaces on the native decision select', async 
   expect(getComputedStyle(darkOption).backgroundColor).to.equal('rgb(10, 10, 10)');
   expect(getComputedStyle(darkOption).color).to.equal('rgb(250, 250, 250)');
 });
+
+for (const move of ['assigned before a reparent', 'assigned while detached', 'assigned after adoptNode'] as const) {
+  it(`announces the render cap once when the crossing write is ${move}`, async () => {
+    const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(3)}></lr-permission-rules>`);
+    const container = document.createElement('div');
+    const iframe = document.createElement('iframe');
+    document.body.append(container, iframe);
+    const otherDocument = iframe.contentDocument!;
+    const target = move === 'assigned after adoptNode' ? otherDocument : document;
+    const notice = (): string => el.shadowRoot!.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
+    const relocate = (write: () => void): void => {
+      if (move === 'assigned before a reparent') {
+        write();
+        container.append(el);
+      } else if (move === 'assigned while detached') {
+        el.remove();
+        write();
+        container.append(el);
+      } else {
+        otherDocument.adoptNode(el);
+        write();
+        otherDocument.body.append(el);
+      }
+    };
+    try {
+      relocate(() => { el.rules = manyRules(101); });
+      await el.updateComplete;
+      expect(notice()).to.not.equal('');
+      expect(sinkTexts('polite', target)).to.deep.equal([notice()]);
+
+      // Already over the limit: the same move is resting content, not a new crossing.
+      relocate(() => { el.rules = manyRules(102); });
+      await el.updateComplete;
+      expect(notice()).to.not.equal('');
+      expect(sinkTexts('polite', target)).to.deep.equal([]);
+    } finally {
+      el.remove();
+      container.remove();
+      iframe.remove();
+    }
+  });
+}

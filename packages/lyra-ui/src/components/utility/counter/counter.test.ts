@@ -483,4 +483,32 @@ describe('<lr-counter> hardening', () => {
       window.setTimeout = priorSchedule;
     }
   });
+
+  it('stops ticking when the next month or year lies beyond the Date range', async () => {
+    const maxDateMs = 8.64e15;
+    const day = 86_400_000;
+    const priorClock = Date.now;
+    let now = maxDateMs - 3 * day;
+    Date.now = () => now;
+    try {
+      for (const smallest of ['months', 'years'] as const) {
+        now = maxDateMs - 3 * day;
+        const target = maxDateMs - 5 * day;
+        expect(counterTickDelay(target, now, smallest, { [smallest]: 0 }, false)).to.equal(Number.POSITIVE_INFINITY);
+        const el = await fixture<LyraCounter>(html`
+          <lr-counter direction="up" largest-unit=${smallest} smallest-unit=${smallest} .date=${new Date(target)}></lr-counter>
+        `);
+        const { timer } = el as unknown as { timer: { pending: boolean } };
+        expect(texts(el, 'value'), smallest).to.deep.equal(['00']);
+        expect(timer.pending, `${smallest}: no boundary left`).to.equal(false);
+        now = maxDateMs - 795 * day;
+        el.date = new Date(maxDateMs - 800 * day);
+        await el.updateComplete;
+        expect(timer.pending, `${smallest}: a reachable boundary still ticks`).to.equal(true);
+        el.remove();
+      }
+    } finally {
+      Date.now = priorClock;
+    }
+  });
 });

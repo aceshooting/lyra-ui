@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { styleMap } from '../../internal/style-map.js';
 import { normalizeLabel } from '../../internal/accessible-name.js';
 import { getNumberFormat } from '../../internal/intl-cache.js';
-import { resolveListMove } from '../../internal/list-navigation.js';
+import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from '../../internal/list-navigation.js';
 import type { RegionRect } from '../../internal/region-hit-targets.js';
 
 interface RegionHighlightItem {
@@ -84,17 +84,20 @@ export function regionHighlightLabel(
 /** Moves focus along the action list with the arrow keys, Home and End (direction-aware under RTL).
  *  Every button keeps its native tab stop; this is a faster alternative to repeated Tab. */
 function moveHighlightActionFocus(root: ParentNode, rtl: boolean, e: KeyboardEvent, index: number, total: number): void {
-  if (e.shiftKey) return;
+  // A key an earlier handler claimed, composition and browser shortcuts are not navigation.
+  if (e.shiftKey || shouldIgnoreNavigationKey(e)) return;
+  const actions = root.querySelectorAll<HTMLElement>('[part="region-highlight-action"]');
   const nextIndex = resolveListMove(e, {
-    count: total,
+    count: Math.min(total, actions.length),
     current: index,
     orientation: 'both',
     direction: rtl ? 'rtl' : 'ltr',
     wrap: false,
+    isAvailable: candidate => isRovingTargetAvailable(actions[candidate]!),
   });
   if (nextIndex === null || nextIndex === index) return;
   e.preventDefault();
-  root.querySelectorAll<HTMLElement>('[part="region-highlight-action"]')[nextIndex]?.focus();
+  actions[nextIndex]?.focus();
 }
 
 /** The keyboard-reachable list of region-highlight actions shown beside two or more regions. */
@@ -108,11 +111,10 @@ export function renderRegionHighlightActions<T extends RegionHighlightItem & { r
   showActions = highlights.length >= 2,
 ): TemplateResult | typeof nothing {
   if (!showActions) return nothing;
-  return html`<div part="highlight-actions">
-    ${highlights.map((highlight, index) => {
-      const name = label(highlight, index, highlights.length);
-      return html`
-      <button
+  // Bound flush: the actions may inherit a white-space value that preserves template breaks.
+  return html`<div part="highlight-actions">${highlights.map((highlight, index) => {
+    const name = label(highlight, index, highlights.length);
+    return html`<button
         part="region-highlight-action"
         type="button"
         data-highlight-id=${highlight.id}
@@ -120,10 +122,6 @@ export function renderRegionHighlightActions<T extends RegionHighlightItem & { r
         aria-label=${name}
         @click=${() => activate(highlight.id)}
         @keydown=${(e: KeyboardEvent) => moveHighlightActionFocus(root, typeof rtl === 'function' ? rtl() : rtl, e, index, highlights.length)}
-      >
-        ${normalizeLabel(highlight.label) ?? name}
-      </button>
-    `;
-    })}
-  </div>`;
+      >${normalizeLabel(highlight.label) ?? name}</button>`;
+  })}</div>`;
 }

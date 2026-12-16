@@ -199,6 +199,15 @@ describe('graph node renderer admission', () => {
     } catch (error) { expect((error as Error).name).to.equal('AbortError'); }
     expect(calls).to.equal(1);
   });
+  it('reports a batch superseded by a prototype trap as aborted, whatever the trap answers', async () => {
+    for (const answer of [() => { throw new Error('superseded'); }, () => ({ custom: true })]) {
+      let current = true;
+      const input = new Proxy(mesh(), { getPrototypeOf() { current = false; return answer(); } });
+      let failure: unknown;
+      try { await admitGraphNodeRenderer(() => input, 1, context, () => current, async () => {}); } catch (error) { failure = error; }
+      expect((failure as Error | undefined)?.name).to.equal('AbortError');
+    }
+  });
   it('accepts the per-node face limit and refuses its successor', async () => {
     const repeated = (faces: number) => {
       const positions = new Float32Array(faces * 9), normals = new Float32Array(faces * 3);

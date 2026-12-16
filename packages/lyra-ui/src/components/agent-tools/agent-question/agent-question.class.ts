@@ -316,7 +316,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
       ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}
       ${this.requester ? html`<p part="requester">${this.requester}</p>` : nothing}
       ${this.message ? html`<p part="message">${this.message}</p>` : nothing}
-      ${this.schema === EMPTY_SCHEMA ? nothing : this.supportedSchema ? html`<lr-tool-param-form .schema=${this.schema} .value=${this.value}
+      ${this.schema === EMPTY_SCHEMA ? nothing : this.supportedSchema ? html`<lr-tool-param-form .strings=${this.strings} .schema=${this.schema} .value=${this.value}
         .disabled=${this.inactive} @lr-input=${(event: CustomEvent<{ value: ToolParamFormValue }>) => this.input(event, requestId)}></lr-tool-param-form>`
         : html`<p part="error">${this.localize('agentQuestionUnsupported')}</p>`}
       ${this.formLoadFailed && this.schema !== EMPTY_SCHEMA && this.supportedSchema

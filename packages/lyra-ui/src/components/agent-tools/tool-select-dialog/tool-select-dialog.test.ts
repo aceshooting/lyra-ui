@@ -16,11 +16,7 @@ import type {
 } from '../../lr-tool-select-dialog.js';
 import type { LyraCheckbox } from '../../lr-checkbox.js';
 import type { LyraSwitch } from '../../lr-switch.js';
-import {
-  hoverUntilMatched,
-  resetMouse,
-  sendMouse,
-} from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
 // These locale-formatting fixtures intentionally retain English messages.
 expectLocaleFallback('ar-EG', [
@@ -85,6 +81,8 @@ it('lets each body hover-outline longhand be retinted independently and keeps th
     expect(hovered.outlineOffset).to.equal('-2px');
 
     await sendMouse({ type: 'down' });
+    // The press must keep the outline: give it two frames to change before asserting it did not.
+    await settlePointer();
     const pressed = getComputedStyle(body);
     expect(pressed.outlineWidth).to.equal('3px');
     expect(pressed.outlineStyle).to.equal('dashed');

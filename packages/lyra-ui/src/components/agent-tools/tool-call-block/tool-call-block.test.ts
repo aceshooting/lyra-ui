@@ -982,3 +982,103 @@ it('fails closed on revoked Proxy payloads and hits the redaction cache for NaN 
   const second = redactToolDetail({ args: Number.NaN, result: Number.NaN, error: Number.NaN }, paths, '[redacted]', first);
   expect(second).to.equal(first);
 });
+
+describe('redactedFields assignment', () => {
+  const mount = (): Promise<Block> => fixture<Block>(html`<lr-tool-call-block
+    name="lookup"
+    expanded
+    .args=${{ secret: 'token', other: 'plain' }}
+  ></lr-tool-call-block>`);
+  const shownArgs = (el: Block): unknown =>
+    (el.shadowRoot!.querySelector('lr-json-viewer') as HTMLElement & { data: unknown }).data;
+
+  it('stays fully masked when an unreadable list is written back from the getter', async () => {
+    const revoked = Proxy.revocable(['args.secret'], {});
+    revoked.revoke();
+    const el = await mount();
+    el.redactedFields = revoked.proxy;
+    await settleChildren(el);
+    expect(shownArgs(el)).to.equal('Value hidden');
+
+    el.redactedFields = el.redactedFields; // eslint-disable-line no-self-assign
+    await settleChildren(el);
+    expect(shownArgs(el)).to.equal('Value hidden');
+
+    // A genuinely new list still takes over.
+    el.redactedFields = ['args.secret'];
+    await settleChildren(el);
+    expect(shownArgs(el)).to.deep.equal({ secret: 'Value hidden', other: 'plain' });
+    el.redactedFields = [];
+    await settleChildren(el);
+    expect(shownArgs(el)).to.deep.equal({ secret: 'token', other: 'plain' });
+  });
+
+  it('reports exactly the list it masks when the source answers two reads differently', async () => {
+    let reads = 0;
+    const flipping = new Proxy(['args.secret'], {
+      getOwnPropertyDescriptor(target, key) {
+        const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+        if (key !== '0' || !descriptor) return descriptor;
+        reads += 1;
+        return { ...descriptor, value: reads === 1 ? 'args.secret' : 'args.other' };
+      },
+    });
+    const el = await mount();
+    el.redactedFields = flipping;
+    await settleChildren(el);
+    expect(shownArgs(el)).to.deep.equal({ secret: 'Value hidden', other: 'plain' });
+    expect(el.redactedFields).to.deep.equal(['args.secret']);
+  });
+
+  for (const trigger of [1, 2]) {
+    it(`keeps the getter and the mask together when length read ${trigger} assigns another list`, async () => {
+      const el = await mount();
+      let reads = 0;
+      const reentrant = new Proxy(['args.secret'], {
+        getOwnPropertyDescriptor(target, key) {
+          if (key === 'length' && ++reads === trigger) el.redactedFields = ['args.other'];
+          return Reflect.getOwnPropertyDescriptor(target, key);
+        },
+      });
+      el.redactedFields = reentrant;
+      await settleChildren(el);
+      const masked = Object.entries(shownArgs(el) as Record<string, unknown>)
+        .filter(([, value]) => value === 'Value hidden')
+        .map(([key]) => `args.${key}`);
+      expect(masked).to.have.length(1);
+      expect(el.redactedFields).to.deep.equal(masked);
+    });
+  }
+
+  it('keeps the rendered payload when the same paths are assigned again, and rereads a mutated list', async () => {
+    const el = await mount();
+    const paths = ['args.secret'];
+    el.redactedFields = paths;
+    await settleChildren(el);
+    const shown = shownArgs(el);
+    const exposed = el.redactedFields;
+    for (const again of [paths, el.redactedFields, ['args.secret']]) {
+      el.redactedFields = again;
+      el.requestUpdate();
+      await settleChildren(el);
+      expect(shownArgs(el) === shown).to.equal(true);
+      expect(el.redactedFields === exposed).to.equal(true);
+    }
+
+    paths.push('args.other');
+    el.redactedFields = paths;
+    await settleChildren(el);
+    expect(shownArgs(el)).to.deep.equal({ secret: 'Value hidden', other: 'Value hidden' });
+    expect(el.redactedFields).to.deep.equal(['args.secret', 'args.other']);
+  });
+
+  it('exposes each oversized list and masks every branch for it', async () => {
+    const el = await mount();
+    for (const prefix of ['a', 'b']) {
+      el.redactedFields = Array.from({ length: 101 }, (_, index) => `args.${prefix}${index}`);
+      await settleChildren(el);
+      expect(shownArgs(el)).to.equal('Value hidden');
+      expect(el.redactedFields[0]).to.equal(`args.${prefix}0`);
+    }
+  });
+});

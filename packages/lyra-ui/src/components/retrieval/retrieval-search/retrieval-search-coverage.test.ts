@@ -230,8 +230,9 @@ describe('lr-retrieval-search coverage backfill', () => {
 
     el.accessibleLabel = 'JS search label';
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal(null);
-    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('role')).to.equal(null);
+    // A JS-only label never reaches the host attribute, so it names the shadow landmark.
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('JS search label');
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('role')).to.equal('search');
 
     el.accessibleLabel = '';
     await el.updateComplete;

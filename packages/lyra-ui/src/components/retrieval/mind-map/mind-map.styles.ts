@@ -39,7 +39,9 @@ export const styles = css`
   }
   .node-hit {
     fill: none;
-    stroke: transparent;
+    /* WebKit skips a fully transparent stroke, and a zero-length line, in native pointer targeting. */
+    stroke: var(--lr-color-text);
+    stroke-opacity: 0.001;
     stroke-width: var(--lr-icon-button-size);
     stroke-linecap: round;
     vector-effect: non-scaling-stroke;

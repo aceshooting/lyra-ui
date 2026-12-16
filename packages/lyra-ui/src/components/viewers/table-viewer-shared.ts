@@ -23,6 +23,26 @@ import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { getNumberFormat } from '../../internal/intl-cache.js';
 import { ViewerAnnouncementController } from './viewer-announcements.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from './viewer-search-limits.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../internal/data-descriptors.js';
+
+/** A caller anchor's `cell-range` fields, read as own data so an accessor cannot throw into an
+ *  update or answer differently on each read; `undefined` for any other or malformed anchor. */
+export function ownCellRangeAnchor(anchor: unknown): { range: string; sheet?: string } | undefined {
+  try {
+    if (anchor === null || typeof anchor !== 'object') return undefined;
+    const read = (key: string): unknown => {
+      const descriptor = getOwnDataDescriptor(anchor, key);
+      return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+    };
+    if (read('kind') !== 'cell-range') return undefined;
+    const range = read('range');
+    const sheet = read('sheet');
+    if (typeof range !== 'string' || (sheet !== undefined && typeof sheet !== 'string')) return undefined;
+    return sheet === undefined ? { range } : { range, sheet };
+  } catch {
+    return undefined;
+  }
+}
 
 export type TableViewerScrollMode = 'self' | 'page';
 export const tableViewerScrollMode = literalSetConverter<TableViewerScrollMode>(['self', 'page'], 'self');
@@ -136,6 +156,14 @@ export interface TableViewerHooks<M> {
   supersededInputs?(): readonly string[];
 }
 
+/** The rendered column range for `count` columns: the visible inline range plus a small overscan,
+ *  at most `limit` columns. Rendering and page-scroll checks share it so they never disagree. */
+function columnRange(count: number, limit: number, offset: number, allocation: number, width: number): { start: number; end: number } {
+  const start = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor(offset / width) - 2));
+  const end = Math.min(count, start + Math.max(1, limit), Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
+  return { start, end };
+}
+
 /** Lifecycle, search state, highlights and scrolling shared by the csv, dataset and spreadsheet viewers. */
 export class TableViewerController<M extends { row: number; col: number }> {
   readonly search: ViewerSearchState<M[]>;
@@ -191,8 +219,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     }
     let windowChanged = false;
     for (const current of this.windows.values()) {
-      const start = Math.min(Math.max(0, current.count - 1), Math.max(0, Math.floor(offset / width) - 2));
-      const end = Math.min(current.count, Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
+      const { start, end } = columnRange(current.count, current.limit, offset, allocation, width);
       if (start !== current.start || end !== current.end) {
         windowChanged = true;
         break;
@@ -221,6 +248,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private lastLocale = '';
   private pendingResetEvent = false;
   private readonly detached: DeferredTeardown;
+  private searchRetired = false;
   private searchCorpus?: {
     source: unknown;
     locale: string;
@@ -306,7 +334,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
 
   /** After `super.willUpdate()`; `sheets` keeps sheet-qualified highlights for a multi-sheet viewer. */
-  willUpdate(changed: PropertyValues, highlights: readonly LyraHighlight[], activeHighlightId: string | null, sheets: boolean): void {
+  willUpdate(changed: PropertyValues, highlights: readonly LyraHighlight[], activeHighlightId: string | null, sheets: boolean, state?: { kind: string }): void {
     if (changed.has('scrollMode')) {
       this.invalidateGeometry();
       this.syncPageListeners();
@@ -315,7 +343,9 @@ export class TableViewerController<M extends { row: number; col: number }> {
     // Column offsets belong to the scrollport that reported them.
     if (changed.has('scrollMode') || changed.has('activeSheetIndex')) this.windows.clear();
     if (changed.has('fetchState')) { this.invalidateGeometry(); this.scroll.cancel(); this.renderers.clear(); this.windows.clear(); this.rowHighlights.clear(); }
-    if (changed.has('src') || changed.has('rows') || changed.has('table') || changed.has('workbook')) {
+    if (state && changed.has('fetchState')) this.retireSearchContent(state);
+    // A data source takes search over from the legacy inputs: their query and corpus retire too.
+    if (changed.has('src') || changed.has('rows') || changed.has('table') || changed.has('workbook') || changed.has('dataSource')) {
       this.invalidateGeometry();
       this.searchCorpus = undefined;
       this.renderers.clear();
@@ -327,10 +357,11 @@ export class TableViewerController<M extends { row: number; col: number }> {
     if (changed.has('highlights') || changed.has('activeHighlightId')) {
       this.rowHighlights.clear();
       this.highlights = prioritizedHighlightCandidates(highlights, activeHighlightId).flatMap((highlight) => {
-        if (highlight.anchor.kind !== 'cell-range' || (!sheets && highlight.anchor.sheet)) return [];
-        const parsed = parseCellRange(highlight.anchor.range);
+        const anchor = ownCellRangeAnchor(highlight.anchor);
+        if (!anchor || (!sheets && anchor.sheet)) return [];
+        const parsed = parseCellRange(anchor.range);
         if (!parsed) return [];
-        return [sheets ? { highlight, parsed, sheet: highlight.anchor.sheet ?? parsed.sheet } : { highlight, parsed }];
+        return [sheets ? { highlight, parsed, sheet: anchor.sheet ?? parsed.sheet } : { highlight, parsed }];
       });
     }
   }
@@ -352,6 +383,23 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.lastLocale = locale;
       if (this.search.query) this.hooks.schedule(() => { void this.hooks.research(this.search.query); }, 'search');
     }
+  }
+
+  /** Matches and indexed text describe one loaded state. The query outlives a failed or released
+   *  one, for `replaySearch()` to run against the content that loads next. */
+  private retireSearchContent(state: { kind: string }): void {
+    if (this.searchCorpus?.source !== state) this.searchCorpus = undefined;
+    if (state.kind === 'loaded' || !this.search.matches.length) return;
+    this.searchRetired = true;
+    this.pendingResetEvent ||= this.host.isConnected;
+    this.search.matches = [];
+    this.search.exact = true;
+    this.search.activeIndex = -1;
+  }
+
+  /** Searches host-supplied content again once it loads after its matches were retired. */
+  replaySearch(): void {
+    if (this.searchRetired && this.search.query) this.hooks.schedule(() => { void this.hooks.research(this.search.query); }, 'search');
   }
 
   private reloads(changed: PropertyValues, key: string): boolean {
@@ -423,7 +471,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
     const style = view?.getComputedStyle(this.host);
     const widthToken = style?.getPropertyValue('--lr-size-8rem').trim() || '8rem';
     const heightToken = style?.getPropertyValue('--lr-size-3rem').trim() || '3rem';
-    this.geometryWidth = Math.max(1, resolveCssTokenLength(widthToken, { host: this.host }) ?? 1);
+    // An unresolvable token keeps the 8rem default width, so the column window stays bounded.
+    this.geometryWidth = Math.max(1, resolveCssTokenLength(widthToken, { host: this.host }) ?? 128);
     this.rowHeightPx = Math.max(1, resolveCssTokenLength(heightToken, { host: this.host }) ?? 48);
     if (this.hooks.pageScroll?.() && view) {
       const rect = this.host.getBoundingClientRect();
@@ -450,10 +499,12 @@ export class TableViewerController<M extends { row: number; col: number }> {
     const allocation = this.geometryAllocation!;
     let window = this.windows.get(key);
     const offset = this.hooks.pageScroll?.() ? this.forcedPageOffset ?? this.pageOffset : window?.offset ?? 0;
-    const start = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor(offset / width) - 2));
-    const end = Math.min(count, start + Math.max(1, limit), Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
+    const { start, end } = columnRange(count, limit, offset, allocation, width);
     if (!window || window.count !== count || window.width !== width || window.limit !== limit || window.start !== start || window.end !== end) {
-      window = { start, end, count, width, limit, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` } };
+      window = { start, end, count, width, limit, offset, columns: Array.from({ length: end - start }, (_, index) => start + index), style: count > 0
+        ? { 'grid-template-columns': `repeat(${count},minmax(var(--lr-size-8rem),1fr))`, 'min-inline-size': `calc(${count} * var(--lr-size-8rem))` }
+        // `repeat(0, ...)` is invalid CSS; a table without columns has no tracks.
+        : { 'grid-template-columns': 'none', 'min-inline-size': '0' } };
       this.windows.set(key, window);
     }
     return window;
@@ -519,7 +570,10 @@ export class TableViewerController<M extends { row: number; col: number }> {
     scan: (visit: (text: string, match: M) => boolean) => void,
     source: unknown = scan,
   ): Promise<number> {
+    // The published query is always a string; anything else is an empty search.
+    query = typeof query === 'string' ? query : '';
     this.search.query = query;
+    this.searchRetired = false;
     const locale = this.hooks.locale();
     this.lastLocale = locale;
     const bounded = boundedViewerSearchQuery(query, locale);
@@ -654,6 +708,7 @@ export class TableViewerSourceController implements ReactiveController {
   private loaded = false;
   private pendingPaint = false;
   private sourceRows = this.makeRows();
+  private searchable = false;
   private searchRunning = false;
   private queuedSearch?: () => Promise<void>;
   private searchIntent = 0;
@@ -724,14 +779,20 @@ export class TableViewerSourceController implements ReactiveController {
       let sheets: SourceSheet[];
       if (this.hooks.workbook) {
         const raw = (source as LyraWorkbookSource).sheets;
-        if (!Array.isArray(raw) || raw.length > 256) throw new LyraResourceLimitError();
+        if (!Array.isArray(raw)) throw new TypeError('Invalid source sheets');
+        if (raw.length > 256) throw new LyraResourceLimitError();
         const keys = new Set<string>(), names = new Set<string>();
-        sheets = raw.map(entry => {
-          if (!entry || typeof entry.key !== 'string' || !entry.key || typeof entry.name !== 'string' || !entry.name || keys.has(entry.key) || names.has(entry.name)) throw new TypeError('Invalid source sheet');
-          if (entry.key.length > 65536 || entry.name.length > 65536) throw new LyraResourceLimitError();
-          keys.add(entry.key); names.add(entry.name);
-          return Object.freeze({ key: entry.key, name: entry.name, data: entry.data });
-        });
+        sheets = [];
+        for (let index = 0; index < raw.length; index++) {
+          // Each descriptor field is read once, so an accessor cannot answer validation and use differently.
+          const entry: unknown = raw[index];
+          if (!entry || typeof entry !== 'object') throw new TypeError('Invalid source sheet');
+          const { key, name, data } = entry as { key: unknown; name: unknown; data: unknown };
+          if (typeof key !== 'string' || !key || typeof name !== 'string' || !name || keys.has(key) || names.has(name)) throw new TypeError('Invalid source sheet');
+          if (key.length > 65536 || name.length > 65536) throw new LyraResourceLimitError();
+          keys.add(key); names.add(name);
+          sheets.push(Object.freeze({ key, name, data: data as LyraTabularSource }));
+        }
       } else sheets = [{ key: '', name: '', data: source as LyraTabularSource }];
       if (!this.current(epoch)) return;
       this.sheets = Object.freeze(sheets);
@@ -743,14 +804,15 @@ export class TableViewerSourceController implements ReactiveController {
     }
   }
 
+  private failureMessage(error: unknown): string {
+    return this.hooks.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad');
+  }
   private current(epoch: number): boolean { return epoch === this.epoch && this.hooks.source() === this.bound && this.host.isConnected; }
   private fail(error: unknown): void {
     if (this.failure === error) return;
     this.failure = error;
     if (this.host.hasUpdated) {
-      this.chrome.announcements.announceAssertive(
-        this.hooks.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad'),
-      );
+      this.chrome.announcements.announceAssertive(this.failureMessage(error));
     }
     this.hooks.error(error);
     this.notify();
@@ -777,6 +839,9 @@ export class TableViewerSourceController implements ReactiveController {
       const cellAt = data.cellAt; if (!current()) return false;
       const readCells = data.readCells; if (!current()) return false;
       if (typeof columnAt !== 'function' || (typeof cellAt === 'function') === (typeof readCells === 'function')) throw new TypeError('Invalid cell source');
+      // Read once per binding: a repaint runs no provider code that could replace what it paints.
+      const search = this.hooks.workbook ? (this.bound as LyraWorkbookSource).search : data.search; if (!current()) return false;
+      this.searchable = typeof search === 'function';
       this.sheetRevision = revision; this.rows = rows; this.columns = columns;
       this.sourceRows = this.makeRows(); this.loaded = true;
       this.host.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.scrollToIndex(0, { align: 'start', behavior: 'auto' });
@@ -917,7 +982,7 @@ export class TableViewerSourceController implements ReactiveController {
     </div>`;
   }
   render(): TemplateResult {
-    if (this.failure) return html`<div part="error">${this.hooks.localize(isResourceLimitError(this.failure) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad')}</div>`;
+    if (this.failure) return html`<div part="error">${this.failureMessage(this.failure)}</div>`;
     if (!this.loaded || !this.sheet || !this.columns) return html`<p class="empty-note">${this.hooks.localize('noData')}</p>`;
     const epoch = this.epoch, intent = this.sheetIntent;
     const current = () => this.current(epoch) && this.sheetIntent === intent;
@@ -925,15 +990,14 @@ export class TableViewerSourceController implements ReactiveController {
       const window = this.chrome.columnWindow(this, this.columns, 100);
       this.prepareColumns(window.columns);
       if (!current()) return html``;
-      if (this.failure) return html`<div part="error">${this.hooks.localize('documentPreviewFailedToLoad')}</div>`;
+      if (this.failure) return html`<div part="error">${this.failureMessage(this.failure)}</div>`;
       const view = this.host.ownerDocument.defaultView;
       const height = this.chrome.rowHeight();
       const header = this.hooks.header();
-      const search = this.hooks.workbook ? (this.bound as LyraWorkbookSource).search : this.sheet.data.search;
       const content = html`
         ${this.busy ? html`<p part="spinner" class="empty-note">${this.hooks.localize('loadingDocument')}</p>` : nothing}
-        ${typeof search !== 'function' ? html`<p part="search-status" class="empty-note">${this.hooks.localize('sourceSearchUnavailable')}</p>` : nothing}
-        <div part=${this.hooks.headerPart === 'header-cell' ? 'table' : 'sheet'} role="table" aria-label=${this.hooks.workbook ? this.sheet.name : this.hooks.label(this.rows)} aria-rowcount=${this.rows + Number(header)} aria-colcount=${this.columns}
+        ${!this.searchable ? html`<p part="search-status" class="empty-note">${this.hooks.localize('sourceSearchUnavailable')}</p>` : nothing}
+        <div part=${this.hooks.headerPart === 'header-cell' ? 'table' : 'sheet'} role="table" aria-label=${this.hooks.workbook ? normalizeLabel(this.sheet.name) ?? this.hooks.label(this.rows) : this.hooks.label(this.rows)} aria-rowcount=${this.rows + Number(header)} aria-colcount=${this.columns}
           @scroll=${(event: Event) => { this.chrome.scrollColumns(this, event.currentTarget as HTMLElement); }}>
           ${header ? html`<div part="header-row" role="row" aria-rowindex="1" style=${styleMap(window.style)}>${this.labels.map((column, index) => this.chrome.renderCell(column.label, this.columnStart + index,
             this.chrome.highlightsForRow(1, this.hooks.workbook ? this.sheet?.name : undefined), 'columnheader', this.hooks.headerPart, this.hooks.colorVar, this.hooks.activeHighlight(), this.columns))}</div>` : nothing}
@@ -957,12 +1021,13 @@ export class TableViewerSourceController implements ReactiveController {
     } catch (error) {
       if (!current()) return html``;
       this.fail(error);
-      return html`<div part="error">${this.hooks.localize(isResourceLimitError(error) ? 'documentPreviewResourceTooLarge' : 'documentPreviewFailedToLoad')}</div>`;
+      return html`<div part="error">${this.failureMessage(error)}</div>`;
     }
   }
 
-  async revealAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (anchor.kind !== 'cell-range') return false;
+  async revealAnchor(target: LyraAnchor): Promise<boolean> {
+    const anchor = ownCellRangeAnchor(target);
+    if (!anchor) return false;
     const range = parseCellRange(anchor.range);
     if (!range) return false;
     const name = anchor.sheet ?? range.sheet;
@@ -976,6 +1041,9 @@ export class TableViewerSourceController implements ReactiveController {
     if (!Number.isSafeInteger(row) || row < (this.hooks.header() ? -1 : 0) || row >= this.rows || !Number.isSafeInteger(column) || column < 0 || column >= this.columns) return false;
     const lease = this.authority.begin('reveal', this.locale);
     if (!lease) return false;
+    // Render the selected sheet now: a microtask-deferred repaint would let the awaits below settle
+    // against the outgoing sheet's DOM.
+    this.hooks.repaint();
     await this.host.updateComplete;
     if (!lease.isCurrent()) return false;
     await this.chrome.showColumn(this, column, this.hooks.scrollContainer?.() ?? this.host.shadowRoot?.querySelector('[part="sheet"]') ?? null);
@@ -984,7 +1052,7 @@ export class TableViewerSourceController implements ReactiveController {
     const previousRow = this.firstRow, sheet = this.sheet, epoch = this.epoch;
     const pending: { row: number; range?: { row: number; visible: number } } = { row };
     this.revealWindow = pending;
-    this.firstRow = row; this.activeRow = row; this.requestWindow(); this.notify();
+    this.firstRow = row; this.activeRow = row; this.requestWindow(); this.hooks.repaint();
     // Until the list scrolls, its range events still describe the old rows; a reveal retired in
     // between must hand the window back to them or the visible rows stay blank.
     const abandon = (): false => {
@@ -1025,8 +1093,11 @@ export class TableViewerSourceController implements ReactiveController {
   }
 
   async search(query: string): Promise<number> {
+    // A source assigned in the same task is bound before the search reads it.
+    this.update();
     const intent = this.beginSearchChange();
     if (intent === undefined) return 0;
+    query = typeof query === 'string' ? query : '';
     this.searchState.query = query;
     const bounded = boundedViewerSearchQuery(query, this.locale);
     if (!bounded.needle || !bounded.accepted) { this.searchState.publish([], bounded.accepted); return 0; }
@@ -1062,7 +1133,11 @@ export class TableViewerSourceController implements ReactiveController {
           if (hits.length) await this.reveal(hits[0]!.sheetIndex, hits[0]!.row, hits[0]!.col);
           if (lease.isCurrent()) resolve(hits.length);
         } catch (error) { if (lease.isCurrent()) { this.fail(error); this.searchState.publish([], false); resolve(0); } }
-        finally { this.searchRunning = false; const next = this.queuedSearch; this.queuedSearch = undefined; if (next) void next(); }
+        finally {
+          // A superseded run settles too; a settled promise ignores this.
+          resolve(0);
+          this.searchRunning = false; const next = this.queuedSearch; this.queuedSearch = undefined; if (next) void next();
+        }
       };
       if (this.searchRunning) this.queuedSearch = run; else void run();
     });

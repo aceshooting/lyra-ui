@@ -2,7 +2,7 @@ import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { fixture, expect, html, oneEvent, aTimeout, waitUntil, nextFrame } from '@open-wc/testing';
 import '../../lr-compare-panel.js';
 import type { LyraComparePanel } from '../../lr-compare-panel.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
@@ -519,14 +519,10 @@ describe('selected vote-button pointer feedback', () => {
     expect(getComputedStyle(selected).backgroundColor).to.equal('rgb(0, 51, 102)');
 
     try {
-      await resetMouse();
-      await moveMouseTo(selected);
-      // Poll rather than assert immediately: a hover repaint that DOES happen needs a frame to
-      // land, so an instant assertion would pass for the wrong reason.
-      await waitUntil(
-        () => getComputedStyle(selected).borderTopColor !== '',
-        'the hovered vote button never resolved a computed style'
-      );
+      // Land the pointer for real, then give a hover repaint two frames: reading straight after
+      // the move would pass whether or not the hover tint later replaced the selected fill.
+      await hoverUntilMatched(selected, 'the pointer never hovered the selected vote button');
+      await settlePointer();
       expect(getComputedStyle(selected).backgroundColor).to.equal('rgb(0, 51, 102)');
     } finally {
       await resetMouse();
@@ -788,6 +784,28 @@ it('paints the selected vote button with system highlight colors in forced-color
     expect(style.outlineStyle).to.equal('solid');
     expect(style.outlineColor).to.equal(resolvedInShadow(el, 'outline-color: CanvasText', 'outline-color'));
   } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('keeps the selected vote button readable while pressed in forced-colors mode', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraComparePanel>(html`<lr-compare-panel data-lr-theme-scope vote="a" style="--lr-transition-fast: 0s"></lr-compare-panel>`);
+    const selected = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="vote-button"][data-selected]')!;
+    await hoverUntilMatched(selected, 'selected vote button receives hover');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => selected.matches(':active'), 'the selected vote button is pressed');
+    const style = getComputedStyle(selected);
+    expect(style.backgroundColor).to.equal(resolvedInShadow(el, 'background-color: Highlight', 'background-color'));
+    expect(style.color).to.equal(resolvedInShadow(el, 'color: HighlightText', 'color'));
+  } finally {
+    await resetMouse();
     await setForcedColors('none');
   }
 });

@@ -9,6 +9,7 @@ import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { isModifiedOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { revealWithinScrollParent, trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -580,7 +581,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   revealSourceKey(key: string): Promise<boolean> {
     this.searchController?.supersedeSteps();
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy, () => this.syncSource());
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -621,7 +622,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   }
   private readonly onSourceRowCopyKeyDown = (event: KeyboardEvent): void => {
     const backKey = this.effectiveDirection === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === backKey) {
+    if (event.key === backKey && !event.shiftKey && !shouldIgnoreNavigationKey(event)) {
       const row = (event.currentTarget as Element | null)?.closest<HTMLElement>('[part~="source-row"]');
       if (row) {
         event.preventDefault();
@@ -634,7 +635,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   };
 
   private readonly onSourceShellKeyDown = (event: KeyboardEvent): void => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // The row's own navigation has already claimed these arrows, so only modifiers and composition
+    // stop the hand-off to the copy button.
+    if (event.shiftKey || isModifiedOrComposingKey(event)) return;
     const target = event.target as HTMLElement | null;
     if (!target || !target.matches('[part~="source-row"]')) return;
     const forwardKey = this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
@@ -1228,7 +1231,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
             : nothing}
           @click=${() => toggleable && this.toggleNode(pathKey, expanded)}
         >
-          <span class="chevron">${chevronIcon()}</span>
+          ${toggleable // The hidden toggle only keeps the column width; most rows are leaves.
+            ? html`<span class="chevron">${chevronIcon()}</span>`
+            : nothing}
         </button>
         ${keyLabel !== undefined
           ? html`<span
@@ -1498,7 +1503,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (this.treeSource !== undefined) return this.renderSource();
     const deps = [this.dataSnapshot, this.searchState, this.expandedOverrides, this.expandDepth,
       this.copyable, this.copyFeedback.state, this.strings, this.effectiveLocale,
-      lyraLocaleCatalogVersion(this.effectiveLocale), this.renderMessageLocale,
+      this.renderMessageLocale,
       lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxNodes];
     let memo = this.treeMemo;
     if (!memo || deps.some((value, index) => value !== memo!.deps[index])) {

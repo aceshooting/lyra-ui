@@ -11,6 +11,9 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { viewerHostOwnsName, viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { styles } from './openapi-viewer.styles.js';
+import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { projectStringList } from '../../../internal/data-descriptors.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_schemaViewerRequired, LYRA_DEFAULT_search, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
@@ -93,8 +96,12 @@ export interface OpenapiOperationRequest {
   readonly signal: AbortSignal;
 }
 
+// `input` is composed too: typing in the search, parameter and body fields is internal state.
 const CHILD_EVENTS = ['lr-schema-select', 'lr-copy', 'lr-copy-error', 'lr-error', 'lr-load', 'lr-toggle-request',
-  'lr-toggle', 'lr-line-activate', 'lr-text-select'] as const;
+  'lr-toggle', 'lr-line-activate', 'lr-text-select', 'input'] as const;
+/** Sample languages retained from `clients`, and the longest language name accepted. */
+const MAX_CLIENTS = 8;
+const MAX_CLIENT_NAME_LENGTH = 64;
 
 export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>;
 
@@ -136,8 +143,23 @@ export class LyraOpenapiViewer extends LyraElement {
   @property({ attribute: 'hash-prefix' }) hashPrefix = '';
   /** Opt-in request handler, called only when the user submits the selected operation. */
   @property({ attribute: false }) operationFetcher?: OpenapiOperationFetcher;
-  /** Sample languages. Authored x-codeSamples take precedence over HTTP, JavaScript and curl templates. */
-  @property({ attribute: false }) clients?: readonly string[];
+  private _clients?: readonly string[];
+  /** Sample languages. Authored x-codeSamples take precedence over HTTP, JavaScript and curl templates.
+   *  The array is copied and frozen on assignment: at most 8 own string entries of up to 64
+   *  characters are kept, later mutation of the assigned array has no effect, and an array with an
+   *  accessor entry (or any non-array value) is ignored, as if unset. */
+  @property({ attribute: false })
+  get clients(): readonly string[] | undefined {
+    return this._clients;
+  }
+  set clients(value: readonly string[] | undefined) {
+    const previous = this._clients;
+    const projected = projectStringList(value, MAX_CLIENTS);
+    this._clients = projected
+      ? Object.freeze(projected.filter(name => name.length > 0 && name.length <= MAX_CLIENT_NAME_LENGTH))
+      : undefined;
+    this.requestUpdate('clients', previous);
+  }
   @state() private reference?: ReturnType<typeof readReference>;
   @state() private status: 'empty' | 'loading' | 'ready' | 'error' = 'empty';
   @state() private filter = '';
@@ -145,6 +167,7 @@ export class LyraOpenapiViewer extends LyraElement {
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private readonly source: ViewerSourceController = new ViewerSourceController(this, {
     maxBytes: 4 * 1024 * 1024,
+    retainAcrossMove: () => true,
     load: async (response, token) => {
       const text = await this.source.readText(response);
       if (this.source.isStale(token) || this.spec !== undefined) return;
@@ -155,6 +178,11 @@ export class LyraOpenapiViewer extends LyraElement {
 
   @state() private outcome?: { pending?: boolean; failed?: boolean; text?: string; status?: number };
   private execution?: AbortController;
+  /** Each execution and each source assignment gets its own announcement, even when repeated. */
+  private attempt = 0;
+  private sourceEpoch = 0;
+  /** Set while keyboard focus sits on the execution controls, so it follows them as they change. */
+  private actionFocus = false;
 
   private cancelExecution(): void {
     this.execution?.abort();
@@ -184,7 +212,8 @@ export class LyraOpenapiViewer extends LyraElement {
 
   private bindHashWindow(): void {
     this.hashWindow?.removeEventListener('hashchange', this.readHash);
-    this.hashWindow = this.isConnected ? (this.ownerDocument.defaultView ?? undefined) : undefined;
+    // A global listener exists only while a fragment namespace is set.
+    this.hashWindow = this.isConnected && this.hashPrefix ? (this.ownerDocument.defaultView ?? undefined) : undefined;
     this.hashWindow?.addEventListener('hashchange', this.readHash);
     this.readHash();
   }
@@ -201,15 +230,22 @@ export class LyraOpenapiViewer extends LyraElement {
     } catch { /* The embedding document may restrict history access. */ }
   }
 
-  override disconnectedCallback(): void {
+  /** A same-task DOM move keeps the reference, selection and pending request; a genuine
+   *  disconnect ends them. */
+  private readonly detached = new DeferredTeardown(() => {
     this.cancelExecution();
     this.hashWindow?.removeEventListener('hashchange', this.readHash);
     this.hashWindow = undefined;
+  });
+
+  override disconnectedCallback(): void {
+    this.detached.schedule();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.detached.flush();
     this.source.cancel();
     this.cancelExecution();
     this.announcements.adopted();
@@ -223,6 +259,7 @@ export class LyraOpenapiViewer extends LyraElement {
       for (const type of CHILD_EVENTS) this.renderRoot.addEventListener(type, this.stopChildEvent);
       this.eventsSealed = true;
     }
+    if (this.detached.cancel()) return;
     this.bindHashWindow();
     if (this.hasUpdated && this.src && this.spec === undefined) this.requestUpdate('src', undefined);
   }
@@ -232,8 +269,9 @@ export class LyraOpenapiViewer extends LyraElement {
     // A defined spec takes precedence, so a src change alone is inert while it is set.
     const sourceChanged = changed.has('spec') || (changed.has('src') && this.spec === undefined);
     if (changed.has('operationFetcher') || sourceChanged) this.cancelExecution();
-    if (changed.has('hashPrefix')) this.readHash();
+    if (changed.has('hashPrefix')) this.bindHashWindow();
     if (!sourceChanged) return;
+    this.sourceEpoch++;
     this.searchText = new WeakMap();
     this.resolvedOperations = new WeakMap();
     this.source.cancel();
@@ -257,12 +295,40 @@ export class LyraOpenapiViewer extends LyraElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.announcements.transition('source', this.status, this.message());
+    this.announcements.transition(
+      'source',
+      this.status === 'error' ? `error:${this.sourceEpoch}` : this.status,
+      this.message(),
+      this.status === 'error' ? 'assertive' : this.status === 'loading' ? 'polite' : undefined,
+    );
     const outcome = this.outcome;
-    if (outcome?.pending) this.announcements.transition('execution', 'loading', this.localize('loading'));
-    else if (outcome?.failed) this.announcements.transition('execution', 'error', this.localize('statusError'));
-    else if (outcome?.status !== undefined) this.announcements.transition('execution', 'complete', `HTTP ${this.formatHttpStatus(outcome.status)}`, 'polite');
+    const attempt = this.attempt;
+    if (outcome?.pending) this.announcements.transition('execution', `loading:${attempt}`, this.localize('loading'), 'polite');
+    else if (outcome?.failed) this.announcements.transition('execution', `error:${attempt}`, this.localize('statusError'), 'assertive');
+    else if (outcome?.status !== undefined) this.announcements.transition('execution', `complete:${attempt}`, `HTTP ${this.formatHttpStatus(outcome.status)}`, 'polite');
     else this.announcements.transition('execution', 'idle');
+    this.keepActionFocus();
+  }
+
+  /** Moves focus from Try it to Cancel while a request is pending, and back once it settles,
+   *  whenever the focused control was disabled or removed under it. */
+  private keepActionFocus(): void {
+    if (!this.actionFocus) return;
+    const pending = this.outcome?.pending === true;
+    if (!pending) this.actionFocus = false;
+    const form = this.renderRoot.querySelector('form');
+    const target = form?.querySelector<HTMLButtonElement>(pending ? 'button[data-action="cancel"]' : 'button[type="submit"]');
+    const active = shadowFocusTarget(this);
+    const documentActive = this.ownerDocument.activeElement;
+    const lost = active === null
+      ? documentActive === null || documentActive === this || documentActive === this.ownerDocument.body
+      : active.matches(':disabled');
+    if (lost && target && !target.disabled) target.focus();
+  }
+
+  private focusInForm(form: Element): boolean {
+    const active = shadowFocusTarget(this);
+    return active !== null && form.contains(active);
   }
 
   private formatHttpStatus(code: number): string {
@@ -292,6 +358,8 @@ export class LyraOpenapiViewer extends LyraElement {
     const handler = this.operationFetcher;
     if (!handler || this.execution || this.selected !== method + ' ' + path || !this.isConnected) return;
     const form = event.currentTarget as HTMLFormElement;
+    this.attempt++;
+    if (this.focusInForm(form)) this.actionFocus = true;
     const view = this.ownerView();
     const data = new view.FormData(form);
     const spec = this.spec;
@@ -319,7 +387,12 @@ export class LyraOpenapiViewer extends LyraElement {
       response = await handler(request);
       if (!current()) return;
       const text = await readResponseText(response, 64 * 1024);
-      if (current()) this.outcome = { text, status: response.status };
+      const status: unknown = response.status;
+      // Only an integer HTTP status can be shown; anything else is a failed execution.
+      if (!current()) return;
+      this.outcome = typeof status === 'number' && Number.isSafeInteger(status) && status >= 0 && status <= 999
+        ? { text, status }
+        : { failed: true };
     } catch {
       if (current()) this.outcome = { failed: true };
     } finally {
@@ -333,11 +406,14 @@ export class LyraOpenapiViewer extends LyraElement {
     const inputs = resolved.parameterFields.filter(p => stringField(p['name']) && stringField(p['in']));
     return html`<form @submit=${(event: SubmitEvent) => { void this.submitOperation(event, method, path, operation, inputs); }}>
       ${inputs.map((p, index) => html`<label><code>${stringField(p['in'])} ${stringField(p['name'])}</code>
-        <input name=${'p' + index} maxlength="2048" ?required=${p['required'] === true}></label>`)}
+        <input name=${'p' + index} maxlength="2048" spellcheck="false" autocorrect="off" autocapitalize="off" ?required=${p['required'] === true}></label>`)}
       ${resolved.requestBody ? html`<label><code>requestBody</code>
-        <textarea name="body" maxlength="16384" ?required=${resolved.requestBodyRequired}></textarea></label>` : nothing}
+        <textarea name="body" maxlength="16384" spellcheck="false" autocorrect="off" autocapitalize="off" ?required=${resolved.requestBodyRequired}></textarea></label>` : nothing}
       <button type="submit" ?disabled=${!!this.outcome?.pending}>${this.localize('openapiViewerTryIt')}</button>
-      ${this.outcome?.pending ? html`<button type="button" @click=${() => this.cancelExecution()}>${this.localize('cancel')}</button>` : nothing}
+      ${this.outcome?.pending ? html`<button type="button" data-action="cancel" @click=${(event: Event) => {
+        if (this.focusInForm(event.currentTarget as Element)) this.actionFocus = true;
+        this.cancelExecution();
+      }}>${this.localize('cancel')}</button>` : nothing}
       ${this.outcome?.pending ? this.localize('loading') : this.outcome?.failed ? this.localize('statusError') : nothing}
       ${this.outcome?.status !== undefined ? html`<code>HTTP ${this.formatHttpStatus(this.outcome.status)}</code>
         <lr-code-block-core .code=${this.outcome.text}></lr-code-block-core>` : nothing}
@@ -348,7 +424,7 @@ export class LyraOpenapiViewer extends LyraElement {
     const view = this.ownerView();
     const url = new view.URL('https://example.invalid');
     url.pathname = path;
-    if (!Array.isArray(this.clients)) {
+    if (!this.clients) {
       const shown = authored.length ? authored.slice(0, 8) : [{ lang: 'http', source: method + ' ' + url.pathname + ' HTTP/1.1' }];
       return shown.map(sample => html`<lr-code-block-core .language=${sample.lang} .code=${sample.source}></lr-code-block-core>`);
     }
@@ -458,7 +534,7 @@ export class LyraOpenapiViewer extends LyraElement {
       groups.get(item.group)!.push(item);
     }
     return html`<section part="base" aria-label=${ariaLabel || nothing} aria-busy="false">
-      <label>${this.localize('search')} <input type="search" maxlength="4096" .value=${this.filter}
+      <label>${this.localize('search')} <input type="search" maxlength="4096" spellcheck="false" autocorrect="off" autocapitalize="off" .value=${this.filter}
         @input=${(event: Event) => { this.filter = (event.target as HTMLInputElement).value.slice(0, 4096); }}></label>
       ${groups.size ? [...groups].map(([group, items]) => html`<h2>${group || this.localize('otherCategory')}</h2>
         ${items.map(item => {

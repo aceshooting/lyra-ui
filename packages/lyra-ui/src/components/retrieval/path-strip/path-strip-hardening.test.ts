@@ -1,0 +1,37 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import '../../lr-path-strip.js';
+import type { LyraPathStrip } from '../../lr-path-strip.js';
+import type { LyraPathElement } from './path-strip.class.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+
+const node = (id: string): LyraPathElement => ({ kind: 'node', node: { id, label: id.toUpperCase() } });
+
+describe('lr-path-strip hardening', () => {
+  it('keeps focus through clearing and repopulating the path', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${[node('a')]}></lr-path-strip>`);
+    await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="node"]')!);
+    el.path = [];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'base', 'the empty base takes focus');
+    el.path = [node('b')];
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'node', 'the repopulated node takes focus');
+  });
+
+  it('counts entries lost at the collection boundary in the disclosed total', async () => {
+    expectDevWarning(collectionTruncationWarningKey('lr-path-strip', 'path'));
+    const path = Array.from({ length: 10_005 }, (_, index) => ({ kind: 'node', node: { id: `n${index}` } }) as LyraPathElement);
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path}></lr-path-strip>`);
+    expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Showing 200 of 10,005 graph items.');
+  });
+
+  it('forwards strings overrides to its scroller', async () => {
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${[node('a')]}></lr-path-strip>`);
+    el.strings = { noData: 'Keine Daten' };
+    await el.updateComplete;
+    const scroller = el.shadowRoot!.querySelector('lr-scroller') as HTMLElement & { strings: Record<string, unknown> };
+    expect(scroller.strings['noData']).to.equal('Keine Daten');
+  });
+});

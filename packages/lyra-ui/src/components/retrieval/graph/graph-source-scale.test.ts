@@ -818,3 +818,12 @@ it('abandons a graph reveal when its scroll container is detached', async () => 
   expect(await graph.revealSourceKey('node:9')).to.equal(false);
   expect(graph.isConnected).to.equal(false);
 });
+
+it('turns spelling and autocorrection off on the record search', async () => {
+  const data = provider();
+  const graph = await fixture<SourceGraph>(html`<lr-graph view="list" .graphSource=${data.source}></lr-graph>`);
+  await ready(graph, 'node:0');
+  const search = graph.shadowRoot!.querySelector<HTMLInputElement>('[part="source-search"]')!;
+  expect(search.getAttribute('spellcheck')).to.equal('false');
+  expect(search.getAttribute('autocorrect')).to.equal('off');
+});

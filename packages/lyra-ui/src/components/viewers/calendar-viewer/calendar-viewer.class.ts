@@ -27,6 +27,7 @@ import type { AnchorResultDetail, TextSelectDetail } from '../../../internal/doc
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -157,8 +158,8 @@ function parseRecordTime(value: unknown, allDay: boolean): ReturnType<typeof par
 /** Reads a record member only when it is a string own data property; getters and inherited
  *  values are never invoked or trusted. */
 function recordText(record: object, key: string): string {
-  const descriptor = Object.getOwnPropertyDescriptor(record, key);
-  return descriptor && 'value' in descriptor && typeof descriptor.value === 'string' ? descriptor.value : '';
+  const value = readOwnDataValue(record, key);
+  return typeof value === 'string' ? value : '';
 }
 
 /** A malformed date drops only that event's time, not the whole calendar. */
@@ -210,14 +211,17 @@ function snapshotCalendarEvents(records: unknown): {
   rawCount: number;
 } {
   if (!isRuntimeArray(records)) throw new Error('Calendar events must be an array.');
-  if (records.length > MAX_CALENDAR_EVENTS) throw new LyraResourceLimitError('The calendar contains too many events.');
+  // The length is read once from its own data descriptor and elements only from their own data
+  // descriptors, so no accessor runs and nothing can grow the array past the ceiling mid-loop.
+  const length = readOwnArrayLength(records);
+  if (length === undefined) throw new Error('Calendar events must be an array.');
+  if (length > MAX_CALENDAR_EVENTS) throw new LyraResourceLimitError('The calendar contains too many events.');
   const fields: CalendarEventFields[] = [];
   const owned: Readonly<LyraCalendarViewerEventRecord>[] = [];
-  for (let index = 0; index < records.length; index++) {
-    const record: unknown = records[index];
+  for (let index = 0; index < length; index++) {
+    const record: unknown = readOwnDataValue(records, String(index));
     if (!isSafeNonArrayObject(record)) continue;
-    const allDayDescriptor = Object.getOwnPropertyDescriptor(record, 'allDay');
-    const allDay = Boolean(allDayDescriptor && 'value' in allDayDescriptor && allDayDescriptor.value === true);
+    const allDay = readOwnDataValue(record, 'allDay') === true;
     const id = recordText(record, 'id');
     const title = recordText(record, 'title');
     const startRaw = recordText(record, 'start');
@@ -243,7 +247,7 @@ function snapshotCalendarEvents(records: unknown): {
   return {
     owned: Object.freeze(owned),
     parsed: retainCalendarEvents(fields),
-    rawCount: records.length,
+    rawCount: length,
   };
 }
 

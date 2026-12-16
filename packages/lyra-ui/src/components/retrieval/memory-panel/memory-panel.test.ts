@@ -2230,3 +2230,103 @@ describe('lr-memory-panel focus continuity and pointer paint', () => {
     }
   });
 });
+
+describe('hardening', () => {
+  async function openRemoveConfirmation(el: LyraMemoryPanel, id = 's1'): Promise<LyraConfirmBar> {
+    const row = el.shadowRoot!.querySelector<HTMLElement>(`[part="item"][data-id="${id}"]`)!;
+    const initiator = row.querySelector<HTMLButtonElement>('[part="remove-button"]')!;
+    await focusByKeyboard(initiator);
+    initiator.click();
+    await el.updateComplete;
+    const bar = await readyConfirmBar(row);
+    await settleFocus(el);
+    return bar;
+  }
+
+  it('does not pull focus back after it moved outside while a closed confirmation recovers', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-memory-panel></lr-memory-panel><button id="outside">Outside</button></div>`);
+    const el = wrapper.querySelector<LyraMemoryPanel>('lr-memory-panel')!;
+    el.shortTerm = shortTermItems; el.longTerm = longTermItems; await el.updateComplete;
+    await openRemoveConfirmation(el);
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+    el.shortTerm = [{ ...shortTermItems[0]! }, shortTermItems[1]!];
+    await el.updateComplete;
+    outside.focus();
+    await settleFocus(el);
+    expect(document.activeElement?.id).to.equal('outside');
+  });
+
+  it('closes a pending confirmation when disconnected', async () => {
+    const el = await populated();
+    await openRemoveConfirmation(el);
+    const parent = el.parentNode!;
+    el.remove();
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-confirm-bar').length).to.equal(0);
+  });
+
+  it('leaves the confirmation open for a composing or already-handled Escape', async () => {
+    const el = await populated();
+    await openRemoveConfirmation(el);
+    const target = deepActiveElement(document) as HTMLElement;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-confirm-bar').length).to.equal(1);
+    const veto = (event: Event) => event.preventDefault();
+    el.shadowRoot!.addEventListener('keydown', veto, { capture: true });
+    try {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+      await el.updateComplete;
+    } finally { el.shadowRoot!.removeEventListener('keydown', veto, { capture: true }); }
+    expect(el.shadowRoot!.querySelectorAll('lr-confirm-bar').length).to.equal(1);
+  });
+
+  it('does not rove on an arrow key another handler already claimed', async () => {
+    const el = await populated();
+    const adds = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[data-scope="short-term"] [part="add-button"]')];
+    await focusByKeyboard(adds[0]!);
+    const veto = (event: Event) => event.preventDefault();
+    el.shadowRoot!.addEventListener('keydown', veto, { capture: true });
+    try {
+      adds[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }));
+    } finally { el.shadowRoot!.removeEventListener('keydown', veto, { capture: true }); }
+    expect(el.shadowRoot!.activeElement === adds[0]).to.equal(true);
+  });
+
+  it('normalizes removed or invalid size and frame attributes to their defaults', async () => {
+    const el = await fixture<LyraMemoryPanel>(html`<lr-memory-panel size="s" frame="plain"></lr-memory-panel>`);
+    el.removeAttribute('size'); el.removeAttribute('frame');
+    await el.updateComplete;
+    expect(el.size).to.equal('m');
+    expect(el.frame).to.equal('card');
+    el.setAttribute('size', 'huge'); el.setAttribute('frame', 'glass');
+    await el.updateComplete;
+    expect([el.size, el.getAttribute('size'), el.frame, el.getAttribute('frame')]).to.deep.equal(['m', 'm', 'card', 'card']);
+  });
+
+  it('forwards .strings to its confirmation bars and provenance panels', async () => {
+    const el = await populated();
+    el.strings = { deny: 'Non merci', provenanceEntities: 'Entités liées' };
+    await el.updateComplete;
+    const bar = await openRemoveConfirmation(el);
+    await bar.updateComplete;
+    expect(bar.shadowRoot!.querySelector('[part="deny-button"]')!.textContent).to.include('Non merci');
+    await settleFocus(el);
+    bar.shadowRoot!.querySelector<HTMLElement>('[part="deny-button"]')!.click();
+    await settleFocus(el);
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="l1"] [part="expand-toggle"]')!.click();
+    await el.updateComplete;
+    const panel = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-provenance-panel')!;
+    await panel.updateComplete;
+    expect(panel.shadowRoot!.textContent).to.include('Entités liées');
+  });
+
+  it('renders with thresholds whose tier getters throw, using the default tiers', async () => {
+    const el = await populated();
+    el.thresholds = { get high(): number { throw new Error('hostile'); }, get medium(): number { throw new Error('hostile'); } };
+    await el.updateComplete;
+    const tones = [...el.shadowRoot!.querySelectorAll('[part="confidence"]')].map(node => node.getAttribute('data-tone'));
+    expect(tones.length).to.equal(3);
+  });
+});

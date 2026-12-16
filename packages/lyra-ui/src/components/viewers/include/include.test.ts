@@ -6,6 +6,7 @@ import type { LyraInclude } from '../../lr-include.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
+import { nextId } from '../../../internal/a11y.js';
 import {
   __clearIncludeResourceCacheForTesting,
   MAX_INCLUDE_BYTES,
@@ -1388,4 +1389,135 @@ it('silently ignores a remote fetch rejection after disconnecting mid-flight', a
   } finally {
     window.fetch = original;
   }
+});
+
+describe('lr-include reload, slot assignment and clone ids', () => {
+  afterEach(() => {
+    __setDompurifyImporterForTesting();
+    __clearIncludeResourceCacheForTesting();
+  });
+
+  it('awaits the reload of a src assigned in the same task without a second fetch', async () => {
+    const original = window.fetch;
+    const requests: string[] = [];
+    window.fetch = ((input: RequestInfo | URL) => {
+      requests.push(String(input));
+      return new Promise<Response>(resolve => setTimeout(() => resolve(response(`<p>${String(input).split('/').pop()}</p>`)), 20));
+    }) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraInclude>(html`<lr-include src="https://example.test/first.html"></lr-include>`);
+      await waitUntil(() => el.textContent?.includes('first.html'));
+      requests.length = 0;
+      el.src = 'https://example.test/second.html';
+      await el.reload();
+      expect(el.textContent).to.contain('second.html');
+      await aTimeout(60);
+      expect(requests).to.deep.equal(['https://example.test/second.html']);
+      expect(el.textContent).to.contain('second.html');
+    } finally { window.fetch = original; }
+  });
+
+  it('keeps included elements in the default slot', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div>
+      <div id="slot-assignment-source"><p slot="named">Assigned paragraph</p></div>
+      <lr-include></lr-include>
+    </div>`);
+    const el = root.querySelector('lr-include') as LyraInclude;
+    const loaded = oneEvent(el, 'lr-load');
+    el.src = '#slot-assignment-source';
+    await loaded;
+    const paragraph = el.querySelector('p')!;
+    expect(paragraph.hasAttribute('slot')).to.equal(false);
+    expect(paragraph.assignedSlot !== null).to.equal(true);
+  });
+
+  it('rebases padded local links even from a sanitizer that keeps whitespace, under shared generated ids', async () => {
+    const passthrough: HtmlSanitizer = { sanitize: (value: string) => value };
+    __setDompurifyImporterForTesting(() => Promise.resolve(passthrough));
+    const before = Number(nextId('include-probe').split('-').pop());
+    const root = await fixture<HTMLDivElement>(html`<div>
+      <div id="padded-passthrough-source"><a href=" #padded-passthrough-target ">Link</a><span id="padded-passthrough-target">Target</span></div>
+      <lr-include></lr-include>
+    </div>`);
+    const el = root.querySelector('lr-include') as LyraInclude;
+    const loaded = oneEvent(el, 'lr-load');
+    el.src = '#padded-passthrough-source';
+    await loaded;
+    const target = el.querySelector('span[id]')!;
+    expect(el.querySelector('a')!.getAttribute('href')).to.equal(`#${target.id}`);
+    const match = /^lr-include-fragment-(\d+)-\d+$/.exec(target.id);
+    expect(match !== null, target.id).to.equal(true);
+    expect(Number(match![1])).to.be.greaterThan(before);
+  });
+
+  it('reports nothing for a same-page fragment whose source changed while the sanitizer loaded', async () => {
+    let release!: (value: null) => void;
+    __setDompurifyImporterForTesting(() => new Promise((resolve) => { release = resolve as (value: null) => void; }) as never);
+    const root = await fixture<HTMLDivElement>(html`<div><div id="superseded-fragment"><p>Old</p></div><lr-include src="#superseded-fragment"></lr-include></div>`);
+    const el = root.querySelector('lr-include') as LyraInclude;
+    await waitUntil(() => el.getAttribute('aria-busy') === 'true');
+    const errors: unknown[] = [];
+    el.addEventListener('lr-include-error', (event) => errors.push((event as CustomEvent).detail));
+    // The sanitizer answers while the update for the new source is still pending.
+    const seam = el as unknown as { scheduleUpdate(): unknown };
+    const schedule = seam.scheduleUpdate.bind(el);
+    seam.scheduleUpdate = () => new Promise((resolve) => setTimeout(resolve, 60)).then(schedule);
+    el.src = '';
+    release(null);
+    await el.updateComplete;
+    await aTimeout(10);
+    expect(errors).to.deep.equal([]);
+  });
+
+  it('retires a superseded fetch at once and reloads after a swap back to the first source', async () => {
+    const original = window.fetch;
+    const requests: { url: string; signal?: AbortSignal | null; finish: () => void }[] = [];
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(abortError()));
+      requests.push({ url: String(input), signal: init?.signal, finish: () => resolve(response(`<p>load ${requests.length}</p>`)) });
+    })) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraInclude>(html`<lr-include src="https://example.test/a.html"></lr-include>`);
+      await waitUntil(() => requests.length === 1);
+      // Both updates complete before the scheduled load of either one runs.
+      const seam = el as unknown as { scheduleAfterUpdate(callback: () => void, key?: string): void };
+      const callbacks: (() => void)[] = [];
+      seam.scheduleAfterUpdate = (callback) => { callbacks.push(callback); };
+      el.src = 'https://example.test/b.html';
+      await el.updateComplete;
+      expect(requests[0]!.signal?.aborted, 'the superseded fetch stops with the update').to.equal(true);
+      el.src = 'https://example.test/a.html';
+      await el.updateComplete;
+      delete (seam as { scheduleAfterUpdate?: unknown }).scheduleAfterUpdate;
+      for (const callback of callbacks) callback();
+      await waitUntil(() => requests.length === 2, 'the first source is fetched again');
+      expect(requests.map(({ url }) => url)).to.deep.equal(['https://example.test/a.html', 'https://example.test/a.html']);
+      requests[1]!.finish();
+      await waitUntil(() => el.textContent?.includes('load 2'));
+    } finally { window.fetch = original; }
+  });
+
+  it('fetches once for a reload() called in the task that reconnects it', async () => {
+    const original = window.fetch;
+    const signals: (AbortSignal | null | undefined)[] = [];
+    window.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return new Promise<Response>(resolve => setTimeout(() => resolve(response('<p>Loaded</p>')), 20));
+    }) as typeof window.fetch;
+    try {
+      const el = await fixture<LyraInclude>(html`<lr-include without-cache src="https://example.test/reconnect.html"></lr-include>`);
+      await waitUntil(() => el.textContent?.includes('Loaded'));
+      const parent = el.parentElement!;
+      el.remove();
+      await aTimeout(0);
+      el.replaceChildren();
+      signals.length = 0;
+      parent.append(el);
+      await el.reload();
+      expect(el.textContent).to.contain('Loaded');
+      await aTimeout(60);
+      expect(signals.length).to.equal(1);
+      expect(signals[0]?.aborted ?? false).to.equal(false);
+    } finally { window.fetch = original; }
+  });
 });

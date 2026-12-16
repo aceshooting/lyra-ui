@@ -120,3 +120,12 @@ describe('shared search theme', () => {
     expect(el.shadowRoot!.querySelector('[part="search-clear"]') === null).to.equal(true);
   });
 });
+
+describe('node-palette search editing assistance', () => {
+  it('turns spelling and autocorrection off on the node-type search', async () => {
+    const el = await fixture<LyraNodePalette>(html`<lr-node-palette .items=${[{ type: 'a', label: 'Alpha' }]}></lr-node-palette>`);
+    const field = el.shadowRoot!.querySelector<HTMLInputElement>('[part="search"]')!;
+    expect(field.getAttribute('spellcheck')).to.equal('false');
+    expect(field.getAttribute('autocorrect')).to.equal('off');
+  });
+});

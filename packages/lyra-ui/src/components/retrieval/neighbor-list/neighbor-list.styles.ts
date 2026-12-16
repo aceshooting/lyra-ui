@@ -171,5 +171,11 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
+    /* Same specificity as the pointer outlines above, so declared after them the focus ring still
+       outranks hover and press on a virtualized row, as :not(:focus-visible) does on a plain one. */
+    lr-virtual-list::part(node-label):focus-visible,
+    lr-virtual-list::part(expand-button):focus-visible {
+      ${focusRing}
+    }
   }
 `;

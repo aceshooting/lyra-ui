@@ -1,4 +1,4 @@
-import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
@@ -27,7 +27,8 @@ export const styles = css`
     gap: var(--lr-space-xs);
     padding-block-end: var(--lr-space-s);
   }
-  [part='filter-toggle'] {
+  /* [data-agent-action] outranks the shared action sheet's font: inherit, which is adopted later. */
+  [part='filter-toggle'][data-agent-action] {
     font-size: var(--lr-font-size-xs);
     --_lr-agent-action-selected-fill: var(--lr-test-results-filter-active-bg, var(--lr-color-brand-quiet));
     --_lr-agent-action-selected-border: var(--lr-test-results-filter-active-border-color, var(--lr-color-brand));
@@ -87,7 +88,7 @@ export const styles = css`
     cursor: pointer;
     text-align: start;
     padding: 0 var(--lr-space-2xs);
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part='test-duration'] {
     flex: 0 0 auto;
@@ -95,7 +96,7 @@ export const styles = css`
     font-size: var(--lr-font-size-xs);
     overflow-wrap: anywhere;
   }
-  [part='test-expand-toggle'] {
+  [part='test-expand-toggle'][data-agent-action] {
     flex: 0 0 auto;
     font-size: var(--lr-font-size-xs);
     --_lr-agent-action-hover-base: var(--lr-color-brand-quiet);

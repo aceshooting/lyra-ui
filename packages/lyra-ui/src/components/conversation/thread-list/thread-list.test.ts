@@ -5571,3 +5571,28 @@ it('paints a hovered and active group toggle with system highlight colors under 
     await setForcedColors('none');
   }
 });
+
+it('does not commit a group toggle whose group the request listener removed', async () => {
+  const changes: Record<string, (el: LyraThreadList) => void> = {
+    'cleared threads': (el) => { el.threads = []; },
+    'grouping none': (el) => { el.grouping = 'none'; },
+    'other groupBy': (el) => { el.groupBy = () => 'elsewhere'; },
+    'same group': (el) => { el.threads = [{ id: 'b', title: 'Beta' }]; },
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const el = await fixture<LyraThreadList>(html`
+      <lr-thread-list style="block-size:200px" grouping="custom" .groupBy=${() => 'team'}
+        .threads=${[{ id: 'a', title: 'Alpha' }]}></lr-thread-list>
+    `);
+    const toggle = (): HTMLButtonElement | null | undefined =>
+      el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector<HTMLButtonElement>('[part="group-toggle"]');
+    await waitUntil(() => toggle() != null);
+    const commits: string[] = [];
+    el.addEventListener('lr-group-toggle', (event) => commits.push(event.detail.groupId));
+    el.addEventListener('lr-group-toggle-request', () => change(el), { once: true });
+    toggle()!.click();
+    const kept = name === 'same group';
+    expect(commits, name).to.have.length(kept ? 1 : 0);
+    expect(el.collapsedGroupIds, name).to.have.length(kept ? 1 : 0);
+  }
+});

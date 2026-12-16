@@ -1,6 +1,7 @@
 import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
+import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 
 export const styles = css`
@@ -282,8 +283,11 @@ export const styles = css`
     min-inline-size: 0;
   }
   [part="comment-editor"] textarea {
+    ${nativeControlSurface}
+    box-sizing: border-box;
     min-block-size: var(--lr-size-4rem);
-    font: inherit;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border-radius: var(--lr-radius-xs);
     resize: vertical;
   }
   [part="comment-editor"] textarea:hover {
@@ -396,7 +400,8 @@ export const styles = css`
     box-sizing: border-box;
     margin: 0;
     padding: 0 var(--lr-space-2xs);
-    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    /* A fillable field must be identifiable against the page (3:1 non-text contrast). */
+    border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-xs);
     background: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
     color: var(--lr-color-text);
@@ -407,8 +412,19 @@ export const styles = css`
   }
   /* no-pressed-state: text, choice, checkbox and radio fields answer a press natively with the
      caret, menu or mark; the signature button below has its own pressed fill. */
-  lr-virtual-list::part(form-field):hover {
+  lr-virtual-list::part(form-field):hover:not(:disabled) {
     border-color: var(--lr-color-text-quiet);
+  }
+  /* A read-only text field takes no input; checkboxes, radios and lists always match :read-only,
+     so the restore is scoped to the text part. */
+  lr-virtual-list::part(form-field-text):read-only:hover,
+  lr-virtual-list::part(form-field-text):read-only:active {
+    border-color: var(--lr-color-border);
+  }
+  /* Read-only PDF fields render disabled but still carry document content: they stay legible
+     and only lose their interactive affordances. */
+  lr-virtual-list::part(form-field):disabled {
+    cursor: default;
   }
   lr-virtual-list::part(form-field):focus-visible {
     ${focusRingShorthand}
@@ -427,10 +443,10 @@ export const styles = css`
     white-space: nowrap;
     ${interactiveTransition}
   }
-  lr-virtual-list::part(form-field-signature):hover {
+  lr-virtual-list::part(form-field-signature):hover:not(:disabled) {
     background: ${hoverFill('var(--_lr-pdf-viewer-signature-bg)')};
   }
-  lr-virtual-list::part(form-field-signature):active {
+  lr-virtual-list::part(form-field-signature):active:not(:disabled) {
     background: ${activeFill('var(--_lr-pdf-viewer-signature-bg)')};
   }
   lr-virtual-list::part(form-field-signature):disabled {

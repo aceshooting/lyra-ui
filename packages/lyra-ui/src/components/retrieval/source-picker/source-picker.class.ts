@@ -5,7 +5,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { collectionSupport, writeNormalizedOwnedCollection } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, observeOwnedCollectionWrites, publicCollectionTruncation, writeNormalizedOwnedCollection } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -112,7 +112,8 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  * @csspart base - The root wrapper.
  * @csspart search - The built-in filter `lr-input`, omitted while `withoutSearch` is set.
  * @csspart select-all - The header select-all row, omitted while `withoutSelectAll` is set.
- * @csspart select-all-control - The shared `lr-checkbox` that owns select-all semantics.
+ * @csspart select-all-control - The shared `lr-checkbox` that owns select-all semantics. Its
+ *   change, invalid and focus events, like those of the `search` field, stay inside the picker.
  * @csspart summary - The "{selected} of {total} selected" text.
  * @csspart tree - The `role="tree"` container.
  * @csspart item - One `role="treeitem"` row. Its selection state is exposed only through
@@ -127,7 +128,9 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  * empties the tree).
  * @csspart error - A localized error shown when a nonempty source payload contains no valid rows.
  * @csspart limit - Localized fail-closed status when a cyclic, duplicate, over-depth or
- * over-budget input was truncated by the bounded source-tree normalizer.
+ * over-budget input was truncated by the bounded source-tree normalizer, or when the `sources`
+ * snapshot itself dropped entries (an over-limit nested folder included). It replaces the empty
+ * state when nothing renderable survived, and is announced politely after mount.
  * @cssprop [--lr-source-picker-checked-bg] - Background of a fully-checked selection control:
  *   the `select-all` pill (defaults to `var(--lr-color-brand-quiet)`) and a fully-selected entry's
  *   `[part="checkbox"]` (defaults to `var(--lr-color-brand)`). The two keep their distinct resting
@@ -192,6 +195,13 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   // A listener that answers `lr-selection-change-request` by assigning `selectedSourceIds`
   // finishes before the built-in commit runs; the guard records that it wrote at all.
   private readonly selectionGuard = new VetoWriteGuard();
+
+  constructor() {
+    super();
+    // The collection boundary treats a repeated source as a no-op before the setter runs, so a
+    // listener writing back the array it already assigned is observed there.
+    observeOwnedCollectionWrites(this, 'selectedSourceIds', () => markVetoGuardWrite(this.selectionGuard));
+  }
   /** Omits the header control that otherwise selects or clears every leaf source, or only the
    *  leaves matching the filter while one is active. */
   @property({ type: Boolean, attribute: 'without-select-all' })
@@ -225,8 +235,8 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   set size(next: LyraSize | undefined) {
     writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
   }
-  /** Visible/fallback accessible label for the source tree. Omitting it falls back to a
-   *  localized default; an explicit empty string clears it. */
+  /** Visible/fallback accessible label for the source tree. Omitting it, or an empty or
+   *  whitespace-only value, falls back to the localized default. */
   @property() label?: string;
   /** JS-only accessible-name override for the tree. A markup `aria-label` names the component
    *  as a whole, so it is not cloned onto the inner tree. */
@@ -248,6 +258,13 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
   private get sourceEntries(): readonly LyraSourceEntry[] {
     return isRuntimeArray(this.sources) ? this.sources : EMPTY_SOURCE_ENTRIES;
+  }
+
+  /** Whether any `sources` input was lost: by the bounded normalizer, or already at the public
+   *  collection snapshot, which can drop an over-limit folder before the normalizer sees it. */
+  private get sourcesLimited(): boolean {
+    return (this.sourceEntries.length > 0 && this.sourceModel.limited) ||
+      publicCollectionTruncation(this, 'sources') !== undefined;
   }
 
   private get selectedIds(): readonly string[] {
@@ -569,7 +586,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
 
     const wasMounting = this.isMounting;
     this.isMounting = false;
-    const limited = this.sourceEntries.length > 0 && this.sourceModel.limited;
+    const limited = this.sourcesLimited;
     if (!wasMounting && limited && !this.wasLimited) this.announcementSink.announcePolite(this.localize('sourcePickerLimit'));
     this.wasLimited = limited;
     if (wasMounting || (!changed.has('query') && !changed.has('sources')))
@@ -825,6 +842,13 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     const selectedIds = this.normalizedSelectedSourceIds();
     const selectedIdSet = new Set(selectedIds);
     if (sourceModel.roots.length === 0) {
+      if (publicCollectionTruncation(this, 'sources') !== undefined) {
+        // The snapshot dropped every entry (e.g. one over-limit folder): say so instead of
+        // claiming there is no data. Malformed-only input keeps the `error` state below.
+        return html`<div part="base" tabindex="-1">
+          <div part="limit" role="note">${this.localize('sourcePickerLimit')}</div>
+        </div>`;
+      }
       if (this.sourceEntries.length > 0) {
         return html`<div part="base" tabindex="-1">
           <div part="error">${this.localize('valueInvalid')}</div>
@@ -857,6 +881,12 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
               @input=${this.stopOwnedEvent}
               @change=${this.stopOwnedEvent}
               @lr-change=${this.stopOwnedEvent}
+              @lr-change-request=${this.stopOwnedEvent}
+              @lr-clear=${this.stopOwnedEvent}
+              @lr-input-settled=${this.stopOwnedEvent}
+              @lr-invalid=${this.stopOwnedEvent}
+              @focus=${this.stopOwnedEvent}
+              @blur=${this.stopOwnedEvent}
               @lr-input=${(e: CustomEvent<{ value: string }>) => {
                 e.stopPropagation();
                 this.query = e.detail.value;
@@ -877,6 +907,9 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
                 @input=${this.stopOwnedEvent}
                 @lr-input=${this.stopOwnedEvent}
                 @change=${this.stopOwnedEvent}
+                @lr-invalid=${this.stopOwnedEvent}
+                @focus=${this.stopOwnedEvent}
+                @blur=${this.stopOwnedEvent}
                 @lr-change=${(event: Event) => {
                   event.stopPropagation();
                   this.toggleSelectAll();
@@ -911,7 +944,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
             ${this.readonly
               ? html`<span id="readonly-description" class="sr-only">${this.localize('sourcePickerReadonlyDescription')}</span>`
               : nothing}`}
-        ${this.sourceModel.limited
+        ${this.sourcesLimited
           ? html`<div part="limit" role="note">${this.localize('sourcePickerLimit')}</div>`
           : nothing}
       </div>

@@ -15,7 +15,7 @@ import {
 } from '../../../internal/anchored-overlay-runtime.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
@@ -157,6 +157,10 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
 
   /** The tool/function name, e.g. `web_search`. */
   @property() name = '';
+  /** Names the chip's button in place of its computed name (category, name, summary, status and
+   *  duration). Reads from the host `aria-label` attribute; an empty or whitespace-only value keeps
+   *  the computed name, since the button must stay named. */
+  @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** The tool's display label, e.g. an application-translated `Lecture d’un fichier`. Replaces
    *  `name` in the visible chip and its accessible name only; `lr-tool-call-chip-select` still
@@ -390,7 +394,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
     return normalizeLabel(this.displayName) ?? normalizeLabel(this.name) ?? this.localize('toolCall');
   }
 
-  private accessibleLabel(name: string, status: string, duration: string | null): string {
+  private computedLabel(name: string, status: string, duration: string | null): string {
     const parts = this.category ? [this.category, name] : [name];
     if (this.summary) parts.push(this.summary);
     parts.push(status);
@@ -415,7 +419,7 @@ export class LyraToolCallChip extends LyraElement<LyraToolCallChipEventMap> {
       <button
         part="base"
         type="button"
-        aria-label=${this.accessibleLabel(name, statusText, duration)}
+        aria-label=${normalizeLabel(hostAriaLabel(this)) ?? this.computedLabel(name, statusText, duration)}
         aria-describedby=${this.hasDetailSlot && (this.tooltipOpen || this.focusDescribed)
           ? this.tooltipId
           : nothing}

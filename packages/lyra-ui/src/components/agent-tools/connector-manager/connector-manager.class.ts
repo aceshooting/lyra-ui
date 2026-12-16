@@ -108,9 +108,9 @@ const ACTION_ACCESSIBLE_LABEL_KEY: Record<ConnectorAction, string> = {
  *   Not cancelable, because the event is itself the request: a click changes no connector state. A
  *   host refuses an action by leaving that row's `status` unchanged in `connectors`.
  *   The host owns the operation and the controlled `connectors` array.
- * @csspart base - The fieldset and group.
+ * @csspart base - The labelled `role="group"` panel.
  * @cssprop [--lr-panel-frame-bg=var(--lr-color-surface)] - Fill of `[part='base']`. Shared by every
- *   fieldset panel of this family, so one declaration retunes them together.
+ *   group panel of this family, so one declaration retunes them together.
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
@@ -342,11 +342,13 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
     const limit = this.limitText();
     const visibleLabel = this.label == null ? this.localize('connectorManagerLabel') : this.label;
     const hostLabel = hostAriaLabel(this);
-    // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
+    // The legend names the group; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('connectorManagerLabel') : undefined);
     return html`
-      <fieldset part="base" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
-        <legend part="legend">${visibleLabel}</legend>
+      <div part="base" role="group"
+        aria-label=${groupName ?? nothing}
+        aria-labelledby=${groupName === undefined ? 'legend' : nothing}>
+        <div part="legend" id="legend">${visibleLabel}</div>
         ${connectors.length === 0
           ? html`<p part="empty">${this.localize('connectorManagerEmpty')}</p>`
           : html`<div part="list" role="list">
@@ -355,7 +357,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
         ${limit
           ? html`<p part="limit" role="note">${limit}</p>`
           : nothing}
-      </fieldset>
+      </div>
     `;
   }
 }

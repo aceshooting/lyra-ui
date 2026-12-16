@@ -31,7 +31,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { announceAfterFirstPaint } from '../retrieval-announcements.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { canonicalIdentityList, isRecord } from '../retrieval-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -168,8 +168,15 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
 
   /** The current query text. Controlled -- the internal `lr-input` updates this optimistically as
    *  the user types (mirroring every other Lyra input's controlled-value convention) and reports
-   *  it through `lr-input`; a host reassignment always wins. */
-  @property() query = '';
+   *  it through `lr-input`; a host reassignment always wins. A removed attribute or a non-string
+   *  reads as the empty query.
+   * @default '' */
+  @property({ converter: declaredDefaultConverter(''), noAccessor: true })
+  get query(): string { return this._query; }
+  set query(value: string) {
+    const old = this._query; this._query = typeof value === 'string' ? value : ''; this.requestUpdate('query', old);
+  }
+  private _query = '';
 
   private _size?: LyraSize;
 
@@ -229,8 +236,15 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   /** Host-supplied error message from the last failed search, shown verbatim (caller-owned text,
    *  not localized) in a neutral visible region. New non-empty values are announced through a
    *  shared assertive light-DOM region; initial and reconnect content is not replayed unless
-   *  `announce` is set. Empty string (the default) shows nothing. */
-  @property({ attribute: 'error-text' }) errorText = '';
+   *  `announce` is set. Empty string (the default) shows nothing, and so do a removed attribute and
+   *  a non-string.
+   * @default '' */
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter(''), noAccessor: true })
+  get errorText(): string { return this._errorText; }
+  set errorText(value: string) {
+    const old = this._errorText; this._errorText = typeof value === 'string' ? value : ''; this.requestUpdate('errorText', old);
+  }
+  private _errorText = '';
 
   /** Host-driven flag: the last completed search returned zero results. Renders a compact
    *  `<lr-empty>` beneath the search row and politely announces later transitions into that
@@ -502,7 +516,8 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   override render(): TemplateResult {
     const label = retrievalSemanticLabel(
       this,
-      this.accessibleLabel ??
+      // A JS-set empty label stays an explicit empty name; a whitespace-only one counts as absent.
+      (this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel)) ??
         (this.label == null
           ? this.localize('retrievalSearchLabel')
           : this.label)
@@ -530,7 +545,10 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
             .value=${this.query}
             @input=${this.stopOwnedEvent}
             @change=${this.stopOwnedEvent}
+            @lr-change-request=${this.stopOwnedEvent}
             @lr-change=${this.stopOwnedEvent}
+            @lr-input-settled=${this.stopOwnedEvent}
+            @lr-invalid=${this.stopOwnedEvent}
             @lr-clear=${this.stopOwnedEvent}
             @lr-input=${this.onQueryInput}
             @keydown=${this.onQueryKeyDown}
@@ -558,8 +576,7 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
         ${hasFilters
           ? html`<lr-chip-group
               part="filters"
-              role="group"
-              aria-label=${this.localize('retrievalFiltersLabel')}
+              .accessibleLabel=${this.localize('retrievalFiltersLabel')}
             >
               ${repeat(
                 scope,

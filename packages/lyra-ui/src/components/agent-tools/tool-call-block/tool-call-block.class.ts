@@ -247,36 +247,46 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
 
   private redactedFieldsValue: readonly string[] = EMPTY_REDACTION_PATHS as readonly string[];
   private projectedPaths: readonly unknown[] = EMPTY_REDACTION_PATHS;
+  /** The object last assigned, so a template rebinding it costs no snapshot and no new render. */
+  private redactedFieldsSource?: WeakRef<object>;
+  private redactedFieldsWrites = 0;
 
   /** Dotted paths within `args`/`result`/`error` to mask; a bare `'args'`/`'result'`/`'error'`
-   *  masks the whole branch, and a path with no match is a no-op.
+   *  masks the whole branch, and a path with no match is a no-op. A list that cannot be read masks
+   *  every branch and reads back as an empty list; writing that list back keeps the mask. Assign a
+   *  new list to replace it.
    *  @default [] */
   @property({ attribute: false })
   get redactedFields(): readonly string[] {
     return this.redactedFieldsValue;
   }
   set redactedFields(value: readonly string[]) {
+    // The retained list is only a view of the active mask. Writing it back must not replace a mask
+    // it cannot express: the fail-closed one reads back as an empty list.
+    if (value === this.redactedFieldsValue) return;
+    const write = ++this.redactedFieldsWrites;
+    // An unreadable redaction list cannot drop this element the way a timeline drops an entry, so
+    // it fails closed: every present branch renders the placeholder.
+    const projected = projectedRedactionFields(value) ?? TOO_MANY_REDACTION_PATHS;
+    const unchanged = projected.length === this.projectedPaths.length
+      && projected.every((path, index) => Object.is(path, this.projectedPaths[index]));
+    // Two different oversized or unreadable lists share one mask but not one public value.
+    if (unchanged && (projected !== TOO_MANY_REDACTION_PATHS || this.redactedFieldsSource?.deref() === value)) return;
+    // The public value is a frozen copy of the projection that masks, never a second read of the
+    // source. Only a list past the path ceiling is read again, and its mask covers every branch.
+    const owned = this.ownedRedactedFields(projected === TOO_MANY_REDACTION_PATHS ? value : projected);
+    // Reading a Proxy can assign another list; that later write has already taken effect.
+    if (write !== this.redactedFieldsWrites) return;
     const old = this.redactedFieldsValue;
-    const projected = projectedRedactionFields(value);
-    if (projected === undefined) {
-      // An unreadable redaction list cannot drop this element the way a timeline drops an entry,
-      // so it fails closed: every present branch renders the placeholder while keeping a frozen,
-      // detached public value.
-      this.projectedPaths = TOO_MANY_REDACTION_PATHS;
-      this.redactedFieldsValue = Object.freeze([]);
-    } else {
-      // Masking reads the raw own-data projection above; the public value is the shared bounded,
-      // recursively frozen snapshot, so neither later caller mutation nor an oversized list leaks
-      // through the getter. A snapshot that cannot be taken still exposes a frozen empty list.
-      this.projectedPaths = projected;
-      this.redactedFieldsValue = this.ownedRedactedFields(value);
-    }
+    this.projectedPaths = projected;
+    this.redactedFieldsValue = owned;
+    this.redactedFieldsSource = value !== null && typeof value === 'object' ? new WeakRef(value) : undefined;
     this.requestUpdate('redactedFields', old);
   }
 
   private ownedRedactedFields(value: unknown): readonly string[] {
-    if (!Array.isArray(value)) return EMPTY_REDACTION_PATHS as readonly string[];
     try {
+      if (!Array.isArray(value)) return Object.freeze([]);
       const snapshot = snapshotPublicCollection(value, this.ownerDocument?.defaultView);
       if (Array.isArray(snapshot) && Object.isFrozen(snapshot)) return snapshot as readonly string[];
     } catch {

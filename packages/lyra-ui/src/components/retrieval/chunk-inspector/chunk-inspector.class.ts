@@ -9,6 +9,8 @@ import { styleMap } from '../../../internal/style-map.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { applyComposedFocusRepair, captureComposedFocusRepair, isComposedFocusAvailable, type ComposedFocusRepairSnapshot } from '../../../internal/focus-navigation.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -91,6 +93,13 @@ export interface LyraChunkInspectorEventMap {
 type Tier = 'high' | 'medium' | 'low';
 type ChunkAction = 'open-button' | 'toggle';
 
+interface ChunkInspectorFocusRepair {
+  readonly snapshot: ComposedFocusRepairSnapshot;
+  readonly id: string | undefined;
+  readonly index: number;
+  readonly action: ChunkAction;
+}
+
 interface ChunkRenderContext {
   readonly tiers: LyraScoreThresholds;
   readonly numberFormat: Intl.NumberFormat;
@@ -100,6 +109,8 @@ interface ChunkRenderContext {
 
 /** One shared options bag, so each row's list-format lookup reuses it instead of a fresh literal. */
 const SHORT_CONJUNCTION: Intl.ListFormatOptions = Object.freeze({ style: 'short', type: 'conjunction' });
+
+const EMPTY_EXPANDED_IDS: readonly string[] = Object.freeze([]);
 
 /** How `<lr-chunk-inspector>` orders the chunks it was given. */
 export type ChunkInspectorSort = 'score' | 'none';
@@ -132,6 +143,10 @@ function isDenseSize(size: LyraSize): boolean {
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * A non-array `expandedChunkIds` expands nothing, and a non-string or blank `title` uses the
+ * localized untitled-source name. When an update unmounts the focused row action (a smaller
+ * `size`, a removed chunk, emptied `chunks`), focus moves to the same chunk's remaining action, the
+ * nearest row's open button, then `base`, unless focus already moved elsewhere.
  *
  * @customElement lr-chunk-inspector
  * @event lr-chunk-open - A chunk's title/open button was activated -- the event a host routes
@@ -140,7 +155,8 @@ function isDenseSize(size: LyraSize): boolean {
  * @event lr-toggle - A chunk's text toggle was activated, expanding or collapsing it.
  *   `detail: { expanded, itemId }`; `expandedChunkIds` already reflects it.
  * @csspart base - The result wrapper. It owns `role="group"` and the fallback name unless a
- *   non-empty host `aria-label` makes the host the sole overall owner.
+ *   non-empty host `aria-label` makes the host the sole overall owner. Programmatically focusable
+ *   (`tabindex="-1"`) as the last focus-repair target.
  * @csspart chunk - One chunk row. Carries `role="listitem"` only in the non-virtualized path;
  * while virtualized the surrounding `<lr-virtual-list>` row supplies that role instead.
  * @csspart chunk-current - Additional part on the `chunk` row matching `activeChunkId`.
@@ -208,7 +224,8 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
 
   /** Retrieved chunks to inspect. The input order is preserved when `sort="none"`. */
   @property({ attribute: false }) chunks: readonly LyraChunk[] = [];
-  /** Score boundaries used to classify each chunk as high, medium, or low relevance. */
+  /** Score boundaries used to classify each chunk as high, medium, or low relevance. Only own data
+   *  properties are read; an accessor-backed or unreadable object uses the default tiers. */
   @property({ attribute: false }) thresholds: LyraScoreThresholds = DEFAULT_SCORE_THRESHOLDS;
   /** Ordering applied before rendering the supplied chunks. A removed or unrecognized `sort`
    *  attribute keeps the default score order. */
@@ -244,7 +261,16 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
 
   private virtualRange?: LyraVirtualListEventMap['lr-visible-range-change']['detail'];
 
+  /** Focus held by a row action as an update starts, so the update can hand it on if the action
+   *  unmounts (a smaller `size`, a removed chunk, emptied data). */
+  private focusRepair?: ChunkInspectorFocusRepair;
+  private focusRepairGeneration = 0;
+  /** The sorted chunks the committed rows were rendered from, for mapping a focused row back to its id. */
+  private renderedChunks: readonly LyraChunk[] = [];
+
   override disconnectedCallback(): void {
+    this.focusRepair = undefined;
+    this.focusRepairGeneration += 1;
     this.pendingChunkFocus = undefined;
     this.virtualRange = undefined;
     super.disconnectedCallback();
@@ -325,11 +351,19 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     );
   }
 
+  /** `expandedChunkIds` as an array; any non-array assignment (`null`, a bare string) expands
+   *  nothing instead of throwing or matching substrings. */
+  private get expandedIds(): readonly unknown[] {
+    const value: unknown = this.expandedChunkIds;
+    return isRuntimeArray(value) ? value : EMPTY_EXPANDED_IDS;
+  }
+
   private toggleExpand(chunkId: string): void {
-    const expanded = !this.expandedChunkIds.includes(chunkId);
+    const current = this.expandedIds.filter((id): id is string => typeof id === 'string');
+    const expanded = !current.includes(chunkId);
     this.expandedChunkIds = expanded
-      ? [...this.expandedChunkIds, chunkId]
-      : this.expandedChunkIds.filter((id) => id !== chunkId);
+      ? [...current, chunkId]
+      : current.filter((id) => id !== chunkId);
     this.emit('lr-toggle', { itemId: chunkId, expanded });
   }
 
@@ -433,7 +467,12 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     const tone = this.tierTone(tier);
     const percent = Math.round(this.safeScore(chunk.score) * 100);
     const formattedPercent = numberFormat.format(percent);
-    const titleText = chunk.title || this.localize('untitledSource');
+    // Only a string with visible text names the source; a blank or non-string title would render
+    // an empty label or throw inside Intl.ListFormat.
+    const rawTitle: unknown = chunk.title;
+    const titleText = typeof rawTitle === 'string' && rawTitle.trim() !== ''
+      ? rawTitle
+      : this.localize('untitledSource');
     // A non-finite number (NaN, Infinity) or any other runtime value is no page locator at all,
     // never a "p. NaN" suffix; string locators stay verbatim.
     const page: unknown = chunk.page;
@@ -456,8 +495,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
       : Math.max(ordinalIndex, finiteCount(this.ordinalTotal, ordinalIndex));
     const expanded = this.isChunkExpanded(chunk.id, count);
     const current = this.activeChunkId === chunk.id;
-    return html`
-      <div
+    return html`<div
         part=${current ? 'chunk chunk-current' : 'chunk'}
         data-chunk-index=${index}
         role=${virtualized ? nothing : 'listitem'}
@@ -497,20 +535,17 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
               sourceId: chunk.sourceId,
               ...(chunk.anchor ? { anchor: chunk.anchor } : {}),
             })}
-        >
-          <span part="title">${formattedPage == null || formattedPage === ''
+        ><span part="title">${formattedPage == null || formattedPage === ''
             ? bdi(titleText)
             : resolveLocalizedParts(this.localize('sourcePageSuffix'), (marker) =>
                 this.localize('sourcePageSuffix', undefined, { base: marker, page: formattedPage })
-              ).map((piece, index, pieces) => index < pieces.length - 1 ? html`${piece}${bdi(titleText)}` : piece)}</span>
-        </button>
+              ).map((piece, index, pieces) => index < pieces.length - 1 ? html`${piece}${bdi(titleText)}` : piece)}</span
+        ></button>
         ${!this.dense
           ? html`<p
                 part=${expanded ? 'text' : 'text text-clamped'}
                 ?data-clamped=${!expanded}
-              >
-                ${chunk.text}
-              </p>
+              >${chunk.text}</p>
               <button
                 part="toggle"
                 type="button"
@@ -520,18 +555,15 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
                 aria-expanded=${expanded ? 'true' : 'false'}
                 aria-label=${this.localize(expanded ? 'retrievalShowLessWithContext' : 'retrievalShowMoreWithContext', undefined, { label: titleWithPage })}
                 @click=${() => this.toggleExpand(chunk.id)}
-              >
-                ${this.localize(expanded ? 'showLess' : 'showMore')}
-              </button>`
+              >${this.localize(expanded ? 'showLess' : 'showMore')}</button>`
           : nothing}
-      </div>
-    `;
+      </div>`;
   }
 
-  private expandedMembership?: { source: readonly string[]; ids: ReadonlySet<string> };
+  private expandedMembership?: { source: readonly unknown[]; ids: ReadonlySet<unknown> };
 
   private isChunkExpanded(id: string, count: number): boolean {
-    const source = this.expandedChunkIds;
+    const source = this.expandedIds;
     // Embedded inspectors usually render one chunk from a much larger expansion collection.
     if (source.length === 0 || count <= 1) {
       this.expandedMembership = undefined;
@@ -562,15 +594,74 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.focusRepair = this.hasUpdated ? this.captureChunkFocus() : undefined;
+  }
+
+  private baseElement(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+  }
+
+  private captureChunkFocus(): ChunkInspectorFocusRepair | undefined {
+    const snapshot = captureComposedFocusRepair(this, () => this.baseElement());
+    if (!snapshot) return undefined;
+    const row = snapshot.activeElement.closest('[data-chunk-index]');
+    const index = row ? Number(row.getAttribute('data-chunk-index')) : -1;
+    return {
+      snapshot,
+      id: Number.isInteger(index) ? this.renderedChunks[index]?.id : undefined,
+      index: Number.isInteger(index) ? index : -1,
+      action: snapshot.activeElement.getAttribute('part') === 'toggle' ? 'toggle' : 'open-button',
+    };
+  }
+
+  /** Moves focus that an update stranded on the document to the same chunk's remaining action,
+   *  else the nearest surviving row, else the group surface. Focus that already moved elsewhere,
+   *  or an action that is still focusable, is left alone. */
+  private repairChunkFocus(repair: ChunkInspectorFocusRepair, generation: number): void {
+    if (generation !== this.focusRepairGeneration || !this.isConnected ||
+      repair.snapshot.document !== this.ownerDocument) return;
+    const previous = repair.snapshot.activeElement;
+    if (previous.isConnected && isComposedFocusAvailable(previous)) return;
+    applyComposedFocusRepair(repair.snapshot, () => {
+      const sorted = this.sortedChunks();
+      const list = this.renderRoot.querySelector<LyraVirtualList>(tag('virtual-list'));
+      const root = list?.shadowRoot ?? this.renderRoot;
+      let index = repair.id === undefined ? -1 : this.chunkOrdinalById.get(repair.id) ?? -1;
+      if (index < 0 && sorted.length > 0) index = Math.min(Math.max(repair.index, 0), sorted.length - 1);
+      const targets: (HTMLElement | null)[] = [];
+      if (index >= 0) {
+        if (!this.dense) targets.push(this.chunkAction(root, index, repair.action));
+        targets.push(this.chunkAction(root, index, 'open-button'));
+      }
+      targets.push(this.baseElement());
+      return targets.filter((target): target is HTMLElement => target !== null);
+    });
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    this.renderedChunks = this.sortedChunks();
+    const repair = this.focusRepair;
+    this.focusRepair = undefined;
+    if (repair) {
+      const generation = ++this.focusRepairGeneration;
+      // Repair once this update (and a virtualized list's own row update) has settled: the moved
+      // focus updates the remembered Tab stop, which must not schedule work from inside updated().
+      void this.updateComplete.then(async () => {
+        const list = this.renderRoot.querySelector<LyraVirtualList>(tag('virtual-list'));
+        if (list) await (list as Partial<LyraVirtualList>).updateComplete;
+        this.repairChunkFocus(repair, generation);
+      });
+    }
     // Only the virtualized path renders the lazily registered list, so other updates skip the query.
     if (this.sortedChunks().length > this.effectiveVirtualizeAt) ensureLazyChildren(this, 'chunk-inspector');
   }
 
   override render(): TemplateResult {
     const sorted = this.sortedChunks();
-    if (this.expandedMembership?.source !== this.expandedChunkIds || sorted.length <= 1) {
+    if (this.expandedMembership?.source !== this.expandedIds || sorted.length <= 1) {
       this.expandedMembership = undefined;
     }
     const label = retrievalSemanticLabel(
@@ -580,12 +671,12 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     const embedded = this.ordinalIndex !== undefined;
     const groupRole = embedded ? undefined : retrievalSemanticRole(this, 'group');
     if (sorted.length === 0) {
-      return html`<div part="base">
-        <lr-empty
+      return html`<div part="base" tabindex="-1"
+        ><lr-empty
           part="empty"
           heading=${this.localize('chunkInspectorEmpty')}
-        ></lr-empty>
-      </div>`;
+        ></lr-empty
+      ></div>`;
     }
     const locale = this.effectiveLocale;
     const renderContext: ChunkRenderContext = {
@@ -594,13 +685,12 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
       listFormat: getListFormat(locale, SHORT_CONJUNCTION),
       count: sorted.length,
     };
-    return html`
-      <div
+    return html`<div
         part="base"
+        tabindex="-1"
         role=${groupRole ?? nothing}
         aria-label=${embedded ? nothing : label ?? nothing}
-      >
-        ${sorted.length > this.effectiveVirtualizeAt
+      >${sorted.length > this.effectiveVirtualizeAt
           ? html`<lr-virtual-list
               exportparts="chunk:chunk, chunk-current:chunk-current, score:score, score-current:score-current, score-bar:score-bar, score-fill:score-fill, score-fill-success:score-fill-success, score-fill-warning:score-fill-warning, score-fill-danger:score-fill-danger, open-button:open-button, title:title, text:text, text-clamped:text-clamped, toggle:toggle"
               .items=${sorted}
@@ -611,11 +701,9 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
               @lr-visible-range-change=${this.onVirtualRange}
               @focusout=${this.rebaseVirtualTabStop}
             ></lr-virtual-list>`
-          : html`<div role=${embedded ? nothing : 'list'}>
-              ${repeat(sorted, (chunk) => chunk.id, (chunk, index) => this.chunkTemplate(chunk, index, embedded, renderContext))}
-            </div>`}
-      </div>
-    `;
+          : html`<div role=${embedded ? nothing : 'list'}
+              >${repeat(sorted, (chunk) => chunk.id, (chunk, index) => this.chunkTemplate(chunk, index, embedded, renderContext))}</div
+            >`}</div>`;
   }
 }
 

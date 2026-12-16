@@ -151,7 +151,7 @@ describe('lr-connector-manager', () => {
     const el = await fixture<LyraConnectorManager>(html`
       <lr-connector-manager disabled aria-label="Workspace integrations" .connectors=${connectors}></lr-connector-manager>
     `);
-    expect(el.shadowRoot!.querySelector('fieldset')?.getAttribute('aria-label')).to.equal('Workspace integrations');
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Workspace integrations');
     expect([...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="action"]')].every((button) => button.disabled)).to.be.true;
   });
 
@@ -200,9 +200,9 @@ describe('lr-connector-manager', () => {
     await expect(populated).to.be.accessible();
     expect(getComputedStyle(populated.shadowRoot!.querySelector('[part="name"]')!).overflowWrap).to.equal('anywhere');
     const hostWidth = populated.getBoundingClientRect().width;
-    const fieldset = populated.shadowRoot!.querySelector('[part="base"]')!;
-    expect(fieldset.getBoundingClientRect().width).to.be.at.most(hostWidth);
-    expect(fieldset.scrollWidth).to.be.at.most(fieldset.clientWidth);
+    const group = populated.shadowRoot!.querySelector('[part="base"]')!;
+    expect(group.getBoundingClientRect().width).to.be.at.most(hostWidth);
+    expect(group.scrollWidth).to.be.at.most(group.clientWidth);
     const hostRect = populated.getBoundingClientRect();
     const row = populated.shadowRoot!.querySelector('[part="connector"]')!.getBoundingClientRect();
     const copy = populated.shadowRoot!.querySelector('[part="connector-copy"]')!.getBoundingClientRect();
@@ -219,7 +219,7 @@ describe('lr-connector-manager', () => {
     const el = await fixture<LyraConnectorManager>(html`
       <lr-connector-manager .strings=${{ connectorManagerLabel: 'Available integrations' }}></lr-connector-manager>
     `);
-    expect(el.shadowRoot!.querySelector('legend')?.textContent).to.equal('Available integrations');
+    expect(el.shadowRoot!.querySelector('[part="legend"]')?.textContent).to.equal('Available integrations');
   });
 
   it('restores the localized visible label when the label attribute is removed', async () => {

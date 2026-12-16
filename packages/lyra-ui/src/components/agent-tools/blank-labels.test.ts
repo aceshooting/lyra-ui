@@ -44,7 +44,7 @@ it('keeps a localized accessible group name when a group label is blank', async 
     el.setAttribute('label', BLANK);
     document.body.append(el);
     await (el as unknown as { updateComplete: Promise<boolean> }).updateComplete;
-    expect(named(el.shadowRoot!.querySelector('fieldset')), tag).to.not.equal('');
+    expect(named(el.shadowRoot!.querySelector('[part="base"]')), tag).to.not.equal('');
     el.remove();
   }
   const queue = await fixture(html`<lr-approval-queue label=${BLANK}></lr-approval-queue>`);

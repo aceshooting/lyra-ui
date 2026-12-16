@@ -121,3 +121,35 @@ describe('lr-thread-list provider paging', () => {
     expect(malformedEl.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
   });
 });
+
+it('does not report a host page assignment that replaces a pending page reset', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div><lr-thread-list grouping="none" .sourcePageSize=${2}
+    .sourcePage=${2} .dataSource=${pagedSource}></lr-thread-list></div>`);
+  const el = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+  await waitUntil(() => el.itemElement('t4') !== null, 'the initial page renders');
+  const pages: number[] = [];
+  el.addEventListener('lr-source-page-change', (event: CustomEvent<{ page: number }>) => pages.push(event.detail.page));
+
+  el.withArchived = true;
+  expect(el.sourcePage, 'the query change resets the page').to.equal(0);
+  el.sourcePage = 1;
+  await waitUntil(() => el.itemElement('t2') !== null, 'the host page renders');
+  await el.updateComplete;
+  expect([el.sourcePage, ...pages]).to.deep.equal([1]);
+
+  el.remove();
+  el.withArchived = false;
+  await el.updateComplete;
+  el.sourcePage = 2;
+  await el.updateComplete;
+  wrapper.append(el);
+  await waitUntil(() => el.itemElement('t4') !== null, 'the page assigned while detached renders');
+  await el.updateComplete;
+  expect([el.sourcePage, ...pages]).to.deep.equal([2]);
+
+  // A reset the host leaves alone is still reported.
+  el.withArchived = true;
+  await waitUntil(() => el.itemElement('t0') !== null, 'the reset page renders');
+  await el.updateComplete;
+  expect(pages).to.deep.equal([0]);
+});

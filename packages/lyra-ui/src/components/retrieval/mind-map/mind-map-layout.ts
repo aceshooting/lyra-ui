@@ -28,8 +28,11 @@ export interface PlacedTopic {
   expanded: boolean;
 }
 
+/** Ring step used when a caller passes no positive finite one. */
+const DEFAULT_RING_GAP = 96;
+
 export interface MindMapLayoutOptions {
-  /** Radius step per depth ring, in px. */
+  /** Radius step per depth ring, in px. Zero, negative or non-finite uses 96. */
   ringGap: number;
   rtl: boolean;
   isExpanded: (id: string, depth: number) => boolean;
@@ -178,7 +181,9 @@ export function createMindMapLayout(topics: readonly LyraTopic[]):
   return (hubLabel, opts) => layoutNormalizedMindMap(normalizedTopics, hubId, hubLabel, opts);
 }
 
-function layoutNormalizedMindMap(normalizedTopics: readonly LyraTopic[], hubId: string, hubLabel: string, opts: MindMapLayoutOptions): MindMapLayoutResult {
+function layoutNormalizedMindMap(normalizedTopics: readonly LyraTopic[], hubId: string, hubLabel: string, options: MindMapLayoutOptions): MindMapLayoutResult {
+  // A zero gap stacks every ring on the hub and a negative one turns each ring half a turn.
+  const opts = Number.isFinite(options.ringGap) && options.ringGap > 0 ? options : { ...options, ringGap: DEFAULT_RING_GAP };
   if (normalizedTopics.length === 0)
     return {
       placed: [],

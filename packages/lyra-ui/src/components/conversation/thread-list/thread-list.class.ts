@@ -464,7 +464,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private sourceEpoch = 0;
   private sourceSyncing = false;
   /** Set by a component-owned `sourcePage` write; the first connected `updated()` reports it once.
-   * It survives a move or adoption and is dropped only when source mode ends. */
+   * It survives a move or adoption, and is dropped when the host assigns the page itself or source
+   * mode ends. */
   private sourcePageChangePending = false;
   private sourceInputs?: readonly unknown[];
   private readonly sourceQueryInputs = new SourceQueryInputs();
@@ -590,7 +591,10 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     return !(this.sourceMode || this.sourcePages.sourceRowIdentities.has(thread)) || (this.sourceMode && !this.sourceBlocked && this.sourcePages.sourceRows.includes(thread));
   }
   private canUseGroup(item: Extract<ThreadListItem, { kind: 'group' }>): boolean {
-    return !(this.sourceMode || this.sourcePages.sourceGroupIdentities.has(item)) || (this.sourceMode && !this.sourceBlocked && this.model().items.includes(item));
+    if (this.sourceMode) return !this.sourceBlocked && this.model().items.includes(item);
+    // Array mode rebuilds its items whenever an input changes, so the group is matched by id.
+    return !this.sourcePages.sourceGroupIdentities.has(item)
+      && this.model().items.some((entry) => entry.kind === 'group' && entry.id === item.id);
   }
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
     event.stopPropagation();
@@ -866,6 +870,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) { this.contentRefreshPending = true; this.sourceEpoch = (this.sourceEpoch ?? 0) + 1; }
+    // Component writes run under `sourceSyncing` or set the flag again right after the write.
+    if (args[0] === 'sourcePage' && !this.sourceSyncing) this.sourcePageChangePending = false;
     if (args[0] === undefined || ['dataSource', 'sourcePage', 'sourcePageSize', 'searchText', 'withArchived', 'grouping', 'filter', 'groupBy', 'getGroupLabel', 'groupOrder', 'collapsedGroupIds'].includes(String(args[0]))) this.syncSource();
     super.requestUpdate(...args);
   }
@@ -905,6 +911,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       }
     };
     if (!this.hasUpdated) {
+      this.seedFirstRenderState(() => { this.clockReady = true; });
       // A server render sees no light-DOM children, so it always renders data mode; a hydrating
       // list reproduces that first and adopts slotted rows on the update right after. Every
       // light-DOM read of the first update goes through the one deferral, including the
@@ -1162,8 +1169,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     return items;
   }
 
-  private buildItems(visible: LyraChatThread[], today: number): ThreadListItem[] {
-    if (this.grouping === 'none') {
+  private buildItems(visible: LyraChatThread[], today: number | null): ThreadListItem[] {
+    if (this.grouping === 'none' || (this.grouping !== 'custom' && today === null)) {
       return visible.map((thread) => ({ kind: 'thread', thread }));
     }
 
@@ -1197,7 +1204,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     const grouped = new Map<string, LyraChatThread[]>();
     const monthKeys = new Map<ThreadBucketKey, number>();
     for (const thread of visible) {
-      const id = bucketFor(thread, today);
+      const id = bucketFor(thread, today!);
       const existing = grouped.get(id);
       if (existing) existing.push(thread);
       else grouped.set(id, [thread]);
@@ -1921,10 +1928,14 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.error = false;
   };
 
+  /** False on a server and while its markup hydrates. Date groups depend on the reader's day and
+   *  time zone, so threads stay ungrouped until a browser can place them. */
+  @state() private clockReady = false;
+
   /** The visible threads and item model, rebuilt only when one of their inputs changes. */
   private model(): ThreadListModel {
     if (this.sourceMode) return this.sourcePages.model(this.safeCollapsedGroupIds, this.stickyGroups, items => this.stickyAnchors(items));
-    const today = startOfLocalDay(new Date());
+    const today = this.clockReady ? startOfLocalDay(new Date()) : null;
     const key = [
       this.normalizedThreads, this.searchText, this.filter, this.withArchived, this.grouping,
       this.groupBy, this.groupOrder, this.safeCollapsedGroupIds, this.getGroupLabel,

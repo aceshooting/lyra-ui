@@ -291,7 +291,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
       <div part="base" @input=${this.containNativeEvent} @change=${this.containNativeEvent}>
         ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
         <div part="model-row">
-          <lr-model-select
+          <lr-model-select .strings=${this.strings}
             part="model-select"
             exportparts="form-control-label:model-label"
             .provider=${this.provider}
@@ -311,7 +311,7 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
         </div>
         <div part="temperature-row">
           <span part="temperature-label">${temperatureLabel}</span>
-          <lr-slider
+          <lr-slider .strings=${this.strings}
             aria-label=${temperatureLabel}
             .min=${domain.min}
             .max=${domain.max}

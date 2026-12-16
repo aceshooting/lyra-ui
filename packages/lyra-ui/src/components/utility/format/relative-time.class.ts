@@ -1,3 +1,4 @@
+import { readServerTime, type ServerTime } from './server-time.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -46,6 +47,22 @@ export class LyraRelativeTime extends LyraElement {
   @property() numeric: LyraRelativeTimeNumeric = 'auto';
   /** When set, the text refreshes itself at the moment the displayed phrase would change. Off by default. */
   @property({ type: Boolean, attribute: 'sync' }) sync = false;
+  /** What a server rendered from its own clock and time zone, shown by the hydrating render only. */
+  private serverTime?: ServerTime;
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated) return;
+    let settled = false;
+    this.seedFirstRenderState(() => {
+      settled = true;
+      if (!this.serverTime) return;
+      this.serverTime = undefined;
+      this.requestUpdate();
+    });
+    if (!settled) this.serverTime = readServerTime(this.shadowRoot);
+  }
+
   private timer?: number;
   private timerOwner?: Window;
   private timerDocument?: Document;
@@ -167,7 +184,7 @@ export class LyraRelativeTime extends LyraElement {
   override render(): TemplateResult {
     const relative = this.relative();
     return relative
-      ? html`<time datetime=${new Date(relative.target).toISOString()}>${bdi(relative.text)}</time>`
+      ? html`<time datetime=${this.serverTime?.datetime ?? new Date(relative.target).toISOString()}>${bdi(this.serverTime?.text ?? relative.text)}</time>`
       : html``;
   }
 }

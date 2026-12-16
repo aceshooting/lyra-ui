@@ -27,7 +27,7 @@ import { rangeFromTextQuoteMatch } from '../../../internal/text-quote.js';
 import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { safeLinkHref, safeLinkHrefWithin, safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeLinkHref, safeLinkHrefWithin, safeMediaSrcFor, type UrlOwner } from '../../../internal/safe-url.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter } from '../code-block/shiki-types.js';
 import type { ShikiTransformer } from '../code-block/shiki-types.js';
@@ -391,6 +391,8 @@ export interface ParseMarkdownOptions {
   /** Parsed `linkSchemes` allowlist (`parseLinkSchemes()`), or `null` when unset. When set it
    *  narrows every markdown-native link in every `htmlMode`, `trusted` included. */
   linkSchemesOption?: ReadonlySet<string> | null;
+  /** The element whose document the images load in (default: the current document). */
+  urlOwner?: UrlOwner;
   /** Already combines `!withoutSyntaxHighlighting && !streaming` -- computed by the caller since that
    *  combination differs by call site only in name, never in meaning. */
   highlightCodeOption: boolean;
@@ -512,6 +514,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
     trustedHtmlOption,
     withoutImagesOption = false,
     linkSchemesOption = null,
+    urlOwner = { ownerDocument: globalThis.document },
     highlightCodeOption,
     getCachedHighlight: getCached,
     failedHighlightKeys,
@@ -717,7 +720,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
         if (href === null) return escapeHtml(altText);
         // Same scheme allowlist rationale as link() above, using the media-src allowlist (which
         // also admits `data:` -- inline base64 images are ordinary, legitimate markdown content).
-        const safeHref = trustedHtmlOption ? href : safeMediaSrc(href);
+        const safeHref = trustedHtmlOption ? href : safeMediaSrcFor(urlOwner, href);
         if (safeHref === null) return escapeHtml(altText);
         const titleAttr = token.title ? ` title='${escapeHtml(token.title)}'` : '';
         return `<img part='img' src='${escapeHtml(safeHref)}' alt='${escapeHtml(altText)}'${titleAttr}>`;
@@ -1179,7 +1182,6 @@ interface RenderMarkdownOptions {
   deps: MarkdownDeps;
   htmlMode: MarkdownHtmlMode;
   math: boolean;
-  codeBlockHeader?: boolean;
   /** Renders every image as its alt text, after sanitization as well as in the parser. */
   withoutImages?: boolean;
   /** Parsed `linkSchemes` allowlist, enforced over the finished markup; `null` when unset. */
@@ -1239,17 +1241,15 @@ function neutralizeMarkdownInputsInRoot(root: DocumentFragment): boolean {
  * `lr-render-error`.
  */
 export function markdownSanitizerPolicy(options: {
-  htmlMode: MarkdownHtmlMode; math: boolean; codeBlockHeader: boolean; withoutImages?: boolean;
+  htmlMode: MarkdownHtmlMode; math: boolean;
 }): Record<string, unknown> | null {
   if (options.htmlMode !== 'sanitize') return null;
   return {
     ADD_ATTR: ['target'],
     FORBID_ATTR: ['style', 'data-lr-code-chrome', ...MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES],
-    // Authored style elements can fetch images through CSS, so `withoutImages` forbids them too.
-    FORBID_TAGS: [
-      ...MARKDOWN_FORBIDDEN_FORM_TAGS,
-      ...(options.codeBlockHeader || options.withoutImages ? ['style'] : []),
-    ],
+    // An authored style element would apply to the whole shadow root: it could restyle or hide the
+    // component's own chrome, overlay the page and fetch resources through CSS.
+    FORBID_TAGS: [...MARKDOWN_FORBIDDEN_FORM_TAGS, 'style'],
     ...(options.math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
   };
 }
@@ -1281,7 +1281,7 @@ export function renderMarkdownDocument(options: RenderMarkdownOptions): Markdown
   options.onParsed();
   const mathFailed = hadMathFallback && options.isKatexConfirmedMissing();
 
-  const policy = markdownSanitizerPolicy({ ...options, codeBlockHeader: options.codeBlockHeader ?? false });
+  const policy = markdownSanitizerPolicy(options);
   const withoutImages = options.withoutImages ?? false;
   const linkSchemes = options.linkSchemes ?? null;
   if (policy === null) {

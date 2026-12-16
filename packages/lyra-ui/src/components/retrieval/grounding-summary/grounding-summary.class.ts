@@ -4,7 +4,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../claim-evidence/claim-evidence.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -24,6 +24,13 @@ import {
 } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import {
+  applyComposedFocusRepair,
+  captureComposedFocusRepair,
+  isComposedFocusAvailable,
+  type ComposedFocusRepairSnapshot,
+} from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import { projectGroundedClaim } from '../grounded-claim-projection.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -43,7 +50,7 @@ import {
 } from '../retrieval-semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_groundingSummaryCitationsLimit, LYRA_DEFAULT_groundingSummaryConfidenceLabel, LYRA_DEFAULT_groundingSummaryCoverageLabel, LYRA_DEFAULT_groundingSummaryEmpty, LYRA_DEFAULT_groundingSummaryEvidenceHeading, LYRA_DEFAULT_groundingSummaryEvidenceSpan, LYRA_DEFAULT_groundingSummaryLabel, LYRA_DEFAULT_groundingSummarySupportedLabel, LYRA_DEFAULT_groundingSummaryUnsupportedLabel, LYRA_DEFAULT_groundingSummaryWarningsHeading } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_groundingSummaryCitationsLimit, LYRA_DEFAULT_groundingSummaryConfidenceLabel, LYRA_DEFAULT_groundingSummaryCoverageLabel, LYRA_DEFAULT_groundingSummaryEmpty, LYRA_DEFAULT_groundingSummaryEvidenceHeading, LYRA_DEFAULT_groundingSummaryEvidenceSpan, LYRA_DEFAULT_groundingSummaryLabel, LYRA_DEFAULT_groundingSummarySupportedLabel, LYRA_DEFAULT_groundingSummaryUnsupportedLabel, LYRA_DEFAULT_groundingSummaryWarningsHeading, LYRA_DEFAULT_groundingSummaryWarningsLimit } from '../../../internal/default-strings/retrieval.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraGroundingSummaryEventMap {
@@ -63,6 +70,18 @@ const DEFAULT_TIERS: LyraScoreThresholds = { high: 0.8, medium: 0.5 };
  *  descriptor-read ceiling on the raw input, not a UI cap) -- matches the 500-row ceiling used by
  *  every other bounded list in this library (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
 const MAX_RENDERED_GROUNDING_CITATIONS = 500;
+
+/** Caps how many `assessment.warnings` mount as `[part="warning"]` items, matching the citation
+ *  render budget; `[part="warnings-count"]` still reports every projected warning. */
+const MAX_RENDERED_GROUNDING_WARNINGS = 500;
+
+interface GroundingFocusRepair {
+  readonly snapshot: ComposedFocusRepairSnapshot;
+  /** The shadow-level element that held focus (a citation badge or the claims child). */
+  readonly holder: Element;
+  readonly citationId: string | undefined;
+  readonly citationIndex: number;
+}
 
 interface CanonicalRange {
   readonly start: number;
@@ -280,7 +299,14 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  * length still reports its true count in `[part="evidence-count"]` but renders a localized
  * `[part="limit"]` notice after the list rather than mounting an unbounded number of rows. The
  * full citation set is still forwarded to a composed `<lr-claim-evidence>` for claim-to-citation
- * lookup, which applies its own render cap on the claims it lists.
+ * lookup, which applies its own render cap on the claims it lists. Warnings follow the same
+ * 500-item budget: `[part="warnings-count"]` reports every warning, and a localized
+ * `[part="warnings-limit"]` notice follows a capped `[part="warnings-list"]`.
+ *
+ * Composed children receive this component's `.strings` overrides. When an update removes the
+ * focused evidence badge or claims detail (removed citations, `without-claims`, a cleared
+ * assessment), focus moves to the same or nearest remaining badge, else to the `base` surface,
+ * unless it already moved elsewhere.
  *
  * @customElement lr-grounding-summary
  * @event lr-citation-select - An evidence citation badge was activated. `detail: { citation }`.
@@ -288,13 +314,15 @@ function projectAssessment(value: unknown): CanonicalAssessment | undefined {
  *   (double-click, or Space). `detail: { citation }`.
  * @event lr-claim-select - A composed claim-evidence row was activated. `detail: { claim }`.
  * @csspart base - The root wrapper. It owns `role="group"` and the fallback name unless a
- *   non-empty host `aria-label` makes the host the sole overall owner.
+ *   non-empty host `aria-label` makes the host the sole overall owner. Programmatically focusable
+ *   (`tabindex="-1"`) as the last focus-repair target.
  * @csspart stats - Container for the claim-count/coverage/confidence `<lr-stat>` row.
  * @csspart warnings - Wrapper for the warnings section. Omitted when there are no warnings.
  * @csspart warnings-heading - The "Warnings" heading text (a `<span>` under `heading-level="none"`).
  * @csspart warnings-count - The warnings count.
  * @csspart warnings-list - The `<ul>` of warning messages.
  * @csspart warning - One warning `<li>`.
+ * @csspart warnings-limit - Localized notice shown when warnings exceed the 500-item render ceiling.
  * @csspart evidence - Wrapper for the evidence section. Omitted when `citations` is empty.
  * @csspart evidence-heading - The "Evidence" heading text (a `<span>` under `heading-level="none"`).
  * @csspart evidence-count - The evidence count.
@@ -324,6 +352,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     groundingSummarySupportedLabel: LYRA_DEFAULT_groundingSummarySupportedLabel,
     groundingSummaryUnsupportedLabel: LYRA_DEFAULT_groundingSummaryUnsupportedLabel,
     groundingSummaryWarningsHeading: LYRA_DEFAULT_groundingSummaryWarningsHeading,
+    groundingSummaryWarningsLimit: LYRA_DEFAULT_groundingSummaryWarningsLimit,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -383,7 +412,8 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
 
   /** Tone thresholds applied to both `coverage` and `confidence` (both 0-1 fractions): at or above
    *  `high` renders `success`, at or above `medium` renders `warning`, below `medium` renders
-   *  `danger`. */
+   *  `danger`. Only own data properties are read; an accessor-backed or unreadable object uses the
+   *  default tiers. */
   @property({ attribute: false }) thresholds: LyraScoreThresholds = DEFAULT_TIERS;
 
   /** Accessible name used by the stable group when the host has no `aria-label`; falls back to the
@@ -556,6 +586,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     return html`
       <li part="evidence-item">
         <lr-citation-badge
+          .strings=${this.strings}
           index=${index + 1}
           source-id=${citation.sourceId ?? ''}
           .label=${citation.label ?? ''}
@@ -577,6 +608,73 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     `;
   };
 
+  private focusRepair?: GroundingFocusRepair;
+  private focusRepairGeneration = 0;
+  /** Citations backing the committed evidence badges, in rendered order. */
+  private renderedCitationRows: readonly CanonicalCitation[] = EMPTY_CANONICAL_CITATIONS;
+
+  override disconnectedCallback(): void {
+    this.focusRepair = undefined;
+    this.focusRepairGeneration += 1;
+    super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.focusRepair = this.hasUpdated ? this.captureGroundingFocus() : undefined;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    const repair = this.focusRepair;
+    this.focusRepair = undefined;
+    if (repair) {
+      const generation = ++this.focusRepairGeneration;
+      // After the update settles: the moved focus updates the roving badge, which must not schedule
+      // work from inside updated().
+      void this.updateComplete.then(() => this.repairGroundingFocus(repair, generation));
+    }
+  }
+
+  private baseElement(): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+  }
+
+  private evidenceBadges(): HTMLElement[] {
+    return Array.from(this.renderRoot.querySelectorAll<HTMLElement>(`[part="evidence-list"] ${tag('citation-badge')}`));
+  }
+
+  private captureGroundingFocus(): GroundingFocusRepair | undefined {
+    const snapshot = captureComposedFocusRepair(this, () => this.baseElement());
+    const holder = snapshot ? shadowFocusTarget(this) : null;
+    if (!snapshot || !holder) return undefined;
+    const citationIndex = this.evidenceBadges().indexOf(holder as HTMLElement);
+    return {
+      snapshot,
+      holder,
+      citationId: this.renderedCitationRows[citationIndex]?.id,
+      citationIndex,
+    };
+  }
+
+  /** Hands focus stranded by a removed badge or claims detail to the same citation's badge, the
+   *  nearest remaining badge, then the group surface. */
+  private repairGroundingFocus(repair: GroundingFocusRepair, generation: number): void {
+    if (generation !== this.focusRepairGeneration || !this.isConnected ||
+      repair.snapshot.document !== this.ownerDocument) return;
+    if (repair.holder.isConnected && isComposedFocusAvailable(repair.holder)) return;
+    applyComposedFocusRepair(repair.snapshot, () => {
+      const badges = this.evidenceBadges();
+      const rows = this.renderedCitationRows;
+      let index = repair.citationId === undefined
+        ? -1
+        : rows.findIndex((citation) => citation.id === repair.citationId);
+      if (index < 0 && badges.length > 0) index = Math.min(Math.max(repair.citationIndex, 0), badges.length - 1);
+      const badgeButton = badges[index]?.shadowRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
+      return [badgeButton, this.baseElement()].filter((target): target is HTMLElement => target !== null);
+    });
+  }
+
   override render(): TemplateResult {
     const groupLabel = retrievalSemanticLabel(
       this,
@@ -586,13 +684,16 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     const a = this.normalizedAssessment;
 
     if (!a) {
+      this.renderedCitationRows = EMPTY_CANONICAL_CITATIONS;
       return html`<div
         part="base"
+        tabindex="-1"
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
         <lr-empty
           part="empty"
+          .strings=${this.strings}
           heading=${this.localize('groundingSummaryEmpty')}
         ></lr-empty>
       </div>`;
@@ -607,33 +708,42 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
     const claims = a.claims;
     const citations = this.normalizedCitations;
     const renderedCitations = citations.slice(0, MAX_RENDERED_GROUNDING_CITATIONS);
+    this.renderedCitationRows = renderedCitations;
+    const renderedWarnings = warnings.length > MAX_RENDERED_GROUNDING_WARNINGS
+      ? warnings.slice(0, MAX_RENDERED_GROUNDING_WARNINGS)
+      : warnings;
     const rovingEvidenceId = renderedCitations.some((citation) => citation.id === this.rovingEvidenceId)
       ? this.rovingEvidenceId : renderedCitations[0]?.id;
 
     return html`
       <div
         part="base"
+        tabindex="-1"
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
       >
         <div part="stats">
           <lr-stat
+            .strings=${this.strings}
             label=${this.localize('groundingSummarySupportedLabel')}
             value=${numberFormat.format(supportedClaims)}
             variant=${supportedClaims > 0 ? 'success' : 'neutral'}
           ></lr-stat>
           <lr-stat
+            .strings=${this.strings}
             label=${this.localize('groundingSummaryUnsupportedLabel')}
             value=${numberFormat.format(unsupportedClaims)}
             variant=${unsupportedClaims > 0 ? 'danger' : 'neutral'}
           ></lr-stat>
           <lr-stat
+            .strings=${this.strings}
             label=${this.localize('groundingSummaryCoverageLabel')}
             value=${this.formatPercent(coverage)}
             variant=${this.tone(coverage)}
           ></lr-stat>
           ${hasConfidence
             ? html`<lr-stat
+                .strings=${this.strings}
                 label=${this.localize('groundingSummaryConfidenceLabel')}
                 value=${this.formatPercent(a.confidence as number)}
                 variant=${this.tone(
@@ -653,10 +763,17 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
                   >${numberFormat.format(warnings.length)}</span
                 >
                 <ul part="warnings-list">
-                  ${warnings.map(
+                  ${renderedWarnings.map(
                     (warning) => html`<li part="warning">${warning}</li>`
                   )}
                 </ul>
+                ${warnings.length > MAX_RENDERED_GROUNDING_WARNINGS
+                  ? html`<p part="warnings-limit" role="note">${this.localize(
+                      'groundingSummaryWarningsLimit',
+                      undefined,
+                      { count: numberFormat.format(MAX_RENDERED_GROUNDING_WARNINGS) }
+                    )}</p>`
+                  : nothing}
               </div>
             `
           : nothing}
@@ -664,6 +781,7 @@ export class LyraGroundingSummary extends LyraElement<LyraGroundingSummaryEventM
           ? html`
               <lr-claim-evidence
                 part="claims"
+                .strings=${this.strings}
                 .claims=${guard([claims], () => this.inputsOf(claims))}
                 .citations=${guard([citations], () => this.inputsOf(citations))}
                 @lr-claim-select=${(event: CustomEvent<unknown>) =>

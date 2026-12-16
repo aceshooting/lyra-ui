@@ -1,5 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { noticeText } from '../../../internal/layout-fragments.styles.js';
 
@@ -32,12 +32,23 @@ export const styles = css`
   }
   .source-list [part="source-navigator"] { flex: 1 1 auto; }
   .source-toolbar { display: flex; flex-wrap: wrap; gap: var(--lr-space-s); }
-  .source-search { position: relative; flex: 1 1 auto; min-inline-size: var(--lr-icon-button-size); }
-  .source-search .native-search-input { padding-inline-end: var(--lr-icon-button-size); }
+  /* The shared native search field sizes itself from these private variables. */
+  .source-search {
+    --_search-height: max(var(--lr-icon-button-size), var(--lr-input-control-height, var(--lr-input-control-min-height, var(--lr-form-control-height, var(--lr-icon-button-size)))));
+    --_search-padding-block: var(--lr-input-padding-block, var(--lr-form-control-padding-block, var(--lr-space-xs)));
+    --_search-padding-inline: var(--lr-input-padding-inline, var(--lr-form-control-padding-inline, var(--lr-space-s)));
+    --_search-radius: var(--lr-input-radius, var(--lr-form-control-radius, var(--lr-radius)));
+    --_search-font-size: var(--lr-input-font-size, var(--lr-form-control-font-size, inherit));
+    --_search-end-padding: calc(var(--lr-icon-button-size) + var(--lr-space-2xs));
+    position: relative;
+    flex: 1 1 auto;
+    min-inline-size: var(--lr-icon-button-size);
+  }
   .source-toolbar option { color: var(--lr-color-text); background: var(--lr-color-surface); }
   .source-rows { list-style: none; padding: 0; margin-block: var(--lr-space-s); }
   .source-rows li { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); margin-block: var(--lr-space-xs); }
-  [part="source-navigator"] :where(button, input, select), [part="source-status"] button {
+  /* The shared native search field and its clear button keep their own chrome. */
+  [part="source-navigator"] :where(button:not([part="search-clear"]), input:not(.native-search-input), select), [part="source-status"] button {
     --_lr-source-fill: var(--lr-color-neutral-fill-quiet);
     min-inline-size: var(--lr-icon-button-size);
     min-block-size: var(--lr-icon-button-size);
@@ -54,13 +65,16 @@ export const styles = css`
   [part~="source-row"] { flex: 1 1 auto; text-align: start; }
   [part~="source-row"]:where([aria-pressed="true"]) { --_lr-source-fill: var(--lr-color-brand-fill-quiet); }
   [part="source-navigator"] button, [part="source-status"] button { cursor: pointer; }
-  [part="source-navigator"] button:hover:where(:not(:disabled)), [part="source-status"] button:hover:where(:not(:disabled)) {
+  [part="source-navigator"] :where(button:not([part="search-clear"]), select):hover:where(:not(:disabled)),
+  [part="source-status"] button:hover:where(:not(:disabled)) {
     background: ${hoverFill('var(--_lr-source-fill)')};
   }
-  [part="source-navigator"] button:active:where(:not(:disabled)), [part="source-status"] button:active:where(:not(:disabled)) {
+  [part="source-navigator"] button:where(:not([part="search-clear"])):active:where(:not(:disabled)),
+  [part="source-status"] button:active:where(:not(:disabled)) {
     background: ${activeFill('var(--_lr-source-fill)')};
   }
-  [part="source-navigator"] :where(button, input, select):focus-visible, [part="source-status"] button:focus-visible { ${focusRing} }
+  [part="source-navigator"] :where(button:not([part="search-clear"]), input:not(.native-search-input), select):focus-visible,
+  [part="source-status"] button:focus-visible { ${focusRing} }
   [part="source-status"], [part="source-coverage"] { overflow-wrap: anywhere; margin-block: var(--lr-space-s); }
   [part="base"] {
     position: relative;
@@ -128,9 +142,12 @@ export const styles = css`
     background: ${activeFill('var(--_lr-spatial-fill)')};
   }
   [part="spatial-control"]:focus-visible,
-  [part="spatial-list-item"]:focus-visible,
-  [part="spatial-canvas"]:focus-visible {
+  [part="spatial-list-item"]:focus-visible {
     ${focusRing}
+  }
+  /* The canvas fills the clipping spatial frame, so an outer ring would be cut off. */
+  [part="spatial-canvas"]:focus-visible {
+    ${focusRingInset}
   }
   [part="spatial-control"]:disabled {
     cursor: default;

@@ -316,11 +316,11 @@ function readDateStyles(deps: XlsxNativeDeps, bytes: Uint8Array | undefined): bo
   parsePart(deps, bytes, {
     open(name, tag) {
       if (name === 'numFmt') {
-        const id = Number(attribute(tag, 'numFmtId'));
+        const id = decimalIndex(attribute(tag, 'numFmtId') ?? '');
         const code = attribute(tag, 'formatCode');
         if (Number.isInteger(id) && code !== undefined) codes.set(id, code);
       } else if (name === 'cellXfs') inCellXfs = true;
-      else if (name === 'xf' && inCellXfs) styleFormats.push(Number(attribute(tag, 'numFmtId') ?? 0));
+      else if (name === 'xf' && inCellXfs) styleFormats.push(decimalIndex(attribute(tag, 'numFmtId') ?? '0'));
     },
     close(name) {
       if (name === 'cellXfs') inCellXfs = false;
@@ -358,6 +358,12 @@ function readWorkbook(deps: XlsxNativeDeps, bytes: Uint8Array, maxSheets: number
   return { sheets, date1904 };
 }
 
+/** A non-negative integer written as decimal digits, or NaN for anything else (hex, exponent, sign, blank). */
+function decimalIndex(value: string): number {
+  const text = value.trim();
+  return /^\d{1,15}$/.test(text) ? Number(text) : Number.NaN;
+}
+
 interface SheetContext {
   sharedStrings: readonly string[];
   dateStyles: readonly boolean[];
@@ -373,9 +379,10 @@ function cellValue(
 ): unknown {
   switch (type) {
     case 's': {
-      if (value === undefined) return undefined;
-      const index = Number(value);
-      if (!Number.isInteger(index) || index < 0 || index >= context.sharedStrings.length) throw malformed();
+      // An empty value is a blank cell; the index itself is plain decimal digits only.
+      if (value === undefined || value.trim() === '') return undefined;
+      const index = decimalIndex(value);
+      if (!Number.isInteger(index) || index >= context.sharedStrings.length) throw malformed();
       return context.sharedStrings[index];
     }
     case 'inlineStr':
@@ -444,7 +451,7 @@ function readWorksheet(
         if (col >= MAX_SPREADSHEET_COLUMN) throw malformed();
         colIndex = col;
         rowIndex = Math.max(rowIndex, row);
-        const style = Number(attribute(tag, 's') ?? 0);
+        const style = decimalIndex(attribute(tag, 's') ?? '0');
         cell = { row, col, type: attribute(tag, 't') ?? 'n', style: Number.isInteger(style) ? style : 0 };
         value = undefined;
         inline = undefined;
@@ -459,8 +466,10 @@ function readWorksheet(
     close(name) {
       if (name === 'sheetData') inSheetData = false;
       else if (name === 'v' || name === 't') capture = undefined;
-      else if (name === 'rPh') phonetic--;
+      // A phonetic run outside a cell never opened one, so it cannot close one either.
+      else if (name === 'rPh') { if (phonetic > 0) phonetic--; }
       else if (name === 'c' && cell) {
+        phonetic = 0;
         const resolved = cellValue(cell.type, value, inline, cell.style, context);
         if (resolved !== undefined) {
           let row = cells.get(cell.row);

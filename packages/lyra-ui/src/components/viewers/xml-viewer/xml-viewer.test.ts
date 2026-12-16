@@ -2,7 +2,7 @@ import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js
 import { twoFrames, twoFrames as nextFrames } from '../../../../test/frames.js';
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
-import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-xml-viewer.js';
 import type { LyraXmlViewer } from '../../lr-xml-viewer.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
@@ -10,6 +10,7 @@ import { DEFAULT_MAX_RESOURCE_BYTES } from '../../../internal/resource-loader.js
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+import { stubClipboard } from '../../../../test/clipboard.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-xml-viewer', 'collapsed-depth');
@@ -38,15 +39,6 @@ function textResponse(body: string, ok = true, status = 200): Response {
     headers: { get: () => null },
     text: () => Promise.resolve(body),
   } as unknown as Response;
-}
-
-function stubClipboard(target: Navigator, value: unknown): () => void {
-  const original = Object.getOwnPropertyDescriptor(target, 'clipboard');
-  Object.defineProperty(target, 'clipboard', { configurable: true, value });
-  return () => {
-    if (original) Object.defineProperty(target, 'clipboard', original);
-    else Reflect.deleteProperty(target, 'clipboard');
-  };
 }
 
 describe('defaults', () => {
@@ -1363,6 +1355,15 @@ describe('localization coverage', () => {
     expect(repeatedErrors).to.equal(0);
   });
 
+  it('relabels the memoized tree when a private-use catalog is registered again', async () => {
+    registerLyraLocale('x-xmlt', { ...LYRA_DEFAULT_STRINGS, xmlViewerToggleNode: 'First {name}' });
+    const el = (await fixture(html`<lr-xml-viewer locale="x-xmlt" .xml=${SIMPLE_XML}></lr-xml-viewer>`)) as LyraXmlViewer;
+    const toggle = () => el.shadowRoot!.querySelector('[part="toggle"]')?.getAttribute('aria-label') ?? '';
+    await waitUntil(() => toggle().startsWith('First'), 'the first catalog names the toggle');
+    registerLyraLocale('x-xmlt', { ...LYRA_DEFAULT_STRINGS, xmlViewerToggleNode: 'Second {name}' });
+    await waitUntil(() => toggle().startsWith('Second'), 'the re-registered catalog renames the toggle');
+  });
+
   it('a registered locale supplies xmlViewerLabel without an explicit .strings override', async () => {
     registerLyraLocale('fr-test-xml-viewer', {
       ...LYRA_DEFAULT_STRINGS,
@@ -1953,7 +1954,6 @@ describe('DOM moves', () => {
   });
 });
 
-
 it('rejects a text node beyond the parsed XML depth ceiling and recovers on replacement', async () => {
   const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${{ xmlViewerTooManyNodes: 'XML depth limit reached' }}></lr-xml-viewer>`);
   const failed = oneEvent(el, 'lr-render-error');
@@ -2067,5 +2067,68 @@ it('steps through matches in a capped viewer without scrolling the page or an ou
     expect(outer.scrollTop).to.equal(0);
   } finally {
     await setReducedMotion('no-preference');
+  }
+});
+
+it('releases the rendered tree caches once the document is no longer loaded', async () => {
+  type Caches = { treeMemo?: unknown; nodeElements: Map<string, Element>; attributeElements: Map<string, Element>; cursorElements: unknown[] };
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<root a="1"><child/></root>'}></lr-xml-viewer>`);
+  const caches = el as unknown as Caches;
+  await el.scrollToAnchor({ kind: 'node-path', path: [0] });
+  expect(caches.treeMemo !== undefined).to.equal(true);
+  expect(caches.nodeElements.size).to.be.greaterThan(0);
+  for (const next of ['<broken', undefined]) {
+    el.xml = next;
+    await el.updateComplete;
+    expect(caches.treeMemo === undefined, String(next)).to.equal(true);
+    expect(caches.nodeElements.size + caches.attributeElements.size, String(next)).to.equal(0);
+    expect(caches.cursorElements.filter(Boolean).length, String(next)).to.equal(0);
+    el.xml = '<root a="1"><child/></root>';
+    await el.updateComplete;
+  }
+});
+
+it('releases the parsed document to a tree source and on a genuine disconnect', async () => {
+  type Memory = {
+    treeMemo?: unknown; highlightDeps?: readonly unknown[]; renderedHighlights: Map<string, unknown>; nodeElements: Map<string, Element>;
+    xmlState: { kind: string };
+  };
+  const highlights = [{ id: 'h', anchor: { kind: 'node-path' as const, path: [0] } }];
+  const provider = { revision: 1, project: () => new Promise<never>(() => {}) };
+  const originalFetch = window.fetch;
+  let fetches = 0;
+  window.fetch = (() => { fetches++; return Promise.resolve(new Response('<root><child/></root>')); }) as typeof fetch;
+  const held = (el: LyraXmlViewer): boolean[] => {
+    const memory = el as unknown as Memory;
+    return [memory.treeMemo !== undefined, memory.highlightDeps !== undefined, memory.renderedHighlights.size > 0, memory.nodeElements.size > 0];
+  };
+  const rowHighlighted = (el: LyraXmlViewer): boolean => el.shadowRoot!.querySelector('[part="highlight-action"]') !== null;
+  try {
+    const remote = await fixture<LyraXmlViewer>(html`<lr-xml-viewer src="https://example.test/a.xml" .highlights=${highlights}></lr-xml-viewer>`);
+    await waitUntil(() => rowHighlighted(remote), 'remote document renders');
+    expect(held(remote)).to.deep.equal([true, true, true, true]);
+    remote.treeSource = provider;
+    await remote.updateComplete;
+    // The provider rows keep their own highlight map, which holds nothing of the document.
+    const [tree, deps, , nodes] = held(remote);
+    expect([tree, deps, nodes], 'tree source takeover').to.deep.equal([false, false, false]);
+    expect((remote as unknown as Memory).xmlState.kind).to.equal('idle');
+    remote.treeSource = undefined;
+    await waitUntil(() => rowHighlighted(remote), 'remote document loads again');
+    expect(fetches).to.equal(2);
+
+    const inline = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<root><child/></root>'} .highlights=${highlights}></lr-xml-viewer>`);
+    await waitUntil(() => rowHighlighted(inline), 'inline document renders');
+    const parent = inline.parentElement!;
+    inline.remove();
+    await aTimeout(0);
+    expect(held(inline), 'detached').to.deep.equal([false, false, false, false]);
+    parent.append(inline);
+    await inline.updateComplete;
+    expect(rowHighlighted(inline), 'reconnected').to.equal(true);
+    expect(held(inline), 'reconnected').to.deep.equal([true, true, true, true]);
+    expect(await inline.scrollToAnchor({ kind: 'node-path', path: [0] })).to.equal(true);
+  } finally {
+    window.fetch = originalFetch;
   }
 });

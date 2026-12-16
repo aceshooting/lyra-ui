@@ -1,4 +1,6 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+import { HIGHLIGHT_TONES } from '../../../internal/highlight-collection.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -10,7 +12,7 @@ import { maxPairedAnimationEndMs } from './highlight-layer-timing.js';
 import { sanitizePercentRect, type SafePercentRect } from '../../../internal/safe-css.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
-import { resolveListMove, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree, resolveListMove, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { regionHighlightLabel } from '../region-highlight-layer.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
@@ -45,6 +47,11 @@ const MAX_ITEM_RECTS = 1_000;
 /** Minimum time the reduced-motion flash cue stays visible when there is no animation to follow. */
 const FLASH_HOLD_MS = 600;
 
+function readOwnItemField(candidate: object, key: 'label' | 'tone'): unknown {
+  const descriptor = getOwnDataDescriptor(candidate, key);
+  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+}
+
 function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
   const output: HighlightLayerItem[] = [];
@@ -68,7 +75,16 @@ function snapshotItems(value: unknown): readonly HighlightLayerItem[] {
         if (rect === undefined) continue;
         rects.push(Object.freeze(rect));
       }
-      output.push(Object.freeze({ ...candidate, id, rects: Object.freeze(rects) }) as HighlightLayerItem);
+      // Only the documented fields survive: caller extras, accessors and invalid tones/labels
+      // never reach the published snapshot or the rendered state attributes.
+      const label = readOwnItemField(candidate, 'label');
+      const tone = readOwnItemField(candidate, 'tone');
+      output.push(Object.freeze({
+        id,
+        rects: Object.freeze(rects),
+        ...(typeof tone === 'string' && (HIGHLIGHT_TONES as readonly string[]).includes(tone) ? { tone: tone as LyraHighlightTone } : {}),
+        ...(typeof label === 'string' ? { label } : {}),
+      }));
     } catch {
       // A malformed record must not prevent later valid highlights from rendering.
     }
@@ -92,7 +108,9 @@ export interface LyraHighlightLayerEventMap {
  * @event lr-highlight-activate - A rect was activated (click, or Enter/Space while focused).
  *   `detail: { highlightId }`.
  * @csspart base - The absolutely-positioned overlay (inset 0).
- * @csspart rect - One highlight rectangle (`data-tone`/`data-active`/`data-flash` state attributes).
+ * @csspart rect - One highlight rectangle (`data-tone`/`data-active`/`data-flash` state attributes;
+ *   `data-flash="reduced"` marks the static flash shown under reduced motion, including
+ *   `data-lr-motion="reduce"`).
  * @csspart rect-target - Transparent activation geometry around a rectangle, with a minimum
  *   pointer/focus area independent of the caller-supplied visual coordinates.
  * @csspart highlight-actions - Non-overlapping actions used instead of in-place targets when the
@@ -178,6 +196,8 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   override connectedCallback(): void {
     super.connectedCallback();
     this.sizeObserver.observe(this);
+    // A new container may crowd or free the targets; measure it now, not at the first observation.
+    if (this.hasUpdated && !this.withoutInteraction && this.items.length >= 2) this.requestUpdate('boxSize', null);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -347,7 +367,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
   }
 
   private onRectKeyDown(e: KeyboardEvent, itemIndex: number): void {
-    if (this.inert || this.closest('[inert]')) return;
+    if (isInertInComposedTree(this)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       if (shouldIgnoreActivationKey(e)) return;
       e.preventDefault();
@@ -453,7 +473,7 @@ export class LyraHighlightLayer extends LyraElement<LyraHighlightLayerEventMap> 
                 ?data-primary=${isPrimary}
                 data-tone=${item.tone ?? 'accent'}
                 ?data-active=${isActive}
-                ?data-flash=${isFlash}
+                data-flash=${isFlash ? (prefersReducedMotion(this) ? 'reduced' : '') : nothing}
                 aria-hidden="true"
                 style=${styleMap({
                   left: `${rect.x}%`,

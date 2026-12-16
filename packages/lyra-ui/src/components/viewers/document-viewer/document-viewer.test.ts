@@ -740,7 +740,7 @@ describe("dialog wiring", () => {
     `)) as LyraDocumentViewer;
     await el.updateComplete;
     const dialog = el.shadowRoot!.querySelector("lr-dialog")!;
-    expect(dialog.getAttribute("heading")).to.equal("report.pdf");
+    expect(dialog.getAttribute("label")).to.equal("report.pdf");
   });
 
   it("closes and fires lr-close when the nested dialog closes", async () => {
@@ -1345,7 +1345,7 @@ describe("renderer payload authority", () => {
       el.shadowRoot!.querySelector("#payload-result")?.textContent
     ).to.equal("payload.lyra");
     expect(
-      el.shadowRoot!.querySelector("lr-dialog")?.getAttribute("heading")
+      el.shadowRoot!.querySelector("lr-dialog")?.getAttribute("label")
     ).to.equal("payload.lyra");
     const download = el.shadowRoot!.querySelector(
       '[part="download-link"]'

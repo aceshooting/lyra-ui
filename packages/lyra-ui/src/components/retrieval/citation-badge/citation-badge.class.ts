@@ -9,6 +9,7 @@ import { finiteInteger } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './citation-badge.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_citation, LYRA_DEFAULT_citationHighConfidence, LYRA_DEFAULT_citationLowConfidence, LYRA_DEFAULT_citationMediumConfidence, LYRA_DEFAULT_citationUnverified, LYRA_DEFAULT_citationVerified, LYRA_DEFAULT_citationWithCustomLabel, LYRA_DEFAULT_citationWithStatus } from '../../../internal/default-strings/retrieval.generated.js';
@@ -190,7 +191,8 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
   @property() href = '';
 
   /** Adds source context to the accessible name while retaining the visible citation index
-   *  (`"Citation {index}, {label}"`). */
+   *  (`"Citation {index}, {label}"`). Trimmed; a blank or whitespace-only label is absent, so
+   *  the localized status name applies. */
   @property() label = '';
 
   /** Optional tab index for the internal citation button when a parent owns a roving list. */
@@ -237,10 +239,12 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
   }
 
   private accessibleLabel(index: string): string {
-    if (this.label) {
+    // A blank or whitespace-only label adds no context, so the status name still applies.
+    const label = normalizeLabel(this.label);
+    if (label !== undefined) {
       return this.localize('citationWithCustomLabel', undefined, {
         index,
-        label: this.label,
+        label,
       });
     }
     // An own-key lookup: an arbitrary runtime status (`toString`, `constructor`) must not resolve

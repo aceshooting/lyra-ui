@@ -1782,7 +1782,7 @@ describe("anchor-target adoption", () => {
     } finally { restore(); }
   });
 
-  it('resolves a quote spanning search marks and restores the complete selectable text', async () => {
+  it('resolves a quote spanning search marks and keeps the marks and complete selectable text', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     installFakeLoader(el, fakeDocument(3));
     const restore = stubFetch();
@@ -1795,7 +1795,7 @@ describe("anchor-target adoption", () => {
       const text = layer.textContent;
       expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'revenue grew 12%', page: 1 })).to.equal(true);
       expect(el.page).to.equal(1);
-      expect(layer.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
+      expect(layer.querySelectorAll('mark[part~="search-match"]').length).to.equal(1);
       expect(layer.textContent).to.equal(text);
       expect(layer.textContent).to.include('revenue grew 12%');
       expect(await el.getPageText(1)).to.include('revenue grew 12%');

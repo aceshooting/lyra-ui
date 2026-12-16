@@ -1,4 +1,4 @@
-import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../document-viewer/ooxml-part-guard.js';
+import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../../../internal/ooxml-part-guard.js';
 
 /** Default ceiling on ZIP entries in a PPTX archive. */
 export const PPTX_ARCHIVE_ENTRY_LIMIT = 4_000;

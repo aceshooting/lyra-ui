@@ -328,7 +328,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
       >
         <header part="header">
           <lr-badge part="status" variant=${STATE_VARIANT[this.state]}>${this.stateLabel()}</lr-badge>
-          <lr-audio-visualizer
+          <lr-audio-visualizer .strings=${this.strings}
             part="activity"
             .state=${this.voiceState}
             .level=${safeLevel}
@@ -362,7 +362,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
         ${this.state === 'error'
           ? html`<p part="error">${this.localize('realtimeSessionConnectionFailed')}</p>`
           : nothing}
-        <lr-push-to-talk
+        <lr-push-to-talk .strings=${this.strings}
           part="capture"
           ?hidden=${this.withoutCapture}
           .disabled=${this.disabled || !active || this.muted || this.withoutCapture}
@@ -377,7 +377,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
           .audioConstraints=${this.captureOptions?.audioConstraints}
         ></lr-push-to-talk>
         ${this.inputNotice ? html`<p part="input-limit" role="note">${this.inputNotice}</p>` : nothing}
-        <lr-transcript-feed
+        <lr-transcript-feed .strings=${this.strings}
           part="transcript"
           .follow=${this.transcriptOptions?.follow ?? true}
           .withTimestamps=${this.transcriptOptions?.withTimestamps ?? false}

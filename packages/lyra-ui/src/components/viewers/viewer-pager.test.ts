@@ -19,6 +19,18 @@ class ViewerPagerFixture extends LyraElement {
 }
 if (!customElements.get('test-viewer-pager')) customElements.define('test-viewer-pager', ViewerPagerFixture);
 
+class ViewerPagerLifecycleFixture extends LyraElement {
+  static override styles = [LyraElement.styles, viewerPagerStyles];
+  showPrevious = true;
+  prevDisabled = false;
+  nextDisabled = false;
+  nextInert = false;
+  protected override render() {
+    return html`<div tabindex="-1" class="fallback">${this.showPrevious ? renderViewerPagerButton('previous', 'Previous', this.prevDisabled, () => {}) : ''}<span ?inert=${this.nextInert}>${renderViewerPagerButton('next', 'Next', this.nextDisabled, () => {})}</span></div>`;
+  }
+}
+if (!customElements.get('test-viewer-pager-lifecycle')) customElements.define('test-viewer-pager-lifecycle', ViewerPagerLifecycleFixture);
+
 describe('shared viewer pager', () => {
   it('keeps a visible hit target and removes transitions under reduced motion', async () => {
     await setReducedMotion('no-preference');
@@ -52,5 +64,57 @@ describe('shared viewer pager', () => {
     keepPagerFocus(viewer, part);
     expect(viewer.shadowRoot!.activeElement === next).to.equal(true);
     keepPagerFocus(viewer, null);
+  });
+
+  it('restores focus when the focused pager button unmounts, skipping inert twins and using a fallback', async () => {
+    const viewer = await fixture<ViewerPagerLifecycleFixture>(html`<test-viewer-pager-lifecycle></test-viewer-pager-lifecycle>`);
+    const root = viewer.shadowRoot!;
+    const fallback = root.querySelector<HTMLElement>('.fallback')!;
+    await focusByKeyboard(root.querySelector<HTMLButtonElement>('[part="previous-button"]')!);
+    let part = captureFocusedButtonPart(viewer);
+    viewer.showPrevious = false;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    keepPagerFocus(viewer, part);
+    expect(root.activeElement === root.querySelector('[part="next-button"]'), 'unmounted button hands focus to its twin').to.equal(true);
+
+    viewer.showPrevious = true;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    await focusByKeyboard(root.querySelector<HTMLButtonElement>('[part="previous-button"]')!);
+    part = captureFocusedButtonPart(viewer);
+    viewer.prevDisabled = true;
+    viewer.nextInert = true;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    keepPagerFocus(viewer, part, undefined, fallback);
+    expect(root.activeElement === fallback, 'an inert twin is skipped for the fallback').to.equal(true);
+
+    viewer.prevDisabled = false;
+    viewer.nextInert = false;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    await focusByKeyboard(root.querySelector<HTMLButtonElement>('[part="previous-button"]')!);
+    part = captureFocusedButtonPart(viewer);
+    viewer.prevDisabled = true;
+    viewer.nextDisabled = true;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    keepPagerFocus(viewer, part, undefined, fallback);
+    expect(root.activeElement === fallback, 'both buttons disabled').to.equal(true);
+  });
+
+  it('does not steal focus that moved elsewhere', async () => {
+    const viewer = await fixture<ViewerPagerLifecycleFixture>(html`<test-viewer-pager-lifecycle></test-viewer-pager-lifecycle>`);
+    const root = viewer.shadowRoot!;
+    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`);
+    await focusByKeyboard(root.querySelector<HTMLButtonElement>('[part="previous-button"]')!);
+    const part = captureFocusedButtonPart(viewer);
+    await focusByKeyboard(outside);
+    viewer.showPrevious = false;
+    viewer.requestUpdate();
+    await viewer.updateComplete;
+    keepPagerFocus(viewer, part);
+    expect(document.activeElement === outside).to.equal(true);
   });
 });

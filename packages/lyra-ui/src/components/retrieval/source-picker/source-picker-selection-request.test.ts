@@ -58,4 +58,31 @@ describe('source-picker selection request', () => {
     expect(selectAll(el).checked).to.equal(true);
     expect(log).to.deep.equal(['request:doc3:true', 'lr-selection-change']);
   });
+
+  it('treats writing the received selection array back during a request as the resolution', async () => {
+    const el = await fixture<LyraSourcePicker>(html`<lr-source-picker .sources=${sources}></lr-source-picker>`);
+    let held: readonly string[] = [];
+    let changes = 0;
+    el.addEventListener('lr-selection-change', (event) => {
+      changes += 1;
+      held = event.detail.selectedSourceIds;
+      el.selectedSourceIds = held as string[];
+    });
+    row(el, 'doc1').click();
+    await el.updateComplete;
+    expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+
+    el.addEventListener('lr-selection-change-request', () => { el.selectedSourceIds = held as string[]; });
+    row(el, 'doc2').click();
+    await el.updateComplete;
+    expect([...el.selectedSourceIds], 'the repeated array wins over the proposal').to.deep.equal(['doc1']);
+    expect(row(el, 'doc2').getAttribute('aria-checked')).to.equal('false');
+
+    selectAll(el).click();
+    await el.updateComplete;
+    await selectAll(el).updateComplete;
+    expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+    expect(selectAll(el).checked).to.equal(false);
+    expect(changes).to.equal(1);
+  });
 });

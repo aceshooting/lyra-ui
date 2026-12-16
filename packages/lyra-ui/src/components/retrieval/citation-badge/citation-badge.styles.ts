@@ -46,6 +46,13 @@ export const styles = css`
     :host([status="unverified"]) [part="base"] {
       border: var(--lr-border-width-thick) double CanvasText;
     }
+    /* Forced colours drop the hover border tint and the pressed fill, and the status border above
+       outranks the hover border, so pointer feedback becomes a system outline the focus ring still
+       outranks. */
+    [part="base"]:is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
 
   .wrapper {

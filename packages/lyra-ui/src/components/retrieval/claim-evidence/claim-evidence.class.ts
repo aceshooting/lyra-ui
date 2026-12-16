@@ -3,7 +3,10 @@ export type {} from '../../overlays/empty/empty.class.js';
 export type {} from '../citation-badge/citation-badge.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import type {
@@ -166,6 +169,10 @@ function normalizedClaimStatus(status: unknown): DisplayClaimStatus {
  * contained and translated to `lr-citation-select` and `lr-citation-open`, each with the complete
  * citation record.
  *
+ * When reassigned `claims` or `citations` remove the focused claim trigger or evidence badge, focus
+ * moves to the claim trigger that now holds the Tab stop, or to the `[part="base"]` region when no
+ * claim remains, instead of falling back to the document.
+ *
  * @customElement lr-claim-evidence
  * @event lr-claim-select - A claim was activated. `detail: { claim }`.
  * @event lr-citation-select - Evidence was activated. `detail: { citation }`.
@@ -262,6 +269,28 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
    *  wider audit panel) don't double the frame. `[part="claim-trigger"]` keeps its padding and gap,
    *  so the dense `size` tiers still tighten it under `plain`. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
+
+  /** Whether focus was inside this component when the current update began. */
+  private focusBeforeUpdate = false;
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    const active = deepActiveElementIn(this.ownerDocument);
+    this.focusBeforeUpdate = active !== null && composedContains(this, active);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    const hadFocus = this.focusBeforeUpdate;
+    this.focusBeforeUpdate = false;
+    // The roving controller has already rehomed the Tab stop to the nearest surviving claim.
+    if (hadFocus)
+      restoreComposedFocus(
+        this,
+        true,
+        this.roving.active ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]')
+      );
+  }
 
   private readonly canonicalClaimsBySource = new WeakMap<
     object,
@@ -371,7 +400,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
           aria-pressed=${selected ? 'true' : 'false'}
           @click=${() => this.emit('lr-claim-select', { claim: claim.source })}
         >
-          <lr-badge part="status" variant=${STATUS_VARIANT[status]}>
+          <lr-badge part="status" variant=${STATUS_VARIANT[status]} .strings=${this.strings}>
             ${this.statusLabel(status)}
           </lr-badge>
           <span part="claim-text">${claim.text}</span>
@@ -393,6 +422,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
                   ({ citation, index }) => html`
                     <lr-citation-badge
                       .index=${index + 1}
+                      .strings=${this.strings}
                       .sourceId=${citation.sourceId ?? ''}
                       .label=${citation.label ?? ''}
                       @lr-citation-activate=${(event: Event) =>
@@ -450,6 +480,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
         part="base"
         role=${role ?? nothing}
         aria-label=${label ?? nothing}
+        tabindex=${claims.length ? nothing : '-1'}
       >
         ${claims.length
           ? html`<ol part="list" @keydown=${this.roving.onKeyDown}>
@@ -469,6 +500,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
               : nothing}`
           : html`<lr-empty
               part="empty"
+              .strings=${this.strings}
               heading=${this.localize('claimEvidenceEmpty')}
             ></lr-empty>`}
       </section>

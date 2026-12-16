@@ -240,8 +240,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
    * `block-size: 100%` resolves to `auto` against an auto-height parent. Defaults to `false`.
    */
   @property({ type: Boolean, reflect: true }) fill = false;
-  /** Slide zoom multiplier of the `fit` baseline, clamped to the range 0.25–4. A blank or invalid
-   *  value restores `1`. Defaults to `1`. */
+  /** Slide zoom multiplier of the `fit` baseline, clamped to the range 0.25–4 (also when written
+   *  between updates). A blank or invalid value restores `1`. A rejected renderer view change is
+   *  retried by the next one. Defaults to `1`. */
   @property({ converter: blankNumberConverter(1) }) zoom = 1;
   /** Scaling baseline for `zoom`: `'width'` fits slides to the container width; `'none'` uses the
    *  presentation's intrinsic slide size. Any other value behaves as `'width'`. Defaults to `'width'`. */
@@ -251,12 +252,16 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
    * has not mounted. Queries are capped at 4,096 code units, peer output validation at 4,000,000
    * code units, and retained results at 10,000. Navigation uses renderer-owned node overlays;
    * `lr-search-change.detail.matchCountExact=false` identifies a ceiling-truncated lower bound.
+   * Resolves `0` without querying the outgoing deck after a same-task `src`/`data` change, and
+   * without events on a detached viewer.
    */
   override async search(query: string): Promise<number> {
     // `lang` can change without a Lit property update; validate against a fresh effective locale.
     invalidateLyraLocaleCache(this);
+    // A detached viewer neither searches nor reports; its deck is being retired.
+    if (!this.isConnected) return 0;
     const generation = ++this.pptxSearchGeneration;
-    const viewer = this.viewer;
+    const viewer = this.currentViewer();
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     this.pptxSearchQuery = query;
     this.lastSearchLocale = this.effectiveLocale;
@@ -278,7 +283,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     }
     try {
       const raw = viewer.searchText(query.trim(), { matchCase: false });
-      if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) {
+      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
         return 0;
       }
       const normalized = this.normalizeSearchResults(raw, viewer.slideCount);
@@ -290,9 +295,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       if (this.pptxSearchActiveIndex >= 0) {
         await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
       }
-      return generation === this.pptxSearchGeneration && viewer === this.viewer ? count : 0;
+      return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer) ? count : 0;
     } catch (cause) {
-      if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return 0;
+      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return 0;
       this.pptxSearchMatches = [];
       this.pptxSearchMatchCountExact = false;
       this.pptxSearchActiveIndex = -1;
@@ -303,17 +308,17 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   }
 
   override async searchNext(): Promise<boolean> {
-    const viewer = this.viewer;
+    const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
     const generation = ++this.pptxSearchGeneration;
     this.pptxSearchActiveIndex = (this.pptxSearchActiveIndex + 1) % this.pptxSearchMatches.length;
     this.emitPptxSearchChange();
     await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
-    return generation === this.pptxSearchGeneration;
+    return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
   override async searchPrevious(): Promise<boolean> {
-    const viewer = this.viewer;
+    const viewer = this.isConnected ? this.currentViewer() : undefined;
     if (!viewer || this.pptxSearchMatches.length === 0) return false;
     const generation = ++this.pptxSearchGeneration;
     this.pptxSearchActiveIndex = (
@@ -321,7 +326,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     ) % this.pptxSearchMatches.length;
     this.emitPptxSearchChange();
     await this.focusPptxSearchMatch(this.pptxSearchActiveIndex, generation, viewer);
-    return generation === this.pptxSearchGeneration;
+    return generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer);
   }
 
   override clearSearch(): void {
@@ -421,24 +426,27 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['text-quote', 'fragment', 'page'];
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    const viewer = this.viewer;
+    // A `src`/`data` assigned in this task has retired the mounted deck before its teardown runs.
+    const viewer = this.isConnected ? this.currentViewer() : undefined;
+    if (!viewer) return false;
     if (anchor.kind === 'page') {
       const index = anchor.page - 1;
-      if (!viewer || !Number.isInteger(anchor.page) || index < 0 || index >= this.slideCount) return false;
+      if (!Number.isInteger(anchor.page) || index < 0 || index >= this.slideCount) return false;
       await this.goToSlide(index);
-      return viewer === this.viewer && this.currentSlideIndex === index;
+      return this.isCurrentViewer(viewer) && this.currentSlideIndex === index;
     }
-    if (anchor.kind === 'text-quote' && viewer) {
+    if (anchor.kind === 'text-quote') {
       // Only nearby slides are mounted: show the cited slide before resolving the quote.
       const slideIndex = this.slideForTextQuote(viewer, anchor);
       if (slideIndex >= 0 && slideIndex !== this.currentSlideIndex) {
         await this.goToSlide(slideIndex);
-        if (viewer !== this.viewer || this.currentSlideIndex !== slideIndex) return false;
+        if (!this.isCurrentViewer(viewer) || this.currentSlideIndex !== slideIndex) return false;
         await this.updateComplete;
-        if (!this.isConnected || viewer !== this.viewer) return false;
+        if (!this.isCurrentViewer(viewer)) return false;
       }
     }
-    return this.applyMountedAnchor(anchor);
+    const found = await this.applyMountedAnchor(anchor);
+    return found && this.isCurrentViewer(viewer);
   }
 
   /** The mixin's `applyAnchor()`, which its narrowed public type hides from `super`. */
@@ -494,7 +502,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     super.updated(changed);
     const focusedPart = this.focusedPagerPart;
     this.focusedPagerPart = null;
-    keepPagerFocus(this, focusedPart);
+    this.keepSlidePagerFocus(focusedPart);
     this.announcements.transition(
       'load',
       this.phase,
@@ -616,30 +624,67 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     return this.loadSrc === this.documentSource ? this.viewer : undefined;
   }
 
+  /** Whether `viewer` still answers for this connected host's current source. */
+  private isCurrentViewer(viewer: PptxViewerAdapter): boolean {
+    return this.isConnected && this.currentViewer() === viewer;
+  }
+
+  /** The renderer view for the current `fit`/`zoom`. `zoom` is clamped here too: a write made
+   *  since the last update (from an `lr-load` listener, say) has not passed `willUpdate()` yet. */
+  private resolvedView(): { fit: PptxFitMode; zoomPercent: number } {
+    return {
+      fit: rendererFitMode(this.fit),
+      zoomPercent: Math.round(finiteRange(this.zoom, 1, MIN_PPTX_ZOOM, MAX_PPTX_ZOOM) * 100),
+    };
+  }
+
+  /** The renderer a view is being applied to. Another renderer never waits for it. */
+  private viewApplyingTo?: PptxViewerAdapter;
+  private viewRequested = false;
+
   /** Brings the mounted renderer to the current `fit`/`zoom`. A missing renderer capability leaves
-   *  the presentation as it is; a rejection is a recoverable diagnostic. */
+   *  the presentation as it is; a rejection is a recoverable diagnostic, and the rejected value is
+   *  retried by the next view change. Calls are serialized: one arriving while another awaits the
+   *  renderer is folded into a follow-up pass against the then-current view. */
   private async applyView(): Promise<void> {
     const viewer = this.currentViewer();
+    if (!viewer) return;
+    if (this.viewApplyingTo === viewer) {
+      this.viewRequested = true;
+      return;
+    }
+    this.viewApplyingTo = viewer;
+    try {
+      do {
+        this.viewRequested = false;
+        await this.applyViewOnce(viewer);
+      } while (this.viewApplyingTo === viewer && this.viewRequested && this.isCurrentViewer(viewer));
+    } finally {
+      if (this.viewApplyingTo === viewer) this.viewApplyingTo = undefined;
+    }
+  }
+
+  private async applyViewOnce(viewer: PptxViewerAdapter): Promise<void> {
     const applied = this.appliedView;
-    if (!viewer || !applied) return;
-    const fit = rendererFitMode(this.fit);
-    const zoomPercent = Math.round(this.zoom * 100);
+    if (!applied) return;
+    const { fit, zoomPercent } = this.resolvedView();
     try {
       if (fit !== applied.fit) {
-        applied.fit = fit;
         await viewer.setFitMode?.(fit);
+        if (!this.isCurrentViewer(viewer)) return;
+        applied.fit = fit;
       }
-      if (viewer !== this.viewer) return;
       if (zoomPercent !== applied.zoomPercent) {
-        applied.zoomPercent = zoomPercent;
         await viewer.setZoom?.(zoomPercent);
+        if (!this.isCurrentViewer(viewer)) return;
+        applied.zoomPercent = zoomPercent;
       }
     } catch (cause) {
-      if (viewer === this.viewer && this.isConnected) this.reportPeerDiagnostic('pptx-slide-render-error', cause, { page: this.currentSlideIndex + 1 });
+      if (this.isCurrentViewer(viewer)) this.reportPeerDiagnostic('pptx-slide-render-error', cause, { page: this.currentSlideIndex + 1 });
       return;
     }
     // The re-rendered slides can change overflow without any host update; re-measure the scroller.
-    if (viewer === this.viewer) this.scrollRegions.sync();
+    if (this.isCurrentViewer(viewer)) this.scrollRegions.sync();
   }
 
   /** Navigates to a zero-based slide index. A current renderer rejection is contained, enters the
@@ -798,11 +843,30 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
           this.baseEl?.focus({ preventScroll: true });
         }
       });
-    } else if (this.isConnected && this.baseEl && shadowFocusTarget(this) === this.baseEl) {
+    } else if (!next && this.isConnected && this.baseEl && shadowFocusTarget(this) === this.baseEl) {
       if (returnFocus?.isConnected) (returnFocus as HTMLElement).focus?.({ preventScroll: true });
       // With nowhere else to go, focus stays on the viewer instead of falling to the body.
       if (shadowFocusTarget(this) === this.baseEl) this.retainBaseFocus = true;
     }
+  }
+
+  /** Keeps focus on the paired slide button, or on the viewer region when neither can take it (a
+   *  deck replaced by a one-slide deck, or a pager removed by a load). The region stays a
+   *  programmatic stop only while it holds that focus. */
+  private keepSlidePagerFocus(focusedPart: string | null): void {
+    const base = focusedPart === null ? null : this.baseEl ?? null;
+    const prepared = base !== null && !base.hasAttribute('tabindex');
+    if (prepared) base.tabIndex = -1;
+    keepPagerFocus(this, focusedPart, undefined, base);
+    if (!prepared) return;
+    if (shadowFocusTarget(this) !== base) {
+      base.removeAttribute('tabindex');
+      return;
+    }
+    base.addEventListener('focusout', () => {
+      // A presenting or retaining viewer owns the stop through its own binding by then.
+      if (!this.presenting && !this.retainBaseFocus) base.removeAttribute('tabindex');
+    }, { once: true });
   }
 
   private readonly onBaseFocusOut = (event: FocusEvent): void => {
@@ -835,7 +899,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   };
 
   /** Renders a one-based slide preview into `container`. The caller owns the returned handle.
-   *  Resolves `false` for an invalid page or while a newly assigned `src` has not mounted. */
+   *  Resolves `false` for an invalid page or while a newly assigned `src` has not mounted. Only the
+   *  latest call for a container commits or restores it; an earlier call settling later resolves
+   *  `false` and disposes only its own preview. */
   async renderPageThumbnailToContainer(
     page: number,
     container: HTMLElement,
@@ -853,9 +919,14 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       || width <= 0
       || width > MAX_PPTX_THUMBNAIL_WIDTH
     ) return false;
+    // Only the latest request for a container may commit or restore it; an older one settling
+    // later (either way) retires its own preview without touching the newer one's output.
+    const request = ++this.thumbnailRequestGeneration;
+    this.thumbnailRequests.set(container, request);
+    const superseded = (): boolean => this.thumbnailRequests.get(container) !== request;
     const previousChildren = [...container.childNodes];
     const restorePreviousChildren = (): void => {
-      container.replaceChildren(...previousChildren);
+      if (!superseded()) container.replaceChildren(...previousChildren);
     };
     let handle: ReturnType<PptxViewerAdapter['renderThumbnailToContainer']>;
     try {
@@ -878,7 +949,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     } catch {
       return release();
     }
-    if (generation !== this.generation || viewer !== this.viewer || !this.isConnected || !container.isConnected) {
+    if (superseded() || generation !== this.generation || viewer !== this.viewer || !this.isConnected || !container.isConnected) {
       return release();
     }
     for (const child of previousChildren) {
@@ -886,6 +957,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     }
     return handle;
   }
+
+  private thumbnailRequestGeneration = 0;
+  private readonly thumbnailRequests = new WeakMap<HTMLElement, number>();
 
   private isValidSlideIndex(index: number): boolean {
     return Number.isSafeInteger(index) && index >= 0 && index < this.slideCount;
@@ -929,6 +1003,8 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.viewerUnsubscribe = undefined;
     this.viewer = undefined;
     this.appliedView = undefined;
+    this.viewApplyingTo = undefined;
+    this.viewRequested = false;
     this.resetNotes();
     this.resetPptxSearchState();
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
@@ -998,24 +1074,24 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     generation: number,
     viewer: PptxViewerAdapter,
   ): Promise<void> {
-    if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return;
+    if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
     const match = this.pptxSearchMatches[index];
     if (!match) return;
     this.disposeSearchHighlight();
     try {
       viewer.clearSearchHighlights();
       await viewer.goToSlide(match.slideIndex, this.slideScrollOptions());
-      if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return;
+      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) return;
       // A peer that navigates without a slidechange still moves the viewer's own slide state.
       if (viewer.currentSlideIndex !== this.currentSlideIndex) this.commitSlide(viewer.currentSlideIndex);
       const highlight = await viewer.highlightSearchResult(match, { scrollIntoView: false });
-      if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) {
+      if (generation !== this.pptxSearchGeneration || !this.isCurrentViewer(viewer)) {
         highlight?.dispose();
         return;
       }
       this.searchHighlight = highlight ?? undefined;
     } catch (cause) {
-      if (generation === this.pptxSearchGeneration && viewer === this.viewer) {
+      if (generation === this.pptxSearchGeneration && this.isCurrentViewer(viewer)) {
         this.reportPeerDiagnostic('pptx-search-error', cause, { page: match.slideIndex + 1 });
       }
     }
@@ -1114,7 +1190,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     if (!this.containerEl) { this.opening = false; return; }
     // The renderer's own defaults (width fit, 100%) are left implicit, so unset view properties
     // open exactly as before they existed.
-    const view = { fit: rendererFitMode(this.fit), zoomPercent: Math.round(this.zoom * 100) };
+    const view = this.resolvedView();
     try {
       const openedViewer = await module.PptxViewer.open(buffer, this.containerEl, {
         externalMedia: 'block',

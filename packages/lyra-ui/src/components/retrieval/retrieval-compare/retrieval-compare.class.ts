@@ -3,7 +3,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { repeat } from 'lit/directives/repeat.js';
-import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES, type LyraFrame, type LyraSize } from '../../../internal/variants.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -28,7 +28,10 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+
+const COMPARE_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const COMPARE_FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -168,18 +171,45 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
   /** Maximum ranked chunks shown from each set, ordered by effective rank (an explicit `rank`,
    *  else input position) and then score. Rendering is capped at 100 per set. */
   @property({ converter: blankNumberConverter(10), attribute: 'top-k' }) topK = 10;
-  /** Controlled chunk id highlighted across every set that contains it. */
-  @property({ attribute: 'selected-chunk-id' }) selectedChunkId = '';
+  /** Controlled chunk id highlighted across every set that contains it. A removed attribute or a
+   *  non-string highlights nothing (`''`).
+   * @default '' */
+  @property({ attribute: 'selected-chunk-id', converter: declaredDefaultConverter(''), noAccessor: true })
+  get selectedChunkId(): string { return this._selectedChunkId; }
+  set selectedChunkId(value: string) {
+    const old = this._selectedChunkId; this._selectedChunkId = typeof value === 'string' ? value : ''; this.requestUpdate('selectedChunkId', old);
+  }
+  private _selectedChunkId = '';
   /** Semantic level of each result-set heading; `none` keeps the visible text without heading semantics. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '3';
   /** Fallback name for the comparison region. Omitting it falls back to a localized default; an
    *  explicit empty string clears it. A non-empty host `aria-label` makes the host the sole
    *  overall owner; an explicitly empty host label stays empty on the region. */
   @property() label?: string;
-  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens chunk-button padding; `m` (the default) and larger keep the full padding. */
-  @property({ reflect: true }) size: LyraSize = 'm';
-  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each compared chunk's bordered, filled button. `'plain'` removes the border, background and corner radius from every compared chunk button, for use inside an already-bordered container. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  /** Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens chunk-button padding; `m` (the default) and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
+   * @default 'm' */
+  @property({ reflect: true, converter: COMPARE_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = COMPARE_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
+  /** Container treatment, in the shared `LyraFrame` vocabulary. `'card'` (the default) keeps each compared chunk's bordered, filled button. `'plain'` removes the border, background and corner radius from every compared chunk button, for use inside an already-bordered container. A removed attribute or unsupported value reads and reflects as `'card'`.
+   * @default 'card' */
+  @property({ reflect: true, converter: COMPARE_FRAME })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = COMPARE_FRAME.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
+  private _frame: LyraFrame = 'card';
 
   private readonly headingIdPrefix = nextId('retrieval-compare');
 
@@ -377,9 +407,12 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
     const level = context.headingLevel;
     const remembered = this.rovingChunkBySet.get(set.id);
     const rovingChunkId = chunks.some((chunk) => chunk.id === remembered) ? remembered : chunks[0]?.id;
+    // A blank label names nothing, so it neither becomes an empty heading nor labels the section.
+    const label = setLabel(set);
+    const named = label.trim().length > 0;
     return html`
-      <section part="set" data-set-id=${set.id} aria-labelledby=${headingId}>
-        <div part="set-heading" id=${headingId} role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${setLabel(set)}</div>
+      <section part="set" data-set-id=${set.id} aria-labelledby=${named ? headingId : nothing}>
+        <div part="set-heading" id=${headingId} role=${level && named ? 'heading' : nothing} aria-level=${level && named ? level : nothing}>${label}</div>
         <ol part="chunks">
           ${repeat(chunks, chunk => chunk.id, (chunk, index) => {
             const selected = chunk.id === this.selectedChunkId;

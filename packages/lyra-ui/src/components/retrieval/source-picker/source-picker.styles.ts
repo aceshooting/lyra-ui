@@ -85,11 +85,21 @@ export const styles = css`
     cursor: pointer;
     ${interactiveTransition}
   }
+  /* The turn and the RTL mirror go on the wrapping part, so a replaced glyph turns too. */
   ${disclosureChevron({
-    glyph: "[part='disclosure'] svg",
-    expanded: "[aria-expanded='true'] > [part='disclosure'] svg",
-    collapsedRtl: ":host(:dir(rtl)) [aria-expanded='false'] > [part='disclosure'] svg",
+    glyph: "[part='disclosure']",
+    expanded: "[aria-expanded='true'] > [part='disclosure']",
+    collapsedRtl: ":host(:dir(rtl)) [aria-expanded='false'] > [part='disclosure']",
   })}
+  [part='disclosure'] {
+    display: inline-grid;
+    transition: var(--lr-transition-interactive), transform var(--lr-transition-fast);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [part='disclosure'] {
+      transition: none;
+    }
+  }
   /* The shared hover and press steps, so the rows follow --lr-color-mix-hover/-active like every
      other row; the item rows also take public tokens. */
   [part="disclosure"]:hover {
@@ -110,8 +120,19 @@ export const styles = css`
   :host([readonly]) [part="item"] {
     cursor: default;
   }
-  :host([readonly]) [part="checkbox"] {
-    opacity: var(--lr-opacity-disabled);
+  :host([readonly]) [part="checkbox"],
+  :host([readonly]) [part="select-all-control"]::part(box) {
+    opacity: var(--_lr-source-picker-readonly-opacity);
+  }
+  /* Read-only is not unavailable: like the rows, select-all dims its box and keeps its label at full
+     contrast, so the composed checkbox must not fade as a whole. */
+  :host([readonly]) [part="base"] {
+    --_lr-source-picker-readonly-opacity: var(--lr-opacity-disabled);
+  }
+  /* The checkbox fades its whole row while disabled; the outer part rule wins over that shadow rule,
+     without redeclaring the document-layer opacity token for the composed control. */
+  :host([readonly]) [part="select-all-control"]::part(row) {
+    opacity: 1;
   }
   [part="item"]:focus-visible {
     ${focusRingInset}

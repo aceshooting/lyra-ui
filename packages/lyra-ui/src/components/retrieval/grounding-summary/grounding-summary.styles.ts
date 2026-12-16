@@ -43,8 +43,11 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-weight: var(--lr-font-weight-medium);
   }
-  [part="warnings-list"] {
+  [part="warnings-list"],
+  [part="warnings-limit"] {
     grid-column: 1 / -1;
+  }
+  [part="warnings-list"] {
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-xs);
@@ -107,7 +110,8 @@ export const styles = css`
     font-family: var(--lr-font-mono);
     color: var(--lr-color-text-quiet);
   }
-  [part="limit"] {
+  [part="limit"],
+  [part="warnings-limit"] {
     ${limitNote}
   }
 `;

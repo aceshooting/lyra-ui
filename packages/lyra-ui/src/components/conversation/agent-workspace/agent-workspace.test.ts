@@ -315,7 +315,7 @@ it('forwards built-in composer editing, submission, and native textarea options'
   expect(textarea.getAttribute('autocorrect')).to.equal('off');
   expect(textarea.wrap).to.equal('hard');
   expect(textarea.autocomplete).to.equal('off');
-  expect(textarea.inputMode).to.equal('text');
+  expect(textarea.getAttribute('inputmode')).to.equal('text');
   expect(textarea.getAttribute('enterkeyhint')).to.equal('done');
   if ('enterKeyHint' in textarea) expect(textarea.enterKeyHint).to.equal('done');
   expect(action.disabled).to.be.true;
@@ -1479,4 +1479,24 @@ describe("lr-agent-workspace region aria-labelledby and updateComplete lifecycle
     const second = el.updateComplete;
     expect(first === second).to.equal(true);
   });
+});
+
+it('parses composer-spellcheck="FALSE" as false in any letter case', async () => {
+  const el = await fixture<LyraAgentWorkspace>(html`<lr-agent-workspace composer-spellcheck="FALSE"></lr-agent-workspace>`);
+  const composer = el.shadowRoot!.querySelector<LyraChatComposer>('lr-chat-composer')!;
+  await composer.updateComplete;
+  const textarea = composer.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
+  expect(el.composerSpellcheck).to.equal(false);
+  expect(textarea.getAttribute('spellcheck')).to.equal('false');
+
+  for (const value of ['', 'True']) {
+    el.setAttribute('composer-spellcheck', value);
+    expect(el.composerSpellcheck, `"${value}"`).to.equal(true);
+    el.setAttribute('composer-spellcheck', 'False');
+    expect(el.composerSpellcheck).to.equal(false);
+  }
+  el.removeAttribute('composer-spellcheck');
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect(textarea.getAttribute('spellcheck')).to.equal('true');
 });

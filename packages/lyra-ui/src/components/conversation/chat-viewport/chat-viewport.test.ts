@@ -2431,6 +2431,80 @@ it('settles a short upward keyboard scroll inside bottomThreshold without scroll
   }
 });
 
+it('settles a keyboard scroll that returns to its start while it is being confirmed', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>
+      ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    </lr-chat-viewport>
+  `);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  await focusByKeyboard(scroll);
+  await nextFrame();
+  const initial = scroll.scrollTop;
+  const blockScrollEnd = (event: Event): void => {
+    event.stopImmediatePropagation();
+  };
+  scroll.addEventListener('scrollend', blockScrollEnd);
+  // Restore the position in the same task as the 200ms quiet timer, after it starts confirming.
+  const originalSetTimeout = window.setTimeout;
+  let restored = false;
+  window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+    originalSetTimeout((...values: unknown[]) => {
+      if (typeof handler === 'function') (handler as (...callArgs: unknown[]) => void)(...values);
+      if (delay !== 200 || restored || scroll.scrollTop >= initial) return;
+      restored = true;
+      scroll.scrollTop = initial;
+    }, delay, ...args)) as typeof window.setTimeout;
+  try {
+    await sendKeys({ press: 'ArrowUp' });
+    await waitUntil(() => restored, 'the quiet timer ran after an upward move', { timeout: 2000 });
+    expect(scroll.scrollTop).to.equal(initial);
+    for (let frame = 0; frame < 6; frame += 1) await nextFrame();
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event('scroll'));
+    await nextFrame();
+    expect(el.follow, 'a later programmatic scroll is not attributed to the key').to.equal(true);
+  } finally {
+    window.setTimeout = originalSetTimeout;
+    scroll.removeEventListener('scrollend', blockScrollEnd);
+  }
+});
+
+it('does not attribute a scrollbar drag that follows an arrow key to the key', async () => {
+  const el = await fixture<LyraChatViewport>(html`
+    <lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>
+      ${Array.from({ length: 60 }, (_, index) => row(`Message ${index}`))}
+    </lr-chat-viewport>
+  `);
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>('[part="scroll"]')!;
+  await waitUntil(() => scroll.scrollTop > 2000);
+  await focusByKeyboard(scroll);
+  await nextFrame();
+  const initial = scroll.scrollTop;
+  await sendKeys({ press: 'ArrowUp' });
+  await waitUntil(() => scroll.scrollTop < initial, 'ArrowUp moved upward inside bottomThreshold');
+  dispatchScrollbarPointerDown(scroll);
+  for (const offset of [60, 100]) {
+    scroll.scrollTop = initial - offset;
+    scroll.dispatchEvent(new Event('scroll'));
+  }
+  expect(el.follow, 'the drag stays inside bottomThreshold').to.equal(true);
+  window.dispatchEvent(new PointerEvent('pointerup', { button: 0, pointerId: 1, bubbles: true }));
+  scroll.scrollTop = 0;
+  scroll.dispatchEvent(new Event('scroll'));
+  await nextFrame();
+  expect(el.follow, 'a programmatic scroll after the drag keeps following').to.equal(true);
+
+  // The drag itself is still a user gesture once it leaves the threshold.
+  el.scrollToBottom({ behavior: 'auto' });
+  await nextFrame();
+  dispatchScrollbarPointerDown(scroll);
+  scroll.scrollTop = 0;
+  scroll.dispatchEvent(new Event('scroll'));
+  expect(el.follow).to.equal(false);
+});
+
 it('clears active scrollbar drag listeners and keyboard scroll intent on adoptedCallback', async () => {
   const el = await fixture<LyraChatViewport>(html`
     <lr-chat-viewport style="block-size:240px" .bottomThreshold=${200}>
@@ -2450,8 +2524,9 @@ it('clears active scrollbar drag listeners and keyboard scroll intent on adopted
   };
   scroll.addEventListener('scrollend', blockScrollEnd);
   try {
-    await sendKeys({ press: 'ArrowUp' });
+    // A key pressed during a drag keeps both gestures live; the reverse order ends the key's.
     dispatchScrollbarPointerDown(scroll);
+    await sendKeys({ press: 'ArrowUp' });
     expect(internals.scrollbarDragActive).to.equal(true);
     expect(internals.scrollbarDragRelease !== undefined).to.equal(true);
     expect(internals.keyboardScrollIntent !== undefined).to.equal(true);

@@ -1,3 +1,4 @@
+import { utf8ByteLength } from '../../../internal/utf8.js';
 import type { HierarchySourceCopyController, HierarchySourceSearchController } from '../../../internal/hierarchy-source-search.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
@@ -54,7 +55,7 @@ import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
-import { boundedViewerSearchQuery, ViewerSearchWorkBudget, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
+import { boundedViewerSearchQuery, ViewerSearchWorkBudget, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT, VIEWER_SEARCH_QUERY_LIMIT } from '../viewer-search-limits.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -76,6 +77,12 @@ type PathSegment = number | string;
 /** Composite key for `attrMatches`/`activeAttr` bookkeeping: an element's own path key plus an
  *  attribute name, joined with a separator that can never appear inside a `JSON.stringify()`'d
  *  path array. */
+/** A source button owns only its own activation keys; Escape, arrows and shortcuts keep propagating
+ *  to the row, the tree and any enclosing dialog. */
+function stopActivationKey(event: KeyboardEvent): void {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+}
+
 function attrKey(pathKey: string, attrName: string): string {
   return `${pathKey}\u0000${attrName}`;
 }
@@ -163,9 +170,10 @@ class XmlSyntaxError extends Error {
 }
 
 /** Rejects resource amplification before constructing a document. Quoted attributes and
- * comment/CDATA payloads are skipped as units, so markup-looking text cannot inflate the count. */
-function preflightXml(raw: string, maxBytes = DEFAULT_MAX_RESOURCE_BYTES, maxNodes = MAX_NODES): void {
-  if (raw.length > maxBytes || new TextEncoder().encode(raw).byteLength > maxBytes) throw new LyraResourceLimitError();
+ * comment/CDATA payloads are skipped as units, so markup-looking text cannot inflate the count.
+ * `byteBounded` text was read from a stream that already enforced `maxBytes`. */
+function preflightXml(raw: string, maxBytes = DEFAULT_MAX_RESOURCE_BYTES, maxNodes = MAX_NODES, byteBounded = false): void {
+  if (raw.length > maxBytes || (!byteBounded && utf8ByteLength(raw) > maxBytes)) throw new LyraResourceLimitError();
   let nodes = 1; // The Document itself participates in the post-parse node ceiling.
   let depth = 0;
   const count = (): void => { if (++nodes > maxNodes) throw new LyraResourceLimitError(); };
@@ -511,7 +519,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       host: this,
       control,
       source: () => this.treeSource,
-      query: () => this.searchQuery,
+      query: () => this.sourceQuery,
       revealFirst: true,
       beforeStep: () => { this.sourceAnchorTask = undefined; this.cancelPendingAnchor(); },
       cursor: () => this.activeSearchIndex,
@@ -561,14 +569,28 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.requestUpdate('treeSource', previous);
   }
 
-  /** Reveals and focuses an exact provider key; compact keys can address arbitrarily deep nodes.
+  /** Reveals and focuses an exact provider key; compact keys can address arbitrarily deep nodes,
+   * including while the source runtime is still loading for the first time.
    * Resolves false when absent, superseded, or no provider is active. */
   revealSourceKey(key: string): Promise<boolean> {
     this.searchController?.supersedeSteps();
     this.sourceAnchorTask = undefined;
     this.cancelPendingAnchor();
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.boundHierarchy());
+  }
+
+  /** The provider controller bound to the current source; the first call after a cold runtime
+   *  load binds it, so a reveal does not wait for the next render. */
+  private boundHierarchy(): HierarchySourceController<LyraInspectionNode> | undefined {
+    if (this.sourceRuntime.runtime) this.syncSource();
+    return this.hierarchy;
+  }
+
+  /** The query a provider receives: whitespace-only and over-length queries search nothing. */
+  private get sourceQuery(): string {
+    const query: unknown = this.searchQuery;
+    return typeof query === 'string' && query.length <= VIEWER_SEARCH_QUERY_LIMIT && query.trim() ? query : '';
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -577,7 +599,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   private syncSource(force = false): void {
     const source = this.treeSource;
-    const query = this.searchQuery ?? '';
+    const query = this.sourceQuery;
     const locale = this.effectiveLocale;
     const binding = this.sourceBinding;
     if (source === undefined && !this.sourceMode && binding?.source === undefined) return;
@@ -588,12 +610,15 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
     const control = source === undefined ? this.provider : this.hierarchy;
     if (!control) return;
-    this.cancelPendingAnchor();
-    // The first binding has no previous search to retire. A caller may already be awaiting
-    // this same binding's lazy runtime from search().
-    if (binding) this.invalidateSourceSearch();
+    // The first binding has no previous search or anchor to retire: a caller may already be
+    // awaiting this same binding's lazy runtime from search(), revealSourceKey() or an anchor.
+    // Replacing the source itself cancels pending anchors in the treeSource setter.
+    if (binding) {
+      this.cancelPendingAnchor();
+      this.invalidateSourceSearch();
+    }
     control.update(source, locale, force, { search: query, hiddenKinds: [] });
-    if (source === this.treeSource && query === (this.searchQuery ?? '') && locale === this.effectiveLocale)
+    if (source === this.treeSource && query === this.sourceQuery && locale === this.effectiveLocale)
       this.sourceBinding = { source, query, locale };
   }
   private invalidateSourceSearch(): void {
@@ -619,7 +644,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const projection = control.projection;
     const label = node ? this.localize('xmlViewerCopyNode', undefined, { name: node.name }) : this.localize('xmlViewerCopyDocument');
     return html`<button part="copy-button" type="button" aria-label=${this.copyButtonLabel(key ?? 'document', label)}
-      @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
+      @keydown=${stopActivationKey}
       @click=${(event: Event) => {
         event.stopPropagation();
         const button = event.currentTarget as HTMLButtonElement;
@@ -647,7 +672,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         ? html`<span part="attribute-name">${node.name}</span>${node.value === undefined ? nothing : html`="<span part="attribute-value">${node.value}</span>"`}`
         : html`${node.name}${node.value === undefined ? nothing : html` <span class="value">${node.value}</span>`}`}</span>${this.sourceCopyButton(node)}
       ${highlight ? html`<button type="button" part="highlight-action" aria-label=${this.highlightActionLabel(highlight.highlight, highlight.index, highlight.total)}
-        @keydown=${(event: Event) => event.stopPropagation()}
+        @keydown=${stopActivationKey}
         @click=${(event: Event) => {
           event.stopPropagation();
           const button = event.currentTarget as HTMLButtonElement;
@@ -662,7 +687,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const control = this.hierarchy;
     const search = this.sourceSearch;
     if (!runtime || !control || !search) return html``;
-    const partial = !search.exact && Boolean(this.searchQuery);
+    const partial = !search.exact && Boolean(this.sourceQuery);
     const count = search.count;
     this.renderedHighlights = this.resolveHighlights();
     const maxHeight = sanitizeCssLength(this.maxHeight);
@@ -789,7 +814,18 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     super.requestUpdate(...args);
   }
 
+  /** Drops the rendered legacy tree, its highlights, row maps and cursors, so a document no longer shown is not retained. */
+  private clearLegacyTreeCaches(): void {
+    this.treeMemo = undefined;
+    this.highlightDeps = undefined;
+    this.renderedHighlights = new Map();
+    this.nodeElements.clear();
+    this.attributeElements.clear();
+    this.cursorElements = [];
+  }
+
   private syncCursors(): void {
+    if (this.xmlState.kind !== 'loaded') return;
     const next = [
       this.activePath === null ? undefined : this.nodeElements.get(this.activePath),
       this.activeAttr === null ? undefined : this.attributeElements.get(this.activeAttr),
@@ -823,7 +859,12 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     super.willUpdate(changed);
     if (this.treeSource !== undefined) {
       this.sourceMode = true;
-      this.treeMemo = undefined;
+      this.clearLegacyTreeCaches();
+      // A document fetched from `src` is released; handing the display back fetches it again.
+      if (this._xml === undefined && this.xmlState.kind !== 'idle') {
+        this.transport.cancel();
+        this.xmlState = { kind: 'idle' };
+      }
       if ((changed.has('maxNodes') || changed.has('maxBytes')) && this._xml !== undefined && this.inlineLimitsChanged()) this.parseInline(this._xml);
       this.sourceSearch?.schedule();
       return;
@@ -852,6 +893,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       if (this.searchQuery !== '') this.pendingSearchStateEvent = true;
     }
     this.lastSearchLocale = locale;
+    if (this.xmlState.kind !== 'loaded') this.clearLegacyTreeCaches();
   }
 
   private treeElement: HTMLElement | null = null;
@@ -920,7 +962,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.renderRoot.addEventListener('keydown', this.cancelSourceAnchor, true);
     // A move preserves parsed content, but inherited disconnect has aborted any pending transport.
     const moved = this.detached.cancel();
-    if (this.hasUpdated && this.src && this._xml === undefined && (!moved || this.xmlState.kind === 'loading')) {
+    if (this.hasUpdated && this.treeSource === undefined && this.src && this._xml === undefined && (!moved || this.xmlState.kind === 'loading')) {
       this.scheduleAfterUpdate(() => {
         void this.loadFromSrc();
       });
@@ -952,6 +994,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
 
   private releaseDetachedDocument(): void {
     this.transport.cancel();
+    this.clearLegacyTreeCaches();
     if (this._xml === undefined) this.xmlState = { kind: 'idle' };
   }
 
@@ -998,7 +1041,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const text = await this.transport.readText(response, this.effectiveMaxBytes);
     if (this.transport.isStale(token)) return;
-    preflightXml(text, this.effectiveMaxBytes, this.effectiveMaxNodes);
+    preflightXml(text, this.effectiveMaxBytes, this.effectiveMaxNodes, true);
     await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
     if (this.transport.isStale(token)) return;
     this.setDoc(parseXmlDocument(text, this.ownerDocument, this.effectiveMaxBytes, this.effectiveMaxNodes, true), token.generation);
@@ -1161,7 +1204,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       this.sourceAnchorTask = task;
       try {
         // The gate reveals only through a runtime this binding still owns, never after a disconnect or adoption.
-        const found = await this.sourceRuntime.reveal(key, () => this.treeSource === source && this.sourceAnchorTask === task, () => this.hierarchy);
+        const found = await this.sourceRuntime.reveal(key, () => this.treeSource === source && this.sourceAnchorTask === task, () => this.boundHierarchy());
         if (!found || this.sourceAnchorTask !== task) return false;
         this.activePath = key;
         await this.updateComplete;
@@ -1265,8 +1308,12 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
    *  `lr-search-change`; `detail.matchCountExact=false` identifies a ceiling-truncated lower
    *  bound. Replacing the source invalidates document-relative matches and emits the canonical
    *  empty `lr-search-change` reset. Imperative navigation reopens the active match and its
-   *  ancestors, including manually collapsed nodes; later manual collapse still takes precedence. */
+   *  ancestors, including manually collapsed nodes; later manual collapse still takes precedence.
+   *  With `treeSource`, a whitespace-only query behaves like `clearSearch()` and a longer-than-limit
+   *  query matches nothing with `matchCountExact=false`; neither re-projects the provider. */
   async search(query: string): Promise<number> {
+    // A non-string query is an empty search, and the published query is always a string.
+    query = typeof query === 'string' ? query : '';
     if (this.treeSource !== undefined) {
       this.cancelPendingAnchor();
       const source = this.treeSource;
@@ -1359,7 +1406,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     this.emit('lr-search-change', {
       query: this.searchQuery,
       matchCount: this.treeSource !== undefined ? (this.sourceSearch?.count ?? 0) : this.searchState.ordered.length,
-      matchCountExact: this.treeSource !== undefined ? (this.sourceSearch?.exact ?? true) : this.searchState.matchCountExact,
+      matchCountExact: this.treeSource !== undefined
+        ? this.searchQuery.length <= VIEWER_SEARCH_QUERY_LIMIT && (this.sourceSearch?.exact ?? true)
+        : this.searchState.matchCountExact,
       activeIndex: this.activeSearchIndex,
     });
   }
@@ -1563,7 +1612,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
   private renderLoadedTree(doc: Document): TemplateResult {
     const deps = [doc, this.searchState, this.expandedOverrides, this.expandDepth, this.copyable,
       this.copyFeedback.state, this.renderedHighlights, this.activeHighlightId, this.strings,
-      this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveLocale), this.explicitRefresh, this.effectiveMaxRows];
+      this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.explicitRefresh, this.effectiveMaxRows];
     if (this.treeMemo && deps.every((value, index) => value === this.treeMemo!.deps[index])) return this.treeMemo.template;
     this.nodeElements.clear();
     this.attributeElements.clear();

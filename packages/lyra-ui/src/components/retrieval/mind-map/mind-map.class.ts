@@ -110,7 +110,8 @@ const NAV_KEYS = new Set([
  *   count exceeds the render cap. The rendered subset is a deterministic, connectivity-preserving,
  *   subtree-size-weighted sample of the full visible set (never floating nodes with no path back
  *   to the root), so both the SVG and the parallel sr-only tree stay representative above the cap.
- * @cssprop [--lr-mind-map-ring-gap=6rem] - Radius step per depth ring.
+ * @cssprop [--lr-mind-map-ring-gap=6rem] - Radius step per depth ring. A zero, negative or unresolvable
+ *   length uses the default.
  * @cssprop [--lr-mind-map-link-color=var(--lr-color-border)] - Stroke color of the links between
  *   topics.
  * @cssprop [--lr-mind-map-link-width=1.5] - Stroke width of the links, in SVG user units.
@@ -222,7 +223,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   /** Reveal and focus any full-source key without emitting a topic event. */
   revealSourceKey(key: string): Promise<boolean> {
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -503,7 +504,9 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     const raw =
       hostStyle.getPropertyValue('--lr-mind-map-ring-gap').trim() ||
       hostStyle.getPropertyValue('--_lr-mind-map-ring-gap').trim();
-    return resolveCssTokenLength(raw, { host: this }) ?? DEFAULT_RING_GAP_PX;
+    const gap = resolveCssTokenLength(raw, { host: this });
+    // Zero or a negative length would stack topics on the hub or flip the rings.
+    return gap !== undefined && Number.isFinite(gap) && gap > 0 ? gap : DEFAULT_RING_GAP_PX;
   }
 
   private laidOutInputs?: readonly unknown[];
@@ -677,7 +680,8 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       if (!row) return;
       const control = this.sourceControl;
       if (!control) return;
-      const index = control.window.source.indexOfKey?.(row.key);
+      // The adapter also resolves a focused row pinned outside the loaded window.
+      const index = control.adapter.indexOfKey?.(row.key);
       if (typeof index === 'number' && index >= 0) control.keydown(e, row, index, this.effectiveDirection === 'rtl', selected => this.selectSourceRow(selected));
       return;
     }
@@ -877,9 +881,9 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
               this.nodeClickIfCurrent(node, sourceMode)}>
                 <line
                   class="node-hit"
-                  x1="0"
+                  x1="-0.5"
                   y1="0"
-                  x2="0"
+                  x2="0.5"
                   y2="0"
                   aria-hidden="true"
                   focusable="false"

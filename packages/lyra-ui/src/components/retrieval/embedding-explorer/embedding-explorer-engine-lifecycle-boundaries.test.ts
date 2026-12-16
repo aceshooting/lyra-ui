@@ -172,6 +172,60 @@ describe('embedding engine public lifecycle boundaries', () => {
     expect(fallbacks.map(detail => detail.reason)).to.deep.equal(['context-lost']);
   });
 
+  it('re-applies the current style and size when a lost context is restored', async () => {
+    let resizes = 0;
+    engine.resize = () => { resizes++; };
+    await ready();
+    callbacks!.lost('context-lost');
+    host.style.setProperty('--lr-color-text', 'rgb(7, 8, 9)');
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(foreground).to.not.equal('rgb(7, 8, 9)');
+    const before = { styles, resizes };
+    callbacks!.restored!();
+    expect(controller!.ready).to.equal(true);
+    expect(foreground).to.equal('rgb(7, 8, 9)');
+    expect(styles).to.be.greaterThan(before.styles);
+    expect(resizes).to.be.greaterThan(before.resizes);
+  });
+
+  it('keeps the engine size when the restored box is still hidden behind the fallback', async () => {
+    const sizes: number[][] = [];
+    engine.resize = (width, height) => { sizes.push([width, height]); };
+    await ready();
+    callbacks!.lost('context-lost');
+    surface.hidden = true;
+    const before = sizes.length;
+    callbacks!.restored!();
+    expect(controller!.ready).to.equal(true);
+    expect(sizes.length).to.equal(before);
+  });
+
+  it('leaves a context restored during mount to the startup path', async () => {
+    let readyDuringMount: boolean | undefined;
+    engine.mount = async (_container, value) => {
+      mounts++; callbacks = value;
+      value.lost('context-lost');
+      value.restored!();
+      readyDuringMount = controller!.ready;
+    };
+    controller!.update('webgl', rows, false, surface, -1, -1);
+    await waitUntil(() => controller!.ready);
+    expect(readyDuringMount).to.equal(false);
+    expect(controller!.notice).to.equal(null);
+  });
+
+  it('stays on the fallback when the context is lost during mount and not restored', async () => {
+    engine.mount = async (_container, value) => { mounts++; callbacks = value; value.lost('context-lost'); };
+    controller!.update('webgl', rows, false, surface, -1, -1);
+    await waitUntil(() => !controller!.loading && mounts === 1);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(controller!.ready).to.equal(false);
+    expect(fallbacks.map(detail => detail.reason)).to.deep.equal(['context-lost']);
+    callbacks!.restored!();
+    expect(controller!.ready).to.equal(true);
+    expect(controller!.notice).to.equal(null);
+  });
+
   it('cancels pending visibility admission and can admit the same rows after reconnect', async () => {
     host.hidden = true;
     controller!.update('webgl', rows, false, surface, -1, -1);

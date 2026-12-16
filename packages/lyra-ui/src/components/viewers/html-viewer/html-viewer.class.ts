@@ -51,7 +51,9 @@ class LyraHtmlViewerBase extends LyraElement<LyraHtmlViewerEventMap> {}
  * custom elements are unwrapped to their ordinary text/children where safe; remote navigation and
  * resource attributes are removed. Images load only inline base64 GIF, JPEG, PNG, or WebP data,
  * while same-document SVG fragment references may remain; an `<a>` itself never remains in the
- * rendered preview.
+ * rendered preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text,
+ * image-map `<area>` elements are removed, and `slot` and `inert` attributes are dropped. A
+ * response for a `src` that has since changed is never rendered or reported.
  *
  * @customElement lr-html-viewer
  * @event lr-load - Fired after rendering a successfully parsed document. Bubbles and is composed with a `null` detail.
@@ -117,6 +119,8 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
+      // A load whose src was replaced before its successor started reports nothing.
+      if (this.src !== this.loadSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
@@ -132,7 +136,11 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('src')) {
+      // Retire the previous source now; its successor starts once the update settles.
+      this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
@@ -174,14 +182,23 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
     this.announcements.adopted();
   }
 
+  /** The `src` the current transport generation was started for. */
+  private loadSrc = '';
+
+  /** True once `token` is stale or `src` changed after its load began. */
+  private superseded(token: ViewerSourceToken): boolean {
+    return this.transport.isStale(token) || this.src !== this.loadSrc;
+  }
+
   private load(): Promise<void> {
+    this.loadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     return this.transport.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const sanitizer = await loadDompurify();
-    if (this.transport.isStale(token)) return;
+    if (this.superseded(token)) return;
     if (!sanitizer) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
@@ -189,9 +206,9 @@ export class LyraHtmlViewer extends TextViewerTarget(LyraHtmlViewerBase) {
       );
     }
     const raw = await this.transport.readText(response);
-    if (this.transport.isStale(token)) return;
+    if (this.superseded(token)) return;
     const markup = sanitizePassiveMarkupFragment(sanitizer, raw, this.ownerDocument, 'passive-document');
-    if (!this.transport.isStale(token)) {
+    if (!this.superseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
   }

@@ -232,10 +232,10 @@ export const styles = css`
     display: inline-flex;
     visibility: hidden;
   }
-  [part='row'][aria-expanded='true'] [part='toggle'] svg {
+  [part='row'][aria-expanded='true'] [part='toggle'] {
     transform: rotate(90deg);
   }
-  :host(:dir(rtl)) [part='row']:not([aria-expanded='true']) [part='toggle'] svg {
+  :host(:dir(rtl)) [part='row']:not([aria-expanded='true']) [part='toggle'] {
     transform: rotate(180deg);
   }
 

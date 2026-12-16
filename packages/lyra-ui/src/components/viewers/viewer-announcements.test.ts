@@ -88,4 +88,59 @@ describe('ViewerAnnouncementController', () => {
       realms.remove();
     }
   });
+
+  it('keeps observed states across a same-task move but forgets them after a genuine disconnect', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const announcements = new ViewerAnnouncementController(host);
+    try {
+      announcements.connect();
+      announcements.transition('load', 'ready');
+      // A same-task move: the viewer keeps its state, so the next real transition still announces.
+      announcements.disconnect();
+      document.body.append(host);
+      announcements.connect();
+      announcements.transition('load', 'loading', 'Loading moved document');
+      expect(sink(document, 'polite')?.textContent).to.equal('Loading moved document');
+
+      announcements.disconnect();
+      host.remove();
+      await Promise.resolve();
+      await Promise.resolve();
+      document.body.append(host);
+      announcements.connect();
+      // A genuine reconnect starts over: its first observation stays silent.
+      announcements.transition('load', 'error', 'Reconnected failure');
+      expect(sink(document, 'assertive')?.childElementCount).to.equal(0);
+    } finally {
+      announcements.disconnect();
+      host.remove();
+    }
+  });
+
+  it('starts silent in an adopting document even when the move happens in one task', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Adopting realm"></iframe>`);
+    const adopting = frame.contentDocument!;
+    for (const callsAdopted of [true, false]) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const announcements = new ViewerAnnouncementController(host);
+      try {
+        announcements.connect();
+        announcements.transition('load', 'ready');
+        // Custom element reactions of one cross-document append: disconnected, adopted, connected.
+        announcements.disconnect();
+        adopting.body.append(host);
+        if (callsAdopted) announcements.adopted();
+        announcements.connect();
+        announcements.transition('load', 'loading', 'Loading document');
+        expect(sink(adopting, 'polite')?.childElementCount).to.equal(0);
+        announcements.transition('load', 'error', 'Document failed');
+        expect(sink(adopting, 'assertive')?.textContent).to.equal('Document failed');
+      } finally {
+        announcements.disconnect();
+        host.remove();
+      }
+    }
+  });
 });

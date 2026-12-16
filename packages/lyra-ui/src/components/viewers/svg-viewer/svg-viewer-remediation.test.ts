@@ -1,6 +1,7 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import '../../lr-svg-viewer.js';
-import type { LyraSvgViewer } from '../../lr-svg-viewer.js';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { LyraSvgViewer } from '../../lr-svg-viewer.js';
+import { loadSvgSanitizer } from './dompurify-loader.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const originalFetch = window.fetch;
 afterEach(() => { window.fetch = originalFetch; });
@@ -81,4 +82,46 @@ it('resolves a structurally equal region anchor past a highlight whose rect is m
     .highlights=${[{ id: 'missing-rect', anchor: { kind: 'region', rect: undefined } }, { id: 'valid', anchor: { kind: 'region', rect } }]}></lr-svg-viewer>`);
   await waitUntil(() => viewer.shadowRoot!.querySelector('[part="svg"] svg') !== null);
   expect(await viewer.scrollToAnchor({ kind: 'region', rect: { ...rect } })).to.equal(true);
+});
+
+describe('lr-svg-viewer source supersession and body focus', () => {
+  it('draws an inset keyboard focus ring on the scrollable body', async () => {
+    const { viewer, body } = await svgViewer(1200, 1200);
+    await waitUntil(() => body.getAttribute('tabindex') === '0');
+    await focusByKeyboard(body);
+    expect(viewer.shadowRoot!.activeElement === body).to.equal(true);
+    const style = getComputedStyle(body);
+    expect(style.outlineStyle).to.equal('solid');
+    expect(Number.parseFloat(style.outlineOffset)).to.be.at.most(-Number.parseFloat(style.outlineWidth));
+  });
+
+  it('never commits a response for a src that was replaced before its update ran', async () => {
+    await loadSvgSanitizer();
+    let openGate: () => void = () => undefined;
+    let gate: Promise<void> | undefined;
+    class GatedSvgViewer extends LyraSvgViewer {
+      protected override async scheduleUpdate(): Promise<unknown> {
+        if (gate) await gate;
+        return super.scheduleUpdate();
+      }
+    }
+    if (!customElements.get('test-gated-svg-viewer')) customElements.define('test-gated-svg-viewer', GatedSvgViewer);
+    let resolveFirst: (response: Response) => void = () => undefined;
+    window.fetch = ((input: RequestInfo | URL) => String(input).endsWith('/first.svg')
+      ? new Promise<Response>(resolve => { resolveFirst = resolve; })
+      : Promise.resolve(new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>second</text></svg>'))) as typeof fetch;
+    const viewer = await fixture<GatedSvgViewer>(html`<test-gated-svg-viewer src="https://example.test/first.svg"></test-gated-svg-viewer>`);
+    const loads: string[] = [];
+    viewer.addEventListener('lr-load', () => loads.push(viewer.shadowRoot!.querySelector('[part="svg"]')?.textContent?.trim() ?? ''));
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="spinner"]') !== null);
+    gate = new Promise<void>(resolve => { openGate = resolve; });
+    viewer.src = 'https://example.test/second.svg';
+    resolveFirst(new Response('<svg xmlns="http://www.w3.org/2000/svg"><text>first</text></svg>'));
+    await aTimeout(50);
+    gate = undefined;
+    openGate();
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="svg"]')?.textContent?.includes('second'));
+    await viewer.updateComplete;
+    expect(loads).to.deep.equal(['second']);
+  });
 });

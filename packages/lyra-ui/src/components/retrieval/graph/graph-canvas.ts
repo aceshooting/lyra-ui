@@ -424,7 +424,12 @@ export function drawPickingScene(
   scene: { hulls: PickableHull[]; links: PickableLink[]; nodes: PickableNode[] }
 ): void {
   ctx.imageSmoothingEnabled = false;
+  // Clear the whole backing store in device pixels: under the caller's downscaled transform a
+  // backing-size rectangle would leave stale pick colors outside it.
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
   ctx.save();
   ctx.transform(camera.k, 0, 0, camera.k, camera.x, camera.y);
   const cameraScale =

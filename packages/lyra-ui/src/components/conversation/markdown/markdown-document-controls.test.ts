@@ -189,6 +189,7 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
         el.content = '# Updated\n\nFollowing text.';
         const completed = await Promise.race([
           el.updateComplete.then(() => true),
+          // wait-reason: a render that never completes is the failure; bound the race well past one update
           new Promise<false>(resolve => { deadline = window.setTimeout(() => resolve(false), 700); }),
         ]);
         expect(completed).to.be.true;

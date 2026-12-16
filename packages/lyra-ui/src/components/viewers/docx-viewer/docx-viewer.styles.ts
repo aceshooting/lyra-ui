@@ -137,5 +137,19 @@ export const styles = css`
       var(--lr-color-on-warning)
     );
   }
+  /* Forced colors flatten the token fills to Canvas, so matches keep system mark colors and an outline. */
+  @media (forced-colors: active) {
+    [part="content"] mark[part~="search-match"] {
+      forced-color-adjust: none;
+      background: Mark;
+      color: MarkText;
+      outline: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part="content"] mark[part~="search-match-active"] {
+      background: Highlight;
+      color: HighlightText;
+      outline: var(--lr-border-width-thick) solid CanvasText;
+    }
+  }
   ${viewerFillStyles('[part="body"]')}
 `;

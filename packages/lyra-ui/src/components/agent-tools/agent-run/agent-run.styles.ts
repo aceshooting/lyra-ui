@@ -131,7 +131,7 @@ export const styles = css`
     font-variant-numeric: tabular-nums;
     font-weight: var(--lr-font-weight-semibold);
   }
-  [part="metric-value"][data-variant="brand"] {
+  [part="metric-value"]:is([data-variant="brand"], [data-variant="primary"]) {
     color: var(--lr-agent-run-metric-brand-color, var(--lr-color-brand));
   }
   [part="metric-value"][data-variant="danger"] {

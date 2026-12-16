@@ -1,8 +1,19 @@
 import { finiteRange } from '../../../internal/numbers.js';
-import { admittedLinkDash, graphLinkIdentity, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
+import { admittedLinkDash, graphLinkIdentity, ownGraphText, type LyraGraphCamera, type LyraGraphEdge } from './graph-model.js';
+import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { layoutScale } from '../../../internal/layout-scale.js';
 import { SpatialHitIndex, SpatialProjectionWorkspace, projectSpatialScene, type SpatialHit, type SpatialProjectedNode, type SpatialScene, type SpatialSegment, type SpatialViewport, type SpatialWorldNode } from './graph-spatial.js';
 
 const EMPTY_DASH = { values: [] as number[], key: '' };
+/** Backing-store bounds shared by the builtin 3D canvas and the WebGL label overlay. */
+const SPATIAL_CANVAS_MAX_DIMENSION = 8192;
+const SPATIAL_CANVAS_MAX_PIXELS = 16_777_216;
+/** The bounded backing store for a CSS-sized spatial 2D canvas at the device pixel ratio. */
+export function spatialCanvasAllocation(canvas: HTMLCanvasElement, size: { readonly width: number; readonly height: number }) {
+  return resolveBoundedCanvasAllocation({ cssWidth: size.width, cssHeight: size.height,
+    desiredScale: finiteRange(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1, 1, 1, 4),
+    maxDimension: SPATIAL_CANVAS_MAX_DIMENSION, maxPixels: SPATIAL_CANVAS_MAX_PIXELS });
+}
 const DANGLING_DASH = { values: [4, 4], key: '4,4' };
 const selectionSets = new WeakMap<readonly string[], ReadonlySet<string>>();
 /** A frozen id list as a Set, built once per list; an unfrozen list may still change, so it is never cached. */
@@ -104,11 +115,10 @@ export class GraphBuiltin3dEngine {
     const canvas = this.canvas, ctx = this.context;
     if (!canvas || !ctx) return;
     const size = frame.viewport;
-    const dpr = finiteRange(canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1, 1, 1, 4);
-    const scale = Math.min(dpr, 8192 / Math.max(size.width, size.height));
-    const width = Math.max(1, Math.round(size.width * scale)), height = Math.max(1, Math.round(size.height * scale));
+    const allocation = spatialCanvasAllocation(canvas, size);
+    const width = allocation.pixelWidth, height = allocation.pixelHeight;
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
     const paint = frame.paint;
     ctx.save();
@@ -129,7 +139,8 @@ export class GraphBuiltin3dEngine {
       if (primitive.kind === 'node') {
         const entry = primitive.value, id = entry.node.id;
         const radius = entry.screenRadius * Math.SQRT2 + Math.max(6, paint.fontSize);
-        const labelWidth = nodeLabels ? this.textWidth(ctx, entry.node.label ?? id) : 0;
+        const label = ownGraphText(entry.node, 'label') ?? id;
+        const labelWidth = nodeLabels ? this.textWidth(ctx, label) : 0;
         if (outside(entry.x - radius, entry.y - radius, entry.x + radius + labelWidth, entry.y + radius)) continue;
         flushStroke();
         ctx.setLineDash([]); ctx.textAlign = 'left';
@@ -144,9 +155,9 @@ export class GraphBuiltin3dEngine {
           if (paint.labelHalo) {
             ctx.lineWidth = 2;
             ctx.strokeStyle = paint.labelHalo;
-            ctx.strokeText(entry.node.label ?? entry.node.id, entry.x + entry.screenRadius + 4, entry.y);
+            ctx.strokeText(label, entry.x + entry.screenRadius + 4, entry.y);
           }
-          ctx.fillText(entry.node.label ?? entry.node.id, entry.x + entry.screenRadius + 4, entry.y);
+          ctx.fillText(label, entry.x + entry.screenRadius + 4, entry.y);
         }
         if (entry.node.expandable) {
           ctx.fillStyle = paint.text; ctx.fillText('+', entry.x + entry.screenRadius, entry.y - entry.screenRadius);
@@ -156,7 +167,8 @@ export class GraphBuiltin3dEngine {
         const padding = Math.max(6, (finiteRange(entry.edge.width ?? 1.5, 1.5, 0, 1000) + 2) * 3, this.projectedById.get(entry.edge.target)?.screenRadius ?? 0) +
           (entry.last && entry.edge.directed ? this.projectedById.get(entry.edge.target)?.screenRadius ?? 0 : 0);
         const labelPoint = entry.labelPoint ?? entry.a;
-        const labelWidth = entry.middle && frame.withEdgeLabels && entry.edge.label ? this.textWidth(ctx, entry.edge.label) : 0;
+        const edgeLabel = entry.middle && frame.withEdgeLabels ? ownGraphText(entry.edge, 'label') : undefined;
+        const labelWidth = edgeLabel ? this.textWidth(ctx, edgeLabel) : 0;
         if (outside(Math.min(entry.a.x, entry.b.x, labelWidth ? labelPoint.x : entry.a.x) - padding,
           Math.min(entry.a.y, entry.b.y, labelWidth ? labelPoint.y : entry.a.y) - padding - paint.fontSize,
           Math.max(entry.a.x, entry.b.x, labelWidth ? labelPoint.x + labelWidth : entry.a.x) + padding,
@@ -165,7 +177,7 @@ export class GraphBuiltin3dEngine {
         const selected = selectedEdges.has(entry.id) || (frame.hover?.kind === 'link' && frame.hover.id === entry.id);
         const color = selected ? paint.selected : paint.edges.get(entry.id) ?? paint.text;
         const width = finiteRange(entry.edge.width ?? 1.5, 1.5, 0, 1000);
-        const labeled = entry.middle && frame.withEdgeLabels && entry.edge.label;
+        const labeled = !!edgeLabel;
         const dash = this.dashPattern(entry.edge, entry.dangling);
         // Repeated translucent strokes accumulate coverage, so only opaque runs may share a path.
         const opaque = alpha === 1 && (/^rgb\([\d.,\s]+\)$/.test(color) || /^#[\da-f]{6}$/i.test(color));
@@ -183,8 +195,8 @@ export class GraphBuiltin3dEngine {
         flushStroke();
         ctx.globalAlpha = alpha;
         this.drawSegment(ctx, entry, selected ? paint.selected : paint.edges.get(entry.id) ?? paint.text, selected, this.projectedById.get(entry.edge.target)?.screenRadius ?? 0);
-        if (entry.middle && frame.withEdgeLabels && zoom >= finiteRange(frame.edgeLabelMinZoom, 0.6, 0.001, 1000) && entry.edge.label) {
-          ctx.fillStyle = paint.text; ctx.fillText(entry.edge.label, labelPoint.x, labelPoint.y - paint.fontSize);
+        if (edgeLabel && zoom >= finiteRange(frame.edgeLabelMinZoom, 0.6, 0.001, 1000)) {
+          ctx.fillStyle = paint.text; ctx.fillText(edgeLabel, labelPoint.x, labelPoint.y - paint.fontSize);
         }
       }
     }
@@ -238,10 +250,19 @@ export class GraphBuiltin3dEngine {
   }
 
   hit(clientX: number, clientY: number, frame: GraphBuiltin3dFrame): SpatialHit | undefined {
-    const bounds = this.canvas?.getBoundingClientRect();
-    if (!bounds) return undefined;
+    const point = this.canvas && spatialSurfacePoint(this.canvas, clientX, clientY);
+    if (!point) return undefined;
     this.projectedScene(frame);
-    return this.hitIndex?.hit(clientX - bounds.left, clientY - bounds.top);
+    return this.hitIndex?.hit(point.x, point.y);
   }
 
+}
+
+/** A viewport point as layout pixels of a spatial surface (the projection's space), dividing out
+ *  any ancestor transform scale. Undefined for a surface with no rendered box. */
+export function spatialSurfacePoint(surface: Element, clientX: number, clientY: number): { x: number; y: number } | undefined {
+  const bounds = surface.getBoundingClientRect();
+  if (!(bounds.width > 0) || !(bounds.height > 0)) return undefined;
+  const scale = layoutScale(surface);
+  return { x: (clientX - bounds.left) / scale.x, y: (clientY - bounds.top) / scale.y };
 }

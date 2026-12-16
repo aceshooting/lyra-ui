@@ -331,6 +331,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   private _dataSource?: IngestionQueueSource;
   private sourceEpoch = 0;
   private sourceSyncing = false;
+  private sourceResync = false;
   private sourceInputs?: readonly unknown[];
   private sourceSize?: number;
   private sourceResult?: LyraPageResult<IngestionQueueItem>;
@@ -345,7 +346,9 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   });
 
   /** Full queue provider. A present invalid source fails visibly; undefined restores items.
-   * Reassign even the same source or call requestUpdate() to publish a new provider snapshot. */
+   * Reassign even the same source or call requestUpdate() to publish a new provider snapshot.
+   * While detached, provider and page changes wait for the next connection; a real disconnect or
+   * adoption releases the binding and its rows. */
   @property({ attribute: false })
   get dataSource(): IngestionQueueSource | undefined { return this._dataSource; }
   set dataSource(value: IngestionQueueSource | undefined) {
@@ -406,9 +409,16 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     return { key: record.key, order: record.order, value };
   }
 
+  /** Syncs the provider binding with the current inputs. A detached host defers to its next
+   *  connection (a request issued while detached could never be accepted, and a same-task DOM move
+   *  would keep that failure), and a write made while syncing -- for example from a provider abort
+   *  listener the rebinding fires -- runs one more pass instead of being dropped. */
   private syncSource(): void {
-    if (!this.sourcePages || this.sourceSyncing) return;
+    if (!this.sourcePages || !this.isConnected || !this.sourcePages.usable()) return;
+    if (this.sourceSyncing) { this.sourceResync = true; return; }
     this.sourceSyncing = true;
+    const epoch = this.sourceEpoch; const dataSource = this.dataSource; const owner = this.ownerDocument;
+    const current = (): boolean => this.isConnected && this.ownerDocument === owner && this.dataSource === dataSource && this.sourceEpoch === epoch;
     try {
       if (!this.sourceMode) {
         if (this.sourceInputs) this.sourcePages.bind(undefined);
@@ -421,14 +431,25 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       if (this.sourceSize !== undefined && this.sourceSize !== size) { page = 0; this.sourcePage = 0; }
       this.sourceSize = size;
       const revision = source.revision;
+      if (!current()) return;
       const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, size, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       this.sourceInputs = inputs; this.sourceRows = []; this.sourceResult = undefined;
       this.sourcePages.bind({ source, revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
+      if (!current() || this.sourceInputs !== inputs) return;
       void this.sourcePages.request(SOURCE_QUERY, page, size);
     } catch {
-      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceResult = undefined;
-    } finally { this.sourceSyncing = false; }
+      if (current()) { this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceResult = undefined; }
+    } finally {
+      this.sourceSyncing = false;
+      if (this.sourceResync) { this.sourceResync = false; this.syncSource(); }
+    }
+  }
+
+  /** Drops the provider binding and its accepted rows; the next connection binds afresh. */
+  private clearSourceLifecycle(): void {
+    this.sourceInputs = undefined; this.sourceRows = []; this.sourceResult = undefined;
+    this.sourcePages.bind(undefined);
   }
 
   private acceptSourcePage(): void {
@@ -436,8 +457,9 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     if (!result || result === this.sourceResult) return;
     this.sourceResult = result; this.sourceRows = result.rows.map(record => record.value);
     if (this.sourcePage !== this.sourcePages.state.page) {
-      this.sourceSyncing = true; this.sourcePage = this.sourcePages.state.page; this.sourceSyncing = false;
+      // The inputs record the accepted page first, so the write below finds nothing to re-request.
       this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePages.state.page] : undefined;
+      this.sourcePage = this.sourcePages.state.page;
     }
   }
 
@@ -500,6 +522,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     this.detached.flush();
     this.focusRepairGeneration++;
     this.actionFocusRepair = undefined;
+    this.clearSourceLifecycle();
     super.adoptedCallback();
     this.announcements.adopted();
     this.sourcePages.adopted();
@@ -556,7 +579,10 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
 
   private readonly fallbackFailureItems = new WeakSet<IngestionQueueItem>();
 
-  private normalizeItems(value: unknown): IngestionQueueItem[] {
+  /** Normalizes `value`, or returns `undefined` once a row getter replaced `items` (or switched
+   *  to a provider) mid-pass: the partial rows belong to neither input. */
+  private normalizeItems(value: unknown): IngestionQueueItem[] | undefined {
+    const isCurrent = (): boolean => this.items === value && !this.sourceMode;
     const rows: IngestionQueueItem[] = [];
     // The first admitted row for an id wins, so a later duplicate is skipped before its projection.
     const admitted = new Set<string>();
@@ -574,7 +600,7 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         const fields = Object.fromEntries(['stage', 'progress', 'chunkCount', 'embeddedChunkCount', 'attempts']
           .map(key => [key, readOwnDataValue(valueItem, key)]).filter(([, field]) => field !== undefined));
         const error = readOwnDataValue(valueItem, 'error');
-        const presentation = projectIngestionPresentation(valueItem, fields['stage'], () => this.items === value && !this.sourceMode);
+        const presentation = projectIngestionPresentation(valueItem, fields['stage'], isCurrent);
         const row = Object.freeze({ ...fields, id, document,
           ...(error === undefined ? {} : { error: error === null || typeof error === 'string' ? error : this.localize('ingestionStageFailed') }),
           ...(presentation.customStage ? { customStage: presentation.customStage } : {}),
@@ -582,11 +608,14 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
         }) as IngestionQueueItem;
         this.presentations.set(row, presentation);
         if (error != null && typeof error !== 'string') this.fallbackFailureItems.add(row);
+        if (!isCurrent()) return undefined;
         rows.push(row);
         admitted.add(id);
-      } catch { continue; }
+      } catch {
+        if (!isCurrent()) return undefined;
+      }
     }
-    return rows;
+    return isCurrent() ? rows : undefined;
   }
 
   // Memoizes the normalized view for as long as neither input actually changed.
@@ -594,6 +623,8 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
   // identity of the `items` array it is handed, so returning a freshly-allocated array on every
   // render made every unrelated update (a locale-independent property, an internal @state
   // change) rebuild the whole virtualized list and drop measured row heights.
+  /** The normalized rows the previous update rendered; fresh failures are diffed against it. */
+  private failureBaseline: readonly IngestionQueueItem[] = [];
   private normalizedItemsCache?: {
     source: unknown;
     locale: string;
@@ -610,14 +641,22 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
       cached.failureText === this.localize('ingestionStageFailed')
     )
       return cached.result;
-    const result = this.normalizeItems(this.items);
-    this.normalizedItemsCache = {
-      source: this.items,
-      locale: this.effectiveLocale,
-      failureText: this.localize('ingestionStageFailed'),
-      result,
-    };
-    return result;
+    // A row getter may replace `items` mid-pass; normalize the replacement instead (bounded, so
+    // a getter that replaces it every time renders nothing rather than looping), and cache only a
+    // pass that finished against the input it is keyed under.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const source = this.items;
+      const result = this.normalizeItems(source);
+      if (!result) continue;
+      this.normalizedItemsCache = {
+        source,
+        locale: this.effectiveLocale,
+        failureText: this.localize('ingestionStageFailed'),
+        result,
+      };
+      return result;
+    }
+    return [];
   }
 
   // A stable key; `renderItem` is fresh per render so a strings or locale change repaints the rows.
@@ -628,14 +667,17 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     const moved = this.detached.cancel();
     super.connectedCallback();
     if (!moved && this.hasUpdated) this.requestUpdate();
+    else this.syncSource();
   }
 
-  /** A same-task DOM move keeps the accepted page and its announced status; a real disconnect resets them. */
+  /** A same-task DOM move keeps the accepted page and its announced status; a real disconnect
+   *  resets them and releases the provider binding and its rows. */
   private readonly detached = new DeferredTeardown(() => {
     this.failureLiveText = '';
     this.sourceStatusInitialized = false;
     this.previousSourceStatus = '';
     this.isMounting = true;
+    this.clearSourceLifecycle();
   });
 
   override disconnectedCallback(): void {
@@ -649,7 +691,11 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     super.willUpdate(changed);
     this.syncSource();
     if (this.sourceMode) { this.acceptSourcePage(); this.captureActionFocus(); this.failureLiveText = ''; this.isMounting = true; return; }
+    // The baseline is the rows the previous update rendered, read before anything (focus capture,
+    // an event handler) normalizes the new `items` into the shared cache.
+    const previousItems = this.failureBaseline;
     this.captureActionFocus();
+    this.failureBaseline = this.normalizedItems;
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (wasMounting) {
@@ -670,7 +716,6 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     }
     if (!changed.has('items')) return;
 
-    const previousItems = this.normalizedItemsCache?.result ?? [];
     const previousById = new Map(previousItems.map((item) => [item.id, item]));
     this.announceFailures(
       this.normalizedItems.flatMap((item) => {

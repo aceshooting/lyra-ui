@@ -292,8 +292,25 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     if (this.hasUpdated && this.renaming) this.focusRenameInput();
   }
 
+  /** The timestamp text a server rendered from its own clock and time zone, shown by the hydrating
+   *  render only: hydration adopts that text without comparing it, and the next update corrects it. */
+  private serverTimestamp?: string;
+
+  private adoptServerTimestamp(): void {
+    let settled = false;
+    this.seedFirstRenderState(() => {
+      settled = true;
+      if (this.serverTimestamp === undefined) return;
+      this.serverTimestamp = undefined;
+      this.requestUpdate();
+    });
+    if (settled || typeof Node === 'undefined') return;
+    this.serverTimestamp = this.shadowRoot?.querySelector('[part="timestamp"]')?.textContent ?? undefined;
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (!this.hasUpdated) this.adoptServerTimestamp();
     if (this.renaming && (this.withoutRename || this.disabled || (changed.has('conversationId') && this.hasUpdated))) {
       this.cancelRename();
     }
@@ -559,7 +576,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
                 part="timestamp"
                 dir="auto"
                 datetime=${ts.toISOString()}
-                >${callerFormattedText(this.formatTimestamp, [ts], () => formatDefaultTimestamp(ts))}</time
+                >${this.serverTimestamp ?? callerFormattedText(this.formatTimestamp, [ts], () => formatDefaultTimestamp(ts))}</time
               >`
             : nothing}
         </div>

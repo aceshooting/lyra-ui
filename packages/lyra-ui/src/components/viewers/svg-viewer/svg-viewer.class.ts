@@ -194,6 +194,8 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
+      // A load whose src was replaced before its successor started reports nothing.
+      if (this.src !== this.loadSrc) return;
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
@@ -239,19 +241,32 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       this.fetchState.kind,
       this.fetchState.kind === 'error' ? this.fetchState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src')) this.scheduleAfterUpdate(() => { void this.load(); });
+    if (changed.has('src')) {
+      // Retire the previous source now; its successor starts once the update settles.
+      this.transport.cancel();
+      this.scheduleAfterUpdate(() => { void this.load(); });
+    }
     if (changed.has('highlights') || changed.has('activeHighlightId')) this.regionTargets.sync();
     if (this.isConnected && changed.has('fetchState') && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
+  /** The `src` the current transport generation was started for. */
+  private loadSrc = '';
+
+  /** True once `token` is stale or `src` changed after its load began. */
+  private superseded(token: ViewerSourceToken): boolean {
+    return this.transport.isStale(token) || this.src !== this.loadSrc;
+  }
+
   private load(): Promise<void> {
+    this.loadSrc = this.src;
     this.fetchState = this.src ? { kind: 'loading' } : { kind: 'idle' };
     return this.transport.begin(this.src);
   }
 
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const sanitizer = await loadDompurify();
-    if (this.transport.isStale(token)) return;
+    if (this.superseded(token)) return;
     if (!sanitizer) {
       throw new LyraUserFacingError(
         this.localize('documentViewerMissingSanitizer'),
@@ -259,9 +274,9 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
       );
     }
     const raw = await this.transport.readText(response);
-    if (this.transport.isStale(token)) return;
+    if (this.superseded(token)) return;
     const markup = sanitizeInlineSvg(sanitizer, raw, this.ownerDocument);
-    if (!this.transport.isStale(token)) {
+    if (!this.superseded(token)) {
       this.fetchState = { kind: 'loaded', markup };
     }
   }
@@ -300,7 +315,10 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
     </div>`;
     const frame = this.zoomable ? html`<lr-pan-zoom
       exportparts="viewport:frame-viewport, content:frame-content, controls:frame-controls, zoom-in:frame-zoom-in, zoom-out:frame-zoom-out, reset:frame-reset"
+      .strings=${this.strings}
       @lr-zoom-change=${this.stopPanZoomEvent}
+      @focus=${this.stopPanZoomEvent}
+      @blur=${this.stopPanZoomEvent}
     >${inner}</lr-pan-zoom>` : inner;
     return html`${frame}${this.renderHighlightActions(regionHighlights, showActions)}`;
   }

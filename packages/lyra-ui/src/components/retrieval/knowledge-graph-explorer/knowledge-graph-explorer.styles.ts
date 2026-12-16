@@ -15,7 +15,8 @@ export const styles = css`
      itself from content alone -- chiefly the composed graph's intrinsic svg/canvas aspect ratio --
      so a host height left a dead gap or was overflowed. Same block-size: 100% propagation
      lr-multi-split and lr-widget use; min-block-size: 0 lets the graph shrink past its intrinsic
-     size rather than forcing the column taller than its allocation. */
+     size rather than forcing the column taller than its allocation. Once the results and the graph
+     reach their floors below, the column scrolls instead of squeezing either away. */
   [part='base'] {
     display: flex;
     flex-direction: column;
@@ -23,6 +24,12 @@ export const styles = css`
     min-inline-size: 0;
     block-size: 100%;
     min-block-size: 0;
+    overflow-x: clip;
+    overflow-y: auto;
+  }
+  /* Only the results and the graph give up space; other rows keep their content size. */
+  [part='base'] > * {
+    flex-shrink: 0;
   }
   [part='toolbar'] {
     display: flex;
@@ -54,6 +61,9 @@ export const styles = css`
     display: flex;
     flex-direction: column;
     gap: var(--lr-size-2px);
+    flex-shrink: 1;
+    /* One result row stays visible however little room is left. */
+    min-block-size: var(--lr-icon-button-size);
     max-block-size: var(--lr-size-12rem);
     overflow-y: auto;
     overflow-x: clip;
@@ -116,8 +126,8 @@ export const styles = css`
   /* The row's own explicit block-size below is the reservation contract itself (host/graph
      height, or an author --lr-canvas-reserved-height) -- flex-grow: 0 keeps it AT that size
      instead of stretching into whatever the toolbar, search results, pinned row and path strip
-     leave over; flex-shrink: 1 + min-block-size: 0 still let it shrink below that reservation
-     when the host is too short to fit it (a dead-content-height item can't do that on its own).
+     leave over; flex-shrink: 1 still lets it shrink below that reservation when the host is too
+     short to fit it, down to a usable floor (or the whole reservation, when that is smaller).
      block-size mirrors graph.styles.ts's own host rule: --_lr-graph-requested-height (set from the
      normalized height property, see willUpdate()) is the private fallback beneath the
      author-facing --lr-canvas-reserved-height, so an explicit outer reservation still wins. */
@@ -125,7 +135,10 @@ export const styles = css`
     display: block;
     inline-size: 100%;
     flex: 0 1 auto;
-    min-block-size: 0;
+    min-block-size: min(
+      var(--lr-size-6rem),
+      var(--lr-canvas-reserved-height, var(--_lr-graph-requested-height, var(--lr-size-24rem)))
+    );
     block-size: var(
       --lr-canvas-reserved-height,
       var(--_lr-graph-requested-height, var(--lr-size-24rem))

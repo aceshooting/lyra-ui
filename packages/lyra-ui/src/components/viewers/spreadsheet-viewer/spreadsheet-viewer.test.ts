@@ -9,6 +9,7 @@ import {
   waitUntil,
 } from '@open-wc/testing';
 import JSZip from 'jszip';
+import type { LyraTabularSource } from '../../../data-sources.js';
 import * as XLSX from 'xlsx';
 import '../../lr-spreadsheet-viewer.js';
 import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
@@ -2136,4 +2137,52 @@ it('opens a replacement workbook on its first sheet for an unqualified cell rang
   el.workbook = { sheets: [sheets[0]!] };
   await el.updateComplete;
   expect(await el.scrollToAnchor({ kind: 'cell-range', range: 'A2' })).to.equal(true);
+});
+
+it('renders General numbers at full precision and non-finite numbers as blank cells', async () => {
+  const rows = [['Value'], [1.234567], [123456.789012], [Number.NaN], [Number.POSITIVE_INFINITY], [0.1 + 0.2], [-2.5e-20]];
+  const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer lang="en" .workbook=${{ sheets: [{ name: 'S', rows }] }}></lr-spreadsheet-viewer>`);
+  const cells = () => [...el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelectorAll('[part~="cell"]') ?? []].map((node) => node.textContent);
+  await waitUntil(() => cells().length >= 6);
+  expect(cells()).to.deep.equal(['1.234567', '123456.789012', '', '', '0.3', '-2.5E-20']);
+  expect(await el.search('1.234567')).to.equal(1);
+  expect(await el.search('Infinity')).to.equal(0);
+});
+
+it('keeps sheet-tab selection requests internal and forwards .strings to both sheet tab groups', async () => {
+  const sheet = (label: string): LyraTabularSource => ({ revision: 1, rowCount: 1, columnCount: 1, columnAt: () => ({ key: 'a', label }), cellAt: () => label });
+  const strings = { tabGroupMore: 'Autres' };
+  for (const content of [
+    html`<lr-spreadsheet-viewer .strings=${strings} .workbook=${{ sheets: [{ name: 'One', rows: [['A'], ['1']] }, { name: 'Two', rows: [['B'], ['2']] }] }}></lr-spreadsheet-viewer>`,
+    html`<lr-spreadsheet-viewer .strings=${strings} .dataSource=${{ revision: 1, sheets: [{ key: 'one', name: 'One', data: sheet('A') }, { key: 'two', name: 'Two', data: sheet('B') }] }}></lr-spreadsheet-viewer>`,
+  ]) {
+    const el = await fixture<LyraSpreadsheetViewer>(content);
+    const tabs = () => el.shadowRoot!.querySelector('lr-tab-group');
+    await waitUntil(() => tabs()?.querySelectorAll('lr-tab').length === 2);
+    expect((tabs() as unknown as { strings: unknown }).strings).to.deep.equal(strings);
+    let leaked = 0;
+    el.addEventListener('lr-tab-group-select-request', () => leaked++);
+    await (tabs() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    (tabs()!.shadowRoot!.querySelectorAll<HTMLElement>('[part="tab"]')[1]!).click();
+    await waitUntil(() => String((tabs() as unknown as { active: unknown }).active).endsWith('-1'), 'second sheet shown');
+    expect(leaked).to.equal(0);
+  }
+});
+
+it('returns to the first sheet when a reload yields fewer sheets than the active index', async () => {
+  let restore = fetchBuffer(buffer({ One: [['A'], [1]], Two: [['B'], [2]], Three: [['C'], [3]] }));
+  try {
+    const el = await fixture<LyraSpreadsheetViewer>(html`<lr-spreadsheet-viewer src="/book.xlsx"></lr-spreadsheet-viewer>`);
+    const tabs = () => el.shadowRoot!.querySelector('lr-tab-group');
+    await waitUntil(() => tabs()?.querySelectorAll('lr-tab').length === 3);
+    await (tabs() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    (tabs()!.shadowRoot!.querySelectorAll<HTMLElement>('[part="tab"]')[2]!).click();
+    await waitUntil(() => (tabs() as unknown as { active: unknown }).active === 'sheet-2');
+    restore();
+    restore = fetchBuffer(buffer({ One: [['A'], [1]], Two: [['B'], [2]] }));
+    el.maxRows = 9999;
+    await waitUntil(() => tabs()?.querySelectorAll('lr-tab').length === 2);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="sheet"]') !== null, 'a sheet stays rendered');
+    expect((tabs() as unknown as { active: unknown }).active).to.equal('sheet-0');
+  } finally { restore(); }
 });

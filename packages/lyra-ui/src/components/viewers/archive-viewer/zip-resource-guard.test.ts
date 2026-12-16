@@ -6,7 +6,7 @@ import {
   assertZipArchiveWithinLimits,
   createXmlComplexityInspectorFactory,
   type ZipArchiveGuardOptions,
-} from './zip-resource-guard.js';
+} from '../../../internal/zip-resource-guard.js';
 import {
   centralRecord,
   concatBytes,
@@ -512,6 +512,15 @@ describe('assertZipArchiveMetadataWithinLimits()', () => {
     const { local } = offsets(source);
     new DataView(source).setUint16(local + 26, 0xffff, true);
     expectMetadataLimit(source, /malformed/);
+  });
+
+  it('rejects a stored entry whose declared expanded size differs from its stored bytes', async () => {
+    const source = await buildZip();
+    const { central, local } = offsets(source);
+    const view = new DataView(source);
+    view.setUint32(central + 24, 512, true);
+    view.setUint32(local + 22, 512, true);
+    expectMetadataLimit(source, /inconsistent entry sizes/);
   });
 
   it('passes through a permitted non-ZIP payload as null, mirroring the async guard', () => {

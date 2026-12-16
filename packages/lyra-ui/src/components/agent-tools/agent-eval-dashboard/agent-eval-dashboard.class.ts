@@ -276,7 +276,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
               aria-pressed=${active?.id === metric.id ? 'true' : 'false'}
               aria-label=${this.localize('chartValueLabel', undefined, { label: metric.label, value })}
               @click=${() => this.emit('lr-metric-change-request', { metricId: metric.id })}
-            ><lr-stat frame="plain" .label=${metric.label} .value=${value}></lr-stat></button>`;
+            ><lr-stat .strings=${this.strings} frame="plain" .label=${metric.label} .value=${value}></lr-stat></button>`;
           })}</div>`
         : nothing}
       ${allMetrics.length > MAX_RENDERED_METRICS
@@ -284,7 +284,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
         : nothing}
       ${this.metricId && active?.id !== this.metricId ? html`<p part="metric-unavailable" role="note">${this.localize('evaluationDashboardMetricUnavailable', undefined, { metric: this.metricId })}</p>` : nothing}
       ${!this.withoutChart && active && runs.length
-        ? html`<div part="chart"><lr-lite-chart type="line" .height=${this.chartHeight} .labels=${this.chartInputs(runs, active).labels} .datasets=${this.chartInputs(runs, active).datasets} with-legend aria-label=${active.label}></lr-lite-chart></div>`
+        ? html`<div part="chart"><lr-lite-chart .strings=${this.strings} type="line" .height=${this.chartHeight} .labels=${this.chartInputs(runs, active).labels} .datasets=${this.chartInputs(runs, active).datasets} with-legend aria-label=${active.label}></lr-lite-chart></div>`
         : nothing}
       ${this.renderRuns(runs)}
       ${this.projectedRunsTruncated

@@ -1,5 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
-import { activeFill, focusRingShorthand, hoverFill, interactiveTransition } from '../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /** Shared frame for document viewers with a bordered surface. */
 export const viewerFrameStyles = css`
@@ -54,7 +54,8 @@ export function viewerDownloadLinkStyles(tag: string, extra: CSSResult = css``):
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-block-size: var(--lr-size-2rem);
+      ${iconHitTarget}
+      box-sizing: border-box;
       padding-inline: var(--lr-space-m);
       border: var(--lr-border-width-thin) solid var(--lr-color-brand);
       border-radius: var(--lr-radius);

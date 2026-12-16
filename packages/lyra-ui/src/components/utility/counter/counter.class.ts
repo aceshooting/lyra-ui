@@ -97,6 +97,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
    * Milliseconds to count down from, starting when the counter connects. Changing it restarts the
    * countdown. Ignored when `date` is set or `direction` is `up`.
    */
+  // numeric-guard-exempt: tick() reads a non-finite or out-of-range target as invalid and schedules no timer.
   @property({ converter: optionalNumber }) duration?: number;
 
   /** Counts `down` to the date (the default) or `up` from it. */
@@ -222,7 +223,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     if (Number.isFinite(diff) && !finished && this.pausedAt === null && this.isConnected) {
       // Wake at the next whole step of the difference so the display changes on time.
       const delay = counterTickDelay(target, now, smallest, values, down);
-      this.timer.schedule(finiteDuration(delay, 1000, 1), () => this.tick());
+      if (Number.isFinite(delay)) this.timer.schedule(finiteDuration(delay, 1000, 1), () => this.tick());
     }
 
     // Only a countdown that reaches zero while running finishes; one that starts at zero does not.

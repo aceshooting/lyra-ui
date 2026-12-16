@@ -691,3 +691,46 @@ describe("lr-knowledge-base-admin settings region", () => {
     expect(getComputedStyle(seeded.shadowRoot!.querySelector('[part="settings"]')!).display).not.to.equal("none");
   });
 });
+
+describe('composition hardening', () => {
+  it('does not move tabs on an arrow key another handler already claimed', async () => {
+    const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin></lr-knowledge-base-admin>`);
+    const tabs = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const veto = (event: Event) => event.preventDefault();
+    el.shadowRoot!.addEventListener('keydown', veto, { capture: true });
+    try {
+      tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }));
+    } finally { el.shadowRoot!.removeEventListener('keydown', veto, { capture: true }); }
+    await el.updateComplete;
+    expect(el.activeTab).to.equal('sources');
+  });
+
+  it('forwards .strings to the embedded knowledge base and ingestion queue', async () => {
+    const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin
+      .strings=${{ knowledgeBaseCreateSource: 'Ajouter une source', ingestionQueueEmpty: 'File vide' }}></lr-knowledge-base-admin>`);
+    const kb = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-knowledge-base')!;
+    await kb.updateComplete;
+    expect(kb.shadowRoot!.querySelector('[part="create-button"]')!.textContent!.trim()).to.equal('Ajouter une source');
+    el.activeTab = 'ingestion';
+    await el.updateComplete;
+    const queue = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-ingestion-queue')!;
+    await queue.updateComplete;
+    expect(queue.shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('File vide');
+  });
+
+  it('keeps embedded row menu lifecycle events inside', async () => {
+    const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin
+      .sources=${[{ id: 's1', name: 'Drive', syncStatus: 'synced' }]}></lr-knowledge-base-admin>`);
+    const kb = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-knowledge-base')!;
+    await kb.updateComplete;
+    const table = kb.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('lr-table')!;
+    await table.updateComplete;
+    const dropdown = table.shadowRoot!.querySelector<HTMLElement & { show(): Promise<void>; hide(): Promise<void>; open: boolean }>('lr-dropdown')!;
+    const seen: string[] = [];
+    const names = ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+    for (const name of names) el.addEventListener(name, () => seen.push(name));
+    await dropdown.show();
+    await dropdown.hide();
+    expect(seen).to.deep.equal([]);
+  });
+});

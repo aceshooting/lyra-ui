@@ -1217,3 +1217,28 @@ it('skips draft-pruning Map allocation when no drafts exist and prunes active dr
     Array.prototype.map = originalArrayMap;
   }
 });
+
+it('moves focus off a row action only when a readonly transition hides it', async () => {
+  // The visible case runs first: each fixture stays mounted, and so does its stylesheet.
+  for (const hidden of [false, true]) {
+    const host = await fixture<HTMLDivElement>(html`
+      <div>
+        <style>${hidden ? 'lr-prompt-queue[readonly]::part(actions) { display: none; }' : ''}</style>
+        <lr-prompt-queue .items=${items}></lr-prompt-queue>
+      </div>
+    `);
+    const queue = host.querySelector('lr-prompt-queue') as LyraPromptQueue;
+    await queue.updateComplete;
+    const send = queue.shadowRoot!.querySelectorAll<HTMLElement>('[data-action="send"]')[1]!;
+    await focusByKeyboard(send);
+    expect(queue.shadowRoot!.activeElement === send).to.equal(true);
+    let focusEvents = 0;
+    queue.shadowRoot!.addEventListener('focusin', () => { focusEvents += 1; });
+
+    queue.readonly = true;
+    await queue.updateComplete;
+    const expected = hidden ? queue.shadowRoot!.querySelector('[part="base"]') : send;
+    expect(queue.shadowRoot!.activeElement === expected, `hidden: ${hidden}`).to.equal(true);
+    expect(focusEvents, `hidden: ${hidden}`).to.equal(hidden ? 1 : 0);
+  }
+});

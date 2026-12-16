@@ -3,7 +3,7 @@ import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
-import { AutocorrectState, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
+import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import {
   html,
   nothing,
@@ -225,6 +225,7 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   entirely to a consumer-drawn wrapper -- chosen over a third `frame` value, since every other
  *   piece of this card's paint (background/border-color/radius above) is already a cssprop hook
  *   rather than a `frame` variant, and `none` already reads naturally as "I'll draw my own".
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-chat-composer:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -433,6 +434,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   @state() private touched = false;
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
+  private readonly nativeText = new NativeTextSync();
   private descriptionLease?: ResolvedAriaRelationshipLease;
   private readonly resizeFrame = new OwnedFrame(this);
   private lastTextareaWidth = 0;
@@ -572,6 +574,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   protected override updated(changed: PropertyValues): void {
+    this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
     this.renderedToolbarInActions = this.toolbarInActions;
     const repair = this.placementFocusRepair;
@@ -590,12 +593,17 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       changed.has('maxLength') ||
       changed.has('readOnly')
     ) {
-      const wasValid = this.internals.validity.valid;
       this.updateValidity();
-      if (this.touched && this.internals.validity.valid !== wasValid) {
-        this.textareaEl?.setAttribute('aria-invalid', this.internals.validity.valid ? 'false' : 'true');
-      }
+      const invalid = this.effectivelyInvalid ? 'true' : 'false';
+      if (this.textareaEl && this.textareaEl.getAttribute('aria-invalid') !== invalid)
+        this.textareaEl.setAttribute('aria-invalid', invalid);
     }
+  }
+
+  /** Touched and invalid. A disabled or read-only composer is barred from validation, so a custom
+   *  error it retains is not announced until it is editable again. */
+  private get effectivelyInvalid(): boolean {
+    return this.touched && !this.internals.validity.valid && !this.isBarredFromValidation();
   }
 
   protected isBarredFromValidation(): boolean {
@@ -606,6 +614,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   protected override updateValidity(): void {
+    // Every value write ends here, so a native read or edit later in the same task sees it.
+    if (this.textareaEl) this.nativeText.write(this.textareaEl, this.value);
     if (this.isBarredFromValidation()) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -617,8 +627,8 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
       );
       return;
     }
-    const textarea = this.textareaEl;
-    if (textarea && textarea.value !== this.value) textarea.value = this.value;
+    // The native flags describe the host value only while the native text matches it.
+    const textarea = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
     const own = lengthViolations(this.value, this.minLength, this.maxLength);
     const tooShort = Boolean(textarea?.validity.tooShort) || own.tooShort;
     const tooLong = Boolean(textarea?.validity.tooLong) || own.tooLong;
@@ -633,6 +643,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   }
 
   override formResetCallback(): void {
+    this.nativeText.invalidate();
     super.formResetCallback();
     this.touched = false;
   }
@@ -810,7 +821,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
               normalizeLabel(this.accessibleLabel) ?? normalizeLabel(this.placeholder) ?? this.localize('composerLabel')}
             aria-required=${this.required ? 'true' : 'false'}
             aria-invalid=${live(
-              this.touched && !this.internals.validity.valid
+              this.effectivelyInvalid
                 ? 'true'
                 : 'false'
             )}

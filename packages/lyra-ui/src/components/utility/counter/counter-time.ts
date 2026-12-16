@@ -90,7 +90,10 @@ export function splitDuration(
   return result;
 }
 
-/** Time until the next display change, using the same fixed-end calendar arithmetic as splitting. */
+/**
+ * Time until the next display change, using the same fixed-end calendar arithmetic as splitting.
+ * `Infinity` when the next month or year boundary lies outside the Date range, so none follows.
+ */
 export function counterTickDelay(
   target: number,
   now: number,
@@ -103,7 +106,8 @@ export function counterTickDelay(
   if (step === undefined) {
     const increment = smallest === 'years' ? 12 : 1;
     const boundary = countdown ? increment - months : months + increment;
-    return addCalendarMonths(new Date(target), boundary).getTime() - now;
+    const next = addCalendarMonths(new Date(target), boundary).getTime();
+    return Number.isFinite(next) ? next - now : Number.POSITIVE_INFINITY;
   }
   if (countdown) return (target - now) % step || step;
   const calendar = values.years !== undefined || values.months !== undefined;

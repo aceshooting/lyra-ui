@@ -4,6 +4,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
@@ -276,7 +277,7 @@ export class LyraBranchPicker extends LyraElement<LyraBranchPickerEventMap> {
     const count = this.normalizedCount;
     if (count < 2) return html``;
     const index = this.normalizedIndex;
-    const label = this.getAttribute('aria-label') ?? this.label;
+    const label = hostAriaLabel(this) ?? this.label;
     const ariaLabel = label === '' ? '' : normalizeLabel(label) ?? this.localize('branchPickerLabel');
     const formatter = getNumberFormat(this.effectiveLocale);
     return html`

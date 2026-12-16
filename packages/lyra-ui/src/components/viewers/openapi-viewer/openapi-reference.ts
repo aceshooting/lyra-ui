@@ -31,7 +31,8 @@ export function resolveReference(doc: Fields, value: unknown): Fields {
         target = Object.hasOwn(record, key) ? record[key] : undefined;
       }
     } catch { break; }
-    if (!target || typeof target !== 'object') break;
+    // An array is not a reference object; the `$ref` stays literal instead of becoming `{}`.
+    if (!target || typeof target !== 'object' || Array.isArray(target)) break;
     node = fields(target);
   }
   return node;

@@ -38,6 +38,7 @@ import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
 import { formatISO, parseISO } from '../../../internal/calendar-core.js';
+import { getDateTimeFormat } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isLiveDisabled } from '../../../internal/form-associated.js';
 import {
@@ -749,17 +750,23 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
       if (min && date < min) {
         flags.rangeUnderflow = true;
         message = () => this.localize('dateInputMinMessage', undefined, {
-          min: this.min,
+          min: this.displayDate(min),
         });
       }
       if (max && date > max) {
         flags.rangeOverflow = true;
         message ||= () => this.localize('dateInputMaxMessage', undefined, {
-          max: this.max,
+          max: this.displayDate(max),
         });
       }
     }
     this[SET_ANCHORED_VALIDITY](flags, message);
+  }
+
+  private displayDate(date: Date): string {
+    return getDateTimeFormat(this.effectiveLocale, {
+      calendar: 'gregory', year: 'numeric', month: 'numeric', day: 'numeric',
+    }).format(date);
   }
 
   protected override updated(changed: PropertyValues): void {

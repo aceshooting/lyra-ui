@@ -8,6 +8,7 @@ import { boundedAccessibleContext, contextualActionName, normalizeLabel } from '
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { styles } from './source-card.styles.js';
 import { bdi } from '../../../internal/bidi.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalShowLessWithContext, LYRA_DEFAULT_retrievalShowMoreWithContext, LYRA_DEFAULT_showMore, LYRA_DEFAULT_sourcePageSuffix, LYRA_DEFAULT_untitledSource } from '../../../internal/default-strings/retrieval.generated.js';
@@ -60,9 +61,11 @@ class LyraSourceCardBase extends LyraElement<LyraSourceCardEventMap> {}
  * @event lr-toggle - The card's expanded state changed — either the per-card
  * "Show more"/"Show less" toggle was activated, or all `full`-slotted content
  * was removed while expanded, collapsing the card automatically.
- * `detail: { expanded, itemId }`.
+ * `detail: { expanded, itemId }`; `itemId` is always a string (`''` when no
+ * source id is set).
  * @event lr-open - The title was activated. `detail: { sourceId, href }` —
- * `href` may be `undefined`. This component never navigates on its own
+ * `sourceId` is always a string and `href` may be `undefined` (a removed
+ * `href` attribute reports `undefined`, never `null`). This component never navigates on its own
  * (staying a controlled component, the same convention
  * `<lr-tool-call-chip>`'s `lr-tool-call-chip-select` follows); a listener
  * decides what "open" means (open `href` in a new tab, open an in-app
@@ -133,8 +136,9 @@ export class LyraSourceCard extends LyraSourceCardBase {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Stable identifier matching a `<lr-citation-badge>` elsewhere on the page. */
-  @property({ attribute: 'source-id' }) sourceId = '';
+  /** Stable identifier matching a `<lr-citation-badge>` elsewhere on the page. Removing the
+   *  attribute restores the empty default. */
+  @property({ attribute: 'source-id', converter: declaredDefaultConverter('') }) sourceId = '';
 
   /** The source's display title, e.g. a filename, rendered as the `title` button's own text. */
   @property() heading = '';
@@ -227,7 +231,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
       // desync if only the manual toggle announced itself, so the automatic path emits too.
       if (!present && this.fullExpanded) {
         this.fullExpanded = false;
-        this.emit('lr-toggle', { itemId: this.sourceId, expanded: false });
+        this.emit('lr-toggle', { itemId: this.eventSourceId, expanded: false });
       }
     });
   };
@@ -249,13 +253,22 @@ export class LyraSourceCard extends LyraSourceCardBase {
       : this.localize('sourcePageSuffix', undefined, { base, page });
   }
 
+  /** The id every event reports: a programmatic non-string value is no id. */
+  private get eventSourceId(): string {
+    return typeof this.sourceId === 'string' ? this.sourceId : '';
+  }
+
   private onTitleClick = (): void => {
-    this.emit('lr-open', { sourceId: this.sourceId, href: this.href });
+    // A removed `href` attribute leaves `null`; the documented detail field is optional text.
+    this.emit('lr-open', {
+      sourceId: this.eventSourceId,
+      href: typeof this.href === 'string' ? this.href : undefined,
+    });
   };
 
   private toggleFull = (): void => {
     this.fullExpanded = !this.fullExpanded;
-    this.emit('lr-toggle', { itemId: this.sourceId, expanded: this.fullExpanded });
+    this.emit('lr-toggle', { itemId: this.eventSourceId, expanded: this.fullExpanded });
   };
 
   override render(): TemplateResult {

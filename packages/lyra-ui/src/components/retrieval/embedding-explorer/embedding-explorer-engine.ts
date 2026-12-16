@@ -35,6 +35,11 @@ export class EmbeddingEngineController {
   private resizeObserver?: ResizeObserver;
   private pending = false;
   private attempted = false;
+  /** The mounted engine has its style, data and size; a restore before then is left to startup. */
+  private configured = false;
+  private contextLost = false;
+  /** Re-measures the engine box after a restore; a box hidden behind the fallback notice is skipped. */
+  private resizeEngine?: () => void;
   private preference: Engine3dPreference = 'builtin';
   private sourceMode = false;
   private releaseTheme?: () => void;
@@ -63,8 +68,8 @@ export class EmbeddingEngineController {
     this.resizeObserver?.disconnect(); this.resizeObserver = undefined;
     this.releaseTheme?.(); this.releaseTheme = undefined;
     const engine = this.engine; this.engine = undefined;
-    this.ready = this.loading = this.pending = false;
-    this.software = false; this.hover = -1;
+    this.ready = this.loading = this.pending = this.configured = this.contextLost = false;
+    this.software = false; this.hover = -1; this.resizeEngine = undefined;
     this.dispose(engine);
     return generation;
   }
@@ -123,7 +128,8 @@ export class EmbeddingEngineController {
     // Late WebGL failure callbacks cannot invalidate the SVG fallback.
     const detail = this.selection.renderer === 'webgl' ? this.selection.fail(reason) : null;
     this.loading = this.ready = false;
-    if (reason !== 'context-lost') {
+    if (reason === 'context-lost') this.contextLost = true;
+    else {
       const generation = this.releaseEngine();
       if (generation !== this.generation) return;
       this.attempted = true;
@@ -163,8 +169,17 @@ export class EmbeddingEngineController {
         lost: reason => { if (current()) this.fail(reason); },
         rendering: info => { if (current()) { this.software = info.software; this.changed(); } },
         restored: () => {
-          if (!current() || !this.engine || !this.selection.restore()) return;
+          if (!current() || !this.engine) return;
+          this.contextLost = false;
+          // A restore during mount is finished by startup, which applies style, data and size.
+          if (!this.configured || !this.selection.restore()) return;
+          const restoredEngine = this.engine;
           try {
+            // Theme changes while the context was lost were skipped, and the box may have changed.
+            restoredEngine.setStyle(this.lastStyle = this.style());
+            if (!current() || this.contextLost) return;
+            this.resizeEngine?.();
+            if (!current() || this.contextLost) return;
             this.ready = true; this.notice = null; this.syncState();
             if (current()) this.changed();
           } catch { if (current()) this.fail('error'); }
@@ -182,6 +197,14 @@ export class EmbeddingEngineController {
       };
       resize();
       if (!current()) return;
+      // A context loss hides the engine box behind the fallback notice, so at restore it has no
+      // layout size; measuring it then would shrink the drawing buffer to one pixel. The resize
+      // observer saw the hidden box as zero, so it reports the real size once the box is shown.
+      this.resizeEngine = () => {
+        if (!current()) return;
+        const box = container.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) resize();
+      };
       engine.fit?.();
       if (!current()) return;
       const view = owner.defaultView;
@@ -199,7 +222,11 @@ export class EmbeddingEngineController {
       // Theme attributes and the style media queries only, never every ancestor attribute.
       this.releaseTheme = watchEngineStyle(this.host, refreshStyle);
       this.pending = this.loading = false;
-      this.ready = this.selection.renderer === 'webgl';
+      this.configured = true;
+      // A context lost during startup keeps the fallback until it is restored; one restored
+      // during startup returns to WebGL now that the engine is configured.
+      if (!this.contextLost && this.selection.restore()) this.notice = null;
+      this.ready = !this.contextLost && this.selection.renderer === 'webgl';
       this.syncState();
       if (current()) this.changed();
     } catch (error) {

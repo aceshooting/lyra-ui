@@ -2819,6 +2819,63 @@ describe('lr-tool-param-form localized numeric drafts and nested control contain
     }
   });
 
+  it('replaces a numeric draft when an assignment restores the schema default', async () => {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: { days: { type: 'integer', default: 3 } },
+    };
+    for (const draft of ['-', '']) {
+      const el = await fixture<LyraToolParamForm>(html`
+        <lr-tool-param-form locale="en" .schema=${schema}></lr-tool-param-form>
+      `);
+      const control = field(el, 'days').querySelector<LyraNumberInput>('lr-number-input')!;
+      await typeNumericDraft(el, control, draft);
+      expect(control.input!.value, `"${draft}" typed`).to.equal(draft);
+
+      // The field is still cleared by this echo, so the draft stays.
+      el.value = { days: undefined };
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(control.input!.value, `"${draft}" echoed`).to.equal(draft);
+
+      el.value = {};
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(el.effectiveValue['days'], `"${draft}" effective`).to.equal(3);
+      expect(control.input!.value, `"${draft}" replaced`).to.equal('3');
+      expect(el.validity.badInput, `"${draft}" badInput`).to.equal(false);
+      expect(el.checkValidity(), `"${draft}" valid`).to.equal(true);
+    }
+  });
+
+  it('drops numeric drafts when the assigned value cannot be retained', async () => {
+    const schema: FlatToolParamSchema = {
+      type: 'object',
+      properties: { days: { type: 'integer', default: 3 }, amount: { type: 'number' } },
+    };
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form locale="en" .schema=${schema}></lr-tool-param-form>
+    `);
+    const days = field(el, 'days').querySelector<LyraNumberInput>('lr-number-input')!;
+    const amount = field(el, 'amount').querySelector<LyraNumberInput>('lr-number-input')!;
+    await typeNumericDraft(el, days, '-');
+    await typeNumericDraft(el, amount, 'abc');
+    expect(el.validity.badInput).to.equal(true);
+
+    el.value = { callback: () => undefined };
+    await el.updateComplete;
+    await Promise.all([days.updateComplete, amount.updateComplete]);
+    expect(el.formError).to.not.equal('');
+    expect([days.input!.value, amount.input!.value]).to.deep.equal(['', '']);
+
+    el.value = {};
+    await el.updateComplete;
+    await Promise.all([days.updateComplete, amount.updateComplete]);
+    expect([days.input!.value, amount.input!.value]).to.deep.equal(['3', '']);
+    expect(el.validity.badInput).to.equal(false);
+    expect(el.checkValidity()).to.equal(true);
+  });
+
   it('contains lr-change-request from nested number inputs so document listeners cannot veto commits', async () => {
     const schema: FlatToolParamSchema = {
       type: 'object',
@@ -3171,5 +3228,144 @@ describe('lr-tool-param-form prototype safety, enum selection, reset, limits, an
     await Promise.resolve();
     expect(removedForm.shadowRoot!.activeElement === null).to.equal(true);
     expect(document.activeElement === removedButton).to.equal(true);
+  });
+});
+
+describe('lr-tool-param-form controlled writes made while an edit is being reported', () => {
+  const controlledSchema: FlatToolParamSchema = {
+    type: 'object',
+    properties: {
+      city: { type: 'string' },
+      units: { type: 'string', enum: ['c', 'f'] },
+      tags: { type: 'array', items: { type: 'string', enum: ['x', 'y'] } },
+      notify: { type: 'boolean' },
+    },
+  };
+  const settled: ToolParamFormValue = { city: 'Beirut', units: 'c', tags: ['x'], notify: true };
+  const textOf = (el: LyraToolParamForm): HTMLInputElement =>
+    field(el, 'city').querySelector<HTMLInputElement>('input.control')!;
+  const selectOf = (el: LyraToolParamForm, key: string): LyraSelect =>
+    field(el, key).querySelector<LyraSelect>('lr-select')!;
+  const typeText = (el: LyraToolParamForm, text: string): void => {
+    const input = textOf(el);
+    input.value = text;
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+  };
+  const pick = (el: LyraToolParamForm, key: string, value: string | string[], event: string): void => {
+    const select = selectOf(el, key);
+    (select as unknown as { value: string | string[] }).value = value;
+    select.dispatchEvent(new CustomEvent(event, { bubbles: true, composed: true }));
+  };
+  const shown = (el: LyraToolParamForm): unknown[] =>
+    [textOf(el).value, selectOf(el, 'units').value, selectOf(el, 'tags').value, selectOf(el, 'notify').value];
+  const settle = async (el: LyraToolParamForm): Promise<void> => {
+    await el.updateComplete;
+    await Promise.all(['units', 'tags', 'notify'].map((key) => selectOf(el, key).updateComplete));
+  };
+
+  it('shows the value a host restores synchronously from lr-input', async () => {
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${controlledSchema} .value=${settled}></lr-tool-param-form>
+    `);
+    await settle(el);
+    expect(shown(el)).to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+    let edits = 0;
+    el.addEventListener('lr-input', () => {
+      edits += 1;
+      el.value = { ...settled };
+    });
+
+    typeText(el, 'Beirutt');
+    await settle(el);
+    expect(shown(el), 'text').to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+    pick(el, 'units', 'f', 'change');
+    await settle(el);
+    expect(shown(el), 'single select').to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+    pick(el, 'tags', ['x', 'y'], 'change');
+    await settle(el);
+    expect(shown(el), 'multiple select').to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+    pick(el, 'notify', 'false', 'lr-change');
+    await settle(el);
+    expect(shown(el), 'boolean select').to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+    expect(edits).to.equal(4);
+    expect(el.value).to.deep.equal(settled);
+  });
+
+  it('shows the default text after an edit and a form reset in the same task', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form><lr-tool-param-form name="args" .schema=${controlledSchema} .value=${settled}></lr-tool-param-form></form>
+    `);
+    const el = form.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+    await settle(el);
+    typeText(el, 'Beirutt');
+    pick(el, 'units', 'f', 'change');
+    form.reset();
+    await settle(el);
+    expect(shown(el)).to.deep.equal(['Beirut', 'c', ['x'], 'true']);
+  });
+
+  const emptyChoiceSchema: FlatToolParamSchema = {
+    type: 'object',
+    properties: {
+      notify: { type: 'boolean' },
+      mode: { type: 'string', oneOf: [{ const: '', title: 'None' }, { const: 'fast', title: 'Fast' }] },
+    },
+  };
+  const emptyChoiceCases = [
+    { name: 'an unset boolean', key: 'notify', start: {}, choice: 'true', event: 'lr-change', expected: [''] },
+    { name: 'an empty enum choice', key: 'mode', start: { mode: '' }, choice: 'fast', event: 'change', expected: [''] },
+    { name: 'an enum without a selection', key: 'mode', start: {}, choice: '', event: 'change', expected: [] },
+  ];
+  for (const { name, key, start, choice, event, expected } of emptyChoiceCases) {
+    for (const route of ['a rejected edit', 'a form reset', 'a form reset in the same task']) {
+      it(`restores ${name} after ${route}`, async () => {
+        const form = await fixture<HTMLFormElement>(html`
+          <form><lr-tool-param-form name="args" .schema=${emptyChoiceSchema} .value=${start}></lr-tool-param-form></form>
+        `);
+        const el = form.querySelector<LyraToolParamForm>('lr-tool-param-form')!;
+        const select = selectOf(el, key);
+        const chosen = (): string[] => select.selectedOptions.map((option) => option.value);
+        await el.updateComplete;
+        await select.updateComplete;
+        expect(chosen(), 'initial').to.deep.equal(expected);
+        if (route === 'a rejected edit') {
+          el.addEventListener('lr-input', () => { el.value = { ...start }; }, { once: true });
+        }
+        pick(el, key, choice, event);
+        if (route === 'a form reset') {
+          await el.updateComplete;
+          expect(chosen(), 'picked').to.deep.equal([choice]);
+        }
+        // Without an update in between, no binding changes and only the form's own sync can repair it.
+        if (route !== 'a rejected edit') form.reset();
+        await el.updateComplete;
+        await select.updateComplete;
+        expect(chosen()).to.deep.equal(expected);
+        expect(el.value).to.deep.equal(start);
+      });
+    }
+  }
+
+  it('keeps an accepted edit and does not rewrite selects that already match', async () => {
+    const el = await fixture<LyraToolParamForm>(html`
+      <lr-tool-param-form .schema=${controlledSchema} .value=${settled}></lr-tool-param-form>
+    `);
+    await settle(el);
+    el.addEventListener('lr-input', (event) => { el.value = { ...event.detail.value }; });
+    let writes = 0;
+    for (const key of ['units', 'tags', 'notify']) {
+      const select = selectOf(el, key);
+      const accessor = Object.getOwnPropertyDescriptor(select.constructor.prototype as object, 'value')!;
+      Object.defineProperty(select, 'value', {
+        configurable: true,
+        get() { return accessor.get!.call(this) as unknown; },
+        set(next: unknown) { writes += 1; accessor.set!.call(this, next); },
+      });
+    }
+    typeText(el, 'Beirut!');
+    await settle(el);
+    expect(shown(el)).to.deep.equal(['Beirut!', 'c', ['x'], 'true']);
+    // Lit rewrites the array binding because its snapshot is a new array; the others stay untouched.
+    expect(writes).to.be.at.most(1);
   });
 });

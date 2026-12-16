@@ -35,7 +35,7 @@ import type { ToolTimelineEntry, ToolTimelineApprovalDetail } from '../../agent-
 import type { LyraToolTimeline } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 export type { ToolTimelineEntry } from '../../agent-tools/tool-timeline/tool-timeline.class.js';
 import { styles } from './agent-workspace.styles.js';
-import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, trueDefaultBooleanConverter, blankNumberConverter, spellcheckFromAttributeConverter } from '../../../internal/converters.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
@@ -328,12 +328,15 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   /** Native editing constraints forwarded to the built-in composer. */
   @property({ type: Boolean, attribute: 'composer-readonly' }) composerReadOnly = false;
   /** Minimum character count forwarded to the built-in composer's textarea. */
+  // numeric-guard-exempt: pass-through to <lr-chat-composer>, which applies normalizeLengthLimit().
   @property({ converter: lengthLimitConverter, attribute: 'composer-minlength' }) composerMinLength?: number;
   /** Maximum character count forwarded to the built-in composer's textarea. */
+  // numeric-guard-exempt: same <lr-chat-composer> pass-through as composerMinLength above.
   @property({ converter: lengthLimitConverter, attribute: 'composer-maxlength' }) composerMaxLength?: number;
 
-  /** Native editing hints forwarded to the built-in composer's textarea. */
-  @property({ converter: trueDefaultBooleanConverter, attribute: 'composer-spellcheck' }) composerSpellcheck = true;
+  /** Native `spellcheck` state forwarded to the built-in composer's textarea. The attribute's
+   *  `false` keyword matches in any letter case. */
+  @property({ converter: spellcheckFromAttributeConverter, attribute: 'composer-spellcheck' }) composerSpellcheck = true;
   /** Native `autocapitalize` hint forwarded to the built-in composer's textarea; empty leaves it unset. */
   @property({ attribute: 'composer-autocapitalize' }) composerAutocapitalize = '';
   private readonly composerAutocorrectState = new AutocorrectState(this, true);
@@ -522,8 +525,8 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   protected renderMessageBody(message: ChatMessage): TemplateResult {
     return message.parts?.length
-      ? html`<lr-message-parts .parts=${message.parts} .streamingRender=${this.streamingRender}></lr-message-parts>`
-      : html`<lr-markdown
+      ? html`<lr-message-parts .strings=${this.strings} .parts=${message.parts} .streamingRender=${this.streamingRender}></lr-message-parts>`
+      : html`<lr-markdown .strings=${this.strings}
           .content=${message.text ?? ''}
           @lr-render-error=${this.stopOwnedEvent}
           @lr-highlight-activate=${this.stopOwnedEvent}
@@ -534,7 +537,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
 
   private renderMessage(message: ChatMessage): TemplateResult {
     return html`
-      <lr-chat-message
+      <lr-chat-message .strings=${this.strings}
         part="messages message"
         .messageRole=${message.role}
         .messageId=${message.id}
@@ -583,20 +586,20 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         ${this.run
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceRun'), true)}
-              <lr-agent-run .run=${this.run} .metrics=${this.metrics}
+              <lr-agent-run .strings=${this.strings} .run=${this.run} .metrics=${this.metrics}
                 .withoutCancel=${this.runWithoutCancel} .withoutRetry=${this.runWithoutRetry}></lr-agent-run>
             </section>`
           : nothing}
         ${tools.length > 0
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceTools'), true)}
-              <lr-tool-timeline .entries=${tools}></lr-tool-timeline>
+              <lr-tool-timeline .strings=${this.strings} .entries=${tools}></lr-tool-timeline>
             </section>`
           : nothing}
         ${retrievalChunks.length > 0 || this.retrievalLoading || this.retrievalErrorText
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceRetrieval'), true)}
-              <lr-retrieval-results
+              <lr-retrieval-results .strings=${this.strings}
                 .chunks=${retrievalChunks}
                 .selectedChunkIds=${this.selectedRetrievalChunkIds}
                 .loading=${this.retrievalLoading}
@@ -609,7 +612,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         ${this.groundingAssessment || citations.length > 0
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceGrounding'), true)}
-              <lr-grounding-summary
+              <lr-grounding-summary .strings=${this.strings}
                 .assessment=${this.groundingAssessment}
                 .citations=${citations}
               ></lr-grounding-summary>
@@ -618,7 +621,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         ${contextSegments.length > 0
           ? html`<section part="section">
               ${this.renderHeading(this.localize('agentWorkspaceContext'), true)}
-              <lr-context-inspector
+              <lr-context-inspector .strings=${this.strings}
                 .segments=${contextSegments}
                 .total=${this.safeContextTotal}
               ></lr-context-inspector>
@@ -672,7 +675,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         </div>
         <div part="body" data-details=${hasDetails ? 'true' : 'false'}>
           <section part="conversation">
-            <lr-chat-viewport
+            <lr-chat-viewport .strings=${this.strings}
               part="viewport"
               .follow=${this.follow}
               .unreadStartIndex=${this.safeUnreadStartIndex}
@@ -696,7 +699,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
         <div part="composer" ?hidden=${this.withoutComposer && !hasSlottedComposer}>
           <slot name="composer">
             ${!this.withoutComposer && !hasResolvedComposer
-              ? html`<lr-chat-composer
+              ? html`<lr-chat-composer .strings=${this.strings}
                   part="composer-input"
                   frame="plain"
                   .value=${this.composerValue}

@@ -13,7 +13,10 @@ import { formatChartValue } from '../../../internal/chart-number-format.js';
 import { isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
-import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { tag } from '../../../internal/prefix.js';
+import { repairControlFocusOnUpdate, type ControlFocusRepairController } from '../../../internal/control-focus-repair.js';
+import { applyComposedFocusRepair, captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import {
   firstByRetrievalIdentity,
   isNonBlankIdentity,
@@ -27,7 +30,7 @@ import {
 } from '../retrieval-semantic-owner.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_ragEvalDashboardAllSlices, LYRA_DEFAULT_ragEvalDashboardEmpty, LYRA_DEFAULT_ragEvalDashboardInputLimit, LYRA_DEFAULT_ragEvalDashboardLabel, LYRA_DEFAULT_ragEvalDashboardMetricUnavailable, LYRA_DEFAULT_ragEvalDashboardRuns, LYRA_DEFAULT_ragEvalDashboardSliceUnavailable, LYRA_DEFAULT_ragEvalDashboardSlices, LYRA_DEFAULT_ragEvalDashboardSlicesLimit } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_ragEvalDashboardAllSlices, LYRA_DEFAULT_ragEvalDashboardEmpty, LYRA_DEFAULT_ragEvalDashboardInputLimit, LYRA_DEFAULT_ragEvalDashboardLabel, LYRA_DEFAULT_ragEvalDashboardMetricUnavailable, LYRA_DEFAULT_ragEvalDashboardMetricsLimit, LYRA_DEFAULT_ragEvalDashboardRuns, LYRA_DEFAULT_ragEvalDashboardSliceUnavailable, LYRA_DEFAULT_ragEvalDashboardSlices, LYRA_DEFAULT_ragEvalDashboardSlicesLimit } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_noData, LYRA_DEFAULT_ragEvalDashboardRunsLimit } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
@@ -64,6 +67,10 @@ export interface LyraRagEvalDashboardEventMap {
  *  (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
 const MAX_RENDERED_RUNS = 500;
 const MAX_SLICE_CONTROLS = 500;
+/** Caps how many metric controls (each composing an `lr-stat`) mount at once. */
+const MAX_METRIC_CONTROLS = 500;
+/** Interactive control groups, by the part token every control of the group carries. */
+const CONTROL_GROUPS: readonly string[] = ['run', 'metric', 'slice'];
 
 /**
  * `<lr-rag-eval-dashboard>` — a controlled RAG quality overview with current metric cards,
@@ -83,8 +90,16 @@ const MAX_SLICE_CONTROLS = 500;
  * `[part="run"]` buttons and feed the trend chart; a filtered set past that length renders a
  * localized `[part="limit"]` notice after the run history rather than mounting an unbounded number
  * of rows. Runs retain the newest admitted tail. At most 500 slice controls, including All,
- * render with an available controlled slice reserved. Metrics use the full admitted filtered set;
- * input-limit and slices-limit disclose admission and facet omissions separately.
+ * render with an available controlled slice reserved. At most the first 500 metrics render as
+ * `[part="metric"]` controls, with the controlled active metric reserved, and `[part="metrics-limit"]`
+ * discloses the rest. Metrics use the full admitted filtered set; input-limit and slices-limit
+ * disclose admission and facet omissions separately. Each metric's latest value comes from one
+ * backward pass over the filtered runs, bounded by the runs' admitted metric entries.
+ *
+ * The composed trend chart's activation events (`lr-datum-activate`, `lr-point-activate`,
+ * `lr-category-activate`) stay inside; activate a `[part="run"]` button instead. When an update
+ * removes the focused slice, metric or run control, focus moves to a surviving control, or to the
+ * `[part="base"]` region when none remains.
  *
  * Nothing here changes on a click: the host owns `metricId`, `slice` and the selected run, and the
  * events only report what the user asked for.
@@ -106,6 +121,7 @@ const MAX_SLICE_CONTROLS = 500;
  * @csspart metric - One metric control.
  * @csspart metric-selected - The controlled active metric.
  * @csspart metric-category - The metric's caller-supplied category label.
+ * @csspart metrics-limit - Localized notice shown when the metrics exceed the 500-control render ceiling.
  * @csspart chart - The active metric trend.
  * @csspart metric-unavailable - Shown when a controlled `metricId` matches no metric.
  * @csspart runs - Evaluation run history.
@@ -131,6 +147,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     ragEvalDashboardInputLimit: LYRA_DEFAULT_ragEvalDashboardInputLimit,
     ragEvalDashboardLabel: LYRA_DEFAULT_ragEvalDashboardLabel,
     ragEvalDashboardMetricUnavailable: LYRA_DEFAULT_ragEvalDashboardMetricUnavailable,
+    ragEvalDashboardMetricsLimit: LYRA_DEFAULT_ragEvalDashboardMetricsLimit,
     ragEvalDashboardRuns: LYRA_DEFAULT_ragEvalDashboardRuns,
     ragEvalDashboardRunsLimit: LYRA_DEFAULT_ragEvalDashboardRunsLimit,
     ragEvalDashboardSliceUnavailable: LYRA_DEFAULT_ragEvalDashboardSliceUnavailable,
@@ -175,8 +192,10 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   /** Semantic level of the dashboard heading, with the run-history heading one level below it;
    *  `none` keeps the visible text without heading semantics. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
-  /** CSS block size forwarded to the composed trend chart. */
-  @property({ attribute: 'chart-height' }) chartHeight = '220px';
+  /** CSS block size forwarded to the composed trend chart. Removing the attribute restores the
+   *  `220px` default. */
+  @property({ attribute: 'chart-height', converter: declaredDefaultConverter('220px') })
+  chartHeight = '220px';
 
 
   private metricsCache?: { source: unknown; value: LyraRagEvaluationMetric[] };
@@ -224,7 +243,8 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   }
 
   private readonly inputAnnouncements = new AnnouncementSinkController(this);
-  private focusRepairRegistered = false;
+  private focusRepair?: ControlFocusRepairController;
+  private chartFocus: ReturnType<typeof captureComposedFocusRepair> = null;
   private lastInputLimitNotice = '';
   private lastSlicesLimitNotice = '';
   private inputNoticeMounted = false;
@@ -239,18 +259,27 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     rendered: readonly LyraRagEvaluationRun[];
     latest: ReadonlyMap<string, number | undefined>;
   };
+  private renderedMetricsCache?: {
+    metrics: readonly LyraRagEvaluationMetric[];
+    active: LyraRagEvaluationMetric | undefined;
+    value: readonly LyraRagEvaluationMetric[];
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // A removed run, slice or metric button hands focus to the run that now holds the Tab stop.
-    if (!this.focusRepairRegistered) {
-      this.focusRepairRegistered = true;
-      repairControlFocusOnUpdate(this, () => [
-        this.renderRoot.querySelector<HTMLElement>('[part="run"][tabindex="0"]'),
-        ...this.renderRoot.querySelectorAll<HTMLElement>('[part="run"]'),
-      ]);
-    }
+    if (!this.focusRepair) this.focusRepair = repairControlFocusOnUpdate(this, () => this.focusFallbacks());
     if (this.hasUpdated) this.requestUpdate();
+  }
+
+  /** Where focus goes when the focused part leaves and no sibling control survives: the run holding
+   *  the Tab stop, then every other control group, and finally the base region (an empty or
+   *  unavailable-slice state may keep no control at all). */
+  private focusFallbacks(): HTMLElement[] {
+    const root = this.renderRoot;
+    return CONTROL_GROUPS.flatMap((name) => [
+      ...(name === 'run' ? root.querySelectorAll<HTMLElement>('[part="run"][tabindex="0"]') : []),
+      ...root.querySelectorAll<HTMLElement>(`[part~="${name}"]`),
+    ]).concat([...root.querySelectorAll<HTMLElement>('[part="base"]')]);
   }
 
   override disconnectedCallback(): void {
@@ -265,8 +294,18 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // Focus on a trend point lives inside the composed chart, which the button repair never sees.
+    const chart = this.hasUpdated ? this.renderRoot.querySelector(tag('lite-chart')) : null;
+    this.chartFocus = chart && captureComposedFocusRepair(chart, this);
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const chartFocus = this.chartFocus;
+    this.chartFocus = null;
+    if (chartFocus && !chartFocus.owner.isConnected) applyComposedFocusRepair(chartFocus, () => this.focusFallbacks());
     ensureLazyChildren(this, 'rag-eval-dashboard');
     // A detached update must not become the baseline the next connection stays quiet against.
     if (!this.isConnected) return;
@@ -300,8 +339,43 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     return this.derivationCache = {
       runs, metrics, slice: this.slice, slices, visibleSlices, sliceAvailable, filtered,
       rendered: filtered.slice(-MAX_RENDERED_RUNS),
-      latest: new Map(metrics.map((metric) => [metric.id, this.latestValue(metric, filtered)])),
+      latest: this.latestValues(metrics, filtered),
     };
+  }
+
+  /** The newest finite value of every metric, from one backward pass over `runs`. Each run is read
+   *  through its own metric keys, so the cost is bounded by the admitted metric entries rather
+   *  than by metrics times runs, and the pass stops once every metric has a value. */
+  private latestValues(
+    metrics: readonly LyraRagEvaluationMetric[],
+    runs: readonly LyraRagEvaluationRun[]
+  ): ReadonlyMap<string, number | undefined> {
+    const wanted = new Set(metrics.map((metric) => metric.id));
+    const latest = new Map<string, number | undefined>();
+    for (let index = runs.length - 1; index >= 0 && latest.size < wanted.size; index -= 1) {
+      const values = runs[index]!.metrics;
+      for (const id of Object.keys(values)) {
+        if (!wanted.has(id) || latest.has(id)) continue;
+        const value = values[id];
+        if (typeof value === 'number' && Number.isFinite(value)) latest.set(id, value);
+      }
+    }
+    return latest;
+  }
+
+  /** The bounded metric controls: the first entries, with an active metric past the ceiling
+   *  taking the last position so the controlled selection always stays visible. */
+  private renderedMetrics(
+    metrics: readonly LyraRagEvaluationMetric[],
+    active: LyraRagEvaluationMetric | undefined
+  ): readonly LyraRagEvaluationMetric[] {
+    if (metrics.length <= MAX_METRIC_CONTROLS) return metrics;
+    const cached = this.renderedMetricsCache;
+    if (cached?.metrics === metrics && cached.active === active) return cached.value;
+    const value = metrics.slice(0, MAX_METRIC_CONTROLS);
+    if (active && !value.includes(active)) value[value.length - 1] = active;
+    this.renderedMetricsCache = { metrics, active, value };
+    return value;
   }
 
   private activeMetric(
@@ -345,16 +419,12 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     return formatChartValue(raw, this.effectiveLocale);
   }
 
-  private latestValue(
-    metric: LyraRagEvaluationMetric,
-    runs: readonly LyraRagEvaluationRun[]
-  ): number | undefined {
-    for (let index = runs.length - 1; index >= 0; index -= 1) {
-      const value = runs[index]!.metrics[metric.id];
-      if (Number.isFinite(value)) return value;
-    }
-    return undefined;
-  }
+  /** Stops the composed trend chart's own activation events (`lr-datum-activate`,
+   *  `lr-point-activate`, `lr-category-activate`): the run buttons are the public activation
+   *  surface, and the chart's windowed indices mean nothing outside it. */
+  private containChartEvent = (event: Event): void => {
+    if (event.composedPath()[0] === event.currentTarget) event.stopPropagation();
+  };
 
   private requestMetric(metricId: string): void {
     this.emit('lr-metric-change-request', { metricId });
@@ -435,44 +505,39 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     const role = retrievalSemanticRole(this, 'region');
     const inputLimit = this.inputLimitMessage();
     const inputLimitNote = inputLimit ? html`<p part="input-limit" role="note">${inputLimit}</p>` : nothing;
-    if (!runs.length) {
-      return html`<section
-        part="base"
-        role=${role ?? nothing}
-        aria-label=${label ?? nothing}
-      >
-        ${inputLimitNote}
-        <lr-empty
-          part="empty"
-          heading=${this.localize('ragEvalDashboardEmpty')}
-        ></lr-empty>
-      </section>`;
-    }
+    // One persistent region for every state, so focus resting on it survives a state change.
+    return html`<section
+      part="base"
+      role=${role ?? nothing}
+      aria-label=${label ?? nothing}
+      tabindex="-1"
+    >
+      ${inputLimitNote}
+      ${runs.length
+        ? html`<div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
+          ${this.renderSlices(derived.visibleSlices, slices.length)}
+          ${derived.sliceAvailable
+            ? this.renderResults(metrics, derived, runsLevel)
+            : html`<lr-empty
+                part="empty"
+                .strings=${this.strings}
+                heading=${this.localize('ragEvalDashboardSliceUnavailable', undefined, { slice: this.slice })}
+              ></lr-empty>`}`
+        : html`<lr-empty
+            part="empty"
+            .strings=${this.strings}
+            heading=${this.localize('ragEvalDashboardEmpty')}
+          ></lr-empty>`}
+    </section>`;
+  }
+
+  private renderResults(
+    metrics: readonly LyraRagEvaluationMetric[],
+    derived: ReturnType<LyraRagEvalDashboard['derived']>,
+    runsLevel: string | null | undefined
+  ): TemplateResult {
     const active = this.activeMetric(metrics);
     const filtered = derived.filtered;
-    if (!derived.sliceAvailable) {
-      return html`
-        <section
-          part="base"
-          role=${role ?? nothing}
-          aria-label=${label ?? nothing}
-        >
-          ${inputLimitNote}
-          <div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
-          ${this.renderSlices(derived.visibleSlices, slices.length)}
-          <lr-empty
-            part="empty"
-            heading=${this.localize(
-              'ragEvalDashboardSliceUnavailable',
-              undefined,
-              {
-                slice: this.slice,
-              }
-            )}
-          ></lr-empty>
-        </section>
-      `;
-    }
     // Business values (the metric cards' `latestValue`) are always computed from the full
     // `filtered` set below; only the chart/run-history DOM node count is bounded here.
     const runsTruncated = filtered.length > MAX_RENDERED_RUNS;
@@ -480,16 +545,8 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
     const rovingRunId = renderedRuns.some((run) => run.id === this.rovingRunId)
       ? this.rovingRunId : renderedRuns[0]?.id;
     return html`
-      <section
-        part="base"
-        role=${role ?? nothing}
-        aria-label=${label ?? nothing}
-      >
-        ${inputLimitNote}
-        <div part="heading" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
-        ${this.renderSlices(derived.visibleSlices, slices.length)}
         ${metrics.length ? html`<div part="metrics">
-          ${metrics.map((metric) => {
+          ${this.renderedMetrics(metrics, active).map((metric) => {
             const selected = metric.id === active?.id;
             const metricPart = selected ? 'metric metric-selected' : 'metric';
             return html`
@@ -502,6 +559,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
               >
                 <lr-stat
                   frame="plain"
+                  .strings=${this.strings}
                   .label=${metric.label}
                   .value=${this.formatMetric(
                     metric,
@@ -513,9 +571,15 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
             `;
           })}
         </div>` : nothing}
+        ${metrics.length > MAX_METRIC_CONTROLS
+          ? html`<p part="metrics-limit" role="note">${this.localize('ragEvalDashboardMetricsLimit', undefined, {
+              count: this.formatLocaleNumber(MAX_METRIC_CONTROLS),
+            })}</p>`
+          : nothing}
         ${!active && this.metricId
           ? html`<lr-empty
               part="metric-unavailable"
+              .strings=${this.strings}
               heading=${this.localize('ragEvalDashboardMetricUnavailable', undefined, { metric: this.metricId })}
             ></lr-empty>`
           : nothing}
@@ -524,6 +588,7 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
               <div part="chart">
                 <lr-lite-chart
                   type="line"
+                  .strings=${this.strings}
                   .height=${this.chartHeight}
                   .labels=${guard([this.runs, this.slice], () =>
                     renderedRuns.map((run) => run.label)
@@ -538,6 +603,9 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
                     },
                   ])}
                   aria-label=${active.label}
+                  @lr-datum-activate=${this.containChartEvent}
+                  @lr-point-activate=${this.containChartEvent}
+                  @lr-category-activate=${this.containChartEvent}
                 ></lr-lite-chart>
               </div>
             `
@@ -579,7 +647,6 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
               )}</p>`
             : nothing}
         </section>
-      </section>
     `;
   }
 }

@@ -801,9 +801,6 @@ describe('row state feedback on the already-selected option', () => {
   it('hovers and presses the selected row exactly like an unselected one', async function () {
     const control = await measureRow((rows) => rows.find((row) => row.getAttribute('aria-selected') !== 'true')!);
     const selected = await measureRow((rows) => rows.find((row) => row.getAttribute('aria-selected') === 'true')!);
-    if (control === null || selected === null) {
-      this.skip();
-    }
     expect(control.hover, 'an unselected row hovers to the row tint').to.equal('rgb(1, 2, 3)');
     expect(selected.hover, 'hovered selected row').to.equal(control.hover);
     // Compared against the unselected row rather than asserted absolutely: an option cancels its own
@@ -3785,6 +3782,12 @@ it('applies interactive transitions and paints the user-invalid resting border o
     () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(201, 21, 31)',
     'user-invalid trigger border never painted',
   );
+  el.open = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null, 'the trigger is open without focus').to.equal(true);
+  expect(getComputedStyle(trigger(el)).borderTopColor, 'an open trigger yields').to.not.equal('rgb(201, 21, 31)');
+  el.open = false;
+  await el.updateComplete;
 
   el.allowCustom = true;
   await el.updateComplete;
@@ -3945,3 +3948,92 @@ it('inherits HighlightText on active and selected option metadata, badge, and pr
     await setForcedColors('none');
   }
 });
+
+class DisabledProbe extends HTMLElement {
+  static formAssociated = true;
+  onDisabled?: () => void;
+  formDisabledCallback(disabled: boolean): void {
+    if (disabled) this.onDisabled?.();
+  }
+}
+customElements.define('test-voice-picker-disabled-probe', DisabledProbe);
+
+for (const custom of [false, true]) {
+  const mode = custom ? 'free-text' : 'closed';
+  const controlOf = (el: LyraVoicePicker): HTMLElement => (custom ? input(el) : trigger(el));
+
+  it(`hides a custom error while the touched ${mode} picker is barred and shows it again after`, async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset><lr-voice-picker ?allow-custom=${custom} .catalog=${CATALOG}></lr-voice-picker></fieldset>
+    `);
+    const el = fieldset.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+    await el.updateComplete;
+    el.reportValidity();
+    el.setCustomValidity('Rejected');
+    await el.updateComplete;
+    const shown = (): string[] => [String(el.hasAttribute('data-invalid')), controlOf(el).getAttribute('aria-invalid')!];
+    expect(shown()).to.deep.equal(['true', 'true']);
+    const bars: Record<string, (on: boolean) => void> = {
+      disabled: (on) => { el.disabled = on; },
+      fieldset: (on) => { fieldset.disabled = on; },
+      readonly: (on) => { el.readonly = on; },
+    };
+    for (const [name, bar] of Object.entries(bars)) {
+      bar(true);
+      await el.updateComplete;
+      expect(shown(), `${name} on`).to.deep.equal(['false', 'false']);
+      bar(false);
+      await el.updateComplete;
+      expect(shown(), `${name} off`).to.deep.equal(['true', 'true']);
+    }
+  });
+
+  it(`ignores interaction with the ${mode} picker before it hears that its fieldset is disabled`, async () => {
+    // The probe's own callback runs first, while the picker already matches `:disabled`.
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset><test-voice-picker-disabled-probe></test-voice-picker-disabled-probe
+        ><lr-voice-picker required ?allow-custom=${custom} .catalog=${CATALOG}></lr-voice-picker></fieldset>
+    `);
+    const el = fieldset.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+    const probe = fieldset.querySelector<DisabledProbe>('test-voice-picker-disabled-probe')!;
+    await el.updateComplete;
+    const disableWhile = (action: () => void): void => {
+      let early = false;
+      probe.onDisabled = () => {
+        early = el.matches(':disabled') && !el.effectiveDisabled;
+        action();
+      };
+      fieldset.disabled = true;
+      probe.onDisabled = undefined;
+      expect(early, 'the probe ran inside the window under test').to.equal(true);
+    };
+
+    let state: boolean[] = [];
+    disableWhile(() => {
+      el.focus();
+      state = [el.shadowRoot!.activeElement !== null];
+      el.click();
+      state.push(el.open, el.shadowRoot!.activeElement !== null);
+      controlOf(el).click();
+      state.push(el.open);
+    });
+    expect(state).to.deep.equal([false, false, false, false]);
+
+    fieldset.disabled = false;
+    await el.updateComplete;
+    el.focus();
+    expect(el.shadowRoot!.activeElement === controlOf(el)).to.equal(true);
+    disableWhile(() => controlOf(el).blur());
+    await el.updateComplete;
+    fieldset.disabled = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    expect(controlOf(el).getAttribute('aria-invalid')).to.equal('false');
+
+    // An ordinary blur still reveals the missing value.
+    el.focus();
+    el.blur();
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+  });
+}

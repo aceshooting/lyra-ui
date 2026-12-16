@@ -8,7 +8,6 @@ import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js'
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
-import { guard } from 'lit/directives/guard.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-warning.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -18,6 +17,7 @@ import type { LyraChunk, LyraChunkInspectorEventMap } from '../chunk-inspector/c
 import type { LyraSpan } from '../../agent-tools/trace-tree/span.js';
 import {
   firstByRetrievalIdentity,
+  isRecord,
   isValidRetrievalChunk,
 } from '../retrieval-identity.js';
 import { hasRetrievalMetadata, renderRetrievalMetadata } from '../retrieval-metadata.js';
@@ -100,6 +100,29 @@ const STAGE_LABEL: Record<RetrievalStageKind, { key: string }> = {
   filter: { key: 'retrievalStageFilter' },
 };
 
+/** Evidence rows rendered at once: the internal waterfall's default 500-bar ceiling, so the
+ *  evidence list never mounts rows for far more stages than the timeline draws. */
+const MAX_RENDERED_EVIDENCE_ROWS = 500;
+
+/** Whether the timeline can place `stage`: a record with a finite numeric `startMs`, and an `endMs` that is
+ *  either absent or finite. The internal waterfall omits any other stage, so the evidence list
+ *  omits it too and the two views always describe the same stages. */
+function hasPlaceableTiming(stage: unknown): stage is RetrievalStage {
+  if (!isRecord(stage)) return false;
+  const { startMs, endMs } = stage;
+  return (
+    typeof startMs === 'number' &&
+    Number.isFinite(startMs) &&
+    (endMs == null || (typeof endMs === 'number' && Number.isFinite(endMs)))
+  );
+}
+
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++) if (a[index] !== b[index]) return false;
+  return true;
+}
+
 /** Runtime boundary for a stage's evidence chunks -- mirrors retrieval-compare.class.ts's
  *  `orderedChunks` filter so a malformed or non-array `chunks` degrades to an empty list instead
  *  of crashing `toLyraChunk`. */
@@ -140,6 +163,9 @@ export type LyraRetrievalTraceChunkActionDetail =
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * A stage whose `startMs` is not a finite number, or whose `endMs` is present but not finite, is
+ * omitted from both the timeline and the evidence list. At most the first 500 stages render
+ * evidence rows, matching the timeline's own 500-bar ceiling; `[part="limit"]` discloses the rest.
  *
  * @customElement lr-retrieval-trace
  * @event lr-stage-select - A stage's bar was activated in the timeline (click, Enter, Space). `detail: { stageId }`.
@@ -169,7 +195,8 @@ export type LyraRetrievalTraceChunkActionDetail =
  * @cssprop [--lr-retrieval-trace-active-border-color=var(--lr-color-brand)] - Border color of the
  *   `[part="evidence-row"]` whose stage matches `activeStageId`.
  * @csspart empty - The empty-state container.
- * @csspart limit - Localized notice shown when a `stages` assignment exceeds the shared collection snapshot limits.
+ * @csspart limit - Localized notice shown when a `stages` assignment exceeds the shared collection
+ *   snapshot limits, or when more than 500 stages would render evidence rows.
  * @status stable
  * @since 4.1.0
  */
@@ -232,11 +259,22 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
       this.normalizedStagesCache = {
         source: this.stages,
         value: firstByRetrievalIdentity(
-          Array.isArray(this.stages) ? this.stages : [],
+          Array.isArray(this.stages) ? this.stages.filter(hasPlaceableTiming) : [],
           (stage) => stage.id
         ),
       };
     return this.normalizedStagesCache.value;
+  }
+
+  /** The projected timeline spans, rebuilt only when the stages or their resolved names change. */
+  private spansCache?: { stages: readonly RetrievalStage[]; names: readonly string[]; value: LyraSpan[] };
+
+  private timelineSpans(stages: readonly RetrievalStage[], names: readonly string[]): LyraSpan[] {
+    const cached = this.spansCache;
+    if (cached?.stages === stages && sameNames(cached.names, names)) return cached.value;
+    const value = this.toSpans(stages, names);
+    this.spansCache = { stages, names, value };
+    return value;
   }
 
   /** One inspector row array per evidence object, so an unrelated update never re-snapshots it. */
@@ -415,31 +453,33 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
   override render(): TemplateResult {
     const stages = this.normalizedStages;
     const names = stages.map((stage) => this.stageLabel(stage));
-    const hasAnyEvidence = stages.some((s) => this.hasEvidence(s.evidence));
     // Forward only the distinct timeline label; the nested waterfall supplies its own localized
     // purpose when it is omitted.
     const label = this.label;
     const groupLabel = retrievalSemanticLabel(this, this.localize('retrievalTraceLabel'));
     const truncation = publicCollectionTruncation(this, 'stages');
+    const evidenceCapped = stages.length > MAX_RENDERED_EVIDENCE_ROWS;
+    const evidenceStages = evidenceCapped ? stages.slice(0, MAX_RENDERED_EVIDENCE_ROWS) : stages;
+    const hasAnyEvidence = evidenceStages.some((s) => this.hasEvidence(s.evidence));
     return html`
       <div part="base" role=${retrievalSemanticRole(this, 'group') ?? nothing} aria-label=${groupLabel ?? nothing}>
-        ${stages.length === 0 ? html`<lr-empty part="empty" heading=${this.localize('retrievalTraceEmpty')}></lr-empty>` : nothing}
+        ${stages.length === 0 ? html`<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('retrievalTraceEmpty')}></lr-empty>` : nothing}
         <lr-span-waterfall
           part="timeline"
           .strings=${this.strings}
-          .spans=${guard([stages, ...names], () => this.toSpans(stages, names))}
+          .spans=${this.timelineSpans(stages, names)}
           .activeSpanId=${this.activeStageId}
           .label=${label}
           @lr-span-select=${this.onStageSelect}
         ></lr-span-waterfall>
         ${hasAnyEvidence
           ? html`<div part="evidence-list">
-              ${repeat(stages, (stage) => stage.id, (stage, index) => this.renderEvidenceRow(stage, index, names[index]!))}
+              ${repeat(evidenceStages, (stage) => stage.id, (stage, index) => this.renderEvidenceRow(stage, index, names[index]!))}
             </div>`
           : nothing}
-        ${truncation
+        ${truncation || evidenceCapped
           ? html`<p part="limit" role="note">${this.localize('treeLimit', undefined, {
-              count: this.formatLocaleNumber(truncation.retained),
+              count: this.formatLocaleNumber(evidenceCapped ? MAX_RENDERED_EVIDENCE_ROWS : truncation!.retained),
             })}</p>`
           : nothing}
       </div>

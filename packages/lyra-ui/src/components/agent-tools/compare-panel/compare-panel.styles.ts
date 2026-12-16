@@ -144,7 +144,9 @@ export const styles = css`
     ${focusRing}
   }
 
-  ${forcedColorsPart('[part="vote-button"][data-selected]')}
+  /* The second selector matches the held rule's (0,3,0), or the press would drop the system fill
+     while keeping HighlightText. */
+  ${forcedColorsPart('[part="vote-button"][data-selected], [part="vote-button"][data-selected]:where(:not(:disabled)):active')}
 
   @media (prefers-reduced-motion: reduce) {
     [part="vote-button"] {

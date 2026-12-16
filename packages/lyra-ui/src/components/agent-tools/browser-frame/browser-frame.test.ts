@@ -545,9 +545,9 @@ describe('lr-browser-frame', () => {
     const takeOverButton = el.shadowRoot!.querySelector('[part="take-over-button"]') as HTMLButtonElement;
     const stopButton = el.shadowRoot!.querySelector('[part="stop-button"]') as HTMLButtonElement;
 
-    takeOverButton.focus();
+    await focusByKeyboard(takeOverButton);
     const takeOverOutline = getComputedStyle(takeOverButton).outlineStyle;
-    stopButton.focus();
+    await focusByKeyboard(stopButton);
     const stopOutline = getComputedStyle(stopButton).outlineStyle;
 
     expect(takeOverOutline).to.equal('solid');

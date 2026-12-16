@@ -282,7 +282,9 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const rowMoved = changed.has('items') && index >= 0 && index !== previousIndex;
     const editorRemoved = editorFocused && changed.has('readonly') && this.readonly;
     const controlDisabled = changed.has('disabled') && this.disabled;
-    if (!rowRemoved && !rowMoved && !editorRemoved && !controlDisabled) return;
+    // A host may hide `actions` while readonly; restoreQueueFocus() keeps an action still shown.
+    const actionMayHide = action !== undefined && changed.has('readonly') && this.readonly;
+    if (!rowRemoved && !rowMoved && !editorRemoved && !controlDisabled && !actionMayHide) return;
     const targetIndex = rowRemoved
       ? Math.min(Math.max(previousIndex, 0), items.length - 1)
       : index;

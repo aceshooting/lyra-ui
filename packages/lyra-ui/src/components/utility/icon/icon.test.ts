@@ -14,6 +14,7 @@ import {
 import { clearIconSanitizerCache, loadIconSanitizer } from './dompurify-loader.js';
 import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
 import { __clearIconResourceCacheForTesting } from './icon-resource.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-icon', 'fixed-width');
@@ -147,6 +148,22 @@ it('strips event-handler and href attributes when cloning slotted custom SVG con
   expect(circle.hasAttribute('onload')).to.be.false;
   const anchor = el.shadowRoot!.querySelector('svg a');
   expect(anchor === null || !anchor.hasAttribute('href')).to.be.true;
+});
+
+it('bounds the nesting of cloned custom content and keeps its siblings', async () => {
+  const el = await fixture<LyraIcon>(html`<lr-icon></lr-icon>`);
+  const root = document.createElement('g');
+  let parent: Element = root;
+  for (let level = 0; level < 400; level++) {
+    const child = document.createElement('g');
+    parent.append(child);
+    parent = child;
+  }
+  el.append(root, document.createElement('path'));
+  await waitUntil(() => el.shadowRoot!.querySelector('svg > path') !== null);
+  let depth = 0;
+  for (let node = el.shadowRoot!.querySelector('svg > g'); node; node = node.firstElementChild) depth++;
+  expect(depth).to.equal(256);
 });
 
 it('keeps a same-document href on slotted use elements, written as an unprefixed href', async () => {
@@ -1737,27 +1754,12 @@ describe('lr-icon presentation knobs', () => {
       return;
     }
 
-    const reducedRule = el
-      .shadowRoot!.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules])
-      .find(
-        (rule): rule is CSSMediaRule =>
-          rule instanceof CSSMediaRule &&
-          rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-          [...rule.cssRules].some(
-            (nested) =>
-              nested instanceof CSSStyleRule &&
-              nested.selectorText.includes(':host(:where([animation])) svg') &&
-              nested.style.getPropertyPriority('animation') === 'important',
-          ),
-      );
-    expect(reducedRule).to.exist;
-    const originalCondition = reducedRule!.media.mediaText;
     try {
-      reducedRule!.media.mediaText = 'all';
+      await setReducedMotion('reduce');
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(getComputedStyle(svg).animationName).to.equal('none');
     } finally {
-      reducedRule!.media.mediaText = originalCondition;
+      await setReducedMotion('no-preference');
     }
   });
 

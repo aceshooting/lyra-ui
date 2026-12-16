@@ -1235,6 +1235,68 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     }
   });
 
+  it('follows a live operating-system scheme change while mode is unset', async () => {
+    try {
+      await setColorScheme('light');
+      setLyraStyle({ mode: 'unset' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode" without-language without-reset></lr-style-panel>`);
+      await settled(panel);
+      const modeButton = panel.shadowRoot!.querySelector<HTMLElement>('[part="base"] > lr-icon-button')!;
+      expect(modeButton.getAttribute('label')).to.equal('Dark');
+      await setColorScheme('dark');
+      if (!matchMedia('(prefers-color-scheme: dark)').matches) return;
+      await waitUntil(() => modeButton.getAttribute('label') === 'Light', 'the launcher follows the dark page');
+      modeButton.click();
+      expect(getLyraStyle().mode, 'the first click switches the page').to.equal('light');
+    } finally {
+      await setColorScheme('no-preference');
+    }
+  });
+
+  it('watches the scheme only while connected and in its current document', async () => {
+    const watch = (view: Window): { listeners: Set<() => void>; dark: boolean; restore: () => void } => {
+      const original = view.matchMedia;
+      const state = { listeners: new Set<() => void>(), dark: false, restore: () => { view.matchMedia = original; } };
+      view.matchMedia = (query: string) => query !== '(prefers-color-scheme: dark)' ? original.call(view, query) : {
+        get matches() { return state.dark; },
+        media: query, onchange: null, dispatchEvent: () => true,
+        addEventListener: (_type: string, listener: () => void) => state.listeners.add(listener),
+        removeEventListener: (_type: string, listener: () => void) => state.listeners.delete(listener),
+      } as unknown as MediaQueryList;
+      return state;
+    };
+    setLyraStyle({ mode: 'unset' });
+    const host = await fixture<HTMLElement>(html`<div><iframe></iframe></div>`);
+    const view = host.querySelector('iframe')!.contentWindow!;
+    const outer = watch(window);
+    const inner = watch(view);
+    try {
+      const panel = document.createElement('lr-style-panel') as LyraStylePanel;
+      panel.layout = 'launcher';
+      panel.axes = 'mode';
+      panel.withoutLanguage = panel.withoutReset = true;
+      host.append(panel);
+      await settled(panel);
+      const label = (): string | null => panel.shadowRoot!.querySelector('[part="base"] > lr-icon-button')!.getAttribute('label');
+      expect([outer.listeners.size, inner.listeners.size]).to.deep.equal([1, 0]);
+      expect(label()).to.equal('Dark');
+
+      view.document.body.append(panel);
+      await settled(panel);
+      expect([outer.listeners.size, inner.listeners.size]).to.deep.equal([0, 1]);
+      inner.dark = true;
+      for (const listener of inner.listeners) listener();
+      await settled(panel);
+      expect(label()).to.equal('Light');
+
+      panel.remove();
+      expect([outer.listeners.size, inner.listeners.size]).to.deep.equal([0, 0]);
+    } finally {
+      outer.restore();
+      inner.restore();
+    }
+  });
+
   it('renders no own template whitespace under inherited white-space: pre in panel and launcher layouts', async () => {
     const allAxes = 'mode look surface surface-opacity density accent contrast motion shape elevation typography chart-palette custom-accent';
     const panel = await fixture<LyraStylePanel>(html`<lr-style-panel style="white-space: pre" axes=${allAxes}></lr-style-panel>`);

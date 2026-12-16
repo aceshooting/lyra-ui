@@ -209,7 +209,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
       <div part="hunk-header"><span>${visibleLabel}</span><span part="status">${this.localize(
         decision === 'keep' ? 'changeReviewKept' : decision === 'discard' ? 'changeReviewDiscarded' : 'changeReviewPending',
       )}</span></div>
-      <lr-diff-view .oldText=${typeof hunk.before === 'string' ? hunk.before : ''}
+      <lr-diff-view .strings=${this.strings} .oldText=${typeof hunk.before === 'string' ? hunk.before : ''}
         .newText=${typeof hunk.after === 'string' ? hunk.after : ''} layout="unified"></lr-diff-view>
       ${this.readonly ? nothing : html`<div part="actions">
         ${(['keep', 'discard'] as const).map((next) => {

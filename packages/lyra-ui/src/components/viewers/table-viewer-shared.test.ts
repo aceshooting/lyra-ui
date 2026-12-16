@@ -1,8 +1,11 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
 import { collectTableSearchMatches, formatTabularSourceCell, TableViewerController, TableViewerScrollController, tableHighlightsForColumn, tableHighlightsForRow } from './table-viewer-shared.js';
 import type { LyraHighlight } from '../../internal/document-anchors.js';
 import { VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_WORK_LIMIT } from './viewer-search-limits.js';
+import { focusByKeyboard } from '../../../test/wtr-focus.js';
+import '../lr-csv-viewer.js';
+import type { LyraCsvViewer } from '../lr-csv-viewer.js';
 
 describe('TableViewerScrollController', () => {
   it('uses raw one-based rows and optional sheet scoping for cell highlights', () => {
@@ -326,3 +329,50 @@ describe('TableViewerController', () => {
     expect(formatTabularSourceCell(true, 'en-US')).to.equal('true');
   });
 });
+
+describe('table viewer shared geometry and highlight chrome', () => {
+  type Match = { row: number; col: number };
+  const controller = async (repaint: () => void) => {
+    const host = Object.assign(await fixture<HTMLElement>(html`<div style="inline-size: 200px"></div>`), { src: '', hasUpdated: true, requestUpdate: () => {}, updateComplete: Promise.resolve(true) });
+    return new TableViewerController<Match>(host as never, {
+      repaint, emitSearch: () => {}, emitActivate: () => {}, localize: (key) => key, locale: () => 'en',
+      schedule: () => {}, load: async () => {}, research: async () => 0, jump: async () => {}, teardown: () => {},
+      pageScroll: () => true,
+    });
+  };
+
+  it('does not repaint on page scroll while a limited column window is unchanged', async () => {
+    let repaints = 0;
+    const table = await controller(() => { repaints++; });
+    expect(table.columnWindow('limited', 500, 3).columns).to.deep.equal([0, 1, 2]);
+    repaints = 0;
+    const flush = (table as unknown as { flushPageScroll(): void }).flushPageScroll;
+    flush();
+    flush();
+    expect(repaints).to.equal(0);
+  });
+
+  it('emits no invalid zero-track grid template for a table without columns', async () => {
+    const table = await controller(() => {});
+    const window = table.columnWindow('empty', 0);
+    expect(window.columns).to.deep.equal([]);
+    expect(String(window.style['grid-template-columns'])).to.not.include('repeat(0');
+    const probe = await fixture<HTMLElement>(html`<div style="display: grid"></div>`);
+    probe.style.setProperty('grid-template-columns', String(window.style['grid-template-columns']));
+    expect(probe.style.getPropertyValue('grid-template-columns'), 'the template must be valid CSS').to.not.equal('');
+  });
+
+  it('draws the highlighted cell action focus ring inside its clipping cell', async () => {
+    const el = await fixture<LyraCsvViewer>(html`<lr-csv-viewer .rows=${[['Name', 'Role'], ['Ada', 'Engineer']]}></lr-csv-viewer>`);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="header-row"]') !== null);
+    el.highlights = [{ id: 'h', anchor: { kind: 'cell-range', range: 'A1' }, label: 'First' }];
+    await el.updateComplete;
+    const action = el.shadowRoot!.querySelector<HTMLElement>('[part="cell-highlight-action"]')!;
+    expect(action !== null).to.equal(true);
+    await focusByKeyboard(action);
+    const style = getComputedStyle(action);
+    expect(Number.parseFloat(style.outlineOffset)).to.be.at.most(-Number.parseFloat(style.outlineWidth));
+  });
+
+});
+

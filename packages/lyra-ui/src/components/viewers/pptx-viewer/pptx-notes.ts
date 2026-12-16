@@ -3,7 +3,7 @@ import {
   zipEntryLookupNames,
   type ZipEntryInfo,
   type ZipEntryInspector,
-} from '../archive-viewer/zip-resource-guard.js';
+} from '../../../internal/zip-resource-guard.js';
 import { PPTX_ARCHIVE_ENTRY_LIMIT, PPTX_ARCHIVE_EXPANSION_LIMIT } from './pptx-resource-guard.js';
 
 const RELATIONSHIP = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';

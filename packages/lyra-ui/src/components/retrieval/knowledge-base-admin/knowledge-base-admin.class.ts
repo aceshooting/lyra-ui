@@ -55,7 +55,8 @@ export interface LyraKnowledgeBaseAdminEventMap {
  * receives its provider; changing tabs remounts that child at its default page. Same-reference
  * provider assignment and requestUpdate() refresh only the active child. Undefined restores the
  * corresponding legacy collection and its admission-loss notice. Provider rows and totals remain
- * owned by the children; the shell neither queries nor caches them.
+ * owned by the children; the shell neither queries nor caches them. `.strings` overrides reach
+ * both composed children.
  *
  * @customElement lr-knowledge-base-admin
  * @slot settings - Optional host-owned ingestion, chunking, embedding, or permissions controls.
@@ -283,6 +284,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
     event: KeyboardEvent,
     current: KnowledgeBaseAdminTab
   ): void {
+    if (event.defaultPrevented) return;
     const tabs: KnowledgeBaseAdminTab[] = this.withoutIngestion
       ? ['sources']
       : ['sources', 'ingestion'];
@@ -398,6 +400,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
               .dataSource=${live(this.dataSource)}
               .sources=${this.dataSource === undefined ? this.sources : EMPTY_ROWS}
               .headingLevel=${childLevel}
+              .strings=${this.strings}
               @lr-source-create=${(event: Event) =>
                 this.forward(event, 'lr-source-create', current(event), () => undefined)}
               @lr-source-sync=${(event: CustomEvent<{ sourceId: string }>) =>
@@ -427,6 +430,7 @@ export class LyraKnowledgeBaseAdmin extends LyraElement<LyraKnowledgeBaseAdminEv
                   ${ref(this.bindSourcePageScope)}
                   .dataSource=${live(this.ingestionSource)}
                   .items=${this.ingestionSource === undefined ? this.ingestionItems : EMPTY_ROWS}
+                  .strings=${this.strings}
                   @lr-retry=${(
                     event: CustomEvent<RetryEventDetail & { itemId: string }>
                   ) => this.forward(event, 'lr-ingestion-retry', current(event), () => event.detail)}

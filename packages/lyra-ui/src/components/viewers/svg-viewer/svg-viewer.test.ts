@@ -698,7 +698,7 @@ describe('region highlights', () => {
       ];
       await el.updateComplete;
       const target = el.shadowRoot!.querySelector('[part="region-highlight-target"]') as HTMLElement;
-      target.focus();
+      await focusByKeyboard(target);
       expect(target.matches(':focus-visible')).to.equal(true);
       let computed = getComputedStyle(target);
       expect(computed.outlineStyle).to.equal('dashed');
@@ -711,7 +711,7 @@ describe('region highlights', () => {
       ];
       await el.updateComplete;
       const action = el.shadowRoot!.querySelector('[part="region-highlight-action"]') as HTMLElement;
-      action.focus();
+      await focusByKeyboard(action);
       expect(action.matches(':focus-visible')).to.equal(true);
       computed = getComputedStyle(action);
       expect(computed.outlineStyle).to.equal('dashed');

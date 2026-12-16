@@ -22,10 +22,24 @@ import type {
 } from '../../layout/virtual-list/virtual-list.class.js';
 import { styles } from './page-rail.styles.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isInertInComposedTree, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { viewerSemanticLabel, viewerSemanticRole } from '../viewer-semantic-owner.js';
 import { snapshotLyraHighlights } from '../../../internal/highlight-collection.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+
+/** A highlight's own positive-integer `anchor.page`, read without running caller accessors. */
+function highlightPage(anchor: unknown): number | undefined {
+  try {
+    if (anchor === null || typeof anchor !== 'object') return undefined;
+    const descriptor = getOwnDataDescriptor(anchor, 'page');
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
+    const page: unknown = descriptor.value;
+    return typeof page === 'number' && Number.isSafeInteger(page) && page >= 1 ? page : undefined;
+  } catch {
+    return undefined;
+  }
+}
 import { createPageNumberSource, type LyraPageViewerStatus, type LyraPageViewerSnapshot } from './page-viewer-snapshot.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
@@ -245,10 +259,11 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     if (changed.has('highlights')) {
       this.pageTones = new Map();
       for (const { anchor, tone = 'accent' } of this.highlights) {
-        if (!('page' in anchor) || anchor.page === undefined) continue;
-        const tones = this.pageTones.get(anchor.page) ?? [];
+        const page = highlightPage(anchor);
+        if (page === undefined) continue;
+        const tones = this.pageTones.get(page) ?? [];
         tones.push(tone);
-        this.pageTones.set(anchor.page, tones);
+        this.pageTones.set(page, tones);
       }
     }
     if (changed.has('pageCount') || changed.has('resolvedPageCount')) {
@@ -681,12 +696,21 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
     const row = shadowFocusTarget(list)?.closest('[data-row-index]')?.getAttribute('data-row-index');
     if (row == null) return false;
     const index = finiteInteger(Number(row), 0, 0, count - 1);
+    const step = e.key === 'PageDown' || e.key === 'PageUp' ? this.visibleRowCount(list) : 1;
     const target = e.key === 'Home' ? 0
       : e.key === 'End' ? count - 1
-        : Math.min(count - 1, Math.max(0, index + (e.key === 'ArrowDown' ? 1 : -1)));
+        : Math.min(count - 1, Math.max(0, index + (e.key === 'ArrowDown' || e.key === 'PageDown' ? step : -step)));
     this.rovingPage = target + 1;
     this.revealPage(target + 1);
     return true;
+  }
+
+  /** Rows that fit the rail's viewport: the PageUp/PageDown step, at least one. */
+  private visibleRowCount(list: LyraVirtualList): number {
+    const row = shadowFocusTarget(list)?.closest('[data-row-index]');
+    const rowHeight = row?.getBoundingClientRect().height ?? 0;
+    const viewport = list.getBoundingClientRect().height;
+    return rowHeight > 0 && viewport > 0 ? Math.max(1, Math.floor(viewport / rowHeight)) : 1;
   }
 
   private revealPage(pageNumber: number): void {
@@ -696,8 +720,9 @@ export class LyraPageRail extends LyraElement<LyraPageRailEventMap> {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (shouldIgnoreNavigationKey(e)) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+    if (shouldIgnoreNavigationKey(e) || isInertInComposedTree(this)) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End'
+      || e.key === 'PageDown' || e.key === 'PageUp') {
       if (e.shiftKey) return;
       if (this.moveFocus(e)) e.preventDefault();
       return;

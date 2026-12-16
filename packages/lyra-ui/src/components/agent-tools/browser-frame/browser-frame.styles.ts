@@ -57,8 +57,9 @@ export const styles = css`
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
-  [part='take-over-button'],
-  [part='stop-button'] {
+  /* [data-agent-action] outranks the shared action sheet's font: inherit, which is adopted later. */
+  [part='take-over-button'][data-agent-action],
+  [part='stop-button'][data-agent-action] {
     font-size: var(--lr-font-size-xs);
   }
   [part='viewport'] {

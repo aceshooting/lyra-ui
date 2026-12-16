@@ -3,7 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { styles } from './browser-frame.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -330,7 +330,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   };
 
   override render(): TemplateResult {
-    const safeSrc = safeMediaSrc(this.frameSrc);
+    const safeSrc = safeMediaSrcFor(this, this.frameSrc);
     const url = typeof this.url === 'string' ? this.url : '';
     const pings = firstByIdentityMemo(this.pings, pingIdentity);
     return html`

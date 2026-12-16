@@ -18,11 +18,13 @@ import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './entity-card.styles.js';
+import { formatBoundedRetrievalValue } from '../retrieval-value-format.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_entityCommunity, LYRA_DEFAULT_entityDegree, LYRA_DEFAULT_focusInGraph, LYRA_DEFAULT_focusInGraphWithContext, LYRA_DEFAULT_untitledEntity } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_entityCardPropertiesLimit, LYRA_DEFAULT_entityCommunity, LYRA_DEFAULT_entityDegree, LYRA_DEFAULT_focusInGraph, LYRA_DEFAULT_focusInGraphWithContext, LYRA_DEFAULT_untitledEntity, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
+import { LYRA_DEFAULT_noData, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
@@ -50,6 +52,29 @@ export type EntityCardAppearance = LyraFrame;
 export interface LyraEntityCardEventMap {
   /** Canonical name for the "user picked this entity" gesture. */
   'lr-entity-select': CustomEvent<{ entityId: string }>;
+}
+
+/** Property rows mounted at once; `[part="limit"]` discloses the rest. */
+const MAX_RENDERED_PROPERTIES = 500;
+
+/** The first `limit` own property entries in insertion order, without materializing the rest, and
+ *  whether more exist. Values are read as own data, never through an accessor. */
+function boundedProperties(
+  properties: unknown,
+  limit: number
+): { readonly rows: readonly (readonly [string, unknown])[]; readonly more: boolean } {
+  const rows: (readonly [string, unknown])[] = [];
+  if (!isRecord(properties)) return { rows, more: false };
+  try {
+    for (const key in properties) {
+      if (!Object.hasOwn(properties, key)) continue;
+      if (rows.length === limit) return { rows, more: true };
+      rows.push([key, readOwnDataValue(properties, key)]);
+    }
+  } catch {
+    // A hostile record ends the list at the rows already read.
+  }
+  return { rows, more: false };
 }
 
 /** Type identity reader, hoisted so the memoized first-wins projection is reused per snapshot. */
@@ -80,6 +105,10 @@ function typeBadgeStyle(color: string | undefined): Record<string, string> {
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * Property values render text verbatim and numbers locale-formatted; any other runtime value
+ * (a nested record or list, a boolean) renders through a bounded, localized formatter instead of
+ * being coerced, so a nested or null-prototype record never throws or reads `[object Object]`. At
+ * most the first 500 properties render as rows; `[part="limit"]` discloses the rest.
  *
  * @customElement lr-entity-card
  * @attr {string | number | null} aria-level - Heading level forwarded to the title. An absent, empty or
@@ -95,6 +124,7 @@ function typeBadgeStyle(color: string | undefined): Record<string, string> {
  * @csspart description - The entity's description text.
  * @csspart properties - The wrapper around every property/degree/community row.
  * @csspart property - One key/value dossier row.
+ * @csspart limit - Localized notice shown when `entity.properties` has more than 500 entries.
  * @csspart degree - The relationship-count row.
  * @csspart community - The community-chip row.
  * @csspart actions - The wrapper around the `actions` slot and the built-in focus button.
@@ -114,12 +144,15 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
+    entityCardPropertiesLimit: LYRA_DEFAULT_entityCardPropertiesLimit,
     entityCommunity: LYRA_DEFAULT_entityCommunity,
     entityDegree: LYRA_DEFAULT_entityDegree,
     focusInGraph: LYRA_DEFAULT_focusInGraph,
     focusInGraphWithContext: LYRA_DEFAULT_focusInGraphWithContext,
     noData: LYRA_DEFAULT_noData,
     untitledEntity: LYRA_DEFAULT_untitledEntity,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
+    valueTruncated: LYRA_DEFAULT_valueTruncated,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -181,10 +214,22 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     }
   };
 
+  /** One property value as row text: verbatim text, a locale-formatted number, or the bounded
+   *  formatter's rendering of anything else. */
+  private propertyText(value: unknown, numberFormat: Intl.NumberFormat): string {
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number') return numberFormat.format(finiteNumber(value, 0));
+    return formatBoundedRetrievalValue(value, {
+      locale: this.effectiveLocale,
+      invalid: this.localize('valueInvalid'),
+      truncated: this.localize('valueTruncated'),
+    });
+  }
+
   override render(): TemplateResult {
     if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base">
-        <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
+        <lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const entity = this.entity;
@@ -192,7 +237,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
     const type = isNonBlankIdentity(entity.type) ? entity.type : undefined;
     const resolved = type ? this.resolvedType(type) : undefined;
     const badgeLabel = isNonBlankIdentity(resolved?.label) ? resolved.label : type;
-    const properties = isRecord(entity.properties) ? Object.entries(entity.properties) : [];
+    const { rows: properties, more: moreProperties } = boundedProperties(entity.properties, MAX_RENDERED_PROPERTIES);
     const communityId = isNonBlankIdentity(entity.communityId) ? entity.communityId : undefined;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const titleLevel = resolveTitleHeadingLevel(this.headingLevel, this.getAttribute('aria-level'));
@@ -207,6 +252,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
           ${badgeLabel
             ? html`<lr-badge
                 part="type-badge"
+                .strings=${this.strings}
                 style=${styleMap(typeBadgeStyle(resolved?.color))}
                 >${badgeLabel}</lr-badge
               >`
@@ -220,6 +266,7 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
               ? html`<lr-button
                   part="focus-button"
                   size="s"
+                  .strings=${this.strings}
                   aria-label=${this.localize('focusInGraphWithContext', undefined, { label: titleText })}
                   @click=${this.onFocusClick}
                   >${this.localize('focusInGraph')}</lr-button
@@ -237,15 +284,20 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
             ([key]) => key,
             ([key, value]) => html`<lr-result-field
               part="property"
+              .strings=${this.strings}
               label=${key}
-              value=${typeof value === 'number'
-                ? numberFormat.format(finiteNumber(value, 0))
-                : String(value)}
+              value=${this.propertyText(value, numberFormat)}
             ></lr-result-field>`
           )}
+          ${moreProperties
+            ? html`<p part="limit" role="note">${this.localize('entityCardPropertiesLimit', undefined, {
+                count: numberFormat.format(MAX_RENDERED_PROPERTIES),
+              })}</p>`
+            : nothing}
           ${entity.degree != null
             ? html`<lr-result-field
                 part="degree"
+                .strings=${this.strings}
                 label=${this.localize('entityDegree')}
                 value=${numberFormat.format(finiteCount(entity.degree))}
               ></lr-result-field>`
@@ -253,8 +305,9 @@ export class LyraEntityCard extends LyraElement<LyraEntityCardEventMap> {
           ${communityId
             ? html`<lr-result-field
                 part="community"
+                .strings=${this.strings}
                 label=${this.localize('entityCommunity')}
-                ><lr-chip
+                ><lr-chip .strings=${this.strings}
                   >${isNonBlankIdentity(this.communityLabel) ? this.communityLabel : communityId}</lr-chip
                 ></lr-result-field
               >`

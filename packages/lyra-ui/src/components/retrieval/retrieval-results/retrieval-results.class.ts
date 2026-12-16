@@ -40,13 +40,22 @@ import { announceAfterFirstPaint } from '../retrieval-announcements.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import { occurrenceKeys } from '../../../internal/render-keys.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chunkInspectorEmpty, LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_retrievalResultsInputLimit, LYRA_DEFAULT_retrievalResultsSelectRowOrdinal, LYRA_DEFAULT_retrievalResultsSelectionLimit, LYRA_DEFAULT_untitledSource, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
 import { LYRA_DEFAULT_loadMore, LYRA_DEFAULT_loading, LYRA_DEFAULT_retry, LYRA_DEFAULT_sourceSelectionFailed, LYRA_DEFAULT_sourceSelectionLoading, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
+/** Closed sets whose removed attribute or unsupported value reads as the declared default. */
+const RESULTS_SORT = literalSetConverter<'score' | 'none'>(['score', 'none'], 'score');
+const RESULTS_GROUPING = literalSetConverter<RetrievalResultsGrouping>(['none', 'source', 'custom'], 'none');
+const RESULTS_PRESENTATION = literalSetConverter<RetrievalResultsPresentation>(['expanded', 'compact'], 'expanded');
+/** Caller text that is a string as given; a removed attribute or any other value reads as empty. */
+const textOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
+const EMPTY_IDS: readonly string[] = Object.freeze([]);
 const MAX_SOURCE_SELECTION = 10_000;
 
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
@@ -314,7 +323,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private readonly sourceRowKeys = new WeakMap<RetrievalChunk, string>();
   private readonly sourcePages = new SourcePageController<RetrievalChunk, RetrievalResultsSourceQuery>(this, {
     normalizeRecord: (record, isCurrent) => this.projectSourceChunk(record, isCurrent),
-    validateMetadata: (result, query) => this.validateSourcePage(result, query),
+    validateMetadata: (result, query, page) => this.validateSourcePage(result, query, page),
     onChange: () => { this.requestUpdate('sourceStateVersion', null); },
   });
 
@@ -395,13 +404,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     return { key: record.key, order: record.order, value };
   }
 
-  private validateSourcePage(result: LyraPageResult<RetrievalChunk>, query: RetrievalResultsSourceQuery): void {
+  private validateSourcePage(result: LyraPageResult<RetrievalChunk>, query: RetrievalResultsSourceQuery, page: number): void {
     if (!query.withoutDedupe && result.rows.some(record => record.key !== record.value.id)) throw new TypeError('Invalid canonical source identity');
     if (query.grouping === 'none') { if (result.groups?.length) throw new TypeError('Unexpected source groups'); return; }
     if (!result.groups) throw new TypeError('Missing source groups');
     if (!result.rows.length) return;
-    const size = this.sourcePages.state.pageSize;
-    const start = Math.min(this.sourcePages.state.page, Math.floor((result.total - 1) / size)) * size;
+    // The page the provider answered, which an out-of-range retry moves before it is published.
+    const start = page * this.sourcePages.state.pageSize;
     const end = start + result.rows.length;
     let covered = start; let previousEnd = -1;
     for (const group of result.groups) {
@@ -440,6 +449,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     try {
       if (!this.sourceMode) {
         if (this.sourceInputs) { this.sourceVersion++; this.focusRestoreGeneration++; this.sourcePages.bind(undefined); this.processedChunksCache = undefined; }
+        this.sourceAdapter = undefined; this.sourceSelectionFailed = false;
         this.sourceInputs = undefined; this.sourceQueryInputs.clear(); this.sourceResult = undefined;
         this.sourceRows = []; this.sourceGroups = []; this.sourceSelectionInputs = undefined; this.sourceSelectionEvent = undefined;
         this.sourceActiveInputs = undefined; this.sourceReveal = undefined; return;
@@ -462,7 +472,10 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
         grouping: this.grouping, groupBy: this.groupBy, groupLabel: this.groupLabel, groupOrder: this.groupOrder });
       void this.sourcePages.request(query, page, size);
     } catch {
+      // A rejected provider keeps no adapter, so no selection resolves against the unbound pages.
       this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceGroups = []; this.sourceResult = undefined;
+      this.sourceAdapter = undefined; this.sourceSelectionFailed = false; this.sourceSelectionInputs = undefined;
+      this.sourceSelectionEvent = undefined; this.sourceActiveInputs = undefined; this.sourceReveal = undefined;
     } finally { this.sourceSyncing = false; }
   }
 
@@ -485,7 +498,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       const accepted = canonicalIds.filter(id => retained.has(id));
       const report = this.sourceSelectionEvent === ids;
       this.sourceSelectionEvent = undefined;
-      if (accepted.length !== ids.length) {
+      if (!isRuntimeArray(ids) || accepted.length !== ids.length) {
         writeNormalizedOwnedCollection(this, 'selectedChunkIds', () => { this.selectedChunkIds = accepted; });
         // The pruned selection is exactly what this transaction resolved; it needs no second pass.
         this.sourceSelectionInputs = [source, revision, epoch, this.selectedChunkIds];
@@ -577,13 +590,26 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   withoutDedupe = false;
 
   /** `'score'` (default) sorts the canonical list descending by `score`; `'none'` preserves
-   *  `chunks`' own given order. */
-  @property() sort: 'score' | 'none' = 'score';
+   *  `chunks`' own given order. A removed attribute or unsupported value reads as `'score'`.
+   * @default 'score' */
+  @property({ converter: RESULTS_SORT, noAccessor: true })
+  get sort(): 'score' | 'none' { return this._sort; }
+  set sort(value: 'score' | 'none') {
+    const old = this._sort; this._sort = RESULTS_SORT.normalize(value); this.requestUpdate('sort', old);
+  }
+  private _sort: 'score' | 'none' = 'score';
 
   /** `'source'` buckets rows under a header per `source.id` (always rendered through the internal
    *  `<lr-virtual-list>`, regardless of `virtualize-at`); `'custom'` buckets them under whatever key
-   *  `groupBy` returns; `'none'` (default) is a flat ranked list. */
-  @property() grouping: RetrievalResultsGrouping = 'none';
+   *  `groupBy` returns; `'none'` (default) is a flat ranked list. A removed attribute or
+   *  unsupported value reads as `'none'`.
+   * @default 'none' */
+  @property({ converter: RESULTS_GROUPING, noAccessor: true })
+  get grouping(): RetrievalResultsGrouping { return this._grouping; }
+  set grouping(value: RetrievalResultsGrouping) {
+    const old = this._grouping; this._grouping = RESULTS_GROUPING.normalize(value); this.requestUpdate('grouping', old);
+  }
+  private _grouping: RetrievalResultsGrouping = 'none';
 
   /** `grouping="custom"`: derives an arbitrary group id for every visible chunk (a date bucket, a
    *  relevance tier, a domain-specific bucket). Left unset, `'custom'` degrades to a flat list
@@ -606,8 +632,14 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   /** `'expanded'` (default) shows each chunk's full `<lr-chunk-inspector>` row (score bar, text
    *  preview with its own expand toggle) plus any `metadata`; `'compact'` shows title + score bar
-   *  only, on both. */
-  @property() presentation: RetrievalResultsPresentation = 'expanded';
+   *  only, on both. A removed attribute or unsupported value reads as `'expanded'`.
+   * @default 'expanded' */
+  @property({ converter: RESULTS_PRESENTATION, noAccessor: true })
+  get presentation(): RetrievalResultsPresentation { return this._presentation; }
+  set presentation(value: RetrievalResultsPresentation) {
+    const old = this._presentation; this._presentation = RESULTS_PRESENTATION.normalize(value); this.requestUpdate('presentation', old);
+  }
+  private _presentation: RetrievalResultsPresentation = 'expanded';
 
   /** Forwarded verbatim to every per-row `<lr-chunk-inspector>`'s own `thresholds`. */
   @property({ attribute: false }) thresholds: LyraScoreThresholds = DEFAULT_SCORE_THRESHOLDS;
@@ -618,8 +650,15 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   @property({ converter: blankNumberConverter(50), attribute: 'virtualize-at' }) virtualizeAt = 50;
 
   /** Marks the chunk currently open in a viewer -- forwarded to each per-row `<lr-chunk-inspector>`
-   *  and to the internal `<lr-virtual-list>` (which scrolls the matching row into view). */
-  @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
+   *  and to the internal `<lr-virtual-list>` (which scrolls the matching row into view). A removed
+   *  attribute or a non-string marks no chunk (`''`).
+   * @default '' */
+  @property({ attribute: 'active-chunk-id', converter: declaredDefaultConverter(''), noAccessor: true })
+  get activeChunkId(): string { return this._activeChunkId; }
+  set activeChunkId(value: string) {
+    const old = this._activeChunkId; this._activeChunkId = textOrEmpty(value); this.requestUpdate('activeChunkId', old);
+  }
+  private _activeChunkId = '';
 
   /** Marks retrieval as pending, selecting the initial spinner or load-more progress state. */
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -633,8 +672,15 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
    *  supplied text, not routed through `localize()` (the same stance `<lr-document-preview>`'s own
    *  `error-text` takes for the same reason: this is app/network data, not library copy). New
    *  non-empty values are announced through a shared assertive light-DOM region; initial and
-   *  reconnect content is not replayed unless `announce` is set. */
-  @property({ attribute: 'error-text' }) errorText = '';
+   *  reconnect content is not replayed unless `announce` is set. A removed attribute or a
+   *  non-string reads as no error (`''`).
+   * @default '' */
+  @property({ attribute: 'error-text', converter: declaredDefaultConverter(''), noAccessor: true })
+  get errorText(): string { return this._errorText; }
+  set errorText(value: string) {
+    const old = this._errorText; this._errorText = textOrEmpty(value); this.requestUpdate('errorText', old);
+  }
+  private _errorText = '';
 
   /** Opts this panel into announcing the state it is already presenting the first time it mounts:
    *  the verbatim `errorText` assertively, or, with no error and nothing loading, the localized
@@ -802,9 +848,12 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     }
     if (changed.has('chunks') || changed.has('selectedChunkIds')) {
       const normalized = this.normalizedSelectedChunkIds();
+      // A non-array selection normalizes to the empty one.
+      const current = this.selectedIdList;
       if (
-        normalized.length !== this.selectedChunkIds.length ||
-        normalized.some((id, index) => id !== this.selectedChunkIds[index])
+        current !== this.selectedChunkIds ||
+        normalized.length !== current.length ||
+        normalized.some((id, index) => id !== current[index])
       ) {
         // A `chunks` reassignment dropping previously-selected ids is a self-mutation of public
         // state (`selectedChunkIds`), not just an internal cache repair -- without `lr-selection-change`, a
@@ -1011,7 +1060,8 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private canonicalChunks(): RetrievalChunk[] {
     if (this.canonicalSource !== this.chunks) {
       this.canonicalSource = this.chunks;
-      this.canonicalCache = firstByRetrievalIdentity(this.chunks.flatMap(value => projectRetrievalChunk(value) ?? []), chunk => chunk.id);
+      const chunks: readonly unknown[] = isRuntimeArray(this.chunks) ? this.chunks : [];
+      this.canonicalCache = firstByRetrievalIdentity(chunks.flatMap(value => projectRetrievalChunk(value) ?? []), chunk => chunk.id);
       this.canonicalById = new Map(this.canonicalCache.map(chunk => [chunk.id, chunk]));
       this.canonicalOrder = new Map(this.canonicalCache.map((chunk, index) => [chunk.id, index]));
     }
@@ -1075,7 +1125,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     if (this.grouping !== 'custom' || !this.groupOrder) return firstSeen;
     if (typeof this.groupOrder === 'function')
       return firstSeen.sort(this.groupOrder);
-    const ordered = [...new Set(this.groupOrder)].filter((id) =>
+    const ordered = [...new Set(isRuntimeArray(this.groupOrder) ? this.groupOrder : [])].filter((id) =>
       grouped.has(id)
     );
     const listed = new Set(ordered);
@@ -1184,8 +1234,13 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   private selectedMembership?: { source: readonly string[]; ids: ReadonlySet<string> };
 
+  /** `selectedChunkIds` as a list; any other value selects nothing. */
+  private get selectedIdList(): readonly string[] {
+    return isRuntimeArray(this.selectedChunkIds) ? this.selectedChunkIds : EMPTY_IDS;
+  }
+
   private isChunkSelected(id: string): boolean {
-    const source = this.selectedChunkIds;
+    const source = this.selectedIdList;
     if (source.length === 0 || this.processedChunks.chunks.length <= 1) {
       this.selectedMembership = undefined;
       return source.includes(id);

@@ -676,7 +676,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   private renderContent(content: EvalContent, part: 'input' | 'output'): TemplateResult {
     const text = typeof content.text === 'string' ? content.text : '';
     if (content.format === 'code') {
-      return html`<lr-code-block
+      return html`<lr-code-block .strings=${this.strings}
         part=${part}
         code=${text}
         language=${content.language ?? ''}
@@ -690,7 +690,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         @lr-text-select=${this.stopOwnedEvent}
       ></lr-code-block>`;
     }
-    return html`<lr-markdown
+    return html`<lr-markdown .strings=${this.strings}
       part=${part}
       content=${text}
       @lr-render-error=${this.stopOwnedEvent}
@@ -709,7 +709,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     return html`
       <section part="grounding-section">
         ${this.sectionHeading(this.localize('evaluationRunGroundingHeading'))}
-        <lr-grounding-summary
+        <lr-grounding-summary .strings=${this.strings}
           part="grounding-summary"
           .assessment=${grounding}
           .citations=${readSafeCitations(example)}
@@ -731,7 +731,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     return html`
       <section part="tool-trace-section">
         ${this.sectionHeading(this.localize('evaluationRunToolTraceHeading'))}
-        <lr-tool-timeline
+        <lr-tool-timeline .strings=${this.strings}
           part="tool-trace"
           data-example-id=${id}
           .entries=${toolTrace}
@@ -765,7 +765,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
       && this.failedBranches.size > 0
       && exampleBranchesFrom(input!, output!, grounding, toolTrace).some((branch) => this.failedBranches.has(branch));
     return html`
-      <lr-details
+      <lr-details .strings=${this.strings}
         part="example"
         data-status=${kind}
         .open=${expanded}

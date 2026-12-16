@@ -15,6 +15,7 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { tag } from '../../../internal/prefix.js';
@@ -263,7 +264,10 @@ function normalizeTimestamp(value: unknown): Date | undefined {
  * `<lr-dropdown>` + `<lr-menu>` for the per-row action affordances. The table's own
  * `lr-row-activate` is intentionally stopped from
  * propagating further (this component doesn't expose row-click/selection semantics -- only the
- * per-row action menu is interactive).
+ * per-row action menu is interactive). The row menu's own lifecycle events (`lr-show`,
+ * `lr-after-show`, `lr-hide`, `lr-after-hide`) likewise stay inside, and a menu whose row is no
+ * longer current does not open. Legacy `sources` longer than one 100-row page page through the
+ * table's client pagination.
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
@@ -772,6 +776,14 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
     super.disconnectedCallback();
   }
 
+  /** Stops a row menu's own lifecycle event at the menu. */
+  private readonly stopOwnDropdownEvent = (event: Event): void => {
+    if (event.target === event.currentTarget) event.stopPropagation();
+  };
+
+  /** The legacy table page the nested pager last committed. */
+  private legacyPage = 1;
+
   private renderActionsCell(source: KnowledgeSource): TemplateResult {
     const sourceMode = this.sourceMode; const authority = this.sourceCurrent();
     const current = () => sourceMode ? authority() && this.sourceMode && this.sourceRows.includes(source)
@@ -783,7 +795,11 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
       <lr-dropdown without-arrow part="actions-menu" placement="bottom-end"
         @lr-show=${(event: Event) => {
           const dropdown = event.currentTarget as HTMLElement & { open: boolean };
-          if (event.target !== dropdown || !current()) return;
+          if (event.target !== dropdown) return;
+          // The row menu is internal: its lifecycle events stay inside, so an outer listener can
+          // neither veto it nor observe it, and a menu whose row is no longer current never opens.
+          event.stopPropagation();
+          if (!current()) { event.preventDefault(); return; }
           const menu = dropdown.querySelector<LyraMenu>(tag('menu'));
           if (menu) {
             this.openActionMenus.set(dropdown, { source, current });
@@ -796,9 +812,13 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
             });
           }
         }}
+        @lr-after-show=${this.stopOwnDropdownEvent}
+        @lr-hide=${this.stopOwnDropdownEvent}
         @lr-after-hide=${(event: Event) => {
           const dropdown = event.currentTarget as HTMLElement & { open: boolean };
-          if (event.target !== dropdown || !current()) return;
+          if (event.target !== dropdown) return;
+          event.stopPropagation();
+          if (!current()) return;
           const menu = dropdown.querySelector<LyraMenu>(tag('menu'));
           if (!dropdown.open && menu) {
             this.openActionMenus.delete(dropdown);
@@ -975,16 +995,20 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
           .strings=${this.strings}
           .paginationMode=${source ? 'server' : 'client'}
           .sortMode=${source ? 'server' : 'client'}
-          .page=${source ? displayedSourcePage(this.sourcePage) : 1}
+          .page=${live(source ? displayedSourcePage(this.sourcePage) : this.legacyPage)}
           .pageSize=${source ? normalizeSourcePageSize(this.sourcePageSize) : 100}
           .sortKey=${source ? this.sourceSortKey ?? '' : ''}
           .sortDir=${source ? this.sourceSortDir : 'asc'}
-          .totalItems=${source ? this.sourceTotal ?? 0 : 0}
+          .totalItems=${source ? this.sourceTotal ?? 0 : -1}
           .unknownTotal=${source && this.sourceTotal === null}
           .hasNext=${false}
           .loading=${source && state.pending && !this.error}
           @lr-before-page-change=${(event: Event) => { event.stopPropagation(); }}
-          @lr-page-change=${(event: CustomEvent<{ page: number }>) => { event.stopPropagation(); if (source && current()) this.sourcePage = event.detail.page - 1; }}
+          @lr-page-change=${(event: CustomEvent<{ page: number }>) => {
+            event.stopPropagation();
+            if (!source) this.legacyPage = event.detail.page;
+            else if (current()) this.sourcePage = event.detail.page - 1;
+          }}
           @lr-sort-request=${(event: CustomEvent<{ sortKey: string; sortDir: 'asc' | 'desc' }>) => {
             if (!source) { event.stopPropagation(); return; }
             if (!current()) { event.preventDefault(); event.stopPropagation(); return; }

@@ -56,7 +56,7 @@ const DOCUMENT_COMPARE_DIFF_LAYOUT = literalSetConverter<LyraDiffViewLayout>(
 );
 
 export interface LyraDocumentCompareEventMap
-  extends Pick<LyraAnchorTargetEventMap, 'lr-text-select' | 'lr-anchor-result'> {
+  extends Pick<LyraAnchorTargetEventMap, 'lr-anchor-result'> {
   /** Bubbles from the internal `<lr-diff-view>` while `view="diff"`, after `search()` and its siblings. */
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   /** Bubbles unchanged from the internal `<lr-diff-view>` after the clipboard write fulfills. */
@@ -212,7 +212,6 @@ function versionSourceIdentity(version: DocumentCompareVersion | undefined): str
  * @event lr-render-error - See `LyraDocumentCompareEventMap`.
  * @event lr-search-change - See `LyraDocumentCompareEventMap`.
  * @event lr-anchor-result - After an anchor jump: bubbles from the internal `<lr-diff-view>`, or is emitted once for both side-by-side panes. `detail: { found }`.
- * @event lr-text-select - Bubbles from the internal `<lr-diff-view>` when a text selection ends.
  * @csspart base - The root wrapper.
  * @csspart diff - The internal `<lr-diff-view>`, rendered while `view="diff"`.
  * @csspart diff-base - The diff view’s scrollable content wrapper.
@@ -367,10 +366,22 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   private suppressedSide: DocumentComparePaneSide | 'both' | null = null;
   private syncReleaseFrame?: number;
   private syncReleaseView?: Window;
+  /** Programmatic pane jumps in flight; the guard is released only after the last one settles. */
+  private activeJumps = 0;
+  /** Bumped when the guard is abandoned (disconnect, adoption), retiring every jump's release. */
+  private syncEpoch = 0;
+
+  private resetScrollSyncGuard(): void {
+    this.syncEpoch++;
+    this.activeJumps = 0;
+    this.cancelSyncRelease();
+  }
 
   override disconnectedCallback(): void {
+    // A jump or search still in flight reports nothing, even after a reconnect.
+    this.anchorGeneration++;
     this.searchGeneration++;
-    this.cancelSyncRelease();
+    this.resetScrollSyncGuard();
     super.disconnectedCallback();
   }
 
@@ -382,7 +393,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     // A pending callback belongs to the browsing context that scheduled it. Adoption can happen
     // between the mirrored scroll write and that callback, so cancel through the retained owner
     // instead of leaving the suppression guard stranded in the old document.
-    this.cancelSyncRelease();
+    this.resetScrollSyncGuard();
   }
 
   private cancelSyncRelease(): void {
@@ -425,14 +436,20 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   /** Runs a programmatic pane jump without letting the scroll it causes mirror onto the sibling
    *  pane, which would pull the other pane off the target it was just sent to. */
   private async withoutScrollSync<T>(jump: () => Promise<T>): Promise<T> {
+    const epoch = this.syncEpoch;
     this.cancelSyncRelease();
+    this.activeJumps++;
     this.suppressedSide = 'both';
     try {
       return await jump();
     } finally {
-      // A disconnect or adoption meanwhile already released the guard; otherwise the latest jump
-      // owns the release.
-      if (this.suppressedSide === 'both') this.scheduleSyncRelease(true);
+      // A disconnect or adoption meanwhile already released the guard. Otherwise the last of any
+      // overlapping jumps owns the release, so an earlier one settling cannot re-enable mirroring
+      // while a later jump is still scrolling.
+      if (epoch === this.syncEpoch && --this.activeJumps === 0) {
+        this.suppressedSide = 'both';
+        this.scheduleSyncRelease(true);
+      }
     }
   }
 
@@ -476,7 +493,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   }
 
   private mirrorPaneScroll(source: DocumentComparePaneSide): void {
-    if (this.withoutSyncScroll || this.suppressedSide === 'both' || this.suppressedSide === source) return;
+    if (this.withoutSyncScroll || this.activeJumps > 0 || this.suppressedSide === 'both' || this.suppressedSide === source) return;
     const from = source === 'old' ? this.paneOldEl : this.paneNewEl;
     const to = source === 'old' ? this.paneNewEl : this.paneOldEl;
     if (!from || !to) return;
@@ -504,7 +521,10 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
   private onHighlightActivate(side: DocumentComparePaneSide, event: CustomEvent<HighlightActivateDetail>): void {
     const { highlightId } = event.detail;
     const otherPreview = side === 'old' ? this.previewNewEl : this.previewOldEl;
-    if (!otherPreview?.highlights.some((highlight) => highlight.id === highlightId)) return;
+    // The lazily registered pane may not have upgraded yet; it has no highlights to match then.
+    if (!otherPreview || typeof otherPreview.scrollToAnchor !== 'function') return;
+    const highlights: unknown = otherPreview.highlights;
+    if (!Array.isArray(highlights) || !highlights.some((highlight: { id?: unknown }) => highlight.id === highlightId)) return;
     void this.withoutScrollSync(() => otherPreview.scrollToAnchor(highlightId));
   }
 
@@ -516,7 +536,9 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const generation = ++this.anchorGeneration;
     await this.updateComplete;
     if (!this.isConnected || generation !== this.anchorGeneration) return false;
-    if (this.diffEl) return this.diffEl.scrollToAnchor(target);
+    const { diffEl } = this;
+    // A lazily registered diff view has no methods until it upgrades.
+    if (diffEl) return typeof diffEl.scrollToAnchor === 'function' ? diffEl.scrollToAnchor(target) : false;
     return this.jumpPanes(target, generation);
   }
 
@@ -525,9 +547,11 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     await this.childRegistration;
     if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
     // Each pane lands on its own target; neither jump's scroll may mirror onto the other pane.
+    const jump = (preview: LyraDocumentPreview | undefined): Promise<boolean> | false =>
+      preview && typeof preview.scrollToAnchor === 'function' ? preview.scrollToAnchor(target) : false;
     const results = await this.withoutScrollSync(() => Promise.all([
-      this.previewOldEl?.scrollToAnchor(target),
-      this.previewNewEl?.scrollToAnchor(target),
+      jump(this.previewOldEl),
+      jump(this.previewNewEl),
     ]));
     if (!this.isConnected || this.view !== 'side-by-side' || generation !== this.anchorGeneration) return false;
     const found = results.includes(true);
@@ -542,24 +566,36 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     const generation = ++this.searchGeneration;
     await this.updateComplete;
     if (!this.isConnected || generation !== this.searchGeneration) return 0;
-    const count = await this.diffEl?.search(query);
-    return generation === this.searchGeneration ? count ?? 0 : 0;
+    // A non-string query is an empty search, as the diff view's own runtime contract treats it.
+    const { diffEl } = this;
+    const count = typeof diffEl?.search === 'function' ? await diffEl.search(typeof query === 'string' ? query : '') : 0;
+    return generation === this.searchGeneration ? count : 0;
   }
 
   /** Moves to the diff view's next match; resolves `false` without matches. */
   async searchNext(): Promise<boolean> {
-    return this.diffEl?.searchNext() ?? false;
+    return this.stepSearch('searchNext');
   }
 
   /** Moves to the diff view's previous match; resolves `false` without matches. */
   async searchPrevious(): Promise<boolean> {
-    return this.diffEl?.searchPrevious() ?? false;
+    return this.stepSearch('searchPrevious');
+  }
+
+  private async stepSearch(step: 'searchNext' | 'searchPrevious'): Promise<boolean> {
+    const generation = this.searchGeneration;
+    await this.updateComplete;
+    if (!this.isConnected || generation !== this.searchGeneration) return false;
+    const { diffEl } = this;
+    const moved = typeof diffEl?.[step] === 'function' ? await diffEl[step]() : false;
+    return moved && generation === this.searchGeneration;
   }
 
   /** Clears the diff view's search. */
   clearSearch(): void {
     this.searchGeneration++;
-    this.diffEl?.clearSearch();
+    const { diffEl } = this;
+    if (typeof diffEl?.clearSearch === 'function') diffEl.clearSearch();
   }
 
   private versionLabel(version: DocumentCompareVersion | undefined, isOld: boolean): string {
@@ -581,6 +617,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         .contextLines=${this.contextLines}
         max-height=${this.maxHeight || nothing}
         .anchor=${this.anchor}
+        .strings=${this.strings}
       ></lr-diff-view>
     `;
   }
@@ -594,6 +631,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
         src=${version.uri ?? ''}
         .highlights=${version.highlights ?? EMPTY_HIGHLIGHTS}
         .activeHighlightId=${this.activeHighlightId}
+        .strings=${this.strings}
         @lr-highlight-activate=${side === 'old' ? this.onOldHighlightActivate : this.onNewHighlightActivate}
       ></lr-document-preview>
     `;

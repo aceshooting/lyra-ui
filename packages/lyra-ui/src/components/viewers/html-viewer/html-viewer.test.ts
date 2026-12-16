@@ -4,7 +4,8 @@ import { twoFrames } from '../../../../test/frames.js';
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-html-viewer.js';
 import type { LyraHtmlViewer } from '../../lr-html-viewer.js';
-import { __setDompurifyImporterForTesting } from '../../../internal/dompurify-loader.js';
+import { LyraHtmlViewer as LyraHtmlViewerClass } from '../../lr-html-viewer.js';
+import { __setDompurifyImporterForTesting, loadDompurify } from '../../../internal/dompurify-loader.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { getDefaultDocumentRendererRegistry, loadDocumentRenderer } from '../document-viewer/registry.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
@@ -355,4 +356,49 @@ it('gives wide sanitized content its own keyboard scroll stop and an inset focus
     expect([el.shadowRoot!.activeElement === surface, style.outlineStyle, parseFloat(style.outlineOffset) < 0])
       .to.deep.equal([true, 'solid', true]);
   } finally { window.fetch = original; }
+});
+
+describe('lr-html-viewer source supersession and passive slots', () => {
+  const originalFetch = window.fetch;
+  afterEach(() => { window.fetch = originalFetch; });
+
+  it('never commits a response for a src that was replaced before its update ran', async () => {
+    await loadDompurify();
+    let openGate: () => void = () => undefined;
+    let gate: Promise<void> | undefined;
+    class GatedHtmlViewer extends LyraHtmlViewerClass {
+      protected override async scheduleUpdate(): Promise<unknown> {
+        if (gate) await gate;
+        return super.scheduleUpdate();
+      }
+    }
+    if (!customElements.get('test-gated-html-viewer')) customElements.define('test-gated-html-viewer', GatedHtmlViewer);
+    let resolveFirst: (response: Response) => void = () => undefined;
+    window.fetch = ((input: RequestInfo | URL) => String(input).endsWith('/first.html')
+      ? new Promise<Response>(resolve => { resolveFirst = resolve; })
+      : Promise.resolve(new Response('<p>second</p>'))) as typeof fetch;
+    const viewer = await fixture<GatedHtmlViewer>(html`<test-gated-html-viewer src="https://example.test/first.html"></test-gated-html-viewer>`);
+    const loads: string[] = [];
+    viewer.addEventListener('lr-load', () => loads.push(viewer.shadowRoot!.querySelector('[part="html"]')?.textContent?.trim() ?? ''));
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="spinner"]') !== null);
+    gate = new Promise<void>(resolve => { openGate = resolve; });
+    viewer.src = 'https://example.test/second.html';
+    resolveFirst(new Response('<p>first</p>'));
+    await aTimeout(50);
+    gate = undefined;
+    openGate();
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"]')?.textContent?.includes('second'));
+    await viewer.updateComplete;
+    expect(loads).to.deep.equal(['second']);
+  });
+
+  it('cannot project host children through fetched slot markup', async () => {
+    window.fetch = (() => Promise.resolve(new Response('<p>Fetched</p><slot>Fallback</slot>'))) as typeof fetch;
+    const viewer = await fixture<LyraHtmlViewer>(html`<lr-html-viewer src="https://example.test/slot.html"><span>Host secret</span></lr-html-viewer>`);
+    await waitUntil(() => viewer.shadowRoot!.querySelector('[part="html"]') !== null);
+    const content = viewer.shadowRoot!.querySelector<HTMLElement>('[part="html"]')!;
+    expect(content.querySelectorAll('slot').length).to.equal(0);
+    expect(content.textContent).to.contain('Fallback');
+    expect(viewer.shadowRoot!.querySelectorAll('slot').length).to.equal(0);
+  });
 });

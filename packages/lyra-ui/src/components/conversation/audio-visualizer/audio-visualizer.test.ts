@@ -2,6 +2,7 @@ import { fixture, expect, html, aTimeout, waitUntil } from '@open-wc/testing';
 import { LitElement, type PropertyValues } from 'lit';
 import '../../lr-audio-visualizer.js';
 import type { LyraAudioVisualizer } from '../../lr-audio-visualizer.js';
+import { nextFrame } from '../../../../test/frames.js';
 
 interface TestOwnedAnimationFrame {
   readonly pending: boolean;
@@ -421,7 +422,6 @@ describe('reduced motion behaves at 320px', () => {
 });
 
 describe('draw-loop scheduling', () => {
-  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const rafId = frameHandle;
   // Waits until no frame has been scheduled for two consecutive frames (the initial
   // ResizeObserver delivery legitimately schedules one extra draw after the first frame), or
@@ -1626,8 +1626,9 @@ describe('resolveColors()', () => {
       const colors = (
         el as unknown as { resolveColors: () => { active: string; quiet: string } }
       ).resolveColors();
-      expect(colors.active).to.equal('#0969da');
-      expect(colors.quiet).to.equal('#ddf4ff');
+      // Opaque literal fallbacks are returned in their computed rgb() form.
+      expect(colors.active).to.equal('rgb(9, 105, 218)');
+      expect(colors.quiet).to.equal('rgb(221, 244, 255)');
     } finally {
       window.getComputedStyle = original;
     }

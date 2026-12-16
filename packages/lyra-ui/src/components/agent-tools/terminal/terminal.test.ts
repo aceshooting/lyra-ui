@@ -16,6 +16,7 @@ import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../.
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 /** Reference oracle mirroring the *original* `highlightForLine()` implementation exactly (first
  *  match in array order wins any overlap) -- kept independent of the production code under test
@@ -1615,12 +1616,9 @@ describe('lr-terminal', () => {
     }
   });
 
-  // These :focus-visible assertions are real-input-modality sensitive (Chromium tracks a
-  // page-global "last focus trigger" and only matches :focus-visible on a programmatic .focus()
-  // when that trigger isn't mouse/touch), so they run BEFORE the sendMouse `{ type: 'down' }`
-  // press below: that command is a real, trusted mousedown on a focusable <button>, which is
-  // exactly the kind of interaction that flips the page's modality to mouse for the rest of this
-  // file's test run. Ordered this way, this suite never depends on that flag getting reset.
+  // :focus-visible follows the page's last input modality, and a real press elsewhere in this file
+  // switches it to pointer. focusByKeyboard() sets keyboard modality first, so these assertions
+  // hold in any order.
   for (const part of ['copy-button', 'download-button', 'jump-to-latest']) {
     it(`gives ${part} a visible :focus-visible outline, matching its :hover/:active treatment`, async () => {
       const el = (await fixture(html`<lr-terminal downloadable></lr-terminal>`)) as LyraTerminal;
@@ -1633,7 +1631,7 @@ describe('lr-terminal', () => {
       await el.updateComplete;
       const button = el.shadowRoot!.querySelector(`[part="${part}"]`) as HTMLButtonElement;
       expect((button) != null, `${part} must be rendered for this fixture`).to.equal(true);
-      button.focus();
+      await focusByKeyboard(button);
       expect(getComputedStyle(button).outlineStyle, `${part} :focus-visible outlineStyle`).to.equal('solid');
       expect(getComputedStyle(button).outlineWidth, `${part} :focus-visible outlineWidth`).to.equal('3px');
     });
@@ -1667,7 +1665,7 @@ describe('lr-terminal', () => {
     const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
     const line = list.shadowRoot!.querySelector('[data-line-number="2"]') as HTMLElement;
     expect(line.getAttribute('tabindex')).to.equal('0');
-    line.focus();
+    await focusByKeyboard(line);
     expect(getComputedStyle(line).outlineStyle, 'line :focus-visible outlineStyle').to.equal('solid');
     expect(getComputedStyle(line).outlineWidth, 'line :focus-visible outlineWidth').to.equal('3px');
   });

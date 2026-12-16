@@ -19,7 +19,7 @@ import {
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import {
   resolveValidityAnchor,
   VALIDITY_ANCHOR,
@@ -193,6 +193,7 @@ export interface LyraToolParamFormEventMap {
  * marker.
  * @cssprop [--lr-tool-param-form-invalid-border-color=var(--lr-color-danger)] - Border color of
  * an invalid generated native text input (number and integer fields compose `<lr-number-input>`).
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - The schema declares at least one required property. Requiredness is
  * per-property here (the value is an object), so this is the whole-control reading: "this form
  * demands something of the user".
@@ -383,11 +384,12 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   private firstMissingPropertyError(): HTMLElement | undefined {
     if (!this.renderRoot) return undefined;
-    const errors = Array.from(
+    const errors = new Map(Array.from(
       this.renderRoot.querySelectorAll<HTMLElement>('[part="error"][data-missing-property]'),
-    );
+      (error) => [error.dataset['key'], error],
+    ));
     for (const key of Object.keys(this._errors)) {
-      const error = errors.find((candidate) => candidate.dataset['key'] === key);
+      const error = errors.get(key);
       if (error) return error;
     }
     return undefined;
@@ -469,6 +471,17 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     return this._schema.required ?? Object.freeze([]);
   }
 
+  /** The value a schema property takes while its key is absent from `value`: `const` wins over
+   * `default` only for controls rendered read-only (non-enum string text inputs and number/integer
+   * fields), so a boolean or choice `const` still requires explicit confirmation. */
+  private schemaFallback(prop: ToolParamFormProperty): unknown {
+    const supportsConstFallback =
+      (prop.type === 'string' && !toolParamChoices(prop)?.length) ||
+      prop.type === 'number' ||
+      prop.type === 'integer';
+    return supportsConstFallback && prop.const !== undefined ? prop.const : prop.default;
+  }
+
   private resolveEffectiveValue(): ToolParamFormValue {
     const props = this.schemaProperties;
     const out: Record<string, unknown> = { ...this.value };
@@ -479,15 +492,8 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       // setFieldValue()), and must stay cleared rather than silently
       // snapping back to its default just because its current value also
       // happens to be `undefined`. Only a key genuinely absent from `value`
-      // (never touched, or reset back to `{}`) falls back to a default --
-      // `const` wins over `default` only for controls rendered read-only
-      // (non-enum string text inputs and number/integer fields), so a boolean
-      // or choice `const` still requires explicit confirmation.
-      const supportsConstFallback =
-        (prop.type === 'string' && !toolParamChoices(prop)?.length) ||
-        prop.type === 'number' ||
-        prop.type === 'integer';
-      const fallback = supportsConstFallback && prop.const !== undefined ? prop.const : prop.default;
+      // (never touched, or reset back to `{}`) falls back to a default.
+      const fallback = this.schemaFallback(prop);
       if (!Object.prototype.hasOwnProperty.call(this.value, key) && fallback !== undefined) {
         Object.defineProperty(out, key, {
           configurable: true,
@@ -529,7 +535,10 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
    * 50,000 total nodes, and 16 nested levels. Reassign after changing it; re-assigning the same
    * object is not a change and keeps the user's edits. A new object that leaves a number field's
    * value unchanged (such as a host writing `lr-input`'s `detail.value` back) keeps the partial or
-   * unparseable text being typed there; a changed value for that field replaces it. */
+   * unparseable text being typed there. A changed value for that field replaces it, including a
+   * schema `default` that applies because the new object omits the key, and so does an object that
+   * cannot be retained. Every control shows the new value, even when it is assigned while the
+   * user's edit is still being reported. */
   get value(): ToolParamFormValue {
     return this._value;
   }
@@ -537,22 +546,27 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     if (next === this._value || next === this.lastValueInput) return;
     this.lastValueInput = next;
     const snapshot = snapshotFormValue(next);
-    this.dropChangedNumberDrafts(snapshot.value);
+    // An unusable value leaves every field without one, so no draft still describes its field.
+    if (snapshot.invalid || snapshot.truncated) this.clearNumberDrafts(true);
+    else this.dropChangedNumberDrafts(snapshot.value);
     this.applyValue(next, snapshot);
+    // A rejected edit leaves the binding unchanged, so Lit alone would keep the user's choice.
+    this.pendingNestedValueSync = true;
   }
 
   /** A host echoing `lr-input`'s `detail.value` back assigns a fresh object on every keystroke;
-   * only a field whose incoming value differs from both its raw and effective value (undefined
-   * and absent are equal) loses its in-progress number draft. */
+   * only a field whose value changes loses its in-progress number draft. Both sides resolve the
+   * schema fallback for an absent key, so `{}` brings a cleared field's default back. */
   private dropChangedNumberDrafts(incoming: ToolParamFormValue): void {
     if (this.numberDrafts.size === 0) return;
-    const read = (record: ToolParamFormValue, key: string): unknown =>
-      Object.hasOwn(record, key) ? record[key] : undefined;
+    const props = this.schemaProperties;
+    const read = (record: ToolParamFormValue, key: string): unknown => {
+      if (Object.hasOwn(record, key)) return record[key];
+      return Object.hasOwn(props, key) ? this.schemaFallback(props[key]!) : undefined;
+    };
     const changed: string[] = [];
     for (const key of this.numberDrafts.keys()) {
-      const next = read(incoming, key);
-      if (Object.is(next, read(this._value, key)) || Object.is(next, read(this._effectiveValue, key))) continue;
-      changed.push(key);
+      if (!Object.is(read(incoming, key), read(this._value, key))) changed.push(key);
     }
     if (changed.length === 0) return;
     for (const key of changed) this.numberDrafts.delete(key);
@@ -842,12 +856,17 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       const effective = Object.hasOwn(this._effectiveValue, key) ? this._effectiveValue[key] : undefined;
       const select = fieldEl.querySelector<LyraSelect>(tag('select'));
       if (select) {
-        if (prop.type === 'boolean') {
-          select.value = effective === true ? 'true' : effective === false ? 'false' : '';
-        } else if (prop.type === 'array') {
-          select.value = Array.isArray(effective) ? (effective as string[]) : [];
+        if (prop.type === 'array') {
+          const next = Array.isArray(effective) ? (effective as string[]) : [];
+          const shown = select.value as unknown as readonly string[];
+          if (shown.length !== next.length || shown.some((entry, index) => entry !== next[index])) select.value = next;
         } else {
-          select.value = typeof effective === 'string' ? effective : null;
+          const next = prop.type === 'boolean'
+            ? effective === true ? 'true' : effective === false ? 'false' : ''
+            : typeof effective === 'string' ? effective : null;
+          // `value` reads '' both for a selected empty option and for no selection.
+          const shown = (select.value as unknown as string) || (select.selectedOptions.length > 0 ? '' : null);
+          if (shown !== next) select.value = next;
         }
       }
       const numberInput = fieldEl.querySelector<LyraNumberInput>(tag('number-input'));
@@ -900,6 +919,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     }
     this.clearNumberDrafts(true);
     this.applyValue(restored);
+    this.pendingNestedValueSync = true;
   }
   formDisabledCallback(disabled: boolean): void {
     if (this.validityController?.reflectingDisabled) return;
@@ -1218,7 +1238,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
         autocorrect=${prop.autoCorrect || nothing}
         inputmode=${prop.inputMode || nothing}
         enterkeyhint=${prop.enterKeyHint || nothing}
-        .value=${typeof effective === 'string' ? effective : ''}
+        .value=${live(typeof effective === 'string' ? effective : '')}
         ?disabled=${this.effectiveDisabled}
         ?readonly=${prop.const !== undefined}
         @input=${(e: Event) => this.onTextInput(key, e)}
@@ -1327,7 +1347,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const entries = Object.entries(props);
     const required = entries.length > 1 ? new Set(this.requiredKeys) : undefined;
     const missingRequiredKeys = this.missingRequiredKeys.filter((key) => this.touchedFields.has(key));
-    const hostLabel = this.getAttribute('aria-label');
+    const hostLabel = hostAriaLabel(this);
     const groupInvalid = this.hasInteracted
       && !this.barredFromValidation
       && !this.internals.validity.valid;

@@ -19,7 +19,7 @@ import {
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
+import { ownCellRangeAnchor, TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
   type LyraAnchorTargetEventMap,
@@ -320,9 +320,11 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     pageScroll: () => this.scrollMode === 'page',
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
     load: () => this.load(),
-    research: (query) => this.search(query),
+    // A re-search scheduled for the legacy document must not query a source assigned since.
+    research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
     jump: (match) => this.jumpToCell(match.row, match.col),
-    teardown: () => this.transport.cancel(),
+    // A genuine disconnect drops the document; the query survives and runs again after the reload.
+    teardown: () => this.releaseDocument(),
     supersededInputs: () => this.dataSource !== undefined ? ['src', 'rows'] : this.input.value !== undefined ? ['src'] : [],
   });
 
@@ -366,7 +368,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
   protected override willUpdate(changed: PropertyValues): void {
     this.provider.update();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
-    this.table.willUpdate(changed, this.highlights, this.activeHighlightId, false); // csv has no sheets
+    this.table.willUpdate(changed, this.highlights, this.activeHighlightId, false, this.fetchState); // csv has no sheets
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -375,14 +377,27 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && this.fetchState.kind === 'loaded') this.emit('lr-load', null);
   }
 
+  private releaseDocument(): void {
+    this.jumpGeneration++;
+    this.transport.cancel();
+    if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
+    this.table.activeRowKey = '';
+    this.virtualListInputsCache = undefined;
+  }
+
   private async load(): Promise<void> {
-    if (this.dataSource !== undefined) return;
+    if (this.dataSource !== undefined) {
+      // The source owns the display, so a previous document is released rather than retained.
+      this.releaseDocument();
+      return;
+    }
     this.table.lastLoadSrc = this.src;
     if (this.input.value !== undefined) {
       this.transport.cancel();
       try {
         const rows = this.input.admitted(this.limits)!;
         this.fetchState = { kind: 'loaded', rows };
+        this.table.replaySearch();
       } catch (error) {
         this.fetchState = {
           kind: 'error',
@@ -477,17 +492,25 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
 
   // -- anchor resolution ---------------------------------------------------------------------------
 
+  /** Identifies the newest cell jump; an older one resuming after an await stops there. */
+  private jumpGeneration = 0;
+
   /** Scrolls raw-grid `(rawRow, col)` into view -- shared by `applyAnchor()` and every search
    *  navigation method, so both stay byte-identical in how a coordinate becomes a scroll. */
   private async jumpToCell(rawRow: number, col: number): Promise<boolean> {
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return false;
     const ownerDocument = this.ownerDocument;
-    const isCurrent = (): boolean => this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
+    // Only the newest jump may move the active row; an older one resuming after an await stops.
+    const jump = ++this.jumpGeneration;
+    const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
     const { rows } = loadedState;
     this.virtualListInputs(rows, !this.withoutHeaderRow);
     if (rawRow < 1 || rawRow > rows.length || col < 0 || col >= this.virtualListInputsCache!.count)
       return false;
+    // The column and header cells exist only once this document has rendered.
+    await this.updateComplete;
+    if (!isCurrent()) return false;
     await this.table.showColumn(this.fetchState, col, this.renderRoot.querySelector('[part="sheet"]'));
     if (!isCurrent()) return false;
     const bodyIndex = rawRow - 1 - headerOffset(!this.withoutHeaderRow);
@@ -512,8 +535,9 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (this.dataSource !== undefined) return this.provider.revealAnchor(anchor);
-    if (anchor.kind !== 'cell-range' || anchor.sheet) return false; // csv has no sheets
-    const parsed = parseCellRange(anchor.range);
+    const cellRange = ownCellRangeAnchor(anchor);
+    if (!cellRange || cellRange.sheet) return false; // csv has no sheets
+    const parsed = parseCellRange(cellRange.range);
     if (!parsed) return false;
     return this.jumpToCell(parsed.startRow + 1, parsed.startCol);
   }
@@ -560,6 +584,7 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
    *  0-match/no-active-index state. */
   clearSearch(): void {
     if (this.dataSource !== undefined) { this.provider.clearSearch(); return; }
+    this.jumpGeneration++; // a search still revealing its first match must not restore the row
     this.table.clearSearch();
   }
 

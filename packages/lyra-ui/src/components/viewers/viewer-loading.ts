@@ -24,7 +24,8 @@ export const viewerLoadingStyles = css`
     border: var(--lr-border-width-thick) solid var(--lr-color-border);
     border-block-start-color: var(--lr-color-brand);
     border-radius: 50%;
-    animation: lr-viewer-loading-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite;
+    /* The shared motion preference (data-lr-motion="reduce") stops the spin instead of strobing it. */
+    animation: var(--_lr-motion-animation, lr-viewer-loading-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite);
   }
 
   @keyframes lr-viewer-loading-spin {
@@ -33,6 +34,15 @@ export const viewerLoadingStyles = css`
 
   @media (prefers-reduced-motion: reduce) {
     .viewer-loading-indicator { animation: none !important; }
+  }
+
+  /* Forced colors repaint every border in one system colour, which would hide the moving segment. */
+  @media (forced-colors: active) {
+    .viewer-loading-indicator {
+      forced-color-adjust: none;
+      border-color: GrayText;
+      border-block-start-color: Highlight;
+    }
   }
 `;
 

@@ -83,7 +83,9 @@ const STATUS_LABEL_KEY: Record<DisplayStep['status'], string> = {
  * @csspart sources - The localized number of sources for a step.
  * @csspart empty - The empty state.
  * @csspart limit - Localized notice shown when more than 100 valid steps are supplied, or when an
- *   assignment over the shared collection limits lost steps (its newest steps are kept).
+ *   assignment over the shared collection limits lost steps (its newest steps are kept). The rows
+ *   kept are the running and failed steps plus the newest others, so the notice says that earlier
+ *   steps are hidden; a `.strings` override may still use the `{count}` of rendered steps.
  * @cssprop [--lr-progress-indicator-color=var(--indicator-color, var(--lr-progress-indicator-variant-color, var(--lr-color-brand-quiet)))] - Progress indicator fill.
  * @cssprop [--lr-progress-indicator-variant-color=var(--lr-color-brand-quiet)] - Progress indicator variant fill when no indicator color is supplied.
  * @cssprop [--lr-progress-track-color=var(--track-color, var(--lr-color-surface-raised))] - Progress track fill.
@@ -201,7 +203,7 @@ export class LyraResearchProgress extends LyraElement {
       <section part="base" role=${retrievalSemanticRole(this, 'group') ?? nothing} aria-label=${groupLabel ?? nothing}>
         <div part="label" role=${level && visibleLabel ? 'heading' : nothing} aria-level=${level && visibleLabel ? level : nothing}>${visibleLabel}</div>
         ${count === 0
-          ? html`<lr-empty part="empty" heading=${this.localize('researchProgressEmpty')}></lr-empty>`
+          ? html`<lr-empty part="empty" .strings=${this.strings} heading=${this.localize('researchProgressEmpty')}></lr-empty>`
           : html`
               <div
                 part="progress"

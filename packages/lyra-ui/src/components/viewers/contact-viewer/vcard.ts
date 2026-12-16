@@ -115,13 +115,28 @@ function propertyColon(line: string): number {
   return -1;
 }
 
+function unescapeParameter(value: string): string {
+  return value.replace(/\\([\\"])/g, '$1');
+}
+
 function unquoteParameter(value: string): string {
+  return unescapeParameter(quotedParameterBody(value));
+}
+
+/** The raw (still escaped) contents of a quoted parameter, or the trimmed unquoted value. */
+function quotedParameterBody(value: string): string {
   const trimmed = value.trim();
   if (!trimmed.startsWith('"')) return trimmed;
   if (!trimmed.endsWith('"') || trimmed.length < 2) {
     throw malformed('unterminated quoted parameter');
   }
-  return trimmed.slice(1, -1).replace(/\\([\\"])/g, '$1');
+  return trimmed.slice(1, -1);
+}
+
+/** Splits one parameter item: a legacy list quoted as a whole (`"INTERNET,WORK"`) splits on its
+ *  commas before escapes are removed, so an escaped quote never reads as a delimiter. */
+function parameterItems(item: string): string[] {
+  return splitOutsideQuotes(quotedParameterBody(item), ',').map(unescapeParameter);
 }
 
 function decodeQuotedPrintable(value: string, charset: string): string {
@@ -132,6 +147,13 @@ function decodeQuotedPrintable(value: string, charset: string): string {
       if (!/^[\dA-F]{2}$/i.test(hex)) throw malformed('invalid quoted-printable escape');
       bytes.push(Number.parseInt(hex, 16));
       index += 3;
+      continue;
+    }
+    const codeUnit = value.charCodeAt(index);
+    if (codeUnit < 0x80) {
+      // ASCII is its own UTF-8 byte; only other characters need an encoder.
+      bytes.push(codeUnit);
+      index++;
       continue;
     }
     const codePoint = value.codePointAt(index)!;
@@ -199,7 +221,7 @@ function parseProperty(line: string): ParsedProperty {
     // RFC 6350 quotes each list item separately; a legacy list quoted as a whole (one quoted
     // INTERNET,WORK value) still splits once its quotes are removed.
     const values = splitOutsideQuotes(rawParameter.slice(equals + 1), ',')
-      .flatMap((item) => splitOutsideQuotes(unquoteParameter(item), ','))
+      .flatMap(parameterItems)
       .map((item) => item.trim()).filter(Boolean);
     if (!values.length) throw malformed(`empty ${key} parameter`);
     parameters.set(key, [...(parameters.get(key) ?? []), ...values]);

@@ -1,0 +1,127 @@
+import { aTimeout, expect, fixture, html, oneEvent } from '@open-wc/testing';
+import '../../lr-document-compare.js';
+import type { LyraDocumentCompare } from '../../lr-document-compare.js';
+import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-target.js';
+
+type Pane = { scrollTop: number; scrollHeight: number; clientHeight: number };
+type Seam = {
+  withoutScrollSync<T>(jump: () => Promise<T>): Promise<T>;
+  mirrorPaneScroll(source: 'old' | 'new'): void;
+};
+
+describe('lr-document-compare hardening', () => {
+  it('keeps scroll sync suspended until every overlapping programmatic jump settles', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side"></lr-document-compare>`);
+    const oldPane: Pane = { scrollTop: 0, scrollHeight: 1000, clientHeight: 100 };
+    const newPane: Pane = { scrollTop: 0, scrollHeight: 1000, clientHeight: 100 };
+    Object.defineProperty(el, 'paneOldEl', { configurable: true, get: () => oldPane });
+    Object.defineProperty(el, 'paneNewEl', { configurable: true, get: () => newPane });
+    const seam = el as unknown as Seam;
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    const first = seam.withoutScrollSync(() => new Promise<void>((resolve) => { finishFirst = resolve; }));
+    const second = seam.withoutScrollSync(() => new Promise<void>((resolve) => { finishSecond = resolve; }));
+    finishFirst();
+    await first;
+    // wait-reason: let the first jump's settle-release frames run while the second is still in flight.
+    await aTimeout(100);
+    oldPane.scrollTop = 450;
+    seam.mirrorPaneScroll('old');
+    expect(newPane.scrollTop).to.equal(0);
+    finishSecond();
+    await second;
+    // wait-reason: the second jump's release frames must run before sync resumes; nothing to poll.
+    await aTimeout(100);
+    seam.mirrorPaneScroll('old');
+    expect(newPane.scrollTop).to.equal(450);
+  });
+
+  it('does not throw when the other pane preview has not upgraded', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side"
+      .oldVersion=${{ id: 'a', name: 'Old', highlights: [{ id: 'h', anchor: { kind: 'region', rect: { x: 1, y: 1, width: 2, height: 2 } } }] }}
+      .newVersion=${{ id: 'b', name: 'New' }}></lr-document-compare>`);
+    await el.updateComplete;
+    const unupgraded = document.createElement('lr-document-preview-not-defined');
+    Object.defineProperty(el, 'previewNewEl', { configurable: true, get: () => unupgraded });
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent): void => { errors.push(event.error); event.preventDefault(); };
+    window.addEventListener('error', onError);
+    try {
+      const oldPreview = el.shadowRoot!.querySelector('[part="pane-old"] lr-document-preview')!;
+      oldPreview.dispatchEvent(new CustomEvent('lr-highlight-activate', { detail: { highlightId: 'h' }, bubbles: true, composed: true }));
+      const found = await el.scrollToAnchor('h');
+      expect(typeof found).to.equal('boolean');
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).to.deep.equal([]);
+  });
+
+  it('forwards strings overrides to the diff view and both preview panes', async () => {
+    const strings = { anchorNotFound: 'Nowhere' };
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare .strings=${strings}
+      .oldVersion=${{ id: 'a', name: 'Old', text: 'a' }} .newVersion=${{ id: 'b', name: 'New', text: 'b' }}></lr-document-compare>`);
+    const diff = el.shadowRoot!.querySelector('lr-diff-view') as HTMLElement & { strings: Record<string, unknown> };
+    expect(diff.strings['anchorNotFound']).to.equal('Nowhere');
+    el.view = 'side-by-side';
+    await el.updateComplete;
+    const previews = [...el.shadowRoot!.querySelectorAll('lr-document-preview')] as Array<HTMLElement & { strings: Record<string, unknown> }>;
+    expect(previews.length).to.equal(2);
+    expect(previews.map((preview) => preview.strings['anchorNotFound'])).to.deep.equal(['Nowhere', 'Nowhere']);
+  });
+
+  it('treats a non-string search query as an empty search', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare
+      .oldVersion=${{ id: 'a', name: 'Old', text: '42\nalpha' }} .newVersion=${{ id: 'b', name: 'New', text: '42\nbeta' }}></lr-document-compare>`);
+    const changed = oneEvent(el, 'lr-search-change');
+    expect(await el.search(42 as unknown as string)).to.equal(0);
+    expect(((await changed) as CustomEvent<LyraSearchChangeDetail>).detail.query).to.equal('');
+  });
+
+  it('reports nothing for a pane jump in flight across a disconnect and reconnect', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare view="side-by-side"
+      .oldVersion=${{ id: 'a', name: 'Old' }} .newVersion=${{ id: 'b', name: 'New' }}></lr-document-compare>`);
+    await el.updateComplete;
+    let finish!: (found: boolean) => void;
+    let jumps = 0;
+    const preview = { scrollToAnchor: () => { jumps++; return new Promise<boolean>((resolve) => { finish = resolve; }); } };
+    Object.defineProperty(el, 'previewOldEl', { configurable: true, get: () => preview });
+    Object.defineProperty(el, 'previewNewEl', { configurable: true, get: () => undefined });
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => results.push((event as CustomEvent<{ found: boolean }>).detail.found));
+    const jump = el.scrollToAnchor('h');
+    await aTimeout(20);
+    expect(jumps).to.equal(1);
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    finish(true);
+    expect(await jump).to.equal(false);
+    expect(results).to.deep.equal([]);
+  });
+
+  it('steps, clears and jumps safely while the diff view has not upgraded', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare
+      .oldVersion=${{ id: 'a', name: 'Old', text: 'alpha' }} .newVersion=${{ id: 'b', name: 'New', text: 'beta' }}></lr-document-compare>`);
+    Object.defineProperty(el, 'diffEl', { configurable: true, get: () => document.createElement('lr-diff-view-not-defined') });
+    expect(await el.search('alpha')).to.equal(0);
+    expect(await el.searchNext()).to.equal(false);
+    expect(await el.searchPrevious()).to.equal(false);
+    expect(await el.scrollToAnchor({ kind: 'line-range', start: 1, end: 1 } as never)).to.equal(false);
+    expect(() => { el.clearSearch(); }).to.not.throw();
+  });
+
+  it('does not step the diff view once removed, and steps a search requested in the same task', async () => {
+    const el = await fixture<LyraDocumentCompare>(html`<lr-document-compare
+      .oldVersion=${{ id: 'a', name: 'Old', text: 'alpha\nalpha two' }} .newVersion=${{ id: 'b', name: 'New', text: 'alpha\nalpha three' }}></lr-document-compare>`);
+    const active: number[] = [];
+    el.addEventListener('lr-search-change', (event) => active.push((event as CustomEvent<LyraSearchChangeDetail>).detail.activeIndex));
+    expect(await el.search('alpha')).to.be.greaterThan(1);
+    expect(await el.searchNext()).to.equal(true);
+    expect(active).to.deep.equal([0, 1]);
+    el.remove();
+    expect(await el.searchNext()).to.equal(false);
+    expect(await el.searchPrevious()).to.equal(false);
+    expect(active).to.deep.equal([0, 1]);
+  });
+});

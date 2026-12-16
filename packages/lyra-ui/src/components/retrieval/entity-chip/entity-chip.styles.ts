@@ -80,6 +80,9 @@ export const styles = css`
     }
     [part='base']:not(:disabled):active {
       border-color: Highlight;
+    }
+    /* Pressing a focused chip keeps its focus ring, which this thinner outline would replace. */
+    [part='base']:not(:disabled):not(:focus-visible):active {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
   }

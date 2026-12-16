@@ -1,6 +1,17 @@
 import type { ComplexAttributeConverter } from 'lit';
 import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
+import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
+
+/** An own string data property of a graph record (`label`, `description`, ...), else undefined.
+ *  Accessors are never invoked and a non-string value is never coerced, so hostile or malformed
+ *  text fails closed to the caller's fallback in every view. */
+export function ownGraphText(value: unknown, property: PropertyKey): string | undefined {
+  if (value === null || typeof value !== 'object') return undefined;
+  const descriptor = getOwnDataDescriptor(value, property);
+  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof descriptor.value !== 'string' ? undefined : descriptor.value;
+}
 import {
   canonicalIdentityList,
   firstByRetrievalIdentity,
@@ -187,6 +198,12 @@ function normalizeLinks(
   const explicitIds = new Set(
     valid.flatMap((value) => (value.id === undefined ? [] : [value.id]))
   );
+  // Every identity an edge can claim without disambiguation: explicit ids and implicit
+  // `source->target` keys. A disambiguated key avoids all of them and every key it already
+  // assigned, so it can never collide with (and drop) an unrelated edge.
+  const reserved = new Set(explicitIds);
+  for (const value of valid)
+    if (value.id === undefined) reserved.add(`${value.source}->${value.target}`);
   const implicitIdentities = new Map<string, string>();
   const seen = new Set<string>();
   const retained: LyraGraphEdge[] = [];
@@ -195,11 +212,16 @@ function normalizeLinks(
       value.id ?? `${value.source}->${value.target}`;
     let identity = baseIdentity;
     if (value.id === undefined && explicitIds.has(baseIdentity)) {
-      identity = implicitIdentities.get(baseIdentity) ?? `implicit:${baseIdentity}`;
-      let suffix = 2;
-      while (explicitIds.has(identity))
-        identity = `implicit:${baseIdentity}#${suffix++}`;
-      implicitIdentities.set(baseIdentity, identity);
+      const assigned = implicitIdentities.get(baseIdentity);
+      if (assigned !== undefined) identity = assigned;
+      else {
+        identity = `implicit:${baseIdentity}`;
+        let suffix = 2;
+        while (reserved.has(identity))
+          identity = `implicit:${baseIdentity}#${suffix++}`;
+        reserved.add(identity);
+        implicitIdentities.set(baseIdentity, identity);
+      }
     }
     if (seen.has(identity)) continue;
     seen.add(identity);

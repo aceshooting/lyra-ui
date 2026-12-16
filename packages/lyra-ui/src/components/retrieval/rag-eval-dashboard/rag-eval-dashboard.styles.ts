@@ -128,7 +128,8 @@ export const styles = css`
       flex-direction: column;
     }
   }
-  [part='limit'] {
+  [part='limit'],
+  [part='metrics-limit'] {
     ${limitNote}
   }
 `;

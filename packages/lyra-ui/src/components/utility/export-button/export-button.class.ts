@@ -101,21 +101,46 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
   void Promise.resolve().then(callback);
 }
 
+/** Longest export array walked index by index; a longer one is walked by its present index keys, so
+ *  a huge declared length costs only the entries that exist. No entry is dropped either way. */
+const MAX_INDEXED_EXPORT_SCAN = 1_000_000;
+
+/** Visits candidate indexes of a caller array in ascending order. May include holes. */
+function visitExportIndexes(value: readonly unknown[], length: number, visit: (index: number) => void): void {
+  if (length <= MAX_INDEXED_EXPORT_SCAN) {
+    for (let index = 0; index < length; index += 1) visit(index);
+    return;
+  }
+  const indexes: number[] = [];
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== 'string') continue;
+    const index = Number(key);
+    if (Number.isInteger(index) && index >= 0 && index < length && String(index) === key) indexes.push(index);
+  }
+  // A proxy may report its keys in any order.
+  for (const index of indexes.sort((a, b) => a - b)) visit(index);
+}
+
 function snapshotExportArray<T>(
   value: unknown,
   project: (entry: unknown) => T | undefined,
-): readonly T[] {
-  if (!isRuntimeArray(value)) return Object.freeze([]);
-  const length = readOwnArrayLength(value);
-  if (length === undefined) return Object.freeze([]);
+): { readonly items: readonly T[]; readonly sourceLength: number } {
   const items: T[] = [];
-  for (let index = 0; index < length; index += 1) {
-    const descriptor = getOwnDataDescriptor(value, String(index));
-    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
-    const item = project(descriptor.value);
-    if (item !== undefined) items.push(item);
+  const sourceLength = isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+  if (sourceLength > 0) {
+    const source = value as readonly unknown[];
+    try {
+      visitExportIndexes(source, sourceLength, (index) => {
+        const descriptor = getOwnDataDescriptor(source, String(index));
+        if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return;
+        const item = project(descriptor.value);
+        if (item !== undefined) items.push(item);
+      });
+    } catch {
+      // A hostile key enumeration contributes no entries.
+    }
   }
-  return Object.freeze(items);
+  return { items: Object.freeze(items), sourceLength };
 }
 
 function projectExportRow(value: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -340,8 +365,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   set rows(next: readonly Readonly<Record<string, unknown>>[]) {
     if (next === this.rowsSource || next === this._rows) return;
-    const snapshot = snapshotExportArray(next, projectExportRow);
-    this._rows = snapshot;
+    this._rows = snapshotExportArray(next, projectExportRow).items;
     this.rowsSource = next;
   }
 
@@ -359,12 +383,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   set columns(next: readonly LyraCsvColumn[]) {
     if (next === this.columnsSource || next === this._columns) return;
-    const snapshot = snapshotExportArray(next, projectExportColumn);
-    this._columns = snapshot;
+    const { items, sourceLength } = snapshotExportArray(next, projectExportColumn);
+    this._columns = items;
     this.columnsSource = next;
     // A non-empty allow-list whose entries are all unusable exports no columns rather than
     // falling back to every row key.
-    this.columnsFailClosed = snapshot.length === 0 && isRuntimeArray(next) && (readOwnArrayLength(next) ?? 0) > 0;
+    this.columnsFailClosed = items.length === 0 && sourceLength > 0;
   }
 
   /** Lazy row source, consulted only when a built-in CSV/JSON download is actually about to be
@@ -379,7 +403,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  exportButton.getRows = () => table.viewRows as readonly Record<string, unknown>[];
    *  ```
    *
-   *  A non-array return is treated as no rows, matching how `rows` normalizes one. A callback
+   *  A non-array return is treated as no rows, matching how `rows` normalizes one; holes and
+   *  non-object entries are left out of both. A callback
    *  that throws is reported through `lr-export-error` and the shared failure announcement, the
    *  same as any other export that could not be produced -- an export whose data could not be
    *  collected has failed, and silently downloading an empty file would hide that. */
@@ -979,27 +1004,35 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  and the CSV branch of `doExport()` share this same fallback, rather than
    *  only the JSON path having one. Takes the rows the current download resolved rather than
    *  reading `this.rows`, so a lazy `getRows` source derives its own header row instead of one
-   *  built from a stale eager property. */
-  private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[]): readonly LyraCsvColumn[] {
-    if (columns.length > 0 || this.columnsFailClosed) return columns;
+   *  built from a stale eager property. `failClosed` is read together with `columns`, so a
+   *  `getRows` callback that reassigns `columns` cannot widen the export already under way. */
+  private effectiveColumns(
+    rows: readonly Readonly<Record<string, unknown>>[],
+    columns: readonly LyraCsvColumn[],
+    failClosed: boolean,
+  ): readonly LyraCsvColumn[] {
+    if (columns.length > 0 || failClosed) return columns;
     const keys = new Set<string>();
-    for (let index = 0; index < rows.length; index += 1) {
-      if (!Object.hasOwn(rows, index)) continue;
-      const row = rows[index];
-      if (!isSafeNonArrayObject(row)) continue;
-      for (const key of Object.keys(row)) keys.add(key);
-    }
+    for (const row of rows) for (const key of Object.keys(row)) keys.add(key);
     return Array.from(keys, (key) => ({ key, label: key }));
   }
 
   /** The rows one download serializes: the lazy {@link getRows} source when set, otherwise the
    *  eagerly-assigned {@link rows}. Called from inside `doExport()`'s try block, so a throwing
    *  callback lands on the existing `lr-export-error` path rather than escaping the click
-   *  handler. A non-array return normalizes to no rows exactly as the `rows` setter does. */
+   *  handler. A non-array return normalizes to no rows exactly as the `rows` setter does, and
+   *  holes and non-object entries are left out, so the result is dense. */
   private rowsToExport(): readonly Readonly<Record<string, unknown>>[] {
     if (this.getRows === undefined) return this.rows;
     const supplied = this.getRows();
-    return isRuntimeArray(supplied) ? supplied : [];
+    const rows: Readonly<Record<string, unknown>>[] = [];
+    if (!isRuntimeArray(supplied)) return rows;
+    visitExportIndexes(supplied, supplied.length, (index) => {
+      if (!Object.hasOwn(supplied, index)) return;
+      const row = supplied[index];
+      if (isSafeNonArrayObject(row)) rows.push(row as Readonly<Record<string, unknown>>);
+    });
+    return rows;
   }
 
   /** Applies the same `columns` allow-list CSV exports use, so JSON can't leak fields CSV hides.
@@ -1010,18 +1043,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     columns: readonly Readonly<LyraCsvColumn>[],
   ): Record<string, unknown>[] {
     const keys = columns.map((c) => c.key);
-    const pickedRows: Record<string, unknown>[] = [];
-    for (let index = 0; index < rows.length; index += 1) {
-      if (!Object.hasOwn(rows, index)) continue;
-      const row = rows[index];
-      if (!isSafeNonArrayObject(row)) continue;
+    return rows.map((row) => {
       const picked = Object.create(null) as Record<string, unknown>;
       for (const key of keys) {
         picked[key] = Object.hasOwn(row, key) || !(key in Object.prototype) ? row[key] : undefined;
       }
-      pickedRows.push(picked);
-    }
-    return pickedRows;
+      return picked;
+    });
   }
 
   private formatId(format: LyraExportFormatOption): string {
@@ -1057,6 +1085,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       // `getRows` callback see the same "collected at download time" contract.
       const csv = format === 'csv';
       const configuredColumns = this.columns;
+      const columnsFailClosed = this.columnsFailClosed;
       const csvOptions = csv ? {
         bom: this.bom,
         ...this.resolveCsvOptions(),
@@ -1065,7 +1094,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'export';
       const rows = this.rowsToExport();
       if (generation !== this.connectionGeneration) return;
-      const columns = this.effectiveColumns(rows, configuredColumns);
+      const columns = this.effectiveColumns(rows, configuredColumns, columnsFailClosed);
       const picked = this.rowsForExport(rows, columns);
       const contents = csv ? buildCsv(picked, columns, csvOptions) : JSON.stringify(picked, null, 2);
       if (generation !== this.connectionGeneration) return;

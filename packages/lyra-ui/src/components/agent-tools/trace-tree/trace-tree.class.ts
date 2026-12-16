@@ -279,7 +279,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   /** Reveal and focus a full-source key; false when absent, disabled or superseded. */
   revealSourceKey(key: string): Promise<boolean> {
     const source = this._treeSource;
-    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl, () => this.syncSource());
   }
 
   protected override getUpdateComplete(): Promise<boolean> {

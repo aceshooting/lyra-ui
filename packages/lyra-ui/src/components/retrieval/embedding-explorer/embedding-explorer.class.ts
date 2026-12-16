@@ -36,7 +36,7 @@ import { specialistTokens } from '../../../internal/specialist-host-tokens.style
 import { styles } from './embedding-explorer.styles.js';
 import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_embeddingExplorerEmpty, LYRA_DEFAULT_embeddingExplorerLabel, LYRA_DEFAULT_embeddingExplorerPoint, LYRA_DEFAULT_embeddingExplorerPointLimit, LYRA_DEFAULT_embeddingExplorerSpatialBin, LYRA_DEFAULT_embeddingExplorerSpatialBounds, LYRA_DEFAULT_embeddingExplorerSpatialError, LYRA_DEFAULT_embeddingExplorerSpatialLoading, LYRA_DEFAULT_embeddingExplorerSpatialSummary } from '../../../internal/default-strings/retrieval.generated.js';
@@ -267,6 +267,8 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     if (!this.source) this.renderer?.invalidate();
     if (!this.source) this.activeIndex = 0;
     this.cancelPointScan();
+    // Columns supersede a points scan interrupted by a disconnect; unsetting them rescans below.
+    this.resumePointScan = false;
     if (value == null && !this.source) this.refreshPoints();
     this.requestUpdate('pointColumns', old);
   }
@@ -280,10 +282,13 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private _source: LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint> | null = null;
   /** Indexed spatial data takes precedence over points. Metadata and payloads are immutable
    * within a revision; assignment or keyless requestUpdate explicitly rebinds. Source mode
-   * requires maxRenderedPoints >= 3 and reserves two slots within that budget for exact points. */
+   * requires maxRenderedPoints >= 3 and reserves two slots within that budget for exact points.
+   * Assigning `undefined` unsets it exactly like `null`. */
   @property({ attribute: false, noAccessor: true })
   get source(): LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint> | null { return this._source; }
   set source(value: LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint> | null) {
+    // An untyped `undefined` is the same unset state as `null`, never a third mode.
+    value ??= null;
     const old = this._source;
     if (value === null && old === null) return;
     this._source = value;
@@ -455,7 +460,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     // Only the WebGL renderer has a released engine to remount; the builtin views keep rendering.
     if (this.engine === 'webgl') super.requestUpdate('engineReconnect', undefined, { hasChanged: () => true });
     if (this.source) this.spatial.bind(this.source, this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)), this.selectedPointId);
-    else if (this.resumePointScan) this.refreshPoints();
+    else if (this.resumePointScan && this.pointColumns == null) this.refreshPoints();
     else this.queuePointScan();
   }
 
@@ -477,6 +482,8 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     this.announcements.adopted();
     this.pointScanTimer.cancel();
     if (this.engine === 'webgl') super.requestUpdate('engineAdopted', undefined, { hasChanged: () => true });
+    // Every rendered control's action guard captured the former document; re-render them all.
+    super.requestUpdate('ownerDocument', undefined, { hasChanged: () => true });
     this.spatial.authority.adopted();
     if (this.source) this.spatial.bind(this.source, this.viewport, Math.max(1, finiteCount(this.maxRenderedPoints, MAX_RENDERED_POINTS, 10000)), this.selectedPointId);
     else if (this.pointScan && this.isConnected) this.queuePointScan();
@@ -484,15 +491,25 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   /** Maximum evenly sampled points, from 1 to 10,000; invalid values use 1,000.
    *  The selected point is additionally retained when outside the sample. */
   @property({ converter: blankNumberConverter(1000), attribute: 'max-rendered-points' }) maxRenderedPoints = 1000;
-  /** The selected point id. Controlled by the host. */
-  @property({ attribute: 'selected-point-id' }) selectedPointId = '';
+  private _selectedPointId = '';
+  /** The selected point id. Controlled by the host. Removing the attribute, or assigning a
+   *  non-string, selects nothing (`''`).
+   * @default '' */
+  @property({ attribute: 'selected-point-id', converter: declaredDefaultConverter(''), noAccessor: true })
+  get selectedPointId(): string { return this._selectedPointId; }
+  set selectedPointId(value: string) {
+    const old = this._selectedPointId;
+    this._selectedPointId = typeof value === 'string' ? value : '';
+    this.requestUpdate('selectedPointId', old);
+  }
   /**
    * The plot's block size, as any CSS length the browser accepts for `block-size` — including
    * `auto`, which restores the aspect-ratio-preserved size derived from the `viewBox`. It is
    * the fallback of `--lr-embedding-explorer-height`, so a consumer value of that property still
    * wins; an unparseable value is dropped, so the plot falls back to `auto` rather than collapsing.
+   * Removing the attribute restores the `360px` default.
    */
-  @property() height = '360px';
+  @property({ converter: declaredDefaultConverter('360px') }) height = '360px';
   /** Accessible plot name. A non-blank host aria-label takes precedence; a blank value falls back to the localized default. */
   @property() label: string | null = null;
   /** Compatibility plot name used when label is absent. */
@@ -792,7 +809,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
   private renderLegend(clusterIndices: ReadonlyMap<string, number>): TemplateResult | typeof nothing {
     const visibleClusters = [...clusterIndices].filter(([cluster]) => cluster.trim());
     if (!visibleClusters.length) return nothing;
-    return html`<lr-graph-legend part="legend" role="list" without-interaction
+    return html`<lr-graph-legend part="legend" role="list" without-interaction .strings=${this.strings}
       exportparts="item:legend-item, swatch:legend-swatch, label:legend-label"
       .types=${guard(visibleClusters.flat(), () => visibleClusters.map(([cluster, index]) =>
         ({id: cluster, label: cluster, color: PALETTE[index % PALETTE.length]})))}
@@ -816,7 +833,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const points = this.renderedPoints;
     const clusterIndices = this.projectedClusters;
     const scope = [binding, model.result, model.authority.epoch, this.ownerDocument, this.source, view,
-      clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveLocale)];
+      clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale)];
     const bins = model.result?.bins ?? [];
     return html`<div part="base" role=${view && model.result && !model.error ? nothing : 'region'} aria-label=${view && model.result && !model.error ? nothing : label} aria-busy=${model.loading ? 'true' : 'false'}>
       ${this.engineNotice()}
@@ -843,7 +860,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
         ${points.map((point, index) => guard([...scope, point, index, this.activeIndex === index, this.selectedPointId === point.id],
           () => this.renderPoint(point, index, view, clusterIndices)))}
       </svg>
-      ${guard([clusterIndices], () => this.renderLegend(clusterIndices))}` : nothing}
+      ${guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}` : nothing}
       ${model.loading ? html`<p part="limit">${this.localize('embeddingExplorerSpatialLoading')}</p>` : html`<p part="limit">${summary}</p>`}
       ${!model.loading && !model.error && binding?.count === 0 ? html`<p part="empty">${this.localize('embeddingExplorerEmpty')}</p>` : nothing}
     </div>`;
@@ -886,7 +903,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const page = largeDataPage(rows?.count ?? 0, Math.floor(this.activeIndex / LARGE_DATA_PAGE_SIZE));
     const number = getNumberFormat(this.effectiveLocale);
     const clusterIndices = this.projectedClusters;
-    const scope = [rows, clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveLocale)];
+    const scope = [rows, clusterIndices, this.strings, this.effectiveLocale, lyraLocaleCatalogVersion(this.renderMessageLocale), this.ownerDocument];
     const textOnly = this.renderer.ready || this.renderer.selection.renderer === 'list';
     const current = this.pointActionGuard();
     return html`<div part="base" role=${rows?.count ? nothing : 'region'} aria-label=${rows?.count ? nothing : label} aria-busy=${this.renderer.loading ? 'true' : 'false'}>
@@ -916,7 +933,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
             ><span>${pointLabel(point)}</span> <span>${coordinates}</span> <span>${point.cluster ?? ''}</span></div>`;
           }))}
         </div>` : nothing}
-        ${!textOnly ? guard([clusterIndices], () => this.renderLegend(clusterIndices)) : nothing}
+        ${!textOnly ? guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices)) : nothing}
         <div part="pagination" role="group" aria-label=${this.localize('paginationLabel')}>
           <button part="page-button" type="button" ?disabled=${page.page === 0} @click=${(event: Event) => { if (current(event)) void this.movePage(-1, event); }}>${this.localize('previous')}</button>
           <span>${this.localize('paginationApplied', undefined, { page: number.format(page.page + 1), totalPages: number.format(page.pageCount) })}</span>
@@ -938,7 +955,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
     const bounds = this.bounds;
     const clusterIndices = this.clusterIndices;
     const locale = this.effectiveLocale;
-    const localeVersion = lyraLocaleCatalogVersion(locale);
+    const localeVersion = lyraLocaleCatalogVersion(this.renderMessageLocale);
     const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`<div part="base" aria-busy=${this.pointScan ? 'true' : 'false'}>
       <svg
@@ -949,7 +966,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
       >
         ${renderedPoints.map((point, index) =>
           guard([point, index, bounds, clusterIndices, locale, localeVersion, this.strings,
-            this.activeIndex === index, this.selectedPointId === point.id],
+            this.activeIndex === index, this.selectedPointId === point.id, this.ownerDocument],
             () => this.renderPoint(point, index, bounds, clusterIndices))
         )}
       </svg>
@@ -959,7 +976,7 @@ export class LyraEmbeddingExplorer extends LyraElement<LyraEmbeddingExplorerEven
               total: numberFormat.format(this.sampledFrom || points.length),
             })}</p>`
         : nothing}
-      ${guard([clusterIndices], () => this.renderLegend(clusterIndices))}
+      ${guard([clusterIndices, this.strings], () => this.renderLegend(clusterIndices))}
     </div>`;
   }
 }

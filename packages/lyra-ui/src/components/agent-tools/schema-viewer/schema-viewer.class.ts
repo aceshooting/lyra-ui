@@ -70,8 +70,8 @@ const MAX_SCHEMA_DEPTH = 100;
 const MAX_CONSTRAINT_VALUES = 50;
 const MAX_CONSTRAINT_VALUE_CHARACTERS = 1_000;
 const MAX_CONSTRAINT_OBJECT_NODES = 50;
-/** Matches the schema snapshot's per-array entry ceiling, so an admitted sparse tail stays visible. */
-const MAX_CONSTRAINT_INDEX_PROBES = 50_000;
+/** Leading positions probed one by one before a mostly empty array is read through its own keys. */
+const MAX_CONSTRAINT_INDEX_PROBES = 1_000;
 
 const requiredMembershipCache = new WeakMap<readonly unknown[], ReadonlySet<string>>();
 
@@ -90,11 +90,38 @@ function requiredSetFor(requiredKeys: readonly unknown[]): ReadonlySet<string> {
   return cached;
 }
 
+const presentIndexCache = new WeakMap<readonly unknown[], readonly number[]>();
+
 /**
- * Formats the own entries of `items` in index order, skipping holes, from a bounded index scan:
- * at most `MAX_CONSTRAINT_INDEX_PROBES` positions are probed and no key strings are allocated,
- * so neither a dense nor a huge sparse array costs more than a fixed amount per render.
- * `admit` gates each present entry; the scan reports truncation when it stops early.
+ * The first present indices of a frozen snapshot array, one more than can be shown so a caller can
+ * tell that it stopped early. A dense array fills the list from its leading positions without
+ * listing its keys. A mostly empty one is then read through its own keys, which costs its entries
+ * (bounded by the schema snapshot) rather than its length. Cached, because many nodes may share one
+ * array and every selection renders them all again.
+ */
+function presentIndices(items: readonly unknown[]): readonly number[] {
+  const cached = presentIndexCache.get(items);
+  if (cached) return cached;
+  const indices: number[] = [];
+  const probes = Math.min(items.length, MAX_CONSTRAINT_INDEX_PROBES);
+  for (let index = 0; index < probes && indices.length <= MAX_CONSTRAINT_VALUES; index++) {
+    if (Object.hasOwn(items, index)) indices.push(index);
+  }
+  if (items.length > probes && indices.length <= MAX_CONSTRAINT_VALUES) {
+    for (const key of Object.keys(items)) {
+      if (!isArrayIndex(key) || Number(key) < probes) continue;
+      indices.push(Number(key));
+      if (indices.length > MAX_CONSTRAINT_VALUES) break;
+    }
+  }
+  presentIndexCache.set(items, indices);
+  return indices;
+}
+
+/**
+ * Formats the own entries of `items` in index order, skipping holes. `admit` gates each present
+ * entry and never accepts more than `MAX_CONSTRAINT_VALUES`; the scan reports truncation when it
+ * stops early.
  */
 function scanConstraintEntries(
   items: readonly unknown[],
@@ -102,14 +129,11 @@ function scanConstraintEntries(
   format: (value: unknown) => string
 ): { values: string[]; truncated: boolean } {
   const values: string[] = [];
-  const length = items.length;
-  const probes = Math.min(length, MAX_CONSTRAINT_INDEX_PROBES);
-  for (let index = 0; index < probes; index++) {
-    if (!Object.hasOwn(items, index)) continue;
+  for (const index of presentIndices(items)) {
     if (!admit(values.length)) return { values, truncated: true };
     values.push(format(items[index]));
   }
-  return { values, truncated: length > probes };
+  return { values, truncated: false };
 }
 
 function formatConstraintList(items: readonly unknown[]): string {

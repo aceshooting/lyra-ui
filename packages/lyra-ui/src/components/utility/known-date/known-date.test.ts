@@ -874,11 +874,11 @@ describe('min/max bounds', () => {
 
     el.value = '2019-06-01';
     expect(el.internals.validity.rangeUnderflow).to.be.true;
-    expect(el.internals.validationMessage).to.equal('Date must be on or after 2020-01-01.');
+    expect(el.internals.validationMessage).to.equal('Date must be on or after 01/01/2020.');
 
     el.value = '2021-06-01';
     expect(el.internals.validity.rangeOverflow).to.be.true;
-    expect(el.internals.validationMessage).to.equal('Date must be on or before 2020-12-31.');
+    expect(el.internals.validationMessage).to.equal('Date must be on or before 31/12/2020.');
   });
 });
 

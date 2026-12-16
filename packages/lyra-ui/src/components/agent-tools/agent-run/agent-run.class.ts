@@ -85,6 +85,7 @@ export interface AgentRunMetric {
   value: string | number | bigint;
   /** Intl options for a numeric value. Invalid options fall back to default number formatting. */
   format?: Intl.NumberFormatOptions;
+  /** Tone of the value. `primary` renders as `brand`. */
   variant?: BadgeVariant;
 }
 
@@ -553,7 +554,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                   ${message ? html`<span part="status-message">${message}</span>` : nothing}
                 </div>
                 ${ticking
-                  ? html`<lr-generation-metrics
+                  ? html`<lr-generation-metrics .strings=${this.strings}
                       part="elapsed"
                       exportparts="elapsed:elapsed-time"
                       status="running"
@@ -578,7 +579,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                         ? html`
                             ${run.model ? html`<span part="model">${run.model}</span>` : nothing}
                             ${cost !== ''
-                              ? html`<lr-usage-badge part="usage" exportparts="cost:cost" cost-text=${cost}></lr-usage-badge>`
+                              ? html`<lr-usage-badge .strings=${this.strings} part="usage" exportparts="cost:cost" cost-text=${cost}></lr-usage-badge>`
                               : nothing}
                             ${metrics.map(
                               (metric) => html`<span part="metric" data-metric-id=${metric.id}>
@@ -608,7 +609,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
         <div part="body" ?hidden=${steps.length === 0 && !this.hasBodySlot}>
           <slot part="tasks" name="tasks" @slotchange=${this.onBodySlotChange}
             >${steps.length > 0
-              ? html`<lr-task-list .items=${this.taskItemsCache}></lr-task-list>`
+              ? html`<lr-task-list .strings=${this.strings} .items=${this.taskItemsCache}></lr-task-list>`
               : nothing}</slot
           >
           <slot part="tools" name="tools" @slotchange=${this.onBodySlotChange}></slot>

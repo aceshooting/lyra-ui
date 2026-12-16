@@ -10,6 +10,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity, isRecord } from '../retrieval-identity.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 export type { LyraEntity } from '../entity-card/entity-card.class.js';
 import type {
@@ -50,6 +51,11 @@ const DOSSIER_TABS: ReadonlySet<string> = new Set<LyraEntityDossierTab>(['relati
 
 /** Shared empty breakdown, so a confidence without rows keeps one stable `lr-stat.rows` value. */
 const NO_STAT_ROWS: readonly StatRow[] = Object.freeze([]);
+
+/** A confidence text field, or `''` when the runtime value is not text. */
+function confidenceText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
 
 /**
  * The headline confidence KPI shown next to the entity summary. Every field here is caller-supplied
@@ -114,6 +120,9 @@ export type LyraEntityDossierDisclosureDetail =
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * A `confidence` text field that is not a string reaches the stat as empty, a non-array `rows` as
+ * no rows and a non-string `variant` as `neutral`. Per-instance `strings` overrides are forwarded
+ * to every composed child.
  *
  * @customElement lr-entity-dossier
  * @event lr-entity-select - Surfaced unchanged from the embedded entity card, neighbor list, or
@@ -273,7 +282,7 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
       : authored === '' || this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('details');
     if (!this.entity || !isNonBlankIdentity(this.entity.id)) {
       return html`<div part="base" role=${role} aria-label=${label}>
-        <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>
+        <lr-empty part="empty" .strings=${this.strings} heading=${this.localize('noData')}></lr-empty>
       </div>`;
     }
     const entity = this.entity;
@@ -292,60 +301,66 @@ export class LyraEntityDossier extends LyraElement<LyraEntityDossierEventMap> {
             .communityLabel=${this.communityLabel}
             .withoutFocusButton=${this.withoutFocusButton}
             .headingLevel=${this.headingLevel}
+            .strings=${this.strings}
           ></lr-entity-card>
           ${c
             ? html`<lr-stat
                 part="confidence"
-                .label=${c.label}
-                .value=${c.value}
-                .unit=${c.unit ?? ''}
-                .variant=${c.variant ?? 'neutral'}
-                .exactValue=${c.exactValue ?? ''}
-                .caption=${c.caption ?? ''}
-                .rows=${c.rows ?? NO_STAT_ROWS}
+                .strings=${this.strings}
+                .label=${confidenceText(c.label)}
+                .value=${confidenceText(c.value)}
+                .unit=${confidenceText(c.unit)}
+                .variant=${typeof c.variant === 'string' ? c.variant : 'neutral'}
+                .exactValue=${confidenceText(c.exactValue)}
+                .caption=${confidenceText(c.caption)}
+                .rows=${isRuntimeArray(c.rows) ? c.rows : NO_STAT_ROWS}
               ></lr-stat>`
             : nothing}
         </div>
         <lr-tab-group
           part="tabs"
           aria-label=${tabsLabel}
+          .strings=${this.strings}
           .active=${this.activeTab}
           @lr-tab-show=${this.onTabsChange}
           @lr-activate=${this.containTabsEvent}
           @lr-tab-group-select-request=${this.containTabsEvent}
         >
-          <lr-tab panel="relationships"
+          <lr-tab panel="relationships" .strings=${this.strings}
             >${this.localize('neighborListLabel')}</lr-tab
           >
-          <lr-tab panel="chunks"
+          <lr-tab panel="chunks" .strings=${this.strings}
             >${this.localize('chunkInspectorLabel')}</lr-tab
           >
-          <lr-tab panel="provenance"
+          <lr-tab panel="provenance" .strings=${this.strings}
             >${this.localize('provenancePanelLabel')}</lr-tab
           >
-          <lr-tab-panel name="relationships"
+          <lr-tab-panel name="relationships" .strings=${this.strings}
             ><lr-neighbor-list
               part="neighbor-list"
               .rows=${this.neighbors}
               .types=${this.types}
               .groupByRelation=${this.groupByRelation}
               .expandable=${this.expandable}
+              .strings=${this.strings}
             ></lr-neighbor-list
           ></lr-tab-panel>
-          <lr-tab-panel name="chunks"
+          <lr-tab-panel name="chunks" .strings=${this.strings}
             >${this.visitedTabs.has('chunks') ? html`<lr-chunk-inspector
               part="chunk-inspector"
               .chunks=${this.chunks}
               .thresholds=${this.thresholds}
+              .strings=${this.strings}
               @lr-toggle=${this.onSupportingChunkToggle}
             ></lr-chunk-inspector>` : nothing}</lr-tab-panel
           >
-          <lr-tab-panel name="provenance"
+          <lr-tab-panel name="provenance" .strings=${this.strings}
             >${this.visitedTabs.has('provenance') ? html`<lr-provenance-panel
               part="provenance-panel"
               .provenance=${this.provenance}
               .types=${this.types}
               .thresholds=${this.thresholds}
+              .strings=${this.strings}
               @lr-retrieval-disclosure-change=${this.onProvenanceDisclosure}
             ></lr-provenance-panel>` : nothing}</lr-tab-panel
           >

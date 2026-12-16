@@ -15,6 +15,12 @@ function coordinate(value: unknown, fallback: number): number {
   return finiteRange(typeof value === 'number' ? value : NaN, fallback, -WORLD_LIMIT, WORLD_LIMIT);
 }
 
+/** Admits a foreign `{ x, y, z }`: own finite numeric data fields only (accessors are never run),
+ *  clamped to the world limit and frozen; anything else is undefined. */
+export function graphPositionValue(value: unknown): LyraGraphPosition | undefined {
+  return positionValue(value);
+}
+
 function positionValue(value: unknown): LyraGraphPosition | undefined {
   const x = ownGraphValue(value, 'x');
   const y = ownGraphValue(value, 'y');

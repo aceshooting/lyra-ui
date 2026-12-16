@@ -223,7 +223,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   override connectedCallback(): void { super.connectedCallback(); this.syncSource(); }
   override disconnectedCallback(): void { this.clearSourceLifecycle(); super.disconnectedCallback(); }
   override adoptedCallback(): void {
-    this.clearSourceLifecycle(); this.sourcePages.adopted(); this.announcements.adopted(); super.adoptedCallback(); this.syncSource();
+    this.clearSourceLifecycle(); this.sourcePages.adopted(); this.announcements.adopted(); super.adoptedCallback();
   }
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.pairVersion++;
@@ -397,9 +397,10 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
    *  normalize first-wins before the review form receives them. */
   @property({ attribute: false }) rubricKeys: readonly RubricKey[] = EMPTY_KEYS;
 
-  /** Accessible name for the independently interactive comparison grid. Falls back to the
-   *  localized evaluation-runs label when unset or empty, since the grid needs a name. */
-  @property() label = '';
+  /** Accessible name for the independently interactive comparison grid. Omitted, it is
+   *  the localized evaluation-runs label; explicit text is used as given, and an explicit empty
+   *  string leaves the grid without a name. */
+  @property() label?: string;
 
   private get normalizedRuns(): readonly EvalRunResult[] {
     return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);
@@ -581,7 +582,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           .rowKey=${rowKey}
           .selectionMode=${'single'}
           .selectedRowKeys=${this.selectedRowKeysSet(this.effectiveSelectedRunId)}
-          aria-label=${this.label || this.localize('evaluationDashboardRunsLabel')}
+          aria-label=${this.label ?? this.localize('evaluationDashboardRunsLabel')}
           @input=${this.stopOwnedEvent}
           @change=${this.stopOwnedEvent}
           @focus=${this.stopOwnedEvent}

@@ -20,6 +20,8 @@ export function boundedViewerSearchQuery(
   query: string,
   locale: string,
 ): BoundedViewerSearchQuery {
+  // Queries are caller data; a non-string one searches for nothing instead of throwing.
+  if (typeof query !== 'string') return { needle: '', accepted: true };
   if (query.length > VIEWER_SEARCH_QUERY_LIMIT) return { needle: '', accepted: false };
   const needle = query.trim().toLocaleLowerCase(resolveIntlLocale(locale));
   return needle.length <= VIEWER_SEARCH_QUERY_LIMIT
@@ -76,14 +78,15 @@ export class ViewerSearchWorkBudget {
 
   private foldJoined(values: Iterable<string>, locale: string): string | undefined {
     const chunks: string[] = [];
-    const availableWork = this.remaining;
     let retainedCodeUnits = 0;
+    let exhaustedBeforeText = false;
     let asciiOnly = true;
     let inspectedAny = false;
     for (const value of values) {
       inspectedAny = true;
       if (this.remaining <= 0) {
         this.complete = false;
+        exhaustedBeforeText = chunks.length === 0;
         break;
       }
       if (value.length === 0) {
@@ -105,13 +108,17 @@ export class ViewerSearchWorkBudget {
       if (this.remaining <= 0) this.complete = false;
       else this.remaining--;
     }
+    // Nothing could be read at all: that is "did not fit", not an empty field.
+    if (exhaustedBeforeText) return undefined;
     // Locale lower-casing can expand source text (for example U+0130 becomes two code units in
     // English). Reserve output work before asking the engine to allocate the folded string. ASCII
     // is length-preserving; for non-ASCII input, four output code units per source code unit is a
     // conservative bound above the Unicode full-lowercase mappings implemented by supported
     // engines. Inputs that cannot fit both their source and possible folded output fail closed.
     const maximumFoldedCodeUnits = asciiOnly ? retainedCodeUnits : retainedCodeUnits * 4;
-    if (retainedCodeUnits + maximumFoldedCodeUnits > availableWork) {
+    // The source units are already charged, so the folded output must fit what remains now (empty
+    // fields charged one unit each since entry).
+    if (maximumFoldedCodeUnits > this.remaining) {
       this.remaining = 0;
       this.complete = false;
       return undefined;

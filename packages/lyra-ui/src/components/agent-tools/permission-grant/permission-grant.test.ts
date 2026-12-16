@@ -190,7 +190,7 @@ describe('lr-permission-grant', () => {
     const el = await fixture<LyraPermissionGrant>(html`
       <lr-permission-grant aria-label="Read files permission" .strings=${{ permissionGrantAllowOnce: 'Allow this time' }} .requestId=${request.requestId} .label=${request.label} .description=${request.description} .scope=${request.scope} .status=${request.status}></lr-permission-grant>
     `);
-    expect(el.shadowRoot!.querySelector('fieldset')?.getAttribute('aria-label')).to.equal('Read files permission');
+    expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Read files permission');
     expect(el.shadowRoot!.querySelector('[part="decision"]')?.textContent).to.equal('Allow this time');
   });
 
@@ -202,9 +202,9 @@ describe('lr-permission-grant', () => {
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="scope"]')!).overflowWrap).to.equal('anywhere');
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="scope-label"]')!).overflowWrap).to.equal('anywhere');
     const hostWidth = el.getBoundingClientRect().width;
-    const fieldset = el.shadowRoot!.querySelector('[part="base"]')!;
-    expect(fieldset.getBoundingClientRect().width).to.be.at.most(hostWidth);
-    expect(fieldset.scrollWidth).to.be.at.most(fieldset.clientWidth);
+    const group = el.shadowRoot!.querySelector('[part="base"]')!;
+    expect(group.getBoundingClientRect().width).to.be.at.most(hostWidth);
+    expect(group.scrollWidth).to.be.at.most(group.clientWidth);
   });
 });
 

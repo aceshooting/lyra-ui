@@ -28,6 +28,7 @@ describe('lr-chat-viewport live-settle', () => {
     viewport.append(row);
     await waitUntil(() => sinkTexts('polite').includes('first token'), 'append-time text is announced');
     row.textContent = 'first token and the rest';
+    // wait-reason: with liveSettle unset, nothing may announce the grown text; wait past several settle windows to prove it
     await aTimeout(SETTLE * 3);
     expect(sinkTexts('polite')).to.deep.equal(['first token']);
   });
@@ -43,6 +44,7 @@ describe('lr-chat-viewport live-settle', () => {
     expect(sinkTexts('polite')).to.deep.equal([]);
     await waitUntil(() => sinkTexts('polite').length > 0, 'the settled text is announced', { timeout: 3000 });
     expect(sinkTexts('polite')).to.deep.equal([final]);
+    // wait-reason: asserting no second announcement lands after the settled one, over several settle windows
     await aTimeout(SETTLE * 3);
     expect(sinkTexts('polite')).to.deep.equal([final]);
   });
@@ -56,6 +58,7 @@ describe('lr-chat-viewport live-settle', () => {
     message.status = 'streaming';
     message.textContent = 'Partial';
     viewport.append(message);
+    // wait-reason: a streaming message must stay unannounced well past the settle window
     await aTimeout(SETTLE * 5);
     expect(sinkTexts('polite').some((text) => text.includes('Partial'))).to.equal(false);
     message.textContent = 'Partial answer, now complete.';
@@ -81,6 +84,7 @@ describe('lr-chat-viewport live-settle', () => {
     streaming.content = 'Shadow';
     wrapper.append(streaming);
     viewport.append(busy, wrapper);
+    // wait-reason: busy and streaming content must stay unannounced well past the settle window
     await aTimeout(SETTLE * 5);
     expect(sinkTexts('polite')).to.deep.equal([]);
     busy.removeAttribute('aria-busy');
@@ -130,8 +134,10 @@ describe('lr-chat-viewport live-settle', () => {
     await aTimeout(0);
     const parent = viewport.parentNode!;
     viewport.remove();
+    // wait-reason: a removed viewport must not announce while detached, over several settle windows
     await aTimeout(SETTLE * 5);
     parent.append(viewport);
+    // wait-reason: the reconnected viewport must still hold the detached text back for several settle windows
     await aTimeout(SETTLE * 5);
     expect(sinkTexts('polite')).to.deep.equal([]);
   });
@@ -142,6 +148,7 @@ describe('lr-chat-viewport live-settle', () => {
     );
     const row = document.createElement('div');
     viewport.append(row);
+    // wait-reason: an empty child must stay unannounced well past the settle window
     await aTimeout(SETTLE * 5);
     expect(sinkTexts('polite')).to.deep.equal([]);
     row.textContent = 'Late first token';

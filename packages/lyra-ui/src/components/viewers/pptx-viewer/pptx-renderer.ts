@@ -1,0 +1,25 @@
+import { html, type TemplateResult } from 'lit';
+import type { AnchorTargetCapabilities } from '../../../internal/document-anchors.js';
+import type { LyraDocumentFile } from '../../../internal/document-renderer-registry.js';
+
+/** The renderer descriptor shared by the eager `lr-pptx-viewer` entry and its lazy register-only
+ *  entry, so whichever registers last forwards the same file fields. */
+export const PPTX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+export function matchesPptxFile(file: LyraDocumentFile): boolean {
+  return file.name.toLowerCase().endsWith('.pptx');
+}
+
+export function pptxRendererCapabilities(): AnchorTargetCapabilities {
+  return { anchors: ['text-quote', 'fragment', 'page'], search: true, textSelect: true };
+}
+
+export function renderPptxFile(file: LyraDocumentFile): TemplateResult {
+  return html`<lr-pptx-viewer
+    src=${file.src}
+    .data=${file.data ?? null}
+    name=${file.name}
+    .anchor=${file.anchor ?? null}
+    .highlights=${file.highlights ?? []}
+  ></lr-pptx-viewer>`;
+}

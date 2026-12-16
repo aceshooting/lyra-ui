@@ -1,4 +1,4 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, observeOwnedCollectionWrites } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -127,6 +127,13 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     if (args[0] === 'hiddenTypes') markVetoGuardWrite(this.hiddenTypesGuard);
     super.requestUpdate(...args);
   }
+
+  constructor() {
+    super();
+    // A listener writing back the array it already assigned never reaches requestUpdate(): the
+    // collection boundary treats that repeat as a no-op, so it is observed there instead.
+    observeOwnedCollectionWrites(this, 'hiddenTypes', () => markVetoGuardWrite(this.hiddenTypesGuard));
+  }
   /** Renders a read-only legend (no buttons, no toggling). */
   @property({ type: Boolean, attribute: 'without-interaction', reflect: true })
   withoutInteraction = false;
@@ -208,11 +215,10 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
   }
 
   override render(): TemplateResult {
+    // A row without a nonblank label never claims its id, so a later valid duplicate still renders.
     const types = firstByRetrievalIdentity(
       this.types,
-      (type) => type?.id
-    ).filter(
-      (type) => typeof type?.label === 'string' && type.label.trim().length > 0
+      (type) => (typeof type?.label === 'string' && type.label.trim().length > 0 ? type.id : undefined)
     );
     const total = types.length;
     if (total > MAX_RENDERED_TYPES) types.length = MAX_RENDERED_TYPES;
@@ -225,20 +231,18 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
     const hiddenTypes = new Set(canonicalIdentityList(this.hiddenTypes));
     const counts = this.counts;
     const numberFormat = getNumberFormat(this.effectiveLocale);
-    return html`
-      <div
+    // Flush bindings: a preserving inherited `white-space` would render template indentation.
+    return html`<div
         part="base"
         role=${groupRole ?? nothing}
         aria-label=${groupLabel ?? nothing}
-      >
-        ${types.map((type, index) => {
+      >${types.map((type, index) => {
           const visible = !hiddenTypes.has(type.id);
           // The graph's own live palette, so a theme switch repaints both alike.
           const color = sanitizeCssColor(type.color) ?? `var(--lr-graph-cat-${(index % 8) + 1})`;
           // Own entries only: an inherited key such as `toString` is not a count.
           const count = counts && Object.hasOwn(counts, type.id) ? counts[type.id] : undefined;
-          const content = html`
-            <svg
+          const content = html`<svg
               part="swatch"
               viewBox="0 0 12 12"
               width="12"
@@ -249,14 +253,11 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
               ${!visible
                 ? svg`<line x1="0" y1="12" x2="12" y2="0" stroke="currentColor" stroke-width="1.5"></line>`
                 : nothing}
-            </svg>
-            <span part="label">${type.label}</span>
-            ${count != null
+            </svg><span part="label">${type.label}</span>${count != null
               ? html`<span part="count"
                   >${numberFormat.format(finiteCount(count))}</span
                 >`
-              : nothing}
-          `;
+              : nothing}`;
           return !this.withoutInteraction
             ? html`<button
                 part="item"
@@ -264,20 +265,14 @@ export class LyraGraphLegend extends LyraElement<LyraGraphLegendEventMap> {
                 aria-pressed=${visible ? 'true' : 'false'}
                 ?data-hidden=${!visible}
                 @click=${() => this.toggle(type)}
-              >
-                ${content}
-              </button>`
+              >${content}</button>`
             : html`<div part="item" role=${list ? 'listitem' : nothing} ?data-hidden=${!visible}>${content}</div>`;
-        })}
-      </div>
-      ${total > types.length
+        })}</div>${total > types.length
         ? html`<p part="limit" role="note">${this.localize('graphDataListLimit', undefined, {
             shown: this.formatLocaleNumber(types.length),
             total: this.formatLocaleNumber(total),
           })}</p>`
-        : nothing}
-      <div part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</div>
-    `;
+        : nothing}<div part="live-region" class="sr-only" aria-hidden="true">${this.liveText}</div>`;
   }
 }
 

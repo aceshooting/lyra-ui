@@ -132,6 +132,9 @@ export type LyraProvenancePanelDisclosureDetail =
  *
  * Public collection properties take bounded, clone-owned readonly snapshots. Create a new
  * collection and reassign it after changes; mutating the assigned array does not update the view.
+ * An entity whose `label` or `type` is not text renders that field as absent (the chip's localized
+ * untitled name, no type) rather than coerced text. Per-instance `strings` overrides are forwarded
+ * to every composed child.
  *
  * @customElement lr-provenance-panel
  * @event lr-retrieval-disclosure-change - A section or chunk disclosure changed. Detail includes
@@ -334,6 +337,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
       >
         <lr-empty
           part="empty"
+          .strings=${this.strings}
           heading=${this.localize('provenanceEmpty')}
         ></lr-empty>
       </div>`;
@@ -351,13 +355,16 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           entities.length,
           () => html`<div part="entity-row" class="entity-row">
             ${repeat(sections.limitedEntities, (entity) => entity.id, (entity) => {
-              const typeLabel =
-                typeLabels.get(entity.type as string) ?? entity.type ?? '';
+              // Runtime rows may carry a missing or non-text label/type; neither may reach the chip
+              // as coerced text. A missing label takes the chip's localized untitled name.
+              const type = typeof entity.type === 'string' ? entity.type : '';
+              const typeLabel = (type && typeLabels.get(type)) || type;
               return html`<lr-entity-chip
                 entity-id=${entity.id}
-                text=${entity.label}
-                type=${entity.type ?? ''}
+                text=${typeof entity.label === 'string' ? entity.label : ''}
+                type=${type}
                 type-label=${typeLabel}
+                .strings=${this.strings}
               ></lr-entity-chip>`;
             })}
           </div>`
@@ -368,7 +375,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           relationships.length,
           () => html`<div class="stack">
             ${repeat(sections.relationshipRows, (row) => row.key,
-              (r) => html`<lr-path-strip .path=${r.path}></lr-path-strip>`
+              (r) => html`<lr-path-strip .path=${r.path} .strings=${this.strings}></lr-path-strip>`
             )}
           </div>`
         )}
@@ -384,6 +391,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
                 html`<lr-community-card
                   size="s"
                   .community=${c}
+                  .strings=${this.strings}
                 ></lr-community-card>`
             )}
           </div>`
@@ -395,6 +403,7 @@ export class LyraProvenancePanel extends LyraElement<LyraProvenancePanelEventMap
           () => html`<lr-chunk-inspector
             size="s"
             .chunks=${sections.limitedChunks}
+            .strings=${this.strings}
             .thresholds=${this.thresholds}
             @lr-toggle=${(event: LyraChunkInspectorEventMap['lr-toggle']) => {
               if (event.composedPath()[0] !== event.currentTarget) return;

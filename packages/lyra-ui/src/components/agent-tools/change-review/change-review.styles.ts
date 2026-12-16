@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { activeFill, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host { ${blockHost} }
@@ -18,6 +18,6 @@ export const styles = css`
   [part='hunk-header'] { display: flex; flex-wrap: wrap; gap: var(--lr-space-s); justify-content: space-between; overflow-wrap: anywhere; margin-block-end: var(--lr-space-s); }
   [part='status'], [part='empty'], [part='limit'] { color: var(--lr-color-text-quiet); }
   [part='actions'] { display: flex; flex-wrap: wrap; gap: var(--lr-space-xs); margin-block-start: var(--lr-space-s); }
-  [part='file-header'] { transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast); }
+  [part='file-header'] { ${interactiveTransition} }
   @media (prefers-reduced-motion: reduce) { [part='file-header'] { transition: none; } }
 `;

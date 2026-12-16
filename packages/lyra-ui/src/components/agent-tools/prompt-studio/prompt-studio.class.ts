@@ -248,7 +248,8 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated && !this.isUpdatePending) {
+    // Seeds from the committed render, so a crossing still waiting to render is announced.
+    if (this.hasUpdated) {
       const notice = this.renderRoot.querySelector('[part="size-notice"]')?.textContent ?? '';
       this.announcements.transition('workspace-size', notice ? 'large' : 'normal', '', 'polite', true);
     }

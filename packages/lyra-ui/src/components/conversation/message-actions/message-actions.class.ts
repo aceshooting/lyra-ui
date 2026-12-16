@@ -921,7 +921,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     switch (type) {
       case 'copy':
         return this.copyText
-          ? html`<lr-copy-button
+          ? html`<lr-copy-button .strings=${this.strings}
               part="copy-button"
               .disabled=${this.disabled}
               .value=${this.copyText}
@@ -931,7 +931,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
             ></lr-copy-button>`
           : nothing;
       case 'regenerate':
-        return html`<lr-icon-button
+        return html`<lr-icon-button .strings=${this.strings}
           part="regenerate-button"
           .disabled=${this.disabled}
           exportparts="button:regenerate-button-control"
@@ -941,7 +941,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           ${regenerateIcon()}
         </lr-icon-button>`;
       case 'edit':
-        return html`<lr-icon-button
+        return html`<lr-icon-button .strings=${this.strings}
           part="edit-button"
           .disabled=${this.disabled}
           exportparts="button:edit-button-control"
@@ -951,7 +951,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           ${pencilIcon()}
         </lr-icon-button>`;
       case 'feedback':
-        return html`<lr-message-feedback
+        return html`<lr-message-feedback .strings=${this.strings}
           part="feedback"
           .disabled=${this.disabled}
           .rating=${this.feedbackRating}

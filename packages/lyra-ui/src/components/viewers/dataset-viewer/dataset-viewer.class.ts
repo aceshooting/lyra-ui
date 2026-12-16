@@ -5,6 +5,7 @@ export type DatasetViewerSource = LyraTabularSource;
 import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { TabularInputSnapshot, tabularInputLimits, type TabularInputLimits } from '../../../internal/tabular-viewer-target.js';
 import { parseDelimitedRecordsYielding, snapshotViewerRows, ownTableValue } from '../../../internal/delimited-data.js';
+import { utf8ByteLength } from '../../../internal/utf8.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -31,7 +32,7 @@ import {
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import { styles } from './dataset-viewer.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
+import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, ownCellRangeAnchor, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 export type {
@@ -278,7 +279,6 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       return Object.freeze({ fields: fieldList, rows: Object.freeze([] as Record<string, string>[]) as Record<string, string>[] });
     }
     const rows: Record<string, string>[] = [];
-    const encoder = new TextEncoder();
     for (let index = 0; index < rowCount; index++) {
       const source = ownTableValue(records, String(index));
       if (typeof source !== 'object' || source === null) throw new TypeError('Invalid table input.');
@@ -293,7 +293,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
         }
         const text = cell == null ? '' : String(cell);
         if (text.length > limits.bytes - budget.bytes) throw new LyraResourceLimitError();
-        budget.bytes += encoder.encode(text).byteLength;
+        budget.bytes += utf8ByteLength(text);
         if (budget.bytes > limits.bytes) throw new LyraResourceLimitError();
         record[field] = text;
       }
@@ -356,9 +356,11 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     locale: () => this.effectiveLocale,
     schedule: (callback, key) => this.scheduleAfterUpdate(callback, key),
     load: () => this.load(),
-    research: (query) => this.search(query),
+    // A re-search scheduled for the legacy document must not query a source assigned since.
+    research: (query) => this.dataSource === undefined ? this.search(query) : Promise.resolve(0),
     jump: (match) => this.jumpToCell(match.row, match.col),
-    teardown: () => this.transport.cancel(),
+    // A genuine disconnect drops the document; the query survives and runs again after the reload.
+    teardown: () => this.releaseDocument(),
     pageScroll: () => this.scrollMode === 'page',
     supersededInputs: () => this.dataSource !== undefined ? ['src', 'table'] : this.input.value !== undefined ? ['src'] : [],
   });
@@ -418,7 +420,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
   protected override willUpdate(changed: PropertyValues): void {
     this.provider.update();
     super.willUpdate(changed); // reaches DocumentAnchorTarget's own willUpdate (declarative `anchor`)
-    this.tableController.willUpdate(changed, this.highlights, this.activeHighlightId, false); // dataset-viewer has no sheets
+    this.tableController.willUpdate(changed, this.highlights, this.activeHighlightId, false, this.fetchState); // dataset-viewer has no sheets
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -431,14 +433,26 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }
 
+  private releaseDocument(): void {
+    this.jumpGeneration++;
+    this.transport.cancel();
+    if (this.fetchState.kind !== 'idle') this.fetchState = { kind: 'idle' };
+    this.tableController.activeRowKey = '';
+  }
+
   private async load(): Promise<void> {
-    if (this.dataSource !== undefined) return;
+    if (this.dataSource !== undefined) {
+      // The source owns the display, so a previous document is released rather than retained.
+      this.releaseDocument();
+      return;
+    }
     this.tableController.lastLoadSrc = this.src;
     if (this.input.value !== undefined) {
       this.transport.cancel();
       try {
         const table = this.input.admitted(this.limits)!;
         this.fetchState = table.rows.length && table.fields.length ? { kind: 'loaded', table } : { kind: 'empty' };
+        this.tableController.replaySearch();
       } catch (error) {
         this.fetchState = {
           kind: 'error',
@@ -513,13 +527,17 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
 
   // -- anchor resolution ---------------------------------------------------------------------------
 
+  /** Identifies the newest cell jump; an older one resuming after an await stops there. */
+  private jumpGeneration = 0;
+
   /** Scrolls raw-grid `(rawRow, col)` into view -- shared by `applyAnchor()` and every search
    *  navigation method, so both stay byte-identical in how a coordinate becomes a scroll. */
   private async jumpToCell(rawRow: number, col: number): Promise<boolean> {
     const loadedState = this.fetchState;
     if (loadedState.kind !== 'loaded') return false;
     const ownerDocument = this.ownerDocument;
-    const isCurrent = (): boolean => this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
+    const jump = ++this.jumpGeneration;
+    const isCurrent = (): boolean => jump === this.jumpGeneration && this.isConnected && this.ownerDocument === ownerDocument && this.fetchState === loadedState;
     const { fields, rows } = loadedState.table;
     if (
       rawRow < 1 ||
@@ -528,6 +546,9 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
       col >= fields.length
     )
       return false;
+    // The column and header cells exist only once this table has rendered.
+    await this.updateComplete;
+    if (!isCurrent()) return false;
     await this.tableController.showColumn(this.fetchState, col, this.renderRoot.querySelector('[part="body"]'));
     if (!isCurrent()) return false;
     const bodyIndex = rawRow - 2; // -1 raw(1-based) -> 0-based, -1 for the always-present header row
@@ -556,8 +577,9 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (this.dataSource !== undefined) return this.provider.revealAnchor(anchor);
-    if (anchor.kind !== 'cell-range' || anchor.sheet) return false; // dataset-viewer has no sheets
-    const parsed = parseCellRange(anchor.range);
+    const cellRange = ownCellRangeAnchor(anchor);
+    if (!cellRange || cellRange.sheet) return false; // dataset-viewer has no sheets
+    const parsed = parseCellRange(cellRange.range);
     if (!parsed) return false;
     return this.jumpToCell(parsed.startRow + 1, parsed.startCol);
   }
@@ -601,6 +623,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
    *  0-match/no-active-index state. */
   clearSearch(): void {
     if (this.dataSource !== undefined) { this.provider.clearSearch(); return; }
+    this.jumpGeneration++; // a search still revealing its first match must not restore the row
     this.tableController.clearSearch();
   }
 

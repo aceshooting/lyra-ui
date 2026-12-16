@@ -1113,3 +1113,55 @@ describe('blank label', () => {
     expect(part(empty).hasAttribute('aria-level')).to.equal(false);
   });
 });
+
+describe('legacy paging and row menu event boundary', () => {
+  const many = Array.from({ length: 150 }, (_, index): KnowledgeSource => ({ id: `m${index}`, name: `Many ${index}`, syncStatus: 'synced' }));
+  async function nextPage(el: LyraKnowledgeBase): Promise<void> {
+    const pager = tableEl(el).shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="pagination"]');
+    expect(pager !== null, 'legacy sources beyond one page render a pager').to.equal(true);
+    await pager!.updateComplete;
+    pager!.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next-button"]')!.click();
+    await waitUntil(() => tableEl(el).page === 2);
+    await el.updateComplete;
+  }
+
+  it('pages legacy sources past the first 100 rows and keeps that page across re-renders', async () => {
+    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .sources=${many}></lr-knowledge-base>`);
+    await tableEl(el).updateComplete;
+    await nextPage(el);
+    await tableEl(el).updateComplete;
+    expect(rowCells(el, 'source-name').map(cell => cell.textContent?.trim())[0]).to.equal('Many 100');
+    el.label = 'Renamed'; await el.updateComplete; await tableEl(el).updateComplete;
+    expect(tableEl(el).page).to.equal(2);
+  });
+
+  it('shows the provider first page when switching from a later legacy page', async () => {
+    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .sources=${many}></lr-knowledge-base>`);
+    await tableEl(el).updateComplete;
+    await nextPage(el);
+    const value: KnowledgeSource = { id: 'p0', name: 'Provider 0', syncStatus: 'synced' };
+    el.dataSource = { revision: 1, lookup: async () => [], locate: async () => null, query: async () => ({
+      total: 1, summary: { total: 1, synced: 1, syncing: 0, attention: 0 }, rows: [{ key: 'p0', order: 0, value }] }) };
+    await waitUntil(() => el.sourceTotal === 1 && tableEl(el)?.rows[0]?.id === 'p0');
+    await tableEl(el).updateComplete;
+    expect(tableEl(el).page).to.equal(1);
+  });
+
+  it('keeps row menu lifecycle events inside the component, so an outer veto cannot block them', async () => {
+    const el = await fixture<LyraKnowledgeBase>(html`<lr-knowledge-base .sources=${sources}></lr-knowledge-base>`);
+    const seen: string[] = [];
+    const veto = (event: Event) => { seen.push(event.type); event.preventDefault(); };
+    const names = ['lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide'];
+    for (const name of names) document.addEventListener(name, veto);
+    try {
+      const dropdown = dropdownFor(el, 0);
+      await dropdown.show();
+      expect(dropdown.open).to.equal(true);
+      await dropdown.hide();
+      expect(dropdown.open).to.equal(false);
+      expect(seen).to.deep.equal([]);
+    } finally {
+      for (const name of names) document.removeEventListener(name, veto);
+    }
+  });
+});

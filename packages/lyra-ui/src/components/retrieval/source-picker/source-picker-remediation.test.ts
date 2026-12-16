@@ -1,4 +1,5 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { contrastRatio, effectiveBackground, toRgba } from '../../../../test/color-contrast.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-source-picker.js';
@@ -229,5 +230,45 @@ describe('lr-source-picker focus repair, empty folders and filtered folders', ()
     disclosure('Reports').click();
     await el.updateComplete;
     expect(rowLabels(el)).to.deep.equal(['Reports', 'Quarterly', 'Q3 summary', 'Notes']);
+  });
+});
+
+it('keeps the readonly select-all label readable while its box stays dimmed', async () => {
+  const el = await fixture<LyraSourcePicker>(html`<lr-source-picker readonly
+    .sources=${[{ id: 'a', label: 'Alpha' }]}></lr-source-picker>`);
+  const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="select-all-control"]')!;
+  await control.updateComplete;
+  // Multiplies the opacity of every element the label paints through, up to the picker.
+  const opacityOf = (start: Element): number => {
+    let opacity = 1;
+    for (let node: Element | null = start; node && node !== el;
+      node = node.parentElement ?? (node.getRootNode() as ShadowRoot).host ?? null) opacity *= Number(getComputedStyle(node).opacity);
+    return opacity;
+  };
+  const label = control.shadowRoot!.querySelector('[part~="label"]')!;
+  // An unpainted page shows the white canvas.
+  const found = effectiveBackground(el);
+  const background = toRgba(found)[3] === 0 ? 'rgb(255 255 255)' : found;
+  const alpha = opacityOf(label);
+  const back = toRgba(background);
+  const painted = toRgba(getComputedStyle(label).color).map((channel, index) => Math.round(channel * alpha + back[index]! * (1 - alpha)));
+  expect(contrastRatio(`rgb(${painted.slice(0, 3).join(' ')})`, background)).to.be.at.least(4.5);
+  expect(opacityOf(control.shadowRoot!.querySelector('[part~="box"]')!)).to.be.lessThan(1);
+});
+
+describe('source-picker disclosure direction', () => {
+  it('turns and mirrors the wrapping disclosure part, not the svg inside it', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div dir="rtl"><lr-source-picker
+      .sources=${[{ id: 'f', label: 'Folder', children: [{ id: 'c', label: 'Child' }] }]}></lr-source-picker></div>`);
+    const el = wrapper.querySelector<LyraSourcePicker>('lr-source-picker')!;
+    await el.updateComplete;
+    const disclosure = el.shadowRoot!.querySelector<HTMLElement>('[part="disclosure"]')!;
+    const glyph = disclosure.querySelector('svg')!;
+    expect(getComputedStyle(disclosure).transform, 'collapsed RTL mirrors the part').to.not.equal('none');
+    expect(getComputedStyle(glyph).transform, 'the glyph itself is untouched').to.equal('none');
+    disclosure.click();
+    await el.updateComplete;
+    await waitUntil(() => getComputedStyle(disclosure).transform !== 'none' && el.shadowRoot!.querySelectorAll('[role="treeitem"]').length === 2);
+    expect(getComputedStyle(glyph).transform).to.equal('none');
   });
 });

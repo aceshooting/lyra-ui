@@ -944,3 +944,79 @@ it('keeps repaired focus on the next pending row after invalidation unmounts an 
   await Promise.resolve();
   expect(el.shadowRoot!.activeElement === rowFor(el, 'call-2')).to.equal(true);
 });
+
+describe('outcome announcements of a held decision', () => {
+  /** Opens `id`'s review and presses Approve, leaving the request pending. */
+  async function approve(el: LyraApprovalQueue, id: string): Promise<LyraToolApprovalDialog> {
+    rowFor(el, id).click();
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
+    await dialog.updateComplete;
+    return dialog;
+  }
+
+  async function resolveExternally(el: LyraApprovalQueue): Promise<string[]> {
+    const before = politeAnnouncements().length;
+    el.requests = [{ ...requests[0]!, status: 'approved' }];
+    await el.updateComplete;
+    return politeAnnouncements().slice(before);
+  }
+
+  it('stays silent after the deferred decision was rejected', async () => {
+    const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+    let reject!: (reason: Error) => void;
+    el.addEventListener('lr-approval-decision-request', (event) => {
+      event.detail.waitUntil!(new Promise((_resolve, fail) => { reject = fail; }));
+    }, { once: true });
+    await approve(el, 'call-1');
+    expect(el.pendingApproval).to.equal('approve');
+    reject(new Error('save failed'));
+    await waitUntil(() => el.pendingApproval === null, 'the rejected decision bounces back');
+    expect(el.open).to.equal(true);
+    expect(await resolveExternally(el)).to.deep.equal([]);
+  });
+
+  for (const [name, abandon] of [
+    ['closes', (el: LyraApprovalQueue): void => { el.open = false; }],
+    ['deselects', (el: LyraApprovalQueue): void => { el.selectedInvocationId = null; }],
+  ] as const) {
+    it(`stays silent once the host ${name} the held review`, async () => {
+      const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+      el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
+      await approve(el, 'call-1');
+      expect(el.pendingApproval).to.equal('approve');
+      abandon(el);
+      await el.updateComplete;
+      expect(await resolveExternally(el)).to.deep.equal([]);
+    });
+  }
+
+  it('announces once when the host resolves and closes a held decision together', async () => {
+    const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+    el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
+    await approve(el, 'call-1');
+    el.open = false;
+    expect(await resolveExternally(el)).to.deep.equal(['Approved']);
+    expect(await resolveExternally(el)).to.deep.equal([]);
+  });
+
+  for (const order of ['before', 'after'] as const) {
+    it(`announces once when the request resolves ${order} its deferred decision settles`, async () => {
+      const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+      let settle!: () => void;
+      el.addEventListener('lr-approval-decision-request', (event) => {
+        event.detail.waitUntil!(new Promise<void>((resolve) => { settle = resolve; }));
+      }, { once: true });
+      const dialog = await approve(el, 'call-1');
+      const spoken: string[] = [];
+      if (order === 'before') spoken.push(...await resolveExternally(el));
+      settle();
+      await waitUntil(() => !dialog.open, 'the settled decision closes the dialog');
+      await el.updateComplete;
+      spoken.push(...await resolveExternally(el), ...await resolveExternally(el));
+      expect(spoken).to.deep.equal(['Approved']);
+    });
+  }
+});

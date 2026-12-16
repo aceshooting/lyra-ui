@@ -806,3 +806,21 @@ describe('lr-source-list batched and forwarded items', () => {
     expect(Math.round(label.getBoundingClientRect().right)).to.be.at.most(Math.round(header.getBoundingClientRect().right));
   });
 });
+
+it('mirrors the collapsed disclosure chevron under dir="rtl" and not once expanded', async () => {
+  const toggleTransform = async (dir: 'ltr' | 'rtl', expanded: boolean): Promise<string> => {
+    const wrapper = await fixture<HTMLDivElement>(
+      html`<div dir=${dir}><lr-source-list ?expanded=${expanded}></lr-source-list></div>`,
+    );
+    const el = wrapper.querySelector('lr-source-list') as LyraSourceList;
+    await el.updateComplete;
+    return getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!).transform;
+  };
+  const ltr = await toggleTransform('ltr', false);
+  const rtl = await toggleTransform('rtl', false);
+  expect(rtl, 'the collapsed chevron points the other way in RTL').to.not.equal(ltr);
+  expect(rtl).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+  expect(await toggleTransform('rtl', true), 'expanded uses the same open chevron in both directions').to.equal(
+    await toggleTransform('ltr', true),
+  );
+});

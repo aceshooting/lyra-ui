@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-entity-chip.js';
 import type { LyraEntityChip } from '../../lr-entity-chip.js';
 
@@ -87,4 +87,29 @@ it('adds no template whitespace to white-space preserving prose', async () => {
   await chip.updateComplete;
   expect(chip.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!.hidden).to.equal(false);
   expect(renderedTemplateWhitespace(chip, { allow: (text) => text.getRootNode() !== chip.shadowRoot })).to.deep.equal([]);
+});
+
+it('keeps the focus ring while a keyboard-focused chip is pressed under forced colors', async function () {
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraEntityChip>(html`<lr-entity-chip entity-id="e1" text="Alpha"></lr-entity-chip>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await focusByKeyboard(base);
+    const focusedWidth = getComputedStyle(base).outlineWidth;
+    expect(parseFloat(focusedWidth)).to.be.greaterThan(0);
+    // A keyboard press is claimed by the chip, so press with the pointer on the focused chip.
+    const box = base.getBoundingClientRect();
+    await sendMouse({ type: 'move', position: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] });
+    await sendMouse({ type: 'down' });
+    try {
+      if (!base.matches(':active') || !base.matches(':focus-visible')) this.skip();
+      expect(getComputedStyle(base).outlineWidth).to.equal(focusedWidth);
+    } finally {
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+    }
+  } finally {
+    await setForcedColors('none');
+  }
 });

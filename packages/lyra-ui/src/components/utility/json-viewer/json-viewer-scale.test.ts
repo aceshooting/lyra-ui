@@ -47,3 +47,15 @@ it('reopens a manually collapsed ancestor when navigating to its search match', 
   expect(seam.expandedOverrides.get('[0]')).to.equal(true);
   expect(el.shadowRoot!.querySelector('[part="value"][data-active]')?.textContent).to.include('Match one');
 });
+
+it('renders a chevron only where a row can expand, keeping leaf keys aligned with container keys', async () => {
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer .data=${{ leaf: 1, branch: { inner: 2 }, empty: {} }}></lr-json-viewer>`);
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll('[part="toggle"][hidden]').length).to.equal(3);
+  expect(root.querySelectorAll('[part="toggle"][hidden] svg').length).to.equal(0);
+  expect(root.querySelectorAll('[part="toggle"]:not([hidden]) svg').length).to.equal(2);
+  const left = (name: string): number => [...root.querySelectorAll('[part="key"]')]
+    .find((key) => key.textContent === name)!.getBoundingClientRect().left;
+  expect(left('leaf')).to.be.closeTo(left('branch'), 0.5);
+  expect(left('empty')).to.be.closeTo(left('branch'), 0.5);
+});

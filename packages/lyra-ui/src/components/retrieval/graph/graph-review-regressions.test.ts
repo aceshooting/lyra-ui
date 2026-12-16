@@ -70,7 +70,7 @@ for (const flushed of [false, true]) it(`commits the latest canvas drag position
   work.canvasDragNode = node; work.canvasPointerId = 7;
   const canvas = graph.shadowRoot!.querySelector('canvas')!;
   const bounds = canvas.getBoundingClientRect;
-  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
   try {
     canvas.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 130, clientY: 90 }));
     if (flushed) { work.simulation.tick(); work.flushCanvasDrag(); }

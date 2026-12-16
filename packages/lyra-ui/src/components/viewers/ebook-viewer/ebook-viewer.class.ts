@@ -233,14 +233,66 @@ function registerNetworkSilentChapters(book: SafeEpubBook): void {
   savedCallable(contentHooks, 'register')?.(silenceChapterNetwork);
 }
 
+/** The chapter policy as the very first markup of a serialized chapter. */
+const EPUB_CHAPTER_POLICY_PREFIX =
+  `<meta http-equiv="Content-Security-Policy" content="${EPUB_CHAPTER_CONTENT_SECURITY_POLICY}"/>`;
+
+/**
+ * Prefixes every serialized chapter with the policy `<meta>`. The chapter frame parses its
+ * `srcdoc` as HTML, which places a leading `<meta>` in the implied `<head>` before any chapter
+ * markup, so the policy applies whatever the chapter's own structure: a misplaced or nested
+ * `<head>`, a foreign (SVG) or prefixed root, or chapter text that epub.js's archive-resource
+ * substitution rewrites (that serialize hook replaces manifest paths anywhere in the markup,
+ * including inside the `<meta>` the content hook inserted). Registered once the book is ready, so it
+ * runs after that substitution and reads the substituted `section.output`.
+ */
+function prefixChapterPolicy(_output: unknown, section: unknown): void {
+  if (!isObjectValue(section)) return;
+  const output = inheritedDataValue(section, 'output');
+  if (typeof output !== 'string') return;
+  (section as { output: string }).output = EPUB_CHAPTER_POLICY_PREFIX + output;
+}
+
+function registerPolicyPrefixedChapters(book: SafeEpubBook): void {
+  const serializeHooks = inheritedDataValue(inheritedDataValue(book.spine, 'hooks'), 'serialize');
+  savedCallable(serializeHooks, 'register')?.(prefixChapterPolicy);
+}
+
+/** Settles with `ready`, or rejects with epub.js's `openFailed` error: a book whose archive or
+ *  package document cannot be read reports only that event and never settles `ready`. */
+function readyOrOpenFailed(value: object, ready: Promise<void>): Promise<void> {
+  const on = savedCallable(value, 'on');
+  if (!on) return ready;
+  const off = savedCallable(value, 'off');
+  const settled = new Promise<void>((resolve, reject) => {
+    const detach = (): void => {
+      try { off?.('openFailed', failed); } catch { /* Detaching an optional listener cannot fail the load. */ }
+    };
+    const failed = (error: unknown): void => {
+      detach();
+      reject(error instanceof Error ? error : new Error('The EPUB could not be opened.'));
+    };
+    try {
+      on('openFailed', failed);
+    } catch {
+      // A peer without a working event API still settles through `ready`.
+    }
+    ready.then(() => { detach(); resolve(); }, (error: unknown) => { detach(); reject(error); });
+  });
+  // A load that never reaches its `await` (an earlier peer failure) must not leave this unhandled.
+  settled.catch(() => undefined);
+  return settled;
+}
+
 /** Captures mandatory book capabilities once, and captures optional navigation only after
  * `ready` settles, when epub.js has finished loading its navigation document. */
 function normalizeBook(value: unknown): SafeEpubBook | undefined {
   if (!isObjectValue(value)) return undefined;
-  const ready = savedThenable(inheritedDataValue(value, 'ready'));
+  const peerReady = savedThenable(inheritedDataValue(value, 'ready'));
   const renderTo = savedCallable(value, 'renderTo');
   const destroy = savedCallable(value, 'destroy');
-  if (!ready || !renderTo || !destroy) return undefined;
+  if (!peerReady || !renderTo || !destroy) return undefined;
+  const ready = readyOrOpenFailed(value, peerReady);
   let navigationCaptured = false;
   let navigation: unknown;
   const getNavigation = (): unknown => {
@@ -504,8 +556,13 @@ class LyraEbookViewerBase extends LyraElement<LyraEbookViewerEventMap> {}
  * Genuine native selections from a chapter iframe use platform Selection accessors; arbitrary
  * peer accessors remain uninvoked. Selected text and rectangles retain the shared bounded limits.
  *
+ * Every serialized chapter starts with a network-silencing Content-Security-Policy `<meta>`, added
+ * after epub.js's archive-resource substitution, so chapter structure or resource names cannot
+ * displace it. Replacing or clearing `src` cancels a pending anchor retry, which resolves `false`.
+ *
  * @customElement lr-ebook-viewer
- * @event lr-render-error - Fired when fetching, opening, or rendering fails.
+ * @event lr-render-error - Fired when fetching, opening, or rendering fails, including a book
+ *   epub.js reports through `openFailed` without ever settling `ready`.
  * @event lr-location-change - The reading location changed (from `rendition`'s own `relocated`
  *   event). `detail: { cfi, href }`.
  * @event lr-search-change - Fired whenever the search query, match count, or active match index
@@ -579,8 +636,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   @property({ attribute: 'max-height' }) maxHeight = '';
 
   /** A CFI or spine href identifying the current reading position. Set before the book has
-   *  finished loading, it's recorded and applied via `rendition.display()` once loading
-   *  finishes; set after, it applies immediately. Kept in sync with epub.js's own `relocated`
+   *  finished loading (or while the first chapter is still displaying), it's recorded and applied
+   *  via `rendition.display()` once loading finishes; set after, it applies immediately. Kept in sync with epub.js's own `relocated`
    *  event (fired on any user navigation) without re-triggering a `display()` call for a change
    *  that originated from that same event. Not reflected as an attribute -- CFIs are long. */
   @property() location = '';
@@ -687,9 +744,16 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   private chapterButtonFocused = false;
 
   protected override willUpdate(changed: PropertyValues): void {
+    // Replacing or clearing a book retires navigation aimed at it, including a retry loop that
+    // would otherwise resolve against the next book. This runs before the inherited hook applies
+    // a declarative anchor assigned in the same update, which must survive.
+    const previousSrc = changed.get('src');
+    if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '') {
+      this.anchorOperationGeneration++;
+      this.cancelPendingAnchor();
+    }
     super.willUpdate(changed);
     // A location belongs to the book it was read from; one assigned with the new `src` stays.
-    const previousSrc = changed.get('src');
     if (changed.has('src') && typeof previousSrc === 'string' && previousSrc !== '' && !changed.has('location')) {
       this.location = '';
     }
@@ -855,8 +919,10 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         candidateBook = undefined;
         return;
       }
+      registerPolicyPrefixedChapters(book);
       book.getNavigation();
-      await rendition.display(this.location || undefined);
+      const requestedLocation = this.location;
+      await rendition.display(requestedLocation || undefined);
       if (!this.isCurrentLoad(generation, ownerView) || this.pendingBook !== book) {
         this.releaseCandidate(book);
         candidateBook = undefined;
@@ -904,6 +970,8 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
       candidateBook = undefined;
       this.ebookState = { kind: 'ready' };
       this.repaintAnnotations();
+      // `updated()` cannot display a location assigned while the first display was in flight.
+      if (this.location && this.location !== requestedLocation) this.displayLocation(this.location);
     } catch (error) {
       this.releaseCandidate(candidateBook);
       if (this.source.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
@@ -1172,23 +1240,27 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    const rendition = this.rendition;
+    // A `src` assigned in this task has retired the open book before its teardown runs.
+    const book = this.currentBook();
+    const rendition = book ? this.rendition : undefined;
     const operation = this.anchorOperationGeneration;
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     if (!rendition || !ownerView) return false;
-    this.anchorAttempt = { operation, generation, book: this.book, rendition };
+    this.anchorAttempt = { operation, generation, book, rendition };
     if (anchor.kind === 'cfi') {
       if (
         operation !== this.anchorOperationGeneration
         || !this.isCurrentLoad(generation, ownerView)
         || rendition !== this.rendition
+        || this.currentBook() !== book
       )
         return false;
       await rendition.display(anchor.cfi);
       return operation === this.anchorOperationGeneration
         && this.isCurrentLoad(generation, ownerView)
-        && rendition === this.rendition;
+        && rendition === this.rendition
+        && this.currentBook() === book;
     }
     if (anchor.kind === 'text-quote') {
       const cfi = await this.findTextQuoteCfi(anchor, operation);
@@ -1197,12 +1269,14 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         operation !== this.anchorOperationGeneration
         || !this.isCurrentLoad(generation, ownerView)
         || rendition !== this.rendition
+        || this.currentBook() !== book
       )
         return false;
       await rendition.display(cfi);
       return operation === this.anchorOperationGeneration
         && this.isCurrentLoad(generation, ownerView)
-        && rendition === this.rendition;
+        && rendition === this.rendition
+        && this.currentBook() === book;
     }
     return false;
   }
@@ -1212,7 +1286,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     anchor: { readonly quote: string; readonly prefix?: string; readonly suffix?: string },
     operation = this.anchorOperationGeneration,
   ): Promise<string | null> {
-    const book = this.book;
+    const book = this.currentBook();
     const generation = this.generation;
     const ownerView = this.ownerDocument.defaultView;
     const quote = anchor.quote.trim();
@@ -1225,7 +1299,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const spine = projectSpineItems(book);
     // A newer anchor operation supersedes this scan as well as a replaced book.
     const current = (): boolean => operation === this.anchorOperationGeneration
-      && this.isCurrentLoad(generation, ownerView) && this.book === book;
+      && this.isCurrentLoad(generation, ownerView) && this.currentBook() === book;
     for (const item of spine.items) {
       if (!current()) return null;
       if (!work.consume('')) return bestMatch;

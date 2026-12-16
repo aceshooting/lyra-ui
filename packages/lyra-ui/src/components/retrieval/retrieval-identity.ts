@@ -1,6 +1,7 @@
 import type { RetrievalChunk } from '../../ai/types.js';
 import { firstByIdentity } from '../../internal/collection-identity.js';
-import { isSafeNonArrayObject } from '../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../internal/object-guards.js';
+import { readOwnDataValue } from '../../internal/data-descriptors.js';
 
 /** Runtime boundary for public collection rows before a renderer dereferences their fields. */
 export const isRecord = isSafeNonArrayObject;
@@ -11,24 +12,31 @@ export function isNonBlankIdentity(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-/** Runtime boundary for retrieval rows before any renderer dereferences their nested source. */
+/** Runtime boundary for retrieval rows before any renderer dereferences their nested source.
+ *  Fields are read as own data only, so an accessor, a throwing getter or a hostile proxy makes
+ *  the row invalid instead of running caller code or throwing into a render. */
 export function isValidRetrievalChunk(value: unknown): value is RetrievalChunk {
-  if (!isRecord(value)) return false;
-  const row = value as Record<string, unknown>;
-  const source = row['source'];
-  if (!isRecord(source)) return false;
-  const document = source as Record<string, unknown>;
-  return (
-    isNonBlankIdentity(row['id']) &&
-    typeof row['text'] === 'string' &&
-    typeof row['score'] === 'number' &&
-    isNonBlankIdentity(document['id']) &&
-    typeof document['name'] === 'string'
-  );
+  try {
+    if (!isRecord(value)) return false;
+    const source = readOwnDataValue(value, 'source');
+    if (!isRecord(source)) return false;
+    return (
+      isNonBlankIdentity(readOwnDataValue(value, 'id')) &&
+      typeof readOwnDataValue(value, 'text') === 'string' &&
+      typeof readOwnDataValue(value, 'score') === 'number' &&
+      isNonBlankIdentity(readOwnDataValue(source, 'id')) &&
+      typeof readOwnDataValue(source, 'name') === 'string'
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Keeps the first row for every nonblank identity without mutating the input collection. */
 export const firstByRetrievalIdentity: typeof firstByIdentity = firstByIdentity;
+
+/** The one projection every non-array (or revoked-proxy) input shares, so it caches nothing. */
+const EMPTY_IDENTITY_LIST: readonly string[] = Object.freeze([]);
 
 const canonicalIdentityLists = new WeakMap<
   readonly unknown[],
@@ -40,7 +48,9 @@ const canonicalIdentityLists = new WeakMap<
 export function canonicalIdentityList(
   values: readonly unknown[]
 ): readonly string[] {
-  const source = Array.isArray(values) ? values : Object.freeze([]);
+  if (!isRuntimeArray(values)) return EMPTY_IDENTITY_LIST;
+  // The identity filter below keeps only nonblank strings.
+  const source = values as readonly string[];
   const cached = canonicalIdentityLists.get(source);
   if (cached) return cached;
   const projected = Object.freeze(

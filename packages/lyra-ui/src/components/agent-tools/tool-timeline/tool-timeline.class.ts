@@ -418,8 +418,10 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
    * status in error, denied, running, pending, incomplete, success order names the group. */
   @property({ type: Boolean, reflect: true }) grouped = false;
 
-  /** Override the localized summary of distinct displayed tool names in grouped mode. */
-  @property({ attribute: 'group-summary' }) groupSummary = '';
+  /** Overrides the localized summary of distinct displayed tool names in grouped mode. Omitted, the
+   * summary is localized; an explicit empty string shows no summary text, and the group keeps its
+   * status as accessible text. */
+  @property({ attribute: 'group-summary' }) groupSummary?: string;
 
   /** Overrides the default `hour:minute` rendering of every entry's `startedAt`.
    * A formatter that throws, or returns `null`/`undefined`, falls back to the default. */
@@ -872,7 +874,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
     const status = priority.find((candidate) => statuses.has(candidate)) ?? 'success';
     const names = new Set(entries.map((entry) => this.entryDisplayName(entry)));
     // The header verb carries the group state as text, as it does on a single tool call block.
-    const label = this.groupSummary || this.localize(GROUP_HEADER_KEY[status], undefined, {
+    const label = this.groupSummary ?? this.localize(GROUP_HEADER_KEY[status], undefined, {
       name: getListFormat(this.effectiveLocale).format(names),
     });
     return html`<lr-details part="group" appearance="plain" .strings=${this.strings}
@@ -880,7 +882,7 @@ export class LyraToolTimeline extends LyraElement<LyraToolTimelineEventMap> {
       @lr-hide=${this.stopOwnedEvent} @lr-after-hide=${this.stopOwnedEvent}
       @lr-toggle=${this.stopOwnedEvent}
     ><span slot="summary" part="group-summary" data-status=${status}
-      >${toolStatusIcon(status)}${this.groupSummary || this.slotPresence.hasResolved('summary')
+      >${toolStatusIcon(status)}${this.groupSummary != null || this.slotPresence.hasResolved('summary')
         ? html`<span class="sr-only">${this.localize(TOOL_STATUS_LABEL_KEY[status])} </span>`
         : nothing}<slot name="summary">${label}</slot></span
     >${list}</lr-details>`;

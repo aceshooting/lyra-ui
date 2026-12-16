@@ -291,10 +291,15 @@ function boundedMimeText(
 }
 
 /** Keys and primitive values of a validated JSON output, the text `lr-json-viewer` shows. */
-function* jsonSearchParts(value: unknown): Generator<string> {
+function* jsonSearchParts(value: unknown, budget: ViewerSearchWorkBudget, inspection: ViewerSearchWorkBudget): Generator<string> {
   const pending: unknown[] = [value];
   while (pending.length) {
     const current = pending.pop();
+    // An empty container yields no text, so each visited node is charged on its own.
+    if (!inspection.consume('')) {
+      budget.complete = false;
+      return;
+    }
     if (current === null || typeof current !== 'object') {
       yield String(current);
       yield ' ';
@@ -356,7 +361,9 @@ function markupTagEnd(markup: string, start: number): number {
 
 /** Visible text of HTML/SVG markup (no tags, comments, script/style), in one linear pass. */
 function visibleMarkupText(markup: string): string {
-  const lower = markup.toLowerCase();
+  // ASCII-only lowering keeps every offset aligned with `markup`: a full lowercase can lengthen
+  // the string (U+0130) and shift tag detection away from the bytes it inspects.
+  const lower = markup.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
   let text = '';
   let index = 0;
   while (index < markup.length) {
@@ -391,9 +398,13 @@ function visibleMarkupText(markup: string): string {
 }
 
 /** Searches only what `renderOutput()` shows for each output. */
+/** `budget` charges the visible text a pass folds and matches; `inspection` separately charges the
+ *  raw input stripped before it (markup, ANSI escapes, JSON structure), so neither can exceed the
+ *  per-pass ceiling and exhausting either reports a lower bound. */
 function* notebookOutputSearchParts(
   outputs: readonly NotebookOutput[],
   budget: ViewerSearchWorkBudget,
+  inspection: ViewerSearchWorkBudget,
 ): Generator<string> {
   for (const output of outputs) {
     if (output.output_type === 'stream' || output.output_type === 'error') {
@@ -406,7 +417,13 @@ function* notebookOutputSearchParts(
         if (!first && output.output_type === 'error') yield '\n';
         first = false;
         for (let offset = 0; offset < part.length; offset += 4096) {
-          for (const segment of parser.push(part.slice(offset, offset + 4096))) yield segment.text;
+          // Escape sequences are stripped before the joined text is charged, so charge the raw input.
+          const chunk = part.slice(offset, offset + 4096);
+          if (!inspection.consume(chunk)) {
+            budget.complete = false;
+            return;
+          }
+          for (const segment of parser.push(chunk)) yield segment.text;
         }
       }
       yield ' ';
@@ -422,13 +439,16 @@ function* notebookOutputSearchParts(
         ? 'image/svg+xml'
         : hasMimeText(data, 'text/html') ? 'text/html' : '';
       if (mime) {
-        const { text, truncated } = boundedMimeText(data, mime, budget.remainingWork);
+        // Tags, comments and script/style text are stripped before the joined text is charged, so
+        // the raw markup this pass inspects is charged to the inspection ceiling.
+        const { text, truncated } = boundedMimeText(data, mime, Math.min(budget.remainingWork, inspection.remainingWork));
+        if (text) inspection.consume(text);
         if (text) yield visibleMarkupText(text);
         if (truncated) budget.complete = false;
       } else if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
         const json = data['application/json'];
         if (typeof json === 'string') yield json;
-        else yield* jsonSearchParts(json);
+        else yield* jsonSearchParts(json, budget, inspection);
       }
     }
     yield ' ';
@@ -799,6 +819,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   /** Ids that name exactly one cell. A repeated or empty id keys its rows by index instead, so
    *  every row key (and the active-row id derived from it) stays unique. */
   private uniqueCellIds: ReadonlySet<string> = new Set();
+  /** First cell index per id, so a fragment anchor resolves without scanning every cell. */
+  private firstCellIndexById: ReadonlyMap<string, number> = new Map();
   private readonly cellKey = (item: unknown, index: number): string | number => {
     const id = (item as NotebookCell).id;
     return id !== undefined && this.uniqueCellIds.has(id) ? id : index;
@@ -1020,13 +1042,16 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     this.resetParsedState();
     const seen = new Set<string>();
     const repeated = new Set<string>();
-    for (const cell of raw.cells) {
+    const firstIndex = new Map<string, number>();
+    for (const [index, cell] of raw.cells.entries()) {
       if (!cell.id) continue;
       if (seen.has(cell.id)) repeated.add(cell.id);
+      else firstIndex.set(cell.id, index);
       seen.add(cell.id);
     }
     for (const id of repeated) seen.delete(id);
     this.uniqueCellIds = seen;
+    this.firstCellIndexById = firstIndex;
     this.loadState = { kind: 'loaded', doc: raw };
     const language = raw.metadata?.language_info?.name ?? raw.metadata?.kernelspec?.language ?? '';
     this.emit('lr-load', { cellCount: raw.cells.length, language });
@@ -1066,7 +1091,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const cells = this.loadState.doc.cells;
     let index = -1;
     if (anchor.kind === 'node-path' && Number.isInteger(anchor.path[0])) index = anchor.path[0] as number;
-    else if (anchor.kind === 'fragment') index = cells.findIndex((c) => c.id === anchor.id);
+    else if (anchor.kind === 'fragment') index = this.firstCellIndexById.get(anchor.id) ?? -1;
     else return -1;
     if (index < 0 || index >= cells.length) return -1;
     return index;
@@ -1080,7 +1105,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  wrap or annotate here -- cells are already declaratively re-rendered by Lit on every
    *  `highlights`/`activeHighlightId`/load-state change (see `willUpdate()`), so "repainting" is
    *  just recomputing this derived map ahead of that same render pass. At most
-   *  `MAX_NOTEBOOK_PAINTED_HIGHLIGHTS` candidates are considered per pass. Only `node-path`/
+   *  `MAX_NOTEBOOK_PAINTED_HIGHLIGHTS` cells are painted per pass; unresolved or colliding entries
+   *  do not count toward that cap, and each entry resolves in constant time. Only `node-path`/
    *  `fragment` highlight anchors -- this viewer's own `anchorKinds` -- ever resolve; any other kind
    *  (e.g. a `text-quote` highlight authored for a different viewer) is silently skipped, exactly
    *  like that same anchor kind fed to `scrollToAnchor()`. */
@@ -1090,10 +1116,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return;
     }
     const next = new Map<number, LyraHighlight>();
-    let considered = 0;
     for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
-      if (considered >= MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) break;
-      considered++;
+      if (next.size >= MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) break;
       const index = this.resolveAnchorCellIndex(highlight.anchor);
       if (index < 0 || next.has(index)) continue;
       next.set(index, highlight);
@@ -1106,6 +1130,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  and one pass scans at most 4,000,000 source/output code units; `matchCountExact=false`
    *  identifies a truncated lower bound. */
   async search(query: string): Promise<number> {
+    // Caller data: a non-string query searches for nothing rather than throwing.
+    if (typeof query !== 'string') query = '';
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     const q = boundedQuery.needle;
     this.searchQuery = query;
@@ -1115,6 +1141,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       this.searchMatches = [];
     } else {
       const budget = new ViewerSearchWorkBudget();
+      const inspection = new ViewerSearchWorkBudget();
       const matches: number[] = [];
       for (let index = 0; index < this.loadState.doc.cells.length; index++) {
         const cell = this.loadState.doc.cells[index]!;
@@ -1122,7 +1149,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         const sourceMatch = budget.includesJoined(sourceParts, q, this.effectiveLocale);
         const outputMatch = sourceMatch
           ? false
-          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? [], budget), q, this.effectiveLocale);
+          : budget.includesJoined(notebookOutputSearchParts(cell.outputs ?? [], budget, inspection), q, this.effectiveLocale);
         if (sourceMatch || outputMatch) matches.push(index);
         if (!budget.complete) {
           this.searchMatchCountExact = false;
@@ -1213,22 +1240,28 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   }
 
   private renderTextOutput(index: string, text: string, tone?: 'danger'): TemplateResult {
+    const part = tone === 'danger' ? 'output output-error' : 'output';
+    return html`<div part=${part} data-output-type="stream" data-stream=${tone === 'danger' ? 'stderr' : 'stdout'}
+      >${this.renderTextOutputBody(index, text, tone)}</div
+    >`;
+  }
+
+  /** The label, ANSI text and collapse toggle of a text output, without its own output wrapper --
+   *  a rich output's plain-text fallback renders inside that output's existing wrapper. */
+  private renderTextOutputBody(index: string, text: string, tone?: 'danger'): TemplateResult {
     const lines = text.split('\n');
     const outputCollapseLines = this.effectiveOutputCollapseLines;
     const collapsible = outputCollapseLines > 0 && lines.length > outputCollapseLines;
     const expanded = this.expandedOutputs.has(index) || !collapsible;
     const shown = expanded ? text : lines.slice(0, outputCollapseLines).join('\n');
-    const part = tone === 'danger' ? 'output output-error' : 'output';
-    return html`<div part=${part} data-output-type="stream" data-stream=${tone === 'danger' ? 'stderr' : 'stdout'}
-      >${tone === 'danger' ? html`<span part="output-stream-label">${this.localize('notebookViewerErrorOutput')}</span>` : nothing}${this.renderAnsiText(shown)}${collapsible
+    return html`${tone === 'danger' ? html`<span part="output-stream-label">${this.localize('notebookViewerErrorOutput')}</span>` : nothing}${this.renderAnsiText(shown)}${collapsible
         ? html`<button
             part="output-toggle"
             type="button"
             aria-expanded=${expanded ? 'true' : 'false'}
             @click=${() => this.toggleOutput(index)}
           >${this.localize('notebookViewerFullOutput')}</button>`
-        : nothing}</div
-    >`;
+        : nothing}`;
   }
 
   private renderOutput(cellIndex: number, output: NotebookOutput, outputIndex: number): TemplateResult | typeof nothing {
@@ -1280,6 +1313,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       const parsed = typeof data['application/json'] === 'string' ? this.parsedJsonOutput(output, data['application/json']) : data['application/json'];
       return html`<div part="output" data-output-type=${output.output_type}><lr-json-viewer
         .data=${parsed}
+        .strings=${this.strings}
         expand-depth="1"
         @lr-copy=${this.stopOwnedEvent}
         @lr-error=${this.stopOwnedEvent}
@@ -1376,7 +1410,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       // ordinary text. No `part` here on purpose -- these per-output notices render inside
       // <lr-virtual-list>'s shadow root, so the document-level `error` part name would collide.
       return textFallback
-        ? this.renderTextOutput(outputKey, textFallback)
+        ? this.renderTextOutputBody(outputKey, textFallback)
         : html`<p>${cached === 'too-large'
             ? this.localize('documentPreviewResourceTooLarge')
             : this.localize('documentViewerMissingSanitizer')}</p>`;
@@ -1412,6 +1446,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
               .content=${joinSource(c.source)}
               html-mode="sanitize"
               .withoutImages=${true}
+              .strings=${this.strings}
               @lr-render-error=${this.stopOwnedEvent}
               @lr-link-activate=${this.stopOwnedEvent}
               @lr-copy=${this.stopOwnedEvent}
@@ -1427,6 +1462,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
                 .code=${joinSource(c.source)}
                 language=${this.notebookLanguage()}
                 line-numbers
+                .strings=${this.strings}
+                @lr-load=${this.stopOwnedEvent}
                 @lr-copy=${this.stopOwnedEvent}
                 @lr-error=${this.stopOwnedEvent}
                 @lr-copy-error=${this.stopOwnedEvent}

@@ -12,6 +12,12 @@ describe('bounded model-viewer search work', () => {
       .to.deep.equal({ needle: '', accepted: false });
   });
 
+  it('treats a non-string query as an empty accepted query instead of throwing', () => {
+    for (const query of [42, null, undefined, {}, ['x']]) {
+      expect(boundedViewerSearchQuery(query as unknown as string, 'en')).to.deep.equal({ needle: '', accepted: true });
+    }
+  });
+
   it('rejects a bounded raw query when locale folding expands it past the hard ceiling', () => {
     expect(boundedViewerSearchQuery('\u0130'.repeat(VIEWER_SEARCH_QUERY_LIMIT), 'en'))
       .to.deep.equal({ needle: '', accepted: false });
@@ -78,4 +84,30 @@ it('prepared fields preserve matching and exactness across Unicode and work boun
       }
     }
   }
+});
+
+describe('search work reservation after empty fields', () => {
+  it('reserves folded output against the work that remains after empty fields', () => {
+    const original = String.prototype.toLocaleLowerCase;
+    let folds = 0;
+    String.prototype.toLocaleLowerCase = function (this: string, ...args: Parameters<typeof original>) {
+      folds++;
+      return original.apply(this, args);
+    };
+    try {
+      const budget = new ViewerSearchWorkBudget(10);
+      expect(budget.includesJoined([...Array<string>(9).fill(''), 'İ'], 'i', 'en')).to.equal(false);
+      expect(folds, 'no fold may run without reserved output work').to.equal(0);
+      expect(budget.complete).to.equal(false);
+    } finally {
+      String.prototype.toLocaleLowerCase = original;
+    }
+  });
+
+  it('reports an exhausted budget as unprepared instead of an empty field', () => {
+    const budget = new ViewerSearchWorkBudget(2);
+    expect(budget.prepare('a', 'en')).to.equal('a');
+    expect(budget.prepare('b', 'en')).to.equal(undefined);
+    expect(budget.complete).to.equal(false);
+  });
 });

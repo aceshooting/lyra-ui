@@ -6,7 +6,7 @@ import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
 import type { LyraButton } from '../../forms/button/button.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
-import { resetMouse, sendMouse, hoverUntilMatched } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { sendKeys } from '@web/test-runner-commands';
 
 const ARGS = { query: 'solar inverters', max_results: 5 };
@@ -419,15 +419,15 @@ describe('editing', () => {
     await (edit as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     const control = edit.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
     const resting = getComputedStyle(control).backgroundColor;
-    const rect = edit.getBoundingClientRect();
 
     try {
-      await sendMouse({
-        type: 'move',
-        position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)],
-      });
+      // A disabled control must not tint, so there is nothing to poll for: land the pointer, then
+      // give each repaint two frames before asserting nothing changed.
+      await hoverUntilMatched(edit, 'the pointer never hovered the disabled edit button');
+      await settlePointer();
       expect(getComputedStyle(control).backgroundColor).to.equal(resting);
       await sendMouse({ type: 'down' });
+      await settlePointer();
       expect(getComputedStyle(control).backgroundColor).to.equal(resting);
       await sendMouse({ type: 'up' });
     } finally {
@@ -1035,6 +1035,65 @@ describe('focus management', () => {
       trigger.remove();
     }
   });
+
+  for (const route of ['waitUntil', 'preventDefault'] as const) {
+    for (const reopenOn of ['lr-close', 'lr-decision-settled'] as const) {
+      it(`focuses Deny, not Approve, when ${reopenOn} reopens after a pending approval (${route})`, async () => {
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.textContent = 'open';
+        document.body.appendChild(trigger);
+        trigger.focus();
+        const el = await fixture<LyraToolApprovalDialog>(
+          html`<lr-tool-approval-dialog proposal-key="p1" tool-name="web_search" .args=${ARGS}></lr-tool-approval-dialog>`,
+        );
+        try {
+          el.open = true;
+          await el.updateComplete;
+          let finish!: () => void;
+          el.addEventListener('lr-approve-request', (event) => {
+            if (route === 'waitUntil') {
+              event.detail.waitUntil(new Promise<void>((resolve) => { finish = resolve; }));
+            } else {
+              event.preventDefault();
+              finish = () => el.close('approve');
+            }
+          }, { once: true });
+          approveButton(el).focus();
+          approveButton(el).click();
+          await el.updateComplete;
+          await Promise.all([denyButton(el).updateComplete, approveButton(el).updateComplete]);
+          expect(el.pendingAction).to.equal('approve');
+          expect(el.shadowRoot!.activeElement === approveButton(el), 'the pending button keeps focus').to.equal(true);
+
+          let reopened = false;
+          el.addEventListener(reopenOn, () => {
+            reopened = true;
+            el.proposalKey = 'p2';
+            el.toolName = 'delete_file';
+            el.open = true;
+          }, { once: true });
+          finish();
+          await waitUntil(() => reopened, 'the second proposal opened');
+          await el.updateComplete;
+          await Promise.all([denyButton(el).updateComplete, approveButton(el).updateComplete]);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+
+          expect(el.open).to.equal(true);
+          expect((el.shadowRoot!.activeElement as HTMLElement | null)?.getAttribute('part')).to.equal('deny-button');
+          expect(denyButton(el).shadowRoot!.activeElement !== null, 'the native Deny button holds focus').to.equal(true);
+
+          el.close('deny');
+          await el.updateComplete;
+          expect(document.activeElement === trigger).to.equal(true);
+        } finally {
+          el.open = false;
+          await el.updateComplete;
+          trigger.remove();
+        }
+      });
+    }
+  }
 
   it('returns focus to an opener the host re-shows only after lr-close', async () => {
     const el = (await fixture(

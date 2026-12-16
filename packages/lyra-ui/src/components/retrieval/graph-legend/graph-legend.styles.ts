@@ -39,8 +39,9 @@ export const styles = css`
   button[part~='item']:hover {
     background: var(--lr-graph-legend-item-hover-bg, ${hoverFill('transparent')});
   }
+  /* Pressed mixes from the hover fill a consumer set, so a custom hover colour is not lost on press. */
   button[part~='item']:active {
-    background: ${activeFill('transparent')};
+    background: ${activeFill('var(--lr-graph-legend-item-hover-bg, transparent)')};
   }
   button[part~='item']:focus-visible {
     ${focusRing}
@@ -82,6 +83,12 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='swatch'] {
       forced-color-adjust: none;
+    }
+    /* Forced colours drop the hover and pressed fills, so pointer feedback becomes a system outline
+       the focus ring still outranks. */
+    button[part~='item']:is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

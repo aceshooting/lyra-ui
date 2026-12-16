@@ -34,7 +34,7 @@ import {
   type PendingHighlight,
 } from './markdown-shared.js';
 import type { MarkdownCodeBlockRecord } from './markdown-code-header.js';
-import { parseLinkSchemes } from '../../../internal/safe-url.js';
+import { parseLinkSchemes, type UrlOwner } from '../../../internal/safe-url.js';
 
 // Shared fallback tests run without the optional DOMPurify peer and assert the rendered fallback.
 expectDevWarning('lyra-markdown-dompurify-unavailable');
@@ -750,7 +750,7 @@ describe('escape-mode raw-block text', () => {
 });
 
 describe('code-block header parse contract', () => {
-  type Extra = { header?: boolean; records?: MarkdownCodeBlockRecord[]; tabSize?: number; math?: boolean; cached?: string; marked?: MarkedModule };
+  type Extra = { header?: boolean; records?: MarkdownCodeBlockRecord[]; tabSize?: number; math?: boolean; cached?: string; marked?: MarkedModule; urlOwner?: UrlOwner };
   async function parse(raw: string, extra: Extra = {}): Promise<{ html: string; records: MarkdownCodeBlockRecord[] }> {
     const marked = extra.marked ?? (await loadMarkdownDeps()).marked!;
     const records = extra.records ?? [];
@@ -773,6 +773,7 @@ describe('code-block header parse contract', () => {
       cachedKatex: null,
       pendingKeys: [],
       headingTreeOut: [],
+      ...(extra.urlOwner ? { urlOwner: extra.urlOwner } : {}),
       ...(extra.header === undefined ? {} : { codeBlockHeaderOption: extra.header, codeFrameNonce: 'n', codeBlocksOut: records }),
     });
     return { html, records };
@@ -845,22 +846,33 @@ describe('code-block header parse contract', () => {
     expect(markdownHighlightConfigChanged(new Map([['codeBlockChrome', undefined]]))).to.equal(false);
   });
 
+  it('judges image URLs by the location of the owner it is given', async () => {
+    const owner = (origin: string) => {
+      const { protocol, host } = new URL(origin);
+      return { ownerDocument: { defaultView: { URL, location: { protocol, host, origin } } } } as unknown as HTMLElement;
+    };
+    const image = '![Logo](app://host/logo.png)';
+    expect((await parse(image, { urlOwner: owner('app://host') })).html).to.include("src='app://host/logo.png'");
+    expect((await parse(image, { urlOwner: owner('app://other') })).html).to.not.include('src=');
+    expect((await parse(image)).html).to.not.include('src=');
+  });
+
   it('builds a fresh sanitizer policy only for sanitize mode', () => {
-    expect(markdownSanitizerPolicy({ htmlMode: 'escape', math: false, codeBlockHeader: true })).to.equal(null);
-    expect(markdownSanitizerPolicy({ htmlMode: 'trusted', math: true, codeBlockHeader: true })).to.equal(null);
-    for (const math of [false, true]) for (const codeBlockHeader of [false, true]) {
-      const policy = markdownSanitizerPolicy({ htmlMode: 'sanitize', math, codeBlockHeader });
+    expect(markdownSanitizerPolicy({ htmlMode: 'escape', math: false })).to.equal(null);
+    expect(markdownSanitizerPolicy({ htmlMode: 'trusted', math: true })).to.equal(null);
+    for (const math of [false, true]) {
+      const policy = markdownSanitizerPolicy({ htmlMode: 'sanitize', math });
       expect(policy).to.deep.equal({
         ADD_ATTR: ['target'],
         FORBID_ATTR: [
           'style', 'data-lr-code-chrome', 'form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget',
         ],
         FORBID_TAGS: [
-          'form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea', ...(codeBlockHeader ? ['style'] : []),
+          'form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea', 'style',
         ],
         ...(math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
       });
-      expect(policy === markdownSanitizerPolicy({ htmlMode: 'sanitize', math, codeBlockHeader })).to.equal(false);
+      expect(policy === markdownSanitizerPolicy({ htmlMode: 'sanitize', math })).to.equal(false);
     }
   });
 });

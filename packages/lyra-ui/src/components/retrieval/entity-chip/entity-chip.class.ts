@@ -1,7 +1,8 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { createPreviewDisclosure } from '../../../internal/preview-disclosure-controller.js';
 import { nextId } from '../../../internal/a11y.js';
@@ -37,7 +38,8 @@ const HIDE_DELAY_MS = 200;
  * popover participates in shared Escape ordering even while only hovered, deferring to a
  * genuinely topmost overlay opened on top of it.
  * @event lr-entity-select - Click, or Enter while focused. `detail: { entityId }`.
- * @event lr-entity-open - Dblclick, or Space while focused. `detail: { entityId }`.
+ * @event lr-entity-open - Dblclick, or Space while focused. `detail: { entityId }`. A held Space
+ * opens once; its auto-repeats are consumed without scrolling or clicking.
  * @csspart base - The clickable chip (`<button>`).
  * @csspart label - The chip's visible `text`.
  * @csspart popover - The floating preview panel.
@@ -74,7 +76,8 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
   /** Echoed verbatim in both events. Blank identities disable activation. */
   @property({ attribute: 'entity-id' }) entityId = '';
   /** The visible chip text (unlike citation-badge, the chip renders its own text, not `[n]`).
-   *  Removing the attribute leaves null readback and uses the localized untitled accessible name. */
+   *  Removing the attribute leaves null readback and uses the localized untitled accessible name;
+   *  a non-string value likewise renders no text. */
   @property() text = '';
   /** The entity's `lr-graph` `nodeTypes` id; reflected so hosts theme per type from CSS.
    *  A removed attribute is treated as an absent type without rewriting null readback. */
@@ -123,12 +126,14 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
     return this.slotPresence.has();
   }
 
+  /** The visible text; a programmatic non-string value renders nothing rather than coerced text. */
+  private get displayText(): string {
+    return typeof this.text === 'string' ? this.text : '';
+  }
+
   private get accessibleLabel(): string {
-    const label =
-      (this.text ?? '').trim() === ''
-        ? this.localize('untitledEntity')
-        : this.text;
-    const typeText = this.typeLabel?.trim() || (this.type ?? '').trim();
+    const label = normalizeLabel(this.text) === undefined ? this.localize('untitledEntity') : this.displayText;
+    const typeText = normalizeLabel(this.typeLabel) ?? normalizeLabel(this.type) ?? '';
     if (!typeText) return label;
     return this.localize('entityChipWithType', undefined, {
       label,
@@ -139,14 +144,16 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (this.preview.handleEscape(e)) return;
     if (
-      e.key === ' ' &&
-      !shouldIgnoreActivationKey(e) &&
-      e.target === this.buttonEl &&
-      isNonBlankIdentity(this.entityId)
-    ) {
-      e.preventDefault();
-      this.emitOpen();
-    }
+      e.key !== ' ' ||
+      shouldIgnoreNavigationKey(e) ||
+      e.target !== this.buttonEl ||
+      !isNonBlankIdentity(this.entityId)
+    )
+      return;
+    // Space opens without the native click. A held Space's auto-repeats are suppressed too, or
+    // the page would scroll and the button would click on key-up; only the first press opens.
+    e.preventDefault();
+    if (!isRepeatedActivationKey(e)) this.emitOpen();
   };
 
   private onClick = (): void => {
@@ -182,7 +189,7 @@ export class LyraEntityChip extends LyraElement<LyraEntityChipEventMap> {
           @click=${this.onClick}
           @dblclick=${this.onDblClick}
         >
-          <span part="label">${this.text}</span>
+          <span part="label">${this.displayText}</span>
         </button><div
           part="popover"
           id=${this.popoverId}

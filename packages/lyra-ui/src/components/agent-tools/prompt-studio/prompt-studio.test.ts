@@ -1455,3 +1455,48 @@ it('renders no template whitespace inside a white-space-preserving wrapper', asy
   expect(el.shadowRoot!.querySelector('[part="add-message"]')!.textContent).to.equal('Add message');
   expect(el.shadowRoot!.querySelector('[part="version"]')!.textContent).to.equal('Production');
 });
+
+const manyVersions = (count: number): LyraPromptStudio['versions'] =>
+  Array.from({ length: count }, (_, index) => ({ id: `v${index}`, label: `Version ${index}`, messages: [] }));
+
+for (const move of ['assigned before a reparent', 'assigned while detached', 'assigned after adoptNode'] as const) {
+  it(`announces the large-workspace notice once when the crossing write is ${move}`, async () => {
+    const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio></lr-prompt-studio>`);
+    const container = document.createElement('div');
+    const iframe = document.createElement('iframe');
+    document.body.append(container, iframe);
+    const otherDocument = iframe.contentDocument!;
+    const target = move === 'assigned after adoptNode' ? otherDocument : document;
+    const notice = (): string => el.shadowRoot!.querySelector('[part="size-notice"]')?.textContent?.trim() ?? '';
+    const relocate = (write: () => void): void => {
+      if (move === 'assigned before a reparent') {
+        write();
+        container.append(el);
+      } else if (move === 'assigned while detached') {
+        el.remove();
+        write();
+        container.append(el);
+      } else {
+        otherDocument.adoptNode(el);
+        write();
+        otherDocument.body.append(el);
+      }
+    };
+    try {
+      relocate(() => { el.versions = manyVersions(501); });
+      await el.updateComplete;
+      expect(notice()).to.not.equal('');
+      expect(sinkTexts('polite', target)).to.deep.equal([notice()]);
+
+      // Already over the limit: the same move is resting content, not a new crossing.
+      relocate(() => { el.versions = manyVersions(502); });
+      await el.updateComplete;
+      expect(notice()).to.not.equal('');
+      expect(sinkTexts('polite', target)).to.deep.equal([]);
+    } finally {
+      el.remove();
+      container.remove();
+      iframe.remove();
+    }
+  });
+}

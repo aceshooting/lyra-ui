@@ -195,12 +195,10 @@ for (const tag of TAGS) {
 }
 
 describe('without-images helpers', () => {
-  it('forbids style elements in the sanitize policy only when requested', () => {
-    expect(markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false, codeBlockHeader: false, withoutImages: true }))
+  it('forbids style elements in the sanitize policy and has none in trusted mode', () => {
+    expect(markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false }))
       .to.have.property('FORBID_TAGS').that.includes('style');
-    expect(markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false, codeBlockHeader: false, withoutImages: false }))
-      .to.have.property('FORBID_TAGS').that.does.not.include('style');
-    expect(markdownSanitizerPolicy({ htmlMode: 'trusted', math: false, codeBlockHeader: false, withoutImages: true })).to.equal(null);
+    expect(markdownSanitizerPolicy({ htmlMode: 'trusted', math: false })).to.equal(null);
   });
 
   it('strips images even when the parser reported no raw HTML (consumer renderer output)', async () => {
@@ -210,6 +208,19 @@ describe('without-images helpers', () => {
     expect(finishMarkdownHtml(deps, null, markup, false)).to.equal(markup);
   });
 });
+
+for (const tag of TAGS) {
+  it(`${tag}: sanitized content cannot add a style element to the shadow root by default`, async () => {
+    const el = mount(tag, host => {
+      host.content = '# Title\n\n<style>:host { display: none !important; }</style>\n\n'
+        + '<svg><style>[part="content"] { opacity: 0.5; }</style><path d="M0 0h1"></path></svg>\n\nbody text';
+    });
+    const root = await rendered(el, 'body text');
+    expect(el.shadowRoot!.querySelectorAll('[part="content"] style').length).to.equal(0);
+    expect(getComputedStyle(el).display).to.not.equal('none');
+    expect(getComputedStyle(root).opacity).to.equal('1');
+  });
+}
 
 it('drops an image with missing alt text and keeps an ordinary input in the document', async () => {
   const el = mount('lr-markdown-core', host => {

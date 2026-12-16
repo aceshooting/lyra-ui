@@ -105,7 +105,7 @@ it('searches a newly assigned XML source before its first render and retires a r
   expect(el.shadowRoot!.querySelector('[data-source-key="k1"]')?.textContent).to.include('Value 1');
 });
 
-it('reports unavailable and partial search honestly and rejects oversized source queries', async () => {
+it('reports unavailable and partial search honestly and reports oversized source queries as inexact without failing the source', async () => {
   const { provider } = source(10);
   const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
   await ready(el); let detail: { matchCountExact: boolean } | undefined;
@@ -119,7 +119,8 @@ it('reports unavailable and partial search honestly and rejects oversized source
   expect(await el.search('partial')).to.equal(1); expect(detail?.matchCountExact).to.equal(false);
   expect(el.shadowRoot!.querySelector('[part="search-status"]')).not.to.equal(null);
   expect(await el.search('x'.repeat(4097))).to.equal(0);
-  expect(el.shadowRoot!.querySelector('[part~="source-error"]')).not.to.equal(null);
+  expect(detail?.matchCountExact).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part~="source-error"]') === null).to.equal(true);
 });
 
 it('copies complete provider scopes and suppresses a stale provider result before clipboard effects', async () => {
@@ -687,4 +688,93 @@ it('has no tree-source match to step to before the source runtime binds', async 
   expect(await el.searchNext()).to.equal(false);
   expect(await el.searchPrevious()).to.equal(false);
   await ready(el);
+});
+
+it('keeps the composed virtual list range and scroll events internal in source mode', async () => {
+  const { provider } = source(500);
+  const leaked: string[] = [];
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer max-height="200px" .strings=${strings} .treeSource=${provider}
+    @lr-visible-range-change=${() => leaked.push('range')} @lr-virtual-scroll=${() => leaked.push('scroll')} @lr-load-more=${() => leaked.push('more')}></lr-xml-viewer>`);
+  await ready(el);
+  const list = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  list.scrollToIndex(200, { align: 'start', behavior: 'auto' });
+  await waitUntil(() => Boolean(el.shadowRoot!.querySelector('[data-source-key="k200"]')));
+  await nextFrame();
+  expect(leaked).to.deep.equal([]);
+});
+
+it('keeps the projection for whitespace-only and over-length source searches', async () => {
+  const { provider, counters } = source(3);
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
+  await ready(el);
+  const projects = counters.projects;
+  const changes: { matchCount: number; matchCountExact: boolean }[] = [];
+  el.addEventListener('lr-search-change', event => changes.push((event as CustomEvent).detail));
+  expect(await el.search('   ')).to.equal(0);
+  expect(await el.search('x'.repeat(4097))).to.equal(0);
+  await el.updateComplete;
+  expect(counters.projects).to.equal(projects);
+  expect(el.shadowRoot!.querySelector('[part~="source-error"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part~="source-row"]') !== null).to.equal(true);
+  expect(changes.at(-1)).to.include({ matchCount: 0, matchCountExact: false });
+});
+
+it('reveals source keys and node-path anchors on a cold source bootstrap', async () => {
+  for (const mode of ['key', 'anchor'] as const) {
+    const { provider } = canonicalSource();
+    const el = document.createElement('lr-xml-viewer') as LyraXmlViewer;
+    el.treeSource = provider;
+    document.body.append(el);
+    try {
+      const found = mode === 'key' ? el.revealSourceKey('[0]') : el.scrollToAnchor({ kind: 'node-path', path: [0] });
+      expect(await found, mode).to.equal(true);
+    } finally { el.remove(); }
+  }
+});
+
+it('lets Escape from source copy and highlight buttons reach enclosing listeners', async () => {
+  const { provider } = canonicalSource();
+  provider.copy = async () => 'copied';
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer copyable .strings=${strings} .treeSource=${provider}
+    .highlights=${[{ id: 'h', anchor: { kind: 'node-path' as const, path: [0] } }]}></lr-xml-viewer>`);
+  const selectors = ['[part="toolbar"] [part="copy-button"]', '[part~="source-row"] [part="copy-button"]', '[part~="source-row"] [part="highlight-action"]'];
+  await waitUntil(() => selectors.every(selector => el.shadowRoot!.querySelector(selector)));
+  const seen: string[] = [];
+  const listener = (event: KeyboardEvent): void => { seen.push(event.key); };
+  document.addEventListener('keydown', listener);
+  try {
+    for (const selector of selectors)
+      el.shadowRoot!.querySelector(selector)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  } finally { document.removeEventListener('keydown', listener); }
+  expect(seen).to.deep.equal(['Escape', 'Escape', 'Escape']);
+});
+
+it('frames the source tree like the legacy tree', async () => {
+  const legacy = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<root/>'}></lr-xml-viewer>`);
+  const base = getComputedStyle(legacy.shadowRoot!.querySelector('[part="base"]')!);
+  const { provider } = source(2);
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
+  await ready(el);
+  const tree = getComputedStyle(el.shadowRoot!.querySelector('[part~="tree"]')!);
+  expect(tree.fontFamily).to.equal(base.fontFamily);
+  expect(tree.fontSize).to.equal(base.fontSize);
+  expect(tree.borderTopStyle).to.equal('solid');
+  expect(tree.borderTopWidth).to.equal(base.borderTopWidth);
+  expect(tree.backgroundColor).to.equal(base.backgroundColor);
+});
+
+it('treats a non-string search query as empty in source and legacy modes', async () => {
+  const { provider } = source(3);
+  const sourced = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);
+  await ready(sourced);
+  const legacy = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .xml=${'<null a="42">undefined</null>'}></lr-xml-viewer>`);
+  for (const el of [sourced, legacy]) {
+    const details: { query: unknown; matchCount: number }[] = [];
+    el.addEventListener('lr-search-change', event => details.push((event as CustomEvent).detail));
+    for (const query of [null, undefined, 42]) {
+      expect(await el.search(query as unknown as string), String(query)).to.equal(0);
+      await el.updateComplete;
+    }
+    expect(details.every(detail => detail.query === '' && detail.matchCount === 0), JSON.stringify(details)).to.equal(true);
+  }
 });

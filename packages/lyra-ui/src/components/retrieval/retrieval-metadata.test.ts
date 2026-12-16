@@ -46,5 +46,14 @@ it('renders a localized truncation marker when metadata enumeration fails', asyn
   const el = await fixture<HTMLElement>(html`<div>${renderRetrievalMetadata(metadata, 'en', 'Invalid', 'More values', true)}</div>`);
   expect(el.querySelectorAll('[part~="evidence-metadata-row"]').length).to.equal(1);
   expect(el.querySelector('[part~="evidence-metadata-key"]')?.textContent).to.equal('More values');
-  expect(el.querySelectorAll('dd').length).to.equal(0);
+  // Every group in a description list pairs its term with a value, even the truncation marker's.
+  expect(el.querySelectorAll('dd').length).to.equal(1);
+  expect(el.querySelector('dd')?.textContent).to.equal('');
+  expect(el.querySelector('dd')?.getAttribute('part')).to.equal('metadata-value evidence-metadata-value');
+});
+
+it('renders an accessor-backed entry as the invalid sentinel itself', async () => {
+  const metadata = Object.defineProperty({}, 'computed', { enumerable: true, get: () => 'never read' });
+  const el = await fixture<HTMLElement>(html`<div>${renderRetrievalMetadata(metadata, 'en', 'I'.repeat(300), 'More values')}</div>`);
+  expect(el.querySelector('dd')?.textContent).to.equal('I'.repeat(300));
 });
