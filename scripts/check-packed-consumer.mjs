@@ -238,9 +238,11 @@ const coreRawBudget = {
   // same graph to 7,334,680 raw bytes; the next 64-byte boundary is 7,334,720.
   // The final release-candidate fixes bring the same 24-file graph to 7,347,703 raw bytes; the
   // next 64-byte boundary is 7,347,712.
-  reviewedCoreMeasurementBytes: 7_347_703,
+  // The fixes found by the coverage tests bring the same 24-file graph to 7,348,787 raw bytes;
+  // the next 64-byte boundary is 7,348,800.
+  reviewedCoreMeasurementBytes: 7_348_787,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 9,
+  selectedRegressionHeadroomBytes: 13,
 };
 
 /**
