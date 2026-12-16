@@ -40,7 +40,7 @@ import {
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphQueryBuilderLabel, LYRA_DEFAULT_graphQueryDeleteWithContext, LYRA_DEFAULT_graphQueryDirectionLabel, LYRA_DEFAULT_graphQueryEndLabel, LYRA_DEFAULT_graphQueryHopRangeInvalid, LYRA_DEFAULT_graphQueryLoadWithContext, LYRA_DEFAULT_graphQueryMaxHopsLabel, LYRA_DEFAULT_graphQueryMinHopsLabel, LYRA_DEFAULT_graphQueryNodeTypeLabel, LYRA_DEFAULT_graphQueryRelationshipTypeLabel, LYRA_DEFAULT_graphQueryRun, LYRA_DEFAULT_graphQuerySaveButton, LYRA_DEFAULT_graphQuerySaveNameLabel, LYRA_DEFAULT_graphQuerySavedQueriesLabel, LYRA_DEFAULT_graphQueryStartLabel } from '../../../internal/default-strings/data.generated.js';
@@ -386,6 +386,7 @@ export interface LyraGraphQueryBuilderEventMap {
  * @cssprop --lr-graph-query-builder-saved-delete-active-color - Saved-query delete pressed
  *   foreground; defaults to the current danger active mix.
  * @cssprop [--lr-graph-query-builder-saved-delete-active-bg=var(--lr-color-danger-quiet)] - Saved-query delete pressed background.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Always matches. This control's one constraint is unconditional — a query
  * with no start anchor is not runnable — so it always demands something of the user, which is what
  * `lr-graph-query-builder:state(required)` asks.
@@ -459,7 +460,8 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
 
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     value: { attribute: false, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
   };

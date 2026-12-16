@@ -1932,7 +1932,7 @@ describe('accordion item lifecycle, motion and description hardening', () => {
     await item.updateComplete;
     const outcome = await Promise.race([
       item.expand().then(() => 'settled'),
-      // wait-reason: a hung expand() is the failure; bound the race well past the quick motion duration
+      // wait-reason: a deadline that reports a hung expand instead of timing the file out.
       new Promise<string>((resolve) => setTimeout(() => resolve('hung'), 1500)),
     ]);
     expect(outcome).to.equal('settled');

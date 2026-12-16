@@ -117,7 +117,9 @@ export async function prompt(options: PromptOptions): Promise<string | null> {
     className,
   } = options;
   const ownerDocument = options.ownerDocument ?? document;
-  await registerPromptElements();
+  // The elements load and register in this window only. A document of another window, or one with
+  // no window, must already define them; otherwise the call rejects without loading anything.
+  if (ownerDocument.defaultView === globalThis) await registerPromptElements();
 
   return new Promise<string | null>((resolve) => {
     const dialog = createTransientDialog({ title, size, headingLevel, className }, ownerDocument, ['dialog', 'button', 'input']);

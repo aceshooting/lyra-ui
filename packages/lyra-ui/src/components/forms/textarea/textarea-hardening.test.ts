@@ -167,7 +167,7 @@ describe('lr-textarea same-task native state', () => {
     el.addEventListener('lr-input-settled', () => settled++);
     el.addEventListener('lr-input', () => form.reset(), { once: true });
     userInput(el, 'abc');
-    // wait-reason: asserting no settle event fires, so wait well past the 20 ms debounce
+    // wait-reason: outlasts the settle delay so a wrong settled event has time to fire.
     await delay(120);
     expect(settled).to.equal(0);
   });

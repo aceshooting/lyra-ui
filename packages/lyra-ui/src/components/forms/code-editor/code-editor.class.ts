@@ -32,7 +32,7 @@ import {
   blankNumberConverter,
   normalizeAutocorrect,
 } from '../../../internal/converters.js';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import {
   dispatchNativeInputEvent,
   relayNativeEvent,
@@ -963,13 +963,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     }
     // The host's own limits, never the rendered textarea's: those attributes trail a limit write
     // by one render, while these flags already cover every value the native ones could report.
-    const { tooShort, tooLong } = lengthViolations(this.value, this.minlength, this.maxlength);
-    this[SET_ANCHORED_VALIDITY](
-      tooShort || tooLong ? { tooShort, tooLong } : {},
-      tooShort || tooLong
-        ? () => this.localize('valueInvalid')
-        : '',
-    );
+    const length = lengthValidityFlags(this.value, this.minlength, this.maxlength);
+    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
   private countLines(): number {
     if (this.withoutLineNumbers) return 0;

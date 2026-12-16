@@ -3,6 +3,7 @@ import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-env-list.js';
 import type { LyraEnvList } from '../../lr-env-list.js';
+import { roundedCenterOf as centre } from '../../../../test/geometry.js';
 
 describe('lr-env-list', () => {
   it('defaults to without-reveal=false and without-copy-button=false', async () => {
@@ -587,10 +588,6 @@ it('keeps a hover tint on a revealed toggle, not only on the hidden ones', async
   buttons[0]!.click();
   await el.updateComplete;
   const [revealed, hidden] = buttons as [HTMLElement, HTMLElement];
-  const centre = (element: HTMLElement): [number, number] => {
-    const rect = element.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  };
   await resetMouse();
   const revealedRest = getComputedStyle(revealed).backgroundColor;
   const hiddenRest = getComputedStyle(hidden).backgroundColor;

@@ -4,7 +4,6 @@ import "../../lr-date-input.js";
 import "../../lr-button.js";
 import type { LyraDateInput } from "../../lr-date-input.js";
 import type { LyraDatePicker } from "../../lr-date-picker.js";
-import { styles } from "./date-input.styles.js";
 import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import "../../../translations/ar/forms.js";
 import "../../../translations/ar/shared.js";
@@ -12,6 +11,7 @@ import "../../../translations/fr/forms.js";
 import "../../../translations/fr/shared.js";
 import "../../../translations/fa/forms.js";
 import "../../../translations/fa/shared.js";
+import { focusByKeyboard } from "../../../../test/wtr-focus.js";
 
 
 
@@ -521,18 +521,18 @@ it("accepts Unicode decimal digits from a non-locale script when parsing", async
   expect(el.value).to.equal("2026-07-15");
 });
 
-it("applies the shared focus-ring tokens to the clear and expand buttons", () => {
-  const css = styles.cssText;
-  const focusBlock =
-    /\[part=['"]?clear-button['"]?]:focus-visible,\s*\[part=['"]?expand-button['"]?]:focus-visible\s*{([^}]*)}/.exec(
-      css
-    );
-  expect(
-    focusBlock,
-    "expected a shared clear/expand :focus-visible rule"
-  ).to.not.equal(null);
-  expect(focusBlock![1]).to.include("var(--lr-focus-ring-width)");
-  expect(focusBlock![1]).to.include("var(--lr-focus-ring-color)");
+it("applies the shared focus-ring tokens to the clear and expand buttons", async () => {
+  const el = (await fixture(html`<lr-date-input data-lr-theme-scope with-clear value="2026-07-15"
+    style="--lr-focus-ring-width: 3px; --lr-focus-ring-color: rgb(1, 2, 3)"></lr-date-input>`)) as LyraDateInput;
+  await el.updateComplete;
+  for (const part of ["clear-button", "expand-button"]) {
+    const button = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+    await focusByKeyboard(button);
+    expect(button.matches(":focus-visible"), `${part} keyboard focus`).to.equal(true);
+    const style = getComputedStyle(button);
+    expect(style.outlineWidth, `${part} ring width`).to.equal("3px");
+    expect(style.outlineColor, `${part} ring colour`).to.equal("rgb(1, 2, 3)");
+  }
 });
 
 it("round-trips a rendered range string typed back into the field", async () => {

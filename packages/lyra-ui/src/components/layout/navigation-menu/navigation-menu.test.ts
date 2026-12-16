@@ -19,6 +19,7 @@ import type {
   LyraNavigationMenuExpandedChangeDetail,
 } from './navigation-menu.class.js';
 import '../../lr-navigation-menu.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 ignoreResizeObserverLoopErrors('collapse toggles host block size');
 
@@ -182,11 +183,6 @@ function hoverSynthetic(target: LyraNavigationMenuItem): void {
 
 function leaveSynthetic(target: LyraNavigationMenuItem): void {
   pointer(base(target), 'pointerout', { relatedTarget: document.body });
-}
-
-function center(element: Element): [number, number] {
-  const rect = element.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
 }
 
 function farPoint(): [number, number] {

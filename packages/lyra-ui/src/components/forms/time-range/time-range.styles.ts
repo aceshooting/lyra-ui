@@ -233,7 +233,7 @@ export const styles = css`
   :host(:not(:disabled)) [part^="handle"]:active {
     background: var(
       --lr-time-range-handle-active-bg,
-      ${activeFill('var(--lr-time-range-handle-bg, var(--lr-color-brand))')}
+      ${activeFill('var(--lr-time-range-handle-hover-bg, var(--lr-time-range-handle-bg, var(--lr-color-brand)))')}
     );
     cursor: grabbing;
   }

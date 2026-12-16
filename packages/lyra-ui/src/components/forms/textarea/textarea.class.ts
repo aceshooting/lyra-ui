@@ -21,7 +21,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import { styles } from './textarea.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
@@ -599,7 +599,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * the localized `fieldRequired` message the base mixin already produced.
    *
    * The native `tooShort`/`tooLong` flags are raised only for a value the *user* edited, so an
-   * over-length value assigned from script would report valid. `lengthViolations()` recomputes
+   * over-length value assigned from script would report valid. `lengthValidityFlags()` recomputes
    * both from `value` and they are OR-ed into the native flags (see
    * `internal/length-constraints.ts`). Either length failure uses the localized `valueInvalid` message.
    *
@@ -624,17 +624,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
     // The native flags describe the host value only while the native text matches it.
     const native = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
-    const own = lengthViolations(this.value, this.minlength, this.maxlength);
-    const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
-    const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
-    if (!tooShort && !tooLong) {
-      this[SET_ANCHORED_VALIDITY]({});
-      return;
-    }
-    this[SET_ANCHORED_VALIDITY](
-      { tooShort, tooLong },
-      () => this.localize('valueInvalid')
-    );
+    const length = lengthValidityFlags(this.value, this.minlength, this.maxlength, native);
+    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
 
   private readonly nativeText = new NativeTextSync();

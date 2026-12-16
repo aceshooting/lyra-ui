@@ -1220,6 +1220,10 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
             dir=${this.query ? 'auto' : nothing}
             .value=${this.query}
             placeholder=${this.localize('commandPalettePlaceholder')}
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+            autocomplete="off"
             role="combobox"
             aria-expanded="true"
             aria-haspopup="listbox"

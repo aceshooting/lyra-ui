@@ -1612,7 +1612,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           attributes: ['id'],
           childList: true,
           changed: (records) => {
-            if (labelReferenceRecordsMatter(records, snapshot.labelReferenceIds, snapshot.referencedElements)) {
+            if (labelReferenceRecordsMatter(records, snapshot.labelReferenceIds, snapshot.referencedElements, snapshot.labelReferenceRoots)) {
               this.updateInteractiveContent();
             }
           },

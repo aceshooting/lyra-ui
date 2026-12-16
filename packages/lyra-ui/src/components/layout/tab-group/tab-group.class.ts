@@ -209,8 +209,9 @@ export interface LyraTabGroupEventMap {
  * request as selecting its tab. Vertical placements retain their normal navigation. Choosing an
  * item returns focus to More unless a selection listener already moved it elsewhere.
  *
- * **Overflow.** Whenever the active tab changes, by keyboard, click or a write to `active`, the
- * strip scrolls just enough to show that tab in full; the page itself does not scroll.
+ * **Overflow.** The strip scrolls just enough to show the active tab in full, at once, when it first
+ * renders and whenever it changes by keyboard, click or a write to `active`, also when tabs are added
+ * later or the scroll controls appear; the page itself does not scroll.
  * A horizontal tab row that does not fit stays natively scrollable and gains two
  * scroll controls flanking the tablist inside `[part="nav"]`, mirroring both upstreams. They are
  * rendered only for a horizontal `placement` (a vertical strip scrolls in the block direction,
@@ -580,6 +581,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private menuSession?: ReturnType<typeof mountTabOverflowMenu>;
   private menuRuntime?: Promise<typeof import('./tab-group-overflow-menu.js')>;
   private pendingMenu?: DocumentPointerListener;
+  /** A tab still to scroll into view once it has rendered and the scroll controls have settled. */
+  private pendingReveal: string | null = null;
+  /** Reveal passes spent on the current pending reveal; bounds a layout that never settles. */
+  private revealPasses = 0;
   @state() private scrollStartAvailable = false;
   @state() private scrollEndAvailable = false;
   /** Shares its single `ResizeObserver` instance with the tab-scroll-edge bookkeeping below via
@@ -1029,7 +1034,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             for (const target of this.labelTargets) if (target.contains(record.target)) return true;
             return false;
           });
-          if (textChanged || labelReferenceRecordsMatter(records, this.labelIds, this.labelTargets)) this.syncTabs();
+          if (textChanged || labelReferenceRecordsMatter(records, this.labelIds, this.labelTargets, this.getRootNode())) this.syncTabs();
         },
       });
     }
@@ -1249,7 +1254,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (changed.has('tabs')) this.queueProjectionReconciliation();
     if (!this.projectionPending && (changed.has('active') || changed.has('tabs')))
       this.syncElementActiveState();
-    if (changed.has('active') && this.active) this.revealTab(this.active);
+    if ((changed.has('active') || changed.has('tabs')) && this.active) this.requestReveal(this.active);
     // Observe visible and measurement-only buttons with the tablist's existing observer.
     // Their border boxes also catch padding changes when the label and tablist stay the same size.
     this.scrollOverflow.observeExtra(
@@ -1266,7 +1271,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       // the page then still holds the roving tab.
       applyComposedFocusRepair(repair, () => [this.drawerMode ? this.moreButton() : null, this.tabButton(this.rovingTab)]);
     }
+    // The scroll controls this render laid out, before the measurement below can change them.
+    const renderedControls = [this.scrollStartAvailable, this.scrollEndAvailable] as const;
     this.measureTabScrollEdges();
+    this.flushPendingReveal(renderedControls);
     if (this.menuOpen && (!this.menuMode || !this.collapsedTabs.size)) this.closeOverflow(false);
     const panelFocus = this.panelFocusRepair;
     this.panelFocusRepair = null;
@@ -1414,8 +1422,32 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return false;
   }
 
+  private requestReveal(slotName: string): void {
+    this.pendingReveal = slotName;
+    this.revealPasses = 0;
+  }
+
+  /** Reveals the pending tab once its button exists. A scroll control that the measurement or the
+   *  reveal shows or hides changes the strip's width on the next render, so the reveal stays
+   *  pending until the controls match the ones `renderedControls` laid out, for at most four
+   *  passes. */
+  private flushPendingReveal(renderedControls: readonly [boolean, boolean]): void {
+    const slotName = this.pendingReveal;
+    if (!slotName || this.projectionPending || !this.tabButton(slotName)) return;
+    if (slotName !== this.active) {
+      this.pendingReveal = null;
+      return;
+    }
+    this.revealTab(slotName);
+    this.measureScrollEdgeAvailability(this.renderRoot.querySelector<HTMLElement>('[part~="tablist"]'));
+    this.revealPasses += 1;
+    const settled = renderedControls[0] === this.scrollStartAvailable && renderedControls[1] === this.scrollEndAvailable;
+    if (settled || this.revealPasses >= 4) this.pendingReveal = null;
+  }
+
   /** Scrolls the tab strip, and only the strip, so the tab for `slotName` is fully in view. A tab
-   *  folded into the overflow menu, or a strip that does not scroll, is left alone. */
+   *  folded into the overflow menu, or a strip that does not scroll, is left alone. The scroll is
+   *  instant: a page-level smooth `scroll-behavior` must not leave the new tab half hidden. */
   private revealTab(slotName: string): void {
     if (this.isCollapsed(slotName)) return;
     const list = this.renderRoot.querySelector<HTMLElement>('[part~="tablist"]');
@@ -1429,8 +1461,19 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const delta = (start: number, end: number, from: number, to: number): number =>
       from < start ? from - start : to > end ? Math.min(to - end, from - start) : 0;
     // Bounding-box deltas are physical, and so is scrollLeft's direction under RTL in every engine.
-    if (horizontal) list.scrollLeft += delta(outer.left, outer.right, inner.left, inner.right);
-    if (vertical) list.scrollTop += delta(outer.top, outer.bottom, inner.top, inner.bottom);
+    // A tab wider than the strip shows its start, which is the right edge under RTL: mirror the axis.
+    const left = !horizontal
+      ? 0
+      : this.effectiveDirection === 'rtl'
+        ? -delta(-outer.right, -outer.left, -inner.right, -inner.left)
+        : delta(outer.left, outer.right, inner.left, inner.right);
+    const top = vertical ? delta(outer.top, outer.bottom, inner.top, inner.bottom) : 0;
+    if (left === 0 && top === 0) return;
+    if (typeof list.scrollBy === 'function') list.scrollBy({ left, top, behavior: 'instant' });
+    else {
+      list.scrollLeft += left;
+      list.scrollTop += top;
+    }
   }
 
   private tabButton(slotName: string): HTMLElement | undefined {
@@ -1694,8 +1737,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     else if (inMenu) this.closeOverflow(!!this.menuPanel()?.contains(shadowFocusTarget(this)));
     else {
       this.dismissDrawer();
-      // A click on the already active, partly hidden tab changes nothing that would reveal it.
-      this.revealTab(tab.slotName);
+      // A click on the already active, partly hidden tab changes nothing that would reveal it, and
+      // the scroll it causes can show a scroll control: reveal it the same way as a new tab.
+      this.requestReveal(tab.slotName);
+      this.flushPendingReveal([this.scrollStartAvailable, this.scrollEndAvailable]);
     }
   }
 

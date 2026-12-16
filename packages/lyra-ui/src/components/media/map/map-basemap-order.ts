@@ -11,8 +11,14 @@ export interface MapBasemapOrderDraft {
   commit(order: readonly string[]): void;
 }
 
-function relocated(id: string, current: readonly string[], applied: readonly string[], controlled?: ReadonlySet<string>): boolean {
-  const positions = new Map(current.map((value, index) => [value, index]));
+/** Index of every id in `order`, built once per order array rather than once per checked id. */
+function positionsOf(order: readonly string[]): ReadonlyMap<string, number> {
+  const positions = new Map<string, number>();
+  order.forEach((value, index) => positions.set(value, index));
+  return positions;
+}
+
+function relocated(id: string, positions: ReadonlyMap<string, number>, applied: readonly string[], controlled?: ReadonlySet<string>): boolean {
   const at = positions.get(id), prior = applied.indexOf(id);
   if (at === undefined) return true;
   return applied.some((other, index) => {
@@ -37,6 +43,7 @@ export class MapBasemapOrder {
     isOwned: (id: string) => boolean): MapBasemapOrderDraft {
     const epoch = this.epoch;
     const snapshot = Object.freeze([...existing]);
+    const existingPositions = positionsOf(existing);
     const controlled = new Set(existing.filter(isOwned));
     const expanded = expandMapStyleLayerTargets(overrides, layers, entry => {
       const selector = projectMapStyleLayerSelector(entry);
@@ -48,9 +55,9 @@ export class MapBasemapOrder {
     for (const { layerId, entry } of expanded) {
       if (entry.before === undefined) continue;
       if (isOwned(layerId)) throw new Error('Map layer order requires a basemap layer.');
-      if (!existing.includes(layerId)) continue;
+      if (!existingPositions.has(layerId)) continue;
       const previous = this.baselines.get(layerId);
-      const baseline = previous && !relocated(layerId, existing, previous.applied) ? previous : { original: snapshot, applied: snapshot };
+      const baseline = previous && !relocated(layerId, existingPositions, previous.applied) ? previous : { original: snapshot, applied: snapshot };
       next.set(layerId, baseline);
       const group = members.get(entry) ?? [];
       group.push(layerId); members.set(entry, group);
@@ -66,8 +73,8 @@ export class MapBasemapOrder {
       }
       groups.push(Object.freeze({ id: ids[0]!, layerIds: Object.freeze(ids), ...(entry.before === null ? {} : { before: entry.before }) }));
     }
-    const released = [...this.baselines].filter(([id, baseline]) => !next.has(id) && existing.includes(id) && !isOwned(id) &&
-      !relocated(id, existing, baseline.applied))
+    const released = [...this.baselines].filter(([id, baseline]) => !next.has(id) && existingPositions.has(id) && !isOwned(id) &&
+      !relocated(id, existingPositions, baseline.applied))
       .map(([id, baseline]) => ({ id, baseline, rank: baseline.original.indexOf(id) }))
       .sort((first, second) => second.rank - first.rank);
     return {
@@ -75,11 +82,14 @@ export class MapBasemapOrder {
       plan: (live, owned) => {
         const working = [...live];
         const snapshot = Object.freeze([...live]);
+        const livePositions = positionsOf(live);
+        // Moves below reorder `working` but never change which ids it holds.
+        const workingIds = new Set(working);
         // Owned resources may be removed and re-added between staging and this final plan.
         // Only surviving basemap relationships distinguish a concurrent external relocation here.
         const controlledIds = new Set([...controlled, ...owned.flatMap(group => group.layerIds)]);
         for (const [id, baseline] of next) {
-          if (this.baselines.has(id) && relocated(id, live, baseline.applied, controlledIds)) {
+          if (this.baselines.has(id) && relocated(id, livePositions, baseline.applied, controlledIds)) {
             next.set(id, { original: snapshot, applied: snapshot });
           }
         }
@@ -87,11 +97,11 @@ export class MapBasemapOrder {
         // Restore only released IDs; unrelated IDs retain their relative order. Active constraints
         // run afterwards, so a released placement cannot create a cycle against an active owner.
         for (const { id, baseline, rank } of released) {
-          if (relocated(id, live, baseline.applied, controlledIds)) continue;
+          if (relocated(id, livePositions, baseline.applied, controlledIds)) continue;
           const index = working.indexOf(id);
           if (index < 0) continue;
           const before = baseline.original.slice(rank + 1).find(other =>
-            working.includes(other) && !controlledIds.has(other) && !next.has(other));
+            workingIds.has(other) && !controlledIds.has(other) && !next.has(other));
           if (before === undefined ? index === working.length - 1 : working[index + 1] === before) continue;
           working.splice(index, 1);
           working.splice(before === undefined ? working.length : working.indexOf(before), 0, id);
@@ -103,7 +113,8 @@ export class MapBasemapOrder {
       commit: order => {
         if (epoch !== this.epoch) return;
         const applied = Object.freeze([...order]);
-        this.baselines = new Map([...next].filter(([id]) => order.includes(id)).map(([id, baseline]) => [id, { original: baseline.original, applied }]));
+        const committed = new Set(order);
+        this.baselines = new Map([...next].filter(([id]) => committed.has(id)).map(([id, baseline]) => [id, { original: baseline.original, applied }]));
         this.epoch += 1;
       },
     };

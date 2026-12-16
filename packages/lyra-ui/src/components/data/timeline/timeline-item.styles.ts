@@ -47,7 +47,7 @@ export const styles = css`
     padding-block-end: var(--_lr-timeline-item-track-pad, 0);
   }
   [part='track'][data-has-icon] {
-    --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, calc(var(--lr-size-1em) * 2));
+    --_lr-timeline-marker-extent: var(--lr-timeline-icon-marker-size, calc(2 * var(--lr-size-1em)));
   }
 
   [part='marker'] {

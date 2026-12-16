@@ -921,7 +921,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         childList: true,
         changed: (records) => {
           if (!this.isConnected) return;
-          if (labelReferenceRecordsMatter(records, ids, referenced)) {
+          if (labelReferenceRecordsMatter(records, ids, referenced, roots)) {
             this.bindMessageObserverTargets();
             this.recomputeMessageText();
           }

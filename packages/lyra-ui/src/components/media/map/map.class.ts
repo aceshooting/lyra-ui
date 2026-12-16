@@ -48,7 +48,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { DEFAULT_CANVAS_COLOR, readCanvasRgba, resolveCanvasColor, toRgbaString } from '../../../internal/canvas-color.js';
 import { pickReadableForeground } from '../../../internal/readable-foreground.js';
 import { finiteDuration, finiteInterpolate, finiteNumber, finiteRange, finiteRatio, isSliderKey } from '../../../internal/numbers.js';
-import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
+import { isHandledOrComposingKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -8038,7 +8038,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.refreshKeyboardReadout(map!);
     };
     const blur = (): void => { this.keyboardReadoutCanvas = undefined; this.hoverReadout.clear(); };
-    const dismiss = (event: KeyboardEvent): void => { if (event.key === 'Escape') blur(); };
+    const dismiss = (event: KeyboardEvent): void => { if (event.key === 'Escape' && !shouldIgnoreNavigationKey(event)) blur(); };
     canvas.addEventListener('focus', inspect);
     canvas.addEventListener('blur', blur);
     canvas.addEventListener('keydown', dismiss);

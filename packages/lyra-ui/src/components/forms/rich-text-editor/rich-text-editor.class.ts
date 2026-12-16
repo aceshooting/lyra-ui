@@ -16,7 +16,7 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { FORMAT_BASE_ACTIONS, isFormatAction, parseFormatActions } from '../../../internal/format-actions.js';
 import { formatShortcutAction, renderFormatButton, type FormatShortcutWords } from '../../../internal/format-toolbar.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
-import { lengthLimitConverter, lengthViolations } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags } from '../../../internal/length-constraints.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isHandledOrComposingKey, isRovingTargetAvailable, resolveListMove } from '../../../internal/list-navigation.js';
 import { AutocorrectState } from '../../../internal/native-text-control.js';
@@ -259,6 +259,8 @@ type ToolbarStop =
  * @csspart formatting - The group of formatting buttons.
  * @csspart toolbar-button - Every formatting button; each also carries `toolbar-button-<action>`,
  *   and a pressed toggle also carries `toolbar-button-pressed`.
+ * @csspart toolbar-icon - The glyph wrapper inside each formatting button; it mirrors under RTL for
+ *   undo, redo, quote and bulleted list.
  * @csspart body - The container of the content.
  * @csspart content - The editable content element.
  * @csspart link-editor - The inline link editor.
@@ -426,10 +428,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.autocorrectState.set(next);
   }
   /** Minimum length of `getText()`, reported as `tooShort`. An empty value never violates it. */
-  // numeric-guard-exempt: only read by lengthViolations(), which normalizes both limits before comparing.
+  // numeric-guard-exempt: only read by lengthValidityFlags(), which normalizes both limits before comparing.
   @property({ converter: lengthLimitConverter }) minlength?: number;
   /** Maximum length of `getText()`, reported as `tooLong`. */
-  // numeric-guard-exempt: only read by lengthViolations(), as for minlength above.
+  // numeric-guard-exempt: only read by lengthValidityFlags(), as for minlength above.
   @property({ converter: lengthLimitConverter }) maxlength?: number;
   /** `'remote'` keeps images whose source is an absolute `https:` URL; `'none'` drops every image. */
   @property({ reflect: true, useDefault: true }) images: LyraRichTextImages = 'none';
@@ -706,12 +708,8 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       this[SET_ANCHORED_VALIDITY]({ valueMissing: true }, () => this.localize('fieldRequired'));
       return;
     }
-    const own = lengthViolations(text, this.minlength, this.maxlength);
-    if (!own.tooShort && !own.tooLong) {
-      this[SET_ANCHORED_VALIDITY]({});
-      return;
-    }
-    this[SET_ANCHORED_VALIDITY]({ tooShort: own.tooShort, tooLong: own.tooLong }, () => this.localize('valueInvalid'));
+    const length = lengthValidityFlags(text, this.minlength, this.maxlength);
+    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
 
   private syncInvalidAttribute(): void {

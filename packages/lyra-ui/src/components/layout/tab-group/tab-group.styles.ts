@@ -195,8 +195,7 @@ export const styles = css`
       var(--track-color, var(--lr-color-border-subtle));
     color: var(--lr-color-text-quiet);
     cursor: pointer;
-    transition: color var(--lr-transition-fast),
-      background var(--lr-transition-fast);
+    ${interactiveTransition}
     ${iconCentring}
   }
   /* Out of layout, and the accessibility tree with it, until ScrollOverflowController measures
@@ -315,9 +314,7 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--lr-space-xs);
-    transition: color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast),
-      background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [data-tab-label] {
     min-inline-size: 0;
@@ -341,6 +338,14 @@ export const styles = css`
     color: var(
       --lr-tab-group-active-color,
       var(--lr-tab-group-hover-color, var(--lr-color-text))
+    );
+  }
+  /* Only a tab that is not the current one has the hover fill, so only its press steps from it;
+     the selected tab keeps pressing from its own selected fill above. */
+  :where([part="tab"]:not(:is([aria-selected="true"], [aria-current="page"]), [aria-disabled="true"])):active {
+    background: var(
+      --lr-tab-group-active-bg,
+      ${activeFill('var(--lr-tab-group-tab-hover-bg, var(--_lr-tab-group-tab-resting-bg))')}
     );
   }
   /* Inline var() fallbacks rather than :host-declared properties: a :host declaration would shadow

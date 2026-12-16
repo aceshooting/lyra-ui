@@ -975,13 +975,12 @@ describe('lr-graph-query-builder', () => {
     expect(el.getAttribute('name')).to.equal('query');
 
     el.name = null as unknown as string;
-    // The setter's own synchronous `else this.removeAttribute('name')` branch runs immediately;
-    // this component's `name` also carries `reflect: true`, so Lit's own reflection pass on the
-    // next update independently re-applies the (now-empty) property value to the attribute.
+    // The setter removes the attribute synchronously, and Lit's own reflection of the empty name
+    // keeps it absent.
     expect(el.hasAttribute('name')).to.be.false;
     await el.updateComplete;
     expect(el.name).to.equal('');
-    expect(el.getAttribute('name')).to.equal('');
+    expect(el.hasAttribute('name')).to.be.false;
   });
 
   it('normalizes a null/undefined value assignment to the empty query', async () => {

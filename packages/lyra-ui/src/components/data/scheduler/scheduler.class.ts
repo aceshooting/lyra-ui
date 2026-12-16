@@ -223,6 +223,17 @@ function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
   ));
 }
 
+/** Segments grouped by day in one pass, keeping their order within each day. */
+function segmentsByDay<T extends { readonly dayIndex: number }>(segments: readonly T[]): Map<number, T[]> {
+  const byDay = new Map<number, T[]>();
+  for (const segment of segments) {
+    const list = byDay.get(segment.dayIndex);
+    if (list) list.push(segment);
+    else byDay.set(segment.dayIndex, [segment]);
+  }
+  return byDay;
+}
+
 /**
  * `<lr-scheduler>` — day, week and work-week time-grid views of the same events `lr-calendar`
  * shows by month.
@@ -409,7 +420,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   @property({ attribute: 'without-navigation', type: Boolean, reflect: true }) withoutNavigation = false;
   /** Hide the current-time line. */
   @property({ attribute: 'without-now-indicator', type: Boolean, reflect: true }) withoutNowIndicator = false;
-  /** Accessible name (attribute `aria-label`). A host `aria-label` wins; when absent or blank, the localized default is used. */
+  /** Accessible name (attribute `aria-label`). Omitted or whitespace-only, the localized default is
+   *  used; an explicit empty string leaves the grid unnamed. */
   @property({ attribute: 'aria-label' }) accessibleLabel?: string;
 
   /** Day shown by the collapsed layout and holding the day header toggle. */
@@ -673,8 +685,9 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         });
       });
     }
+    const byDay = segmentsByDay(segments);
     days.forEach((_, dayIndex) => {
-      const daySegments = segments.filter(segment => segment.dayIndex === dayIndex);
+      const daySegments = byDay.get(dayIndex) ?? [];
       const placed = layoutOverlaps(daySegments.map(segment => ({ start: segment.startMinute, end: segment.endMinute })));
       daySegments.forEach((segment, index) => Object.assign(segment, placed[index]));
     });
@@ -1421,7 +1434,8 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   override render(): TemplateResult {
-    // hostAriaLabel() already reads a non-blank accessibleLabel; a blank one keeps the default.
+    // hostAriaLabel() reads a non-blank accessibleLabel; an explicit empty one is kept, a
+    // whitespace-only one localizes.
     const label = hostAriaLabel(this) ?? (this.accessibleLabel === '' ? '' : this.localize('schedulerLabel'));
     const days = this.visibleDays();
     const shown = this.shownDay(days);
@@ -1446,6 +1460,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     const visibleLanes = this.allDayExpanded ? laneCount : Math.min(MAX_ALL_DAY_LANES, laneCount);
     const overflow = days.map((_, index) => bars.filter(bar => bar.lane >= MAX_ALL_DAY_LANES && bar.first <= index && bar.last >= index).length);
     const shownBars = bars.filter(bar => this.allDayExpanded || bar.lane < MAX_ALL_DAY_LANES);
+    const segmentsByDayIndex = segmentsByDay(segments);
     const business: [number, number] = [finiteInteger(this.businessHoursStart, 9, 0, 24) * 60, finiteInteger(this.businessHoursEnd, 17, 0, 24) * 60];
     const toFraction = (minute: number) => (Math.min(Math.max(minute, rangeStart), rangeEnd) - rangeStart) / slot;
     const nowMinute = this.clockReady ? (wallOf(Date.now(), this.offset) - today * DAY_MS) / MINUTE_MS : NaN;
@@ -1511,7 +1526,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
         ${this.editable && cursor ? guard([this.slotGridKey(days, shown, cursor, grid)], () => this.renderSlotGrid(days, shown, cursor, grid)) : nothing}
         <div part="columns">
           ${days.map((day, dayIndex) => {
-            const daySegments = segments.filter(segment => segment.dayIndex === dayIndex);
+            const daySegments = segmentsByDayIndex.get(dayIndex) ?? [];
             const offHours = [[rangeStart, business[0]], [business[1], rangeEnd]].filter(([from, to]) => to! > from! && business[1] > business[0]);
             return html`<div part="day-column" data-day=${day} data-active=${String(day === shown)} aria-label=${fullDay.format(dayToUtcDate(day))} role="group">
               ${offHours.map(([from, to]) => html`<span part="off-hours" aria-hidden="true"

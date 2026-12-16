@@ -436,7 +436,7 @@ export const styles = css`
       outline: var(--lr-border-width-medium) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    :where([part~='row']:hover:not([aria-selected='true'], [data-skeleton-row])) {
+    :where([part~='row']:hover:not([aria-selected='true'], [data-skeleton-row], :focus-visible)) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }

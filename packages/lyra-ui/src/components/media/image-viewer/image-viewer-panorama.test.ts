@@ -25,7 +25,9 @@ describe('lr-image-viewer panorama', () => {
   let finish: (() => void) | undefined;
   let pending: boolean;
   let rejectData: boolean;
+  let sizes: [number, number][];
   beforeEach(() => {
+    sizes = [];
     creates = disposed = 0; source = camera = style = undefined; pending = rejectData = false; finish = undefined;
     focusedHotspots = [];
     panoramaEnvironment.available = () => true;
@@ -34,7 +36,7 @@ describe('lr-image-viewer panorama', () => {
       return { contract: 1, async mount(_container, callbacks) { host = callbacks; if (pending) await new Promise<void>(resolve => { finish = resolve; }); },
         setData(data) { if (rejectData) throw new Error('unusable texture'); source = (data as { source: { image: HTMLImageElement } }).source.image; },
         setCamera(value) { camera = value; }, setStyle(value) { style = value; },
-        setState(value) { focusedHotspots.push((value as { focus?: number }).focus); }, resize() {}, dispose() { disposed++; } };
+        setState(value) { focusedHotspots.push((value as { focus?: number }).focus); }, resize(width, height) { sizes.push([width, height]); }, dispose() { disposed++; } };
     } }));
   });
   afterEach(() => { panoramaEnvironment.available = available; panoramaLoader.override(undefined); });
@@ -244,6 +246,32 @@ describe('lr-image-viewer panorama', () => {
     expect(camera).to.deep.equal(el.panoramaCamera);
     expect(changes).to.equal(0);
     expect((style as { accent: string }).accent).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('applies the size the viewport has after a lost context is restored, never its hidden size', async () => {
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer style="inline-size:300px;block-size:200px" src=${PNG} engine="webgl" projection="equirectangular"></lr-image-viewer>`);
+    await waitUntil(() => source !== undefined && sizes.length > 0);
+    const before = sizes.at(-1)![0];
+    host.lost('context-lost');
+    await waitUntil(() => el.shadowRoot!.querySelector<HTMLElement>('[part="panorama"]')!.hidden, 'the fallback never hid the viewport');
+    el.style.inlineSize = '240px';
+    sizes = [];
+    host.restored!(); await el.updateComplete;
+    await waitUntil(() => sizes.some(([width]) => width > 1 && width < before), 'the shown viewport was never measured');
+    expect(sizes.every(([width, height]) => width > 1 && height > 1)).to.equal(true);
+  });
+
+  it('leaves a context lost and restored during mount to the startup path', async () => {
+    pending = true;
+    const el = await fixture<LyraImageViewer>(html`<lr-image-viewer src=${PNG} engine="webgl" projection="equirectangular"></lr-image-viewer>`);
+    await waitUntil(() => finish !== undefined);
+    const panorama = (el as unknown as { panorama: { ready: boolean } }).panorama;
+    host.lost('context-lost');
+    host.restored!();
+    expect(panorama.ready, 'not ready before the mounted engine has its data').to.equal(false);
+    finish!();
+    await waitUntil(() => panorama.ready, 'startup finishes the restored engine');
+    expect(source).to.not.equal(undefined);
   });
 
   it('keeps the native image on texture rejection and does not expose raw failure details', async () => {

@@ -20,7 +20,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthValidityFlags, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import type { LyraLabelDisplay } from '../../../internal/variants.js';
 import type { LyraSelectionDirection, LyraTextWrap } from '../../../internal/shared-unions.js';
 import { autocorrectConverter, blankNumberConverter, spellcheckConverter } from '../../../internal/converters.js';
@@ -169,6 +169,8 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @csspart toolbar - The `role="toolbar"` element holding the formatting and mode controls.
  * @csspart formatting - The group of formatting buttons.
  * @csspart toolbar-button - Every formatting button; each also carries `toolbar-button-<action>`.
+ * @csspart toolbar-icon - The glyph wrapper inside each formatting button; it mirrors under RTL for
+ *   undo, redo, quote and bulleted list.
  * @csspart mode-switch - The group of mode buttons.
  * @csspart mode-button - Every mode button; each also carries `mode-button-<mode>`. The current
  *   mode also carries `mode-button-current`.
@@ -585,12 +587,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     }
     // Computed from the properties alone: the textarea's own length flags trail its attributes by a
     // render, and only ever restate these same code-unit limits.
-    const { tooShort, tooLong } = lengthViolations(this.value, this.minlength, this.maxlength);
-    if (!tooShort && !tooLong) {
-      this[SET_ANCHORED_VALIDITY]({});
-      return;
-    }
-    this[SET_ANCHORED_VALIDITY]({ tooShort, tooLong }, () => this.localize('valueInvalid'));
+    const length = lengthValidityFlags(this.value, this.minlength, this.maxlength);
+    this[SET_ANCHORED_VALIDITY](length ?? {}, length ? () => this.localize('valueInvalid') : '');
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

@@ -4,7 +4,7 @@ import { projectMapLocalImageUrl } from './map-local-image-url.js';
 import { getOwnDataDescriptor, isPlainDataRecord, MISSING_OWN_DATA_DESCRIPTOR, type OwnDataDescriptorResult, readOwnArrayLength, readOwnDataValueOr, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import { projectMapInteractionOptions, type LyraMapInteractionOptions, type CanonicalMapInteraction } from './map-interaction-options.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
-import { isFetchableProtocolUrl, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
+import { isFetchableProtocolUrl, optionLocation, safeFetchUrl, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 import { invalidDataLayer as invalid, numeric, type CanonicalMapLabel, type LyraMapLabelAnchor, type LyraMapLabelValue } from './map-label-layer.js';
 export { buildMapLabelLayer } from './map-label-layer.js';
 export type { CanonicalMapLabel, LyraMapLabelAnchor, LyraMapLabelValue } from './map-label-layer.js';
@@ -334,13 +334,15 @@ export type MapDataLayerModel<T> = { readonly ok: true; readonly geojson: readon
 /** Mixed first-100 admission; legacy row validation remains with its existing projector. */
 export function projectMapDataLayerModel<T extends { readonly sourceId: string }>(value: unknown, options: {
   readonly baseUrl: string; readonly ownerOrigin?: string;
-  /** Vouches for a same-origin custom-scheme source URL; defaults to `globalThis.location`. */
+  /** Vouches for a same-origin custom-scheme source URL. Defaults to `globalThis.location` only
+   *  when the key is absent; `undefined` or `null` is no location. */
   readonly documentLocation?: SafeUrlDocumentLocation | null;
   readonly projectGeoJson: (row: unknown, kind: OwnDataDescriptorResult) => T | undefined;
 }): MapDataLayerModel<T> {
   let requestedExternal = false;
   let invalidPlacement = false;
   try {
+    const place = optionLocation(options);
     const geojson: T[] = []; const sources: CanonicalMapExternalLayer[] = []; const seen = new Set<string>();
     if (!Array.isArray(value)) return Object.freeze({ ok: true, geojson: Object.freeze(geojson), external: Object.freeze(sources) });
     const length = readOwnArrayLength(value);
@@ -353,7 +355,7 @@ export function projectMapDataLayerModel<T extends { readonly sourceId: string }
       const kind = descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
       if (typeof kind === 'string' && EXTERNAL_KINDS.has(kind)) {
         requestedExternal = true;
-        const layer = external(row, options.baseUrl, options.ownerOrigin ?? 'null', kind, options.documentLocation);
+        const layer = external(row, options.baseUrl, options.ownerOrigin ?? 'null', kind, place);
         if (seen.has(layer.sourceId)) continue;
         if (sources.length >= 32) return { ok: false };
         seen.add(layer.sourceId); sources.push(layer);

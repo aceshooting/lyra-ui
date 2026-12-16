@@ -10,6 +10,9 @@ import { resolveValidityAnchor } from '../../../internal/anchored-validity.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 function child(picker: LyraCurrencyPicker): LyraSelect<false> | LyraCombobox<false> {
   const control = picker.shadowRoot?.querySelector<LyraSelect<false> | LyraCombobox<false>>('lr-select, lr-combobox');
   if (!control) throw new Error('Missing composed currency control');

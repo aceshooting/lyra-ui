@@ -116,6 +116,33 @@ describe('3D renderer capability and ownership boundaries', () => {
     expect(controller.ready).to.equal(true); expect(notices).to.deep.equal([]);
   });
 
+  it('re-applies the current size when a lost context is restored', async () => {
+    container.style.blockSize = '120px';
+    const peer = await start();
+    peer.callbacks!.lost!('context-lost');
+    peer.steps = [];
+    peer.callbacks!.restored!();
+    expect(controller.ready).to.equal(true);
+    expect(peer.steps).to.include('resize');
+  });
+
+  it('keeps the engine size when the restored box is still hidden behind the fallback', async () => {
+    container.style.blockSize = '120px';
+    const peer = await start();
+    peer.callbacks!.lost!('context-lost');
+    container.hidden = true;
+    peer.steps = [];
+    peer.callbacks!.restored!();
+    expect(controller.ready).to.equal(true);
+    expect(peer.steps).to.not.include('resize');
+    // Let the observer see the hidden 0x0 box first, then show it at a new size, so the resize the
+    // test waits for is a real change in every engine.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    container.style.blockSize = '140px';
+    container.hidden = false;
+    await waitUntil(() => peer.steps.includes('resize'), 'the shown box was never measured');
+  });
+
   for (const interruption of ['style', 'camera', 'context-loss'] as const) {
     it(`does not publish readiness when restoration is interrupted by ${interruption}`, async () => {
       const peer = await start();

@@ -81,7 +81,9 @@ const DESCRIPTION_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0; color
 export async function confirm(options: ConfirmOptions): Promise<boolean> {
   const { title, description, confirmLabel, cancelLabel, variant, size, headingLevel, className } = options;
   const ownerDocument = options.ownerDocument ?? document;
-  await registerTransientElements();
+  // The elements load and register in this window only. A document of another window, or one with
+  // no window, must already define them; otherwise the call rejects without loading anything.
+  if (ownerDocument.defaultView === globalThis) await registerTransientElements();
 
   return new Promise<boolean>((resolve) => {
     const dialog = createTransientDialog({ title, size, headingLevel, className }, ownerDocument);

@@ -21,31 +21,50 @@ export class DisclosureMotionController {
     private readonly animatedPartSelector: string,
   ) {}
 
-  /** Call on disconnect. A transition is abandoned unless the host is back in the same document
-   *  by the next microtask; a same-document move keeps it. */
+  /** Call on disconnect. A transition is abandoned unless the host is connected again by the next
+   *  microtask; a same-document move keeps it, and {@link cancel} on adoption covers the rest. */
   cancelIfDetached(): void {
     const generation = this.generation;
-    const document = this.host.ownerDocument;
     queueMicrotask(() => {
-      if ((this.host.isConnected && this.host.ownerDocument === document) || this.generation !== generation) return;
+      if (this.host.isConnected || this.generation !== generation) return;
       this.generation += 1;
       setCustomState(this.internals, 'animating', false);
     });
   }
 
+  /** Call on adoption: the transition belonged to the previous document. The disconnect reaction
+   *  already sees the new document, so it cannot tell this move from a same-document one. */
+  cancel(): void {
+    this.generation += 1;
+    setCustomState(this.internals, 'animating', false);
+  }
+
   async settle(afterRender?: () => void): Promise<boolean> {
     const generation = ++this.generation;
     const document = this.host.ownerDocument;
+    // A removed frame takes its window with it: no frame or animation there settles again, so
+    // every wait also ends when the window goes away.
+    const view = document.defaultView;
+    let windowGone = false;
+    let onWindowGone = (): void => { windowGone = true; };
+    const gone = new Promise<void>((resolve) => {
+      onWindowGone = () => { windowGone = true; resolve(); };
+    });
+    view?.addEventListener('pagehide', onWindowGone);
     // Moving to another document abandons the transition, even before the disconnect is seen.
-    const current = (): boolean => this.generation === generation && this.host.ownerDocument === document;
+    const current = (): boolean =>
+      !windowGone && this.generation === generation && this.host.ownerDocument === document;
     setCustomState(this.internals, 'animating', true);
     try {
       await this.host.updateComplete;
       if (!current()) return false;
       afterRender?.();
+      if (!current()) return false;
       let animations: Animation[] = [];
-      if (this.host.isConnected) {
-        if (this.host.ownerDocument.defaultView) await afterFrameOrHidden(this.host.ownerDocument);
+      // A document without a window (a removed frame's, or one made by DOMImplementation) runs no
+      // frames or animations to wait for.
+      if (this.host.isConnected && view && this.host.ownerDocument.defaultView === view) {
+        await Promise.race([afterFrameOrHidden(this.host.ownerDocument), gone]);
         if (!current()) return false;
         const base = this.root().querySelector(this.animatedPartSelector);
         // An infinite animation never finishes (a consumer can attach one through a public part),
@@ -55,9 +74,10 @@ export class DisclosureMotionController {
           : [];
       }
       // A toggle listener can queue a detach cancellation even when there are no animations.
-      await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
+      await Promise.race([Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))), gone]);
       return current();
     } finally {
+      view?.removeEventListener('pagehide', onWindowGone);
       if (this.generation === generation) setCustomState(this.internals, 'animating', false);
     }
   }

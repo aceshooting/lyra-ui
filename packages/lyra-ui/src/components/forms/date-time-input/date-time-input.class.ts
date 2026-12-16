@@ -68,6 +68,15 @@ class LyraDateTimeInputBase extends LyraElement<LyraDateTimeInputEventMap> {}
  * @cssprop [--lr-form-control-required-offset=0] - Inline space before the required marker.
  * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Border of both editors
  *   while the combined field matches `:state(user-invalid)`; a focused editor keeps its focus border.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
+ * @cssstate required - Matches while `required` is set. Style with `lr-date-time-input:state(required)`.
+ * @cssstate optional - Matches while `required` is not set: the complement of `required`.
+ * @cssstate valid - Matches while the control satisfies its constraints.
+ * @cssstate invalid - Matches while it does not, from the very first render, before the user has
+ * interacted. Use `user-invalid` for error styling.
+ * @cssstate user-valid - `valid`, but only after the user has edited, blurred or submitted it.
+ * @cssstate user-invalid - `invalid` after that same interaction. Style validation errors with this
+ * state rather than `invalid`, so a pristine required field does not look broken.
  * @event input - Native event after a user edit.
  * @event change - Native event after a changed value commits.
  * @event lr-input - A user edit with detail `{ value, previousValue }`.

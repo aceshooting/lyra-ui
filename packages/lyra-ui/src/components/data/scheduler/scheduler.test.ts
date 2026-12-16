@@ -1,8 +1,10 @@
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraScheduler, SchedulerChangeDetail, SchedulerCreateDetail, SchedulerEvent } from './scheduler.class.js';
 import '../../lr-scheduler.js';
 // The German catalog's data slice, for the effective-locale formatting case.
@@ -401,4 +403,30 @@ describe('<lr-scheduler>', () => {
     expect(root(el).querySelectorAll('[part~="all-day-event"]')).to.have.length(3);
     expect(root(el).querySelector('[part="all-day-limit"]')!.textContent).to.equal('+2 more');
   });
+});
+
+it('reads the theme scrollbar tokens on every gridded row', async () => {
+  const el = await mount();
+  el.style.setProperty('--lr-theme-scrollbar-width', 'thin');
+  el.style.setProperty('--lr-theme-scrollbar-gutter', 'auto');
+  for (const part of ['day-headers', 'all-day-row', 'body']) {
+    const row = root(el).querySelector<HTMLElement>(`[part="${part}"]`);
+    if (row) expect(readScrollbarWidth(row, '[part="day-headers"], [part="all-day-row"], [part="body"]'), part).to.equal('thin');
+  }
+});
+
+it('keeps the keyboard focus ring on a nav button hovered under forced colors', async () => {
+  const el = await mount();
+  const nav = root(el).querySelector<HTMLElement>("button[part~='nav']")!;
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    await focusByKeyboard(nav);
+    const ring = [getComputedStyle(nav).outlineStyle, getComputedStyle(nav).outlineWidth];
+    await hoverUntilMatched(nav, 'the pointer reaches the nav button');
+    expect([getComputedStyle(nav).outlineStyle, getComputedStyle(nav).outlineWidth]).to.deep.equal(ring);
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
 });

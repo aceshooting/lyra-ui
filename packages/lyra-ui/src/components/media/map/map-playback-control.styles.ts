@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, disabledControl, focusRingInset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
@@ -92,4 +93,5 @@ export const mapPlaybackControlStyles = css`
       ${focusRingInset}
     }
   }
+  ${nativeSelectOption("[part='playback-rate']")}
 `;

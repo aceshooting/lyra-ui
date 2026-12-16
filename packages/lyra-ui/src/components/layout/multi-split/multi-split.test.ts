@@ -18,6 +18,9 @@ import type {
   LyraMultiSplitToggleDetail,
 } from '../../lr-multi-split.js';
 
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
+
 expectLocaleFallback('ar-EG', ['resizeDivider', 'resizeValuePercent']);
 
 it('skips host allocation seeds without a container responsive feature', async () => {

@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
@@ -212,7 +213,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
 
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     required: { type: Boolean, reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     size: { reflect: true },

@@ -12,7 +12,8 @@ for (const custom of [false, true]) {
     for (const readonly of [true, false, true, false]) {
       el.readonly = readonly;
       await el.updateComplete;
-      expect(el.getAttribute('aria-invalid')).to.equal(el.validity.valid ? 'false' : 'true');
+      // A read-only rating is barred from validation, so a retained custom error is not announced.
+      expect(el.getAttribute('aria-invalid')).to.equal(!readonly && !el.validity.valid ? 'true' : 'false');
       expect(el.validity.customError).to.equal(custom);
       expect(el.getAttribute('aria-label')).to.equal('Authored score');
     }

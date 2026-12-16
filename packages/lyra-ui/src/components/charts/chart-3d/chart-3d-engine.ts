@@ -75,6 +75,8 @@ export class Chart3dEngineController {
   private themeWatcher?: ThemeWatcher;
   private cachedStyle?: EngineStyle;
   private readonly refreshFrame: OwnedFrame;
+  /** Re-measures the engine box after a restore; a box hidden behind the fallback notice is skipped. */
+  private resizeEngine?: () => void;
 
   constructor(
     private readonly host: HTMLElement & ReactiveControllerHost,
@@ -109,6 +111,7 @@ export class Chart3dEngineController {
       this.themeWatcher = undefined;
     }
     this.cachedStyle = undefined;
+    this.resizeEngine = undefined;
     const engine = this.engine;
     this.engine = undefined;
     this.refreshFrame.cancel();
@@ -313,6 +316,9 @@ export class Chart3dEngineController {
             if (!current()) return;
             if (this.camera) mounted.setCamera(this.camera);
             if (!current() || this.contextLost) return;
+            // The box may have changed while the context was lost.
+            this.resizeEngine?.();
+            if (!current() || this.contextLost) return;
             this.ready = true;
             this.notice = null;
             this.syncState();
@@ -340,6 +346,14 @@ export class Chart3dEngineController {
       };
       resize();
       if (!current()) return;
+      // A context loss hides the engine box behind the fallback notice, so at restore it has no
+      // layout size; measuring it then would shrink the drawing buffer to one pixel. The resize
+      // observer saw the hidden box as zero, so it reports the real size once the box is shown.
+      this.resizeEngine = () => {
+        if (!current()) return;
+        const rect = container.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) resize();
+      };
       this.observe(container, resize, current);
       this.configured = true;
       this.loading = false;

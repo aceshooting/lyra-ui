@@ -5,6 +5,7 @@ import type { DataGridCellEditDetail, DataGridCellEditRequestDetail, DataGridCol
 import { dataGrid } from '../../../../test/data-grid.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse, sendWheel } from '../../../../test/wtr-mouse.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 interface Item {
   id: number;
@@ -578,11 +579,6 @@ describe('data-grid cell range dragging', () => {
     await resetMouse();
   });
 
-  function center(element: HTMLElement): [number, number] {
-    const rect = element.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  }
-
   it('extends the range across cells with a mouse drag and focuses the last cell (RTL)', async () => {
     const element = await editableGrid();
     element.dir = 'rtl';
@@ -691,11 +687,6 @@ describe('data-grid editing review regressions', () => {
   afterEach(async () => {
     await resetMouse();
   });
-
-  function center(element: HTMLElement): [number, number] {
-    const rect = element.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  }
 
   it('keeps real clicks and double-clicks on their cell with cell-selection on', async () => {
     const element = await editableGrid();

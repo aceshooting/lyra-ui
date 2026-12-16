@@ -599,7 +599,15 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
 
   private acceptSourcePage(): void {
     const result = this.sourcePages.state.result;
-    if (!result || result === this.sourceResult) return;
+    if (!result) {
+      // The page controller dropped the page (a real reconnect or adoption replays the request, or
+      // it failed): the previous page's rows and facets must not stay on screen meanwhile.
+      if (this.sourceResult) {
+        this.sourceResult = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels = new Map();
+      }
+      return;
+    }
+    if (result === this.sourceResult) return;
     this.sourceResult = result;
     this.sourceRows = result.rows.map(record => record.value);
     this.sourceTags = result.tags!.values.map(facet => facet.key);

@@ -4,6 +4,7 @@ import type { AnnouncementSinkController } from '../../../internal/announcer.js'
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { styles } from './skeleton.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -122,16 +123,24 @@ export class LyraSkeleton extends LyraElement {
     if (changed.has('height')) this.applySize('--lr-skeleton-h', this.height);
   }
 
-  /** `willUpdate` runs in SSR (no CSSOM there), so the server writes plain lengths into `style`. */
+  /** `willUpdate` runs in SSR (no CSSOM there), so the server writes plain lengths into `style`.
+   *  Both paths admit only a CSS length (`sanitizeCssLength()`): never a `url()`, an image function
+   *  or a declaration breakout. */
   private applySize(name: string, value?: string): void {
+    const length = sanitizeCssLength(value, 'height');
     if (typeof document === 'undefined') {
-      if (value && /^[\w\s.%+*/(),-]+$/.test(value)) {
-        // policy-allow(inline-style): server-only branch (no document, no CSSOM); the client's first
-        // update re-applies the size through style.setProperty() on hydration.
-        this.setAttribute('style', [this.getAttribute('style'), `${name}:${value}`].filter(Boolean).join(';'));
-      }
-    } else if (value) {
-      this.style.setProperty(name, value);
+      // Each update replaces this property's declaration rather than appending another one.
+      const kept = (this.getAttribute('style') ?? '').split(';').filter((part) => {
+        const declared = part.trim();
+        return declared !== '' && declared.split(':')[0]!.trim() !== name;
+      });
+      const text = [...kept, ...(length ? [`${name}:${length}`] : [])].join(';');
+      // policy-allow(inline-style): server-only branch (no document, no CSSOM); the client's first
+      // update re-applies the size through style.setProperty() on hydration.
+      if (text) this.setAttribute('style', text);
+      else this.removeAttribute('style');
+    } else if (length) {
+      this.style.setProperty(name, length);
     } else {
       this.style.removeProperty(name);
     }

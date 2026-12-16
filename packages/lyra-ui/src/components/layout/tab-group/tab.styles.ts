@@ -45,7 +45,7 @@ export const styles = css`
   }
 
   :host(:not([disabled])) [part~='close-button']:where(:active) {
-    background: var(--lr-tab-close-active-bg, ${activeFill('transparent')});
+    background: var(--lr-tab-close-active-bg, ${activeFill('var(--lr-tab-close-hover-bg, transparent)')});
   }
 
   /* Forced colors flatten both fills to the page background; a system highlight keeps the press

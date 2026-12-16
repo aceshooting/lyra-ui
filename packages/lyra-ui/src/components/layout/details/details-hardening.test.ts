@@ -126,3 +126,45 @@ describe('lr-details adopted into another document mid-transition', () => {
     }
   }
 });
+
+describe('lr-details animating state on adoption', () => {
+  it('ends the transition as soon as an lr-toggle listener moves it to another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><body></body>"></iframe>`);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+    const el = await fixture<LyraDetails>(html`<lr-details summary="S">Body</lr-details>`);
+    let animating: boolean | undefined;
+    el.addEventListener('lr-toggle', () => {
+      frame.contentDocument!.body.append(el);
+      animating = el.matches(':state(animating)');
+    }, { once: true });
+    void el.show();
+    await waitUntil(() => animating !== undefined, 'the toggle listener ran');
+    expect(animating).to.equal(false);
+    el.remove();
+  });
+});
+
+describe('lr-details whose frame is removed mid-transition', () => {
+  for (const direction of ['show', 'hide'] as const) {
+    it(`settles ${direction}() and its animating state`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div><iframe srcdoc="<!doctype html><body></body>"></iframe></div>`);
+      const frame = wrapper.querySelector('iframe')!;
+      await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+      const el = document.createElement('lr-details') as LyraDetails;
+      el.summary = 'S';
+      el.open = direction === 'hide';
+      frame.contentDocument!.body.append(el);
+      await el.updateComplete;
+      // Wait through any open transition from the initial state.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      let settled = false;
+      const transition = (direction === 'show' ? el.show() : el.hide()).then(() => { settled = true; });
+      await el.updateComplete;
+      frame.remove();
+      // wait-reason: a frame wait in a window that is gone never fires; only elapsed time shows it.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect([settled, el.matches(':state(animating)')]).to.deep.equal([true, false]);
+      void transition;
+    });
+  }
+});

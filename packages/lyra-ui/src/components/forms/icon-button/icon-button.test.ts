@@ -1370,3 +1370,50 @@ for (const href of [undefined, '#target']) {
     expect(focuses).to.equal(1);
   });
 }
+
+describe('slotted content naming stays bounded and clobber-proof', () => {
+  const name = (el: LyraIconButton) => el.shadowRoot!.querySelector('[part~="base"]')!.getAttribute('aria-label');
+
+  it('survives 20,000 nested groups without a stack overflow and still falls back to the localized name', async () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => { errors.push(event.error); event.preventDefault(); };
+    window.addEventListener('error', onError);
+    try {
+      // Unrendered, so the browser lays none of it out: only the name walk visits every level.
+      const outer = document.createElement('span');
+      outer.style.display = 'none';
+      let parent: Element = outer;
+      for (let level = 0; level < 20_000; level++) {
+        const child = document.createElement('span');
+        parent.append(child);
+        parent = child;
+      }
+      parent.textContent = 'Deep name';
+      const el = await fixture<LyraIconButton>(html`<lr-icon-button></lr-icon-button>`);
+      el.append(outer);
+      await waitUntil(() => el.shadowRoot!.querySelector('[part~="base"]') !== null);
+      await aTimeout(0);
+      await el.updateComplete;
+      expect(errors.map(String)).to.deep.equal([]);
+      // Text past the walk's depth bound never counts, so the control keeps a real name.
+      expect(name(el)).to.equal('Button');
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
+  it('reads a slotted form whose controls shadow DOM properties without throwing', async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button><form>
+      <input name="getAttribute"><input name="localName"><input name="childNodes"><input name="hasAttribute">
+      <input name="shadowRoot"><input name="nodeType"><input name="firstChild"><span>Save</span></form></lr-icon-button>`);
+    await el.updateComplete;
+    // The form's visible text names the control, so no generic fallback is added.
+    expect(name(el)).to.equal(null);
+  });
+
+  it('reads past a slot element outside the HTML namespace to a later label', async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button><svg><slot></slot></svg><span>Save</span></lr-icon-button>`);
+    await el.updateComplete;
+    expect(name(el)).to.equal(null);
+  });
+});

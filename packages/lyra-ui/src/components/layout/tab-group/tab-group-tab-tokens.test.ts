@@ -28,7 +28,7 @@ describe('lr-tab-group tab tokens', () => {
   afterEach(async () => { await resetMouse(); });
 
   it('themes the navigation track, tab corners and separate pointer fills', async () => {
-    const el = await mount('--lr-transition-fast: 0ms; --lr-tab-group-nav-bg: rgb(1, 2, 3); --lr-tab-group-nav-border: 2px solid rgb(4, 5, 6); --lr-tab-group-nav-radius: 12px; --lr-tab-group-nav-padding: 3px 6px; --lr-tab-group-nav-shadow: 0 1px 2px rgb(4, 5, 6); --lr-tab-group-tab-radius: 8px; --lr-tab-group-tab-hover-bg: rgb(7, 8, 9); --lr-tab-group-tab-selected-bg: rgb(10, 11, 12); --lr-tab-group-active-bg: rgb(13, 14, 15)');
+    const el = await mount('--lr-transition-interactive: none; --lr-tab-group-nav-bg: rgb(1, 2, 3); --lr-tab-group-nav-border: 2px solid rgb(4, 5, 6); --lr-tab-group-nav-radius: 12px; --lr-tab-group-nav-padding: 3px 6px; --lr-tab-group-nav-shadow: 0 1px 2px rgb(4, 5, 6); --lr-tab-group-tab-radius: 8px; --lr-tab-group-tab-hover-bg: rgb(7, 8, 9); --lr-tab-group-tab-selected-bg: rgb(10, 11, 12); --lr-tab-group-active-bg: rgb(13, 14, 15)');
     const nav = getComputedStyle(el.shadowRoot!.querySelector('[part="nav"]')!);
     expect([nav.backgroundColor, nav.borderTopWidth, nav.borderRadius, nav.padding, nav.boxShadow])
       .to.deep.equal(['rgb(1, 2, 3)', '2px', '12px', '3px 6px', 'rgb(4, 5, 6) 0px 1px 2px 0px']);

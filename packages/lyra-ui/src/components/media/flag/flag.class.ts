@@ -8,7 +8,7 @@ import { getDisplayNames } from '../../../internal/intl-cache.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrc, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { styles } from './flag.styles.js';
 import { ALPHA2_RE, alpha3ToAlpha2, languageToCountry } from './language-map.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -559,7 +559,7 @@ export class LyraFlag extends LyraElement {
     // fall through to localized error wording that reads to a user as a bug.
     if (this.unresolved) {
       const fallbackUrl = this.fallback
-        ? safeMediaSrc(this.fallback, this.ownerDocument?.defaultView?.URL ?? globalThis.URL, this.ownerDocument?.location)
+        ? safeMediaSrcFor(this, this.fallback)
         : null;
       const fallbackAlt = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? '';
       return html`<slot name="fallback"

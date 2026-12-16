@@ -187,7 +187,7 @@ export function snapshotDashboardLayout(
  * (a throwing getter, a revoked proxy), so a hostile request fails closed instead of throwing. A
  * missing or non-numeric field stays `NaN`, which clamping replaces with its usual fallback.
  */
-export function snapshotDashboardRequest(
+function snapshotDashboardRequest(
   requested: unknown
 ): Readonly<{ x: number; y: number; w: number; h: number }> | undefined {
   if (!isSafeNonArrayObject(requested)) return undefined;

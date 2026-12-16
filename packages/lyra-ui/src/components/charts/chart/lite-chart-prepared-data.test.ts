@@ -250,3 +250,14 @@ it('exposes the unavailable text as both the description and the error part', as
   expect(notice.part.contains('description')).to.equal(true);
   expect(notice.textContent!.trim()).to.equal('Prepared chart data is unavailable or incompatible with this chart.');
 });
+
+it('shows the unavailable text as the error part when revealing a source point fails', async () => {
+  const prepared: LyraPreparedSeriesData = { ...source(), getPoint: () => { throw new Error('reader failed'); } };
+  const element = await mount(prepared);
+  expect(element.shadowRoot!.querySelector('[part~="error"]') === null).to.equal(true);
+  expect(await element.revealSourcePoint({ seriesId: 's', sourceIndex: 500 })).to.equal(false);
+  await element.updateComplete;
+  const notice = element.shadowRoot!.querySelector('[part~="error"]');
+  expect(notice?.part.contains('description')).to.equal(true);
+  expect(notice?.textContent?.trim()).to.equal('Prepared chart data is unavailable or incompatible with this chart.');
+});

@@ -70,9 +70,13 @@ export const styles = css`
     );
     ${tintedQuietText}
   }
-  :host(:where(:not([aria-disabled='true']))) [part~='item']:active,
+  :host(:where(:not([aria-disabled='true']))) [part~='item']:active {
+    background: ${activeFill('var(--lr-tree-hover-bg, var(--lr-color-brand-quiet))')};
+    ${tintedQuietText}
+  }
+  /* A selected or checked row presses from its own fill, never from the resting hover token. */
   :host(:where(:not([aria-disabled='true'])):where([aria-selected='true'], [aria-checked='true'])) [part~='item']:active {
-    background: ${activeFill('var(--_lr-tree-selected-fill, var(--lr-color-brand-quiet))')};
+    background: ${activeFill('var(--_lr-tree-selected-fill)')};
     ${tintedQuietText}
   }
   /* The quiet fill moves toward body text under the pointer. Its on-quiet foreground

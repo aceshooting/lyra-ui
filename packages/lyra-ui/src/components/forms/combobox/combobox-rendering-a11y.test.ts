@@ -20,6 +20,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import "../../../translations/ar/forms.js";
 import "../../../translations/ar/shared.js";
 import { settleComboboxSource } from '../../../../test/wtr-combobox.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 const requiredItem = <T>(items: ArrayLike<T>, index: number, description: string): T => {
   const item = items[index];
@@ -1490,11 +1491,6 @@ describe("clear affordance on the filter axis", () => {
     ) as HTMLButtonElement | null;
   const inputEl = (el: LyraCombobox) =>
     el.shadowRoot!.querySelector('[part="combobox-input"]') as HTMLInputElement;
-
-  const center = (element: HTMLElement): [number, number] => {
-    const rect = element.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  };
 
   for (const asyncSource of [false, true]) {
     it(`reports a query-only clear after a native pointer click with ${asyncSource ? 'async' : 'slotted'} options`, async () => {

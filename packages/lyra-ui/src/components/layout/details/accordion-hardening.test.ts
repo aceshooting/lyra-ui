@@ -203,3 +203,17 @@ describe('lr-accordion-item adopted into another document mid-transition', () =>
     item.remove();
   });
 });
+
+describe('lr-accordion-item animating state on adoption', () => {
+  it('ends the transition as soon as it moves to another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe srcdoc="<!doctype html><body></body>"></iframe>`);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL === 'about:srcdoc');
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item label="One">One</lr-accordion-item>`);
+    void item.expand();
+    await item.updateComplete;
+    expect(item.matches(':state(animating)'), 'animating before the move').to.equal(true);
+    frame.contentDocument!.body.append(item);
+    expect(item.matches(':state(animating)')).to.equal(false);
+    item.remove();
+  });
+});

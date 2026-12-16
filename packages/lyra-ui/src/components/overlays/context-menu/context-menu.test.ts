@@ -17,6 +17,7 @@ import type { LyraMenuItem } from '../../layout/menu/menu-item.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 const GAP = 2;
 (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs = 100;
@@ -57,11 +58,6 @@ function deepActiveId(): string {
 
 function byId<T extends HTMLElement = HTMLElement>(root: ParentNode, id: string): T {
   return root.querySelector(`#${id}`) as T;
-}
-
-function center(target: Element): [number, number] {
-  const rect = target.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
 }
 
 async function rightClick(x: number, y: number): Promise<void> {

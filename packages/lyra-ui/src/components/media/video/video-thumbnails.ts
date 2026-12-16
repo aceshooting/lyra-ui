@@ -1,4 +1,4 @@
-import { safeMediaSrc, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
+import { passedLocation, safeMediaSrc, type SafeUrlDocumentLocation } from '../../../internal/safe-url.js';
 
 /** One WebVTT thumbnail cue: a time range and an image, optionally a sprite region. */
 export interface ThumbnailCue {
@@ -29,7 +29,7 @@ function parseThumbnailUrl(
   source: string,
   baseUrl: string,
   URLCtor: typeof URL,
-  documentLocation: SafeUrlDocumentLocation | null | undefined,
+  documentLocation: SafeUrlDocumentLocation | null,
 ): Omit<ThumbnailCue, 'start' | 'end'> | null {
   const trimmed = source.trim();
   if (!trimmed) return null;
@@ -59,7 +59,8 @@ function parseThumbnailUrl(
 
 /** Parses a WebVTT thumbnail track into at most 2,000 safe cues, resolving URLs against the track.
  *  Image URLs are judged against `documentLocation`, the owning document's location, which decides
- *  whether a custom-scheme URL names that document's own origin. */
+ *  whether a custom-scheme URL names that document's own origin. It defaults to
+ *  `globalThis.location` only when omitted; `undefined` or `null` is no location. */
 export function parseThumbnailVtt(
   source: string,
   sourceUrl: string,
@@ -67,6 +68,7 @@ export function parseThumbnailVtt(
   documentLocation?: SafeUrlDocumentLocation | null,
 ): ThumbnailCue[] {
   const cues: ThumbnailCue[] = [];
+  const place = passedLocation(arguments.length, 3, documentLocation);
   const normalized = source.replace(/^\uFEFF/u, '').replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   for (const block of normalized.split(/\n{2,}/u)) {
     if (cues.length >= MAX_THUMBNAIL_CUES) break;
@@ -77,7 +79,7 @@ export function parseThumbnailVtt(
     if (!match) continue;
     const start = parseVttTime(match[1]!);
     const end = parseVttTime(match[2]!);
-    const thumbnail = parseThumbnailUrl(lines[timingIndex + 1]!, sourceUrl, URLCtor, documentLocation);
+    const thumbnail = parseThumbnailUrl(lines[timingIndex + 1]!, sourceUrl, URLCtor, place);
     if (start === null || end === null || end <= start || !thumbnail) continue;
     cues.push({ start, end, ...thumbnail });
   }

@@ -375,6 +375,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.disclosureMotion.cancel();
     this.hostDescription?.adopted();
     this.disarmFragmentNavigation();
     this.contentGateGeneration += 1;

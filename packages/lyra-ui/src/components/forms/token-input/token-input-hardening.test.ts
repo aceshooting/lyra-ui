@@ -3,6 +3,7 @@ import '../../lr-token-input.js';
 import type { LyraTokenInput } from '../../lr-token-input.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { dispatchEnterKeyAndSettle } from '../../../../test/contracts/enter-submit.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 const draftInput = (el: LyraTokenInput): HTMLInputElement =>
   el.shadowRoot!.querySelector<HTMLInputElement>('input[part="input"]')!;
@@ -12,10 +13,6 @@ const labels = (el: LyraTokenInput): HTMLElement[] =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="token-label"]')];
 const removeButtons = (el: LyraTokenInput): HTMLButtonElement[] =>
   [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="remove"]')];
-const center = (node: Element): [number, number] => {
-  const rect = node.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-};
 const keydown = (target: Element, key: string): void => {
   target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
 };

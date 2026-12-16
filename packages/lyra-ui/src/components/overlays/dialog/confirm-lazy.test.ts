@@ -2,6 +2,20 @@ import { expect, waitUntil } from '@open-wc/testing';
 import { confirm } from './confirm.js';
 import { prompt } from './prompt.js';
 
+// Runs first: it must leave nothing loaded or registered for the test below.
+it('rejects a windowless owner document without loading or registering any element', async () => {
+  const foreign = document.implementation.createHTMLDocument('elsewhere');
+  const loaded = (name: string): boolean => performance.getEntriesByType('resource').some((entry) => entry.name.includes(name));
+  let confirmError: unknown;
+  let promptError: unknown;
+  try { await confirm({ title: 'Proceed?', ownerDocument: foreign }); } catch (error) { confirmError = error; }
+  try { await prompt({ title: 'Rename', label: 'Name', ownerDocument: foreign }); } catch (error) { promptError = error; }
+  expect(confirmError instanceof TypeError, 'confirm() rejects').to.equal(true);
+  expect(promptError instanceof TypeError, 'prompt() rejects').to.equal(true);
+  expect(['lr-dialog', 'lr-button', 'lr-input'].map((name) => customElements.get(name) === undefined)).to.deep.equal([true, true, true]);
+  expect(['/dialog/dialog.class', '/button/button.class', '/input/input.class'].map(loaded)).to.deep.equal([false, false, false]);
+});
+
 it('loads the dialog, button and input elements only when a helper is first called', async () => {
   expect(['lr-dialog', 'lr-button', 'lr-input'].map((name) => customElements.get(name) === undefined)).to.deep.equal([true, true, true]);
   // Importing the helpers fetched none of the element modules; the first call does.

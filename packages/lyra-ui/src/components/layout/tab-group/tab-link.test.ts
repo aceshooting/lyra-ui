@@ -14,7 +14,8 @@ describe('link tabs', () => {
       <lr-tab panel="link" href="#link">Action</lr-tab>
     </lr-tab-group>`);
     group.style.setProperty('--lr-tab-group-tab-font-size', '21px');
-    group.style.setProperty('--lr-transition-fast', '0s');
+    // The tabs animate through this token; an unfinished border fade would differ between samples.
+    group.style.setProperty('--lr-transition-interactive', 'none');
     group.style.setProperty('--lr-tab-group-hover-color', 'rgb(7, 8, 9)');
     group.style.setProperty('--lr-tab-group-active-color', 'rgb(4, 5, 6)');
     group.style.setProperty('--lr-tab-group-active-bg', 'rgb(1, 2, 3)');

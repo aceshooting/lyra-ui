@@ -376,7 +376,7 @@ export const styles = css`
     font-weight: var(--lr-locale-picker-option-selected-font-weight, var(--lr-font-weight-semibold));
   }
   @media (forced-colors: active) {
-    :where([part='trigger']):hover:where(:not(:disabled)) {
+    :where([part='trigger']):hover:where(:not(:disabled, :focus-visible)) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -388,12 +388,12 @@ export const styles = css`
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
     /* Forced colors flatten the option and Retry hover and press fills, so each gets an outline. */
-    [part="option"]:hover,
+    [part="option"]:hover:where(:not(:focus-visible)),
     [part="option"][data-active] {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part="option"]:active {
+    [part="option"]:active:where(:not(:focus-visible)) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }

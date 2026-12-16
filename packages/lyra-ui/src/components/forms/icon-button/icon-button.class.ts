@@ -15,6 +15,7 @@ import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeActionLinkHref, safeDownloadHref } from '../../../internal/safe-url.js';
 import { cloneSafeSvg } from '../../../internal/safe-svg.js';
+import { attributeOf, firstChildOf, flattenedAssignedNodesOf, hasAttributeOf, localNameOf, nextSiblingOf, nodeTypeOf, shadowRootOf, textContentOf } from '../../../internal/safe-dom-read.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -52,25 +53,61 @@ function needsSvgNamespaceFallback(node: Element): boolean {
  *  `<style>`, a `<script>`, inert `<template>`/`<noscript>` markup, or `<defs>` resources). */
 const UNRENDERED_NAME_TAGS = new Set(['style', 'script', 'template', 'noscript', 'defs']);
 
+/** Nesting and node budget of {@link namesControl}; content past either bound never names the control. */
+const MAX_NAME_DEPTH = 256;
+const MAX_NAME_NODES = 10_000;
+
 /** Whether slotted nodes already carry an accessible name: visible text, `aria-label` or `alt`.
  *  A `<slot>` met inside a nested shadow root is read through its flattened assignment, so text a
- *  slotted custom element renders from its own light DOM counts. */
+ *  slotted custom element renders from its own light DOM counts. The walk is iterative and bounded,
+ *  and reads every node through brand-checked prototype accessors, so hostile nesting or a slotted
+ *  `<form>` whose controls shadow DOM properties can neither overflow the stack nor throw. */
 function namesControl(nodes: Iterable<Node>): boolean {
-  for (const node of nodes) {
-    if (node.nodeType === 3) {
-      if (node.textContent?.trim()) return true;
-      continue;
+  const stack: Array<{ nodes: Iterator<Node>; depth: number }> = [{ nodes: nodes[Symbol.iterator](), depth: 0 }];
+  let budget = MAX_NAME_NODES;
+  try {
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const next = frame.nodes.next();
+      if (next.done) {
+        stack.pop();
+        continue;
+      }
+      if (--budget < 0) return false;
+      const node = next.value;
+      const type = nodeTypeOf(node);
+      if (type === 3) {
+        if (textContentOf(node)?.trim()) return true;
+        continue;
+      }
+      if (type !== 1) continue;
+      const name = localNameOf(node);
+      if (UNRENDERED_NAME_TAGS.has(name) || hasAttributeOf(node, 'hidden') || attributeOf(node, 'aria-hidden') === 'true') continue;
+      if (attributeOf(node, 'aria-label')?.trim() || attributeOf(node, 'alt')?.trim()) return true;
+      if (frame.depth + 1 >= MAX_NAME_DEPTH) continue;
+      stack.push({ nodes: childrenOf(node, name), depth: frame.depth + 1 });
     }
-    const el = node as Element;
-    if (el.nodeType !== 1 || UNRENDERED_NAME_TAGS.has(el.localName) ||
-      el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') continue;
-    if (el.getAttribute('aria-label')?.trim() || el.getAttribute('alt')?.trim()) return true;
-    const children = el.localName === 'slot' && 'assignedNodes' in el
-      ? (el as HTMLSlotElement).assignedNodes({ flatten: true })
-      : (el.shadowRoot ?? el).childNodes;
-    if (namesControl(children)) return true;
+  } catch {
+    // A node whose reads throw (a partial DOM) names nothing.
   }
   return false;
+}
+
+/** The nodes `namesControl` descends into: a slot's flattened assignment, else the shadow root's or
+ *  the element's own children, read sibling by sibling. */
+function childrenOf(node: Node, name: string): Iterator<Node> {
+  // Only an HTML slot has an assignment; any other element named `slot` is read like the rest.
+  const assigned = name === 'slot' ? flattenedAssignedNodesOf(node as Element) : null;
+  if (assigned) return assigned[Symbol.iterator]();
+  let child = firstChildOf(shadowRootOf(node as Element) ?? node);
+  return {
+    next: () => {
+      if (!child) return { done: true, value: undefined };
+      const value = child;
+      child = nextSiblingOf(child);
+      return { done: false, value };
+    },
+  };
 }
 
 /** `<lr-icon-button>` — an accessible icon-only action button.
@@ -599,7 +636,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     const assigned = this.slotEl!.assignedElements({ flatten: true });
     for (const el of assigned) {
       if (!needsSvgNamespaceFallback(el)) continue;
-      const copy = cloneSafeSvg(el);
+      const copy = cloneSafeSvg(el, this.ownerDocument);
       if (copy) svgEl.append(copy);
     }
   }

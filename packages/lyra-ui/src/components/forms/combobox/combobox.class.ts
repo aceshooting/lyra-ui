@@ -4382,7 +4382,7 @@ export class LyraCombobox<
           ?data-positioned=${this.listboxPositioned}
           id=${this.listId}
           role=${sourceErrorShown ? 'dialog' : 'listbox'}
-          aria-busy=${this.hidesStaleSourceResults ? String(pending) : nothing}
+          aria-busy=${String(this.hidesStaleSourceResults && pending)}
           aria-label=${sourceErrorShown ? this.localize('comboboxLoadError') : nothing}
           aria-multiselectable=${sourceErrorShown
             ? nothing

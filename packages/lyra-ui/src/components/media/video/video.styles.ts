@@ -531,8 +531,8 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    [part='progress']:hover:where(:not(:disabled)) ~ [part='timeline-track'],
-    [part='progress']:active:where(:not(:disabled)) ~ [part='timeline-track'] {
+    [part='progress']:hover:where(:not(:disabled, :focus-visible)) ~ [part='timeline-track'],
+    [part='progress']:active:where(:not(:disabled, :focus-visible)) ~ [part='timeline-track'] {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
   }

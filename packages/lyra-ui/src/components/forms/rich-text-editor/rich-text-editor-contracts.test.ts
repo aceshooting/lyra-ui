@@ -457,7 +457,7 @@ describe('<lr-rich-text-editor> events, reentry, validity and lifecycle contract
     host.append(el);
     const early = el.editorReady;
     el.remove();
-    // wait-reason: a promise that never settles is the failure; bound the race against a fixed deadline
+    // wait-reason: a deadline that reports a pending promise instead of timing the file out.
     expect(await Promise.race([early, new Promise((resolve) => setTimeout(() => resolve('pending'), 500))])).to.equal(false);
 
     const detached = el.editorReady;
@@ -867,7 +867,7 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     expect(resizableContent.scrollHeight).to.be.greaterThan(resizableContent.clientHeight);
   });
 
-  it('mirrors directional toolbar SVGs under RTL, guards Alt+F10, and constrains long placeholders', async () => {
+  it('mirrors directional toolbar glyph parts under RTL, guards Alt+F10, and constrains long placeholders', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
       <lr-rich-text-editor dir="rtl" actions="bold quote bulleted-list undo redo"
         placeholder="A very long placeholder string that must wrap inside the editor padding box"></lr-rich-text-editor>
@@ -877,10 +877,10 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     await editor.updateComplete;
 
     for (const action of ['quote', 'bulleted-list', 'undo', 'redo']) {
-      const svg = toolButton(editor, action).querySelector('svg')!;
-      expect(getComputedStyle(svg).transform, action).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+      const glyph = toolButton(editor, action).querySelector('[part~="toolbar-icon"]')!;
+      expect(getComputedStyle(glyph).transform, action).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
     }
-    expect(getComputedStyle(toolButton(editor, 'bold').querySelector('svg')!).transform).to.equal('none');
+    expect(getComputedStyle(toolButton(editor, 'bold').querySelector('[part~="toolbar-icon"]')!).transform).to.equal('none');
 
     // Placeholder stays constrained without causing horizontal overflow.
     const editable = content(editor);

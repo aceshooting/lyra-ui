@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraPivotConfigDetail, LyraPivotTable, LyraPivotField, LyraPivotMeasure } from './pivot-table.class.js';
 import '../../lr-pivot-table.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 const fields: LyraPivotField[] = [
   { id: 'region', label: 'Region' },
@@ -179,10 +180,6 @@ describe('lr-pivot-table builder', () => {
 
   it('drops a pointer-dragged chip into another zone, and an interrupted drag changes nothing', async () => {
     const el = await builder();
-    const center = (node: Element): [number, number] => {
-      const rect = node.getBoundingClientRect();
-      return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-    };
     const request = oneEvent(el, 'lr-pivot-config-request');
     await sendMouse({ type: 'move', position: center(chip(el, 'fields', 'City')) });
     await sendMouse({ type: 'down' });

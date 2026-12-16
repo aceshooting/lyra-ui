@@ -1,7 +1,7 @@
-import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../test/wtr-focus.js';
-import { setForcedColors } from '../../../test/wtr-media.js';
-import { hoverUntilMatched, resetMouse, sendMouse } from '../../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../test/wtr-mouse.js';
 import type { LyraButton } from './button/button.class.js';
 import type { LyraColorPicker } from './color-picker/color-picker.class.js';
 import type { LyraCombobox } from './combobox/combobox.class.js';
@@ -32,13 +32,9 @@ function part<T extends HTMLElement>(host: Element, name: string): T {
 
 /** Runs `check` under forced colours where the engine can emulate them. */
 async function inForcedColors(check: () => Promise<void>): Promise<void> {
+  if (!(await enterForcedColors())) return;
   try {
-    await setForcedColors('active');
-  } catch {
-    return;
-  }
-  try {
-    if (matchMedia('(forced-colors: active)').matches) await check();
+    await check();
   } finally {
     await setForcedColors('none');
   }
@@ -54,8 +50,8 @@ describe('reduced motion scope', () => {
       await hoverUntilMatched(base, 'the button never matched :hover');
       await sendMouse({ type: 'down' });
       await waitUntil(() => base.matches(':active'), 'the button never matched :active');
-      // wait-reason: the press transform transition must have had time to run before asserting it stays at none
-      await aTimeout(250);
+      // The pressed transform must stay off: give the press two frames to apply one first.
+      await settlePointer();
       expect(getComputedStyle(base).transform).to.equal('none');
     } finally {
       await sendMouse({ type: 'up' });
@@ -260,5 +256,18 @@ describe('hydrating platform reads', () => {
         else Reflect.deleteProperty(view, name);
       }
     }
+  });
+});
+
+describe('format toolbar under RTL', () => {
+  it('lr-markdown-editor mirrors the glyph part of directional actions only', async () => {
+    const el = await fixture<HTMLElement & { updateComplete: Promise<boolean> }>(
+      html`<lr-markdown-editor dir="rtl" label="Notes" actions="bold quote bulleted-list"></lr-markdown-editor>`);
+    await el.updateComplete;
+    const glyph = (action: string) => el.shadowRoot!.querySelector(`[data-action="${action}"] [part~="toolbar-icon"]`);
+    for (const action of ['bold', 'quote', 'bulleted-list']) expect(glyph(action) !== null, action).to.equal(true);
+    expect(getComputedStyle(glyph('quote')!).transform).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+    expect(getComputedStyle(glyph('bulleted-list')!).transform).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+    expect(getComputedStyle(glyph('bold')!).transform).to.equal('none');
   });
 });

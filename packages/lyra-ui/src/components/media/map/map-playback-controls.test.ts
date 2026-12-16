@@ -316,4 +316,16 @@ describe('lr-map route transport', () => {
       await setForcedColors('none');
     }
   });
+
+  it('paints the playback-rate option list with the themed surface', async () => {
+    const { map } = await mountMap(el => {
+      el.playbackControls = true;
+      el.playbackTrack = track;
+      el.style.setProperty('--lr-color-surface', 'rgb(10, 20, 30)');
+      el.style.setProperty('--lr-color-text', 'rgb(240, 241, 242)');
+    });
+    const option = controls(map).rate.querySelector('option')!;
+    expect([getComputedStyle(option).backgroundColor, getComputedStyle(option).color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
+  });
 });
+

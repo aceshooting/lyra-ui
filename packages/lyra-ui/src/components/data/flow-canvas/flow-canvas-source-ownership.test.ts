@@ -462,3 +462,10 @@ it('lets only the current records retry recover a failed graph source', async ()
   expect(newRequests).to.be.greaterThan(requestsAtFailure);
   expect(canvas.shadowRoot!.textContent).not.to.include('Records unavailable');
 });
+
+it('paints the source record option list with the themed surface', async () => {
+  const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas data-lr-theme-scope style="--lr-color-surface: rgb(10, 20, 30); --lr-color-text: rgb(240, 241, 242)" .graphSource=${provider()}></lr-flow-canvas>`);
+  await ready(el);
+  const option = el.shadowRoot!.querySelector('[part="source-navigator"] select option')!;
+  expect([getComputedStyle(option).backgroundColor, getComputedStyle(option).color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
+});

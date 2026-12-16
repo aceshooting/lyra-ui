@@ -35,3 +35,10 @@ describe('lr-pivot-table document adoption', () => {
     }
   });
 });
+
+it('paints the aggregation option list with the themed surface', async () => {
+  const el = await fixture<LyraPivotTable>(html`<lr-pivot-table data-lr-theme-scope with-builder label="Sales" style="--lr-color-surface: rgb(10, 20, 30); --lr-color-text: rgb(240, 241, 242)"
+    .data=${data} .fields=${fields} .rows=${['region']} .measures=${[sum]}></lr-pivot-table>`);
+  const option = el.shadowRoot!.querySelector('select[part="aggregation"] option')!;
+  expect([getComputedStyle(option).backgroundColor, getComputedStyle(option).color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
+});

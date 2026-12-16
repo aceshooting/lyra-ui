@@ -8,6 +8,7 @@ import {
   RESET_OPTION_SELECTED_FROM_OWNER,
   SET_OPTION_SELECTED_FROM_OWNER,
 } from '../../../internal/option-selection.js';
+import { roundedCenterOf as centerOf } from '../../../../test/geometry.js';
 
 const supportsCustomStates = (() => {
   try {
@@ -679,10 +680,6 @@ it('retains an assigned data payload by reference and notifies an owning picker'
 });
 
 describe('pressed feedback under a real pointer press', () => {
-  const centerOf = (node: Element): [number, number] => {
-    const rect = node.getBoundingClientRect();
-    return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-  };
 
   it('keeps the pressed background even though the press also makes the option current', async () => {
     const el = (await fixture(html`

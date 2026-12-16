@@ -166,8 +166,8 @@ export class LyraTileMap extends LyraElement {
    *  localized name and hides the caption. An authored empty host `aria-label` marks the plot
    *  decorative while the ranked table keeps a caption. */
   @property() label = '';
-  /** Heading for the formatted values in the legend and table. Blank text uses the localized
-   *  heading. */
+  /** Heading for the formatted values in the legend and table. Omitted or whitespace-only, the
+   *  localized heading is used; an explicit empty string shows no heading. */
   @property({ attribute: 'value-label' }) valueLabel?: string;
   /** Display the ranked table visually. It remains accessible when unset. */
   @property({ type: Boolean, attribute: 'with-data-table' }) withDataTable = false;

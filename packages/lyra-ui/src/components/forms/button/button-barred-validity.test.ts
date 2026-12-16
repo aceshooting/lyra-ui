@@ -40,3 +40,40 @@ describe('button custom validity assigned while validation is barred', () => {
     });
   }
 });
+
+describe('button validation in the task its fieldset becomes disabled', () => {
+  /** A required, empty button whose `:disabled` match leads its own disabled callback. */
+  async function leading(): Promise<{ button: LyraButton; setCascade(value: boolean): void }> {
+    const button = await fixture<LyraButton>(html`<lr-button required>Continue</lr-button>`);
+    const matches = button.matches.bind(button);
+    let cascade = false;
+    Object.defineProperty(button, 'matches', {
+      configurable: true,
+      value: (selector: string) => (selector === ':disabled' && cascade) || matches(selector),
+    });
+    return { button, setCascade: (value) => { cascade = value; } };
+  }
+
+  it('publishes no validity state beside the disabled state', async () => {
+    const { button, setCascade } = await leading();
+    expect(button.matches(':state(invalid)')).to.equal(true);
+    setCascade(true);
+    button.requestUpdate();
+    await button.updateComplete;
+    expect(button.matches(':state(disabled)')).to.equal(true);
+    expect(button.matches(':state(invalid)')).to.equal(false);
+    expect(button.matches(':state(valid)')).to.equal(false);
+  });
+
+  it('does not count reportValidity() as an attempt in a real same-task fieldset round trip', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><fieldset><lr-button required>Continue</lr-button></fieldset></form>`);
+    const button = form.querySelector('lr-button') as LyraButton;
+    const fieldset = form.querySelector('fieldset')!;
+    fieldset.disabled = true;
+    expect(button.reportValidity()).to.equal(true);
+    fieldset.disabled = false;
+    await button.updateComplete;
+    expect(button.matches(':state(user-invalid)')).to.equal(false);
+    expect(button.checkValidity()).to.equal(false);
+  });
+});

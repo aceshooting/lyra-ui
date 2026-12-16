@@ -219,6 +219,7 @@ export interface LyraFileInputEventMap {
  * @csspart file-size - Localized selected-file size.
  * @csspart remove-button - Removes one selected file.
  * @csspart remove-button__button - Web Awesome-named alias on the same remove button.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-file-input:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints — `required`, every entry
@@ -1237,12 +1238,15 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     const accessibleLabel = normalizeLabel(this.hostAccessibleLabel);
     const labelledBy = accessibleLabel === undefined && hasLabel ? 'file-input-label' : undefined;
     const fallbackAriaLabel = accessibleLabel ?? (hasLabel ? undefined : instruction);
-    const renderedError = this.errorText || this.customError || (this.touched ? this.validationMessage : '');
+    // A barred control (disabled, in a disabled fieldset or read-only) is not validated, so only an
+    // authored `error-text` shows; a retained custom error returns when it is editable again.
+    const barred = this.barredFromValidation;
+    const renderedError = this.errorText || (barred ? '' : this.customError || (this.touched ? this.validationMessage : ''));
     const { hasError, hasHint, describedBy } = formControlSupportingState({
       idPrefix: 'file-input', hint: this.hint, withHint: this.withHint, errorText: renderedError, helpTextSlot: false,
       presence: { has: name => (name === 'error' && this.withError) || this.slotPresence.has(name) },
     });
-    const invalid = hasError || (this.touched && !this.internals.validity.valid);
+    const invalid = hasError || (!barred && this.touched && !this.internals.validity.valid);
     return html`<div part="form-control"
         ><label
           id="file-input-label"

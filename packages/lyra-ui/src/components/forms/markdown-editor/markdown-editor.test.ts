@@ -200,8 +200,8 @@ describe('<lr-markdown-editor>', () => {
       <lr-markdown-editor actions="quote bulleted-list"></lr-markdown-editor>
     </div>`);
     const [rtl, ltr] = [...host.querySelectorAll<LyraMarkdownEditor>('lr-markdown-editor')];
-    const glyph = (el: LyraMarkdownEditor, action: string): SVGElement =>
-      el.shadowRoot!.querySelector<SVGElement>(`[part~="toolbar-button-${action}"] svg`)!;
+    const glyph = (el: LyraMarkdownEditor, action: string): Element =>
+      el.shadowRoot!.querySelector<HTMLElement>(`[part~="toolbar-button-${action}"] [part~="toolbar-icon"]`)!;
     for (const action of ['quote', 'bulleted-list']) {
       expect(getComputedStyle(glyph(rtl!, action)).transform, action).to.equal('matrix(-1, 0, 0, 1, 0, 0)');
       expect(getComputedStyle(glyph(ltr!, action)).transform, `ltr ${action}`).to.equal('none');

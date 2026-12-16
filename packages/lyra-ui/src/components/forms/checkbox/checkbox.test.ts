@@ -7,6 +7,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import "../../lr-checkbox.js";
 import type { LyraCheckbox } from "../../lr-checkbox.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { roundedCenterOf as centerOf } from '../../../../test/geometry.js';
 
 it("emits one cancelable lr-invalid alias when a validity check fails", async () => {
   const el = (await fixture(
@@ -1779,13 +1780,6 @@ describe("lr-checkbox validity custom states", () => {
 });
 
 describe("lr-checkbox hover and press feedback", () => {
-  const centerOf = (node: Element): [number, number] => {
-    const rect = node.getBoundingClientRect();
-    return [
-      Math.round(rect.left + rect.width / 2),
-      Math.round(rect.top + rect.height / 2),
-    ];
-  };
 
   it("rings the box while pressed, on top of the hover border it already carries", async () => {
     // The box's fill IS the state readout (surface unchecked, brand checked), so the pressed

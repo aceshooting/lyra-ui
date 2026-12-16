@@ -1,12 +1,15 @@
 import { expect, fixture } from '@open-wc/testing';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-select.js';
 import '../../lr-combobox.js';
 import '../../lr-option.js';
 import '../../lr-switch.js';
 import '../../lr-radio-button.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 for (const name of ['select', 'combobox'] as const) {
   it(`${name} outlines the keyboard-current row in forced colors`, async () => {

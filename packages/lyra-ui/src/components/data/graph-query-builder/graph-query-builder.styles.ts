@@ -84,7 +84,7 @@ export const styles = css`
   ${outlinedActionStyles("[part='run-button']", {
     padding: 'var(--lr-space-xs) var(--lr-space-m)',
     hoverBackground: `var(--lr-graph-query-builder-run-hover-bg, ${hoverFill('var(--lr-graph-query-builder-run-bg, var(--lr-color-brand))').cssText})`,
-    activeBackground: `var(--lr-graph-query-builder-run-active-bg, ${activeFill('var(--lr-graph-query-builder-run-bg, var(--lr-color-brand))').cssText})`,
+    activeBackground: `var(--lr-graph-query-builder-run-active-bg, ${activeFill('var(--lr-graph-query-builder-run-hover-bg, var(--lr-graph-query-builder-run-bg, var(--lr-color-brand)))').cssText})`,
   })}
   ${outlinedActionStyles("[part='save-button']", {
     padding: 'var(--lr-space-xs) var(--lr-space-m)',

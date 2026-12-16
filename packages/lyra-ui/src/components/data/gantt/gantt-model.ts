@@ -50,7 +50,7 @@ export interface GanttResource {
 
 /** Deepest rendered tree level; deeper tasks attach to their ancestor at this depth. */
 export const GANTT_MAX_DEPTH = 32;
-export const GANTT_MAX_DEPENDENCIES = 20_000;
+const GANTT_MAX_DEPENDENCIES = 20_000;
 const DEPENDENCY_TYPES: readonly GanttDependencyType[] = ['finish-to-start', 'start-to-start', 'finish-to-finish', 'start-to-finish'];
 /** Maximum finite Date epoch ms (±100,000,000 days). */
 const MAX_WALL_MS = 8_640_000_000_000_000;

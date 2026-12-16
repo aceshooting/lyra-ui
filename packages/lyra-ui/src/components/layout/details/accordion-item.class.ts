@@ -222,6 +222,7 @@ export class LyraAccordionItem extends LyraElement {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.disclosureMotion.cancel();
     this.hostDescription?.adopted();
   }
 

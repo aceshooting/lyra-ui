@@ -19,6 +19,7 @@ import {
   sendMouse,
   settlePointer,
 } from '../../../../test/wtr-mouse.js';
+import { roundedCenterOf as centreOf } from '../../../../test/geometry.js';
 
 const motionMatchMedia = (matches: boolean): typeof window.matchMedia =>
   ((query: string) =>
@@ -3968,14 +3969,6 @@ describe('pointer feedback on nodes and edges', () => {
     return el;
   }
 
-  function centreOf(target: Element): [number, number] {
-    const rect = target.getBoundingClientRect();
-    return [
-      Math.round(rect.left + rect.width / 2),
-      Math.round(rect.top + rect.height / 2),
-    ];
-  }
-
   it('gives an unselected node a rendered hover outline, and a heavier one while it is held', async () => {
     const el = await spacedFixture(false);
     el.style.setProperty('--lr-flow-canvas-node-hover-outline-color', 'rgb(1, 2, 3)');
@@ -4828,7 +4821,6 @@ it('defers companion notifications from detached updates and delivers latest sta
     unsubscribe();
   }
 });
-
 
 it('rejects a retired companion frame without clearing the adopted owner frame', async () => {
   const el = await fixture<LyraFlowCanvas>(html`<lr-flow-canvas></lr-flow-canvas>`);

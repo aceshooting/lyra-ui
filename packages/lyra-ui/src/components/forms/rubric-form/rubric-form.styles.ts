@@ -108,7 +108,7 @@ export const styles = css`
     border-color: var(--lr-rubric-form-submit-hover-border-color, ${hoverFill('var(--_lr-rubric-form-submit-edge)')});
   }
   [part='submit']:not(:disabled):active {
-    background: var(--lr-rubric-form-submit-active-bg, ${activeFill('var(--_lr-rubric-form-submit-fill)')});
+    background: var(--lr-rubric-form-submit-active-bg, ${activeFill('var(--lr-rubric-form-submit-hover-bg, var(--_lr-rubric-form-submit-fill))')});
     border-color: var(--lr-rubric-form-submit-active-border-color, ${activeFill('var(--_lr-rubric-form-submit-edge)')});
   }
   [part='skip']:not(:disabled):hover {

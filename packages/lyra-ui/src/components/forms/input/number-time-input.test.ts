@@ -4,6 +4,7 @@ import '../../lr-number-input.js';
 import '../../lr-native-time-input.js';
 import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import type { LyraNativeTimeInput } from './native-time-input.class.js';
+import { roundedCenterOf as centerOf } from '../../../../test/geometry.js';
 
 type DescribedNativeInput = HTMLInputElement & {
   ariaDescribedByElements?: readonly Element[] | null;
@@ -22,11 +23,6 @@ function describedByIds(input: HTMLInputElement): string[] {
   }
   return input.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
 }
-
-const centerOf = (node: Element): [number, number] => {
-  const rect = node.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
-};
 
 it('inherits the shared input radius in number and native-time subclasses', async () => {
   const wrapper = await fixture<HTMLElement>(html`

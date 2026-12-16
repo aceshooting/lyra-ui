@@ -283,14 +283,14 @@ export const styles = css`
   @media (forced-colors: active) {
     /* Forced colors flattens the background tint to Canvas, so the invisible select's hover/press
        target needs a geometry cue and system color to stay distinguishable. */
-    [part='country-select']:not(:disabled):hover + [part='country-trigger'] {
+    [part='country-select']:not(:disabled, :focus-visible):hover + [part='country-trigger'] {
       outline-color: Highlight;
       outline-style: dashed;
       outline-width: var(--lr-border-width-thin);
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
 
-    [part='country-select']:not(:disabled):active + [part='country-trigger'] {
+    [part='country-select']:not(:disabled, :focus-visible):active + [part='country-trigger'] {
       outline-color: Highlight;
       outline-style: solid;
       outline-width: var(--lr-border-width-thick);

@@ -9,7 +9,7 @@ import '../../lr-combobox.js';
 import type { LyraSelect } from '../../lr-select.js';
 import type { LyraCombobox } from '../../lr-combobox.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
-
+import { roundedCenterOf as centerOf } from '../../../../test/geometry.js';
 
 const basic = () => html`
   <lr-select>
@@ -41,9 +41,6 @@ function resolved(
   return resolvedInShadow(el, `${property}: ${declaration}`, property);
 }
 
-
-
-
 it("renders lr-option children as listbox rows with the placeholder shown as the trigger label", async () => {
   const el = (await fixture(basic())) as LyraSelect;
   el.placeholder = "Pick a fruit…";
@@ -54,7 +51,6 @@ it("renders lr-option children as listbox rows with the placeholder shown as the
   expect(trigger(el).textContent).to.contain("Pick a fruit…");
   expect(el.value).to.equal("");
 });
-
 
 it("rejects unsafe option dot colors while preserving valid CSS colors", async () => {
   const el = await fixture<LyraSelect>(html`
@@ -81,7 +77,6 @@ it("rejects unsafe option dot colors while preserving valid CSS colors", async (
   ).to.not.equal("");
 });
 
-
 it("does not override an explicit `label` slot with the fallback aria-label", async () => {
   const el = (await fixture(
     html`<lr-select><span slot="label">Region</span></lr-select>`
@@ -92,7 +87,6 @@ it("does not override an explicit `label` slot with the fallback aria-label", as
   ) as HTMLButtonElement;
   expect(triggerEl.getAttribute("aria-label")).to.not.equal("Select");
 });
-
 
 it("re-renders when an already-slotted option mutates its own label", async () => {
   const el = (await fixture(
@@ -113,7 +107,6 @@ it("re-renders when an already-slotted option mutates its own label", async () =
   expect(row.textContent).to.include("New label");
 });
 
-
 it("renders sub and dot-color from light-DOM options", async () => {
   const el = (await fixture(html`
     <lr-select>
@@ -131,7 +124,6 @@ it("renders sub and dot-color from light-DOM options", async () => {
       .background
   ).to.equal("green");
 });
-
 
 it("lays out option status dots and labels in a vertically centered row", async () => {
   const el = (await fixture(html`
@@ -168,7 +160,6 @@ it("lays out option status dots and labels in a vertically centered row", async 
     )
   ).to.be.lessThan(1);
 });
-
 
 it("renders a group-label header when option rows are grouped", async () => {
   const el = (await fixture(html`
@@ -208,7 +199,6 @@ it("renders a group-label header when option rows are grouped", async () => {
   }
 });
 
-
 it("pairs the form-control label with the trigger via for/id so clicking the label focuses it", async () => {
   const el = (await fixture(basic())) as LyraSelect;
   el.label = "Fruit";
@@ -220,7 +210,6 @@ it("pairs the form-control label with the trigger via for/id so clicking the lab
   expect(label.htmlFor, "label should have a for attribute").to.not.equal("");
   expect(label.htmlFor).to.equal(btn.id);
 });
-
 
 it("hides the error and hint parts when empty, shows them once populated", async () => {
   const el = (await fixture(basic())) as LyraSelect;
@@ -242,7 +231,6 @@ it("hides the error and hint parts when empty, shows them once populated", async
   expect(getComputedStyle(hintPart).display).to.not.equal("none");
 });
 
-
 it("associates the trigger with the hint/error text via aria-describedby, like lr-combobox", async () => {
   const el = (await fixture(basic())) as LyraSelect;
   await el.updateComplete;
@@ -260,14 +248,12 @@ it("associates the trigger with the hint/error text via aria-describedby, like l
   );
 });
 
-
 it("is accessible", async () => {
   const el = (await fixture(basic())) as LyraSelect;
   el.label = "Fruit";
   await el.updateComplete;
   await expect(el).to.be.accessible();
 });
-
 
 it("is accessible while open", async () => {
   const el = (await fixture(basic())) as LyraSelect;
@@ -285,7 +271,6 @@ it("is accessible while open", async () => {
   await expect(el).to.be.accessible();
 });
 
-
 it("applies a size attribute that reflects to the host", async () => {
   const el = (await fixture(
     html`<lr-select size="s"></lr-select>`
@@ -294,12 +279,10 @@ it("applies a size attribute that reflects to the host", async () => {
   expect(el.size).to.equal("s");
 });
 
-
 it('defaults to size "m"', async () => {
   const el = (await fixture(html`<lr-select></lr-select>`)) as LyraSelect;
   expect(el.size).to.equal("m");
 });
-
 
 it("prefers a host-level aria-label over label/placeholder for the trigger", async () => {
   const el = (await fixture(
@@ -310,7 +293,6 @@ it("prefers a host-level aria-label over label/placeholder for the trigger", asy
   ) as HTMLElement;
   expect(trigger.getAttribute("aria-label")).to.equal("Sort order");
 });
-
 
 it("preserves an explicitly empty host aria-label on the trigger", async () => {
   const el = (await fixture(
@@ -327,7 +309,6 @@ it("preserves an explicitly empty host aria-label on the trigger", async () => {
   expect(trigger.getAttribute("aria-label")).to.equal("");
 });
 
-
 it("falls back to placeholder when no host aria-label or label is set", async () => {
   const el = (await fixture(
     html`<lr-select placeholder="Choose…"></lr-select>`
@@ -337,7 +318,6 @@ it("falls back to placeholder when no host aria-label or label is set", async ()
   ) as HTMLElement;
   expect(trigger.getAttribute("aria-label")).to.equal("Choose…");
 });
-
 
 describe("trigger aria-label localization", () => {
   it('falls back to the localized "Select" when no aria-label, label, or placeholder is set', async () => {
@@ -353,7 +333,6 @@ describe("trigger aria-label localization", () => {
   });
 });
 
-
 it("lets a consumer pin an exact trigger height via --lr-select-trigger-height, bypassing the min-height floor", async () => {
   const el = (await fixture(
     html`<lr-select label="Role"><lr-option value="a">A</lr-option></lr-select>`
@@ -365,7 +344,6 @@ it("lets a consumer pin an exact trigger height via --lr-select-trigger-height, 
   ) as HTMLElement;
   expect(getComputedStyle(trigger).blockSize).to.equal("43px");
 });
-
 
 it("leaves today's min-height-floor-only behavior unchanged when the override is unset", async () => {
   const el = (await fixture(
@@ -379,7 +357,6 @@ it("leaves today's min-height-floor-only behavior unchanged when the override is
   // No forced block-size -- the trigger's rendered height still comes from its own
   // padding/line-height/border, only floored by --lr-select-trigger-min-height as before.
 });
-
 
 describe("per-size min-height floor", () => {
   it("actually enforces --lr-select-trigger-min-height at each non-default size", async () => {
@@ -452,7 +429,6 @@ describe("per-size min-height floor", () => {
   });
 });
 
-
 describe("trigger gap/radius cssprops", () => {
   it("exposes --lr-select-gap and --lr-select-radius, defaulting to the shared token defaults", async () => {
     const el = (await fixture(basic())) as LyraSelect;
@@ -490,7 +466,6 @@ describe("trigger gap/radius cssprops", () => {
     );
   });
 });
-
 
 it('clamps its keyboard-opened floating surface width through the shared popover-viewport-clamp token', async () => {
   const el = (await fixture(html`
@@ -686,7 +661,6 @@ describe('sync (listbox sizing shared with lr-popup/lr-dropdown/lr-combobox)', (
   });
 });
 
-
 it('inherits a 20px host font into its clear and tag-remove controls and their one-em glyphs', async () => {
   const el = (await fixture(html`
     <lr-select
@@ -713,7 +687,6 @@ it('inherits a 20px host font into its clear and tag-remove controls and their o
   }
 });
 
-
 it("renders a populated open listbox with vertical scrolling and horizontal overflow clipped", async () => {
   // Per the CSS overflow spec, pinning one axis to a non-'visible' value forces the other axis's
   // used value to 'auto' too -- an implicit overflow-x: auto here risks a phantom horizontal
@@ -737,7 +710,6 @@ it("renders a populated open listbox with vertical scrolling and horizontal over
   expect(computed.overflowY).to.equal("auto");
   expect(computed.overflowX).to.equal("hidden");
 });
-
 
 it("contains long form and option content at a 320px allocation", async () => {
   const long = `generated-${"identifier".repeat(24)}`;
@@ -781,7 +753,6 @@ it("contains long form and option content at a 320px allocation", async () => {
   }
 });
 
-
 it("lets its trigger shrink below a long placeholder's min-content width", async () => {
   const placeholder = `SelecioneUmaOpcaoLocalizada${"MuitoLonga".repeat(12)}`;
   const wrapper = (await fixture(html`
@@ -806,7 +777,6 @@ it("lets its trigger shrink below a long placeholder's min-content width", async
   expect(label.scrollWidth).to.be.greaterThan(label.clientWidth);
   expect(getComputedStyle(label).textOverflow).to.equal("ellipsis");
 });
-
 
 it("contains a long selected value and adornments at 320px in LTR and RTL", async () => {
   const label = `primary-${"production-region-identifier".repeat(8)}`;
@@ -834,7 +804,6 @@ it("contains a long selected value and adornments at 320px in LTR and RTL", asyn
     ).to.be.at.most(wrapper.getBoundingClientRect().width);
   }
 });
-
 
 it("contains multiple long selected tags at 320px in LTR and RTL", async () => {
   const values = ["alpha", "beta", "gamma"];
@@ -864,7 +833,6 @@ it("contains multiple long selected tags at 320px in LTR and RTL", async () => {
     ).to.be.at.most(wrapper.getBoundingClientRect().width);
   }
 });
-
 
 describe("active-option row cssprop indirection", () => {
   it("recolors the active option row from --lr-select-option-active-bg on an ancestor, not a :host-declared prop", async () => {
@@ -917,7 +885,6 @@ describe("active-option row cssprop indirection", () => {
     expect(getComputedStyle(active).backgroundColor).to.equal(expected);
   });
 });
-
 
 describe("start/end adornment slots", () => {
   const part = (el: LyraSelect, name: string) =>
@@ -1009,7 +976,6 @@ describe("start/end adornment slots", () => {
   });
 });
 
-
 it('applies size="2xs" with a 20px trigger min-height', async () => {
   const el = await fixture(
     html`<lr-select size="2xs" label="Role"
@@ -1022,7 +988,6 @@ it('applies size="2xs" with a 20px trigger min-height', async () => {
   expect(getComputedStyle(trigger).minBlockSize).to.equal("20px");
 });
 
-
 it('reflects size="2xs" as a host attribute', async () => {
   const el = (await fixture(
     html`<lr-select size="2xs"></lr-select>`
@@ -1030,7 +995,6 @@ it('reflects size="2xs" as a host attribute', async () => {
   expect(el.size).to.equal("2xs");
   expect(el.getAttribute("size")).to.equal("2xs");
 });
-
 
 describe("selected-state theming tokens", () => {
   it("honours --lr-select-option-selected-color on the selected row", async () => {
@@ -1089,9 +1053,7 @@ describe("selected-state theming tokens", () => {
   });
 });
 
-
 describe("row state feedback on the already-selected option", () => {
-
 
   const arrow = (el: LyraSelect, key: "ArrowDown" | "ArrowUp"): void => {
     trigger(el).dispatchEvent(
@@ -1196,7 +1158,6 @@ describe("row state feedback on the already-selected option", () => {
   });
 });
 
-
 describe("lr-select filled (Shoelace compatibility alias)", () => {
 
   it("keeps the trigger's hover and press feedback", async () => {
@@ -1231,7 +1192,6 @@ describe("lr-select filled (Shoelace compatibility alias)", () => {
 
 // -- Slotted supporting text and listbox pointer handling -------------------
 
-
 it("preserves rendered error behavior while shared slot presence changes", async () => {
   const el = (await fixture(html`
     <lr-select label="Meter">
@@ -1247,7 +1207,6 @@ it("preserves rendered error behavior while shared slot presence changes", async
   await el.updateComplete;
   expect(error.hidden).to.be.true;
 });
-
 
 it("prevents mousedown across the whole listbox so headings/chrome cannot steal trigger focus", async () => {
   const el = (await fixture(html`
@@ -1271,7 +1230,6 @@ it("prevents mousedown across the whole listbox so headings/chrome cannot steal 
 });
 
 // -- Degraded-DOM form-association fallback ---------------------------------
-
 
 describe("appearance and pill", () => {
   it("defaults to outlined and reflects the attribute", async () => {
@@ -1348,7 +1306,6 @@ describe("appearance and pill", () => {
   });
 });
 
-
 describe("lr-select clear-button spelling parity", () => {
   // Mirror of the lr-input parity test: `with-clear` is Web Awesome's spelling and `clearable`
   // Shoelace's, so a select that honours only one silently loses the control for half the
@@ -1370,7 +1327,6 @@ describe("lr-select clear-button spelling parity", () => {
     expect(clearButton(el) === null).to.equal(true);
   });
 });
-
 
 describe("lr-select — the shared size ladder", () => {
   const trigger = (el: LyraSelect) =>
@@ -1420,13 +1376,6 @@ describe("lr-select — the shared size ladder", () => {
 });
 
 describe("lr-select hover and press feedback", () => {
-  const centerOf = (node: Element): [number, number] => {
-    const rect = node.getBoundingClientRect();
-    return [
-      Math.round(rect.left + rect.width / 2),
-      Math.round(rect.top + rect.height / 2),
-    ];
-  };
 
   // --lr-transition-fast is zeroed on each fixture: the trigger transitions its background, so
   // reading getComputedStyle one frame after the pointer arrives would otherwise catch the
@@ -1557,7 +1506,6 @@ describe("lr-select hover and press feedback", () => {
   });
 });
 
-
 describe('lr-option start/end adornments in the select listbox', () => {
   async function openWith(markup: unknown): Promise<LyraSelect> {
     const el = (await fixture(markup as never)) as LyraSelect;
@@ -1685,7 +1633,6 @@ describe('lr-option start/end adornments in the select listbox', () => {
   });
 });
 
-
 describe("lr-select popup adornment truncation", () => {
   const LONG = "Adornment text that is far too long.";
 
@@ -1711,7 +1658,6 @@ describe("lr-select popup adornment truncation", () => {
     });
   }
 });
-
 
 it("names a chip, the trigger and the listbox row by the raw value when the option's label is blank", async () => {
   const multi = (await fixture(html`

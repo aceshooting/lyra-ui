@@ -13,6 +13,7 @@ import {
   resetMouse,
   sendMouse,
 } from "../../../../test/wtr-mouse.js";
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 const RULE = "Bash(git status:*)";
 
@@ -2262,13 +2263,6 @@ describe("editable tokens", () => {
     `)) as LyraTokenInput;
     const label = tokenLabel(el, 0);
     let remove = el.shadowRoot!.querySelector('[part~="remove"]') as HTMLElement;
-    const center = (target: HTMLElement): [number, number] => {
-      const rect = target.getBoundingClientRect();
-      return [
-        Math.round(rect.left + rect.width / 2),
-        Math.round(rect.top + rect.height / 2),
-      ];
-    };
     try {
       await sendMouse({ type: "move", position: center(label) });
       // A remote mouse command completing is not a paint barrier in Firefox. Poll each live

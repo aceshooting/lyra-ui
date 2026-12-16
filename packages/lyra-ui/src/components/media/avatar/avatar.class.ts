@@ -3,7 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import type { LyraSize, LyraVariant } from '../../../internal/variants.js';
@@ -152,7 +152,7 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
   }
 
   private safeImage(): string | null {
-    return safeMediaSrc(this.image, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location);
+    return safeMediaSrcFor(this, this.image);
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {

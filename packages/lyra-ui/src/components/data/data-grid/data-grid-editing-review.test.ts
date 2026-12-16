@@ -6,6 +6,7 @@ import '../../lr-data-grid.js';
 import { dataGrid } from '../../../../test/data-grid.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { roundedCenterOf as center } from '../../../../test/geometry.js';
 
 interface Item {
   id: number;
@@ -34,11 +35,6 @@ function cell(element: LyraDataGrid<Item>, row: number, column: number): HTMLEle
   );
   if (!found) throw new Error(`Missing cell ${row}:${column}`);
   return found;
-}
-
-function center(element: HTMLElement): [number, number] {
-  const rect = element.getBoundingClientRect();
-  return [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)];
 }
 
 function names(element: LyraDataGrid<Item>): string[] {

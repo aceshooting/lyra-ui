@@ -294,3 +294,18 @@ it('announces only the current label after changes and a reconnect before paint'
   expect(sinkText()).to.equal('Loading results');
   expect(sink()!.childElementCount).to.equal(1);
 });
+
+describe('lr-skeleton size values', () => {
+  it('applies only CSS lengths, never a url() or a declaration breakout', async () => {
+    const el = await fixture<LyraSkeleton>(html`<lr-skeleton width="12rem" height="2px"></lr-skeleton>`);
+    expect(el.style.getPropertyValue('--lr-skeleton-w')).to.equal('12rem');
+    for (const hostile of ['url(/beacon.png)', 'image-set("a.png" 1x)', 'var(--x, url(/b.png))', '1px;color:red', 'calc(1px']) {
+      el.width = hostile;
+      await el.updateComplete;
+      expect(el.style.getPropertyValue('--lr-skeleton-w'), hostile).to.equal('');
+    }
+    el.width = 'calc(100% - 2rem)';
+    await el.updateComplete;
+    expect(el.style.getPropertyValue('--lr-skeleton-w')).to.equal('calc(100% - 2rem)');
+  });
+});

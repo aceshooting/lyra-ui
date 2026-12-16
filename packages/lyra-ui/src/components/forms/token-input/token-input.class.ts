@@ -28,7 +28,7 @@ import { setCustomState, syncValidityStates } from '../../../internal/custom-sta
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { closeIcon } from '../../../internal/icons.js';
-import { autocorrectConverter, spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { autocorrectConverter, spellcheckConverter, blankNumberConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import {
   dispatchNativeEvent,
@@ -371,7 +371,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
 
   static override properties = {
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
-    name: { reflect: true, noAccessor: true },
+    // An empty name stays absent from markup when Lit reflects it, as `reflectFormName()` leaves it.
+    name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     required: { type: Boolean, reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     readonly: { type: Boolean, reflect: true, noAccessor: true },

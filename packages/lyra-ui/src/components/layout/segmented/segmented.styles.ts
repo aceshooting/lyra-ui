@@ -139,7 +139,7 @@ export const styles = css`
     ) {
     background: var(
       --lr-segmented-active-bg,
-      ${activeFill('transparent')}
+      ${activeFill('var(--lr-segmented-hover-bg, transparent)')}
     );
     color: var(
       --lr-segmented-active-color,

@@ -10,6 +10,9 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 // dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
 import '../../../translations/ar/data.js';
 import { installTableTestHooks, sinkTexts, type Row, columns, rows, priorityColumns } from '../../../../test/table.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 installTableTestHooks();
 
 it('preserves the focused continuation and rows while loading more, suppressing duplicate activations', async () => {

@@ -423,7 +423,8 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
    *  whitespace-only value, localizes the `paginationPageSize` message. */
   @property({ attribute: 'page-size-label' }) pageSizeLabel?: string;
 
-  /** Optional item noun used in the summary. Empty uses the localized `item`/`items` keys. */
+  /** Optional item noun used in the summary. Omitted, the localized `items` message is used; an
+   *  explicit empty string is used as given. */
   @property({ attribute: 'item-label' }) itemLabel?: string;
   /** Accessible name forwarded from the host to the internal navigation landmark. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;

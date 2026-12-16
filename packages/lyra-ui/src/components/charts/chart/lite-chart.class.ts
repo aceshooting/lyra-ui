@@ -104,7 +104,7 @@ import type {
   LyraChartDatumActivateDetail,
   LyraChartFormatter,
 } from './chart.class.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_chartDataSampled, LYRA_DEFAULT_chartPlotSampled, LYRA_DEFAULT_chartPointCoordinates, LYRA_DEFAULT_chartRenderUnavailable, LYRA_DEFAULT_chartSeriesLabel, LYRA_DEFAULT_liteChartBarLabel, LYRA_DEFAULT_liteChartCustomMarkSummary, LYRA_DEFAULT_liteChartInputLimitFirst, LYRA_DEFAULT_liteChartInputLimitLast, LYRA_DEFAULT_liteChartMarkSummary, LYRA_DEFAULT_liteChartOverviewEnd, LYRA_DEFAULT_liteChartOverviewStart, LYRA_DEFAULT_liteChartOverviewWindow, LYRA_DEFAULT_liteChartZoomRange, LYRA_DEFAULT_liteChartZoomReset, LYRA_DEFAULT_liteChartZoomSampled, LYRA_DEFAULT_liteChartZoomSelection } from '../../../internal/default-strings/charts.generated.js';
@@ -653,7 +653,7 @@ export interface LyraLiteChartEventMap {
  * @cssprop --lr-lite-chart-point-active-radius - Hovered, focused or selected point radius. Defaults to the resting radius.
  * @csspart loading - The decorative skeleton shown over the plot area while `loading` is set.
  * @csspart description - Accessible chart summary; also the visible prepared-input loading/error message.
- * @csspart error - The visible message shown when prepared chart data is unavailable or incompatible; it also carries `description`.
+ * @csspart error - The visible prepared-input failure message; the same element also carries `description`.
  * @csspart category-band - One accessible category annotation.
  * @csspart category-band-fill - The annotation rectangle.
  * @csspart category-band-edge - The start and end boundaries of an outlined category range.
@@ -1996,7 +1996,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   }
 
   private overviewKeyDown(event: KeyboardEvent, control: OverviewControl): void {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (shouldIgnoreNavigationKey(event)) return;
     const count = this.recordCount();
     if (count < 2) return;
     const shown = this.zoomWindow() ?? { start: 0, end: count - 1 };

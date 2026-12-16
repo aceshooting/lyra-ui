@@ -6,7 +6,7 @@ import { property, query, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { playIcon, pauseIcon } from '../../../internal/icons.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { styles } from './animated-image.styles.js';
@@ -277,7 +277,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
   /** Validated against this element's own document, which can differ from the module's realm. */
   private safeSrc(): string | null {
     const src = this.authoredSrc;
-    return src ? safeMediaSrc(src, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location) : null;
+    return src ? safeMediaSrcFor(this, src) : null;
   }
 
   /** Drops the frozen frame's backing store (up to the 16-megapixel ceiling) once it is no longer shown. */

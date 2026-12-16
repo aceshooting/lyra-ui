@@ -326,8 +326,10 @@ export interface LyraButtonEventMap {
  * @cssstate valid - The button satisfies its constraints. Neither `valid` nor `invalid` is set while
  * it is barred from validation (disabled, loading or rendering a link).
  * @cssstate invalid - The button fails its constraints (a required empty `value` or a custom error).
- * @cssstate user-valid - Valid after the user activated the button or its validity was reported.
- * @cssstate user-invalid - Invalid after the user activated the button or its validity was reported.
+ * @cssstate user-valid - Valid after the user activated the button, a form submission or a validity
+ *   report; a form reset clears it. A disabled, loading or link button never counts as activated.
+ * @cssstate user-invalid - Invalid after that same activation, submission or report; a form reset
+ *   clears it.
  * @status stable
  * @since 4.0.0
  */
@@ -445,7 +447,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     super();
     this.validityController = new FormControlController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
+      // A failed form submission or `form.reportValidity()` is the user's attempt too.
+      interacted: () => this.markValidityInteracted(),
       customError: () => this.customValidityMessage,
+      // Loading disables the rendered control, so it is part of the published state.
+      disabledState: () => this.actionBarred,
     });
     this.internals = this.validityController.formInternals;
     this.updateValidity();
@@ -767,7 +773,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   reportValidity(): boolean {
     this.validityController.syncConstraints();
-    this.validityInteracted = true;
+    // A barred button (disabled, loading or a link) is not validated, so reporting is no attempt.
+    if (!this.isValidationBarred) this.validityInteracted = true;
     const valid = this.internals.reportValidity();
     this.syncButtonStates();
     return valid;
@@ -790,6 +797,13 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.customValidityMessage = '';
     this.validityController.setCustomValidity('');
     this.updateValidity();
+    this.syncButtonStates();
+  }
+
+  /** A form reset makes the button pristine again: the `user-valid`/`user-invalid` states clear. */
+  formResetCallback(): void {
+    this.validityInteracted = false;
+    this.syncButtonStates();
   }
 
   /** Restores the submitter value used by session history/autofill without making it a persistent
@@ -844,8 +858,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private onClick = (event: MouseEvent): void => {
-    this.validityInteracted = true;
-    this.syncButtonStates();
+    // Only an activation that can act counts; a barred or link-mode click is not an attempt.
+    if (!this.actionBarred && this.resolvedHref === null) this.markValidityInteracted();
     if (this.type !== 'submit' && this.type !== 'reset') return;
     const ownerWindow = this.ownerDocument.defaultView;
     let settled = false;
@@ -1119,19 +1133,20 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   /** Disabled/loading controls and a link-rendering button are not form actions. */
   private get isValidationBarred(): boolean {
-    return this.effectiveDisabled || this.loading || Boolean(this.resolvedHref);
+    return this.actionBarred || Boolean(this.resolvedHref);
   }
 
   /** Set once the user activates the button or its validity is reported; gates the `user-*` states. */
   private validityInteracted = false;
 
+  private markValidityInteracted(): void {
+    this.validityInteracted = true;
+    this.syncButtonStates();
+  }
+
   private syncButtonStates(): void {
     if (!this.internals) return;
-    setCustomState(
-      this.internals,
-      'disabled',
-      this.effectiveDisabled || this.loading
-    );
+    setCustomState(this.internals, 'disabled', this.actionBarred);
     setCustomState(this.internals, 'icon-button', this.isIconButton);
     setCustomState(this.internals, 'link', Boolean(this.resolvedHref));
     setCustomState(this.internals, 'loading', this.loading);

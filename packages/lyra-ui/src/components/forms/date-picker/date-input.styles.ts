@@ -214,7 +214,7 @@ export const styles = css`
     );
     background: var(
       --lr-date-input-action-active-bg,
-      ${activeFill('var(--lr-color-surface)')}
+      ${activeFill('var(--lr-date-input-action-hover-bg, var(--lr-color-surface))')}
     );
     border-radius: var(
       --lr-date-input-action-active-radius,

@@ -953,7 +953,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
       write('aria-disabled', this.effectiveDisabled ? 'true' : 'false');
       write('aria-readonly', this.readonly ? 'true' : 'false');
       write('aria-required', this.required ? 'true' : 'false');
-      write('aria-invalid', this._hasInteracted && !this.internals.validity.valid ? 'true' : 'false');
+      write('aria-invalid', this._hasInteracted && !this.internals.validity.valid && !this.barredFromValidation ? 'true' : 'false');
       write('data-effective-size', this.effectiveSize);
       if (!this.externalLabelNameActive && this.authorAriaLabel === null) {
         const label =
