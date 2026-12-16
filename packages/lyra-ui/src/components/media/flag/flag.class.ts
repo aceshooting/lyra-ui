@@ -133,7 +133,7 @@ function displayNameFor(code: string, locale: string): string {
  * `"compact"` tier.
  * When that page ALSO leaves every `<lr-flag>` on the default `fidelity="standard"`, import
  * `flag-peer-bulk-standard.js` instead: it registers the same bulk resolver through the peer
- * package's tier-committed `@aceshooting/lyra-flags/standard` entry, so the detailed and compact
+ * package's tier-committed `@aceshooting/lyra-flags/standard/bulk` entry, so the detailed and compact
  * tiers' lazy-chunk graphs never become reachable (measured at +15.8MB of emitted assets on a real
  * production build with a 156-country flag column). It is committed to one tier, so
  * `fidelity="compact"/"detailed"` on an individual element resolves to that code's standard asset

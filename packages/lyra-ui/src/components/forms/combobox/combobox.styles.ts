@@ -360,6 +360,7 @@ export const styles = css`
      compact combobox row does not get forced to the full 40px floor. */
   [part="clear-button"] {
     cursor: pointer;
+    ${interactiveTransition}
     font: inherit;
     ${formControlIconHitTarget}
     /* Again after the font shorthand above, which resets line-height. */
@@ -438,16 +439,18 @@ export const styles = css`
        closed popup from layout so its stale position cannot enlarge an ancestor's scroll area. */
     visibility: hidden;
     opacity: 0;
-    transform: translateY(var(--lr-size-neg-0-25rem));
+    /* A data-lr-motion="reduce" scope drops the offset and outranks --hide-duration. */
+    transform: var(--_lr-motion-transform, translateY(var(--lr-size-neg-0-25rem)));
     /* One shorthand-valued private property per state: --lr-transition-fast is a full
        duration-plus-easing value, so it is only valid inside the transition shorthand. */
-    --_lr-combobox-popup-transition: var(--hide-duration, var(--lr-transition-fast));
+    --_lr-combobox-popup-transition: var(--_lr-motion-transition, var(--hide-duration, var(--lr-transition-fast)));
     transition: opacity var(--_lr-combobox-popup-transition),
       transform var(--_lr-combobox-popup-transition),
       visibility var(--_lr-combobox-popup-transition);
   }
   [part="option"] {
     cursor: pointer;
+    ${interactiveTransition}
   }
   [part="option"],
   .group-label,

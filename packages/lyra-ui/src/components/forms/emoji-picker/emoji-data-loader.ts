@@ -234,9 +234,12 @@ function adaptEmojiPickerElementData(raw: unknown): EmojiPickerGroup[] | null {
   const groupCeiling = EMOJI_PICKER_MAX_GROUPS + 1;
   const emojiCeiling = EMOJI_PICKER_MAX_EMOJIS + 1;
   const shortcodeCeiling = EMOJI_PICKER_MAX_SHORTCODES + 1;
+  // Holes, malformed entries and entries of surplus groups admit nothing, so the scan itself is
+  // bounded too: a sparse `length` in the billions would otherwise block the main thread.
+  const scanned = Math.min(length, emojiCeiling * 4);
   let admitted = 0;
   const byGroup = new Map<number, Omit<EmojiPickerGroup, 'emojis'> & { emojis: EmojiPickerItem[] }>();
-  for (let index = 0; index < length && admitted < emojiCeiling; index += 1) {
+  for (let index = 0; index < scanned && admitted < emojiCeiling; index += 1) {
     const value: unknown = entries[index];
     if (value === null || typeof value !== 'object') continue;
     const entry = value as Record<string, unknown>;

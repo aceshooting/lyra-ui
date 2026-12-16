@@ -1934,6 +1934,8 @@ it("repaints the clear button and a selected tag's remove button on :hover", asy
 describe("--lr-combobox-option-active-bg", () => {
   it("retints a hovered/active option row via the cssprop, not just the bare shared token", async () => {
     const el = (await fixture(basic())) as LyraCombobox;
+    // Rows ease their fill; read the settled colour.
+    el.style.setProperty('--lr-transition-interactive', 'none');
     el.open = true;
     await el.updateComplete;
     el.style.setProperty("--lr-combobox-option-active-bg", "rgb(10, 20, 30)");
@@ -1947,6 +1949,8 @@ describe("--lr-combobox-option-active-bg", () => {
 
   it("still falls back to the shared --lr-color-brand-quiet token when unset", async () => {
     const el = (await fixture(basic())) as LyraCombobox;
+    // Rows ease their fill; read the settled colour.
+    el.style.setProperty('--lr-transition-interactive', 'none');
     el.open = true;
     await el.updateComplete;
     el.style.setProperty("--lr-color-brand-quiet", "rgb(40, 50, 60)");

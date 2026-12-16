@@ -2,7 +2,7 @@ import { aTimeout, expect, fixture, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../../../test/wtr-media.js';
 import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 import type { LyraRadio } from '../../lr-radio.js';
 import type { LyraRadioGroup } from '../../lr-radio-group.js';
@@ -297,17 +297,6 @@ it('leaves modified arrow keys to the platform and resolves plain arrows through
 });
 
 const part = (el: Element, name: string): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 it('sizes a button-appearance label with the size tier, exactly like lr-radio-button', async () => {
   const wrap = await fixture<HTMLDivElement>(`<div>

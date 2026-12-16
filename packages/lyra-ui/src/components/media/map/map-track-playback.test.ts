@@ -229,3 +229,19 @@ it('runs its clock on the owner window it is given', async () => {
     await waitUntil(() => frames > 0 && reads > 0, 'the owner realm schedules frames and paints');
   } finally { playback.dispose(); }
 });
+
+it('refuses to play in a document without a window and schedules nothing in the module realm', () => {
+  const request = window.requestAnimationFrame;
+  let frames = 0;
+  window.requestAnimationFrame = callback => { frames += 1; return request.call(window, callback); };
+  const positions: number[] = [];
+  const playback = createTrackPlayback(track, 1, detail => { positions.push(detail.time); }, null);
+  try {
+    playback.start();
+    expect(playback.play()).to.equal(false);
+    expect(playback.playing).to.equal(false);
+    playback.seek(track.at(-1)!.time);
+    expect(positions.at(-1)).to.equal(track.at(-1)!.time);
+    expect(frames).to.equal(0);
+  } finally { playback.dispose(); window.requestAnimationFrame = request; }
+});

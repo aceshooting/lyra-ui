@@ -117,6 +117,27 @@ export class LyraRecurrenceInput extends LyraInput {
     valid: boolean;
     times: readonly Date[];
   };
+  /** The preview a server rendered from its own clock, reused by the hydrating render only. */
+  private serverTimes?: readonly Date[];
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated) return;
+    let settled = false;
+    this.seedFirstRenderState(() => {
+      settled = true;
+      if (!this.serverTimes) return;
+      this.serverTimes = undefined;
+      this.recurrenceMemo = undefined;
+      this.requestUpdate();
+    });
+    if (settled || typeof Node === 'undefined') return;
+    this.serverTimes = Array.from(
+      this.shadowRoot?.querySelectorAll('[part="preview"] time') ?? [],
+      (time) => new Date(time.getAttribute('datetime') ?? ''),
+    ).filter((time) => !Number.isNaN(time.getTime()));
+  }
+
   private weekdayPresetMemo?: { locale: string; label: string | null };
 
   private weekdayPresetLabel(locale: string): string | null {
@@ -140,12 +161,12 @@ export class LyraRecurrenceInput extends LyraInput {
     }
     const description = describeRecurrence(this.value, locale);
     const valid = Boolean(description && recurrenceZone(this.timeZone));
-    const times =
-      memo && memo.value === this.value && memo.timeZone === this.timeZone && memo.count === count
+    const times = this.serverTimes ??
+      (memo && memo.value === this.value && memo.timeZone === this.timeZone && memo.count === count
         ? memo.times
         : valid && count
           ? nextRecurrences(this.value, this.timeZone, new Date(), count)
-          : [];
+          : []);
     this.recurrenceMemo = { value: this.value, timeZone: this.timeZone, locale, count, description, valid, times };
     return this.recurrenceMemo;
   }

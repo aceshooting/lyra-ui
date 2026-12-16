@@ -65,7 +65,7 @@ export const styles = css`
   [part='playlist-item']:where(:not(:disabled)):active {
     background: var(
       --lr-video-playlist-item-active-bg,
-      ${activeFill('var(--lr-color-surface)')}
+      ${activeFill('var(--lr-video-playlist-item-hover-bg, var(--lr-color-surface))')}
     );
   }
 

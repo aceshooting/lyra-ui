@@ -155,6 +155,7 @@ export interface LyraTimeRangeEventMap {
  * @csspart handle-end - The end handle.
  * @csspart presets - The preset controls wrapper.
  * @csspart preset-button - A preset button.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Never matches: this control has no `required` constraint of its own. Kept
  *   so the six-state vocabulary is the same on every form-associated control in the library.
  * @cssstate optional - Always matches — the complement of `required`.

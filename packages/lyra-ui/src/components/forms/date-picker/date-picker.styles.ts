@@ -1,3 +1,4 @@
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -184,6 +185,7 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     ${interactiveTransition}
   }
+  ${nativeSelectOption('[part="month-select"], [part="year-select"]')}
   :where([part="month-select"], [part="year-select"]):hover:not(:disabled) {
     background: var(--lr-date-picker-nav-hover-bg, var(--lr-color-brand-quiet));
   }
@@ -466,7 +468,9 @@ export const styles = css`
       ${activeFill('var(--lr-date-picker-view-hover-bg, var(--lr-color-brand-quiet))')}
     );
   }
-  :where([part~="view-item"]):focus-visible {
+  /* Not wrapped in :where() like the hover above: the today outline below shares this property and
+     must not replace the focus ring. */
+  [part~="view-item"]:focus-visible {
     ${focusRing}
   }
   [part~="view-item-selected"] {

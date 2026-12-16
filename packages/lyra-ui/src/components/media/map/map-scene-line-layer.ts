@@ -46,8 +46,10 @@ export function createMapSceneLineLayer(options: {
   let request: SceneLineRequest | undefined, ids: { readonly source: string; readonly layer: string } | undefined;
   let phase: 'pending' | 'installed' | 'failed' = 'pending', failure: 'engine' | 'limit' = 'engine';
   let epoch = 0, disposed = false, awaitingStyle = false, contextLost = false, abort: AbortController | undefined;
-  /** The context came back, and the engine is rebuilding its style from the pre-loss snapshot. */
-  let restoring = false;
+  /** After the context came back: `rebuilding` while the engine reports an unfinished style rebuild,
+   *  which accepts no mutations; `unconfirmed` when it cannot report one, so the latest request is
+   *  applied at once and again when a rebuilt style loads. */
+  let restored: 'rebuilding' | 'unconfirmed' | undefined;
 
   const current = (): boolean => !disposed && options.isCurrent();
   function notify(): void { if (current()) { try { options.changed(); } catch { /* Status observers cannot retire owned resources. */ } } }
@@ -75,7 +77,7 @@ export function createMapSceneLineLayer(options: {
   }
 
   async function install(data: SceneLineData, attempt: number, signal: AbortSignal): Promise<void> {
-    const live = () => current() && attempt === epoch && !signal.aborted && !awaitingStyle && !contextLost && !restoring &&
+    const live = () => current() && attempt === epoch && !signal.aborted && !awaitingStyle && !contextLost && restored !== 'rebuilding' &&
       options.styleLoaded();
     try {
       if (typeof map.prepareFeatures === 'function') {
@@ -105,7 +107,7 @@ export function createMapSceneLineLayer(options: {
     if ('failure' in next) { remove(); phase = 'failed'; failure = next.failure; notify(); return; }
     // A lost context has no style to mutate, and a restored one rebuilds its style asynchronously;
     // the rebuilt style's load event (or the host's next style readiness) applies the latest request.
-    if (awaitingStyle || contextLost || restoring || !options.styleLoaded()) { phase = 'pending'; notify(); return; }
+    if (awaitingStyle || contextLost || restored === 'rebuilding' || !options.styleLoaded()) { phase = 'pending'; notify(); return; }
     const owned = ids;
     if (owned && phase !== 'failed') {
       try {
@@ -123,20 +125,26 @@ export function createMapSceneLineLayer(options: {
   }
 
   const terrainChanged = () => { if (current() && phase === 'installed') notify(); };
-  const lost = () => { if (!current()) return; contextLost = true; restoring = false; cancel(); notify(); };
-  const restored = () => {
+  const lost = () => {
+    if (!current()) return;
+    contextLost = true; restored = undefined; cancel();
+    // The lost context took the installed layer with it.
+    if (phase === 'installed') phase = 'pending';
+    notify();
+  };
+  const contextRestored = () => {
     if (!current()) return;
     contextLost = false;
-    let loaded = false;
-    try { loaded = map.isStyleLoaded?.() === true; } catch { loaded = false; }
-    restoring = !loaded;
-    if (restoring) notify(); else apply();
+    let loaded: boolean | undefined;
+    try { if (typeof map.isStyleLoaded === 'function') loaded = map.isStyleLoaded() === true; } catch { loaded = false; }
+    restored = loaded ? undefined : loaded === false ? 'rebuilding' : 'unconfirmed';
+    if (restored === 'rebuilding') notify(); else apply();
   };
-  const styleLoad = () => { if (!current() || !restoring) return; restoring = false; apply(); };
+  const styleLoad = () => { if (!current() || !restored) return; restored = undefined; apply(); };
   try { Reflect.apply(map.on, map, ['terrain', terrainChanged]); } catch { /* Terrain is also read on every capture. */ }
   try { Reflect.apply(map.on, map, ['style.load', styleLoad]); } catch { /* The host's style readiness also reapplies. */ }
   canvas?.addEventListener('webglcontextlost', lost);
-  canvas?.addEventListener('webglcontextrestored', restored);
+  canvas?.addEventListener('webglcontextrestored', contextRestored);
 
   return {
     update(value) {
@@ -146,7 +154,7 @@ export function createMapSceneLineLayer(options: {
     },
     styleReady() {
       if (disposed) return;
-      awaitingStyle = false; restoring = false;
+      awaitingStyle = false; restored = undefined;
       if (request) apply();
     },
     invalidateStyle() {
@@ -169,7 +177,7 @@ export function createMapSceneLineLayer(options: {
       try { map.off?.('terrain' as never, terrainChanged); } catch { /* The native map is being removed. */ }
       try { map.off?.('style.load' as never, styleLoad); } catch { /* The native map is being removed. */ }
       canvas?.removeEventListener('webglcontextlost', lost);
-      canvas?.removeEventListener('webglcontextrestored', restored);
+      canvas?.removeEventListener('webglcontextrestored', contextRestored);
       remove(); ids = undefined; request = undefined;
     },
   };

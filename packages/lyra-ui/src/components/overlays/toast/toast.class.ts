@@ -1,4 +1,5 @@
 import { html, nothing, render, type TemplateResult } from 'lit';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { HostChildrenObserver } from '../../../internal/owned-observer.js';
 import {
@@ -494,7 +495,7 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     // its controls back into an atomic announcement subtree. A plain labelled
     // region (never live) still gives visible toasts a landmark to live in.
     const label = this.holdsToasts
-      ? this.getAttribute('aria-label') ?? this.localize('toastRegion')
+      ? hostAriaLabel(this) ?? this.localize('toastRegion')
       : null;
     return html`<div
       part="stack"

@@ -236,3 +236,20 @@ describe('<lr-emoji-picker> pressed and forced-colors states', () => {
     }
   });
 });
+
+describe('emoji data loader scan limit', () => {
+  const entry = { emoji: '😀', annotation: 'grinning face', group: 0 };
+  it('stops scanning a huge sparse module', async () => {
+    let reads = 0;
+    const raw = new Proxy([entry], {
+      get(target, property, receiver) {
+        if (property === 'length') return 1_000_000;
+        if (typeof property === 'string' && /^\d+$/.test(property)) reads++;
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const outcome = await loadEmojiDataOutcome('en', () => Promise.resolve(raw)) as EmojiPickerGroup[];
+    expect(outcome.flatMap((group) => group.emojis.map((item) => item.emoji))).to.deep.equal(['😀']);
+    expect(reads).to.be.below(200_000);
+  });
+});

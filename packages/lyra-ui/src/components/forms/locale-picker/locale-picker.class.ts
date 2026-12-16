@@ -23,6 +23,7 @@ import {
   topLayerPlacement,
 } from '../../../internal/anchored-overlay-runtime.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
+import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -379,6 +380,7 @@ export interface LyraLocalePickerEventMap {
  * this component's own radius default instead of the overlay family's `var(--lr-radius-container)`,
  * so it keeps matching the trigger.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored listbox.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set (the complement of `required`).
  * @cssstate valid - Matches while the control satisfies its constraints.
@@ -518,12 +520,14 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
   @property({ converter: localeSpellcheckConverter, useDefault: true }) override spellcheck = false;
   /** Native capitalization hint for the optional filter input. */
   @property() override autocapitalize = '';
-  private autocorrectValue = true;
-  /** Native filter autocorrection. HTML accepts on/off; omission defaults to true.
+  private readonly autocorrectState = new AutocorrectState(this, true);
+  /** Native filter autocorrection; HTML accepts on/off. Reads are boolean. Writes accept a boolean
+   * or the attribute strings: `'off'`/`'false'` (ASCII case-insensitive) normalize to false, every
+   * other string and `null` to true. The filter carries no `autocorrect` hint until one is set.
    * @default true */
   @property({ converter: autocorrectConverter })
-  override get autocorrect(): boolean { return this.autocorrectValue; }
-  override set autocorrect(next: boolean) { this.autocorrectValue = Boolean(next); this.requestUpdate(); }
+  override get autocorrect(): boolean { return this.autocorrectState.value; }
+  override set autocorrect(next: boolean | string) { this.autocorrectState.set(next); }
 
   @property() label = '';
   /**
@@ -1713,7 +1717,7 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
               enterkeyhint=${this.enterKeyHint || nothing}
               spellcheck=${this.spellcheck ? 'true' : 'false'}
               autocapitalize=${this.autocapitalize || nothing}
-              autocorrect=${this.autocorrect ? 'on' : 'off'}
+              autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
               tabindex=${this.open ? '0' : '-1'}
               ?disabled=${this.effectiveDisabled || !this.open}
               .value=${this.searchQuery}

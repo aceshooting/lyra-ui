@@ -270,6 +270,31 @@ describe('elevated scene line chunking, caching and clipping', () => {
     } finally { layer.dispose(); env.close(); }
   });
 
+  it('uploads geometry rebuilt while terrain was pending once the same heights resolve again', () => {
+    const env = environment();
+    let zoom = 5;
+    const frameFor = ({ lngLat: [lng, lat] }: { readonly lngLat: readonly [number, number] }) => {
+      const size = 2 ** zoom;
+      const tile = { z: zoom, x: Math.floor((lng + 180) / 360 * size), y: Math.floor(mercatorY(lat) * size), wrap: 0 };
+      return { key: `${tile.z}/${tile.x}/${tile.y}`, tile };
+    };
+    const layer = createElevatedSceneLineLayer('paths', [{ id: 'short', coordinates: [[10, 10, 5], [10.5, 10, 5]],
+      terrain: [1, 1], rgba: [1, 0, 0, 1], width: 2 }]).create({ ...env.context, geographic: { ...env.context.geographic, frameFor } });
+    try {
+      env.terrain('resolved', 40); layer.render(env.frame(1));
+      expect(env.uploads.length).to.equal(1);
+      zoom = 6;
+      env.terrain('terrain-pending'); layer.render(env.frame(2));
+      expect(env.uploads.length).to.equal(1);
+      env.terrain('resolved', 40); layer.render(env.frame(3));
+      expect(env.uploads.length, 'the new zoom geometry reaches the buffer').to.equal(2);
+      expect(env.uploads[1]!.length, 'the sample count alone cannot reveal the change').to.equal(env.uploads[0]!.length);
+      expect(env.uploads[1]![0]).not.to.equal(env.uploads[0]![0]);
+      layer.render(env.frame(4));
+      expect(env.uploads.length).to.equal(2);
+    } finally { layer.dispose(); env.close(); }
+  });
+
   it('draws the visible part of a segment whose other endpoint is behind the camera', () => {
     const env = environment();
     // A projective map whose w crosses zero two thirds along the segment, as for a segment

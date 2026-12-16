@@ -127,6 +127,39 @@ describe('lr-date-input granularity changes', () => {
   });
 });
 
+describe('lr-date-input shortened boundary weeks and single-mode spans', () => {
+  for (const [from, to, week, rebased] of [
+    ['mon', 'sun', '0000-01-01/0000-01-02', '0000-01-01/0000-01-01'],
+    ['thu', 'mon', '0000-01-01/0000-01-05', '0000-01-03/0000-01-09'],
+    ['tue', 'thu', '9999-12-28/9999-12-31', '9999-12-23/9999-12-29'],
+    ['sun', 'tue', '9999-12-26/9999-12-31', '9999-12-28/9999-12-31'],
+  ] as const) {
+    it(`keeps the single week ${week} a single week from ${from} to ${to}`, async () => {
+      const el = await fixture<LyraDateInput>(html`<lr-date-input granularity="week" mode="range"
+        first-day-of-week=${from}></lr-date-input>`);
+      el.value = week;
+      await el.updateComplete;
+      expect(el.value).to.equal(week);
+      el.firstDayOfWeek = to;
+      await el.updateComplete;
+      expect(el.value).to.equal(rebased);
+    });
+  }
+
+  it('keeps the first day of a selected week when single mode switches to days', async () => {
+    const el = await fixture<LyraDateInput>(html`<lr-date-input granularity="week" first-day-of-week="mon"></lr-date-input>`);
+    el.value = '2026-07-06/2026-07-12';
+    el.granularity = 'day';
+    expect(el.value).to.equal('2026-07-06');
+    expect(el.validity.badInput).to.equal(false);
+    el.granularity = 'week';
+    expect(el.value).to.equal('2026-07-06/2026-07-12');
+    el.mode = 'range';
+    el.granularity = 'day';
+    expect(el.value, 'range mode keeps both days').to.equal('2026-07-06/2026-07-12');
+  });
+});
+
 describe('lr-date-input value accessors', () => {
   it('never writes half a range for dates outside 0000-9999 or hostile ranges', async () => {
     const el = await fixture<LyraDateInput>(html`<lr-date-input mode="range"></lr-date-input>`);

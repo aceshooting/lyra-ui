@@ -1189,6 +1189,10 @@ describe('stack region landmark', () => {
     region.setAttribute('aria-label', 'Import results');
     await region.updateComplete;
     expect(stackOf(region).getAttribute('aria-label')).to.equal('Import results');
+    region.setAttribute('aria-label', '   ');
+    region.requestUpdate();
+    await region.updateComplete;
+    expect(stackOf(region).getAttribute('aria-label'), 'a blank label counts as absent').to.equal('Avisos');
     region.removeAttribute('aria-label');
     await region.updateComplete;
     expect(stackOf(region).getAttribute('aria-label')).to.equal('Avisos');

@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraUnitPicker } from './unit-picker.class.js';
 import type { LyraCombobox } from '../combobox/combobox.class.js';
 import { UNIT_CODES } from '../../../units.js';
@@ -12,6 +12,9 @@ import '../../../translations/ja/forms.js';
 import '../../../translations/ja/shared.js';
 import '../../../translations/ar/forms.js';
 import '../../../translations/ar/shared.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 describe('<lr-unit-picker>', () => {
   it('offers standard measurement units without choosing or converting a value', async () => {

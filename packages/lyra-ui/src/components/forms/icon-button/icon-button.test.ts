@@ -2,6 +2,7 @@ import { assertNativeFocusBlurPair } from '../../../../test/contracts/native-foc
 import { fixture, expect, html, oneEvent, waitUntil, aTimeout } from '@open-wc/testing';
 import '../../lr-icon-button.js';
 import '../../lr-flag.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraIconButton } from '../../lr-icon-button.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -275,6 +276,24 @@ it('strips event-handler and href attributes when cloning slotted bare-geometry 
   expect(clonedCircle.hasAttribute('onload')).to.be.false;
   const clonedUse = fallback.querySelector('use');
   expect(clonedUse === null || !clonedUse.hasAttribute('xlink:href')).to.be.true;
+});
+
+it('skips an attribute name the DOM refuses and bounds nesting when cloning bare geometry', async () => {
+  const el = await fixture<LyraIconButton>(html`<lr-icon-button aria-label="Star"></lr-icon-button>`);
+  // The HTML parser admits names such as `=bad` that setAttribute() rejects.
+  el.innerHTML = '<path =bad="1" d="M0 0h1" fill="red"></path><g></g>';
+  let parent: Element = el.querySelector('g')!;
+  for (let level = 0; level < 400; level++) {
+    const child = document.createElement('g');
+    parent.append(child);
+    parent = child;
+  }
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="fallback"] path') !== null);
+  const fallback = el.shadowRoot!.querySelector('[part="fallback"]')!;
+  expect(fallback.querySelector('path')!.getAttribute('fill')).to.equal('red');
+  let depth = 0;
+  for (let node = fallback.querySelector(':scope > g'); node; node = node.firstElementChild) depth++;
+  expect(depth).to.equal(256);
 });
 
 it('keeps a same-document href on slotted bare use geometry, written as an unprefixed href', async () => {
@@ -1302,6 +1321,27 @@ describe('lr-icon-button relationship, toolbar and disabled-link lifecycle', () 
     expect(control(el).hasAttribute('tabindex'), 'release restores the untouched control').to.equal(false);
   });
 
+  it('suspends a toolbar lease on a disabled link, which any tabindex would make focusable', async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button name="close" label="Open" href="https://example.com/"></lr-icon-button>`);
+    const [action] = el.getToolbarActions();
+    action!.setTabIndex(0);
+    expect(control(el).getAttribute('tabindex')).to.equal('0');
+    el.disabled = true;
+    await el.updateComplete;
+    control(el).focus();
+    expect(el.shadowRoot!.activeElement === null, 'disabling drops the leased tab stop').to.equal(true);
+    action!.setTabIndex(0);
+    control(el).focus();
+    expect(el.shadowRoot!.activeElement === null, 'a later toolbar write does not restore it').to.equal(true);
+    expect(control(el).hasAttribute('tabindex')).to.equal(false);
+    action!.setTabIndex(-1);
+    el.disabled = false;
+    await el.updateComplete;
+    expect(control(el).getAttribute('tabindex'), 'enabling applies the last requested value').to.equal('-1');
+    action!.releaseTabIndex!();
+    expect(control(el).hasAttribute('tabindex')).to.equal(false);
+  });
+
   it('keeps a disabled link unfocusable and swallows its clicks', async () => {
     const el = await fixture<LyraIconButton>(html`<lr-icon-button name="close" label="Open" href="https://example.com/" disabled></lr-icon-button>`);
     const anchor = control(el) as HTMLAnchorElement;
@@ -1314,3 +1354,19 @@ describe('lr-icon-button relationship, toolbar and disabled-link lifecycle', () 
     expect(events).to.deep.equal([]);
   });
 });
+
+for (const href of [undefined, '#target']) {
+  it(`relays no focus from a rendered ${href ? 'link' : 'button'} disabled in the same task`, async () => {
+    const el = await fixture<LyraIconButton>(html`<lr-icon-button name="close" label="Close" .href=${href}></lr-icon-button>`);
+    await el.updateComplete;
+    let focuses = 0;
+    el.addEventListener('focus', () => focuses++);
+    await focusByKeyboard(el.control!);
+    expect(focuses, 'enabled').to.equal(1);
+    el.control!.blur();
+    el.disabled = true;
+    el.control!.focus();
+    expect(el.shadowRoot!.activeElement === el.control, 'the control is still focusable').to.equal(true);
+    expect(focuses).to.equal(1);
+  });
+}

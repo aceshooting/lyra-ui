@@ -86,14 +86,14 @@ export const styles = css`
     background: var(--lr-radio-bg, var(--lr-color-surface));
     ${interactiveTransition}
   }
-  [part~="base"]:not([part~="disabled"]):hover [part~="circle"] {
+  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):hover [part~="circle"] {
     border-color: var(--lr-radio-hover-border-color, var(--lr-color-brand));
   }
   /* Pressed: a ring, not a fill, for the same reason <lr-checkbox>'s [part='box'] takes one -- the
      circle's fill IS the state readout (surface unchecked, the dot once checked), so tinting it
      would read as a half-selected radio. Visibly more than the hover's border-colour step, in
      <lr-slider>'s thumb's soft-ring vocabulary. */
-  [part~="base"]:not([part~="disabled"]):active [part~="circle"] {
+  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):active [part~="circle"] {
     border-color: var(
       --lr-radio-active-border-color,
       var(--lr-radio-hover-border-color, var(--lr-color-brand))
@@ -101,10 +101,10 @@ export const styles = css`
     box-shadow: 0 0 0 var(--lr-border-width-medium)
       var(--lr-radio-active-ring-color, var(--lr-color-brand-quiet));
   }
-  [part~="base"]:not([part~="disabled"]):hover [part~="circle"][part~="checked"] {
+  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):hover [part~="circle"][part~="checked"] {
     border-color: var(--lr-radio-hover-border-color, var(--lr-radio-checked-border-color, var(--lr-color-brand)));
   }
-  [part~="base"]:not([part~="disabled"]):active [part~="circle"][part~="checked"] {
+  :host(:where(:not(:disabled))) [part~="base"]:where(:not([part~="disabled"])):active [part~="circle"][part~="checked"] {
     border-color: var(
       --lr-radio-active-border-color,
       var(--lr-radio-hover-border-color, var(--lr-radio-checked-border-color, var(--lr-color-brand)))

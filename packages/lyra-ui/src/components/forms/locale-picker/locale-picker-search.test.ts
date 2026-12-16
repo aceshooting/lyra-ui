@@ -253,7 +253,7 @@ describe('lr-locale-picker optional text filtering', () => {
     expect(el.spellcheck).to.equal(false);
     expect(input(el).spellcheck).to.equal(false);
     expect(el.autocorrect).to.equal(true);
-    expect(input(el).getAttribute('autocorrect')).to.equal('on');
+    expect(input(el).getAttribute('autocorrect')).to.equal(null);
     el.input!.value = 'de';
     el.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
     await el.updateComplete;

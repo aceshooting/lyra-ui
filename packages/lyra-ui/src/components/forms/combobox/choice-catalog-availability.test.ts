@@ -75,6 +75,23 @@ for (const name of ['select', 'combobox'] as const) {
     expect(picker.value).to.equal('first');
   });
 
+  it(`${name} follows aria-hidden on an ancestor of an option that forwards its label`, async () => {
+    const host = await fixture<HTMLElement>(html`<div>Alpha</div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `<section><lr-${name}><lr-option value="a"><slot></slot></lr-option></lr-${name}></section>`;
+    const picker = root.querySelector<HTMLElementTagNameMap[`lr-${typeof name}`]>(`lr-${name}`)!;
+    const section = root.querySelector('section')!;
+    await picker.updateComplete;
+    await picker.show();
+    const row = () => picker.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!;
+    expect(row().textContent).to.contain('Alpha');
+    expect(row().getAttribute('aria-disabled')).to.equal('false');
+    section.setAttribute('aria-hidden', 'true');
+    await waitUntil(() => row().getAttribute('aria-disabled') === 'true', 'ancestor aria-hidden disables the row');
+    section.removeAttribute('aria-hidden');
+    await waitUntil(() => row().getAttribute('aria-disabled') === 'false', 'removing it restores the row');
+  });
+
   it(`${name} ignores live option writes received while detached`, async () => {
     const picker = await fixture<HTMLElementTagNameMap[`lr-${typeof name}`]>(
       `<lr-${name} value="a"><lr-option value="a">Alpha</lr-option><lr-option value="b">Bravo</lr-option></lr-${name}>`,

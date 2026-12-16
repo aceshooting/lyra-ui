@@ -386,7 +386,7 @@ export const styles = css`
     ${formControlTextWrap}
   }
   @media (forced-colors: active) {
-    [part='emoji']:hover:not(:disabled) {
+    [part='emoji']:hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       ${focusRingOffsetInward}
     }
@@ -398,14 +398,20 @@ export const styles = css`
     [part='emoji'][aria-selected='true'] {
       color: HighlightText;
       background: Highlight;
+    }
+    /* The state outlines stand down for the focus ring; the fills above and below still mark a
+       focused cell as selected or pressed. */
+    [part='emoji'][aria-selected='true']:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
     }
-    [part='emoji'][data-active] {
+    [part='emoji'][data-active]:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dotted Highlight;
     }
     [part='emoji']:active:not(:disabled) {
       color: HighlightText;
       background: Highlight;
+    }
+    [part='emoji']:active:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }

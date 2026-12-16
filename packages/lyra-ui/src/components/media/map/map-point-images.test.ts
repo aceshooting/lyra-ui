@@ -3,9 +3,12 @@ import { AnchorMapEngine, mountMap, restoreMapEnvironment, stubMapEnvironment } 
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapGeoJsonDataLayer } from '../../lr-map.js';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { MapPointImages } from './map-point-images.js';
 import type { MapLibreMapCapability } from './map-loader.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 class PhotoMap extends AnchorMapEngine {
   readonly layouts = new Map<string, unknown>();
@@ -314,5 +317,64 @@ describe('MapPointImages retries', () => {
       expect(images.configure('photos', true, options, undefined)).to.equal(true);
       expect(filters).to.deep.equal([['all', ['==', ['geometry-type'], 'Point'], ['!', ['has', 'point_count']]]]);
     } finally { images.clear(); owner.remove(); }
+  });
+});
+
+describe('map thumbnail retries after an interrupted load', () => {
+  const nativeFetch = window.fetch;
+  afterEach(() => { window.fetch = nativeFetch; fixtureCleanup(); });
+  const picture = () => svgResponse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="red"/></svg>');
+  function pointMap() {
+    const images = new Map<string, unknown>(), layers = new Set<string>();
+    const map = {
+      images, addLayer(layer: { id: string }) { layers.add(layer.id); }, getLayer: (id: string) => layers.has(id) ? {} : undefined,
+      addImage(id: string, pixels: unknown) { images.set(id, pixels); }, removeImage(id: string) { images.delete(id); },
+      hasImage: (id: string) => images.has(id), setLayoutProperty() {}, triggerRepaint() {},
+      queryRenderedFeatures: () => [{ properties: { thumb: '/photos/a.svg' } }],
+    };
+    return map;
+  }
+  const options = { field: 'thumb', size: 16, shape: 'circle', border: undefined } as const;
+
+  it('retries a thumbnail whose load was aborted by a document move while its owner stayed connected', async () => {
+    const owner = await fixture<HTMLDivElement>(html`<div></div>`);
+    const home = owner.parentNode!;
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Other document"></iframe>`);
+    const map = pointMap();
+    const photos = new MapPointImages(owner, map as unknown as MapLibreMapCapability, () => undefined);
+    let requests = 0, respond!: (response: Response) => void;
+    window.fetch = () => { requests++; return new Promise(resolve => { respond = resolve; }); };
+    photos.configure('photos', false, options, undefined);
+    photos.refresh();
+    await waitUntil(() => requests === 1);
+    frame.contentDocument!.body.append(owner);
+    respond(picture());
+    await waitUntil(() => (photos as unknown as { active: number }).active === 0);
+    expect(map.images.size).to.equal(0);
+    home.appendChild(owner);
+    photos.refresh();
+    await waitUntil(() => requests === 2, 'the interrupted URL is requested again');
+    respond(picture());
+    await waitUntil(() => map.images.size === 1);
+    photos.clear();
+    expect(map.images.size).to.equal(0);
+  });
+
+  it('forgets an image whose owner was removed while the engine installed it', async () => {
+    const owner = await fixture<HTMLDivElement>(html`<div></div>`);
+    const home = owner.parentNode!;
+    const map = pointMap(), add = map.addImage;
+    let installs = 0;
+    map.addImage = (id, pixels) => { add(id, pixels); if (++installs === 1) owner.remove(); };
+    const photos = new MapPointImages(owner, map as unknown as MapLibreMapCapability, () => undefined);
+    window.fetch = async () => picture();
+    photos.configure('photos', false, options, undefined);
+    photos.refresh();
+    await waitUntil(() => installs === 1 && (photos as unknown as { active: number }).active === 0);
+    expect(map.images.size, 'the retired image is released').to.equal(0);
+    home.appendChild(owner);
+    photos.refresh();
+    await waitUntil(() => map.images.size === 1, 'the thumbnail is installed after the reconnect');
+    photos.clear();
   });
 });

@@ -2540,6 +2540,25 @@ describe('lr-time-input draft, validity and overlay integrity', () => {
     expect(columns[0]!.querySelectorAll('[role="option"]').length, 'every whole second lies on a 1/3 s grid').to.equal(24);
   });
 
+  it('fills the columns directly, without scanning the day, for a sub-second step whose remainder rounds just under the step', async () => {
+    const el = await fixture<LyraTimeInput>(html`<lr-time-input hour-format="24"></lr-time-input>`);
+    // 1000 % 0.1 is 0.0999..., not 0: every whole second is still on the 0.1 ms grid.
+    el.step = 0.0001;
+    const internals = el as unknown as { projectPickerGrid(...args: unknown[]): void };
+    const original = internals.projectPickerGrid;
+    let scans = 0;
+    internals.projectPickerGrid = function (this: unknown, ...args: unknown[]) {
+      scans++;
+      original.apply(this, args);
+    };
+    await el.show();
+    await el.updateComplete;
+    const counts = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="column"]')]
+      .map((column) => column.querySelectorAll('[role="option"]').length);
+    expect(counts.slice(0, 2)).to.deep.equal([24, 60]);
+    expect(scans).to.equal(0);
+  });
+
   it('keeps the hidden autofill field on the committed value after a rejected or rewritten edit', async () => {
     const el = await fixture<LyraTimeInput>(html`<lr-time-input value="09:00" readonly></lr-time-input>`);
     const native = el.shadowRoot!.querySelector<HTMLInputElement>('input[data-autofill]')!;

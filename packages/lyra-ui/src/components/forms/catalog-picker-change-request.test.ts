@@ -175,6 +175,74 @@ describe('catalog picker rejected and invalidated proposals', () => {
   });
 });
 
+describe('catalog picker proposals withdrawn before they commit', () => {
+  const popupEvents = (el: Picker): string[] => {
+    const events: string[] = [];
+    for (const type of ['lr-hide', 'lr-after-hide', 'lr-activate', 'lr-clear', 'change', 'lr-change']) {
+      el.addEventListener(type, () => events.push(type));
+    }
+    return events;
+  };
+
+  it('treats an entry a listener removed like a veto: the popup stays open', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker label="Country" value="FR"
+      .countries=${['FR', 'DE', 'IT']}></lr-country-picker>`);
+    const child = el.shadowRoot!.querySelector<LyraSelect<false>>('lr-select')!;
+    const events = popupEvents(el);
+    el.addEventListener('lr-change-request', () => { el.countries = ['FR', 'IT']; }, { once: true });
+    await pick(el, 'DE');
+    expect([el.value, child.value, child.open]).to.deep.equal(['FR', 'FR', true]);
+    expect(events).to.deep.equal([]);
+  });
+
+  for (const when of ['before the choice', 'from a request listener'] as const) {
+    it(`keeps a searchable filter uncommitted when its fieldset is disabled ${when}`, async () => {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-country-picker searchable label="Country" value="FR"
+        .countries=${['FR', 'DE', 'IT']}></lr-country-picker></fieldset>`);
+      const el = fieldset.querySelector<Picker>('lr-country-picker')!;
+      await waitUntil(() => Boolean(el.input));
+      const combo = el.shadowRoot!.querySelector<LyraCombobox<false>>('lr-combobox')!;
+      await combo.updateComplete;
+      await focusByKeyboard(combo.input!);
+      combo.input!.value = 'Ger';
+      combo.input!.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      await combo.updateComplete;
+      const events = popupEvents(el);
+      if (when === 'before the choice') fieldset.disabled = true;
+      else el.addEventListener('lr-change-request', () => { fieldset.disabled = true; }, { once: true });
+      combo.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!.click();
+      expect([el.value, combo.value, combo.open]).to.deep.equal(['FR', 'FR', true]);
+      expect(events, 'in the same task').to.deep.equal([]);
+      await el.updateComplete;
+      await combo.updateComplete;
+      await waitUntil(() => !combo.open, 'the disabled picker closes its popup');
+      await combo.updateComplete;
+      expect(combo.input!.value, 'the disabled field shows the current value').to.equal('France');
+      expect(events.filter((type) => !type.endsWith('hide'))).to.deep.equal([]);
+    });
+  }
+
+  it('commits nothing when a listener adopts a detached picker into another document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Destination"></iframe>`);
+    const el = await fixture<Picker>(html`<lr-country-picker searchable clearable label="Country" value="FR"
+      .countries=${['FR', 'DE']}></lr-country-picker>`);
+    await waitUntil(() => Boolean(el.input));
+    const combo = el.shadowRoot!.querySelector<LyraCombobox<false>>('lr-combobox')!;
+    await combo.updateComplete;
+    const clear = combo.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    el.remove();
+    const events = popupEvents(el);
+    let requests = 0;
+    el.addEventListener('lr-change-request', () => {
+      requests++;
+      frame.contentDocument!.body.append(el);
+    }, { once: true });
+    clear.click();
+    expect([requests, el.value, events]).to.deep.equal([1, 'FR', []]);
+    el.remove();
+  });
+});
+
 describe('catalog picker autocorrect normalization', () => {
   it('normalizes string writes and re-renders when the attribute is removed', async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-country-picker']>(html`<lr-country-picker searchable label="Country"

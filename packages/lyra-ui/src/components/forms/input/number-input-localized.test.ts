@@ -314,3 +314,30 @@ describe('lr-number-input localized draft and stepping integrity', () => {
     expect(changes).to.deep.equal(['7']);
   });
 });
+
+describe('lr-number-input localized steps after typed text', () => {
+  for (const [name, max, expected] of [
+    ['two steps', '99', ['7', '8']],
+    ['a step and a step into the bound', '7', ['7']],
+  ] as const) {
+    it(`commits ${name} once each and nothing more on blur`, async () => {
+      const wrapper = await fixture<HTMLDivElement>(html`<div>
+        <lr-number-input lang="en" localized label="Amount" value="5" max=${max}></lr-number-input>
+        <button type="button">After</button>
+      </div>`);
+      const el = wrapper.querySelector<LyraNumberInput>('lr-number-input')!;
+      const native = el.shadowRoot!.querySelector('input')!;
+      const changes: string[] = [];
+      el.addEventListener('lr-change', (event) => changes.push((event as CustomEvent<{ value: string }>).detail.value));
+      await focusByKeyboard(native);
+      native.select();
+      await sendKeys({ type: '6' });
+      await sendKeys({ press: 'ArrowUp' });
+      await sendKeys({ press: 'ArrowUp' });
+      await el.updateComplete;
+      await focusByKeyboard(wrapper.querySelector('button')!);
+      await el.updateComplete;
+      expect(changes).to.deep.equal([...expected]);
+    });
+  }
+});

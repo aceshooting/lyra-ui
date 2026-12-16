@@ -123,6 +123,7 @@ export type CheckboxGroupOrientation = LyraOrientation;
  * @event lr-invalid - The aggregate checkbox group failed a validity check. Cancelable: calling
  * `preventDefault()` also cancels the native `invalid` event behind it, suppressing the
  * browser's own validation bubble so an app can present the failure its own way.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with
  * `lr-checkbox-group:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.

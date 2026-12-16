@@ -288,7 +288,7 @@ export const styles = css`
       var(--_lr-button-active-background)
     );
     color: var(--lr-button-hover-color, var(--_lr-button-active-color, var(--_lr-button-resolved-color)));
-    transform: scale(var(--lr-button-active-scale, 0.9875));
+    transform: var(--_lr-motion-transform, scale(var(--lr-button-active-scale, 0.9875)));
   }
   @media (prefers-reduced-motion: reduce) {
     /* Reduced motion applies a colour or border change at once, so a restyled control reports its

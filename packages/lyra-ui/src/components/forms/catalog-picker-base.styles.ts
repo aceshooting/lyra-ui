@@ -15,7 +15,7 @@ export const styles = css`
   [exportparts]::part(option-label), [exportparts]::part(option-sub) { unicode-bidi: isolate; }
   /* The trigger flag lives in this tree; option rows clone theirs into the composed control's
      shadow root, reached through its exported flag part. */
-  [part='flag'], [exportparts]::part(flag) { display: inline-flex; align-items: center; flex-shrink: 0; font-size: var(--lr-font-size-lg); line-height: 1; }
+  [part='flag'], [exportparts]::part(flag) { display: inline-flex; align-items: center; flex-shrink: 0; font-size: var(--lr-font-size-lg); line-height: var(--lr-line-height-none); }
 
   [part='limit'], [part='search-error'] {
     margin: 0;

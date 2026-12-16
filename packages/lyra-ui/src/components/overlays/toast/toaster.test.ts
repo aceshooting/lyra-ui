@@ -1,9 +1,12 @@
 import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
-import { sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { toast } from './toaster.js';
 import { fetchedModule } from '../../../../test/resource-entries.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 const TOAST_TAG = 'lr-toast';
 const TOAST_ITEM_TAG = 'lr-toast-item';
@@ -146,6 +149,7 @@ describe('toast() inside native modal dialogs', () => {
     const native = modal();
     const { confirm } = await import('../dialog/confirm.js');
     const result = confirm({ title: 'Nested confirmation' });
+    await waitUntil(() => document.querySelector('lr-dialog') !== null, 'the confirmation mounts');
     const dialog = document.querySelector('lr-dialog')!;
     mounted.push(dialog);
     await (dialog as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;

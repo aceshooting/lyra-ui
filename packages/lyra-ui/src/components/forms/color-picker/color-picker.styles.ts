@@ -1,5 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
@@ -396,6 +396,9 @@ export const styles = css`
     block-size: var(--lr-size-1-5rem);
     cursor: pointer;
     touch-action: pan-y;
+    /* No outline is drawn at rest, so the transparent colour only gives the hover edge a start. */
+    outline-color: transparent;
+    transition: outline-color var(--lr-transition-fast);
   }
   [part~="slider"]::before {
     content: "";
@@ -408,6 +411,7 @@ export const styles = css`
     );
     border-radius: var(--lr-radius-pill);
     transform: translateY(-50%);
+    transition: box-shadow var(--lr-transition-fast);
   }
   :host(:not(:disabled):not([readonly])) [part~="slider"]:where(:hover)::before {
     box-shadow: 0 0 0 var(--lr-border-width-thin)
@@ -572,7 +576,7 @@ export const styles = css`
     cursor: pointer;
     /* Hover below repaints border-color, and active also fills a background, so both channels
        need to ease; without this these buttons' paint snaps while lr-button/lr-icon-button ease. */
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   /* The eyedropper is icon-only (its label is visually hidden), so it alone takes the shared
      centring; the format button keeps its text line box. */

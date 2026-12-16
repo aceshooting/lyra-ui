@@ -119,6 +119,7 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
    *  While the arrow is shown the distance is measured to its tip, so the default arrow touches the
    *  trigger rather than covering it. A blank or removed attribute keeps this flush default rather
    *  than the popover's. */
+  // numeric-guard-exempt: the inherited popover positioning applies finiteNumber() with this default.
   @property({ converter: blankNumberConverter(0) })
   override distance = 0;
 

@@ -335,26 +335,25 @@ export function createElevatedSceneLineLayer(id: string, lines: readonly Elevate
           const zoom = frameFor([canonicalLongitude(first[0]), mercatorLatitude(first[1])]).tile.z;
           const owned = bufferFor(line);
           // Geometry depends only on the tile zoom and each chunk's origin tile; panning within the
-          // same tiles reuses the uploaded vertices.
-          let geometryChanged = false;
+          // same tiles reuses the uploaded vertices. Rebuilt geometry stays marked for upload until
+          // it reaches the buffer, also across frames skipped while terrain is pending.
           if (!owned.samples || owned.samples.zoom !== zoom) {
-            owned.samples = elevatedLineSamples(line, zoom); owned.chunks = undefined; geometryChanged = true;
+            owned.samples = elevatedLineSamples(line, zoom); owned.chunks = undefined; owned.uploaded = false;
           }
           let origins = currentOrigins(owned);
           if (!origins) {
-            owned.chunks = elevatedLineChunks(owned.samples, frameFor); geometryChanged = true;
+            owned.chunks = elevatedLineChunks(owned.samples, frameFor); owned.uploaded = false;
             origins = owned.chunks.map(chunk => chunk.origin);
           }
           const samples = owned.samples, chunks = owned.chunks!;
-          let heightsChanged = false;
-          if (samples.terrainDependent && (geometryChanged || owned.heightsRevision !== frame.revision)) {
+          if (samples.terrainDependent && (!owned.uploaded || owned.heightsRevision !== frame.revision)) {
             const sampled = heights(frame, samples);
             // Stale heights are never drawn while the current terrain is pending.
             if (!sampled) { owned.heightsRevision = undefined; continue; }
             owned.heightsRevision = frame.revision;
-            if (!sameHeights(owned.heights, sampled)) { owned.heights = sampled; heightsChanged = true; }
+            if (!sameHeights(owned.heights, sampled)) { owned.heights = sampled; owned.uploaded = false; }
           }
-          if (geometryChanged || heightsChanged || !owned.uploaded) {
+          if (!owned.uploaded) {
             const data = owned.data = writeElevatedLineVertices(line, samples, chunks,
               samples.terrainDependent ? owned.heights : undefined, owned.data);
             gl.bindBuffer(gl.ARRAY_BUFFER, owned.buffer);

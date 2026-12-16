@@ -5,10 +5,10 @@ import '../../lr-otp-input.js';
 import type { LyraTextarea } from '../../lr-textarea.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { nextFrame } from '../../../../test/frames.js';
 
 const native = (el: LyraTextarea): HTMLTextAreaElement =>
   el.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
-const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const userInput = (el: LyraTextarea, value: string): void => {
   native(el).value = value;
@@ -146,5 +146,29 @@ describe('filled appearance under forced colors', () => {
     } finally {
       await setForcedColors('none');
     }
+  });
+});
+
+describe('lr-textarea same-task native state', () => {
+  it('applies the selection properties to a value assigned in the same task', async () => {
+    const el = await fixture<LyraTextarea>(html`<lr-textarea label="Notes"></lr-textarea>`);
+    el.value = 'hello';
+    el.selectionStart = 1;
+    el.selectionEnd = 4;
+    expect([el.selectionStart, el.selectionEnd]).to.deep.equal([1, 4]);
+    el.setRangeText('i');
+    expect(el.value).to.equal('hio');
+  });
+
+  it('does not settle an edit that a listener reset back to the same default', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-textarea label="Notes" value="abc" debounce="20"></lr-textarea></form>`);
+    const el = form.querySelector('lr-textarea')!;
+    let settled = 0;
+    el.addEventListener('lr-input-settled', () => settled++);
+    el.addEventListener('lr-input', () => form.reset(), { once: true });
+    userInput(el, 'abc');
+    // wait-reason: asserting no settle event fires, so wait well past the 20 ms debounce
+    await delay(120);
+    expect(settled).to.equal(0);
   });
 });

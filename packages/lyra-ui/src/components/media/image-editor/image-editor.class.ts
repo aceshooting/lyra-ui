@@ -14,7 +14,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { defaultEditorSettings, editorImageGeometry, renderEditorImage, normalizeEditorPreviewEdge, renderEditorComparison, releaseEditorCanvas,
   type EditorDividerPaint, type EditorSettings } from './image-editor-pixels.js';
@@ -33,7 +33,7 @@ import { styles } from './image-editor.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel, LYRA_DEFAULT_imageEditorAfter, LYRA_DEFAULT_imageEditorAnnotationCount, LYRA_DEFAULT_imageEditorAspect, LYRA_DEFAULT_imageEditorBefore, LYRA_DEFAULT_imageEditorContrast, LYRA_DEFAULT_imageEditorCropKeyboard, LYRA_DEFAULT_imageEditorCropScale, LYRA_DEFAULT_imageEditorCropX, LYRA_DEFAULT_imageEditorCropY, LYRA_DEFAULT_imageEditorCustom, LYRA_DEFAULT_imageEditorExport, LYRA_DEFAULT_imageEditorExportError, LYRA_DEFAULT_imageEditorExposure, LYRA_DEFAULT_imageEditorFlipX, LYRA_DEFAULT_imageEditorFlipY, LYRA_DEFAULT_imageEditorFree, LYRA_DEFAULT_imageEditorHighlights, LYRA_DEFAULT_imageEditorLabel, LYRA_DEFAULT_imageEditorMarkupKeyboard, LYRA_DEFAULT_imageEditorMarkupTools, LYRA_DEFAULT_imageEditorMonochrome, LYRA_DEFAULT_imageEditorOriginal, LYRA_DEFAULT_imageEditorPreset, LYRA_DEFAULT_imageEditorRedo, LYRA_DEFAULT_imageEditorSaturation, LYRA_DEFAULT_imageEditorShadows, LYRA_DEFAULT_imageEditorStraighten, LYRA_DEFAULT_imageEditorTint, LYRA_DEFAULT_imageEditorToolArrow, LYRA_DEFAULT_imageEditorToolArrowDescription, LYRA_DEFAULT_imageEditorToolPen, LYRA_DEFAULT_imageEditorToolPenDescription, LYRA_DEFAULT_imageEditorToolRect, LYRA_DEFAULT_imageEditorToolRectDescription, LYRA_DEFAULT_imageEditorToolRedact, LYRA_DEFAULT_imageEditorToolRedactDescription, LYRA_DEFAULT_imageEditorUndo, LYRA_DEFAULT_imageEditorVibrance, LYRA_DEFAULT_imageEditorVignette, LYRA_DEFAULT_imageEditorVivid, LYRA_DEFAULT_imageEditorWarmth, LYRA_DEFAULT_imageViewerFailedToLoad, LYRA_DEFAULT_imageViewerRotate } from '../../../internal/default-strings/media.generated.js';
-import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_documentPreviewTypeImage, LYRA_DEFAULT_loading, LYRA_DEFAULT_sentencePair } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -187,6 +187,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     imageViewerFailedToLoad: LYRA_DEFAULT_imageViewerFailedToLoad,
     imageViewerRotate: LYRA_DEFAULT_imageViewerRotate,
     loading: LYRA_DEFAULT_loading,
+    sentencePair: LYRA_DEFAULT_sentencePair,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -209,8 +210,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   @property({ attribute: 'export-src' }) exportSrc = '';
   private readyTargets = new WeakSet<HTMLCanvasElement>();
   private exportRequest?: { source: string; original: string };
-  /** Accessible description of the image preview. */
-  @property() alt = '';
+  /** Accessible description of the image preview. Omitted uses the localized image-editor name; an
+   *  explicit empty string marks the preview as decorative. */
+  @property() alt: string | undefined;
 
   /** Application presets appended to the built-ins. Give each preset a unique, localized name.
    *  At most 32 entries are offered; entries without a nonempty name or an adjustments object, and
@@ -486,12 +488,12 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       // A source that is already unusable on mount is shown, and reported, without interrupting.
       const announce = this.mounted;
       const source = this.renderRoot.querySelector('img');
-      if (typeof this.src === 'string' && this.src.trim() && !safeMediaSrc(this.src)) {
+      if (typeof this.src === 'string' && this.src.trim() && !safeMediaSrcFor(this, this.src)) {
         const blocked = this.src;
         queueMicrotask(() => { if (this.src === blocked) this.loadFailed(announce); });
       } else if (source?.complete) {
         queueMicrotask(() => {
-          if (this.image || this.failed || source !== this.renderRoot.querySelector('img') || source.getAttribute('src') !== safeMediaSrc(this.src)) return;
+          if (this.image || this.failed || source !== this.renderRoot.querySelector('img') || source.getAttribute('src') !== safeMediaSrcFor(this, this.src)) return;
           if (source.naturalWidth > 0) this.image = source;
           else this.loadFailed(announce);
         });
@@ -588,7 +590,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
       }
     } catch {
       queueMicrotask(() => {
-        if (this.image === image && image.getAttribute('src') === safeMediaSrc(this.src) &&
+        if (this.image === image && image.getAttribute('src') === safeMediaSrcFor(this, this.src) &&
           canvas === (this.previewCanvas ?? this.renderRoot.querySelector('canvas'))) this.loadFailed();
       });
       return;
@@ -596,7 +598,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     if (!this.readyTargets.has(canvas)) {
       // A readiness listener may replace the source or canvas, which schedules a new render.
       queueMicrotask(() => {
-        if (!this.isConnected || this.image !== image || image.getAttribute('src') !== safeMediaSrc(this.src) ||
+        if (!this.isConnected || this.image !== image || image.getAttribute('src') !== safeMediaSrcFor(this, this.src) ||
           canvas !== (this.previewCanvas ?? this.renderRoot.querySelector('canvas')) || this.readyTargets.has(canvas)) return;
         this.readyTargets.add(canvas);
         this.emit('lr-load', null);
@@ -608,7 +610,9 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
     const tool = this.activeTool!;
     this.markupInteraction.connect(canvas, {
       tool, matrix, sourceWidth: image.naturalWidth, sourceHeight: image.naturalHeight,
-      description: `${this.localize(toolDescriptionKeys[tool])} ${this.localize('imageEditorMarkupKeyboard')}`,
+      description: this.localize('sentencePair', undefined, {
+        first: this.localize(toolDescriptionKeys[tool]), second: this.localize('imageEditorMarkupKeyboard'),
+      }),
       onDraft: draft => { this.markupDraft = draft; },
       onCommit: annotation => { this.commitAnnotations(Object.freeze([...this._annotations, annotation])); },
       onHistory: action => { if (action === 'undo') this.undo(); else this.redo(); },
@@ -655,7 +659,7 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
 
   private currentImage(event: Event): HTMLImageElement | undefined {
     const img = event.currentTarget as HTMLImageElement;
-    return img.getAttribute('src') === safeMediaSrc(this.src) && img === this.renderRoot.querySelector('img') ? img : undefined;
+    return img.getAttribute('src') === safeMediaSrcFor(this, this.src) && img === this.renderRoot.querySelector('img') ? img : undefined;
   }
 
   private loadFailed(announce = true): void {
@@ -671,14 +675,14 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   /** Encode the current edit at full cropped resolution, including when the original is displayed. Markup is flattened into the pixels and redactions are burned in. Pass a separate image URL to apply the captured edit to a higher-resolution original. The working canvas is released once encoding settles. */
   async exportBlob(type: string = 'image/png', quality?: number, source?: string): Promise<Blob> {
     const image = this.image;
-    if (!image || image.getAttribute('src') !== safeMediaSrc(this.src)) throw new DOMException('Image unavailable', 'InvalidStateError');
+    if (!image || image.getAttribute('src') !== safeMediaSrcFor(this, this.src)) throw new DOMException('Image unavailable', 'InvalidStateError');
     const edit = this.settings;
     const annotations = this._annotations;
     const paint = annotations.length ? this.markupPaint(false) : undefined;
     let original = image;
     const requestedSource = source ?? (this.exportSrc || undefined);
     if (requestedSource !== undefined) {
-      const url = safeMediaSrc(requestedSource);
+      const url = safeMediaSrcFor(this, requestedSource);
       if (!url) throw new DOMException('Invalid export image URL', 'NotSupportedError');
       original = this.ownerDocument.createElement('img');
       original.crossOrigin = 'anonymous';
@@ -892,14 +896,17 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   }
 
   override render(): TemplateResult {
-    const url = safeMediaSrc(this.src);
+    const url = safeMediaSrcFor(this, this.src);
     const settings: EditorSettings = this.settings;
     const source = url ? keyed(url, html`<img hidden alt="" crossorigin="anonymous" src=${url}
       @load=${(event: Event) => { const image = this.currentImage(event); if (image && !this.failed) this.image = image; }}
       @error=${(event: Event) => { if (this.currentImage(event)) this.loadFailed(); }}>`) : nothing;
     const crop = this.cropBox;
     const split = this.comparison === 'split' && !crop;
-    const canvas = html`<canvas part="preview" role="img" aria-label=${this.alt || this.localize('imageEditorLabel')}></canvas>`;
+    // While a markup tool makes the canvas focusable it always needs a name and an image role.
+    const decorative = this.alt === '' && !this.activeTool;
+    const canvas = html`<canvas part="preview" role=${decorative ? 'presentation' : 'img'}
+      aria-label=${decorative ? nothing : this.alt || this.localize('imageEditorLabel')}></canvas>`;
     const choices = this.cropChoices();
     const currentAspect = settings.freeCrop ? 'free' : String(settings.aspect);
     const unavailable = this.failed || (typeof this.src === 'string' && this.src.trim() !== '' && !url);

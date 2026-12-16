@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { loadMaplibre, loadMaplibreModule, loadModularMap, loadModularMapModule, mapControlExport, type MaplibreModule } from './map-loader.js';
+import { loadMapControl, loadMaplibre, loadMaplibreModule, loadModularMap, loadModularMapModule, mapControlExport, type MaplibreModule } from './map-loader.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
 beforeEach(() => rearmDevWarnings('lyra-map:'));
 
@@ -186,7 +186,27 @@ it('fails closed when the selected modular companion cannot load', async () => {
   } finally { console.warn = warn; }
 });
 
+it('reports a control that cannot load without the importer error', async () => {
+  const warn = console.warn, runtime = globalThis as { litIssuedWarnings?: Set<string> }, issued = runtime.litIssuedWarnings;
+  const warnings: unknown[][] = [];
+  runtime.litIssuedWarnings = new Set();
+  console.warn = (...args: unknown[]) => { warnings.push(args); };
+  try {
+    const control = await loadMapControl('scale', 'modular', undefined, async () => { throw new Error('/home/builder/app/scale.js is missing'); });
+    expect(control === null).to.equal(true);
+  } finally { console.warn = warn; runtime.litIssuedWarnings = issued; }
+  expect(warnings).to.deep.equal([['<lr-map> could not load the scale control from `@aceshooting/lyra-map`.']]);
+});
+
 describe('mapControlExport', () => {
+  it('reads the validated export once', () => {
+    class ScaleControl {}
+    let reads = 0;
+    const source = Object.defineProperty({}, 'ScaleControl', { get() { reads++; return ScaleControl; } });
+    expect(mapControlExport(source, 'ScaleControl') === (ScaleControl as unknown)).to.equal(true);
+    expect(reads).to.equal(1);
+  });
+
   it('prefers the named export of an interop namespace that also carries a default', () => {
     class NavigationControl {}
     class Wrapped {}

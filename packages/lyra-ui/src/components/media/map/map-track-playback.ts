@@ -126,7 +126,8 @@ export function trackOverlay(points: readonly LyraMapTrackPoint[], index: number
 }
 
 /** A clock exists only while an attached map owns a nonempty admitted track. Frames and paint
- * throttling use `view`, the map's own window, when given; otherwise the module realm's. */
+ * throttling use `view`, the map's own window, when given; otherwise the module realm's. A `null`
+ * view (a document without a window) has no frames, so the track can be positioned but not played. */
 export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: number,
   update: (detail: LyraMapPlaybackProgressDetail, moved: boolean, tick: boolean, ended: boolean) => void,
   view?: Window | null) {
@@ -161,7 +162,7 @@ export function createTrackPlayback(points: readonly LyraMapTrackPoint[], rate: 
     get playing() { return clock.snapshot.playing; },
     start() { clock.subscribe(render); },
     play() {
-      if (last === first) return false;
+      if (last === first || view === null) return false;
       if (clock.snapshot.playing) return true;
       if (clock.snapshot.instant === last) clock.seek(first);
       if (disposed) return false;

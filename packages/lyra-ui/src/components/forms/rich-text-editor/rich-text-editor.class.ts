@@ -28,7 +28,7 @@ import { richTextLinkSchemes, safeRichTextImageSrc } from '../../../internal/ric
 import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { leaseTabIndex, type TabIndexLease } from '../../../internal/tab-index-lease.js';
+import { leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
 import { isLyraToolbarActionProvider, type LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import type { LyraLabelDisplay } from '../../../internal/variants.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
@@ -204,7 +204,8 @@ type ToolbarStop =
  * and otherwise move focus as usual, and `Alt+F10` moves focus to the toolbar. With `input-rules`
  * (default on), typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a
  * paragraph converts it. The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End
- * move between its buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Pressing a
+ * move between its buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling,
+ * hiding or enabling a slotted item moves the tab stop with it. Pressing a
  * button with a pointer keeps focus in the content; activating one from the keyboard returns focus to
  * the content. The link button (and `Mod+K`) opens an inline link editor; Escape closes it and returns
  * focus to the content. Links in the content never navigate on click; `Mod+click` opens one in a new
@@ -317,6 +318,7 @@ type ToolbarStop =
  * @cssprop [--lr-form-control-required-content=' *'] - The required-field marker after the label.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Colour of that marker.
  * @cssprop [--lr-form-control-required-offset=0] - Space between the label and the marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The value is empty.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
@@ -424,8 +426,10 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.autocorrectState.set(next);
   }
   /** Minimum length of `getText()`, reported as `tooShort`. An empty value never violates it. */
+  // numeric-guard-exempt: only read by lengthViolations(), which normalizes both limits before comparing.
   @property({ converter: lengthLimitConverter }) minlength?: number;
   /** Maximum length of `getText()`, reported as `tooLong`. */
+  // numeric-guard-exempt: only read by lengthViolations(), as for minlength above.
   @property({ converter: lengthLimitConverter }) maxlength?: number;
   /** `'remote'` keeps images whose source is an absolute `https:` URL; `'none'` drops every image. */
   @property({ reflect: true, useDefault: true }) images: LyraRichTextImages = 'none';
@@ -467,7 +471,11 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   private readonly managedSlottedElements = new Set<HTMLElement>();
   private managedProviderStops: Array<{ readonly owner: Element; readonly action: LyraToolbarAction }> = [];
   private toolbarSyncGeneration = 0;
-  private shortcutIsMac = detectPlatform(typeof navigator === 'undefined' ? undefined : navigator) === 'mac';
+  /** Follows slotted items that become unavailable or available again, so the tab stop moves with them. */
+  private toolbarStopObserver?: MutationObserver;
+  /** Whether shortcuts read as macOS ones. Detected on connect, after hydration has adopted the
+   *  server's platform-neutral markup. */
+  @state() private shortcutIsMac = false;
 
   @query('[part="content"]') private contentEl?: HTMLElement;
   @query('[part="fallback"]') private fallbackEl?: HTMLElement;
@@ -627,9 +635,15 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     (this.shadowRoot?.activeElement as HTMLElement | null | undefined)?.blur?.();
   }
 
+  private detectMac(): boolean {
+    return detectPlatform(this.ownerDocument.defaultView?.navigator) === 'mac';
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    this.shortcutIsMac = detectPlatform(this.ownerDocument.defaultView?.navigator) === 'mac';
+    this.updateBrowserDerivedState(() => {
+      this.shortcutIsMac = this.detectMac();
+    });
     if (this.hasUpdated && this.engineState === 'idle') void this.startEngine();
   }
 
@@ -854,7 +868,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
         filtered: (source, removed) => this.onFiltered(source, removed),
         keydown: (event) => this.onContentKeyDown(event),
         paste: (event) => this.onPaste(event),
-      }, this.shortcutIsMac);
+      }, this.detectMac());
       mountedEngine = engine;
       this.engine = engine;
       this.attachContentListeners(mount);
@@ -1200,6 +1214,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   }
 
   private releaseSlottedToolbarStops(): void {
+    this.unobserveToolbarStops();
     for (const element of [...this.managedSlottedElements]) {
       this.releaseSlottedElement(element);
     }
@@ -1213,7 +1228,24 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
     this.managedProviderStops = [];
   }
 
+  private unobserveToolbarStops(): void {
+    this.toolbarStopObserver?.disconnect();
+    this.toolbarStopObserver = undefined;
+  }
+
+  private observeToolbarStops(): void {
+    this.unobserveToolbarStops();
+    const Observer = this.ownerDocument.defaultView?.MutationObserver;
+    const roots = [...this.slottedRoots('toolbar-start'), ...this.slottedRoots('toolbar-end')];
+    if (!Observer || !this.isConnected || roots.length === 0) return;
+    const observer = new Observer((records) => this.scheduleToolbarStopSync(records.map((record) => record.target)));
+    for (const root of roots) observer.observe(root, observeStopChanges());
+    this.toolbarStopObserver = observer;
+  }
+
   private syncSlottedToolbarStops(): void {
+    // The tabindex writes below are this toolbar's own, not a change to follow.
+    this.unobserveToolbarStops();
     const stops = this.toolbarStops();
     const nextSlotted = new Set<HTMLElement>();
     const nextProviders: Array<{ readonly owner: Element; readonly action: LyraToolbarAction }> = [];
@@ -1257,15 +1289,17 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       this.managedSlottedElements.add(stop.element);
     }
     this.managedProviderStops = nextProviders;
+    this.observeToolbarStops();
   }
 
-  private scheduleToolbarStopSync(): void {
+  /** Re-resolves the stops now, then again once the slotted items (and any `changed` ones) have rendered. */
+  private scheduleToolbarStopSync(changed: readonly Node[] = []): void {
     this.syncSlottedToolbarStops();
-    const roots = [...this.slottedRoots('toolbar-start'), ...this.slottedRoots('toolbar-end')];
+    const roots = new Set<Node>([...this.slottedRoots('toolbar-start'), ...this.slottedRoots('toolbar-end'), ...changed]);
     const pending: PromiseLike<unknown>[] = [];
     for (const root of roots) {
       try {
-        const updateComplete = (root as Element & { updateComplete?: PromiseLike<unknown> }).updateComplete;
+        const updateComplete = (root as Node & { updateComplete?: PromiseLike<unknown> }).updateComplete;
         if (updateComplete && typeof updateComplete.then === 'function') pending.push(updateComplete);
       } catch {
         // Ignore slotted elements whose getter throws.
@@ -1534,7 +1568,7 @@ export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
       </div>`;
     }
     return html`<div part="body">
-      <div id="content" part="content" aria-busy=${this.engineState === 'ready' ? nothing : 'true'}></div>
+      <div id="content" part="content" aria-busy=${this.engineState === 'ready' ? 'false' : 'true'}></div>
     </div>`;
   }
 

@@ -142,6 +142,7 @@ function pathData(stroke: SignatureStroke): string {
  * suppresses it.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Required-marker colour.
  * @cssprop [--lr-form-control-required-offset=0] - Space between the label text and the marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
  * @cssstate valid - Matches while the pad satisfies its constraints.
@@ -174,6 +175,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   static override properties = {
     name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
     required: { type: Boolean, reflect: true, noAccessor: true },
+    readonly: { type: Boolean, reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
     strokes: { attribute: false, noAccessor: true },
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
@@ -221,6 +223,9 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   private readonly internals = this.formControl.formInternals;
   private readonly hostDescription = new HostDescriptionController(this, () => this.surface ?? null);
   private readonly slots = new SlotPresenceController(this);
+  /** Attributes a setter is writing right now, whose callback would re-enter that setter. Tracked by
+   *  name: on upgrade, one attribute's write also runs the queued callbacks of the others. */
+  private readonly reflecting = new Set<string>();
   private _name = '';
   private _required = false;
   private _disabled = false;
@@ -248,15 +253,27 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     super();
   }
 
+  /** Writes a property's attribute now, for same-task form APIs. Callers then request an update
+   *  with `reflect: false`, so the render does not write it again. */
+  private reflect(name: string, write: () => void): void {
+    this.reflecting.add(name);
+    try {
+      write();
+    } finally {
+      this.reflecting.delete(name);
+    }
+  }
+
   /** Submitted as the name of the form entry. */
   get name(): string {
     return this._name;
   }
   set name(next: string | null) {
+    if (this.reflecting.has('name')) return;
     const old = this._name;
     this._name = next ?? '';
-    reflectFormName(this, this._name);
-    this.requestUpdate('name', old);
+    this.reflect('name', () => reflectFormName(this, this._name));
+    this.requestUpdate('name', old, { reflect: false });
   }
 
   /** Makes an empty pad `valueMissing`. */
@@ -264,28 +281,29 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     return this._required;
   }
   set required(next: boolean) {
+    if (this.reflecting.has('required')) return;
     const old = this._required;
     this._required = Boolean(next);
-    this.toggleAttribute('required', this._required);
+    this.reflect('required', () => this.toggleAttribute('required', this._required));
     this.updateValidity();
-    this.requestUpdate('required', old);
+    this.requestUpdate('required', old, { reflect: false });
   }
 
   /**
    * Blocks user drawing and clearing while retaining focus and form submission.
    * @default false
    */
-  @property({ type: Boolean, reflect: true })
   get readonly(): boolean {
     return this._readonly;
   }
   set readonly(value: boolean) {
+    if (this.reflecting.has('readonly')) return;
     const previous = this._readonly;
     this._readonly = Boolean(value);
     if (this._readonly && this.active) this.cancelStroke();
-    this.toggleAttribute('readonly', this._readonly);
+    this.reflect('readonly', () => this.toggleAttribute('readonly', this._readonly));
     this.updateValidity();
-    this.requestUpdate('readonly', previous);
+    this.requestUpdate('readonly', previous, { reflect: false });
   }
 
   /** Blocks drawing and clearing and removes the surface from the tab order. */
@@ -293,14 +311,15 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     return this._disabled;
   }
   set disabled(next: boolean) {
+    if (this.reflecting.has('disabled')) return;
     const old = this._disabled;
     this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
+    this.reflect('disabled', () => this.toggleAttribute('disabled', this._disabled));
     // Neither direction of the fieldset cascade reaches formDisabledCallback() while the pad's own
     // attribute keeps it disabled, so re-read the live cascade once that attribute is gone.
     this.fieldsetDisabled = this.formControl?.fieldsetDisabled(this.fieldsetDisabled) ?? this.fieldsetDisabled;
     this.syncDisabled();
-    this.requestUpdate('disabled', old);
+    this.requestUpdate('disabled', old, { reflect: false });
   }
 
   /**
@@ -597,12 +616,21 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
     this.emit('lr-change');
   }
 
+  /** Whether drawing is refused right now. Drops a stroke begun before the pad became so: an
+   *  ancestor fieldset disables the pad ahead of the callback that cancels its stroke. */
+  private blocksDrawing(): boolean {
+    if (!this.inactive && !this.readonly) return false;
+    if (this.active) this.cancelStroke();
+    return true;
+  }
+
   private onPointerDown(event: PointerEvent): void {
     // An uncaptured stroke whose release never reached the page (lifted outside the window or over
     // a frame) settles when a new primary pointer starts.
     if (!event.isPrimary || event.button !== 0) return;
+    if (this.blocksDrawing()) return;
     if (this.gestureWindow && this.active) this.commit();
-    if (this.inactive || this.readonly || this.active) return;
+    if (this.active) return;
     const surface = event.currentTarget as HTMLElement;
     const point = this.point(event);
     if (!point || !this.begin(point)) return;
@@ -613,7 +641,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   }
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this.pointerId) return;
+    if (event.pointerId !== this.pointerId || this.blocksDrawing()) return;
     // A hover after an uncaptured release can return directly to the surface or elsewhere on the page.
     if (this.gestureWindow && event.buttons === 0) return this.commit();
     const point = this.point(event);
@@ -621,7 +649,7 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   };
 
   private readonly onPointerEnd = (event: PointerEvent): void => {
-    if (event.pointerId === this.pointerId) this.commit();
+    if (event.pointerId === this.pointerId && !this.blocksDrawing()) this.commit();
   };
 
   /** True for an event the surface's own listener already handled on its way to the window. */
@@ -698,8 +726,8 @@ export class LyraSignaturePad extends LyraFormControlElement<LyraSignaturePadEve
   }
 
   private onBlur(): void {
-    if (this.penDown) this.commit();
-    if (!this.inactive && !this.matches(':disabled')) this.markInteracted();
+    if (!this.blocksDrawing() && this.penDown) this.commit();
+    if (!this.inactive) this.markInteracted();
   }
 
   private onClear(): void {

@@ -8,6 +8,7 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { isAbortError } from '../../../internal/resource-loader.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { escapeHtml } from '../../../internal/escape-html.js';
@@ -1739,16 +1740,21 @@ function isFiniteCoordinate(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** The two own elements of a caller pair, read without iterators, getters or traps; `undefined`
- *  for anything but a two-element array. */
-function ownPair(value: unknown): readonly [unknown, unknown] | undefined {
+/** The two leading own elements of a caller array, read without iterators, getters or traps;
+ *  `undefined` when either is missing. Later elements (a GeoJSON altitude) are ignored. */
+function ownLeadingPair(value: unknown): readonly [unknown, unknown] | undefined {
   try {
-    if (!isRuntimeArray(value) || readOwnArrayLength(value) !== 2) return undefined;
+    if (!isRuntimeArray(value)) return undefined;
     const first = getOwnDataDescriptor(value, '0'), second = getOwnDataDescriptor(value, '1');
     if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR ||
       second === MISSING_OWN_DATA_DESCRIPTOR || second === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
     return [first.value, second.value];
   } catch { return undefined; }
+}
+
+/** Like `ownLeadingPair()`, but `undefined` for anything except a two-element array. */
+function ownPair(value: unknown): readonly [unknown, unknown] | undefined {
+  return ownListLength(value) === 2 ? ownLeadingPair(value) : undefined;
 }
 
 /** `[[west, south], [east, north]]` read descriptor-safely, or `undefined`. */
@@ -4492,7 +4498,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   @property({ attribute: 'playback-follow-min-zoom', converter: blankNumberConverter(undefined) })
   playbackFollowMinZoom?: number | undefined;
 
-  /** Start or resume playback, restarting at the beginning after reaching the end. Returns false without a connected multi-point track. */
+  /** Start or resume playback, restarting at the beginning after reaching the end. Returns false without a connected multi-point track or in a document without a window. */
   playTrack(): boolean { return this.isConnected && (this.trackPlayer?.play() ?? false); }
   /** Pause at the current track time. */
   pauseTrack(): void { this.trackPlayer?.pause(); }
@@ -5761,7 +5767,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * `cameraPadding` and write-back, and `source: 'fit'`.
    *
    * `maxZoom` defaults to `16`, so a single marker does not zoom to the street; pass `maxZoom`
-   * explicitly (a non-finite value for no ceiling) to change that. The extent is a plain
+   * explicitly (a non-finite value for no ceiling) to change that. `options` are read as own data
+   * properties. The extent is a plain
    * west-to-east span, so data on both sides of the antimeridian frames the long way round.
    *
    * Returns `false`, doing nothing, when the map draws no geometry at all, and otherwise what
@@ -5776,9 +5783,14 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     if (choropleth) extendExtentWithGeoJson(extent, choropleth.geojson);
     const bounds = extentToBounds(extent);
     if (!bounds) return false;
-    const settings: LyraMapFitBoundsOptions =
-      typeof options === 'object' && options !== null ? options : {};
-    return this.fitBounds(bounds, { maxZoom: FIT_TO_DATA_MAX_ZOOM, ...settings });
+    // Read as own data properties, like `fitBounds()`; an explicit `undefined` still lifts the ceiling.
+    const maxZoom = getOwnDataDescriptor(options ?? {}, 'maxZoom');
+    return this.fitBounds(bounds, {
+      padding: mapOwnValue(options, 'padding') as LyraMapFitBoundsOptions['padding'],
+      animate: mapOwnValue(options, 'animate') as boolean | undefined,
+      maxZoom: maxZoom === MISSING_OWN_DATA_DESCRIPTOR || maxZoom === UNSAFE_OWN_DATA_DESCRIPTOR
+        ? FIT_TO_DATA_MAX_ZOOM : maxZoom.value as number | undefined,
+    });
   }
 
   /**
@@ -5786,16 +5798,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
    * `[longitude, latitude]`: what an overlay needs to sit on a coordinate. Reads the camera as it
    * is now (so combine it with `lr-map-move` to follow a moving map), and is relative to the
    * container, not to `cameraPadding`. Returns `undefined` when the map does not exist yet, the
-   * engine cannot project, or the input is not a finite pair.
+   * engine cannot project, or the input has no two finite own numbers.
    */
   project(lngLat: readonly [number, number]): LyraMapPoint | undefined {
     const map = this.isConnected ? this._map : undefined;
     if (!map || typeof map.project !== 'function') return undefined;
-    if (!Array.isArray(lngLat) || !isFiniteCoordinate(lngLat[0]) || !isFiniteCoordinate(lngLat[1])) {
-      return undefined;
-    }
+    const position = ownLeadingPair(lngLat);
+    if (!position || !isFiniteCoordinate(position[0]) || !isFiniteCoordinate(position[1])) return undefined;
     try {
-      const { x, y } = map.project([lngLat[0], lngLat[1]]);
+      const { x, y } = map.project([position[0], position[1]]);
       return isFiniteCoordinate(x) && isFiniteCoordinate(y) ? Object.freeze([x, y] as const) : undefined;
     } catch {
       return undefined;
@@ -5805,16 +5816,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   /**
    * The inverse of `project()`: the `[longitude, latitude]`, longitude wrapped into
    * `[-180, 180]`, under a container position `[x, y]` in CSS pixels. Returns `undefined` when the
-   * map does not exist yet, the engine cannot unproject, or the input is not a finite pair.
+   * map does not exist yet, the engine cannot unproject, or the input has no two finite own numbers.
    */
   unproject(point: LyraMapPoint): readonly [number, number] | undefined {
     const map = this.isConnected ? this._map : undefined;
     if (!map || typeof map.unproject !== 'function') return undefined;
-    if (!Array.isArray(point) || !isFiniteCoordinate(point[0]) || !isFiniteCoordinate(point[1])) {
-      return undefined;
-    }
+    const position = ownLeadingPair(point);
+    if (!position || !isFiniteCoordinate(position[0]) || !isFiniteCoordinate(position[1])) return undefined;
     try {
-      const { lng, lat } = map.unproject([point[0], point[1]]);
+      const { lng, lat } = map.unproject([position[0], position[1]]);
       return isFiniteCoordinate(lng) && isFiniteCoordinate(lat)
         ? Object.freeze([wrapLongitude(lng), finiteRange(lat, 0, -90, 90)] as const)
         : undefined;
@@ -7287,7 +7297,11 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   protected override performUpdate(): void {
     this.mapUpdateActive = true;
-    try { super.performUpdate(); } finally { this.mapUpdateActive = false; }
+    try { super.performUpdate(); } finally {
+      this.mapUpdateActive = false;
+      // An update that threw never reached `updated()`; a camera write made during this one waits on.
+      if (!this.isUpdatePending) this.cameraUpdatePending = false;
+    }
   }
 
   /** Focus inside the pick or drawing action bar, captured before an update may remove or disable it. */
@@ -7337,7 +7351,6 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!this.coordinateMenu && this.coordinateTarget) this.dismissCoordinateMenu();
     this.repairActionBarFocus();
     if (changed.has('playbackFollow') || changed.has('playbackFollowDuration') ||
       changed.has('playbackFollowZoom') || changed.has('playbackFollowMinZoom')) {
@@ -7480,6 +7493,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.drawingConfigApplying = this.drawingConfigRevision;
     this.cameraSessionConfigurationApplying = this.cameraSessionConfigurationRevision;
     super.willUpdate(changed);
+    // A disabled coordinate menu closes in this update, never by scheduling another one.
+    if (!this.coordinateMenu && this.coordinateTarget) this.dismissCoordinateMenu();
     // Placement reads direction after the DOM commit. Consume it during this update too so the
     // inherited-context observer commits the new baseline before overlay style writes recheck it.
     // Avoidance maps logical inline insets through the same direction, so it subscribes too.
@@ -7606,7 +7621,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       // A native callback may supersede the batch after only its first write. Clear every
       // success cache and let the next current transaction supply missing paint and repaint.
       this.appliedLayerPaintKeys.clear(); this.appliedChoroplethPaintKey = undefined;
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (isAbortError(error)) {
         // This scheduler keeps the first callback for its key. Read the latest owner when it
         // runs, rather than capturing a generation that another deferred request can replace.
         this.scheduleAfterUpdate(() => {
@@ -10599,7 +10614,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       start: this.formatLocaleNumber(1),
       end: this.formatLocaleNumber(this.legend.length),
       total: this.formatLocaleNumber(this.legendProjection.inputCount),
-      itemLabel: this.localize('items'),
+      itemLabel: this.localize('items', undefined, { count: this.legendProjection.inputCount }),
     });
   }
 
@@ -10811,14 +10826,12 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   private renderDerivedLegendRows(): TemplateResult | typeof nothing {
     const rows = this.derivedLegend.rows;
     if (rows.length === 0) return nothing;
-    return html`<div class="legend-list" part="legend-derived" role="list" ?hidden=${this.legendCollapsed}>
-      ${rows.map((entry, index) => html`<div
+    return html`<div class="legend-list" part="legend-derived" role="list" ?hidden=${this.legendCollapsed}>${rows.map((entry, index) => html`<div
         class="legend-row"
         role="listitem"
         aria-posinset=${String(index + 1)}
         aria-setsize=${String(rows.length)}
-      >${this.renderLegendRowContent(entry, index === rows.length - 1 ? this.canonicalChoropleth?.noData : undefined)}</div>`)}
-    </div>`;
+      >${this.renderLegendRowContent(entry, index === rows.length - 1 ? this.canonicalChoropleth?.noData : undefined)}</div>`)}</div>`;
   }
 
   /** Writes the observed `controlsAvoid` overlap onto `[part="base"]` as private inset edges that

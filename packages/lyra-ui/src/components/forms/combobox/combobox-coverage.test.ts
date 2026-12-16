@@ -101,8 +101,8 @@ describe('lr-combobox coverage backfill', () => {
       input.value = 'cd';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await waitUntil(() => cb.shadowRoot!.querySelectorAll('[part="option"]').length === 0, 'failed query clears rows');
-    });
-    expect(warnings.some(msg => msg.includes('source() rejected'))).to.equal(true);
+    }, ['lr-combobox-source-rejected']);
+    expect(warnings).to.deep.equal(['<lr-combobox> source() rejected:']);
 
     // Repopulate then hide to exercise hide-with-query-change clearing rowHtml (L3069).
     failNext = false;

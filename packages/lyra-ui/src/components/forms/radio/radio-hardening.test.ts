@@ -1,5 +1,6 @@
 import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-radio.js';
@@ -296,4 +297,206 @@ describe('disabled radio styling', () => {
       await setForcedColors('none');
     }
   });
+});
+
+describe('closed-set attributes', () => {
+  const groupSets = [
+    ['orientation', 'orientation', 'vertical'],
+    ['size', 'size', 'm'],
+    ['label-display', 'labelDisplay', 'visible'],
+    ['label-placement', 'labelPlacement', 'top'],
+  ] as const;
+  const radioSets = [['appearance', 'appearance', 'default'], ['size', 'size', 'm']] as const;
+  for (const [tag, sets] of [['lr-radio-group', groupSets], ['lr-radio', radioSets], ['lr-radio-button', radioSets]] as const) {
+    for (const [attribute, property, fallback] of sets) {
+      it(`${tag}: replaces an unsupported ${attribute} in markup, setAttribute() and property writes`, async () => {
+        const host = await fixture<HTMLDivElement>(`<div><${tag} ${attribute}="bogus"></${tag}></div>`);
+        const el = host.firstElementChild as LyraRadio;
+        const loose = el as unknown as Record<string, unknown>;
+        await settle(el);
+        expect([loose[property], el.getAttribute(attribute)], 'markup').to.deep.equal([fallback, fallback]);
+        el.setAttribute(attribute, 'still-bogus');
+        await settle(el);
+        expect([loose[property], el.getAttribute(attribute)], 'setAttribute').to.deep.equal([fallback, fallback]);
+        loose[property] = 'bogus';
+        expect(loose[property], 'synchronous property readback').to.equal(fallback);
+      });
+    }
+  }
+
+  it('keeps reflecting the declared defaults on a bare element', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-radio-group></lr-radio-group><lr-radio></lr-radio><lr-radio-button></lr-radio-button></div>`);
+    const [group, radio, button] = [...host.children] as [LyraRadioGroup, LyraRadio, LyraRadio];
+    await Promise.all([settle(group), settle(radio), settle(button)]);
+    const read = (el: Element, names: string[]) => names.map(name => el.getAttribute(name));
+    expect(read(group, ['size', 'orientation', 'label-display', 'label-placement'])).to.deep.equal(['m', 'vertical', null, null]);
+    expect(read(radio, ['size', 'appearance'])).to.deep.equal(['m', 'default']);
+    expect(read(button, ['size', 'appearance'])).to.deep.equal(['m', 'default']);
+  });
+});
+
+describe('lr-radio-group option-slot wrappers and reconnects', () => {
+  it('tracks radio availability inside a wrapper with an empty slot attribute', async () => {
+    const group = await fixture<LyraRadioGroup>(html`<lr-radio-group label="Plan"><div slot="">
+      <lr-radio value="a">A</lr-radio>
+      <lr-radio value="b">B</lr-radio>
+    </div></lr-radio-group>`);
+    await settle(group);
+    const [a, b] = radiosOf(group);
+    expect([a, b].map(radio => part(radio!, 'base').getAttribute('tabindex'))).to.deep.equal(['0', '-1']);
+    a!.hidden = true;
+    await settle(group);
+    await settle(b!);
+    expect(part(b!, 'base').getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('runs one membership sync for requests spread across a reconnect', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-radio-group label="Plan"><lr-radio value="a">A</lr-radio></lr-radio-group></div>`);
+    const group = host.querySelector<LyraRadioGroup>('lr-radio-group')!;
+    await settle(group);
+    const internals = group as unknown as { syncRadios(): void; scheduleMembershipSync(): void };
+    let syncs = 0;
+    const original = internals.syncRadios.bind(group);
+    internals.syncRadios = () => { syncs++; original(); };
+    internals.scheduleMembershipSync();
+    queueMicrotask(() => internals.scheduleMembershipSync());
+    group.remove();
+    host.append(group);
+    syncs = 0;
+    internals.scheduleMembershipSync();
+    await aTimeout(0);
+    expect(syncs).to.equal(1);
+  });
+});
+
+describe('lr-radio-group replacement radios', () => {
+  it('moves focus from a removed radio to a replacement that has not rendered yet', async () => {
+    const group = await fixture<LyraRadioGroup>(html`<lr-radio-group label="Plan" value="a">
+      <lr-radio value="a">A</lr-radio>
+      <lr-radio value="b">B</lr-radio>
+    </lr-radio-group>`);
+    await settle(group);
+    const [a] = radiosOf(group);
+    await focusByKeyboard(a!);
+    const create = (): LyraRadio => {
+      const radio = document.createElement('lr-radio');
+      radio.value = 'a';
+      radio.textContent = 'A again';
+      return radio;
+    };
+    const interim = create();
+    const replacement = create();
+    a!.replaceWith(interim);
+    interim.replaceWith(replacement);
+    await waitUntil(() => replacement.matches(':focus-within'), 'focus never reached the replacement', { timeout: 1000 });
+  });
+
+  it('does not pull focus back when it moved elsewhere before the replacement rendered', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div><button>outside</button><lr-radio-group label="Plan" value="a">
+      <lr-radio value="a">A</lr-radio>
+    </lr-radio-group></div>`);
+    const group = wrap.querySelector<LyraRadioGroup>('lr-radio-group')!;
+    await settle(group);
+    const [a] = radiosOf(group);
+    await focusByKeyboard(a!);
+    const replacement = document.createElement('lr-radio');
+    a!.replaceWith(replacement);
+    wrap.querySelector('button')!.focus();
+    await settle(replacement);
+    await settle(group);
+    expect(document.activeElement?.localName).to.equal('button');
+  });
+});
+
+describe('selection requests whose listener moves the control', () => {
+  const frames: HTMLIFrameElement[] = [];
+  afterEach(() => { for (const frame of frames.splice(0)) frame.remove(); });
+  const otherDocument = (): Document => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    frames.push(frame);
+    return frame.contentDocument!;
+  };
+  const record = (el: Element): string[] => {
+    const seen: string[] = [];
+    for (const name of ['input', 'change', 'lr-input', 'lr-change', 'lr-activate']) el.addEventListener(name, () => seen.push(name));
+    return seen;
+  };
+  const moves = {
+    detaches: (el: Element) => el.remove(),
+    adopts: (el: Element) => { otherDocument().body.append(el); },
+  };
+  for (const [name, move] of Object.entries(moves)) {
+    it(`lr-radio-group commits nothing when the listener ${name} the group`, async () => {
+      const group = await fixture<LyraRadioGroup>(html`<lr-radio-group label="Plan" value="a">
+        <lr-radio value="a">A</lr-radio>
+        <lr-radio value="b">B</lr-radio>
+      </lr-radio-group>`);
+      await settle(group);
+      const seen = record(group);
+      group.addEventListener('lr-change-request', () => move(group), { once: true });
+      radiosOf(group)[1]!.click();
+      expect(group.value).to.equal('a');
+      expect(seen).to.deep.equal([]);
+    });
+
+    it(`a standalone lr-radio commits nothing when the listener ${name} it`, async () => {
+      const radio = await fixture<LyraRadio>(html`<lr-radio value="a">A</lr-radio>`);
+      await settle(radio);
+      const seen = record(radio);
+      radio.addEventListener('lr-radio-select-request', () => move(radio), { once: true });
+      radio.click();
+      expect(radio.checked).to.equal(false);
+      expect(seen).to.deep.equal([]);
+    });
+  }
+
+  it('a standalone lr-radio commits nothing when the listener hands it to a group', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-radio value="a">A</lr-radio><lr-radio-group label="Plan"></lr-radio-group></div>`);
+    const radio = host.querySelector<LyraRadio>('lr-radio')!;
+    const group = host.querySelector<LyraRadioGroup>('lr-radio-group')!;
+    await Promise.all([settle(radio), settle(group)]);
+    const seen = record(radio);
+    radio.addEventListener('lr-radio-select-request', () => group.append(radio), { once: true });
+    radio.click();
+    expect([radio.checked, group.value]).to.deep.equal([false, '']);
+    expect(seen).to.deep.equal([]);
+  });
+});
+
+describe('pointer paint under a same-task disabled fieldset', () => {
+  afterEach(async () => { await resetMouse(); });
+  const cases = [
+    ['lr-radio', 'circle', false],
+    ['lr-radio', 'circle', true],
+    ['lr-radio-button', 'button', false],
+    ['lr-radio-button', 'button', true],
+  ] as const;
+  for (const [tag, name, checked] of cases) {
+    it(`drops the hover and pressed paint of a ${checked ? 'checked ' : ''}${tag}`, async () => {
+      const fieldset = await fixture<HTMLFieldSetElement>(`<fieldset style="--lr-transition-interactive: none;
+        --lr-radio-hover-border-color: rgb(1, 2, 3); --lr-radio-active-border-color: rgb(4, 5, 6);
+        --lr-radio-button-hover-bg: rgb(1, 2, 3); --lr-radio-button-active-bg: rgb(4, 5, 6);
+        --lr-radio-button-checked-hover-bg: rgb(1, 2, 3); --lr-radio-button-checked-active-bg: rgb(4, 5, 6)"
+        ><${tag} value="a" ${checked ? 'checked' : ''}>Option</${tag}></fieldset>`);
+      const radio = fieldset.querySelector<LyraRadio>(tag)!;
+      await settle(radio);
+      const target = part(radio, name);
+      const paint = (): string => {
+        const style = getComputedStyle(target);
+        return name === 'circle' ? style.borderTopColor : style.backgroundColor;
+      };
+      const resting = paint();
+      await hoverUntilMatched(target, 'the option was never hovered');
+      await waitUntil(() => paint() === 'rgb(1, 2, 3)', 'the hover paint never applied');
+      fieldset.disabled = true;
+      expect(paint(), 'hover').to.equal(resting);
+      fieldset.disabled = false;
+      await settle(radio);
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => paint() === 'rgb(4, 5, 6)', 'the pressed paint never applied');
+      fieldset.disabled = true;
+      expect(paint(), 'pressed').to.equal(resting);
+    });
+  }
 });

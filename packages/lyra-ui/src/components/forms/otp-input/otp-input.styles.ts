@@ -111,7 +111,14 @@ export const styles = css`
     line-height: var(--lr-line-height-snug);
     transition: border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast);
   }
-  /* State in the part name -- ::part(segment)[data-active] never matches. */
+  /* State in the part name -- ::part(segment)[data-active] never matches. Before the active rule:
+     like every field's invalid edge, this one yields to the focused segment's own edge. */
+  [part~='invalid'] {
+    border-color: var(
+      --lr-otp-input-invalid-border-color,
+      var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
+    );
+  }
   [part~='active'] {
     border-color: var(--lr-otp-input-active-border-color, var(--lr-focus-ring-color));
     /* Transparent until forced colours paint it: there the brand border alone is too thin a
@@ -130,12 +137,6 @@ export const styles = css`
   :host(:where(:not(:disabled, [appearance='contained']))) [part~='field']:hover [part~='segment']:where(:not([part~='active'], [part~='invalid'])) {
     border-color: var(--lr-otp-input-hover-border-color, var(--lr-color-brand));
   }
-  [part~='invalid'] {
-    border-color: var(
-      --lr-otp-input-invalid-border-color,
-      var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
-    );
-  }
   /* The contained row has no per-segment edges, so its invalid edge is the row's own. */
   :host([appearance='contained']) [part~='invalid']:not([part~='active']) {
     border-color: var(--lr-otp-input-segment-border-color, var(--_lr-otp-input-segment-border-color-default));
@@ -145,10 +146,6 @@ export const styles = css`
       --lr-otp-input-invalid-border-color,
       var(--lr-form-control-invalid-border-color, var(--lr-color-danger))
     );
-  }
-  /* The focused cell of a contained row keeps its usual active edge. */
-  :host([appearance='contained']) [part~='invalid'][part~='active'] {
-    border-color: var(--lr-otp-input-active-border-color, var(--lr-focus-ring-color));
   }
   :host(:disabled) [part~='segment'] {
     opacity: var(--lr-opacity-disabled);

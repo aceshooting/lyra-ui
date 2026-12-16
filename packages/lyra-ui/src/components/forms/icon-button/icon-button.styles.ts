@@ -48,7 +48,7 @@ export const styles = css`
      never shorter than the inherited line-height: at a 200% root size under a page line-height of
      1.6 it measured 51px and broke the exact-square recipe at a 44px --lr-icon-button-size. A
      one-glyph or short-code label needs no leading; the min-block-size floor still pads it. */
-  [part~='button'] { line-height: 1; }
+  [part~='button'] { line-height: var(--lr-line-height-none); }
   /* The hover fallback was once var(--lr-color-surface), the PAGE background, so hovering on a
      default page changed nothing. Mixing that surface toward --lr-color-mix-partner (the text
      colour) always moves, and the way the surface needs: darker on a light page, lighter on a dark

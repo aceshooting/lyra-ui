@@ -13,7 +13,7 @@ import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { isObjectLike } from '../../../internal/object-guards.js';
 import { VisibilityGate } from '../../../internal/owned-observer.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { loadQrCodeCached, type QrCodeApi } from './qr-code-loader.js';
 import { styles } from './qr-code.styles.js';
@@ -511,8 +511,7 @@ export class LyraQrCode extends LyraElement {
   /** The embedded-image URL validated against this element's own document, so relative URLs and
    *  the same-origin custom-scheme rule follow an adopted owner rather than the module realm. */
   private imageSource(): string | null {
-    const view = this.ownerDocument?.defaultView;
-    return view ? safeMediaSrc(this.image, view.URL, view.location) : safeMediaSrc(this.image);
+    return safeMediaSrcFor(this, this.image);
   }
 
   private clearEmbeddedImage(): void {

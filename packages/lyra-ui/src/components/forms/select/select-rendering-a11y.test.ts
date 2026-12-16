@@ -1,6 +1,6 @@
 import { resolvedColorIn, resolvedInShadow } from '../../../../test/shadow-style.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
-import { measureListboxRow, settlePointerStyle as settle } from '../../../../test/row-style.js';
+import { measureListboxRow } from '../../../../test/row-style.js';
 import { fixture, expect, oneEvent, html, waitUntil, aTimeout } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-select.js';
@@ -8,7 +8,7 @@ import '../../lr-option.js';
 import '../../lr-combobox.js';
 import type { LyraSelect } from '../../lr-select.js';
 import type { LyraCombobox } from '../../lr-combobox.js';
-import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 
 
 const basic = () => html`
@@ -869,6 +869,8 @@ it("contains multiple long selected tags at 320px in LTR and RTL", async () => {
 describe("active-option row cssprop indirection", () => {
   it("recolors the active option row from --lr-select-option-active-bg on an ancestor, not a :host-declared prop", async () => {
     const el = (await fixture(basic())) as LyraSelect;
+    // Rows ease their fill; read the settled colour.
+    el.style.setProperty('--lr-transition-interactive', 'none');
     el.style.setProperty("--lr-select-option-active-bg", "rgb(10, 20, 30)");
     el.open = true;
     await el.updateComplete;
@@ -890,6 +892,8 @@ describe("active-option row cssprop indirection", () => {
 
   it("renders byte-identically to the pre-cssprop-indirection output when the prop is unset", async () => {
     const el = (await fixture(basic())) as LyraSelect;
+    // Rows ease their fill; read the settled colour.
+    el.style.setProperty('--lr-transition-interactive', 'none');
     el.open = true;
     await el.updateComplete;
     trigger(el).dispatchEvent(
@@ -1087,13 +1091,6 @@ describe("selected-state theming tokens", () => {
 
 
 describe("row state feedback on the already-selected option", () => {
-  const centerOf = (node: Element): [number, number] => {
-    const rect = node.getBoundingClientRect();
-    return [
-      Math.round(rect.left + rect.width / 2),
-      Math.round(rect.top + rect.height / 2),
-    ];
-  };
 
 
   const arrow = (el: LyraSelect, key: "ArrowDown" | "ArrowUp"): void => {
@@ -1154,9 +1151,6 @@ describe("row state feedback on the already-selected option", () => {
     const selected = await measureRow(
       (rows) => rows.find((row) => row.getAttribute("aria-selected") === "true")!
     );
-    if (control === null || selected === null) {
-      this.skip();
-    }
     expect(control.hover, "an unselected row hovers to the row tint").to.equal(
       "rgb(1, 2, 3)"
     );
@@ -1185,10 +1179,8 @@ describe("row state feedback on the already-selected option", () => {
     const resting = getComputedStyle(row).backgroundColor;
 
     try {
-      await sendMouse({ type: 'move', position: centerOf(row) });
-      if (!(await settle(() => row.matches(':hover')))) {
-        this.skip();
-      }
+      await hoverUntilMatched(row, 'the pointer never hovered the disabled option row');
+      await settlePointer();
       expect(getComputedStyle(row).backgroundColor, 'disabled hover').to.equal(resting);
 
       await sendMouse({ type: 'down' });
@@ -1206,24 +1198,8 @@ describe("row state feedback on the already-selected option", () => {
 
 
 describe("lr-select filled (Shoelace compatibility alias)", () => {
-  const centerOf = (node: Element): [number, number] => {
-    const rect = node.getBoundingClientRect();
-    return [
-      Math.round(rect.left + rect.width / 2),
-      Math.round(rect.top + rect.height / 2),
-    ];
-  };
 
-  const settle = async (holds: () => boolean): Promise<boolean> => {
-    for (let attempt = 0; attempt < 25; attempt++) {
-      if (holds()) return true;
-      // wait-reason: poll interval of the settle() retry loop
-      await aTimeout(20);
-    }
-    return holds();
-  };
-
-  it("keeps the trigger's hover and press feedback", async function () {
+  it("keeps the trigger's hover and press feedback", async () => {
     const el = (await fixture(html`
       <lr-select data-lr-theme-scope filled style="--lr-transition-fast: 0s">
         <lr-option value="a">Apple</lr-option>
@@ -1233,25 +1209,19 @@ describe("lr-select filled (Shoelace compatibility alias)", () => {
     const button = trigger(el);
     const resting = getComputedStyle(button).backgroundColor;
     try {
-      await sendMouse({ type: "move", position: centerOf(button) });
-      // Prove the pointer actually reached the trigger before reading a background: an engine that
-      // silently dropped the move would otherwise report this cascade fix as broken.
-      if (!(await settle(() => button.matches(":hover")))) {
-        this.skip();
-      }
-      await settle(
-        () => getComputedStyle(button).backgroundColor !== resting
+      // Prove the pointer reached the trigger before reading a background, and fail (not skip)
+      // when it never does.
+      await hoverUntilMatched(button, "the pointer never hovered the filled trigger");
+      await waitUntil(
+        () => getComputedStyle(button).backgroundColor !== resting,
+        "filled trigger hover vs resting"
       );
       const hovered = getComputedStyle(button).backgroundColor;
-      expect(hovered, "filled trigger hover vs resting").to.not.equal(resting);
       await sendMouse({ type: "down" });
-      await settle(
-        () => getComputedStyle(button).backgroundColor !== hovered
-      );
-      expect(
-        getComputedStyle(button).backgroundColor,
+      await waitUntil(
+        () => getComputedStyle(button).backgroundColor !== hovered,
         "filled trigger press vs hover"
-      ).to.not.equal(hovered);
+      );
     } finally {
       await sendMouse({ type: "up" });
       await resetMouse();

@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -18,6 +19,7 @@ export const styles = css`
     cursor: pointer;
     ${interactiveTransition}
   }
+  ${nativeSelectOption("[part='presets']")}
   /* The selector sits outside the control row, so the row's disabled dimming never reaches it. */
   [part='presets']:disabled { ${disabledControl} }
   [part='presets']:where(:hover:not(:disabled)) { border-color: var(--lr-color-text); }

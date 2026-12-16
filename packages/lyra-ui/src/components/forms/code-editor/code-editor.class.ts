@@ -2,7 +2,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
+import { AutocorrectState, NativeTextSync, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
@@ -178,6 +178,7 @@ const gutterLineOffset = (index: number): string =>
  * `editor` scroll frame; see `--lr-theme-scrollbar-width`.
  * @cssprop [--lr-theme-scrollbar-color=auto] - Opt-in theme-level `scrollbar-color` (thumb then
  * track) honored by the `editor` scroll frame; see `--lr-theme-scrollbar-width`.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-code-editor:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -425,6 +426,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
   @query('textarea') private textarea?: HTMLTextAreaElement;
+  private readonly nativeText = new NativeTextSync();
   @query('[part="editor"]') private editor?: HTMLElement;
   @query('[part="gutter"]') private gutter?: HTMLElement;
   @query('.editor-caret-measure') private caretMeasure?: HTMLElement;
@@ -492,6 +494,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   /** Declared here (not only inherited) so the documented form-reset member stays on this element's
    *  public surface; the shared reset also clears the interaction flag behind `:state(user-*)`. */
   override formResetCallback(): void {
+    this.nativeText.invalidate();
     super.formResetCallback();
   }
 
@@ -903,6 +906,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     super.updated(changed);
     if (this.textarea && this.textarea.value !== this.value)
       this.textarea.value = this.value;
+    this.nativeText.rendered(this.textarea, this.value);
     if (
       changed.has('required') ||
       changed.has('value') ||
@@ -944,6 +948,8 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.syncValidityStates();
   }
   protected override updateValidity(): void {
+    // Every value write ends here, so a native read or edit later in the same task sees it.
+    if (this.textarea) this.nativeText.write(this.textarea, this.value);
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -955,8 +961,6 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       );
       return;
     }
-    const native = this.textarea;
-    if (native && native.value !== this.value) native.value = this.value;
     // The host's own limits, never the rendered textarea's: those attributes trail a limit write
     // by one render, while these flags already cover every value the native ones could report.
     const { tooShort, tooLong } = lengthViolations(this.value, this.minlength, this.maxlength);

@@ -89,6 +89,58 @@ describe('lr-combobox failed-source retry focus', () => {
   });
 });
 
+describe('lr-combobox focus leaving the failed-source popup', () => {
+  const failing = async (): Promise<never> => { throw new Error('offline'); };
+  const errorShown = (el: LyraCombobox): Promise<void> => waitUntil(
+    () => el.open && part(el, 'source-error-row') !== null && listboxOf(el).hasAttribute('data-positioned') &&
+      getComputedStyle(listboxOf(el)).visibility === 'visible',
+    'the failed-source content is shown',
+  );
+
+  it('commits typed free text when Tab leaves through the retry control', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-combobox label="City" commit="text" source-delay="0"></lr-combobox>
+      <button type="button">After</button>
+    </div>`);
+    const el = wrapper.querySelector('lr-combobox') as LyraCombobox;
+    const changes: unknown[] = [];
+    el.addEventListener('lr-change', (event) => changes.push((event as CustomEvent<{ value: unknown }>).detail.value));
+    await withSilencedWarning(async () => {
+      el.source = failing;
+      await focusByKeyboard(inputOf(el));
+      await sendKeys({ type: 'Oslo' });
+      await errorShown(el);
+      await sendKeys({ press: 'Tab' });
+      expect(focusedPart(el), 'Tab lands on the retry control').to.equal('retry-button');
+      expect(changes, 'moving inside the control commits nothing').to.deep.equal([]);
+      await sendKeys({ press: 'Tab' });
+      await waitUntil(() => !el.open, 'focus leaving the listbox closes it');
+      expect(el.value).to.equal('Oslo');
+      expect(changes).to.deep.equal(['Oslo']);
+    });
+  });
+
+  it('stays open while focus is in source-error content a wrapper forwards', async () => {
+    const host = await fixture<HTMLElement>(html`<div><button type="button" slot="failure">Sign in</button></div>`);
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<lr-combobox label="City" source-delay="0"><slot name="failure" slot="source-error"></slot></lr-combobox>';
+    const el = root.querySelector('lr-combobox') as LyraCombobox;
+    await el.updateComplete;
+    await withSilencedWarning(async () => {
+      el.source = failing;
+      await focusByKeyboard(inputOf(el));
+      await errorShown(el);
+      const forwarded = host.querySelector('button')!;
+      forwarded.focus();
+      await el.updateComplete;
+      expect(document.activeElement === forwarded).to.equal(true);
+      expect(el.open, 'the forwarded control belongs to the popup').to.equal(true);
+      forwarded.blur();
+      await waitUntil(() => !el.open, 'focus leaving it closes the popup');
+    });
+  });
+});
+
 describe('lr-combobox readonly bars constraint validation', () => {
   it('reports valid while readonly, keeps the custom error for later, and is not marked interacted', async () => {
     const form = await fixture<HTMLFormElement>(html`<form>
@@ -128,6 +180,45 @@ describe('lr-combobox live sync changes', () => {
   });
 });
 
+describe('lr-combobox sync vocabulary and vetoed closes', () => {
+  it('unsets sync for a removed attribute and an unsupported value', async () => {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox sync="width"></lr-combobox>`);
+    expect(el.sync).to.equal('width');
+    el.removeAttribute('sync');
+    await el.updateComplete;
+    expect(el.sync).to.equal(undefined);
+    el.setAttribute('sync', 'sideways');
+    await el.updateComplete;
+    expect([el.sync, el.hasAttribute('sync')], 'attribute write').to.deep.equal([undefined, false]);
+    const authored = await fixture<LyraCombobox>(html`<lr-combobox sync="sideways"></lr-combobox>`);
+    expect([authored.sync, authored.hasAttribute('sync')], 'markup').to.deep.equal([undefined, false]);
+    el.sync = 'both';
+    await el.updateComplete;
+    expect(el.getAttribute('sync')).to.equal('both');
+    (el as unknown as { sync: string }).sync = 'sideways';
+    expect(el.sync, 'synchronous readback').to.equal(undefined);
+    await el.updateComplete;
+    expect([el.sync, el.hasAttribute('sync')]).to.deep.equal([undefined, false]);
+  });
+
+  it('applies a sync change made together with a close that a listener vetoes', async () => {
+    const el = await fixture<LyraCombobox>(html`
+      <lr-combobox data-lr-theme-scope style="width: 15rem; --lr-transition-fast: 0s">
+        <lr-option value="a">A</lr-option>
+      </lr-combobox>
+    `);
+    el.open = true;
+    const listbox = listboxOf(el);
+    await waitUntil(() => listbox.hasAttribute('data-positioned'), 'the listbox is positioned');
+    el.addEventListener('lr-hide', (event) => event.preventDefault());
+    el.sync = 'width';
+    el.open = false;
+    await el.updateComplete;
+    expect(el.open, 'the close was vetoed').to.equal(true);
+    await waitUntil(() => listbox.style.width !== '', 'the new sync sizes the still-open listbox');
+  });
+});
+
 describe('lr-combobox motion', () => {
   it('stops the spinner under the reduced-motion scope and keeps a valid open transition', async () => {
     const el = await fixture<LyraCombobox>(html`
@@ -145,6 +236,38 @@ describe('lr-combobox motion', () => {
     const durations = getComputedStyle(listbox).transitionDuration.split(',').map((value) => parseFloat(value));
     expect(durations.every((value) => value > 0), `open transition-duration ${durations.join(',')}`).to.equal(true);
     await waitUntil(() => getComputedStyle(listbox).transform === 'none', 'the open listbox settles on no transform');
+  });
+});
+
+describe('lr-combobox scoped reduced motion while closed', () => {
+  it('outranks --hide-duration and drops the vertical offset', async () => {
+    const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const preferences = new CSSStyleSheet();
+    preferences.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    const closed = async (scope: string): Promise<CSSStyleDeclaration> => {
+      const wrapper = await fixture<HTMLElement>(html`<div data-lr-motion=${scope}>
+        <lr-combobox style="--hide-duration: 400ms ease-out"><lr-option value="a">A</lr-option></lr-combobox>
+      </div>`);
+      const listbox = listboxOf(wrapper.querySelector('lr-combobox') as LyraCombobox);
+      // A settled closed popup has no box; give it one, as during the outgoing transition.
+      listbox.hidden = false;
+      return getComputedStyle(listbox);
+    };
+    const longest = (style: CSSStyleDeclaration): number =>
+      Math.max(...style.transitionDuration.split(',').map((value) => parseFloat(value)));
+    document.adoptedStyleSheets = [...previousSheets, preferences];
+    try {
+      const full = await closed('full');
+      expect(longest(full), '--hide-duration applies outside the scope').to.be.closeTo(0.4, 0.001);
+      expect(full.transform).to.not.equal('none');
+      const reduced = await closed('reduce');
+      expect(longest(reduced)).to.be.below(0.01);
+      expect(reduced.transform).to.equal('none');
+    } finally {
+      document.adoptedStyleSheets = previousSheets;
+    }
   });
 });
 
@@ -468,6 +591,24 @@ describe('lr-combobox lifecycle and visible-options', () => {
     const match = /min\((\d+(?:\.\d+)?)px/.exec(listboxOf(el).style.getPropertyValue('max-block-size'));
     return match ? Number(match[1]) : NaN;
   };
+
+  for (const scale of [0.5, 2]) {
+    it(`shows the requested number of rows under an ancestor scale(${scale})`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div style=${`transform: scale(${scale}); transform-origin: 0 0; width: 20rem;`}>
+        <lr-combobox visible-options="3" positioning-strategy="absolute" open>
+          ${Array.from({ length: 8 }, (_unused, index) => html`<lr-option value=${`v${index}`}>Row ${index}</lr-option>`)}
+        </lr-combobox>
+      </div>`);
+      const el = wrapper.querySelector('lr-combobox') as LyraCombobox;
+      await waitUntil(() => optionRows(el).length === 8 && Number.isFinite(capPx(el)), 'the cap is measured');
+      const rowHeight = optionRows(el)[0]!.offsetHeight;
+      expect(rowHeight).to.be.greaterThan(0);
+      await waitUntil(
+        () => capPx(el) >= rowHeight * 3 && capPx(el) < rowHeight * 3.75,
+        `three rows of ${rowHeight}px got a cap of ${capPx(el)}px`,
+      );
+    });
+  }
 
   it('re-measures the visible-options cap when rich row markup arrives', async () => {
     const el = await fixture<LyraCombobox>(html`<lr-combobox source-delay="0" visible-options="3" open></lr-combobox>`);

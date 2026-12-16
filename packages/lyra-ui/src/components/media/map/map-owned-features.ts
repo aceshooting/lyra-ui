@@ -2,6 +2,7 @@ export { MapBasemapOrder } from './map-basemap-order.js';
 export { planMapLayerOrder } from './map-layer-order.js';
 export { MapExternalSourceEffects } from './map-external-source-effects.js';
 import { getInheritedPropertyDescriptor, getOwnDataDescriptor, isPlainDataRecord } from '../../../internal/data-descriptors.js';
+import { isAbortError } from '../../../internal/resource-loader.js';
 import { loadMapImageRuntime, loadMapStyleOverrideRuntime } from './map-resource-feature-loaders.js';
 import { admitMapImages, MAP_IMAGE_LIMITS, type LyraMapImage } from './map-image-admission.js';
 import type { prepareMapImages, PreparedMapImage } from './map-images.js';
@@ -307,7 +308,7 @@ export class MapOwnedFeatures {
         this.hasOverrides = hasOverrides;
       }
     } catch (error) {
-      if (!current() || error instanceof DOMException && error.name === 'AbortError') aborted();
+      if (!current() || isAbortError(error)) aborted();
       failed();
     } finally {
       const restorationFailed = imageUpdate?.rollback() === false && current();

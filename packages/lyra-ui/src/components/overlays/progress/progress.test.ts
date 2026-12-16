@@ -1001,27 +1001,12 @@ it('spins the indeterminate ring indicator and disables the animation under pref
     return;
   }
   expect(getComputedStyle(indicator).animationName).to.equal('lr-progress-ring-spin');
-  const reducedRule = el.shadowRoot!.adoptedStyleSheets
-    .flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule &&
-            nested.selectorText.includes('indicator') &&
-            nested.style.getPropertyPriority('animation') === 'important',
-        ),
-    );
-  expect(reducedRule).to.exist;
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(getComputedStyle(indicator).animationName).to.equal('none');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

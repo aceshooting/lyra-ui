@@ -36,7 +36,7 @@ import {
 import {
   VALIDITY_ANCHOR,
 } from '../../../internal/anchored-validity.js';
-import { setCustomState } from '../../../internal/custom-states.js';
+import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
 import { literalSetConverter, omittedEmptyStringConverter } from '../../../internal/converters.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import {
@@ -321,6 +321,13 @@ export interface LyraButtonEventMap {
  * so the recommended icon-plus-screen-reader-name shape still gets the square treatment.
  * @cssstate link - A safe `href` currently renders the native anchor mode.
  * @cssstate loading - The button is showing its loading spinner.
+ * @cssstate required - `required` is set.
+ * @cssstate optional - `required` is not set.
+ * @cssstate valid - The button satisfies its constraints. Neither `valid` nor `invalid` is set while
+ * it is barred from validation (disabled, loading or rendering a link).
+ * @cssstate invalid - The button fails its constraints (a required empty `value` or a custom error).
+ * @cssstate user-valid - Valid after the user activated the button or its validity was reported.
+ * @cssstate user-invalid - Invalid after the user activated the button or its validity was reported.
  * @status stable
  * @since 4.0.0
  */
@@ -760,7 +767,10 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
 
   reportValidity(): boolean {
     this.validityController.syncConstraints();
-    return this.internals.reportValidity();
+    this.validityInteracted = true;
+    const valid = this.internals.reportValidity();
+    this.syncButtonStates();
+    return valid;
   }
 
   /** Sets or clears a consumer-supplied validation error without disturbing `required`. The
@@ -772,6 +782,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.validityController.setCustomValidity(
       this.isValidationBarred ? '' : next
     );
+    this.syncButtonStates();
   }
 
   /** Clears consumer custom validity and republishes the current intrinsic constraint. */
@@ -833,6 +844,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
   }
 
   private onClick = (event: MouseEvent): void => {
+    this.validityInteracted = true;
+    this.syncButtonStates();
     if (this.type !== 'submit' && this.type !== 'reset') return;
     const ownerWindow = this.ownerDocument.defaultView;
     let settled = false;
@@ -864,12 +877,17 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  activatable; its click must not reach host listeners either, matching a disabled native
    *  button, which dispatches none. */
   private onLinkClick = (event: MouseEvent): void => {
-    if (!this.effectiveDisabled && !this.loading) return;
+    if (!this.actionBarred) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
 
   private onFocusChange = (event: FocusEvent): void => {
+    // The rendered control stays focusable until the render that disables it.
+    if (event.type === 'focus' && this.actionBarred) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -1104,6 +1122,9 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     return this.effectiveDisabled || this.loading || Boolean(this.resolvedHref);
   }
 
+  /** Set once the user activates the button or its validity is reported; gates the `user-*` states. */
+  private validityInteracted = false;
+
   private syncButtonStates(): void {
     if (!this.internals) return;
     setCustomState(
@@ -1114,6 +1135,11 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     setCustomState(this.internals, 'icon-button', this.isIconButton);
     setCustomState(this.internals, 'link', Boolean(this.resolvedHref));
     setCustomState(this.internals, 'loading', this.loading);
+    syncValidityStates(this.internals, {
+      required: this.required,
+      hasInteracted: this.validityInteracted,
+      barred: this.isValidationBarred,
+    });
   }
 
   private syncDescribedByElements(): void {

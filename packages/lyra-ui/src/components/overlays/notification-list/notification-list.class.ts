@@ -185,7 +185,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
           ${item.actor || date ? html`
             <div part="metadata">
               ${item.actor ? html`<bdi>${item.actor}</bdi>` : nothing}
-              ${date ? html`<lr-relative-time .date=${date.getTime()} .locale=${this.effectiveLocale} sync></lr-relative-time>` : nothing}
+              ${date ? html`<lr-relative-time .date=${date.getTime()} .locale=${this.renderMessageLocale} sync></lr-relative-time>` : nothing}
             </div>` : nothing}
           ${item.excerpt ? html`<p part="excerpt"><bdi>${item.excerpt}</bdi></p>` : nothing}
         </div>

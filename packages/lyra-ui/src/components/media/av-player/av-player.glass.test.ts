@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-av-player.js';
 import type { LyraAvPlayer } from './av-player.class.js';
 import { contrastRatio, resolvedColorToken, toRgba } from '../../../../test/color-contrast.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { setContrast, setForcedColors } from '../../../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
 const over = (foreground: string, background: string): string => {
@@ -101,6 +101,29 @@ describe('av-player owned clear controls', () => {
     expect(stops().every(color => toRgba(color)[3] === 255)).to.equal(true);
     player.setAttribute('data-lr-contrast', 'system');
     expect(toRgba(stops()[0]!)[3]).to.be.lessThan(255);
+  });
+
+  it('makes the clear scrim opaque, keeping the theme colors, when the system asks for more contrast', async () => {
+    const player = await fixture<LyraAvPlayer>(html`<lr-av-player controls-surface="clear"></lr-av-player>`);
+    const toolbar = player.shadowRoot!.querySelector('[part="toolbar"]')!;
+    const read = () => {
+      const styles = getComputedStyle(toolbar);
+      return { color: styles.color, fill: toRgba(styles.backgroundColor)[3],
+        stops: styles.backgroundImage.match(/(?:color|rgba?)\([^)]*\)/g)?.map(color => toRgba(color)[3]) };
+    };
+    const resting = read();
+    expect(resting.stops!.every(alpha => alpha < 255)).to.equal(true);
+    try {
+      await setContrast('more');
+      await waitUntil(() => matchMedia('(prefers-contrast: more)').matches, 'the contrast preference never matched');
+      const raised = read();
+      expect(raised.stops, 'both scrim stops are opaque').to.deep.equal([255, 255]);
+      expect(raised.fill).to.equal(255);
+      expect(raised.color, 'the themed text color stays').to.equal(resting.color);
+    } finally {
+      await setContrast('no-preference');
+    }
+    await waitUntil(() => read().stops!.every(alpha => alpha < 255), 'the translucent scrim never returned');
   });
 
   it('removes the clear scrim under forced colors', async () => {

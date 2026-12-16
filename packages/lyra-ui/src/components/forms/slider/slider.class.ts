@@ -1533,7 +1533,11 @@ export class LyraSlider extends LyraSliderBase {
 
   private onHandleFocus(handle: SliderHandle, event: FocusEvent): void {
     // A same-task fieldset cascade leaves the thumb focusable until the next render.
-    if (!isLiveDisabled(this) && this.focusedHandle !== handle) {
+    if (isLiveDisabled(this)) {
+      event.stopPropagation();
+      return;
+    }
+    if (this.focusedHandle !== handle) {
       this.focusedHandle = handle;
       this.syncInteractionStates();
       this.requestUpdate();

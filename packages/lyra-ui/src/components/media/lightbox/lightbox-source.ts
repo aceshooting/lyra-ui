@@ -2,7 +2,7 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import type { LyraSourceRecord } from '../../../data-sources.js';
 import { SourceRequestController, sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import { SourceWindowController } from '../../../internal/source-window-controller.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import type { LyraLightboxImage, LyraLightboxSource } from './lightbox-types.js';
 import { requireOwnDataValue } from '../../../internal/data-descriptors.js';
 
@@ -183,7 +183,7 @@ export class LightboxSourceController implements ReactiveController {
       const slot = ready ? this.window.source.itemAt(index) : undefined;
       if (slot?.state !== 'ready') { this.state = 'error'; this.repaint(); return; }
       const value = slot.value.value;
-      const src = safeMediaSrc(value.src);
+      const src = safeMediaSrcFor(this.host, value.src);
       if (!src) { this.state = 'error'; this.repaint(); return; }
       const image = this.host.ownerDocument.createElement('img');
       this.pendingImage = image;

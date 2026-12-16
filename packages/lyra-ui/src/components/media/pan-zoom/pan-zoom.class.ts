@@ -7,7 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { srOnly } from '../../../internal/a11y.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { normalizeImageZoom } from '../../../internal/image-zoom.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -17,7 +17,7 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { minusIcon, plusIcon } from '../../../internal/icons.js';
 import { styles } from './pan-zoom.styles.js';
-import { captureViewAnchor, pointerInViewport, restoreViewAnchor, viewportPixelScale, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
+import { captureViewAnchor, pointerInViewport, restoreViewAnchor, viewportGeometry, type LyraPanZoomPoint, type ViewAnchor } from './pan-zoom-anchor.js';
 export type { LyraPanZoomPoint } from './pan-zoom-anchor.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -172,7 +172,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
 
   private onImageError(event: Event, src: string): void {
     if (!this.isConnected || event.currentTarget !== this.renderRoot.querySelector('img') ||
-        safeMediaSrc(this.src) !== src || this.failedSrc === src) return;
+        safeMediaSrcFor(this, this.src) !== src || this.failedSrc === src) return;
     this.failedSrc = src;
     this.announcements.announceAssertive(this.localize('imageViewerFailedToLoad'));
     this.emit('lr-render-error', { error: new Error('The image failed to load.') });
@@ -185,6 +185,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     const image = event.currentTarget as HTMLImageElement;
     if (!viewport || (viewport.scrollWidth <= viewport.clientWidth && viewport.scrollHeight <= viewport.clientHeight)) return;
     if (!capturePointer(image, event.pointerId)) return;
+    // Pointer travel is in client pixels; scrolling is in layout pixels, which a CSS transform on
+    // an ancestor scales.
+    const { sx, sy } = viewportGeometry(viewport);
     this.mousePan = {
       id: event.pointerId,
       image,
@@ -193,9 +196,8 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
       y: event.clientY,
       left: viewport.scrollLeft,
       top: viewport.scrollTop,
-      // Pointer travel is in client pixels; scrolling is in layout pixels, which a CSS transform on
-      // an ancestor scales.
-      ...viewportPixelScale(viewport),
+      sx,
+      sy,
     };
     image.setAttribute('data-panning', '');
   }
@@ -294,8 +296,9 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
     const next = Math.min(max, Math.max(min, stepped));
     if (next === this.zoom) return;
     // An out-of-range stored value already renders clamped: syncing it to the same rendered scale
-    // is not a zoom change, so it fires no event.
-    if (next !== this.safeZoom) this.pendingZoomChange = next;
+    // is not a zoom change, so it fires no event. Neither does an action on a detached host, whose
+    // first render or reconnection would otherwise report it.
+    if (this.isConnected && next !== this.safeZoom) this.pendingZoomChange = next;
     this.zoom = next;
   }
 
@@ -424,7 +427,7 @@ export class LyraPanZoom extends LyraElement<LyraPanZoomEventMap> {
   override render(): TemplateResult {
     const zoom = this.safeZoom;
     const viewportLabel = resolveAccessibleName(this, this.localize('zoomableFrameLabel'))!;
-    const safeSrc = safeMediaSrc(this.src);
+    const safeSrc = safeMediaSrcFor(this, this.src);
     return html`<div part="base">
       <div
         part="viewport"

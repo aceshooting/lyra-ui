@@ -12,6 +12,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { formatProgressPercent } from '../../../internal/progress-value.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
@@ -203,7 +204,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
-    if (!isSliderKey(event.key)) return;
+    if (!isSliderKey(event.key) || isHandledOrComposingKey(event)) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       preserveRangeKeyboardShortcut(event);
       return;

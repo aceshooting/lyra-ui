@@ -223,7 +223,7 @@ export const styles = css`
   :where([part='remove-button']):active {
     background: var(
       --lr-attachment-chip-action-active-bg,
-      ${activeFill('transparent')}
+      ${activeFill('var(--lr-attachment-chip-action-hover-bg, transparent)')}
     );
   }
   [part='retry-button']:focus-visible,

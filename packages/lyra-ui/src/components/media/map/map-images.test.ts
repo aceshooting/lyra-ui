@@ -503,3 +503,23 @@ describe('map image budgets and decoder boundaries', () => {
     });
   });
 });
+
+it('leaves no unhandled rejection when an ownership check aborts a remote read before it starts', async () => {
+  const ctx = await context();
+  const nativeFetch = window.fetch;
+  let fetches = 0, checks = 0;
+  const unhandled: PromiseRejectionEvent[] = [];
+  const record = (event: PromiseRejectionEvent): void => { event.preventDefault(); event.stopImmediatePropagation(); unhandled.push(event); };
+  window.addEventListener('unhandledrejection', record, { capture: true });
+  window.fetch = async () => { fetches++; throw new Error('offline'); };
+  try {
+    const result = await prepareMapImages([{ ...row(), source: { kind: 'url', url: '/icon.svg' } }], { ...ctx,
+      isCurrent: () => { if (++checks === 3) { ctx.abort.abort(); return false; } return true; } }, fakeServices());
+    expect(result.ok ? 'ok' : result.issue.code).to.equal('aborted');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect([fetches, unhandled.length]).to.deep.equal([0, 0]);
+  } finally {
+    window.fetch = nativeFetch;
+    window.removeEventListener('unhandledrejection', record, { capture: true });
+  }
+});

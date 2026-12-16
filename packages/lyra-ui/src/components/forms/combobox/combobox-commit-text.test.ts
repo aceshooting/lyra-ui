@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys, sendMouse, resetMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-combobox.js';
 import '../../lr-option.js';
 import type { LyraCombobox } from '../../lr-combobox.js';
@@ -39,6 +40,9 @@ async function mount(): Promise<{ form: HTMLFormElement; el: LyraCombobox; after
 }
 
 describe('lr-combobox commit="text"', () => {
+  // A press that fails mid-test must not leave the pointer down or hovering for the next one.
+  afterEach(() => resetMouse());
+
   it('writes a picked label into the value, reports the option data, and keeps the text after blur', async () => {
     const { form, el, after } = await mount();
     const input = await typeText(el, 'bolt');

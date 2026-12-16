@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../internal/dropzone.styles.js';
 
 export const styles = css`
@@ -31,7 +32,7 @@ export const styles = css`
     text-align: center;
     overflow: hidden;
     pointer-events: none;
-    transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="overlay"][hidden] {
     display: none;

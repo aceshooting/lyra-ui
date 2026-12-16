@@ -1973,3 +1973,22 @@ describe('seed snapshot and restart hardening', () => {
     expect(renderedTemplateWhitespace(el)).to.deep.equal([]);
   });
 });
+
+it('reads at most 10,000 slots of a sparse or malformed items assignment', async () => {
+  const el = document.createElement('lr-video-playlist') as LyraVideoPlaylist;
+  for (const malformed of [undefined, 7]) {
+    let reads = 0;
+    const items = new Proxy([{ title: 'First' }] as unknown[], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'length') return Reflect.getOwnPropertyDescriptor(target, key);
+        reads++;
+        return key === '0' ? Reflect.getOwnPropertyDescriptor(target, key)
+          : malformed === undefined ? undefined : { configurable: true, enumerable: true, writable: true, value: malformed };
+      },
+    });
+    Reflect.set(items, 'length', 30_000);
+    el.items = items as never;
+    expect(el.items.map(item => item.title)).to.deep.equal(['First']);
+    expect(reads).to.be.at.most(10_000);
+  }
+});

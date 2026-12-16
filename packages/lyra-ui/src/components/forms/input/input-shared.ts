@@ -1,6 +1,6 @@
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { AutocorrectState, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
+import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, nativeAutocorrectAttribute, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -13,7 +13,7 @@ import {
 } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { setCustomState } from '../../../internal/custom-states.js';
-import { lengthLimitConverter, lengthViolations } from '../../../internal/length-constraints.js';
+import { lengthLimitConverter, lengthViolations, normalizeLengthLimit } from '../../../internal/length-constraints.js';
 import {
   MatchConstraintController,
   type LyraMatchTarget,
@@ -278,6 +278,7 @@ class LyraInputBase extends LyraElement<LyraInputEventMap> {}
  * retunable without touching any other danger-coloured surface.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The live value is empty.
  * @cssstate required - Matches while `required` is set. Style with `lr-input:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
@@ -543,6 +544,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     this.handledNativeValue = input?.value;
   }
 
+  /** @internal Whether typed text, committed or not, may still fire a native `change` on blur. */
+  protected get nativeChangePending(): boolean {
+    return this.nativeEdit || this.handledNativeValue !== undefined;
+  }
+
   /** @internal The value an uncommitted user edit started from, or `undefined` when none is pending. */
   protected get pendingEditOrigin(): string | undefined {
     return this.editCheckpoint?.value;
@@ -589,6 +595,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   );
 
   @query('input') private inputEl?: HTMLInputElement;
+  private readonly nativeText = new NativeTextSync();
   private readonly hostDescription = new HostDescriptionController(
     this,
     () => this.inputEl ?? null,
@@ -638,6 +645,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
 
   override formResetCallback(): void {
     this.clearEditCheckpoint();
+    this.nativeText.invalidate();
     super.formResetCallback();
     this.touched = false;
   }
@@ -895,7 +903,12 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
    * would prioritize "did you fill this in" over "does it agree with the other field".
    */
   protected override updateValidity(): void {
-    const native = this.constraintControl;
+    let native = this.constraintControl;
+    // Every value write ends here, so a native read or edit later in the same task sees it. A
+    // control of the subclass's own holds nothing but the value.
+    if (native === this.inputEl) {
+      if (native) this.nativeText.write(native, this.value);
+    } else if (native) native.value = this.value;
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -919,7 +932,11 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
     if (native.disabled !== this.effectiveDisabled) native.disabled = this.effectiveDisabled;
     if (native.readOnly !== this.readonly) native.readOnly = this.readonly;
     if (native.required !== this.required) native.required = this.required;
-    if (native.value !== this.value) native.value = this.value;
+    if (native.value !== this.value) {
+      // Text the host has not seen stays in the field; a copy judges the host value instead.
+      native = native.cloneNode(false) as HTMLInputElement;
+      native.value = this.value;
+    }
     const sanitizedAway = this.value !== '' && native.value === '';
     const v = native.validity;
     const own = LENGTH_CONSTRAINED_TYPES.includes(this.type)
@@ -992,6 +1009,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   }
 
   protected override updated(changed: PropertyValues): void {
+    this.nativeText.rendered(this.inputEl, this.value);
     super.updated(changed);
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native input only on this render, so validity has to be recomputed after it --
@@ -1208,26 +1226,24 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       (this.clearable || this.withClear) &&
       (this.type === 'text' || this.type === 'search') &&
       this.value !== '';
-    return html`
-      <div part="form-control">
-        <label
+    // Flush between tags: an inherited preserving `white-space` would render the indentation.
+    return html`<div part="form-control"
+        ><label
           part="form-control-label"
           for=${this.inputId}
           ?hidden=${!hasLabel}
-        >
-          <span part="label">${this.label}<slot name="label"></slot></span>
-        </label>
-        <div part=${this.inputWrapperParts}>
-          <span
+          ><span part="label">${this.label}<slot name="label"></slot></span
+        ></label
+        ><div part=${this.inputWrapperParts}
+          ><span
             part="start"
             ?hidden=${!this.slotPresence.has('start') &&
             !this.slotPresence.has('prefix')}
             ?data-textless=${this.slotPresence.textless('start') && this.slotPresence.textless('prefix')}
-          >
-            <slot name="start"></slot>
-            <slot part="prefix" name="prefix"></slot>
-          </span>
-          <input
+            ><slot name="start"></slot
+            ><slot part="prefix" name="prefix"></slot
+          ></span
+          ><input
             id=${this.inputId}
             part="input"
             type=${nativeType}
@@ -1251,8 +1267,8 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             min=${this.min ?? nothing}
             max=${this.max ?? nothing}
             step=${this.step ?? nothing}
-            minlength=${this.minlength ?? nothing}
-            maxlength=${this.maxlength ?? nothing}
+            minlength=${normalizeLengthLimit(this.minlength) ?? nothing}
+            maxlength=${normalizeLengthLimit(this.maxlength) ?? nothing}
             pattern=${this.pattern ?? nothing}
             .value=${live(this.nativeInputText)}
             ?required=${this.required}
@@ -1265,8 +1281,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             @focus=${this.onFocus}
             @blur=${this.onBlur}
             @keydown=${this.onKeyDown}
-          />
-          ${showPasswordToggle
+          />${showPasswordToggle
             ? html`<button
                 part="password-toggle"
                 type="button"
@@ -1275,8 +1290,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
                   this.passwordVisible ? 'hidePassword' : 'showPassword'
                 )}
                 @click=${this.onTogglePasswordVisible}
-              >
-                <span part="password-toggle-button" aria-hidden="true" inert
+                ><span part="password-toggle-button" aria-hidden="true" inert
                   >${this.passwordVisible
                     ? html`<slot name="hide-password-icon"
                         >${eyeOffIcon()}</slot
@@ -1284,42 +1298,35 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
                     : html`<slot name="show-password-icon"
                         >${eyeIcon()}</slot
                       >`}</span
-                >
-              </button>`
-            : ''}
-          ${canClear
+                ></button
+              >`
+            : ''}${canClear
             ? html`<span class="clear-action"><button
                 part="clear-button"
                 type="button"
                 ?disabled=${this.effectiveDisabled || this.readonly}
                 aria-label=${this.localize('clear')}
                 @click=${this.onClear}
-              >
-                <span aria-hidden="true" inert
+                ><span aria-hidden="true" inert
                   ><slot name="clear-icon">${closeIcon()}</slot></span
-                >
-              </button></span>`
-            : nothing}
-          ${this.renderControls()}
-          <span
+                ></button
+              ></span>`
+            : nothing}${this.renderControls()}<span
             part="end"
             ?hidden=${!this.slotPresence.has('end') &&
             !this.slotPresence.has('suffix')}
             ?data-textless=${this.slotPresence.textless('end') && this.slotPresence.textless('suffix')}
-          >
-            <slot name="end"></slot>
-            <slot part="suffix" name="suffix"></slot>
-          </span>
-        </div>
-        ${renderFormControlHintError({ ...supporting, hasHint, hasError, hint: this.hint || this.helpText, helpTextSlot: true })}
-        <span
+            ><slot name="end"></slot
+            ><slot part="suffix" name="suffix"></slot
+          ></span
+        ></div
+        >${renderFormControlHintError({ ...supporting, hasHint, hasError, hint: this.hint || this.helpText, helpTextSlot: true })}<span
           id="input-required"
           class="sr-only"
           data-required-description
           ?hidden=${!this.required}
-        >${this.localize('fieldRequired')}</span>
-      </div>
-    `;
+        >${this.localize('fieldRequired')}</span
+      ></div>`;
   }
 }
 

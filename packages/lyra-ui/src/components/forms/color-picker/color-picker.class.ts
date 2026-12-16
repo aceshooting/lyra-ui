@@ -1,3 +1,4 @@
+import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { ModalOpenRequest } from '../../../internal/modal-open-request.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -446,6 +447,7 @@ class ColorPickerBase extends LyraElement<LyraColorPickerEventMap> {}
  *   (re)positioned. Set it once on `:root`, a theme, or one clipping ancestor to change every
  *   unset color picker beneath it instead of authoring `positioning-strategy`/`hoist` on each
  *   instance; an explicit value on the instance always wins over it.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-color-picker:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -795,6 +797,9 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
 
   /** Discards the text field's typed draft and its rejection flag together. */
   private clearDraftInput(): void {
+    // The draft itself is not reactive: discarding it re-renders the field even when the value and
+    // the working colour stay the same.
+    if (this.pendingInput !== undefined) this.requestUpdate();
     this.pendingInput = undefined;
     this.inputRejected = false;
   }
@@ -808,6 +813,13 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
   override set disabled(next: boolean) {
     if (next) this.cancelEyeDropper();
     super.disabled = next;
+  }
+
+  /** The element the browser's validation message points at: the first internal control that takes
+   *  focus (read-only), or `null` before the first render. */
+  get validationTarget(): HTMLElement | null {
+    // The anchor is the form mixin's internal hook, absent from its public type.
+    return (this as unknown as { [VALIDITY_ANCHOR](): HTMLElement | null })[VALIDITY_ANCHOR]();
   }
 
   /** A reset form is pristine again: a half-typed or rejected text draft is discarded with it. */
@@ -1644,8 +1656,13 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
     this.onSwatchClick(entries[target]!);
     // Focus follows the selection a radio group actually holds: a vetoed request keeps it on the
     // origin, a redirect follows the redirected entry, and a listener that moved focus keeps it.
-    if (this.shadowRoot?.activeElement !== origin) return;
-    const current = formatColor(this.color, 'hexa');
+    // One that disabled the picker or made it read-only disables every swatch, so none takes focus.
+    if (isLiveDisabled(this) || this.readonly || this.shadowRoot?.activeElement !== origin) return;
+    // A value written by a listener is parsed only at the next update; read it now, a cleared one
+    // as the black `willUpdate()` gives it.
+    const written = !this.valueNeedsParse ? null
+      : this.value === '' ? hsva(0, 0, 0, 1) : parseColor(this.value, this.ownerDocument);
+    const current = formatColor(written ?? this.color, 'hexa');
     const focusIndex = entries[target]!.hexa === current
       ? target
       : entries.findIndex((entry) => entry.hexa === current && !entry.disabled);
@@ -1746,6 +1763,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
           type="text"
           spellcheck="false"
           autocapitalize="off"
+          autocorrect="off"
           autocomplete="off"
           .value=${live(fieldValue)}
           aria-label=${this.localize('colorPickerValueField')}

@@ -3,8 +3,10 @@ import '../../lr-badge.js';
 import '../../lr-tag.js';
 import type { LyraBadge } from '../../lr-badge.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
-import { captureDevWarnings, expectDevWarning, rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { captureDevWarnings, expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+
+const UNNAMED_DOT = 'lr-badge:unnamed-dot';
 
 class BadgeStartTextForwarder extends HTMLElement {
   constructor() {
@@ -719,12 +721,12 @@ it('pulses the dot rather than the surface and stops under reduced motion', asyn
 });
 
 it('names a dot-only badge through role="img" and warns when it has no name', async () => {
-  rearmDevWarnings('lr-badge:unnamed-dot');
   let el!: LyraBadge;
   const warnings = await captureDevWarnings(async () => {
     el = await fixture<LyraBadge>(html`<lr-badge dot variant="warning"></lr-badge>`);
-  });
-  expect(warnings.filter((message) => message.includes('<lr-badge dot>')).length).to.equal(1);
+  }, [UNNAMED_DOT]);
+  expect(warnings).to.have.length(1);
+  expect(warnings[0]).to.include('<lr-badge dot>');
   expect(el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!.hidden).to.equal(true);
   expect(el.hasAttribute('role')).to.equal(false);
 
@@ -792,21 +794,19 @@ it('derives dot-only semantics from current content, a nonblank name and end con
   await late.updateComplete;
   expect(late.hasAttribute('role'), 'text appended before the first render leaves no image role').to.equal(false);
 
-  rearmDevWarnings('lr-badge:unnamed-dot');
   let blank!: LyraBadge;
   const blankWarnings = await captureDevWarnings(async () => {
     blank = await fixture<LyraBadge>(html`<lr-badge dot aria-label="   "></lr-badge>`);
-  });
+  }, [UNNAMED_DOT]);
   expect(blank.hasAttribute('role'), 'a blank name stamps no nameless image').to.equal(false);
-  expect(blankWarnings.filter((message) => message.includes('<lr-badge dot>')).length).to.equal(1);
+  expect(blankWarnings).to.have.length(1);
+  expect(blankWarnings[0]).to.include('<lr-badge dot>');
 
-  rearmDevWarnings('lr-badge:unnamed-dot');
   let counted!: LyraBadge;
   const countedWarnings = await captureDevWarnings(async () => {
     counted = await fixture<LyraBadge>(html`<lr-badge dot><span slot="end">3</span></lr-badge>`);
-  });
-  expect(countedWarnings.filter((message) => message.includes('<lr-badge dot>')).length, 'end text is a non-colour cue')
-    .to.equal(0);
+  }, [UNNAMED_DOT]);
+  expect(countedWarnings, 'end text is a non-colour cue').to.deep.equal([]);
   counted.setAttribute('aria-label', 'Unread');
   await counted.updateComplete;
   expect(counted.hasAttribute('role'), 'end content stays exposed').to.equal(false);

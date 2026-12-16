@@ -8,6 +8,7 @@ import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-m
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { contrastRatio, toRgba } from '../../../../test/color-contrast.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 
 function announcementTexts(politeness: 'polite' | 'assertive', ownerDocument = document): string[] {
   const sink = ownerDocument.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`);
@@ -1710,14 +1711,6 @@ it('inherits close-button hover and active state hooks without changing their de
   const close = item.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
   await waitUntil(() => item.hasAttribute('data-visible'));
 
-  const resolveInShadow = (declaration: string, property: string): string => {
-    const probe = document.createElement('span');
-    probe.setAttribute('style', declaration);
-    item.shadowRoot!.append(probe);
-    const value = getComputedStyle(probe).getPropertyValue(property);
-    probe.remove();
-    return value;
-  };
   const rect = close.getBoundingClientRect();
   expect(rect.width, 'the close button needs rendered geometry for pointer-state coverage').to.be.greaterThan(0);
 
@@ -1736,20 +1729,20 @@ it('inherits close-button hover and active state hooks without changing their de
     // still withholds a fill") cannot be polled for, so it reads once the polled colour proves
     // the hover style has been applied.
     await hoverUntilMatched(close, 'the toast close button never reported :hover');
-    const hoverColor = resolveInShadow('color: var(--lr-color-text)', 'color');
+    const hoverColor = resolvedInShadow(item, 'color: var(--lr-color-text)', 'color');
     await waitUntil(
       () => getComputedStyle(close).color === hoverColor,
       'close colour never reached its default hover value',
     );
     expect(getComputedStyle(close).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(close).color).to.equal(
-      resolveInShadow('color: var(--lr-color-text)', 'color'),
+      resolvedInShadow(item, 'color: var(--lr-color-text)', 'color'),
     );
 
     await sendMouse({ type: 'down' });
-    await waitUntil(() => getComputedStyle(close).backgroundColor === resolveInShadow( 'background: color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))', 'background-color', ), 'close background color never reached its pressed value');
+    await waitUntil(() => getComputedStyle(close).backgroundColor === resolvedInShadow(item, 'background: color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))', 'background-color', ), 'close background color never reached its pressed value');
     expect(getComputedStyle(close).color).to.equal(
-      resolveInShadow('color: var(--lr-color-text)', 'color'),
+      resolvedInShadow(item, 'color: var(--lr-color-text)', 'color'),
     );
     await sendMouse({ type: 'up' });
 
@@ -1840,26 +1833,12 @@ it('stops the visible progress-ring animation under prefers-reduced-motion', asy
     '[part="progress-ring__indicator"]',
   )!;
   expect(getComputedStyle(indicator).animationName).to.equal('lr-toast-progress');
-  const reducedRule = el.shadowRoot!.adoptedStyleSheets
-    .flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule
-        && rule.conditionText === '(prefers-reduced-motion: reduce)'
-        && [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule
-            && nested.selectorText.includes('progress-ring__indicator'),
-        ),
-    );
-  expect(reducedRule?.conditionText).to.equal('(prefers-reduced-motion: reduce)');
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(getComputedStyle(indicator).animationName).to.equal('none');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
     el.duration = 0;
   }
 });

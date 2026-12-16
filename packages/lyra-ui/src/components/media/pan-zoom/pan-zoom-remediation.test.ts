@@ -4,6 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-pan-zoom.js';
 import type { LyraFrame, LyraPanZoom } from '../../lr-pan-zoom.js';
+import { pointerInViewport } from './pan-zoom-anchor.js';
 
 it('names the viewport from the property or the host aria-label', async () => {
   const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom .strings=${{ zoomableFrameLabel: 'Viewport' }}></lr-pan-zoom>`);
@@ -334,4 +335,62 @@ it('normalizes and repairs reflected frame and fit values', async () => {
   await el.updateComplete;
   expect(el.frame).to.equal('card');
   expect(el.fit).to.equal('actual');
+});
+
+it('reflects the default frame and fit on a bare element', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+  expect(el.getAttribute('frame')).to.equal('card');
+  expect(el.getAttribute('fit')).to.equal('actual');
+});
+
+it('reads a finite pointer position in a viewport collapsed by a zero scale', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="transform: scale(0)"><lr-pan-zoom></lr-pan-zoom></div>`);
+  const viewport = wrapper.querySelector('lr-pan-zoom')!.shadowRoot!.querySelector<HTMLElement>('[part="viewport"]')!;
+  const point = pointerInViewport(viewport, new MouseEvent('click', { clientX: 40, clientY: 30 }));
+  expect([Number.isFinite(point.x), Number.isFinite(point.y)]).to.deep.equal([true, true]);
+});
+
+it('reports a zoom action once when its host moves before the update', async () => {
+  const el = await fixture<LyraPanZoom>(html`<lr-pan-zoom></lr-pan-zoom>`);
+  const parent = el.parentNode!;
+  const changes: number[] = [];
+  el.addEventListener('lr-zoom-change', event => { changes.push(event.detail.zoom); });
+  el.zoomIn();
+  el.remove();
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="content"]')!.getAttribute('data-zoom')).to.equal('1.25');
+  expect(changes).to.deep.equal([1.25]);
+});
+
+it('reports no zoom change on connect for an action taken while detached', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div></div>`);
+  const actions: Record<string, { run: (el: LyraPanZoom) => void; zoom: number }> = {
+    zoomIn: { run: (el) => el.zoomIn(), zoom: 1.25 },
+    zoomOut: { run: (el) => el.zoomOut(), zoom: 0.75 },
+    zoomTo: { run: (el) => el.zoomTo(2), zoom: 2 },
+    resetZoom: { run: (el) => { el.zoom = 3; el.resetZoom(); }, zoom: 1 },
+  };
+  for (const [name, { run, zoom }] of Object.entries(actions)) {
+    for (const mounted of [false, true]) {
+      const label = `${name}, ${mounted ? 'removed' : 'new'} host`;
+      const el = document.createElement('lr-pan-zoom') as LyraPanZoom;
+      if (mounted) {
+        container.append(el);
+        await el.updateComplete;
+        el.remove();
+      }
+      const changes: number[] = [];
+      el.addEventListener('lr-zoom-change', (event) => { changes.push(event.detail.zoom); });
+      run(el);
+      container.append(el);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="content"]')!.getAttribute('data-zoom'), label).to.equal(String(zoom));
+      expect(changes, label).to.deep.equal([]);
+
+      el.zoomTo(1.5);
+      await el.updateComplete;
+      expect(changes, `${label}, then connected`).to.deep.equal([1.5]);
+    }
+  }
 });

@@ -247,7 +247,7 @@ export const styles = css`
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part='seek']:hover:where(:not([aria-disabled='true'])) {
+    [part='seek']:hover:where(:not([aria-disabled='true'], :focus-visible)) {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
   }

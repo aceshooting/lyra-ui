@@ -39,3 +39,26 @@ describe('currency presentation cache keys', () => {
   });
 
 });
+
+describe('currency presentation cache keys', () => {
+  it('keeps no entry for a valid locale longer than the cacheable limit', () => {
+    const long = `en-x-${Array.from({ length: 80 }, () => 'abcdefgh').join('-')}`;
+    const prototype = Intl.NumberFormat.prototype;
+    const original = prototype.formatToParts;
+    let calls = 0;
+    prototype.formatToParts = function (this: Intl.NumberFormat, value?: number | bigint) {
+      calls += 1;
+      return original.call(this, value as number);
+    };
+    try {
+      resolveCurrencyPresentation([{ code: 'EUR' }], long);
+      const first = calls;
+      expect(first).to.be.above(0);
+      const [row] = resolveCurrencyPresentation([{ code: 'EUR' }], long);
+      expect(calls).to.equal(first * 2);
+      expect(row!.symbol).to.equal('€');
+    } finally {
+      prototype.formatToParts = original;
+    }
+  });
+});

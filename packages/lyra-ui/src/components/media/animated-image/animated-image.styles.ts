@@ -116,7 +116,7 @@ export const styles = css`
   :where([part="play-button"]):active:where(:not(:disabled)) {
     background: var(
       --lr-animated-image-play-button-active-bg,
-      ${activeFill('var(--lr-color-surface)')}
+      ${activeFill('var(--lr-animated-image-play-button-hover-bg, var(--lr-color-surface))')}
     );
   }
   [part="play-button"]:focus-visible {

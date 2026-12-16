@@ -222,7 +222,7 @@ function containsElement(container: Element | null, value: unknown): value is El
  * @event lr-clear - The clear action removed the value.
  * @event lr-show - Cancelable event fired before the picker opens.
  * @event lr-after-show - The opening transition finished.
- * @event lr-hide - Cancelable event fired before the picker closes.
+ * @event lr-hide - Fired before the picker closes. Cancelable, except while the picker is disabled.
  * @event lr-after-hide - The closing transition finished.
  * @event lr-invalid - The control failed a validity check; cancelable. Calling `preventDefault()`
  *   also cancels the native `invalid` event it aliases, suppressing the browser's own validation
@@ -1198,7 +1198,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
 
   private applyVisibilityRequest(next: boolean, announce: boolean, restoreFocus: boolean): Promise<void> {
     if (announce) {
-      const vetoed = this.emit(next ? 'lr-show' : 'lr-hide', null, { cancelable: true }).defaultPrevented;
+      // A disabled picker must close, so its `lr-hide` cannot be vetoed.
+      const vetoed = (next
+        ? this.emit('lr-show', null, { cancelable: true })
+        : this.emit('lr-hide', null, { cancelable: !isLiveDisabled(this) })).defaultPrevented;
       if (vetoed) {
         this.syncOpenAttribute();
         return Promise.resolve();
@@ -1457,6 +1460,12 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
   /** @internal */
   [VALIDITY_ANCHOR](): HTMLElement | null {
     return this.segmentElement(this.activeSegmentFor());
+  }
+
+  /** The element the browser's validation message points at: the internal control that takes focus
+   *  (read-only), or `null` before the first render. */
+  get validationTarget(): HTMLElement | null {
+    return this[VALIDITY_ANCHOR]();
   }
 
   override formResetCallback(): void {

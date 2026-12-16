@@ -1,9 +1,9 @@
-import { LyraDialog } from './dialog.class.js';
+import type { LyraDialog } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_confirm } from '../../../internal/default-strings/shared.generated.js';
 import { resolveLyraString } from '../../../internal/localization-runtime.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
-import { LyraButton } from '../../forms/button/button.class.js';
+import type { LyraButton } from '../../forms/button/button.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
 
@@ -23,12 +23,38 @@ export interface TransientDialogOptions {
   className?: string | undefined;
 }
 
-/** Registers what the helpers render, then builds a closed dialog that removes itself after its
- *  exit animation. Registration belongs to invocation, so a bare root import stays pure. */
-export function createTransientDialog(options: TransientDialogOptions): LyraDialog {
-  defineElement('dialog', LyraDialog);
-  defineElement('button', LyraButton);
-  const dialog = document.createElement(tag('dialog')) as LyraDialog;
+let elementsRegistered: Promise<void> | undefined;
+
+/** Imports and registers `<lr-dialog>` and `<lr-button>` once, on the first call, so importing a
+ *  helper (or the package root, which re-exports both) never pulls the element classes into an
+ *  eagerly loaded bundle. Concurrent calls share the pending import; a failed one is retried by the
+ *  next call. */
+export function registerTransientElements(): Promise<void> {
+  elementsRegistered ??= Promise.all([
+    import('./dialog.class.js'),
+    import('../../forms/button/button.class.js'),
+  ]).then(([dialog, button]) => {
+    defineElement('dialog', dialog.LyraDialog);
+    defineElement('button', button.LyraButton);
+  }).catch((error: unknown) => {
+    elementsRegistered = undefined;
+    throw error;
+  });
+  return elementsRegistered;
+}
+
+/** Builds a closed dialog for `ownerDocument` that removes itself after its exit animation. Call
+ *  {@link registerTransientElements} first. `elements` names every tag the helper renders. */
+export function createTransientDialog(
+  options: TransientDialogOptions,
+  ownerDocument: Document,
+  elements: readonly string[] = ['dialog', 'button'],
+): LyraDialog {
+  const registry = ownerDocument.defaultView?.customElements;
+  if (!elements.every((name) => registry?.get(tag(name)))) {
+    throw new TypeError('Dialog elements are not registered in the requested owner document.');
+  }
+  const dialog = ownerDocument.createElement(tag('dialog')) as LyraDialog;
   // `<lr-dialog>` makes backdrop dismissal opt-in (matching `wa-dialog`); these helpers document
   // Escape, the backdrop and the cancel button as equal dismissal paths.
   dialog.lightDismiss = true;
@@ -53,8 +79,9 @@ export function appendTransientDescription(
   attribute: string,
   style: string,
 ): void {
-  adoptStyles(document, style);
-  const paragraph = document.createElement('p');
+  const ownerDocument = dialog.ownerDocument;
+  adoptStyles(ownerDocument, style);
+  const paragraph = ownerDocument.createElement('p');
   paragraph.textContent = description;
   paragraph.setAttribute(attribute, '');
   dialog.append(paragraph);
@@ -62,20 +89,21 @@ export function appendTransientDescription(
 
 /** The localized default label of a footer action, unless the caller supplied its own. The dialog
  *  is still detached here, so the language is resolved from where it is about to be mounted. */
-export function transientActionLabel(action: 'cancel' | 'confirm', label: string | undefined): string {
-  const host = document.body ?? document.documentElement;
+export function transientActionLabel(action: 'cancel' | 'confirm', label: string | undefined, ownerDocument: Document): string {
+  const host = ownerDocument.body ?? ownerDocument.documentElement;
   return resolveLyraString(host, action, undefined, label, undefined, ACTION_DEFAULT_STRINGS);
 }
 
 /** A footer `<lr-button>` for `action`, marked with `attribute` for application styling. */
 export function createTransientAction(
+  ownerDocument: Document,
   attribute: string,
   action: 'cancel' | 'confirm',
   label: string,
   variant: 'neutral' | 'brand' | 'danger',
   onClick: () => void,
 ): LyraButton {
-  const button = document.createElement(tag('button')) as LyraButton;
+  const button = ownerDocument.createElement(tag('button')) as LyraButton;
   button.variant = variant;
   button.appearance = action === 'cancel' ? 'outlined' : 'accent';
   button.textContent = label;

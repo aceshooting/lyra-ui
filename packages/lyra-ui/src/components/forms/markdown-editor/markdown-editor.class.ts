@@ -2,6 +2,7 @@ import { TextareaWidthObserver, clearTextareaFit, fitTextareaToContent } from '.
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import {
   AutocorrectState,
+  NativeTextSync,
   installNativeSelectionAccessors,
   nativeAutocorrectAttribute,
   setNativeRangeText,
@@ -234,6 +235,7 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @cssprop [--lr-form-control-required-content=' *'] - The required-field marker after the label.
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Colour of that marker.
  * @cssprop [--lr-form-control-required-offset=0] - Space between the label and the marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The value is empty.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
@@ -367,9 +369,12 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   private previewLoading = false;
   private previewAnnounced = false;
   private lastSelection = '';
-  private shortcutIsMac = detectPlatform(typeof navigator === 'undefined' ? undefined : navigator) === 'mac';
+  /** Whether shortcuts read as macOS ones. Detected on connect, after hydration has adopted the
+   *  server's platform-neutral markup. */
+  @state() private shortcutIsMac = false;
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
+  private readonly nativeText = new NativeTextSync();
 
   constructor() {
     super();
@@ -431,8 +436,6 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   ): void {
     const ta = this.textareaEl;
     if (!ta) return;
-    // A value written earlier in this task has not been rendered into the textarea yet.
-    if (ta.value !== this.value) ta.value = this.value;
     setNativeRangeText(ta, replacement, start, end, selectMode);
     this.value = ta.value;
     this.fitToContent();
@@ -447,7 +450,6 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
     const ta = this.textareaEl;
     if (!ta || !isMarkdownEditorAction(action) || isLiveDisabled(this) || this.readonly) return false;
     if (this.effectiveMode === 'preview') return false;
-    if (ta.value !== this.value) ta.value = this.value;
     const edit = formatMarkdown(ta.value, ta.selectionStart, ta.selectionEnd, action);
     // An edit that rewrites the range with the same text (a line action over blank lines) changes
     // nothing, so it announces nothing either.
@@ -518,7 +520,9 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.shortcutIsMac = detectPlatform(this.ownerDocument.defaultView?.navigator) === 'mac';
+    this.updateBrowserDerivedState(() => {
+      this.shortcutIsMac = detectPlatform(this.ownerDocument.defaultView?.navigator) === 'mac';
+    });
     if (this.hasUpdated && this.effectiveMode !== 'write' && !this.previewReady) {
       // A load or late-registration watch retired by the disconnect starts again.
       this.previewFailed = false;
@@ -543,6 +547,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
 
   override formResetCallback(): void {
+    this.nativeText.invalidate();
     super.formResetCallback();
     this.touched = false;
   }
@@ -568,6 +573,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
 
   /** Bridges required and length constraints into `ElementInternals`, like `<lr-textarea>`. */
   protected override updateValidity(): void {
+    // Every value write ends here, so a native read or edit later in the same task sees it.
+    if (this.textareaEl) this.nativeText.write(this.textareaEl, this.value);
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -604,6 +611,7 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
+    this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
     // A mode change moves the validation anchor between the source and the mode switch.

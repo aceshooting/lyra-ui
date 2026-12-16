@@ -1,9 +1,9 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
 import { ControlMapEngine } from '../../../../test/map-control-engine.js';
+import { installMapEnvironment } from '../../../../test/map-environment.js';
 import {
   ScriptedOverlayMap,
-  originalGetContext,
   liveScriptedMap,
   loadStyle,
   layerWithSuffix,
@@ -29,27 +29,17 @@ function unreadableLength<T>(entries: T[]): T[] {
 }
 
 describe('lr-map hostile and malformed input boundaries', () => {
-  const intersectionObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-  const canvasGetContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
+  let restoreEnvironment: (() => void) | undefined;
 
   beforeEach(() => {
     ScriptedOverlayMap.instances = [];
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-        if (contextId === 'webgl2') return {};
-        return originalGetContext.call(this, contextId as never, ...(rest as []));
-      },
-    });
+    restoreEnvironment = installMapEnvironment();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    if (intersectionObserver) Object.defineProperty(window, 'IntersectionObserver', intersectionObserver);
-    else delete (window as { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver;
-    if (canvasGetContext) Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', canvasGetContext);
+    restoreEnvironment?.();
+    restoreEnvironment = undefined;
   });
 
   it('reports a legend whose every row was rejected without drawing a swatch', async () => {

@@ -248,7 +248,7 @@ export const styles = css`
     --_lr-icon-button-background-hover-default: var(--lr-alert-close-hover-bg,
       ${hoverFill('transparent')});
     --_lr-icon-button-background-active-default: var(--lr-alert-close-active-bg,
-      ${activeFill('transparent')});
+      ${activeFill('var(--lr-alert-close-hover-bg, transparent)')});
     ${iconCentring}
   }
 

@@ -143,6 +143,7 @@ const RADIO_GROUP_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['to
  * @event lr-invalid - The group's owned validity control failed a validity check. Cancelable:
  * calling `preventDefault()` also cancels the native `invalid` event behind it, suppressing the
  * browser's own validation bubble so an app can present the failure its own way.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
  * @cssstate valid - Matches while the aggregate value satisfies every constraint.
@@ -237,9 +238,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     customError: { attribute: 'custom-error', reflect: true, noAccessor: true },
     required: { type: Boolean, reflect: true, noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
-    orientation: { reflect: true,
-      converter: RADIO_GROUP_ORIENTATION,
-    },
+    orientation: { reflect: true, noAccessor: true, converter: RADIO_GROUP_ORIENTATION },
     form: { noAccessor: true },
     shoelaceDefaultValue: { attribute: 'default-value', noAccessor: true },
   };
@@ -249,16 +248,45 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    * either way is a tag rename. Scales the group's label type size and the gaps around and between
    * its options off the same `--lr-form-control-*` values the controls themselves use, and
    * projects the effective tier to owned options without rewriting their authored `size` state.
+   * An unsupported value resolves to `m`.
+   * @default 'm'
    */
-  @property({ reflect: true, converter: RADIO_GROUP_SIZE }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: RADIO_GROUP_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = RADIO_GROUP_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
   /** Option layout and `aria-orientation`. Arrow keys move in either axis; Left/Right are mirrored
-   *  under RTL. An unsupported value resolves to `vertical`. */
-  orientation: RadioGroupOrientation = 'vertical';
+   *  under RTL. An unsupported value resolves to `vertical`.
+   * @default 'vertical' */
+  get orientation(): RadioGroupOrientation { return this._orientation; }
+  set orientation(next: RadioGroupOrientation) {
+    const normalized = RADIO_GROUP_ORIENTATION.normalizeReflected(this, 'orientation', next);
+    const old = this._orientation;
+    if (old === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', old);
+  }
+  private _orientation: RadioGroupOrientation = 'vertical';
   @property() label = '';
   /** Visually hide the group label while preserving its accessible name. An unsupported value
-   *  resolves to `visible`. */
+   *  resolves to `visible`.
+   * @default 'visible' */
   @property({ attribute: 'label-display', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_DISPLAY })
-  labelDisplay: LyraLabelDisplay = 'visible';
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = RADIO_GROUP_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column of
    * `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
@@ -266,9 +294,18 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * With `start` the toolbar moves below the options. An unsupported value resolves to `top`.
    * @attr label-placement
+   * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, useDefault: true, converter: RADIO_GROUP_LABEL_PLACEMENT })
-  labelPlacement: LyraLabelPlacement = 'top';
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = RADIO_GROUP_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are supplied. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -539,24 +576,6 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     this.membershipObserver?.disconnect();
     this.membershipObserver = undefined;
   }
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    this.normalizeClosedSets(changed);
-  }
-  /** Lit's converters cover attributes and reflection only; a direct property write is clamped
-   *  here, before render or reflection reads it. */
-  private normalizeClosedSets(changed: PropertyValues): void {
-    if (changed.has('orientation')) {
-      this.orientation = RADIO_GROUP_ORIENTATION.normalizeReflected(this, 'orientation', this.orientation);
-    }
-    if (changed.has('size')) this.size = RADIO_GROUP_SIZE.normalizeReflected(this, 'size', this.size);
-    if (changed.has('labelDisplay')) {
-      this.labelDisplay = RADIO_GROUP_LABEL_DISPLAY.normalizeReflected(this, 'label-display', this.labelDisplay);
-    }
-    if (changed.has('labelPlacement')) {
-      this.labelPlacement = RADIO_GROUP_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', this.labelPlacement);
-    }
-  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -681,7 +700,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         ? checkedRadio
         : enabled[0];
       for (const radio of radios) {
-        radio.setGroupSize(RADIO_GROUP_SIZE.normalize(this.size));
+        radio.setGroupSize(this.size);
         radio.setGroupRequired(this.required && !this.effectiveDisabled);
         radio.setGroupTabbable(radio === tabbableRadio);
       }
@@ -730,11 +749,12 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   /** @internal */
   selectRadio(radio: LyraRadio): boolean {
-    if (this.effectiveDisabled || !this.ownsRadio(radio) || !this.isRadioAvailable(radio)) return false;
+    if (isLiveDisabled(this) || !this.ownsRadio(radio) || !this.isRadioAvailable(radio)) return false;
     const requestedValue = radio.value;
     const detail = Object.freeze({ value: requestedValue, option: radio, radio });
     if (!radio.checked) {
       const previousValue = this.value;
+      const { isConnected, ownerDocument } = this;
       requestThenCommit({
         requestDetail: { value: requestedValue, previousValue, option: radio, radio },
         emitRequest: (request, init: { cancelable: true }) =>
@@ -743,8 +763,10 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         commit: () => {
           // A listener that changed the radio's value during the request changed the proposal
           // itself: what was approved is no longer what would commit, so nothing commits.
-          if (this.effectiveDisabled || !this.ownsRadio(radio) || !this.isRadioAvailable(radio) || radio.checked ||
-              radio.value !== requestedValue) return;
+          // So did one that detached the group or moved it to another document.
+          if (isLiveDisabled(this) || !this.ownsRadio(radio) || !this.isRadioAvailable(radio) || radio.checked ||
+              radio.value !== requestedValue || this.isConnected !== isConnected ||
+              this.ownerDocument !== ownerDocument) return;
           this._valueDirty = true;
           this.hasInteracted = true;
           this.pendingSelection = undefined;
@@ -784,6 +806,14 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     const tracked = this.trackedFocus;
     if (!tracked) return;
     if (radios.includes(tracked.radio) && this.isRadioAvailable(tracked.radio, availability)) return;
+    if (stop && !stop.hasUpdated) {
+      // A replacement radio has nothing focusable until its first render: keep the snapshot and
+      // repair against whichever radio is the tab stop by then.
+      void stop.updateComplete.then(() => {
+        if (this.trackedFocus === tracked && this.isConnected) this.syncRadios();
+      });
+      return;
+    }
     this.trackedFocus = undefined;
     const target = stop?.[VALIDITY_ANCHOR]();
     if (target) applyComposedFocusRepair(tracked.snapshot, [target]);
@@ -851,13 +881,14 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
   /** Whether one observed mutation can change which radios this group owns or their availability.
    *  Content inside a named slot (`label`, `toolbar`, `hint`, `error`, ...) never holds an owned
    *  radio, so its styling and structure churn is ignored; only the `slot` attribute of a top-level
-   *  child itself (moving it into or out of the option slot) still counts. */
+   *  child itself (moving it into or out of the option slot) still counts. `slot=""` is the option
+   *  slot, as in `radioGroupOwner()`. */
   private affectsMembership(record: MutationRecord): boolean {
     if (record.target === this) return true;
     let topLevel: Node | null = record.target;
     while (topLevel && topLevel.parentNode !== this) topLevel = topLevel.parentNode;
     // The group itself (children added or removed) or a detached target: always reconcile.
-    if (!topLevel || topLevel.nodeType !== 1 || !(topLevel as Element).hasAttribute('slot')) return true;
+    if (!topLevel || topLevel.nodeType !== 1 || !(topLevel as Element).getAttribute('slot')) return true;
     return record.target === topLevel && record.attributeName === 'slot';
   }
 
@@ -873,14 +904,10 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
     if (!ownerWindow) return;
     this.membershipSyncQueued = true;
     ownerWindow.queueMicrotask(() => {
+      // A retired generation's flag was already reset; a newer one may have queued its own sync.
+      if (this.membershipObserverGeneration !== generation) return;
       this.membershipSyncQueued = false;
-      if (
-        this.membershipObserverGeneration === generation &&
-        this.isConnected &&
-        this.ownerDocument === ownerDocument
-      ) {
-        this.syncRadios();
-      }
+      if (this.isConnected && this.ownerDocument === ownerDocument) this.syncRadios();
     });
   }
 
@@ -1012,9 +1039,6 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
       errorText: this.errorText, withHint: this.withHint, helpText: this.helpText,
     });
     const describedBy = supporting.describedBy;
-    // A direct JS property write bypasses the reflected-attribute converter, so re-normalize here
-    // too -- an out-of-vocabulary orientation must never reach aria-orientation.
-    const ariaOrientation = RADIO_GROUP_ORIENTATION.normalize(this.orientation);
     // Flush at both ends: the host is a block box, so template whitespace beside the base would
     // render as blank lines under an inherited preserving `white-space`.
     return html`<div part="base" role="radiogroup"
@@ -1023,7 +1047,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
         aria-describedby=${describedBy ?? nothing}
         aria-required=${this.required ? 'true' : 'false'}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-orientation=${ariaOrientation}
+        aria-orientation=${this.orientation}
         aria-invalid=${supporting.hasError ||
           (!this.barredFromValidation && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
         @keydown=${this.onKeyDown}

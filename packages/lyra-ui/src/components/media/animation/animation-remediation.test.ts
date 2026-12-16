@@ -188,6 +188,31 @@ describe('lr-animation remediation', () => {
     }
   });
 
+  for (const instant of ['reduced motion', 'a disabled registration', 'a zero duration'] as const) {
+    it(`finishes a replay started by its own lr-finish listener under ${instant}`, async () => {
+      await setReducedMotion(instant === 'reduced motion' ? 'reduce' : 'no-preference');
+      let cleanup = (): void => {};
+      let replays = 0;
+      const { el, events } = await mountAnimation((element) => {
+        element.name = 'fade-in';
+        element.iterations = 1;
+        if (instant === 'a zero duration') element.duration = 0;
+        if (instant === 'a disabled registration') cleanup = setAnimation(element, 'animation.fade-in', { keyframes: [] });
+        element.play = true;
+        element.addEventListener('lr-finish', () => { if (++replays === 1) element.start(); });
+      });
+      try {
+        await waitUntil(() => replays === 2, 'the synchronous replay never finished');
+        await el.updateComplete;
+        expect([el.play, events.join()]).to.deep.equal([false, 'start,finish,start,finish']);
+      } finally {
+        cleanup();
+        el.remove();
+        await setReducedMotion('no-preference');
+      }
+    });
+  }
+
   it('snaps a disabled registration to its end at playback rate 0 without reduced motion', async () => {
     await setReducedMotion('no-preference');
     let cleanup = (): void => {};

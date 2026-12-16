@@ -53,7 +53,7 @@ export const styles = css`
     --_lr-map-action-fill: var(--lr-map-action-hover-bg, var(--lr-color-surface-raised));
   }
   [part='scene-toggle']:where(:not(:disabled):active), button[part='scene-item']:where(:not(:disabled):active), [part='scene-pagination'] button:where(:not(:disabled):active) {
-    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-color-surface-raised)')});
+    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-action-hover-bg, var(--lr-color-surface-raised))')});
   }
   [part='scene-toggle']:focus-visible, button[part='scene-item']:focus-visible, [part='scene-pagination'] button:focus-visible {
     ${focusRing}
@@ -79,7 +79,7 @@ export const styles = css`
   /* Covers the whole placeholder: any press on it starts the map, and the label stays centered. */
   [part='initialization-activate'] {
     ${iconHitTarget}
-    position: absolute; inset: 0; z-index: 1; pointer-events: auto;
+    position: absolute; inset: 0; z-index: var(--lr-layer-content); pointer-events: auto;
     display: grid; place-items: center; padding: var(--lr-space-m);
     border: 0; background: transparent; color: var(--lr-color-text); font: inherit; cursor: pointer;
     overflow-wrap: anywhere;
@@ -136,7 +136,7 @@ export const styles = css`
     --_lr-map-action-fill: var(--lr-map-action-hover-bg, var(--lr-color-surface-raised));
   }
   :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):where(:not(:disabled):active) {
-    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-color-surface-raised)')});
+    --_lr-map-action-fill: var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-action-hover-bg, var(--lr-color-surface-raised))')});
   }
   :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):focus-visible { ${focusRing} }
   :is([part='pick-center'], [part='pick-cancel'], [part='drawing-add'], [part='drawing-undo'], [part='drawing-complete'], [part='drawing-cancel'], [part='anchor-close']):where(:disabled) { ${disabledControl} }
@@ -150,7 +150,7 @@ export const styles = css`
   [part='drawing-vertex']:where(:not(:disabled):hover) > span { background: var(--lr-map-drawing-vertex-hover-bg, ${hoverFill('var(--lr-map-drawing-color, var(--lr-color-brand))')}); }
   [part='drawing-vertex']:where(:not(:disabled):active) { cursor: grabbing; }
   [part='drawing-vertex']:where(:not(:disabled):active) > span { background: var(--lr-map-drawing-vertex-active-bg, ${activeFill('var(--lr-map-drawing-color, var(--lr-color-brand))')}); }
-  [part='drawing-measurements'] { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  [part='drawing-measurements'] { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: var(--lr-layer-content); }
   [part='drawing-measurement'] {
     position: absolute; transform: translate(-50%, -50%); white-space: nowrap; unicode-bidi: plaintext;
     padding: 0 var(--lr-space-2xs); border-radius: var(--lr-radius-xs);
@@ -490,7 +490,9 @@ export const styles = css`
     overflow: auto;
     /* Reserve the scrollbar gutter so this scrolling overlay does not punch a transparent
        rectangle into the composited WebGL canvas in Chromium. */
-    scrollbar-gutter: stable;
+    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, stable);
+    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
+    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
     box-sizing: border-box;
     gap: var(--lr-map-legend-gap, var(--lr-space-xs));
     padding: var(--lr-map-legend-padding, var(--lr-space-xs) var(--lr-space-s));
@@ -1257,7 +1259,7 @@ export const styles = css`
     color: var(--lr-map-popup-close-button-hover-color, var(--lr-color-brand));
   }
   [part='anchor-close']:where(:active) {
-    --_lr-map-action-fill: var(--lr-map-popup-close-button-active-bg, var(--lr-map-action-active-bg, ${activeFill('var(--lr-color-brand-quiet)')}));
+    --_lr-map-action-fill: var(--lr-map-popup-close-button-active-bg, var(--lr-map-action-active-bg, ${activeFill('var(--lr-map-popup-close-button-hover-bg, var(--lr-map-action-hover-bg, var(--lr-color-brand-quiet)))')}));
     color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
   }
   /* anchorCloseAppearance='icon': the same borderless icon button lr-map-anchor renders, outside the
@@ -1280,14 +1282,14 @@ export const styles = css`
   }
   @media (forced-colors: active) {
     /* Forced colors flatten the icon close button's hover and pressed fills, so give it a system edge. */
-    [part='anchor-close'][data-appearance='icon']:where(:hover),
-    .maplibregl-popup-close-button:where(:hover) {
+    [part='anchor-close'][data-appearance='icon']:where(:hover:not(:focus-visible)),
+    .maplibregl-popup-close-button:where(:hover:not(:focus-visible)) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
     /* The whole edge is set, so a keyboard or touch press without hover still draws it inside. */
-    [part='anchor-close'][data-appearance='icon']:where(:active),
-    .maplibregl-popup-close-button:where(:active) {
+    [part='anchor-close'][data-appearance='icon']:where(:active:not(:focus-visible)),
+    .maplibregl-popup-close-button:where(:active:not(:focus-visible)) {
       outline: var(--lr-border-width-medium) double Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
@@ -1335,10 +1337,10 @@ export const styles = css`
       text-decoration-thickness: var(--lr-border-width-medium);
     }
     /* Author fills are replaced here, so hover on a native control gets a system-colour edge. */
-    .maplibregl-ctrl-group button:hover:not(:disabled),
-    .maplibregl-ctrl-attrib-button:hover,
-    details:where(:not([inert])) > [part='layers-trigger']:hover,
-    .map-layers-picker:where(:not([data-disabled])) > summary:hover,
+    .maplibregl-ctrl-group button:hover:not(:disabled, :focus-visible),
+    .maplibregl-ctrl-attrib-button:hover:not(:focus-visible),
+    details:where(:not([inert])) > [part='layers-trigger']:hover:not(:focus-visible),
+    .map-layers-picker:where(:not([data-disabled])) > summary:hover:not(:focus-visible),
     .map-layers-option:where(:not(:has(input:disabled))):hover {
       outline: var(--lr-border-width-thin) solid Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));

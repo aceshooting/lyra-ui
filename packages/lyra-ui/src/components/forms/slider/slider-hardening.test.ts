@@ -156,3 +156,23 @@ describe('lr-slider template whitespace', () => {
     expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });
+
+describe('lr-slider same-task thumb focus', () => {
+  it('relays no focus from a thumb an ancestor fieldset disabled in this task', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-slider aria-label="Level"></lr-slider></fieldset>`);
+    const el = fieldset.querySelector('lr-slider')!;
+    await el.updateComplete;
+    let focuses = 0;
+    el.addEventListener('focus', () => focuses++);
+    fieldset.disabled = true;
+    thumb(el).focus();
+    expect(el.shadowRoot!.activeElement === thumb(el), 'the thumb is still focusable').to.equal(true);
+    expect(focuses).to.equal(0);
+    expect(el.matches(':state(focused)')).to.equal(false);
+    thumb(el).blur();
+    fieldset.disabled = false;
+    await el.updateComplete;
+    thumb(el).focus();
+    expect(focuses, 'an enabled thumb still relays').to.equal(1);
+  });
+});

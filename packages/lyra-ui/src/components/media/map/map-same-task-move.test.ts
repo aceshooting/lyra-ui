@@ -1,26 +1,19 @@
 import { expect, waitUntil } from '@open-wc/testing';
 import '../../lr-map.js';
-import { ScriptedOverlayMap, originalGetContext, liveScriptedMap } from '../../../../test/map-scripted-engine.js';
-
-const OriginalIntersectionObserver = window.IntersectionObserver;
+import { installMapEnvironment } from '../../../../test/map-environment.js';
+import { ScriptedOverlayMap, liveScriptedMap } from '../../../../test/map-scripted-engine.js';
 
 describe('lr-map same-task DOM move', () => {
+  let restoreEnvironment: (() => void) | undefined;
+
   beforeEach(() => {
     ScriptedOverlayMap.instances = [];
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-        if (contextId === 'webgl2') return {};
-        return originalGetContext.call(this, contextId as never, ...(rest as []));
-      },
-    });
+    restoreEnvironment = installMapEnvironment();
   });
 
   afterEach(() => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, writable: true, value: OriginalIntersectionObserver });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true, value: originalGetContext });
+    restoreEnvironment?.();
+    restoreEnvironment = undefined;
   });
 
   it('keeps the native map across a same-task move and rebuilds it after a real disconnect', async () => {

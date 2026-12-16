@@ -12,6 +12,7 @@ import '../../lr-button.js';
 import '../../lr-icon-button.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 type PositionedOverlay = LyraPopover | LyraTooltip;
 
@@ -3772,6 +3773,51 @@ describe('popover strategy, transient state, and external anchor teardown', () =
         console.warn = originalWarn;
       }
       expect(anchor.hasAttribute('aria-expanded')).to.equal(false);
+    });
+  }
+});
+
+describe('template whitespace under a preserving white-space', () => {
+  const cases = {
+    'lr-popover': html`<lr-popover closable><button slot="trigger">Open</button><span>Body</span></lr-popover>`,
+    'lr-popover with a hover bridge': html`<lr-popover trigger="click hover" hover-bridge><button slot="trigger">Open</button><span>Body</span></lr-popover>`,
+    'lr-dropdown with an owned menu': html`<lr-dropdown aria-label="Actions"><button slot="trigger">Open</button><lr-menu-item>Copy</lr-menu-item></lr-dropdown>`,
+    'lr-tooltip': html`<lr-tooltip><button>Open</button><span slot="content">Body</span></lr-tooltip>`,
+    'lr-tooltip with a named trigger': html`<lr-tooltip><button slot="trigger">Open</button>Body</lr-tooltip>`,
+  };
+  for (const [name, template] of Object.entries(cases)) {
+    it(`renders none of its own formatting: ${name}`, async () => {
+      // The part rule covers a surface whose own white-space reset the application overrides.
+      // The block margins leave room on both sides, so both twins resolve the same placement.
+      const scope = await fixture<HTMLDivElement>(html`<div style="padding-block: 120px"
+        ><style>.ws-pre > ::part(popup) { white-space: pre-wrap; }</style
+        ><div class="ws-pre" style="white-space: pre-wrap">${template}</div
+        ><div style="white-space: normal">${template}</div
+      ></div>`);
+      const [preserved, normal] = [...scope.querySelectorAll(':scope > div')] as [HTMLElement, HTMLElement];
+      const el = preserved.querySelector('lr-popover, lr-dropdown, lr-tooltip') as PositionedOverlay;
+      const twin = normal.querySelector('lr-popover, lr-dropdown, lr-tooltip') as PositionedOverlay;
+      await el.updateComplete;
+      await twin.updateComplete;
+      expect(renderedTemplateWhitespace(el.shadowRoot!), 'closed').to.deep.equal([]);
+      expect(preserved.getBoundingClientRect().height).to.be.closeTo(normal.getBoundingClientRect().height, 0.5);
+      expect(el.getBoundingClientRect().width).to.be.closeTo(twin.getBoundingClientRect().width, 0.5);
+
+      const size = async (overlay: PositionedOverlay): Promise<DOMRect> => {
+        const shown = oneEvent(overlay, 'lr-after-show');
+        void overlay.show();
+        await shown;
+        if (overlay === el) expect(renderedTemplateWhitespace(el.shadowRoot!), 'open').to.deep.equal([]);
+        const rect = positionedPopup(overlay).getBoundingClientRect();
+        const hidden = oneEvent(overlay, 'lr-after-hide');
+        void overlay.hide();
+        await hidden;
+        return rect;
+      };
+      const open = await size(el);
+      const expected = await size(twin);
+      expect(open.height, 'surface height').to.be.closeTo(expected.height, 0.5);
+      expect(open.width, 'surface width').to.be.closeTo(expected.width, 0.5);
     });
   }
 });

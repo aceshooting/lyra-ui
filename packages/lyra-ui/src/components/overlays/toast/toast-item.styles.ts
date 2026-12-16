@@ -228,7 +228,7 @@ export const styles = css`
     --_lr-icon-button-color-active-default: var(--lr-toast-close-button-active-color, var(--lr-color-text));
     --_lr-icon-button-background-hover-default: var(--lr-toast-close-button-hover-bg, transparent);
     --_lr-icon-button-background-active-default: var(--lr-toast-close-button-active-bg,
-      ${activeFill('transparent')});
+      ${activeFill('var(--lr-toast-close-button-hover-bg, transparent)')});
     position: relative;
     display: inline-grid;
     flex: 0 0 auto;

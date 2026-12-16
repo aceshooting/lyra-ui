@@ -327,3 +327,136 @@ describe('lr-select: reduced motion and forced colours', () => {
     }
   });
 });
+
+describe('lr-select: closed-set attributes', () => {
+  const sets = [
+    ['size', 'size', 'm'],
+    ['appearance', 'appearance', 'outlined'],
+    ['placement', 'placement', 'bottom'],
+    ['label-display', 'labelDisplay', 'visible'],
+    ['label-placement', 'labelPlacement', 'top'],
+    ['sync', 'sync', undefined],
+  ] as const;
+  for (const [attribute, property, fallback] of sets) {
+    it(`replaces an unsupported ${attribute} in markup, setAttribute() and property writes`, async () => {
+      const host = await fixture<HTMLDivElement>(`<div><lr-select label="Fruit" ${attribute}="bogus"></lr-select></div>`);
+      const el = host.querySelector<LyraSelect>('lr-select')!;
+      const loose = el as unknown as Record<string, unknown>;
+      await settle(el);
+      const reflected = fallback ?? null;
+      expect([loose[property], el.getAttribute(attribute)], 'markup').to.deep.equal([fallback, reflected]);
+      el.setAttribute(attribute, 'still-bogus');
+      await settle(el);
+      expect([loose[property], el.getAttribute(attribute)], 'setAttribute').to.deep.equal([fallback, reflected]);
+      loose[property] = 'bogus';
+      expect(loose[property], 'synchronous property readback').to.equal(fallback);
+    });
+  }
+
+  it('keeps reflecting the declared defaults on a bare select', async () => {
+    const el = await fixture<LyraSelect>(html`<lr-select label="Fruit"></lr-select>`);
+    await settle(el);
+    expect(sets.map(([attribute]) => el.getAttribute(attribute))).to.deep.equal(['m', 'outlined', 'bottom', 'visible', 'top', null]);
+  });
+});
+
+describe('lr-select: previousValue', () => {
+  it('reports only the visible previous selection', async () => {
+    const el = await multiSelect();
+    el.value = ['', 'a'];
+    await settle(el);
+    const previous: unknown[] = [];
+    for (const name of ['lr-change-request', 'lr-input', 'lr-change']) {
+      el.addEventListener(name, (event) => previous.push((event as CustomEvent<{ previousValue: unknown }>).detail.previousValue));
+    }
+    await el.show();
+    el.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-value="b"]')!.click();
+    await settle(el);
+    expect(previous).to.deep.equal([['a'], ['a'], ['a']]);
+  });
+});
+
+describe('lr-select: adornment insets', () => {
+  async function adorned(style: string): Promise<{ wrap: HTMLElement; el: LyraSelect }> {
+    const wrap = await fixture<HTMLElement>(`<div style="${style}"><lr-select multiple label="Fruit">
+      <span slot="start" style="display:inline-block;inline-size:40px;block-size:10px"></span>
+      <span slot="end" style="display:inline-block;inline-size:40px;block-size:10px"></span>
+      <lr-option value="a">A selection label long enough to fill the whole row of chips</lr-option>
+    </lr-select></div>`);
+    const el = wrap.querySelector<LyraSelect>('lr-select')!;
+    // Uncapped, so the chip spans exactly the room the row leaves it.
+    el.style.setProperty('--tag-max-size', '100%');
+    el.value = ['a'];
+    await frames(el);
+    return { wrap, el };
+  }
+  async function frames(el: LyraSelect): Promise<void> {
+    await settle(el);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    await settle(el);
+  }
+  const edges = (el: LyraSelect) => {
+    const rect = (name: string) => part(el, name).getBoundingClientRect();
+    return { start: rect('start'), end: rect('end'), tag: rect('tag') };
+  };
+
+  it('keeps a chip that fills the row clear of both adornments', async () => {
+    const { el } = await adorned('inline-size: 18rem');
+    const { start, end, tag } = edges(el);
+    expect(tag.left, 'start').to.be.at.least(start.right);
+    expect(end.left - tag.right, 'end separation').to.be.above(1);
+    expect(end.left - tag.right, 'the chip fills the row').to.be.below(24);
+  });
+
+  it('measures the adornments in layout pixels under a scaled ancestor', async () => {
+    const { el } = await adorned('inline-size: 18rem; transform: scale(0.5); transform-origin: 0 0');
+    const { start, end, tag } = edges(el);
+    expect(tag.left, 'start').to.be.at.least(start.right);
+    expect(tag.right, 'end').to.be.at.most(end.left);
+  });
+
+  it('forgets the insets of adornments removed outside multiple mode', async () => {
+    const { el } = await adorned('inline-size: 18rem');
+    el.multiple = false;
+    await frames(el);
+    for (const node of el.querySelectorAll('span')) node.remove();
+    await frames(el);
+    el.multiple = true;
+    await frames(el);
+    const bare = await fixture<LyraSelect>(html`<lr-select multiple label="Fruit" style="inline-size: 18rem; --tag-max-size: 100%">
+      <lr-option value="a">A selection label long enough to fill the whole row of chips</lr-option>
+    </lr-select>`);
+    bare.value = ['a'];
+    await frames(bare);
+    expect(part(el, 'tag').getBoundingClientRect().width).to.be.closeTo(part(bare, 'tag').getBoundingClientRect().width, 0.5);
+  });
+});
+
+describe('lr-select: disabled forced colours', () => {
+  it('paints the trigger and chip edges of a disabled select in GrayText', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div>
+      <span style="color: GrayText">gray</span>
+      ${(['filled', 'accent', 'plain'] as const).map(appearance => html`<lr-select disabled multiple label="Fruit"
+        appearance=${appearance} style="--lr-form-control-transition: none"><lr-option value="a">Apple</lr-option></lr-select>`)}
+    </div>`);
+    const selects = [...wrap.querySelectorAll<LyraSelect>('lr-select')];
+    for (const el of selects) el.value = ['a', 'gone'];
+    await Promise.all(selects.map(settle));
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const gray = getComputedStyle(wrap.querySelector('span')!).color;
+      for (const el of selects) {
+        const borders = [part(el, 'trigger'), ...parts(el, 'tag')].map(node => getComputedStyle(node).borderTopColor);
+        expect(borders, el.appearance).to.deep.equal([gray, gray, gray]);
+      }
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+});

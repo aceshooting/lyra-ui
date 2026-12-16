@@ -1929,12 +1929,11 @@ it('shares selection endpoints and editing hints with the rendered input', async
   el.enterkeyhint = 'go';
   el.autocorrect = false;
   await el.updateComplete;
-  expect(el.input!.inputMode).to.equal('numeric');
-  const native = document.createElement('input');
-  native.setAttribute('enterkeyhint', 'go');
+  // The attributes are the contract; the IDL reflections are missing in some engines, where an
+  // IDL comparison would pass as undefined === undefined.
+  expect(el.input!.getAttribute('inputmode')).to.equal('numeric');
   expect(el.enterKeyHint).to.equal('go');
   expect(el.input!.getAttribute('enterkeyhint')).to.equal('go');
-  expect(el.input!.enterKeyHint).to.equal(native.enterKeyHint);
   expect(el.input!.getAttribute('autocorrect')).to.equal('off');
   el.selectionStart = 1;
   el.selectionEnd = 4;

@@ -17,7 +17,8 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { isAccessibilityVisible, nextId, srOnly } from '../../../internal/a11y.js';
 import { closeIcon, chevronIcon, minusIcon, playIcon, plusIcon } from '../../../internal/icons.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { renderInertPresentation } from '../../../internal/inert-presentation.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { animateRegistered, type RegisteredAnimationSpec } from '../../../internal/registered-animation.js';
 import type { LyraLightboxItem } from './lightbox-item.class.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -645,7 +646,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const images: LyraLightboxImage[] = [];
     for (const element of this.collectItems()) {
       const raw = element as Partial<LyraLightboxItem> & Element;
-      const src = raw.mediaSrc ?? safeMediaSrc(element.getAttribute('src')) ?? '';
+      const src = raw.mediaSrc ?? safeMediaSrcFor(this, element.getAttribute('src')) ?? '';
       const template = raw.slideTemplate ?? element.querySelector<HTMLTemplateElement>(':scope > template') ?? undefined;
       if (!src && !template) continue;
       const type = template ? 'custom' : (raw.type ?? element.getAttribute('type')) === 'video' ? 'video' : 'image';
@@ -657,7 +658,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
         element: element as LyraLightboxItem,
         type,
         ...(template ? { template } : {}),
-        thumbnail: raw.thumbnailSrc ?? safeMediaSrc(element.getAttribute('thumbnail')) ?? '',
+        thumbnail: raw.thumbnailSrc ?? safeMediaSrcFor(this, element.getAttribute('thumbnail')) ?? '',
         ...(Number.isFinite(width) && width > 0 ? { width } : {}),
         ...(Number.isFinite(height) && height > 0 ? { height } : {}),
       });
@@ -1505,7 +1506,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
       if (!image && !sourceMode) continue;
       const record = this.itemMode ? this.itemRecords[i] : undefined;
       const media = record ? record.thumbnail || (record.type === 'image' ? image?.src : '') : image?.thumbnail || image?.src;
-      const source = safeMediaSrc(media);
+      const source = safeMediaSrcFor(this, media);
       const active = i === current;
       const position = this.localize('lightboxImagePosition', undefined, {
         index: formatter.format(i + 1),
@@ -1533,7 +1534,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     const record = this.itemMode ? this.itemRecords[current] : undefined;
     const isVideo = record?.type === 'video';
     const isCustom = record?.type === 'custom';
-    const mediaSrc = isVideo ? safeMediaSrc(image?.src) ?? '' : '';
+    const mediaSrc = isVideo ? safeMediaSrcFor(this, image?.src) ?? '' : '';
     const sourceState = this.imageSource === undefined ? undefined : this.sourceController.state;
     const label = this.accessibleLabel?.trim()
       ? this.accessibleLabel
@@ -1580,11 +1581,11 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                 aria-label=${this.localize(zoomed ? 'zoomOut' : 'zoomIn')}
                 @click=${this.toggleZoom}
               >${zoomed
-                ? html`<slot name="zoom-out-icon">${minusIcon()}</slot>`
-                : html`<slot name="zoom-in-icon">${plusIcon()}</slot>`}</button>`
+                ? renderInertPresentation(html`<slot name="zoom-out-icon">${minusIcon()}</slot>`)
+                : renderInertPresentation(html`<slot name="zoom-in-icon">${plusIcon()}</slot>`)}</button>`
             : nothing}
           <button part="close-button" type="button" aria-label=${this.localize('close')} @click=${this.onCloseButtonClick}>
-            <slot name="close-icon">${closeIcon()}</slot>
+            ${renderInertPresentation(html`<slot name="close-icon">${closeIcon()}</slot>`)}
           </button>
         </div>
         <div class="media-layout" data-details-placement=${showDetails ? detailsPlacement : nothing}>
@@ -1608,7 +1609,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                     ?disabled=${!this.loop && current === 0}
                     @click=${this.previous}
                   >
-                    <span part="previous-glyph"><slot name="previous-icon">${chevronIcon()}</slot></span>
+                    ${renderInertPresentation(html`<slot name="previous-icon">${chevronIcon()}</slot>`, { part: 'previous-glyph' })}
                   </button>
                 `
               : nothing}
@@ -1622,8 +1623,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                     src=${mediaSrc}
                     poster=${ifDefined(record?.thumbnail || undefined)}
                     aria-label=${ifDefined(image?.alt || undefined)}
-                    width=${ifDefined(record?.width)}
-                    height=${ifDefined(record?.height)}
+                    width=${ifDefined(record?.width && finiteInteger(Math.round(record.width), 1, 1))}
+                    height=${ifDefined(record?.height && finiteInteger(Math.round(record.height), 1, 1))}
                   ></video>`)
                 : nothing}
               ${isCustom ? html`<slot name=${CUSTOM_SLIDE_SLOT}></slot>` : nothing}
@@ -1655,7 +1656,7 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
                     ?disabled=${!this.loop && current === count - 1}
                     @click=${this.next}
                   >
-                    <span part="next-glyph"><slot name="next-icon">${chevronIcon()}</slot></span>
+                    ${renderInertPresentation(html`<slot name="next-icon">${chevronIcon()}</slot>`, { part: 'next-glyph' })}
                   </button>
                 `
               : nothing}

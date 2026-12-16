@@ -220,7 +220,7 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled) {
+    :where([part='previous'], [part='next'], [part='trigger'], [part~='granularity'], [part='apply']):hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
     }
     [part~='granularity-pressed'],

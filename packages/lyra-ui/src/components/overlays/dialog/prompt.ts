@@ -1,13 +1,14 @@
 import type { DialogCloseReason } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
-import { LyraInput } from '../../forms/input/input.class.js';
+import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
 import {
   appendTransientDescription,
   createTransientAction,
   createTransientDialog,
+  registerTransientElements,
   transientActionLabel,
 } from './transient-dialog.js';
 
@@ -40,6 +41,10 @@ export interface PromptOptions {
   /** Space-separated classes added to the transient `<lr-dialog>`, so application styles can
    *  scope `--lr-dialog-*`, `--lr-input-*` and `--lr-button-*` tokens to prompts. */
   className?: string | undefined;
+  /** Document the dialog mounts into. Defaults to the current document. Another document (an
+   *  iframe or popup) must have the Lyra dialog elements registered in its own window; otherwise
+   *  the promise rejects. */
+  ownerDocument?: Document | undefined;
 }
 
 // Zero-specificity defaults, so any application rule (for example through `className`) wins.
@@ -47,6 +52,22 @@ const DESCRIPTION_ATTRIBUTE = `data-${tag('prompt-description')}`;
 const ACTION_ATTRIBUTE = `data-${tag('prompt-action')}`;
 const FIELD_ATTRIBUTE = `data-${tag('prompt-field')}`;
 const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin-block: 0 var(--lr-space-m); margin-inline: 0; color: var(--lr-color-text-quiet); }`;
+
+let inputRegistered: Promise<void> | undefined;
+
+/** Loads and registers everything a prompt renders; see `registerTransientElements()`. */
+function registerPromptElements(): Promise<void> {
+  inputRegistered ??= Promise.all([
+    import('../../forms/input/input.class.js'),
+    registerTransientElements(),
+  ]).then(([{ LyraInput }]) => {
+    defineElement('input', LyraInput);
+  }).catch((error: unknown) => {
+    inputRegistered = undefined;
+    throw error;
+  });
+  return inputRegistered;
+}
 
 /**
  * Ask for one line of text in a modal, resolving the submitted string, or `null` when the prompt
@@ -60,6 +81,9 @@ const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin-block: 0 var(-
  * duration of the call and removes it after the exit animation, and every dismissal funnels
  * through the dialog's own `close()`/`lr-close` path. Veto through `lr-hide` or `lr-close-request`
  * to keep it open. Focus returns to the opener once it settles.
+ *
+ * The dialog code loads on the first call, so the dialog mounts asynchronously: never look for it in
+ * the same task as the call. The promise rejects when that code fails to load.
  *
  * Styling: the title is the dialog's own header title, so `--lr-dialog-heading-*` and
  * `::part(heading)` apply. The field is an `<lr-input data-lr-prompt-field>`, so every
@@ -78,10 +102,7 @@ const PROMPT_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin-block: 0 var(-
  * });
  * if (name !== null) renameConversation(name);
  */
-export function prompt(options: PromptOptions): Promise<string | null> {
-  // The root re-exports this helper, so registration belongs to invocation rather than module
-  // evaluation. This keeps a bare root import pure without making the synchronous API async.
-  defineElement('input', LyraInput);
+export async function prompt(options: PromptOptions): Promise<string | null> {
   const {
     title,
     label,
@@ -95,12 +116,14 @@ export function prompt(options: PromptOptions): Promise<string | null> {
     headingLevel,
     className,
   } = options;
+  const ownerDocument = options.ownerDocument ?? document;
+  await registerPromptElements();
 
   return new Promise<string | null>((resolve) => {
-    const dialog = createTransientDialog({ title, size, headingLevel, className });
+    const dialog = createTransientDialog({ title, size, headingLevel, className }, ownerDocument, ['dialog', 'button', 'input']);
     if (description) appendTransientDescription(dialog, description, DESCRIPTION_ATTRIBUTE, PROMPT_STYLE);
 
-    const field = document.createElement(tag('input')) as LyraInput;
+    const field = ownerDocument.createElement(tag('input')) as LyraInput;
     field.label = label;
     field.value = value ?? '';
     if (placeholder) field.placeholder = placeholder;
@@ -152,11 +175,11 @@ export function prompt(options: PromptOptions): Promise<string | null> {
     });
 
     dialog.append(
-      createTransientAction(ACTION_ATTRIBUTE, 'cancel', transientActionLabel('cancel', cancelLabel), 'neutral', () => void dialog.close('cancel')),
-      createTransientAction(ACTION_ATTRIBUTE, 'confirm', transientActionLabel('confirm', confirmLabel), 'brand', submit),
+      createTransientAction(ownerDocument, ACTION_ATTRIBUTE, 'cancel', transientActionLabel('cancel', cancelLabel, ownerDocument), 'neutral', () => void dialog.close('cancel')),
+      createTransientAction(ownerDocument, ACTION_ATTRIBUTE, 'confirm', transientActionLabel('confirm', confirmLabel, ownerDocument), 'brand', submit),
     );
 
     dialog.open = true;
-    document.body.appendChild(dialog);
+    ownerDocument.body.appendChild(dialog);
   });
 }

@@ -2,7 +2,7 @@ import { emitValueEvents } from '../../../internal/value-events.js';
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { CheckedControlLabelController } from '../../../internal/checked-control-label.js';
@@ -239,11 +239,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   }
   static override styles = [LyraElement.styles, sizes, groupOptionSize, styles, appearanceStyles];
   static override properties = {
-    appearance: { reflect: true,
-      converter: RADIO_APPEARANCE,
-    },
+    appearance: { reflect: true, noAccessor: true, converter: RADIO_APPEARANCE },
     pill: { type: Boolean, reflect: true },
-    size: { reflect: true, converter: RADIO_SIZE },
+    size: { reflect: true, noAccessor: true, converter: RADIO_SIZE },
   };
 
   /**
@@ -256,12 +254,31 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
    * follows the tier like `<lr-radio-button>`'s, unless `--lr-radio-label-font-size` is set. An
    * owning group exposes its projected tier through `effectiveSize` without overwriting this
    * authored property; likewise, `effectiveName` reports aggregate name authority without rewriting
-   * `name`.
+   * `name`. An unsupported value resolves to `m`.
+   * @default 'm'
    */
-  size: LyraSize = 'm';
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = RADIO_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
 
-  /** WA-compatible visual mode. `button` keeps the same radio semantics and group ownership. */
-  appearance: RadioAppearance = 'default';
+  /** WA-compatible visual mode. `button` keeps the same radio semantics and group ownership. An
+   *  unsupported value resolves to `default`.
+   * @default 'default' */
+  get appearance(): RadioAppearance { return this._appearance; }
+  set appearance(next: RadioAppearance) {
+    const normalized = RADIO_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
+  private _appearance: RadioAppearance = 'default';
 
   /**
    * Rounds the control's own chrome into a pill instead of the shared control radius. A plain
@@ -408,18 +425,9 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** Size projected by the owning group without rewriting this option's authored `size`. */
   get effectiveSize(): LyraSize {
     const group = this.currentGroup();
-    return group ? RADIO_SIZE.normalize(group.size) : this._groupSize ?? RADIO_SIZE.normalize(this.size);
+    return group ? RADIO_SIZE.normalize(group.size) : this._groupSize ?? this.size;
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    // Lit's converters cover attributes and reflection only; a direct property write is clamped
-    // here, before render or reflection reads it.
-    if (changed.has('size')) this.size = RADIO_SIZE.normalizeReflected(this, 'size', this.size);
-    if (changed.has('appearance')) {
-      this.appearance = RADIO_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
-    }
-  }
   private syncFormState(): void {
     this.commitFormValue(this.value);
     this.updateValidity();
@@ -660,13 +668,17 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
       return selected;
     }
     if (!this.checked) {
+      const { isConnected, ownerDocument } = this;
       requestThenCommit({
         requestDetail: { checked: true, value: this.value },
         emitRequest: (detail, init: { cancelable: true }) =>
           this.emit('lr-radio-select-request', detail, init),
         guard: this.selectGuard,
         commit: () => {
-          if (isLiveDisabled(this) || this.checked) return;
+          // A listener that detached the radio, moved it to another document or handed it to a
+          // group took it out of the set the request was made in, so nothing commits.
+          if (isLiveDisabled(this) || this.checked || this.isConnected !== isConnected ||
+              this.ownerDocument !== ownerDocument || this.currentGroup()) return;
           this.setInteracted(true);
           this.checked = true;
           const detail = { checked: true, value: this.value };

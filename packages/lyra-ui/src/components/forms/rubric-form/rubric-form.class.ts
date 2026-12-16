@@ -505,6 +505,7 @@ export interface LyraRubricFormEventMap {
  * @cssprop [--lr-form-control-required-color=var(--lr-color-danger)] - Color of that marker,
  *   independently retunable from field errors.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while at least one `RubricKey` is `required` — this control has no
  *   `required` property of its own, so "required" means the rubric cannot be submitted empty.
  * @cssstate optional - Matches while no key is required (the complement of `required`).

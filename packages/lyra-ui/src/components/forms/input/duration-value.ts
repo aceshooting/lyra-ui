@@ -36,20 +36,29 @@ export function parseDurationDraft(text: string, unit: LyraDurationInputUnit, fo
   return durationWholeSeconds(value, unit) === seconds ? value : null;
 }
 
-/**
- * Whether `value` lies within floating-point error of an integer. The tolerance grows with the
- * magnitude: a minute amount of a few hundred thousand hours already carries ~1e-7 s of error
- * from the division by 60, which a fixed absolute tolerance would misread as a fraction.
- */
-export function nearInteger(value: number): boolean {
-  return Number.isFinite(value) && Math.abs(value - Math.round(value)) <= 1e-8 + Math.abs(value) * Number.EPSILON * 8;
-}
+/** Rounding error tolerated between an amount and the whole number it stands for. */
+const TOLERANCE = 1e-8;
 
 /** The whole, safe-integer seconds an amount in `unit` represents, or `null` for a fraction of a second. */
 export function durationWholeSeconds(value: number, unit: LyraDurationInputUnit): number | null {
   const seconds = value * (unit === 'seconds' ? 1 : 60);
   const whole = Math.round(seconds);
-  return Number.isSafeInteger(whole) && nearInteger(seconds) ? whole : null;
+  if (!Number.isSafeInteger(whole)) return null;
+  // A large minute amount carries more than the tolerance from the division by 60, so it counts as
+  // whole when it is the exact amount those seconds convert to.
+  return Math.abs(seconds - whole) <= TOLERANCE || (unit === 'minutes' && value === whole / 60) ? whole : null;
+}
+
+/** Whether `value` lies a whole number of `step`s from `min`; a positive `step`, all in `unit`. */
+export function durationMatchesStep(value: number, min: number, step: number, unit: LyraDurationInputUnit): boolean {
+  const [valueSeconds, minSeconds, stepSeconds] = [value, min, step].map(amount => durationWholeSeconds(amount, unit));
+  // Whole seconds divide exactly at any magnitude.
+  if (valueSeconds != null && minSeconds != null && stepSeconds) return (valueSeconds - minSeconds) % stepSeconds === 0;
+  const steps = (value - min) / step;
+  // The subtraction, the division and a decimal step each round, so the error grows with the
+  // ratio. Past a quarter step it can no longer tell a match from a mismatch, which is reported.
+  const tolerance = TOLERANCE + Math.abs(steps) * Number.EPSILON * 2;
+  return tolerance < 0.25 && Math.abs(steps - Math.round(steps)) <= tolerance;
 }
 
 export function formatDurationDraft(value: number | null, unit: LyraDurationInputUnit, format: LyraDurationInputFormat, locale: string): string {

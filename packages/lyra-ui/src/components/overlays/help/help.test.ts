@@ -2,10 +2,11 @@ import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/
 import { sendKeys } from '@web/test-runner-commands';
 import type { LyraHelp } from './help.class.js';
 import type { LyraPopover } from '../../lr-popover.js';
-import { registerLyraLocale, setLyraLocale } from '../../../internal/localization.js';
+import { registerLyraLocale } from '../../../internal/localization.js';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-help.js';
 import '../../lr-stat.js';
+import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 
 function parts(el: LyraHelp) {
   const popover = el.shadowRoot!.querySelector<LyraPopover>('[part~="popover"]')!;
@@ -21,6 +22,22 @@ async function mount(markup = html`<lr-help>Distinct accounts in the last 30 day
   return el;
 }
 
+// A test that switches the page locale must not leave it switched for the next one.
+restoreLyraLocaleAfterEach();
+
+it('lets an instance .strings override name the trigger and reach the DOM, and falls back once cleared', async () => {
+  const el = await mount();
+  const { control } = parts(el);
+  el.strings = { details: 'Plus de détails' };
+  await el.updateComplete;
+  await parts(el).trigger.updateComplete;
+  expect(control().getAttribute('aria-label')).to.equal('Plus de détails');
+  el.strings = {};
+  await el.updateComplete;
+  await parts(el).trigger.updateComplete;
+  expect(control().getAttribute('aria-label')).to.equal('Details');
+});
+
 it('names the trigger with the localized default, a registered catalog, or label', async () => {
   const el = await mount();
   const { control } = parts(el);
@@ -31,7 +48,6 @@ it('names the trigger with the localized default, a registered catalog, or label
   await el.updateComplete;
   await parts(el).trigger.updateComplete;
   expect(control().getAttribute('aria-label')).to.equal('Détails');
-  setLyraLocale('en');
 
   el.label = 'About monthly users';
   await el.updateComplete;

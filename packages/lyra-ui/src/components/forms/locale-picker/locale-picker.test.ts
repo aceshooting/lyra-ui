@@ -13,6 +13,7 @@ import { getRegisteredLyraLocales, registerLyraLocale, setLyraLocale, getLyraLoc
 import { localeNativeName } from '../../media/flag/language-map.js';
 import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
 import { setForcedColors } from "../../../../test/wtr-media.js";
+import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-locale-picker', 'show-flags');
@@ -34,6 +35,9 @@ before(() => {
   expectLocaleFallback('qaa-QA', ['loading']);
   expectLocaleFallback('x-lp-before-connect', ['loading']);
 });
+
+// Tests here switch the page locale; a failing one must not leave its locale for the next.
+restoreLyraLocaleAfterEach();
 
 const TEST_FLAG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E';
 setFlagUrlResolver(async () => TEST_FLAG_SRC);

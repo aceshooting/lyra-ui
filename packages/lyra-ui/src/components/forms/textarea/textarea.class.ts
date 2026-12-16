@@ -1,6 +1,6 @@
 import { TextareaWidthObserver, clearTextareaFit, fitTextareaToContent } from '../../../internal/textarea-auto-size.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { AutocorrectState, installNativeSelectionAccessors, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
+import { AutocorrectState, NativeTextSync, installNativeSelectionAccessors, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -210,6 +210,7 @@ class LyraTextareaBase extends LyraElement<LyraTextareaEventMap> {}
  * retunable without touching any other danger-coloured surface.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The live value is empty.
  * @cssstate required - Matches while `required` is set. Style with `lr-textarea:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
@@ -463,7 +464,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
 
   /** Selects the whole value, including one assigned earlier in the same task. */
   select(): void {
-    this.syncNativeValue();
     this.textareaEl?.select();
   }
 
@@ -473,7 +473,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     selectionEnd: number,
     selectionDirection: 'forward' | 'backward' | 'none' = 'none',
   ): void {
-    this.syncNativeValue();
     this.textareaEl?.setSelectionRange(
       selectionStart,
       selectionEnd,
@@ -514,7 +513,6 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   ): void {
     const ta = this.textareaEl;
     if (!ta) return;
-    this.syncNativeValue();
     setNativeRangeText(ta, replacement, start, end, selectMode);
     this.value = ta.value;
     this.fitToContent();
@@ -611,7 +609,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
    * `:state(invalid)`/`:state(user-invalid)`, which no native `<textarea required disabled>` does.
    */
   protected override updateValidity(): void {
-    this.syncNativeValue();
+    // Every value write ends here, so a native read or edit later in the same task sees it.
+    if (this.textareaEl) this.nativeText.write(this.textareaEl, this.value);
     if (isBarredFromValidation(this, this.internals)) {
       this[SET_ANCHORED_VALIDITY]({});
       return;
@@ -623,7 +622,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
       );
       return;
     }
-    const native = this.textareaEl;
+    // The native flags describe the host value only while the native text matches it.
+    const native = this.textareaEl?.value === this.value ? this.textareaEl : undefined;
     const own = lengthViolations(this.value, this.minlength, this.maxlength);
     const tooShort = Boolean(native?.validity.tooShort) || own.tooShort;
     const tooLong = Boolean(native?.validity.tooLong) || own.tooLong;
@@ -637,11 +637,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     );
   }
 
-  /** Writes the live value into the native textarea before a same-task native read or edit. */
-  private syncNativeValue(): void {
-    const native = this.textareaEl;
-    if (native && native.value !== this.value) native.value = this.value;
-  }
+  private readonly nativeText = new NativeTextSync();
 
   protected override publishCustomStates(): void {
     super.publishCustomStates();
@@ -662,6 +658,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   private renderedSupportingError = false;
 
   protected override updated(changed: PropertyValues): void {
+    this.nativeText.rendered(this.textareaEl, this.value);
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
@@ -693,6 +690,9 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   /** Restores the default and drops any pending `lr-input-settled` or count announcement for the
    *  edits the reset discarded. */
   override formResetCallback(): void {
+    // A restore of an identical value never reaches the setter's bump, yet still ends the edit.
+    this.inputGeneration++;
+    this.nativeText.invalidate();
     super.formResetCallback();
     this.settledDebounce.cancel();
     this.countAnnounceTimer.cancel();

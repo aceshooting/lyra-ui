@@ -66,7 +66,6 @@ import {
   type LocaleDateField,
 } from '../../../internal/locale-date.js';
 import {
-  clampDate,
   dateTimeFormat,
   parseISO,
   formatISO,
@@ -1048,7 +1047,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** Select one day, whole week, month (YYYY-MM) or year (YYYY). Month and year select one period in either mode.
    * Changing it keeps the selected period: a month or year becomes its first day (or month), a day its
-   * week, month or year, and a range keeps its first day.
+   * week, month or year, and a range keeps its first day. A week selected in single mode becomes its
+   * first day when the granularity returns to `day`.
    * @default 'day'
    */
   @property({ converter: granularityConverter })
@@ -1069,16 +1069,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     let source = dirty ? current : this.defaultValue;
     if (dirty && rebaseFromWeekStart !== undefined && source) {
       // Canonical values store week boundaries. Keep the centre of each selected week as
-      // its anchor when those boundaries move, including a pending range's sole endpoint. A
-      // week clamped at 0000-01-01 or 9999-12-31 is shorter than seven days, so the anchor
-      // never crosses that week's opposite boundary under the previous first day.
-      source = source.split('/').map((part, index) => {
+      // its anchor when those boundaries move, including a pending range's sole endpoint. Both
+      // endpoints of one week share that centre, so a week shortened at 0000-01-01 or 9999-12-31
+      // stays a single week.
+      source = source.split('/').map((part) => {
         const date = parseISO(part);
         if (!date) return part;
-        const shifted = localDate(date.getFullYear(), date.getMonth(), date.getDate() + (index === 0 ? 3 : -3));
-        const anchor = index === 0
-          ? clampDate(shifted, null, selectionWeekEnd(date, rebaseFromWeekStart))
-          : clampDate(shifted, selectionWeekStart(date, rebaseFromWeekStart), null);
+        const start = selectionWeekStart(date, rebaseFromWeekStart);
+        const days = inclusiveDayCount(start, selectionWeekEnd(date, rebaseFromWeekStart));
+        const anchor = localDate(start.getFullYear(), start.getMonth(), start.getDate() + Math.floor((days - 1) / 2));
         return formatISO(anchor) || part;
       }).join('/');
     }
@@ -1089,11 +1088,12 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   /** Re-expresses a value from another granularity so the new one keeps its period: a `YYYY` or
-   * `YYYY-MM` period becomes its first day, and a coarse granularity keeps a span's first day. */
+   * `YYYY-MM` period becomes its first day, and a granularity that selects one day or coarse
+   * period keeps a span's first day. */
   private periodSource(source: string): string {
     const coarse = /^\d{4}(?:-\d{2})?$/.test(source) ? parseCoarsePeriod(source) : null;
     if (coarse) return formatISO(coarse);
-    if (this.coarsePeriod && source.includes('/')) return source.slice(0, source.indexOf('/'));
+    if (!this.rangeMode && this.granularity !== 'week' && source.includes('/')) return source.slice(0, source.indexOf('/'));
     return source;
   }
 

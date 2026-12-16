@@ -2,6 +2,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-spinner.js';
 import type { LyraSpinner, LyraSpinnerLabelPlacement } from '../../lr-spinner.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 class SpinnerLabelForwardWrapper extends HTMLElement {
   constructor() {
@@ -347,25 +348,12 @@ it('stops the rendered indicator animation under prefers-reduced-motion', async 
   const el = (await fixture(html`<lr-spinner></lr-spinner>`)) as LyraSpinner;
   const indicator = el.shadowRoot!.querySelector<HTMLElement>('[part~="spinner-indicator"]')!;
   expect(getComputedStyle(indicator).animationName).to.equal('lr-spin');
-  const reducedRule = el.shadowRoot!.adoptedStyleSheets
-    .flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule && nested.selectorText.includes('spinner-indicator'),
-        ),
-    );
-  expect(reducedRule?.conditionText).to.equal('(prefers-reduced-motion: reduce)');
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(getComputedStyle(indicator).animationName).to.equal('none');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

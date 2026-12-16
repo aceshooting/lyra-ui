@@ -125,3 +125,29 @@ describe('lr-token-input barred validation and editing hints', () => {
     expect(editor(el)!.getAttribute('autocorrect')).to.equal('on');
   });
 });
+
+describe('lr-token-input native text after a commit', () => {
+  it('splices a range edit into the emptied draft in the task that committed it', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="Tags"></lr-token-input>`);
+    for (const text of ['alpha', 'alpha']) {
+      el.setRangeText(text, 0, 0);
+      // Rendered, so the native field holds the text a commit has to clear.
+      await el.updateComplete;
+      keydown(draftInput(el), 'Enter');
+      expect(draftInput(el).value, 'native text').to.equal('');
+      el.setRangeText('beta', 0, 0);
+      expect(el.inputValue).to.equal('beta');
+      el.inputValue = '';
+    }
+    expect(el.value, 'the second commit was a duplicate').to.deep.equal(['alpha']);
+  });
+
+  it('restores the inline editor to its draft when the native text drifted', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="Tags" editable .value=${['alpha']}></lr-token-input>`);
+    const field = await openEditor(el, 0);
+    field.value = 'drift';
+    el.inputMode = 'numeric';
+    await el.updateComplete;
+    expect([field.getAttribute('inputmode'), field.value]).to.deep.equal(['numeric', 'alpha']);
+  });
+});

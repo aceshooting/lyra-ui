@@ -20,6 +20,8 @@ import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
 import {
   LyraElement,
@@ -63,6 +65,7 @@ import {
   declaredDefaultConverter,
   autocorrectConverter,
   literalSetConverter,
+  optionalLiteralSetConverter,
   omittedEmptyStringConverter,
   spellcheckConverter,
   blankNumberConverter,
@@ -121,6 +124,7 @@ export type LyraComboboxPlacement = 'top' | 'bottom';
 export type LyraComboboxCommit = 'value' | 'text';
 const NO_SELECTION: readonly string[] = Object.freeze([]);
 const COMBOBOX_COMMIT = literalSetConverter<LyraComboboxCommit>(['value', 'text'], 'value');
+const COMBOBOX_SYNC = optionalLiteralSetConverter<PlaceSync>(['width', 'height', 'both']);
 const COMBOBOX_PLACEMENT = literalSetConverter<LyraComboboxPlacement>(['top', 'bottom'], 'bottom');
 
 /** The full shared `LyraAppearance` vocabulary, matching `<lr-select>`'s trigger. A value outside
@@ -1139,10 +1143,19 @@ export class LyraCombobox<
    * so a full-width trigger with short option labels gets a listbox that aligns to its own edges
    * instead of floating narrower in the middle -- the width clamp described above no longer
    * applies while this is set, since the anchor's own width is now the intentional bound. Changes
-   * apply live while the listbox is open.
+   * apply live while the listbox is open. An unsupported value, or removing the attribute, unsets it.
    * @default undefined
    */
-  @property({ reflect: true }) sync?: PlaceSync;
+  @property({ reflect: true, converter: COMBOBOX_SYNC })
+  get sync(): PlaceSync | undefined { return this._sync; }
+  set sync(next: PlaceSync | undefined) {
+    const normalized = COMBOBOX_SYNC.normalizeReflected(this, 'sync', next);
+    const old = this._sync;
+    if (old === normalized) return;
+    this._sync = normalized;
+    this.requestUpdate('sync', old);
+  }
+  private _sync?: PlaceSync;
   private readonly strategy = new PositioningStrategyState(this, 'fixed');
   /**
    * CSS positioning scheme the listbox is laid out with -- the property `<lr-select>`,
@@ -3295,9 +3308,11 @@ export class LyraCombobox<
     const rows = listbox.querySelectorAll<HTMLElement>('[part="option"]');
     if (rows.length <= requested) return clear();
     const boundary = rows[requested]!;
-    // Measured in the listbox's unscrolled coordinates: a scrolled list moves its rows up.
+    // Measured in the listbox's unscrolled layout coordinates: a scrolled list moves its rows up,
+    // and an ancestor `transform: scale()` scales the rects but not `scrollTop` or the cap itself.
     const cap =
-      boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top + listbox.scrollTop;
+      (boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top) /
+        layoutAxisExtent(listbox, 'height').scale + listbox.scrollTop;
     if (!Number.isFinite(cap) || cap <= 0) return clear();
     listbox.style.setProperty(
       'max-block-size',
@@ -3366,7 +3381,7 @@ export class LyraCombobox<
     }
     // `sync` is the one placement option that writes inline sizing onto the listbox, so a live
     // change has to re-run placement: the positioner releases the width it owns on the next setup.
-    if ((changed.has('topLayer') || changed.has('sync')) && !changed.has('open') && this.open && this.isConnected) {
+    if ((changed.has('topLayer') || changed.has('sync')) && (!changed.has('open') || this.openVetoed) && this.open && this.isConnected) {
       this.invalidateListboxPositioning();
       this.beginListboxPositioning();
     }
@@ -3871,10 +3886,15 @@ export class LyraCombobox<
     // activates. In particular, closing on input blur would remove a query-only clear button
     // before its native click. Tab still dismisses when focus leaves the whole trigger.
     if (this.containsControlFocus(event.relatedTarget)) return;
+    this.dismissOnFocusExit();
+  };
+
+  /** Focus left the whole control: free text is committed, then the popup closes. */
+  private dismissOnFocusExit(): void {
     this.restoreFocusOnClose = false;
     if (this.commitsText && this.textEdited && !isLiveDisabled(this) && !this.readonly) this.commitText(this.query);
     void this.hide();
-  };
+  }
 
   /**
    * Whether `target` keeps focus inside this control: the trigger row always, and the listbox
@@ -3889,18 +3909,13 @@ export class LyraCombobox<
     if (!this.sourceErrorShown) return false;
     const listbox = this.renderRoot.querySelector('[part="listbox"]');
     if (!listbox) return false;
-    if (listbox.contains(node)) return true;
-    // Slotted `source-error` content is light DOM: follow it up to the slot it is assigned to.
-    let child: Node | null = node;
-    while (child && child.parentNode !== this) child = child.parentNode;
-    const slot = child && isElementNode(child) ? child.assignedSlot : null;
-    return slot !== null && listbox.contains(slot);
+    // Slotted `source-error` content can be light DOM of this element or of a wrapper forwarding it.
+    return isElementNode(node) && composedContains(listbox, node);
   }
 
   private onListboxFocusOut = (event: FocusEvent): void => {
     if (!this.open || this.containsControlFocus(event.relatedTarget)) return;
-    this.restoreFocusOnClose = false;
-    void this.hide();
+    this.dismissOnFocusExit();
   };
 
   /** Focuses the filter input without the focus handler's implicit open. */

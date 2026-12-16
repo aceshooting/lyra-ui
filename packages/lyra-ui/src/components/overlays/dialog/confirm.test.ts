@@ -8,10 +8,12 @@ import type { LyraDialog } from '../../lr-dialog.js';
 import type { LyraButton } from '../../lr-button.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
-function getMountedDialog(): LyraDialog {
-  const dialog = [...document.querySelectorAll<LyraDialog>('lr-dialog')].at(-1);
-  if (!dialog) throw new Error('expected confirm() to mount an lr-dialog');
-  return dialog;
+async function getMountedDialog(): Promise<LyraDialog> {
+  // The dialog code loads on the first call, so the dialog mounts after it; a settled dialog may
+  // still be animating out.
+  const find = () => [...document.querySelectorAll<LyraDialog>('lr-dialog')].filter((dialog) => dialog.open).at(-1);
+  await waitUntil(() => find() !== undefined, 'confirm() mounts an open lr-dialog');
+  return find()!;
 }
 
 async function removed(): Promise<void> {
@@ -45,7 +47,7 @@ function footerButtons(dialog: LyraDialog): [LyraButton, LyraButton] {
 
 it('resolves true and removes the dialog when the confirm button is clicked', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   expect(dialog).to.exist;
   expect(dialog.open).to.be.true;
 
@@ -57,7 +59,7 @@ it('resolves true and removes the dialog when the confirm button is clicked', as
 
 it('resolves false and removes the dialog when the cancel button is clicked', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
 
   await press(footerButtons(dialog)[0]);
 
@@ -67,7 +69,7 @@ it('resolves false and removes the dialog when the cancel button is clicked', as
 
 it('resolves false and removes the dialog on Escape', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  await getMountedDialog().updateComplete;
+  await (await getMountedDialog()).updateComplete;
 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 
@@ -77,7 +79,7 @@ it('resolves false and removes the dialog on Escape', async () => {
 
 it('resolves false and removes the dialog on a backdrop click', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
 
   (dialog.shadowRoot!.querySelector('[part~="backdrop"]') as HTMLElement).click();
@@ -88,7 +90,7 @@ it('resolves false and removes the dialog on a backdrop click', async () => {
 
 it('plays the exit animation and emits lr-after-hide before removing the dialog', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
   const afterHide = oneEvent(dialog, 'lr-after-hide');
   await press(footerButtons(dialog)[1]);
@@ -101,7 +103,7 @@ it('plays the exit animation and emits lr-after-hide before removing the dialog'
 for (const duration of ['0ms', '1200ms']) {
   it(`removes a confirmation after its configured ${duration} exit animation`, async () => {
     const result = confirm({ title: 'Proceed?' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     dialog.style.setProperty('--hide-duration', duration);
     await dialog.updateComplete;
     const removal = removed();
@@ -114,7 +116,7 @@ for (const duration of ['0ms', '1200ms']) {
 
 it('renders no header close control, and both actions are registered lr-button elements', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
   const hasCloseControl = dialog.shadowRoot!.querySelector('[part~="close-button"]') !== null;
   const [cancelButton, confirmButton] = footerButtons(dialog);
@@ -129,7 +131,7 @@ it('renders no header close control, and both actions are registered lr-button e
 
 it('defaults cancelLabel to "Cancel" and confirmLabel to "Confirm"', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const [cancelButton, confirmButton] = footerButtons(dialog);
   expect(cancelButton.textContent).to.equal('Cancel');
   expect(confirmButton.textContent).to.equal('Confirm');
@@ -140,7 +142,7 @@ it('defaults cancelLabel to "Cancel" and confirmLabel to "Confirm"', async () =>
 
 it('honors custom confirmLabel/cancelLabel', async () => {
   const promise = confirm({ title: 'Proceed?', confirmLabel: 'Delete', cancelLabel: 'Keep' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const [cancelButton, confirmButton] = footerButtons(dialog);
   expect(cancelButton.textContent).to.equal('Keep');
   expect(confirmButton.textContent).to.equal('Delete');
@@ -166,7 +168,7 @@ it('falls through to a registered locale catalog for cancel/confirm when no labe
 
   try {
     const promise = confirm({ title: 'Proceed?' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     await dialog.updateComplete;
     const [cancelButton, confirmButton] = footerButtons(dialog);
     expect(cancelButton.textContent).to.equal('Annuler');
@@ -181,7 +183,7 @@ it('falls through to a registered locale catalog for cancel/confirm when no labe
 
 it('renders the description as body text when provided, omits it when not', async () => {
   const withDesc = confirm({ title: 'Proceed?', description: 'Are you sure?' });
-  const dialogWithDesc = getMountedDialog();
+  const dialogWithDesc = await getMountedDialog();
   await dialogWithDesc.updateComplete;
   const description = dialogWithDesc.querySelector('p')!;
   expect(description.textContent).to.equal('Are you sure?');
@@ -191,7 +193,7 @@ it('renders the description as body text when provided, omits it when not', asyn
   await withDesc;
 
   const withoutDesc = confirm({ title: 'Proceed?' });
-  const dialogWithoutDesc = getMountedDialog();
+  const dialogWithoutDesc = await getMountedDialog();
   expect((dialogWithoutDesc.querySelector('p')) == null).to.equal(true);
   await press(footerButtons(dialogWithoutDesc)[0]);
   await withoutDesc;
@@ -199,7 +201,7 @@ it('renders the description as body text when provided, omits it when not', asyn
 
 it('maps variant onto lr-button: brand by default, danger for destructive actions, cancel outlined', async () => {
   const neutral = confirm({ title: 'Proceed?' });
-  const neutralDialog = getMountedDialog();
+  const neutralDialog = await getMountedDialog();
   const [neutralCancel, neutralConfirm] = footerButtons(neutralDialog);
   const neutralState = [neutralCancel.variant, neutralCancel.appearance, neutralConfirm.variant, neutralConfirm.appearance];
   await press(neutralCancel);
@@ -207,7 +209,7 @@ it('maps variant onto lr-button: brand by default, danger for destructive action
   expect(neutralState).to.deep.equal(['neutral', 'outlined', 'brand', 'accent']);
 
   const danger = confirm({ title: 'Delete?', variant: 'danger' });
-  const dangerDialog = getMountedDialog();
+  const dangerDialog = await getMountedDialog();
   const dangerState = footerButtons(dangerDialog)[1].variant;
   await press(footerButtons(dangerDialog)[0]);
   await danger;
@@ -216,7 +218,7 @@ it('maps variant onto lr-button: brand by default, danger for destructive action
 
 it('applies --lr-button-* tokens to its actions', async () => {
   const promise = confirm({ title: 'Proceed?', className: 'x-themed-confirm' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const style = document.createElement('style');
   style.textContent = '.x-themed-confirm { --lr-button-font-weight: 300; }';
   document.head.append(style);
@@ -239,7 +241,7 @@ it('applies --lr-button-* tokens to its actions', async () => {
 // 10.0.0 removed the `tone` alias for `variant`; a stale `tone` must stay inert.
 it('no longer honors the removed "tone" spelling, rendering the neutral variant instead', async () => {
   const promise = confirm({ title: 'Delete?', tone: 'danger' } as unknown as ConfirmOptions);
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const variant = footerButtons(dialog)[1].variant;
   await press(footerButtons(dialog)[0]);
   await promise;
@@ -248,7 +250,7 @@ it('no longer honors the removed "tone" spelling, rendering the neutral variant 
 
 it('renders the title as the dialog header title, which names the dialog', async () => {
   const promise = confirm({ title: 'Delete conversation?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
 
   const heading = dialog.shadowRoot!.querySelector<HTMLElement>('[part~="heading"]')!;
@@ -269,7 +271,7 @@ it('renders the title as the dialog header title, which names the dialog', async
 
 it('forwards size, headingLevel and className to the dialog', async () => {
   const promise = confirm({ title: 'Delete?', size: 'l', headingLevel: '4', className: ' first  second ' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
   const state = {
     size: dialog.getAttribute('size'),
@@ -283,7 +285,7 @@ it('forwards size, headingLevel and className to the dialog', async () => {
 
 it('keeps the description defaults below application rules', async () => {
   const promise = confirm({ title: 'Delete?', description: 'Gone for good.', className: 'x-quiet-confirm' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const style = document.createElement('style');
   style.textContent = '.x-quiet-confirm p { color: rgb(1, 2, 3); }';
   document.head.append(style);
@@ -305,7 +307,7 @@ it('returns focus to the opener after it settles', async () => {
   try {
     await focusByKeyboard(opener);
     const promise = confirm({ title: 'Proceed?' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     await dialog.updateComplete;
     await press(footerButtons(dialog)[1]);
     expect(await promise).to.equal(true);
@@ -318,9 +320,10 @@ it('returns focus to the opener after it settles', async () => {
 
 it('mounts exactly one dialog per call and fully cleans it up after resolving', async () => {
   const promise = confirm({ title: 'Proceed?' });
+  const dialog = await getMountedDialog();
   expect(document.querySelectorAll('lr-dialog').length).to.equal(1);
 
-  await press(footerButtons(getMountedDialog())[1]);
+  await press(footerButtons(dialog)[1]);
   await promise;
   await removed();
 });
@@ -331,7 +334,7 @@ it('does not resolve a second time when both buttons are somehow activated', asy
   // double-resolve if a consumer's own code (or a flaky double-click)
   // fires a second close.
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const [cancelButton, confirmButton] = footerButtons(dialog);
 
   await press(confirmButton);
@@ -343,7 +346,7 @@ it('does not resolve a second time when both buttons are somehow activated', asy
 
 it('waits for capture-phase close vetoes before settling or removing the dialog', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   let settled = false;
   void promise.then(() => { settled = true; });
   const veto = (event: Event): void => event.preventDefault();
@@ -366,7 +369,7 @@ it('waits for capture-phase close vetoes before settling or removing the dialog'
 
 it('resolves false instead of hanging when the dialog is removed from the DOM by something other than a button', async () => {
   const promise = confirm({ title: 'Proceed?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
 
   dialog.remove();
@@ -376,7 +379,7 @@ it('resolves false instead of hanging when the dialog is removed from the DOM by
 
 it('is accessible while open', async () => {
   const promise = confirm({ title: 'Delete conversation?', description: 'This cannot be undone.' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
   await expect(dialog).to.be.accessible();
 
@@ -391,7 +394,7 @@ it('accepts a body-mounted confirmation above a native modal using the native po
   document.body.append(native);
   native.showModal();
   const result = confirm({ title: 'Confirm within native modal' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   let settled: boolean | undefined;
   void result.then(value => { settled = value; });
   try {
@@ -418,7 +421,7 @@ it('dismisses only the confirmation on native Escape and removes its transient h
   document.body.append(native);
   native.showModal();
   const result = confirm({ title: 'Dismiss within native modal' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   let settled: boolean | undefined;
   void result.then(value => { settled = value; });
   try {
@@ -437,7 +440,7 @@ it('dismisses only the confirmation on native Escape and removes its transient h
 
 it('waits for its own close and exit events when slotted content dismisses', async () => {
   const result = confirm({ title: 'Continue?' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   await dialog.updateComplete;
   const child = footerButtons(dialog)[0];
   child.dispatchEvent(new CustomEvent('lr-close', { bubbles: true, detail: { reason: 'cancel' } }));
@@ -458,7 +461,7 @@ it('labels its actions in the language of the body it mounts into', async () => 
   document.body.setAttribute('lang', 'x-test-confirm-body');
   try {
     const promise = confirm({ title: 'Proceed?' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     await dialog.updateComplete;
     const labels = footerButtons(dialog).map((button) => button.textContent);
     await press(footerButtons(dialog)[0]);
@@ -466,5 +469,35 @@ it('labels its actions in the language of the body it mounts into', async () => 
     expect(labels).to.deep.equal(['Abbrechen', 'Bestätigen']);
   } finally {
     document.body.removeAttribute('lang');
+  }
+});
+
+it('mounts into the requested owner document and rejects when that window has no dialog elements', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const owner = frame.contentDocument!;
+  try {
+    let failure: unknown;
+    await confirm({ title: 'Proceed?', ownerDocument: owner }).catch((error: unknown) => { failure = error; });
+    expect((failure as Error | undefined)?.name).to.equal('TypeError');
+    expect(owner.querySelector('lr-dialog') === null).to.equal(true);
+
+    for (const name of ['lr-dialog', 'lr-button']) {
+      const script = owner.createElement('script');
+      script.type = 'module';
+      script.src = new URL(`../../${name}.ts`, import.meta.url).href;
+      owner.head.append(script);
+      await frame.contentWindow!.customElements.whenDefined(name);
+    }
+    const result = confirm({ title: 'Proceed?', description: 'Inside the frame.', ownerDocument: owner });
+    await waitUntil(() => owner.querySelector<LyraDialog>('lr-dialog')?.open === true, 'the dialog mounts in the frame');
+    const dialog = owner.querySelector<LyraDialog>('lr-dialog')!;
+    expect(dialog.parentNode === owner.body).to.equal(true);
+    expect(document.querySelectorAll('lr-dialog').length).to.equal(0);
+    expect(frame.contentWindow!.getComputedStyle(dialog.querySelector('p')!).marginBlockStart).to.equal('0px');
+    await press(footerButtons(dialog)[1]);
+    expect(await result).to.equal(true);
+  } finally {
+    frame.remove();
   }
 });

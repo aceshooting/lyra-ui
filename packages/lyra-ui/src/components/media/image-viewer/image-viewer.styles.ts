@@ -341,15 +341,15 @@ export const styles = css`
     pointer-events: none;
   }
   @media (forced-colors: active) {
-    [part="fit-control"]:hover:not(:disabled),
-    [part="rotate-button"]:hover:not(:disabled),
-    [part="annotate-toggle"]:hover:not(:disabled) {
+    [part="fit-control"]:hover:not(:disabled, :focus-visible),
+    [part="rotate-button"]:hover:not(:disabled, :focus-visible),
+    [part="annotate-toggle"]:hover:not(:disabled, :focus-visible) {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
-    [part="fit-control"]:active:not(:disabled),
-    [part="rotate-button"]:active:not(:disabled),
-    [part="annotate-toggle"]:active:not(:disabled) {
+    [part="fit-control"]:active:not(:disabled, :focus-visible),
+    [part="rotate-button"]:active:not(:disabled, :focus-visible),
+    [part="annotate-toggle"]:active:not(:disabled, :focus-visible) {
       outline-style: double;
       outline-width: var(--lr-border-width-medium);
     }

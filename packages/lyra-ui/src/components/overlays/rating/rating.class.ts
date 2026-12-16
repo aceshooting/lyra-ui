@@ -215,6 +215,7 @@ const STAR_SOLID: SVGTemplateResult = svg`<svg width="1em" height="1em" viewBox=
  * @cssprop --symbol-size - Shoelace-compatible symbol size. It feeds the current `size` step when
  * `--lr-rating-size` is unset; the Lyra-prefixed property wins when both are set.
  * @cssprop [--symbol-spacing=var(--lr-space-xs)] - Compatibility spacing around symbols.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - A rating above zero is required. Style with `lr-rating:state(required)`.
  * @cssstate optional - No rating is required.
  * @cssstate valid - The control currently satisfies its constraints.

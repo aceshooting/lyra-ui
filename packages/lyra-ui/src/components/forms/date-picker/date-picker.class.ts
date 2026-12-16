@@ -853,9 +853,45 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     this.focusedDate = date ? formatISO(date) : '';
   }
 
+  /** The day a server rendered as today, from its markup. Only the hydrating render uses it. */
+  private serverToday: Date | null = null;
+
+  /**
+   * Hydration keeps the server's attributes as they are, so its first render must read the server's
+   * clock rather than this one. The update right after it moves to the browser's own today.
+   */
+  private adoptServerToday(): void {
+    let settled = false;
+    this.seedFirstRenderState(() => {
+      settled = true;
+      const adopted = this.serverToday;
+      if (!adopted) return;
+      this.serverToday = null;
+      this.viewPeriodAvailabilityCache.clear();
+      // A calendar that opened on the server's month follows the browser's unless it has moved.
+      if (!this.value && !this.focusedDate && this.viewDate.getFullYear() === adopted.getFullYear() &&
+          this.viewDate.getMonth() === adopted.getMonth()) {
+        const today = this.resolvedToday();
+        this.viewDate = localDate(today.getFullYear(), today.getMonth(), 1);
+      }
+      this.requestUpdate();
+    });
+    if (settled || typeof Node === 'undefined') return;
+    const marked = this.shadowRoot?.querySelector('[data-server-today]');
+    this.serverToday = parseISO(marked?.getAttribute('data-server-today') ?? '');
+    if (this.serverToday && !this.value && !this.focusedDate)
+      this.viewDate = localDate(this.serverToday.getFullYear(), this.serverToday.getMonth(), 1);
+  }
+
+  /** Serialized by a server render that read its own clock; absent from every settled browser render. */
+  private get serverTodayMark(): string | typeof nothing {
+    if (parseISO(this.today)) return nothing;
+    return typeof Node === 'undefined' || this.serverToday ? formatISO(this.resolvedToday()) : nothing;
+  }
+
   private resolvedToday(): Date {
     const configured = parseISO(this.today);
-    const today = configured ?? calendarAnchor(new Date(), this.timeZone);
+    const today = configured ?? this.serverToday ?? calendarAnchor(new Date(), this.timeZone);
     return localDate(today.getFullYear(), today.getMonth(), today.getDate());
   }
 
@@ -868,6 +904,7 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
     // willUpdate() layered under this class must still run.
+    if (!this.hasUpdated) this.adoptServerToday();
     if ((this.readonly || this.disabled) && this.rangePreview) this.rangePreview = null;
     // The value only changes availability through a pending day range (minRange/maxRange).
     const valueNeutral = this.effectiveMode !== 'range' || this.effectiveGranularity !== 'day';
@@ -1036,7 +1073,8 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     max: Date | null,
     today: Date
   ): Date | null {
-let lower = min ?? localDate(0);
+    if (this.allDatesDisabled) return null;
+    let lower = min ?? localDate(0);
     let upper = max ?? localDate(9999, 11, 31);
     if (this.disablePast && today > lower) lower = today;
     if (this.disableFuture && today < upper) upper = today;
@@ -1124,6 +1162,7 @@ const active = shadowFocusTarget(this);
     max: Date | null,
     today: Date
   ): Date | null {
+    if (this.allDatesDisabled) return null;
     let d = localDate(this.viewDate.getFullYear(), this.viewDate.getMonth(), 1);
     const lastVisibleMonth = addMonths(d, this.visibleMonths - 1);
     const boundEnd = localDate(
@@ -1623,6 +1662,7 @@ const active = shadowFocusTarget(this);
     // forever; returns null rather than landing focus on a disabled cell,
     // whose `.focus()` would be a silent no-op anyway.
     const firstEnabledFrom = (base: Date, dayStep: number): Date | null => {
+      if (this.allDatesDisabled) return null;
       let d = base;
       for (let i = 0; i < 366; i++) {
         if (d.getFullYear() < 0 || d.getFullYear() > 9999) return null;
@@ -2507,7 +2547,7 @@ const active = shadowFocusTarget(this);
     }
     const presets = this.renderPresets();
     const sidePresets = this.presetsPlacement === 'start' && presets !== nothing;
-    return html`<div part="base date-picker" ?data-side-presets=${sidePresets}
+    return html`<div part="base date-picker" ?data-side-presets=${sidePresets} data-server-today=${this.serverTodayMark}
       role=${hostAriaLabel(this) === null ? nothing : 'group'} aria-label=${hostAriaLabel(this) ?? nothing}>
       ${sidePresets ? presets : nothing}
       <div class="content">

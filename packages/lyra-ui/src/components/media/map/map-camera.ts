@@ -123,77 +123,92 @@ function readLength(value: unknown): number {
   } catch { return 0; }
 }
 
+/** What is left of one `fitToData()` read, and the containers it has already visited. */
+interface FitWalk {
+  remaining: number;
+  readonly seen: WeakSet<object>;
+}
+
 /**
- * Extends `extent` with every position of a GeoJSON `Feature` or `FeatureCollection`. Iterative,
- * so deeply nested input cannot exhaust the call stack. Every visited object and array spends one
- * unit of the `MAX_FIT_POSITIONS` budget and is visited at most once, so cyclic or self-referencing
- * input ends; a throwing getter or revoked proxy is skipped. The box is a plain west/east span:
- * data straddling the antimeridian frames the long way round.
+ * Depth-first walk of nested caller arrays. `visit` consumes one node and returns the array to
+ * descend into, if any. Slots are read one at a time, in order, and each spends one unit of the
+ * budget whatever it holds, so a huge, sparse or repeated array ends with the budget, never queues
+ * more than one cursor per open level, and keeps its leading entries when the budget runs out. An
+ * unreadable slot is skipped.
  */
-export function extendExtentWithGeoJson(extent: CoordinateExtent, geojson: unknown): void {
-  const budget = { remaining: MAX_FIT_POSITIONS };
-  const seen = new WeakSet<object>();
-  const stack: unknown[] = [geojson];
-  const pushAll = (items: unknown): void => {
-    for (let i = readLength(items) - 1; i >= 0 && budget.remaining > 0; i -= 1) {
-      let item: unknown;
-      try { item = (items as readonly unknown[])[i]; } catch { continue; }
-      stack.push(item);
-    }
+function walkFitNodes(root: unknown, walk: FitWalk, visit: (node: unknown) => unknown): void {
+  const cursors: { readonly items: readonly unknown[]; readonly length: number; next: number }[] = [];
+  const enter = (node: unknown): void => {
+    const items = visit(node), length = readLength(items);
+    if (length > 0) cursors.push({ items: items as readonly unknown[], length, next: 0 });
   };
-  while (stack.length > 0 && budget.remaining > 0) {
-    const node = stack.pop();
-    if (typeof node !== 'object' || node === null || seen.has(node)) continue;
-    seen.add(node);
-    budget.remaining -= 1;
-    switch (readField(node, 'type')) {
-      case 'FeatureCollection':
-        pushAll(readField(node, 'features'));
-        break;
-      case 'Feature':
-        stack.push(readField(node, 'geometry'));
-        break;
-      case 'GeometryCollection':
-        pushAll(readField(node, 'geometries'));
-        break;
-      case 'Point':
-      case 'MultiPoint':
-      case 'LineString':
-      case 'MultiLineString':
-      case 'Polygon':
-      case 'MultiPolygon':
-        extendExtentWithCoordinates(extent, readField(node, 'coordinates'), budget, seen);
-        break;
-      default:
-        break;
-    }
+  enter(root);
+  for (let cursor = cursors.at(-1); cursor && walk.remaining > 0; cursor = cursors.at(-1)) {
+    const index = cursor.next++;
+    // Leaving an exhausted array before descending keeps a chain of one-entry arrays flat.
+    if (cursor.next >= cursor.length) cursors.pop();
+    walk.remaining -= 1;
+    let entry: unknown;
+    try { entry = cursor.items[index]; } catch { continue; }
+    enter(entry);
   }
 }
 
-/** Walks a GeoJSON `coordinates` tree of any depth, spending one budget unit per array visited. */
-function extendExtentWithCoordinates(
-  extent: CoordinateExtent,
-  coordinates: unknown,
-  budget: { remaining: number },
-  seen: WeakSet<object>,
-): void {
-  const stack: unknown[] = [coordinates];
-  while (stack.length > 0 && budget.remaining > 0) {
-    const node = stack.pop();
-    const length = readLength(node);
-    if (length === 0 || seen.has(node as object)) continue;
-    seen.add(node as object);
-    budget.remaining -= 1;
-    try {
-      const array = node as readonly unknown[];
-      const first = array[0];
-      if (typeof first === 'number') {
-        extendExtent(extent, first, array[1]);
-      } else {
-        for (let i = length - 1; i >= 0 && stack.length < budget.remaining; i -= 1) stack.push(array[i]);
+/** Whether `node` is an object this walk has not visited yet; marks it visited. */
+function firstVisit(walk: FitWalk, node: unknown): node is object {
+  if (typeof node !== 'object' || node === null || walk.seen.has(node)) return false;
+  walk.seen.add(node);
+  return true;
+}
+
+/**
+ * Extends `extent` with every position of a GeoJSON `Feature` or `FeatureCollection`. Iterative,
+ * so deeply nested input cannot exhaust the call stack. Every array slot and nested geometry spends
+ * one unit of the `MAX_FIT_POSITIONS` budget and every container is visited at most once, so
+ * cyclic, sparse or self-referencing input ends; a throwing getter or revoked proxy is skipped. The
+ * box is a plain west/east span: data straddling the antimeridian frames the long way round.
+ */
+export function extendExtentWithGeoJson(extent: CoordinateExtent, geojson: unknown): void {
+  const walk: FitWalk = { remaining: MAX_FIT_POSITIONS, seen: new WeakSet() };
+  walkFitNodes(geojson, walk, (root) => {
+    for (let node = root; walk.remaining > 0 && firstVisit(walk, node);) {
+      switch (readField(node, 'type')) {
+        case 'FeatureCollection':
+          return readField(node, 'features');
+        case 'GeometryCollection':
+          return readField(node, 'geometries');
+        case 'Feature':
+          walk.remaining -= 1;
+          node = readField(node, 'geometry');
+          continue;
+        case 'Point':
+        case 'MultiPoint':
+        case 'LineString':
+        case 'MultiLineString':
+        case 'Polygon':
+        case 'MultiPolygon':
+          walk.remaining -= 1;
+          extendExtentWithCoordinates(extent, readField(node, 'coordinates'), walk);
+          return undefined;
+        default:
+          return undefined;
       }
+    }
+    return undefined;
+  });
+}
+
+/** Walks a GeoJSON `coordinates` tree of any depth on the caller's budget. */
+function extendExtentWithCoordinates(extent: CoordinateExtent, coordinates: unknown, walk: FitWalk): void {
+  walkFitNodes(coordinates, walk, (node) => {
+    if (readLength(node) === 0 || !firstVisit(walk, node)) return undefined;
+    try {
+      const array = node as readonly unknown[], first = array[0];
+      if (typeof first !== 'number') return array;
+      extendExtent(extent, first, array[1]);
     } catch { /* An unreadable entry contributes no position. */ }
-  }
+    return undefined;
+  });
 }
 
 /** The extent as a fit box, or `undefined` when no position was seen. */

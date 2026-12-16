@@ -427,3 +427,22 @@ describe('lr-lightbox strip, fit and forced colors', () => {
     });
   });
 });
+
+it('keeps slotted control icons decorative and out of the tab order', async () => {
+  const icons = ['close-icon', 'previous-icon', 'next-icon'];
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox open loop .images=${[{ src: pixel, alt: 'One' }, { src: pixel, alt: 'Two' }]}>
+    ${icons.map(name => html`<span slot=${name} tabindex="0">${name}</span>`)}</lr-lightbox>`);
+  await waitUntil(() => icons.every(name => el.shadowRoot!.querySelector(`slot[name="${name}"]`) !== null), 'every control renders');
+  const wrappers = icons.map(name => el.shadowRoot!.querySelector(`slot[name="${name}"]`)?.parentElement);
+  expect(wrappers.map(node => [node?.getAttribute('aria-hidden'), node?.hasAttribute('inert')]))
+    .to.deep.equal(icons.map(() => ['true', true]));
+  expect(['previous-glyph', 'next-glyph'].every(name => el.shadowRoot!.querySelector(`[part="${name}"]`) !== null)).to.equal(true);
+  await expect(el).to.be.accessible();
+});
+
+it('leaves the play glyph unmirrored under right-to-left text', async () => {
+  const el = await fixture<LyraLightboxItem>(html`<lr-lightbox-item dir="rtl" type="video" src="data:,"></lr-lightbox-item>`);
+  for (const node of el.shadowRoot!.querySelectorAll('[part="play-glyph"], [part="play-glyph"] svg')) {
+    expect(getComputedStyle(node).transform).to.equal('none');
+  }
+});

@@ -26,17 +26,18 @@ function paintedBox(viewport: HTMLElement) {
   return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
 }
 
-function viewportGeometry(viewport: HTMLElement) {
-  const rect = viewport.getBoundingClientRect();
-  const sx = viewport.offsetWidth ? rect.width / viewport.offsetWidth : 1;
-  const sy = viewport.offsetHeight ? rect.height / viewport.offsetHeight : 1;
-  return { left: rect.left + viewport.clientLeft * sx, top: rect.top + viewport.clientTop * sy, sx, sy };
+/** Client pixels per layout pixel along one axis, `1` for a degenerate (zero or nonfinite) scale. */
+function axisScale(painted: number, layout: number): number {
+  const scale = painted / layout;
+  return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
-/** Layout pixels per client pixel along each axis, `1` for a degenerate (zero or nonfinite) scale. */
-export function viewportPixelScale(viewport: HTMLElement): { sx: number; sy: number } {
-  const { sx, sy } = viewportGeometry(viewport);
-  return { sx: Number.isFinite(sx) && sx > 0 ? sx : 1, sy: Number.isFinite(sy) && sy > 0 ? sy : 1 };
+/** The viewport's inner top-left corner in client pixels, and its scale along each axis. */
+export function viewportGeometry(viewport: HTMLElement) {
+  const rect = viewport.getBoundingClientRect();
+  const sx = axisScale(rect.width, viewport.offsetWidth);
+  const sy = axisScale(rect.height, viewport.offsetHeight);
+  return { left: rect.left + viewport.clientLeft * sx, top: rect.top + viewport.clientTop * sy, sx, sy };
 }
 
 /** Reads a caller point once; an unreadable point (throwing getter, revoked proxy) is absent. */
@@ -73,7 +74,7 @@ export function captureViewAnchor(viewport: HTMLElement, requested?: LyraPanZoom
 export function restoreViewAnchor(viewport: HTMLElement, anchor: ViewAnchor): void {
   const box = paintedBox(viewport);
   const { left, top, sx, sy } = viewportGeometry(viewport);
-  if (!sx || !sy || !box.width || !box.height) return;
+  if (!box.width || !box.height) return;
   viewport.scrollBy({
     left: (box.left + anchor.u * box.width - left) / sx - (anchor.point?.x ?? viewport.clientWidth / 2),
     top: (box.top + anchor.v * box.height - top) / sy - (anchor.point?.y ?? viewport.clientHeight / 2),

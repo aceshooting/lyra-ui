@@ -1,3 +1,4 @@
+import { readScrollbarWidth } from '../../../../test/scrollbar-reporting.js';
 import {
   aTimeout,
   fixture,
@@ -36,6 +37,7 @@ import { toRgba } from '../../../../test/color-contrast.js';
 import '../../../translations/ar.js';
 import '../../../translations/fr.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 
 // The private paint seams below run synchronously, so the on-demand projection runtime loads first.
 before(() => loadMapDataLayerRuntime());
@@ -1612,6 +1614,9 @@ it('owns a bounded frozen legend snapshot and exposes an exact truncation result
   expect(legend.querySelector('[part="legend-limit"]')?.textContent?.trim()).to.equal(
     'Showing 1 through 100 of 150 categories',
   );
+  el.strings = { paginationSummary: '{total} {itemLabel}', items: { one: 'category', other: '{count} categories' } };
+  await el.updateComplete;
+  expect(legend.querySelector('[part="legend-limit"]')?.textContent?.trim()).to.equal('150 150 categories');
 });
 
 it('does not throw when legendProjection is assigned, e.g. from a lit-html property binding', async () => {
@@ -3803,21 +3808,12 @@ it('lets inherited CSS properties theme popup-close-button hover and active stat
   popup.append(close);
   el.shadowRoot!.append(popup);
 
-  const resolvedInShadow = (declaration: string, property: string): string => {
-    const probe = document.createElement('span');
-    probe.setAttribute('style', declaration);
-    el.shadowRoot!.append(probe);
-    const value = getComputedStyle(probe).getPropertyValue(property);
-    probe.remove();
-    return value;
-  };
-
   const rect = close.getBoundingClientRect();
   expect(rect.width, 'the close button has real geometry to point at').to.be.greaterThan(0);
   try {
     await hoverUntilMatched(close, 'the popup close button never reported :hover');
-    const expectedHoverBackground = resolvedInShadow('background: var(--lr-color-brand-quiet)', 'background-color');
-    const expectedHoverColor = resolvedInShadow('color: var(--lr-color-brand)', 'color');
+    const expectedHoverBackground = resolvedInShadow(el, 'background: var(--lr-color-brand-quiet)', 'background-color');
+    const expectedHoverColor = resolvedInShadow(el, 'color: var(--lr-color-brand)', 'color');
     // The hover rule retints background-color AND color, and both ease independently over
     // --lr-transition-fast. Polling only the background can therefore return on a frame whose
     // rounded color is still a step short of the brand token, so wait for the pair.
@@ -3829,9 +3825,9 @@ it('lets inherited CSS properties theme popup-close-button hover and active stat
     );
     expect(getComputedStyle(close).color).to.equal(expectedHoverColor);
     await sendMouse({ type: 'down' });
-    await waitUntil(() => getComputedStyle(close).backgroundColor === resolvedInShadow( 'background: color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))', 'background-color', ), 'close background color never reached its pressed value');
+    await waitUntil(() => getComputedStyle(close).backgroundColor === resolvedInShadow(el, 'background: color-mix(in oklab, var(--lr-color-brand-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))', 'background-color', ), 'close background color never reached its pressed value');
     expect(getComputedStyle(close).color).to.equal(
-      resolvedInShadow('color: var(--lr-color-brand)', 'color'),
+      resolvedInShadow(el, 'color: var(--lr-color-brand)', 'color'),
     );
     await sendMouse({ type: 'up' });
 
@@ -9631,3 +9627,13 @@ it('resolves a whitespace-only label to the localized map name but keeps an expl
   el.label = '';
   expect(read()).to.equal('');
 });
+
+it('lets the theme scrollbar tokens reach the scrolling legend', async () => {
+  const el = (await fixture(html`<lr-map engine="maplibre" style="--lr-theme-scrollbar-width: thin; --lr-theme-scrollbar-gutter: auto"></lr-map>`)) as LyraMap;
+  el.legend = [{ color: '#00f', label: 'One' }];
+  await el.updateComplete;
+  const legend = el.shadowRoot!.querySelector<HTMLElement>('[part="legend"]')!;
+  expect(readScrollbarWidth(legend, '[part="legend"]')).to.equal('thin');
+  if (CSS.supports('scrollbar-gutter', 'auto')) expect(getComputedStyle(legend).scrollbarGutter).to.equal('auto');
+});
+

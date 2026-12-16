@@ -160,9 +160,17 @@ it('renders no template indentation under an inherited preserving white-space', 
   >`);
   const el = wrapper.querySelector('lr-context-menu') as LyraContextMenu;
   await el.updateComplete;
-  expect(
-    renderedTemplateWhitespace(el.shadowRoot!, {
-      allow: (text) => text.getRootNode() !== el.shadowRoot,
-    }),
-  ).to.deep.equal([]);
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  const closedHeight = wrapper.getBoundingClientRect().height;
+  wrapper.style.whiteSpace = 'normal';
+  expect(closedHeight).to.be.closeTo(wrapper.getBoundingClientRect().height, 0.5);
+  wrapper.style.whiteSpace = 'pre-wrap';
+
+  const shown = oneEvent(el, 'lr-after-show');
+  el.showAt({ x: 20, y: 20 });
+  await shown;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  const hidden = oneEvent(el, 'lr-after-hide');
+  void el.hide();
+  await hidden;
 });

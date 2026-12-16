@@ -22,7 +22,7 @@ import type {
   HighlightActivateDetail,
   AnchorResultDetail,
 } from '../../../internal/document-anchors.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { clamp, finiteNumber } from '../../../internal/numbers.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
@@ -463,7 +463,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       this.revealTarget = null;
       this.mediaLayoutSize = null;
       this.settledImage = undefined;
-      const safeSrc = this.src ? safeMediaSrc(this.src) : null;
+      const safeSrc = this.src ? safeMediaSrcFor(this, this.src) : null;
       this.loadState = safeSrc ? { kind: 'loading' } : this.src ? { kind: 'error' } : { kind: 'idle' };
       if (this.hasUpdated && this.src && !safeSrc) this.announceLoadError();
     }
@@ -1026,7 +1026,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (this.loadState.kind === 'idle') {
       return html`<p class="empty-note">${this.localize('documentPreviewEmpty', undefined, { type: this.localize('documentPreviewTypeImage') })}</p>`;
     }
-    const safeSrc = safeMediaSrc(this.src);
+    const safeSrc = safeMediaSrcFor(this, this.src);
     const swapped = this.rotation === 90 || this.rotation === 270;
     const layout = this.mediaLayoutSize;
     const rotationFrameStyle: StyleInfo | null = layout

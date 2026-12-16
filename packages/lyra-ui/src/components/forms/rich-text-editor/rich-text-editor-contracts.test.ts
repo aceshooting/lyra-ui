@@ -457,6 +457,7 @@ describe('<lr-rich-text-editor> events, reentry, validity and lifecycle contract
     host.append(el);
     const early = el.editorReady;
     el.remove();
+    // wait-reason: a promise that never settles is the failure; bound the race against a fixed deadline
     expect(await Promise.race([early, new Promise((resolve) => setTimeout(() => resolve('pending'), 500))])).to.equal(false);
 
     const detached = el.editorReady;
@@ -645,6 +646,24 @@ describe('<lr-rich-text-editor> labels, toolbar, link editor, fallback and layou
     } finally {
       frame.remove();
     }
+  });
+
+  it('moves the toolbar tab stop when the slotted item holding it is disabled, and back once enabled', async () => {
+    const el = await mounted(html`<lr-rich-text-editor actions="bold italic">
+      <lr-icon-button slot="toolbar-start" label="Insert">I</lr-icon-button>
+      <div slot="toolbar-start"><lr-button>Template</lr-button></div>
+    </lr-rich-text-editor>`);
+    const icon = el.querySelector<HTMLElementTagNameMap['lr-icon-button']>('lr-icon-button')!;
+    const button = el.querySelector<HTMLElementTagNameMap['lr-button']>('lr-button')!;
+    const tabIndexOf = (host: HTMLElement): string | null =>
+      host.shadowRoot!.querySelector('button')!.getAttribute('tabindex');
+    await waitUntil(() => tabIndexOf(icon) === '0' && tabIndexOf(button) === '-1', 'the first slotted item holds the stop');
+    icon.disabled = true;
+    await waitUntil(() => tabIndexOf(button) === '0', 'the stop moves to the next slotted item');
+    button.disabled = true;
+    await waitUntil(() => toolButton(el, 'bold').tabIndex === 0, 'the stop moves to the first formatting button');
+    icon.disabled = false;
+    await waitUntil(() => tabIndexOf(icon) === '0' && toolButton(el, 'bold').tabIndex === -1, 'the enabled item takes it back');
   });
 
   it('suppresses plain link clicks and opens Mod+clicked links from the adopting frame', async () => {

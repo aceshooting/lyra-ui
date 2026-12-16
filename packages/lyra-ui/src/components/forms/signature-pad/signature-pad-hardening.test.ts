@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraSignaturePad, SignatureStroke } from './signature-pad.class.js';
 import '../../lr-signature-pad.js';
@@ -111,4 +111,132 @@ describe('lr-signature-pad keyboard guard', () => {
     await sendKeys({ press: 'Space' });
     expect(el.strokes.length).to.equal(1);
   });
+});
+
+describe('lr-signature-pad strokes under a same-task disabled fieldset', () => {
+  afterEach(async () => {
+    await resetMouse();
+  });
+
+  const pointer = (el: LyraSignaturePad, type: string, x: number, buttons = 1): void => {
+    const [clientX, clientY] = at(el, x, 0.5);
+    surface(el).dispatchEvent(new PointerEvent(type, {
+      bubbles: true, composed: true, isPrimary: true, pointerId: 71, button: type === 'pointermove' ? -1 : 0, buttons, clientX, clientY,
+    }));
+  };
+  const setup = async (): Promise<{ fieldset: HTMLFieldSetElement; el: LyraSignaturePad; events: string[] }> => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-signature-pad></lr-signature-pad></fieldset>`);
+    const el = fieldset.querySelector('lr-signature-pad')!;
+    await el.updateComplete;
+    const events: string[] = [];
+    for (const name of ['change', 'lr-change']) el.addEventListener(name, () => events.push(name));
+    return { fieldset, el, events };
+  };
+
+  const endings: Record<string, (el: LyraSignaturePad) => void> = {
+    'a release': (el) => pointer(el, 'pointerup', 0.8, 0),
+    'a cancelled pointer': (el) => pointer(el, 'pointercancel', 0.8, 0),
+    'a hover after a lost release': (el) => pointer(el, 'pointermove', 0.8, 0),
+    'the next press': (el) => pointer(el, 'pointerdown', 0.8),
+  };
+  for (const [name, end] of Object.entries(endings)) {
+    it(`discards a pointer stroke ended by ${name}`, async () => {
+      const { fieldset, el, events } = await setup();
+      // A synthetic pointer is never captured, so the stroke is the uncaptured kind.
+      pointer(el, 'pointerdown', 0.2);
+      pointer(el, 'pointermove', 0.5);
+      fieldset.disabled = true;
+      end(el);
+      expect([el.strokes.length, events]).to.deep.equal([0, []]);
+      fieldset.disabled = false;
+      await el.updateComplete;
+      pointer(el, 'pointerup', 0.8, 0);
+      expect([el.strokes.length, events], 'after re-enabling').to.deep.equal([0, []]);
+    });
+  }
+
+  it('discards a keyboard stroke ended by blur', async () => {
+    const { fieldset, el, events } = await setup();
+    await focusByKeyboard(surface(el));
+    for (const key of [' ', 'ArrowRight']) surface(el).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    fieldset.disabled = true;
+    surface(el).blur();
+    expect([el.strokes.length, events]).to.deep.equal([0, []]);
+  });
+
+  it('drops the hover edge in the task that disables the fieldset', async () => {
+    const { fieldset, el } = await setup();
+    el.style.setProperty('--lr-transition-interactive', 'none');
+    el.style.setProperty('--lr-signature-pad-hover-border-color', 'rgb(1, 2, 3)');
+    const edge = (): string => getComputedStyle(surface(el)).borderTopColor;
+    const resting = edge();
+    await hoverUntilMatched(surface(el), 'the surface was never hovered');
+    await waitUntil(() => edge() === 'rgb(1, 2, 3)', 'the hover edge never applied');
+    fieldset.disabled = true;
+    expect(edge()).to.equal(resting);
+  });
+});
+
+describe('lr-signature-pad invalid edge', () => {
+  it('yields while the surface holds focus and returns on blur', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad required
+      style="--lr-transition-interactive: none; --lr-signature-pad-invalid-border-color: rgb(200, 0, 0)"></lr-signature-pad>`);
+    await el.updateComplete;
+    const edge = (): string => getComputedStyle(surface(el)).borderTopColor;
+    const resting = edge();
+    surface(el).focus();
+    surface(el).blur();
+    await el.updateComplete;
+    expect(edge(), 'blurred').to.equal('rgb(200, 0, 0)');
+    surface(el).focus();
+    expect(edge(), 'focused').to.equal(resting);
+  });
+});
+
+describe('lr-signature-pad reflected form attributes', () => {
+  it('reads every attribute present when the element is upgraded', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad name="sig" required readonly disabled></lr-signature-pad>`);
+    expect([el.name, el.required, el.readonly, el.disabled]).to.deep.equal(['sig', true, true, true]);
+  });
+
+  it('keeps cleared attributes absent after the render that follows', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad name="sig" required readonly disabled></lr-signature-pad>`);
+    await el.updateComplete;
+    el.name = '';
+    el.required = el.readonly = el.disabled = false;
+    await el.updateComplete;
+    expect(['name', 'required', 'readonly', 'disabled'].filter(name => el.hasAttribute(name))).to.deep.equal([]);
+  });
+
+  for (const [name, set, clear] of [
+    ['name', 'sig', ''],
+    ['required', true, false],
+    ['readonly', true, false],
+    ['disabled', true, false],
+  ] as const) {
+    it(`writes ${name} to its attribute once and revalidates at most once per assignment`, async () => {
+      const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad></lr-signature-pad>`);
+      await el.updateComplete;
+      const internals = el as unknown as { updateValidity(): void } & Record<string, unknown>;
+      const original = internals.updateValidity.bind(el);
+      let validations = 0;
+      internals.updateValidity = () => { validations++; original(); };
+      const observer = new MutationObserver(() => {});
+      observer.observe(el, { attributes: true, attributeFilter: [name] });
+      try {
+        for (const value of [set, clear]) {
+          validations = 0;
+          internals[name] = value;
+          expect(el.hasAttribute(name), 'reflected synchronously').to.equal(Boolean(value));
+          expect(validations, 'validations').to.equal(name === 'name' ? 0 : 1);
+          let records = observer.takeRecords().length;
+          await el.updateComplete;
+          records += observer.takeRecords().length;
+          expect(records, `attribute writes for ${String(value)}`).to.equal(1);
+        }
+      } finally {
+        observer.disconnect();
+      }
+    });
+  }
 });

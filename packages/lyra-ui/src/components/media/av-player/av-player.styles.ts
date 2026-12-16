@@ -300,6 +300,8 @@ export const styles = css`
   @media (forced-colors: active) {
     [part='rate-select']:hover {
       border-style: double;
+    }
+    [part='rate-select']:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
     [part='timeline-marker'] {
@@ -309,12 +311,12 @@ export const styles = css`
     [part='timeline-marker'][data-tone='success'] { border-style: double; }
     [part='timeline-marker'][data-tone='warning'] { border-style: dashed; }
     [part='timeline-marker'][data-tone='danger'] { border-style: dotted; }
-    [part='timeline-marker'][data-tone='neutral'] {
-      border-style: solid;
+    [part='timeline-marker'][data-tone='neutral'] { border-style: solid; }
+    [part='timeline-marker'][data-tone='neutral']:not(:focus-visible) {
       outline: var(--lr-border-width-thin) dashed CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }
-    [part='timeline-marker'][data-active] {
+    [part='timeline-marker'][data-active]:not(:focus-visible) {
       outline: var(--lr-border-width-medium) solid Highlight;
     }
   }

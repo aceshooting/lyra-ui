@@ -75,7 +75,7 @@ const buttonChromeStyles = css`
      tinted on hover/press against its own not-allowed cursor and reduced opacity. The token tracks
      effectiveDisabled: own, group and ancestor <fieldset disabled> disablement. Matches the
      [part~='base'] guard on the circle in radio.styles.ts. */
-  [part~="button"]:not([part~="disabled"]):hover {
+  :host(:where(:not(:disabled))) [part~="button"]:where(:not([part~="disabled"])):hover {
     background: var(--lr-radio-button-hover-bg, var(--lr-color-brand-quiet));
     border-color: var(
       --lr-radio-button-hover-border-color,
@@ -85,7 +85,7 @@ const buttonChromeStyles = css`
   /* Pressed carries the hover tint further toward --lr-color-mix-partner (which follows the text
      colour). It was once byte-identical to the :hover above: a segment that looks the same held
      down as hovered says nothing about whether the click landed. */
-  [part~="button"]:not([part~="disabled"]):active {
+  :host(:where(:not(:disabled))) [part~="button"]:where(:not([part~="disabled"])):active {
     background: var(
       --lr-radio-button-active-bg,
       ${activeFill('var(--lr-radio-button-hover-bg, var(--lr-color-brand-quiet))')}
@@ -120,7 +120,7 @@ const buttonChromeStyles = css`
      tint would read as a DESELECTION -- but must still move, and the press must out-read the hover.
      Both mix that fill toward --lr-color-mix-partner, which follows the text colour, so the
      on-brand label stays legible at either share. */
-  [part~="button"]:where([part~="checked"]):not([part~="disabled"]):hover {
+  :host(:where(:not(:disabled))) [part~="button"]:where([part~="checked"]):where(:not([part~="disabled"])):hover {
     background: var(
       --lr-radio-button-checked-hover-bg,
       ${hoverFill('var(--lr-radio-button-checked-bg, var(--lr-color-brand))')}
@@ -130,7 +130,7 @@ const buttonChromeStyles = css`
       var(--lr-radio-button-checked-border-color, var(--lr-color-brand))
     );
   }
-  [part~="button"]:where([part~="checked"]):not([part~="disabled"]):active {
+  :host(:where(:not(:disabled))) [part~="button"]:where([part~="checked"]):where(:not([part~="disabled"])):active {
     background: var(
       --lr-radio-button-checked-active-bg,
       ${activeFill('var(--lr-radio-button-checked-bg, var(--lr-color-brand))')}
@@ -156,7 +156,7 @@ const buttonChromeStyles = css`
   }
   @media (forced-colors: active) {
     [part~="button"][part~="checked"]:where(:not([part~="disabled"])),
-    [part~="button"][part~="checked"]:not([part~="disabled"]):is(:hover, :active) {
+    :host(:where(:not(:disabled))) [part~="button"][part~="checked"]:where(:not([part~="disabled"])):is(:hover, :active) {
       forced-color-adjust: none;
       background: Highlight;
       border-color: Highlight;

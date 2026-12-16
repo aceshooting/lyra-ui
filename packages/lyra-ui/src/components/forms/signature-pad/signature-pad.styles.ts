@@ -3,7 +3,7 @@ import { formControlAppearance } from '../../../internal/form-control/appearance
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { formControlRequiredMarker } from '../../../internal/form-control.styles.js';
+import { formControlInvalidBorder, formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 
 export const styles = css`
   ${formControlAppearance}
@@ -36,15 +36,13 @@ export const styles = css`
     transition: var(--lr-transition-interactive);
   }
   /* no-pressed-state: the stroke being drawn is the press feedback */
-  :host(:where(:not([readonly]))) [part='surface']:where([tabindex]):hover {
+  :host(:where(:not(:disabled):not([readonly]))) [part='surface']:hover {
     border-color: var(--lr-signature-pad-hover-border-color, var(--lr-color-text-quiet));
   }
   [part='surface']:focus-visible {
     ${focusRing}
   }
-  :host(:state(user-invalid)) [part='surface'] {
-    border-color: var(--lr-signature-pad-invalid-border-color, var(--lr-form-control-invalid-border-color, var(--lr-color-danger)));
-  }
+  ${formControlInvalidBorder(css`[part='surface']`, css`--lr-signature-pad-invalid-border-color`)}
   :host([readonly]) [part='surface'] { cursor: default; }
   :host(:disabled) [part='surface'] {
     ${disabledControl}

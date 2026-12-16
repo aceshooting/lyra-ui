@@ -14,7 +14,8 @@ import { eventCollectionSupport } from '../../../internal/collection-snapshot.js
 import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
 import { pauseIcon, playIcon } from '../../../internal/icons.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { NativeMediaController, safeNativeMediaSource } from '../../../internal/media-controller.js';
+import { NativeMediaController } from '../../../internal/media-controller.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { formatMediaTimePrecise, mediaTimeFractionDigits } from '../../../internal/media-time.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
@@ -439,8 +440,12 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     this.reloadOnConnect = false;
     this.resetDecode();
     this.resetMediaState();
-    if (this.sourceUnsafe && this.localBlob) this.refreshMediaSource();
-    this.mediaController.load();
+    this.refreshMediaSource();
+    // An element still showing an outdated source (replaced, cleared, or a released local clip) is
+    // replaced by the next render, and its replacement loads on its own.
+    if (this.mediaUrl !== null && this.mediaController.element?.getAttribute('src') === this.mediaUrl) {
+      this.mediaController.load();
+    }
     this.requestUpdate();
   }
 
@@ -686,7 +691,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
     } else {
       const authored = typeof this.src === 'string' ? this.src.trim() : '';
       if (authored) {
-        url = safeNativeMediaSource(authored);
+        url = safeMediaSrcFor(this, authored);
         unsafe = url === null;
       }
       this.objectUrl.clear();

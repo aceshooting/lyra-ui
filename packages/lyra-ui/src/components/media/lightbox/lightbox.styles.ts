@@ -183,6 +183,10 @@ export const styles = css`
   [part="next-glyph"] {
     display: block;
   }
+  [part="close-button"] > span,
+  [part="zoom-button"] > span {
+    display: inline-flex;
+  }
   [part="source-loading"], [part="source-error"] {
     position: absolute;
     inset: var(--lr-space-l);

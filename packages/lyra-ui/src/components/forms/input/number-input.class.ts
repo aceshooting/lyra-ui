@@ -98,6 +98,7 @@ const DECIMAL_SEPARATOR = literalSetConverter<LyraNumberInputDecimalSeparator>([
  * @csspart stepper-decrement - The decrement button.
  * @csspart stepper-up - Lyra compatibility name on `stepper-increment`.
  * @csspart stepper-down - Lyra compatibility name on `stepper-decrement`.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - The live value is empty.
  * @cssstate focused - Focus is within the numeric input.
  * @status stable
@@ -357,7 +358,7 @@ export class LyraNumberInput extends LyraInput {
     if (isLiveDisabled(this) || this.readonly) return;
     const retainsFocus = captureFocusContinuity(this);
     const before = this.value;
-    const editPending = this.pendingEditOrigin !== undefined;
+    const editPending = this.pendingEditOrigin !== undefined || this.nativeChangePending;
     const checkpoint = this.writeUserEdit(() => {
       if (direction === 'up') this.stepUp();
       else this.stepDown();
@@ -495,28 +496,23 @@ export class LyraNumberInput extends LyraInput {
   protected override renderControls(): TemplateResult | typeof nothing {
     if (this.withoutSteppers) return nothing;
     const inert = this.effectiveDisabled || this.readonly;
-    return html`
-      <button
+    return html`<button
         part="stepper stepper-decrement stepper-down"
         type="button"
         tabindex="-1"
         ?disabled=${inert}
         aria-label=${this.localize('numberInputDecrease')}
         @click=${this.onStepDown}
-      >
-        <span aria-hidden="true" inert><slot name="decrement-icon">${chevronIcon()}</slot></span>
-      </button>
-      <button
+        ><span aria-hidden="true" inert><slot name="decrement-icon">${chevronIcon()}</slot></span></button
+      ><button
         part="stepper stepper-increment stepper-up"
         type="button"
         tabindex="-1"
         ?disabled=${inert}
         aria-label=${this.localize('numberInputIncrease')}
         @click=${this.onStepUp}
-      >
-        <span aria-hidden="true" inert><slot name="increment-icon">${chevronIcon()}</slot></span>
-      </button>
-    `;
+        ><span aria-hidden="true" inert><slot name="increment-icon">${chevronIcon()}</slot></span></button
+      >`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-number-input': LyraNumberInput; } }

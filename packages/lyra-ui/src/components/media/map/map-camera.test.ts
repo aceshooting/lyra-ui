@@ -395,6 +395,32 @@ describe('map camera helpers', () => {
     expect(extentToBounds(extent)).to.deep.equal([[3, 4], [3, 4]]);
   });
 
+  it('bounds every slot read of huge, sparse or repeated arrays and keeps their leading positions', () => {
+    let reads = 0;
+    const huge = (first: unknown): unknown[] => {
+      const items = new Proxy([first], { get(target, key) {
+        if (key !== 'length') reads++;
+        return Reflect.get(target, key) as unknown;
+      } });
+      Reflect.set(items, 'length', 8_000_000);
+      return items;
+    };
+    const point = (coordinates: unknown) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } });
+    const inputs = [
+      { type: 'FeatureCollection', features: huge(point([3, 4])) },
+      { type: 'Feature', properties: {}, geometry: { type: 'GeometryCollection', geometries: huge(point([3, 4]).geometry) } },
+      { type: 'Feature', properties: {}, geometry: { type: 'MultiPoint', coordinates: huge([3, 4]) } },
+      { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [huge([3, 4]), huge(undefined), huge(undefined)] } },
+    ];
+    for (const input of inputs) {
+      reads = 0;
+      const extent = emptyExtent();
+      extendExtentWithGeoJson(extent, input);
+      expect(extentToBounds(extent), 'the leading position is measured').to.deep.equal([[3, 4], [3, 4]]);
+      expect(reads, 'one budget covers the whole walk').to.be.at.most(5_000_010);
+    }
+  }).timeout(20_000);
+
   it('reads each camera option once and rejects options that cannot be read', () => {
     let reads = 0;
     const flipping = Object.defineProperty({}, 'zoom', { get() { reads += 1; return reads === 1 ? 5 : 'not a number'; } });
@@ -1038,9 +1064,10 @@ describe('map camera', () => {
       const warnings = await captureDevWarnings(async () => {
         mounted = await liveScriptedMap((map) => { map.minZoom = 14; map.maxZoom = 6; map.zoom = 20; });
         mounted.el.minZoom = Number.NaN; mounted.el.maxZoom = 6;
-      });
+      }, ['lyra-map-zoom-limits-inverted']);
       const { el, engine } = mounted;
-      expect(warnings.filter(message => message.includes('minZoom 14 exceeds maxZoom 6'))).to.have.length(1);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include('minZoom 14 exceeds maxZoom 6');
       expect(engine.options['minZoom']).to.equal(0); expect(engine.options['maxZoom']).to.equal(22);
       expect(engine.options['zoom']).to.equal(20);
       await el.updateComplete;

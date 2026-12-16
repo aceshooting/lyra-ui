@@ -204,7 +204,11 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       }
     }
     for (let index = 0; index < length; index++) {
+      // A getter that assigned `items` again superseded this assignment; its result stands.
+      if (generation !== this.itemsGeneration) return;
       try {
+        // A sparse hole is not a row, whatever the array inherits at that index.
+        if (!Object.hasOwn(next, index)) continue;
         const raw = next[index];
         if (raw === null || typeof raw !== 'object') continue;
         rows.push(raw);
@@ -236,6 +240,8 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       queue.push(item);
     }
     for (const raw of rows) {
+      // Also reached after a row was skipped or threw, so no later row is read.
+      if (generation !== this.itemsGeneration) return;
       try {
         // Fields are re-read on every assignment: a caller may mutate an item object in place and
         // pass it again inside a new array, so a remembered snapshot is reused only while it still
@@ -256,6 +262,8 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
           ...(gemstone === undefined ? {} : { gemstone }),
           ...(disabled === true ? { disabled } : {}),
         };
+        // Checked before the snapshot of a shared object can replace the newer assignment's.
+        if (generation !== this.itemsGeneration) return;
         const key = snapshotKey(item);
         const remembered = this.itemSnapshots.get(raw);
         const current = remembered !== undefined && snapshotKey(remembered) === key;
@@ -270,8 +278,6 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       } catch {
         // A hostile getter invalidates only that row; later valid swatches remain available.
       }
-      // A getter that assigned `items` again superseded this assignment; its result stands.
-      if (generation !== this.itemsGeneration) return;
     }
     if (generation !== this.itemsGeneration) return;
     this._items = Object.freeze(snapshots);

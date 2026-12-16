@@ -2,6 +2,7 @@ import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/
 import { nothing } from 'lit';
 import '../../lr-popup.js';
 import type { LyraPopup } from './popup.class.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const popupOf = (el: Element): HTMLElement => el.shadowRoot!.querySelector('[part~="popup"]') as HTMLElement;
 const arrowOf = (el: Element): HTMLElement => el.shadowRoot!.querySelector('[part~="arrow"]') as HTMLElement;
@@ -1470,4 +1471,21 @@ describe('popup remediation', () => {
     await el.updateComplete;
     await waitUntil(() => el.popup.hidden, 'deactivating should hide the popup once settled', { timeout: 2000 });
   });
+});
+
+it('renders none of its own template formatting under a preserving white-space', async () => {
+  const popup = html`<lr-popup active arrow hover-bridge placement="bottom"><button slot="anchor">Anchor</button><span>Body</span></lr-popup>`;
+  const scope = await fixture<HTMLDivElement>(html`<div
+    ><div style="white-space: pre-wrap">${popup}</div
+    ><div style="white-space: normal">${popup}</div
+  ></div>`);
+  const [preserved, normal] = [...scope.querySelectorAll(':scope > div')] as [HTMLElement, HTMLElement];
+  const el = preserved.querySelector('lr-popup') as LyraPopup;
+  const twin = normal.querySelector('lr-popup') as LyraPopup;
+  await settle(el);
+  await settle(twin);
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  expect(preserved.getBoundingClientRect().height).to.be.closeTo(normal.getBoundingClientRect().height, 0.5);
+  expect(popupOf(el).getBoundingClientRect().height).to.be.closeTo(popupOf(twin).getBoundingClientRect().height, 0.5);
+  expect(popupOf(el).getBoundingClientRect().width).to.be.closeTo(popupOf(twin).getBoundingClientRect().width, 0.5);
 });

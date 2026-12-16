@@ -506,6 +506,24 @@ describe('lr-button disabled links, live disablement and blank names', () => {
     });
   }
 
+  it('swallows a link click in the same task its fieldset becomes disabled', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-button href="#same-task">Open</lr-button></fieldset>`);
+    const el = fieldset.querySelector<LyraButton>('lr-button')!;
+    const prevented: boolean[] = [];
+    let clicks = 0;
+    el.addEventListener('click', (event) => { clicks++; event.preventDefault(); });
+    fieldset.disabled = true;
+    const click = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true });
+    base(el).dispatchEvent(click);
+    prevented.push(click.defaultPrevented);
+    expect(clicks, 'the host click listener never runs').to.equal(0);
+    expect(prevented, 'the navigation is cancelled').to.deep.equal([true]);
+    fieldset.disabled = false;
+    await el.updateComplete;
+    base(el).click();
+    expect(clicks).to.equal(1);
+  });
+
   it('treats a whitespace-only host aria-label as absent', async () => {
     const wrapper = await fixture<HTMLElement>(html`<div>
       <label for="blank-name-button">Save draft</label>
@@ -519,4 +537,31 @@ describe('lr-button disabled links, live disablement and blank names', () => {
     expect(base(blank).hasAttribute('aria-label')).to.equal(false);
     expect(base(empty).getAttribute('aria-label'), 'an explicit empty opt-out is preserved').to.equal('');
   });
+});
+
+describe('button focus in the task that disables it', () => {
+  const blocks = {
+    'fieldset disabled': (el: LyraButton) => { el.closest('fieldset')!.disabled = true; },
+    disabled: (el: LyraButton) => { el.disabled = true; },
+    loading: (el: LyraButton) => { el.loading = true; },
+  };
+  for (const [name, block] of Object.entries(blocks)) {
+    for (const href of [undefined, '#target']) {
+      it(`relays no focus from a rendered ${href ? 'link' : 'button'} once ${name}`, async () => {
+        const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-button .href=${href}>Go</lr-button></fieldset>`);
+        const el = fieldset.querySelector<LyraButton>('lr-button')!;
+        await el.updateComplete;
+        const control = el.shadowRoot!.querySelector<HTMLElement>('[part~="button"]')!;
+        let focuses = 0;
+        el.addEventListener('focus', () => focuses++);
+        await focusByKeyboard(control);
+        expect(focuses, 'enabled').to.equal(1);
+        control.blur();
+        block(el);
+        control.focus();
+        expect(el.shadowRoot!.activeElement === control, 'the control is still focusable').to.equal(true);
+        expect(focuses).to.equal(1);
+      });
+    }
+  }
 });

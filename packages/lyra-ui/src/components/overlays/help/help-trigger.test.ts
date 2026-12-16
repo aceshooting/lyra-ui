@@ -1,10 +1,13 @@
 import { aTimeout, expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
-import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
 import type { LyraHelp } from './help.class.js';
 import type { LyraPopover } from '../../lr-popover.js';
 import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-help.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 function parts(el: LyraHelp) {
   const popover = el.shadowRoot!.querySelector<LyraPopover>('[part~="popover"]')!;

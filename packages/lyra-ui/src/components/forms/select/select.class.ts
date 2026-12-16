@@ -21,6 +21,7 @@ import {
   LyraElement,
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import {
   deferredPlaceReady as place,
@@ -346,6 +347,7 @@ export type LyraSelectInputEvent<Multiple extends boolean = boolean> =
  * browser's own validation bubble so an app can present the failure its own way.
  * @event blur - Re-dispatched from the trigger as a bubbling, composed event.
  * @event focus - Re-dispatched from the trigger as a bubbling, composed event.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-select:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -621,18 +623,36 @@ export class LyraSelect<
    * removes it visually (compact toolbars, table cells); hint, error and required semantics are
    * unaffected. Reflected so styles and `[label-display]` selectors match.
    * @attr label-display
+   * @default 'visible'
    */
   @property({ attribute: 'label-display', reflect: true, converter: SELECT_LABEL_DISPLAY })
-  labelDisplay: LyraLabelDisplay = 'visible';
+  get labelDisplay(): LyraLabelDisplay { return this._labelDisplay; }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = SELECT_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelDisplay: LyraLabelDisplay = 'visible';
   /**
    * Where the label sits: `top` (default) above the field, or `start` in an inline-start column
    * of `--lr-form-control-label-inline-size`, with hint and error aligned under the field. Below
    * `--lr-form-control-label-collapse-inline-size` the label returns above the field. The label
    * association is unchanged. Reflected so `[label-placement]` selectors match.
    * @attr label-placement
+   * @default 'top'
    */
   @property({ attribute: 'label-placement', reflect: true, converter: SELECT_LABEL_PLACEMENT })
-  labelPlacement: LyraLabelPlacement = 'top';
+  get labelPlacement(): LyraLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = SELECT_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
   @property() hint = '';
   /** Shoelace alias for {@link hint}. `hint` wins when both are present. */
   @property({ attribute: 'help-text' }) helpText = '';
@@ -668,21 +688,49 @@ export class LyraSelect<
    *  the canonical `'2xs'`–`'xl'` steps and Web Awesome's/Shoelace's `'small'`/`'medium'`/`'large'`
    *  spellings of `s`/`m`/`l`; the two render identically. The listbox uses this tier for its
    *  option rows, including grouped rows. An unsupported value, and a removed attribute, resolve
-   *  to `m`. */
-  @property({ reflect: true, converter: SELECT_SIZE }) size: LyraSize = 'm';
+   *  to `m`.
+   * @default 'm' */
+  @property({ reflect: true, converter: SELECT_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = SELECT_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
   /** Visual treatment of the trigger surface. An unsupported value, and a removed attribute,
-   *  resolve to `outlined`. */
+   *  resolve to `outlined`.
+   * @default 'outlined' */
   @property({ reflect: true, converter: SELECT_APPEARANCE })
-  appearance: LyraAppearance = 'outlined';
+  get appearance(): LyraAppearance { return this._appearance; }
+  set appearance(next: LyraAppearance) {
+    const normalized = SELECT_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (old === normalized) return;
+    this._appearance = normalized;
+    this.requestUpdate('appearance', old);
+  }
+  private _appearance: LyraAppearance = 'outlined';
   /** Fully-rounded trigger corners. Changes the private radius default to `--lr-radius-pill`, so
    *  an inherited or direct `--lr-select-radius` remains authoritative. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Preferred listbox placement. `flip`/`shift` may still override it to keep the popup in view,
    *  and the `left`/`right` component is swapped under RTL. Changes reposition an already-open
    *  listbox without closing it or changing overlay stack ownership. An unsupported value, and a
-   *  removed attribute, resolve to `bottom`. */
+   *  removed attribute, resolve to `bottom`.
+   * @default 'bottom' */
   @property({ reflect: true, converter: SELECT_PLACEMENT })
-  placement: Placement = 'bottom';
+  get placement(): Placement { return this._placement; }
+  set placement(next: Placement) {
+    const normalized = SELECT_PLACEMENT.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
+  private _placement: Placement = 'bottom';
   /**
    * Copies the trigger's width, height, or both onto the listbox -- the same property
    * `<lr-popup>`/`<lr-popover>`/`<lr-dropdown>`/`<lr-combobox>` spell, with the same values. Unset
@@ -696,7 +744,16 @@ export class LyraSelect<
    * attribute, leave it unset.
    * @default undefined
    */
-  @property({ reflect: true, converter: SELECT_SYNC }) sync?: PlaceSync;
+  @property({ reflect: true, converter: SELECT_SYNC })
+  get sync(): PlaceSync | undefined { return this._sync; }
+  set sync(next: PlaceSync | undefined) {
+    const normalized = SELECT_SYNC.normalizeReflected(this, 'sync', next);
+    const old = this._sync;
+    if (old === normalized) return;
+    this._sync = normalized;
+    this.requestUpdate('sync', old);
+  }
+  private _sync?: PlaceSync;
   private readonly strategy = new PositioningStrategyState(this, 'absolute');
   /**
    * CSS positioning scheme the listbox is laid out with -- the one property `<lr-select>`,
@@ -1092,7 +1149,6 @@ export class LyraSelect<
     // -- capture that distinction here, while it's still reliable, for
     // `updated()`'s `open`-handling below to consult.
     this._isFirstUpdate = !this.hasUpdated;
-    this.normalizeClosedSets(changed);
     // Re-apply initial values once `multiple` has settled. Occurrence-based selectedOptions
     // requests wait for the first collected slot catalog, after its reset defaults are captured.
     if (
@@ -1128,25 +1184,6 @@ export class LyraSelect<
       const navigable = this.navigableOptions();
       this.setActiveIndex(this.open ? navigable.findIndex((option) => this.selectedIndex.members.has(option)) : -1, navigable);
     }
-  }
-
-  /** Lit's converters cover attributes and reflection only; a direct property write is clamped
-   *  here, before render, reflection or `place()` can read an unsupported value. */
-  private normalizeClosedSets(changed: PropertyValues): void {
-    if (changed.has('size')) this.size = SELECT_SIZE.normalizeReflected(this, 'size', this.size);
-    if (changed.has('appearance')) {
-      this.appearance = SELECT_APPEARANCE.normalizeReflected(this, 'appearance', this.appearance);
-    }
-    if (changed.has('placement')) {
-      this.placement = SELECT_PLACEMENT.normalizeReflected(this, 'placement', this.placement);
-    }
-    if (changed.has('labelDisplay')) {
-      this.labelDisplay = SELECT_LABEL_DISPLAY.normalizeReflected(this, 'label-display', this.labelDisplay);
-    }
-    if (changed.has('labelPlacement')) {
-      this.labelPlacement = SELECT_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', this.labelPlacement);
-    }
-    if (changed.has('sync')) this.sync = SELECT_SYNC.normalizeReflected(this, 'sync', this.sync);
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -1474,7 +1511,8 @@ export class LyraSelect<
     const values = this.multiple ? [...next] : next.slice(0, 1);
     const previousValues = this._selected;
     const previousOptions = this._selectedOptions;
-    const old = this.multiple ? [...previousValues] : previousValues[0] ?? '';
+    // Same projection as `value`, so a hidden `''` never reaches an event's `previousValue`.
+    const old = this.multiple ? [...this.effectiveSelected] : previousValues[0] ?? '';
     this.previousValue = old;
     this._selected = values;
     this._selectedOptions = this.resolveOccurrences(values, preferred);
@@ -2422,17 +2460,19 @@ export class LyraSelect<
     }
   }
 
-  /** Writes each adornment's inline size (plus the trigger gap) as a private inset the chip-row
-   *  rules read. CSSOM custom properties, never a style attribute. */
+  /** Writes each adornment's inline size as a private inset the chip-row rules read: plus the
+   *  trigger gap that follows `start`, or the gaps on both sides of `end`. Layout pixels, so a
+   *  scaled ancestor does not shrink it. CSSOM custom properties, never a style attribute. */
   private measureAdornmentInsets(): void {
     const control = this.renderRoot.querySelector<HTMLElement>('.control');
     if (!control) return;
     for (const name of ['start', 'end']) {
       const node = this.renderRoot.querySelector<HTMLElement>(`[part="${name}"]`);
-      const size = node && !node.hidden ? node.getBoundingClientRect().width : 0;
+      const size = node && !node.hidden ? layoutAxisExtent(node, 'width').size : 0;
+      const gap = 'var(--lr-select-gap, var(--_lr-select-gap))';
       control.style.setProperty(
         `--_lr-select-${name}-inset`,
-        size > 0 ? `calc(${size}px + var(--lr-select-gap, var(--_lr-select-gap)))` : '0px',
+        size > 0 ? `calc(${size}px + ${gap}${name === 'end' ? ` + ${gap}` : ''})` : '0px',
       );
     }
   }

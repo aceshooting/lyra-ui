@@ -585,6 +585,58 @@ describe('color picker draft, dirty, validity and gesture boundaries', () => {
     expect(picker.shadowRoot!.activeElement === radios[0]).to.equal(true);
   });
 
+  for (const name of ['lr-change-request', 'lr-input'] as const) {
+    it(`moves swatch focus to the swatch an ${name} listener selects instead`, async () => {
+      const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00;#0000ff"></lr-color-picker>`);
+      picker.addEventListener(name, () => { picker.value = '#0000ff'; }, { once: true });
+      const radios = [...picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="swatch"]')];
+      radios[0]!.focus();
+      press(radios[0]!, 'ArrowRight');
+      expect(radios.findIndex((radio) => radio === picker.shadowRoot!.activeElement)).to.equal(2);
+      await picker.updateComplete;
+      expect(picker.value).to.equal('#0000ff');
+      expect(radios[2]!.tabIndex, 'focus sits on the tab stop').to.equal(0);
+    });
+  }
+
+  it('moves swatch focus to black when a listener clears the value', async () => {
+    const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00;#000000"></lr-color-picker>`);
+    picker.addEventListener('lr-change', () => { picker.value = ''; }, { once: true });
+    const radios = [...picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="swatch"]')];
+    radios[0]!.focus();
+    press(radios[0]!, 'ArrowRight');
+    expect(radios.findIndex((radio) => radio === picker.shadowRoot!.activeElement)).to.equal(2);
+    await picker.updateComplete;
+    expect([picker.value, radios[2]!.tabIndex]).to.deep.equal(['', 0]);
+  });
+
+  for (const state of ['disabled', 'readonly'] as const) {
+    it(`leaves swatch focus alone when a listener makes the picker ${state}`, async () => {
+      const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00"></lr-color-picker>`);
+      picker.addEventListener('lr-input', () => { picker[state] = true; }, { once: true });
+      const radios = [...picker.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="swatch"]')];
+      radios[0]!.focus();
+      press(radios[0]!, 'ArrowRight');
+      expect(picker.value).to.equal('#00ff00');
+      expect(radios[1] === picker.shadowRoot!.activeElement).to.equal(false);
+    });
+  }
+
+  for (const action of ['value', 'swatch'] as const) {
+    it(`discards a half-typed draft when the current colour is chosen again through its ${action}`, async () => {
+      const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000" swatches="#ff0000;#00ff00"></lr-color-picker>`);
+      const field = part<HTMLInputElement>(picker, 'input');
+      field.value = '#12';
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+      await picker.updateComplete;
+      expect(field.value).to.equal('#12');
+      if (action === 'value') picker.value = '#ff0000';
+      else part<HTMLButtonElement>(picker, 'swatch').click();
+      await picker.updateComplete;
+      expect(field.value).to.equal('#ff0000');
+    });
+  }
+
   it('commits no change when an input listener replaces the value during the final pointer move', async () => {
     const picker = await fixture<LyraColorPicker>(html`<lr-color-picker inline value="#ff0000"></lr-color-picker>`);
     const slider = part(picker, 'hue-slider');

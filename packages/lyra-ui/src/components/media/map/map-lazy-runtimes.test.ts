@@ -618,8 +618,9 @@ describe('lr-map on-demand runtimes', () => {
       await waitUntil(() => gate.imports === 1);
       gate.fail();
       await tick(); await element.updateComplete;
-    });
-    expect(warnings.filter(message => message.includes('imageProvider runtime could not be loaded'))).to.have.length(1);
+    }, ['lyra-map-image-provider-runtime']);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('imageProvider runtime could not be loaded');
     peer.fire('styleimagemissing', { id: 'pin' }); await tick();
     expect(calls).to.deep.equal([]);
     expect(peer.images.size).to.equal(0);

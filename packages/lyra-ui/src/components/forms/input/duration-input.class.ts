@@ -5,7 +5,7 @@ import { finiteNumber } from '../../../internal/numbers.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, HostDescriptionController, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { blankNumberConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
+import { blankNumberConverter, declaredDefaultConverter, falseDefaultSpellcheckConverter, literalSetConverter, normalizeAutocorrect } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled, type FormValueAdapter } from '../../../internal/form-associated.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -17,7 +17,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import type { LyraAppearance, LyraLabelDisplay, LyraLabelPlacement, LyraSize } from '../../../internal/variants.js';
-import { durationWholeSeconds, formatDurationDraft, nearInteger, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
+import { durationMatchesStep, durationWholeSeconds, formatDurationDraft, parseDurationDraft, type LyraDurationInputFormat, type LyraDurationInputUnit } from './duration-value.js';
 import { styles } from './duration-input.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -113,6 +113,7 @@ class LyraDurationInputBase extends LyraElement<LyraDurationInputEventMap> {}
  * @cssprop [--lr-input-number-direction=ltr] - Inline direction of the duration text, which renders
  *   left to right so hours, separators and minutes keep their order. Set `rtl` to start the text at
  *   the right edge in a right-to-left layout.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - Matches while the field has no value and no typed draft.
  * @cssstate required - Matches while `required` is set.
  * @cssstate optional - Matches while `required` is not set.
@@ -190,7 +191,8 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Accessible name forwarded to the input. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Placement of the caption. */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  @property({ attribute: 'label-placement', reflect: true, converter: declaredDefaultConverter<LyraLabelPlacement>('top') })
+  labelPlacement: LyraLabelPlacement = 'top';
   private _labelDisplay: LyraLabelDisplay = 'visible';
   /** Whether the caption renders visibly or only as an accessible name (`'hidden'`).
    *  Unsupported values, and a removed attribute, read as `'visible'`.
@@ -223,7 +225,7 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   /** Rounds the field frame to a full pill by swapping `--lr-input-radius` to `--lr-radius-pill`. */
   @property({ type: Boolean, reflect: true }) pill = false;
   /** Shared field size. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: declaredDefaultConverter<LyraSize>('m') }) size: LyraSize = 'm';
   /** Native virtual keyboard, editing assistance and autofill hints. */
   @property({ attribute: 'inputmode' }) override inputMode = '';
   /** Native virtual keyboard action hint. */
@@ -244,8 +246,20 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
   override get autocorrect(): boolean { return this.autocorrectState.value; }
   override set autocorrect(next: boolean | 'off' | 'on') { this.autocorrectState.set(next ?? false); }
 
-  /** Prevents editing while preserving form submission. */
-  @property({ type: Boolean, reflect: true }) readonly = false;
+  private _readonly = false;
+  /** Prevents editing while preserving form submission.
+   * @default false */
+  @property({ type: Boolean, reflect: true })
+  get readonly(): boolean { return this._readonly; }
+  set readonly(next: boolean) {
+    const old = this._readonly;
+    this._readonly = Boolean(next);
+    // Written now, not on the next render: the attribute alone bars constraint validation.
+    this.toggleAttribute('readonly', this._readonly);
+    if (old === this._readonly) return;
+    this.updateValidity();
+    this.requestUpdate('readonly', old);
+  }
 
   private draft: string | undefined;
   // The locale the shown text was last rendered in, so a draft is re-formatted when it changes.
@@ -348,11 +362,8 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
         return set({ rangeUnderflow: true }, () => this.localize('durationInputMinimum', undefined, { min: this.quantity(min) }));
       if (value > max)
         return set({ rangeOverflow: true }, () => this.localize('durationInputMaximum', undefined, { max: this.quantity(max) }));
-      if (step > 0) {
-        const steps = (value - finiteNumber(this.min ?? 0, 0)) / step;
-        if (!nearInteger(steps))
-          return set({ stepMismatch: true }, () => this.localize('durationInputStep', undefined, { step: this.quantity(step) }));
-      }
+      if (step > 0 && !durationMatchesStep(value, finiteNumber(this.min ?? 0, 0), step, this.unit))
+        return set({ stepMismatch: true }, () => this.localize('durationInputStep', undefined, { step: this.quantity(step) }));
     }
     set({});
   }

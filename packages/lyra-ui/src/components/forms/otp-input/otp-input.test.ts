@@ -101,7 +101,8 @@ it('uses scoped active and invalid segment paint inherited from an ancestor', as
   for (const segment of segmentsOf(invalidEl)) segment.style.transition = 'none';
   invalidEl.reportValidity();
   await invalidEl.updateComplete;
-  const invalid = partOf(invalidEl, 'invalid');
+  // reportValidity() focuses the field, so its first segment keeps the active edge; read an idle one.
+  const invalid = segmentsOf(invalidEl)[1]!;
   expect(getComputedStyle(invalid).borderTopColor).to.equal('rgb(7, 8, 9)');
 });
 const key = (el: Element, value: string, init: KeyboardEventInit = {}): KeyboardEvent => {
@@ -2497,7 +2498,8 @@ it('sets its label in the same type as the sibling fields', async () => {
 
 it('publishes data-invalid after interaction and keeps the resting segment border unless the invalid token is set', async () => {
   const el = await fixture<LyraOtpInput>(html`<lr-otp-input label="Code" length="2" required></lr-otp-input>`);
-  const border = () => getComputedStyle(segmentsOf(el)[0]!).borderTopColor;
+  // reportValidity() focuses the field, so the first segment takes the active edge; read an idle one.
+  const border = () => getComputedStyle(segmentsOf(el)[1]!).borderTopColor;
   const resting = border();
   el.reportValidity();
   await el.updateComplete;

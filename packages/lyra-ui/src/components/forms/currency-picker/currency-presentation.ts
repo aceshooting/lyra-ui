@@ -1,5 +1,5 @@
 import type { LyraCurrencyDisplayEntry, LyraCurrencyEntry } from './currency-types.js';
-import { getDisplayNames, getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getDisplayNames, getNumberFormat, isCacheableLocale, resolveIntlLocale } from '../../../internal/intl-cache.js';
 
 export interface ResolvedCurrencyEntry extends LyraCurrencyDisplayEntry {
   readonly searchText: string;
@@ -39,6 +39,7 @@ function presentationFor(
   try { name = displayNames()?.of(code)?.trim() || code; }
   catch { /* Custom codes retain their identifier. */ }
   const result = [name, resolveSymbol(code, locale, 'symbol'), resolveSymbol(code, locale, 'narrowSymbol')] as const;
+  if (!isCacheableLocale(locale)) return result;
   if (presentations.size >= 1024) presentations.delete(presentations.keys().next().value!);
   presentations.set(key, result);
   return result;

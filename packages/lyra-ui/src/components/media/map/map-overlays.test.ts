@@ -4,9 +4,9 @@ import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import type { LyraMap } from '../../lr-map.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
+import { installMapEnvironment } from '../../../../test/map-environment.js';
 import {
   ScriptedOverlayMap,
-  originalGetContext,
   liveScriptedMap,
   loadStyle,
   layerWithSuffix,
@@ -21,8 +21,6 @@ import { requireWebgl2 } from '../../../../test/webgl2.js';
 // `maxBounds`), driven through a scripted engine installed at the component's `loadLibrary` seam
 // so every assertion runs in all three browsers, where headless Firefox and WebKit do not reliably
 // provide the WebGL2 context a real engine needs.
-
-const OriginalIntersectionObserver = window.IntersectionObserver;
 
 async function collect(el: LyraMap, type: string, run: () => void): Promise<Record<string, unknown>[]> {
   const details: Record<string, unknown>[] = [];
@@ -41,23 +39,17 @@ const ISOLATES = /[⁦⁩]/g;
 const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(ISOLATES, '').replace(/\s+/g, ' ').trim();
 
 describe('map overlays and data', () => {
+  let restoreEnvironment: (() => void) | undefined;
+
   beforeEach(() => {
     ScriptedOverlayMap.instances = [];
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      configurable: true,
-      writable: true,
-      value(this: HTMLCanvasElement, contextId: string, ...rest: unknown[]) {
-        if (contextId === 'webgl2') return {};
-        return originalGetContext.call(this, contextId as never, ...(rest as []));
-      },
-    });
+    restoreEnvironment = installMapEnvironment();
   });
 
   afterEach(() => {
     fixtureCleanup();
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: OriginalIntersectionObserver });
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    restoreEnvironment?.();
+    restoreEnvironment = undefined;
   });
 
   describe('choropleth.noData', () => {

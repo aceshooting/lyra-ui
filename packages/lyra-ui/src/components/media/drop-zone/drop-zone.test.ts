@@ -1132,3 +1132,9 @@ it('fades the overlay verdict only without a reduced-motion preference', async (
     await setReducedMotion('no-preference');
   }
 });
+
+it('animates its overlay paint through the shared interaction transition token', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone style="--lr-transition-interactive: opacity 2s"></lr-drop-zone>`);
+  const overlay = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
+  expect([getComputedStyle(overlay).transitionProperty, getComputedStyle(overlay).transitionDuration]).to.deep.equal(['opacity', '2s']);
+});

@@ -430,3 +430,14 @@ it('drops released annotation arrays at each level and preserves valid markup', 
   expect(editor.annotations).to.deep.equal([valid]);
   expect(Object.isFrozen(editor.annotations[0]!.points)).to.equal(true);
 });
+
+it('joins the tool and keyboard sentences through the localized sentencePair template', async () => {
+  const { root } = await editor(html`<lr-image-editor tools="pen" .src=${halves()} .strings=${{
+    sentencePair: '{second} / {first}', imageEditorToolPenDescription: 'Pen.', imageEditorMarkupKeyboard: 'Keys.',
+  }}></lr-image-editor>`);
+  const canvas = root.querySelector('canvas')!;
+  root.querySelector<HTMLButtonElement>('[data-tool="pen"]')!.click();
+  await waitUntil(() => canvas.hasAttribute('aria-description'));
+  expect(canvas.getAttribute('aria-description')).to.equal('Keys. / Pen.');
+});
+

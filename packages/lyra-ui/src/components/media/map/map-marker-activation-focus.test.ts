@@ -1,13 +1,17 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import '../../lr-input.js';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
-import { sendKeys, sendMouse } from '@web/test-runner-commands';
+import { sendKeys } from '@web/test-runner-commands';
 import { ControlMapEngine, FakeAttributionControl } from '../../../../test/map-control-engine.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { requireWebgl2 } from '../../../../test/webgl2.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE, type LyraMapMarkerActivationDetail } from '../../lr-map.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 void LyraMap;
 
 /** Mirrors the peer popup: opening appends it to the map and focuses its first control. */

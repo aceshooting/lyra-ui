@@ -151,7 +151,8 @@ export class MapPointImages {
       width: backing, height: backing, pixelRatio }], { owner: this.owner, signal: item.controller.signal,
       fetchController: item.controller, isCurrent: current, thumbnail: { shape: layer.options.shape, border: layer.border } });
     if (!result.ok) {
-      if (current()) item.state = 'failed';
+      // An aborted preparation says nothing about the URL, even once its owner is current again.
+      if (current() && result.issue.code !== 'aborted') item.state = 'failed';
       else forget();
       return;
     }
@@ -163,7 +164,7 @@ export class MapPointImages {
       item.state = 'ready';
       this.map.addImage!(item.id, pixels, { pixelRatio });
       if (current()) this.paint(layer);
-      else this.release(item);
+      else { this.release(item); forget(); }
     } finally { result.dispose(); }
   }
 

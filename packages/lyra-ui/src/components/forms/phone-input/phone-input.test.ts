@@ -107,14 +107,14 @@ it('shares the text-field native passthrough shape: boolean autocorrect, inputMo
   await el.updateComplete;
   expect(el.inputmode).to.equal('decimal');
   expect(el.enterkeyhint).to.equal('next');
-  expect(native().inputMode).to.equal('decimal');
+  expect(native().getAttribute('inputmode')).to.equal('decimal');
   expect(native().getAttribute('enterkeyhint')).to.equal('next');
   Reflect.set(el, 'inputmode', null);
   Reflect.set(el, 'enterkeyhint', null);
   await el.updateComplete;
   expect(el.inputmode).to.equal('tel');
   expect(el.enterkeyhint).to.equal('');
-  expect(native().inputMode).to.equal('tel');
+  expect(native().getAttribute('inputmode')).to.equal('tel');
   expect(native().hasAttribute('enterkeyhint')).to.equal(false);
 });
 

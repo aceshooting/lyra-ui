@@ -1,12 +1,12 @@
 import { loadBulkFlagUrl, setFlagUrlResolver, type LyraFlagUrlResolver } from '../../lr-flag.js';
 
-const peerResolver = loadBulkFlagUrl(() => import('@aceshooting/lyra-flags/standard'));
+const peerResolver = loadBulkFlagUrl(() => import('@aceshooting/lyra-flags/standard/bulk'));
 setFlagUrlResolver(peerResolver);
 
 /**
  * Register the bulk-resolution `@aceshooting/lyra-flags` resolver through that package's
- * tier-committed `./standard` entry — the pairing of `flag-peer-bulk.js`'s one-shared-fetch
- * batching with `./standard`'s one-tier module graph. Import this entry **instead of**
+ * tier-committed `./standard/bulk` entry — the pairing of `flag-peer-bulk.js`'s one-shared-fetch
+ * batching with a one-tier module graph that holds no per-country lazy loaders. Import this entry **instead of**
  * `flag-peer.js` or `flag-peer-bulk.js`, never alongside either: each `setFlagUrlResolver()` call
  * simply replaces the previous resolver, so importing two entries just makes whichever loaded last
  * win.

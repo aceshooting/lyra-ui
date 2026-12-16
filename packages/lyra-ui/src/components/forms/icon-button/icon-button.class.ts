@@ -14,7 +14,7 @@ import { styles } from './icon-button.styles.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { safeActionLinkHref, safeDownloadHref } from '../../../internal/safe-url.js';
-import { isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement } from '../../../internal/safe-svg.js';
+import { cloneSafeSvg } from '../../../internal/safe-svg.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -46,33 +46,6 @@ const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
  *  slotted node was created by another browsing context). */
 function needsSvgNamespaceFallback(node: Element): boolean {
   return BARE_SVG_GEOMETRY_TAGS.has(node.localName) && node.namespaceURI !== SVG_NAMESPACE;
-}
-
-/** Clones `node` into the real SVG namespace, recursively. Never called on (and never recurses
- *  into) a custom element -- `localName.includes('-')` -- since namespace-creating a custom
- *  element yields an inert, never-upgrading node -- the exact bug this function's caller exists
- *  to avoid reintroducing for slotted content like `<lr-flag>`. */
-function cloneToSvgNamespace(node: Element): SVGElement | null {
-  if (node.localName.includes('-')) return null;
-  if (isUnsafeSvgCloneElement(node.localName)) return null;
-  const copy = node.ownerDocument.createElementNS(SVG_NAMESPACE, node.localName);
-  for (const attribute of node.attributes) {
-    const name = attribute.name.toLowerCase();
-    if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, node.localName)) continue;
-    // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
-    // unreachable by name yet still take keyboard focus or editing state.
-    if (name === 'tabindex' || name === 'autofocus' || name === 'contenteditable') continue;
-    copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
-  }
-  for (const child of node.childNodes) {
-    if (child.nodeType === 3) {
-      copy.append(child.cloneNode(true));
-    } else if (child.nodeType === 1) {
-      const childCopy = cloneToSvgNamespace(child as Element);
-      if (childCopy) copy.append(childCopy);
-    }
-  }
-  return copy;
 }
 
 /** Elements whose text never renders, so it cannot name the control (an exported SVG's inline
@@ -128,7 +101,8 @@ function namesControl(nodes: Iterable<Node>): boolean {
  * `getToolbarActions()` contributes this control as one logical action to an enclosing composite
  * toolbar (`<lr-message-actions>`), so a roving-tabindex owner leases the internal control's own
  * `tabindex` rather than the host's -- setting `tabindex` on a custom-element host neither adds nor
- * removes its shadow-internal button's tab stop.
+ * removes its shadow-internal button's tab stop. A disabled link holds no `tabindex`, so it stays
+ * unfocusable; the toolbar's value applies again once it is enabled.
  * When host `aria-controls` names elements in the host's own root, the controls relationship is
  * resolved onto that focused control through the reflected element-reference API so it remains
  * valid across this component's shadow boundary. Assigning that relationship intentionally clears
@@ -408,6 +382,11 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   override blur(): void { this.baseEl?.blur(); }
 
   private onFocus = (event: FocusEvent): void => {
+    // The rendered control stays focusable until the render that disables it.
+    if (this.effectiveDisabled) {
+      event.stopPropagation();
+      return;
+    }
     relayNativeEvent(this, event);
   };
 
@@ -572,8 +551,14 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     const host = this;
     const lease = leaseTabIndex();
     let managed: { element: HTMLElement | undefined; tabIndex: 0 | -1 } | undefined;
+    // A disabled link renders an anchor without `href`, where any `tabindex` would make it
+    // focusable again. The lease is suspended there and resumes with the last requested value.
+    const leaseTarget = (): HTMLElement | undefined => {
+      const control = host.baseEl ?? undefined;
+      return host.effectiveDisabled && control?.localName === 'a' ? undefined : control;
+    };
     this.retargetToolbarLease = () => {
-      const current = host.baseEl ?? undefined;
+      const current = leaseTarget();
       if (!managed || managed.element === current) return;
       managed.element = current;
       lease.set(current, managed.tabIndex);
@@ -587,7 +572,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
         host.focus(options);
       },
       setTabIndex(tabIndex) {
-        managed = { element: host.baseEl ?? undefined, tabIndex };
+        managed = { element: leaseTarget(), tabIndex };
         lease.set(managed.element, tabIndex);
       },
       releaseTabIndex() {
@@ -614,7 +599,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     const assigned = this.slotEl!.assignedElements({ flatten: true });
     for (const el of assigned) {
       if (!needsSvgNamespaceFallback(el)) continue;
-      const copy = cloneToSvgNamespace(el);
+      const copy = cloneSafeSvg(el);
       if (copy) svgEl.append(copy);
     }
   }

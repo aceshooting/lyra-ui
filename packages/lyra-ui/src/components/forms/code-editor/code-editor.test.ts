@@ -1450,7 +1450,7 @@ it('forwards the native editing attributes and exposes the owned input and scrol
   expect(textarea.minLength).to.equal(2);
   expect(textarea.maxLength).to.equal(8);
   expect(textarea.autocomplete).to.equal('off');
-  expect(textarea.inputMode).to.equal('text');
+  expect(textarea.getAttribute('inputmode')).to.equal('text');
   expect(textarea.getAttribute('enterkeyhint')).to.equal('done');
   expect(textarea.autofocus).to.be.true;
   expect(textarea.title).to.equal('Source editor');

@@ -406,3 +406,19 @@ it('styles the trigger of a disabled control as disabled', async () => {
   expect(getComputedStyle(trigger).cursor).to.equal('not-allowed');
   expect(Number(getComputedStyle(trigger).opacity)).to.be.below(1);
 });
+
+it('keeps the layers panel open for an Escape that is already handled, composing or modified', async () => {
+  const map = await mount(layers);
+  const details = map.shadowRoot!.querySelector<HTMLDetailsElement>('details:has([part="layers-trigger"])')!;
+  details.open = true;
+  const escape = (init: KeyboardEventInit, handled = false): boolean => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true, ...init });
+    if (handled) event.preventDefault();
+    details.querySelector('input')!.dispatchEvent(event);
+    return details.open;
+  };
+  expect(escape({}, true)).to.equal(true);
+  expect(escape({ isComposing: true })).to.equal(true);
+  expect(escape({ ctrlKey: true })).to.equal(true);
+  expect(escape({})).to.equal(false);
+});

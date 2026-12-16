@@ -420,3 +420,22 @@ it('delivers the exact immutable edit to every change listener', async () => {
   await setControl('exposure-number', '18', 'change');
   expect(seen).to.deep.equal([false, true, true, true, true, true]);
 });
+
+it('names the preview by default and marks it decorative for an explicit empty alt', async () => {
+  const el = await fixture<LyraImageEditor>(html`<lr-image-editor .src=${photo()} .strings=${{ imageEditorLabel: 'Bildeditor' }}></lr-image-editor>`);
+  const preview = () => el.shadowRoot!.querySelector('[part="preview"]');
+  await waitUntil(() => preview() !== null);
+  expect([preview()!.getAttribute('role'), preview()!.getAttribute('aria-label')]).to.deep.equal(['img', 'Bildeditor']);
+  el.alt = '';
+  await el.updateComplete;
+  expect([preview()!.getAttribute('role'), preview()!.getAttribute('aria-label')]).to.deep.equal(['presentation', null]);
+  await expect(el).to.be.accessible();
+});
+
+it('paints the option list of its selects with the themed surface', async () => {
+  const el = await fixture<LyraImageEditor>(html`<lr-image-editor data-lr-theme-scope .src=${photo()}
+    style="--lr-color-surface: rgb(10, 20, 30); --lr-color-text: rgb(240, 241, 242)"></lr-image-editor>`);
+  await waitUntil(() => el.shadowRoot!.querySelector('option') !== null);
+  const style = getComputedStyle(el.shadowRoot!.querySelector('option')!);
+  expect([style.backgroundColor, style.color]).to.deep.equal(['rgb(10, 20, 30)', 'rgb(240, 241, 242)']);
+});

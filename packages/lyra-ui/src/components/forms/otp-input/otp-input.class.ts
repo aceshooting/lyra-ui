@@ -984,8 +984,13 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     // behaviour (nothing custom-element-specific) — that forced blur is not a real user
     // interaction and must not flip `touched`, which could reenter an in-flight Lit update. The live
     // check also covers a fieldset cascade that blurs before formDisabledCallback() runs.
-    if (!isLiveDisabled(this)) this.touched = true;
-    this.flushPendingChange();
+    if (isLiveDisabled(this)) {
+      // Nor is it a commit: the abandoned edit emits no `change`, now or on a later blur.
+      this.segmentEditPendingChange = false;
+    } else {
+      this.touched = true;
+      this.flushPendingChange();
+    }
     relayNativeEvent(this, event);
   };
 

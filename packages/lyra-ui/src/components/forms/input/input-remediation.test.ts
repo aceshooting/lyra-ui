@@ -1,4 +1,5 @@
-import { aTimeout, expect, fixture } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html } from '@open-wc/testing';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import type { LyraInput } from '../../lr-input.js';
 import type { LyraTimeInput } from '../../lr-time-input.js';
 import '../../lr-input.js';
@@ -220,4 +221,15 @@ it('lr-input exposes selectionDirection like its sibling text fields', async () 
   el.selectionDirection = null;
   const native = el.shadowRoot!.querySelector('input')!;
   expect(el.selectionDirection, 'mirrors the native normalization of none').to.equal(native.selectionDirection);
+});
+
+it('renders no template whitespace under an inherited preserving white-space', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap"
+    ><lr-input label="Name" hint="Hint" required clearable value="Ada"><span slot="start">a</span><span slot="end">z</span></lr-input
+    ><lr-input type="password" password-toggle label="Secret" error-text="Wrong" value="x"></lr-input
+    ><lr-input keypad label="Tax ID" value="RO1"></lr-input
+    ><lr-input type="number" label="Count" value="1"></lr-input
+    ><lr-number-input label="Amount" value="1"></lr-number-input></div>`);
+  await Promise.all([...wrapper.querySelectorAll<LyraInput>('lr-input, lr-number-input')].map((el) => el.updateComplete));
+  expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
 });

@@ -1751,6 +1751,7 @@ describe('resolver generation races', () => {
     await el.updateComplete;
     // The outgoing resolver settles in the same task that installs its replacement.
     // The outgoing resolver's own request is still pending when the incoming generation asks.
+    // wait-reason: a slow resolver; its answer has to arrive after the replacement is installed.
     settle(() => new Promise<string>((resolve) => { setTimeout(() => resolve(TEST_FLAG_SRC), 100); }));
     setFlagUrlResolver(async () => TEST_FLAG_SRC_REPLACEMENT);
     expect((await img(el)).getAttribute('src')).to.equal(TEST_FLAG_SRC_REPLACEMENT);

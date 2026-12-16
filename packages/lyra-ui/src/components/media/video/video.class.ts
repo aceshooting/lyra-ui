@@ -30,8 +30,8 @@ import {
   canRequestFullscreen,
   rejectNotSupported,
   canRequestPictureInPicture,
-  safeNativeMediaSource,
 } from '../../../internal/media-controller.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
@@ -393,7 +393,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
   /** Whether the poster overlay, and with it the poster play action, is rendered. */
   private get posterShown(): boolean {
-    return Boolean(this.posterVisible && !this.loadFailed && safeNativeMediaSource(this.poster));
+    return Boolean(this.posterVisible && !this.loadFailed && safeMediaSrcFor(this, this.poster));
   }
 
   /** A user-chosen option is dirty, so later `selected` attribute changes no longer move the native
@@ -1364,7 +1364,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   }
 
   override render(): TemplateResult {
-    const safePoster = safeNativeMediaSource(this.poster);
+    const safePoster = safeMediaSrcFor(this, this.poster);
     const explicitHostLabel = hostAriaLabel(this);
     const label = explicitHostLabel === ''
       ? ''

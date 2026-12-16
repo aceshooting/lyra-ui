@@ -272,7 +272,9 @@ describe('MapCanvasAllocationController polling', () => {
     const forged = { namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: document, isConnected: true,
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }) };
     const foreign = document.implementation.createHTMLDocument('').createElement('div');
-    const targets: unknown[] = [null, forged, foreign, element, 'elsewhere'];
+    const detached = document.createElement('div');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const targets: unknown[] = [null, forged, foreign, element, 'elsewhere', detached, svg];
     let target: unknown;
     const allocations: unknown[] = [];
     const controller = new MapCanvasAllocationController({ element, base: () => base, target: () => target,
@@ -281,11 +283,32 @@ describe('MapCanvasAllocationController polling', () => {
     try {
       for (const candidate of targets) {
         target = candidate; controller.refresh();
-        expect(pending(), String(candidate === forged ? 'forged' : candidate === foreign ? 'foreign' : candidate)).to.equal(false);
+        expect(pending(), String(candidate === forged ? 'forged' : candidate === foreign ? 'foreign' : candidate === detached ? 'detached' : candidate)).to.equal(false);
       }
       expect(allocations.every(allocation => allocation === undefined)).to.equal(true);
       target = 'viewport'; controller.refresh();
       expect(pending(), 'the viewport keeps following layout').to.equal(true);
     } finally { controller.dispose(); }
+  });
+
+  it('stops polling a target removed from the document and follows it again after a reconnect refresh', async () => {
+    const panel = await fixture<HTMLDivElement>(html`<div style="width:300px;height:200px"></div>`);
+    const element = document.createElement('div');
+    element.style.cssText = 'width:100px;height:80px';
+    const base = document.createElement('div');
+    base.style.cssText = 'width:100px;height:80px';
+    element.append(base); document.body.append(element);
+    const allocations: unknown[] = [];
+    const controller = new MapCanvasAllocationController({ element, base: () => base, target: () => panel,
+      changed: allocation => { allocations.push(allocation); } });
+    const pending = () => (controller as unknown as { frame?: unknown }).frame !== undefined;
+    const parent = panel.parentNode!;
+    try {
+      panel.remove(); controller.refresh();
+      expect(pending(), 'a detached target').to.equal(false);
+      parent.appendChild(panel); panel.append(element); controller.refresh();
+      expect(pending(), 'the connected containing target').to.equal(true);
+      expect(allocations.at(-1) === undefined).to.equal(false);
+    } finally { controller.dispose(); element.remove(); }
   });
 });

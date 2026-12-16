@@ -15,6 +15,17 @@ import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { sendKeys } from "@web/test-runner-commands";
 import { focusByKeyboard } from "../../../../test/wtr-focus.js";
 
+// Tests observe picker activation through the native input's click event, never the
+// browser-owned chooser. A headed browser opens a real chooser, a native modal that stalls the
+// page's frame clock, so every later fixture() of a non-Lyra root (it awaits an animation frame)
+// would hang. Cancel the native default action for the whole file.
+function suppressNativeFileChooser(event: Event): void {
+  const target = event.composedPath()[0];
+  if (target instanceof HTMLInputElement && target.type === "file") event.preventDefault();
+}
+before(() => window.addEventListener("click", suppressNativeFileChooser, true));
+after(() => window.removeEventListener("click", suppressNativeFileChooser, true));
+
 function sinkElement(politeness: "polite" | "assertive"): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`
@@ -936,7 +947,7 @@ it("adds a :focus-visible outline to the dropzone base using the shared focus-ri
   const expectedOffset = probeStyle.outlineOffset;
   probe.remove();
 
-  base.focus();
+  await focusByKeyboard(base);
   expect(el.shadowRoot!.activeElement === base).to.equal(true);
   const baseStyle = getComputedStyle(base);
   expect(baseStyle.outlineStyle).to.equal("solid");

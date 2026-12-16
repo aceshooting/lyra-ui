@@ -3,6 +3,7 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { isPlainDataRecord, readOwnDataValue, readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -232,7 +233,7 @@ function selectedValue<K extends 'basemap' | 'value'>(entry: Record<string, unkn
 }
 
 function closeDisclosure(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return;
+  if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
   const details = event.currentTarget as HTMLDetailsElement;
   if (!details.open) return;
   event.preventDefault();

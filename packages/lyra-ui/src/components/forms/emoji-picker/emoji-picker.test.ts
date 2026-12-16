@@ -1613,7 +1613,8 @@ describe('emoji interaction-state cssprops', () => {
       await setForcedColors('active');
       await hoverUntilMatched(hovered, 'third emoji receives the pointer');
       expect(getComputedStyle(hovered).outlineStyle).to.equal('dashed');
-      expect(getComputedStyle(buttons[1]!).outlineStyle).to.equal('dotted');
+      // The active cell shows the dotted marker, or the solid focus ring when it holds keyboard focus.
+      expect(getComputedStyle(buttons[1]!).outlineStyle).to.equal(buttons[1]!.matches(':focus-visible') ? 'solid' : 'dotted');
       expect(getComputedStyle(selected).outlineStyle).to.equal('solid');
       await sendMouse({ type: 'down', button: 'left' });
       await waitUntil(() => getComputedStyle(hovered).outlineStyle === 'double');
@@ -2410,8 +2411,9 @@ it('keeps the active-descendant marker visible on the SELECTED emoji under force
 
   try {
     await setForcedColors('active');
-    const selectionOnly = getComputedStyle(buttons[0]!).outlineStyle;
-    expect(selectionOnly, 'sanity: a selected emoji draws a solid outline here').to.equal('solid');
+    const outline = (button: HTMLElement) => `${getComputedStyle(button).outlineStyle} ${getComputedStyle(button).outlineWidth}`;
+    expect(getComputedStyle(buttons[0]!).outlineStyle, 'sanity: a selected emoji draws a solid outline here').to.equal('solid');
+    const selectionOnly = outline(buttons[0]!);
 
     grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     await el.updateComplete;
@@ -2419,8 +2421,10 @@ it('keeps the active-descendant marker visible on the SELECTED emoji under force
       buttons[0]!.hasAttribute('data-active'),
       'sanity: the active descendant is back on the selected emoji',
     ).to.be.true;
+    // A keyboard-focused active cell shows the focus ring instead of the dotted marker, so the ring
+    // itself is what tells it apart from the selection outline.
     expect(
-      getComputedStyle(buttons[0]!).outlineStyle,
+      outline(buttons[0]!),
       'the active-descendant marker must stay distinguishable on the selected emoji',
     ).to.not.equal(selectionOnly);
   } finally {

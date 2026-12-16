@@ -1,5 +1,6 @@
 import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testing';
 import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from '../../../../test/map-control-engine.js';
+import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap, type LyraMapInteractionDetail } from './map.class.js';
@@ -249,6 +250,35 @@ describe('lr-map core hardening', () => {
       expect(peer.commands).to.include('fitBounds');
     });
 
+    it('keeps the camera usable after an update that throws before applying the assigned camera', async () => {
+      const { element, peer } = await mount();
+      const ready = () => (internals(element)['cameraSessionReady'] as () => boolean).call(element);
+      expect(ready()).to.equal(true);
+      element.center = [20, 20];
+      expect(element.fitBounds(box)).to.equal(true);
+      const target = element as unknown as { willUpdate?: unknown; performUpdate(): void };
+      target.willUpdate = () => { throw new Error('consumer hook'); };
+      expect(() => { target.performUpdate(); }).to.throw('consumer hook');
+      delete target.willUpdate;
+      await new Promise(resolve => setTimeout(resolve));
+      expect(peer.commands, 'the accepted fit still runs').to.include('fitBounds');
+      expect(ready()).to.equal(true);
+    });
+
+    it('queues a deferred fit for the next engine when the current one fails first', async () => {
+      const { element, peer } = await mount();
+      element.center = [20, 20];
+      expect(element.fitBounds(box)).to.equal(true);
+      (internals(element)['failInitialization'] as (reason: string) => void).call(element, 'initialization-failed');
+      await element.updateComplete;
+      await new Promise(resolve => setTimeout(resolve));
+      expect(peer.commands).not.to.include('fitBounds');
+      element.mapStyle = { ...LYRA_MAP_EMPTY_STYLE } as typeof LYRA_MAP_EMPTY_STYLE;
+      await waitUntil(() => element.map !== undefined && (element.map as unknown) !== peer, 'the engine is rebuilt');
+      const next = element.map as unknown as HardeningMap;
+      await waitUntil(() => next.commands.includes('fitBounds'), 'the accepted fit reaches the new engine');
+    });
+
     it('drops deferred and new camera work once the element is removed', async () => {
       const { element, peer } = await mount();
       element.center = [20, 20];
@@ -286,6 +316,44 @@ describe('lr-map core hardening', () => {
       element.controlsAvoid = undefined; element.anchorAvoid = undefined;
       await element.updateComplete;
     }));
+
+    it('receives a center with a throwing getter as a plain snapshot, never running the getter', async () => {
+      const { element } = await mount();
+      let reads = 0;
+      const accessor = Object.defineProperty([0, 4], '0', { configurable: true, enumerable: true, get() { reads++; throw new Error('hostile'); } });
+      // The dropped entry is reported once in development; the warning itself is not the subject.
+      await captureDevWarnings(async () => {
+        expect(() => { element.center = accessor as never; }).not.to.throw();
+        expect(() => element.jumpTo({ zoom: 3 })).not.to.throw();
+        await element.updateComplete;
+      });
+      expect(reads).to.equal(0);
+      expect((element.center as unknown) === accessor).to.equal(false);
+    });
+
+    it('reads fitToData() options and projected pairs as own data only', async () => {
+      const { element, peer } = await mount(el => { el.markers = [{ id: 'a', lngLat: [1, 2], label: 'A' }]; });
+      const options: Record<string, unknown>[] = [];
+      peer.fitBounds = ((_box: unknown, value: Record<string, unknown>) => { options.push(value); }) as never;
+      const { proxy, revoke } = Proxy.revocable({}, {}); revoke();
+      let reads = 0;
+      const accessor = Object.defineProperty({}, 'maxZoom', { enumerable: true, get() { reads++; return 4; } });
+      expect(element.fitToData(proxy as never)).to.equal(true);
+      expect(element.fitToData(accessor as never)).to.equal(true);
+      expect(element.fitToData({ maxZoom: 9 })).to.equal(true);
+      expect(element.fitToData({ maxZoom: undefined })).to.equal(true);
+      expect(options.map(value => value['maxZoom'])).to.deep.equal([16, 16, 9, undefined]);
+      (peer as unknown as { project: unknown }).project = ([x, y]: [number, number]) => ({ x, y });
+      const pair = Object.defineProperty([1, 2], '0', { enumerable: true, get() { reads++; throw new Error('hostile'); } });
+      for (const hostile of [revoked(), pair, null, 'ab', [1]]) {
+        expect(element.project(hostile as never)).to.equal(undefined);
+        expect(element.unproject(hostile as never)).to.equal(undefined);
+      }
+      expect(reads).to.equal(0);
+      expect(element.project([7, 8])).to.deep.equal([7, 8]);
+      expect(element.project([7, 8, 120] as never), 'a GeoJSON position may carry an altitude').to.deep.equal([7, 8]);
+      expect(element.unproject([7, 8])).to.deep.equal([1, 2]);
+    });
 
     it('contains a throwing restore after the peer rejects maxBounds', () => quietly(['lyra-map-max-bounds-rejected'], async () => {
       const { element, peer } = await mount();
@@ -610,6 +678,20 @@ describe('lr-map core hardening', () => {
       await mounted.element.updateComplete;
       expect(mounted.element.shadowRoot!.querySelector('[part="legend-limit"]') === null).to.equal(false);
       expect(renderedTemplateWhitespace(mounted.element.shadowRoot!, { allow: own(mounted.element) })).to.deep.equal([]);
+    });
+
+    it('renders no blank line around column-flow derived legend rows', async () => {
+      const { element, wrapper } = await mount(el => {
+        el.choroplethLegend = true;
+        el.legendFlow = 'column';
+        el.choropleth = { sourceId: 'regions', geojson: POINTS, field: 'value', stops: [[0, 'red'], [50, 'green'], [100, 'blue']],
+          interpolation: 'step' } as unknown as LyraMap['choropleth'];
+      });
+      wrapper.style.whiteSpace = 'pre';
+      await element.updateComplete;
+      const list = element.shadowRoot!.querySelector<HTMLElement>('[part="legend-derived"]')!;
+      expect([getComputedStyle(list).display, list.children.length > 1]).to.deep.equal(['block', true]);
+      expect(renderedTemplateWhitespace(element.shadowRoot!, { allow: own(element) })).to.deep.equal([]);
     });
   });
 });

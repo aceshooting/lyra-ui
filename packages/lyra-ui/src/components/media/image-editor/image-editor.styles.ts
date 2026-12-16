@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { nativeSelectOption } from '../../../internal/native-control-surface.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
@@ -65,6 +66,7 @@ export const styles = css`
     border-radius: var(--lr-radius);
     padding-inline: var(--lr-space-s);
   }
+  ${nativeSelectOption('select')}
   button {
     --_lr-image-editor-button-fill: var(--lr-color-surface-raised);
     background: var(--_lr-image-editor-button-fill);

@@ -60,6 +60,7 @@ const pickerSpellcheckConverter = {
 /**
  * Shared implementation for catalog selectors; not a registered custom element.
  *
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with the picker's `:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -357,20 +358,22 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     event.stopPropagation();
     const raw = (event as CustomEvent<{ value: unknown }>).detail.value;
     const next = raw === null ? '' : raw;
-    // An unavailable proposal is not offered to listeners: the control's own `lr-change` reaches
-    // `onControlEvent()`, which rejects it, restores the control's display (including a searchable
-    // filter's text) and withholds the control's `lr-activate`/`lr-clear` for it.
-    if (!this.acceptsProposal(next)) return;
+    // An unavailable proposal is not offered to listeners; the control treats it as a veto, so it
+    // never commits, closes or announces anything.
+    if (!this.acceptsProposal(next)) {
+      event.preventDefault();
+      return;
+    }
     if (next === this.value) return;
     let accepted = false;
     requestThenCommit({
       requestDetail: { value: next, previousValue: this.value },
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-change-request', detail, init),
       guard: this.changeGuard,
-      // The visible control applies the write; its `lr-change` then commits it here, re-checking
-      // what a listener may have changed meanwhile (disabled or detached this picker, or withdrew
-      // the entry): such a commit is rejected and restored the same way.
-      commit: () => { accepted = true; },
+      // The visible control applies the write and its `lr-change` then commits it here. A listener
+      // that disabled this picker or withdrew the entry withdrew the proposal; the control itself
+      // refuses one whose listener detached or adopted it.
+      commit: () => { accepted = this.acceptsProposal(next); },
     });
     if (accepted) return;
     event.preventDefault();
@@ -383,6 +386,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (event.type !== 'lr-change') return;
     const raw = (event as CustomEvent<{ value: string | null }>).detail.value;
     const next = raw === null ? '' : raw;
+    // The control can close before its `lr-change`; an `lr-hide` listener may withdraw the choice too.
     if (!this.acceptsProposal(next) || !this.isConnected) {
       this.rejectedControlCommit = true;
       queueMicrotask(() => { this.rejectedControlCommit = false; });

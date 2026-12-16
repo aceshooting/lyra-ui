@@ -11,6 +11,7 @@ import { property, state } from 'lit/decorators.js';
 import type { Placement } from '@floating-ui/dom';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
+  hostAriaLabel,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
   nextId,
@@ -1696,46 +1697,36 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
   private updateDescriptionProxy(): void {
     if (!this.descriptionProxy) return;
     if (this.descriptionProxy.parentNode !== this) this.append(this.descriptionProxy);
-    const hostLabel = this.getAttribute('aria-label');
+    const explicitLabel = hostAriaLabel(this);
     const visibleContent = this.contentSnapshot?.text ?? '';
     const hasAssignment = this.contentSnapshot?.assigned ?? false;
-    const description = hostLabel !== null
-      ? hostLabel.trim()
-      : (this.accessibleLabel || visibleContent || (hasAssignment ? '' : this.content ?? '')).trim();
+    const description = explicitLabel !== null
+      ? explicitLabel.trim()
+      : (visibleContent || (hasAssignment ? '' : this.content ?? '')).trim();
     if (this.descriptionProxy.textContent !== description) this.descriptionProxy.textContent = description;
   }
   override render(): TemplateResult {
-    const hostLabel = this.getAttribute('aria-label');
-    const propertyLabel = this.accessibleLabel ?? '';
-    const hasExplicitLabel = hostLabel !== null || propertyLabel.length > 0;
-    const label = hostLabel !== null ? hostLabel : propertyLabel;
-    const popupLabel = this.interactiveContent
-      ? hasExplicitLabel ? label : this.localize('popover')
-      : hasExplicitLabel ? label : nothing;
-    return html`
-      <span part="trigger">
-        ${this.namedTriggerMode
+    const popupLabel = hostAriaLabel(this) ?? (this.interactiveContent ? this.localize('popover') : nothing);
+    // Bound flush, so no indentation renders under an inherited `pre` or `pre-wrap`.
+    return html`<span part="trigger"
+        >${this.namedTriggerMode
           ? html`<slot name="trigger" @slotchange=${this.onTriggerSlotChange}></slot>`
-          : html`<slot @slotchange=${this.onTriggerSlotChange}></slot>`}
-      </span>
-      <slot name="__lr-tooltip-description" hidden></slot>
-      <div id=${this.tooltipId} part="popup base tooltip base__popup tooltip__popup" role=${this.interactiveContent ? 'dialog' : 'tooltip'}
+          : html`<slot @slotchange=${this.onTriggerSlotChange}></slot>`}</span
+      ><slot name="__lr-tooltip-description" hidden></slot
+      ><div id=${this.tooltipId} part="popup base tooltip base__popup tooltip__popup" role=${this.interactiveContent ? 'dialog' : 'tooltip'}
         aria-label=${popupLabel}
         ?hidden=${this.popupHidden}
         ?data-hidden=${!this.open || !this.anchorPositioned}
         ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupEnter} @mouseleave=${this.onPopupLeave}
-        @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}>
-        <span part="body" tabindex=${this.rendersArrow && !this.interactiveContent ? '-1' : nothing}>
-          ${this.namedTriggerMode
+        @focusin=${this.onPopupEnter} @focusout=${this.onPopupLeave}
+        ><span part="body" tabindex=${this.rendersArrow && !this.interactiveContent ? '-1' : nothing}
+          >${this.namedTriggerMode
             ? html`<slot @slotchange=${this.onContentSlotChange}>${this.content}</slot>`
-            : html`<slot name="content" @slotchange=${this.onContentSlotChange}>${this.content}</slot>`}${this.blankContentAssignment ? this.content : nothing}
-        </span>
-        ${this.rendersArrow
+            : html`<slot name="content" @slotchange=${this.onContentSlotChange}>${this.content}</slot>`}${this.blankContentAssignment ? this.content : nothing}</span
+        >${this.rendersArrow
           ? html`<span part="arrow base__arrow tooltip__arrow arrow-${this.resolvedSide}"></span>`
-          : nothing}
-      </div>
-    `;
+          : nothing}</div>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-tooltip': LyraTooltip; } }

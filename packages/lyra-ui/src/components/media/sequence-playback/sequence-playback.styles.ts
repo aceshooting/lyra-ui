@@ -120,7 +120,7 @@ export const styles = css`
     transform: rotate(90deg);
   }
   @media (forced-colors: active) {
-    [part="rate"]:hover {
+    [part="rate"]:hover:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid Highlight;
     }
   }

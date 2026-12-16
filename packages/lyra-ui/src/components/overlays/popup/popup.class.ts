@@ -568,14 +568,12 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     const side = this.resolvedPlacement.split('-')[0];
     const paints = this.active && this.anchorPositioned;
     const awaitsPosition = this.active && !this.anchorPositioned;
-    return html`
-      ${this.hoverBridge ? html`<span part="hover-bridge" ?data-active=${paints}></span>` : nothing}
-      <span part="anchor"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></span>
-      <div part="popup ${side}" ?hidden=${this.popupHidden} ?data-active=${paints} ?data-awaits-position=${awaitsPosition}>
-        <slot></slot>
-        ${this.arrow ? html`<span part="arrow arrow-${side}"></span>` : nothing}
-      </div>
-    `;
+    // Bound flush: the host is `display: contents`, so indentation here would render in the parent's
+    // own flow under an inherited `pre` or `pre-wrap`.
+    return html`${this.hoverBridge ? html`<span part="hover-bridge" ?data-active=${paints}></span>` : nothing}<span
+        part="anchor"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></span
+      ><div part="popup ${side}" ?hidden=${this.popupHidden} ?data-active=${paints} ?data-awaits-position=${awaitsPosition}
+        ><slot></slot>${this.arrow ? html`<span part="arrow arrow-${side}"></span>` : nothing}</div>`;
   }
 }
 

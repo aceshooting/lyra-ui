@@ -281,12 +281,14 @@ describe('map-scene-render-controller coverage', () => {
       await Promise.resolve();
 
       // getComputedStyle throwing during syncLines and preparePublication hits catch blocks cleanly.
+      // Opaque literal colors resolve without a style read, so both rows use a theme token.
       Object.defineProperty(view, 'getComputedStyle', {
         configurable: true,
         value: () => { throw new Error('style unavailable'); },
       });
       const errOwner = makeOwner(host);
-      errOwner.assign({ objects: [markerObject('m-err'), groundedPath('p-err')] });
+      const token = 'var(--lr-color-primary)';
+      errOwner.assign({ objects: [markerObject('m-err', token), { ...groundedPath('p-err'), color: token }] });
       const errCtrl = createMapSceneRenderController({
         element: host,
         map: fake.map,

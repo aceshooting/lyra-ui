@@ -64,9 +64,6 @@ export const styles = css`
     background: var(--lr-lightbox-control-bg, var(--lr-color-neutral));
     color: var(--lr-lightbox-control-color, var(--lr-color-on-neutral));
   }
-  :host(:dir(rtl)) [part="play-glyph"] svg {
-    transform: none;
-  }
   /* Forced colors drop the brightness filter and the pill fill, so hover gets an outline, the
      current item a Highlight ring and the play pill an edge of its own. */
   @media (forced-colors: active) {

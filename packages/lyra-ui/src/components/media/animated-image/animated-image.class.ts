@@ -11,6 +11,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { styles } from './animated-image.styles.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -325,7 +326,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
 
   private onImageLoad = (event: Event): void => {
     const image = event.currentTarget;
-    if (!(image instanceof Element) || image !== this.imageEl) return;
+    if (!isElementNode(image) || image !== this.imageEl) return;
     this.settleLoad(image as HTMLImageElement);
   };
 

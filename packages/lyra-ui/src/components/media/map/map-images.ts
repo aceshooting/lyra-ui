@@ -75,6 +75,8 @@ async function readRemoteImage(
   const target = webUrl(context.owner, source)!;
   let rejectRead!: (reason: ImageFailure) => void;
   const stopped = new Promise<never>((_, reject) => { rejectRead = reject; });
+  // An abort during the checks below rejects before anything races this promise.
+  void stopped.catch(() => undefined);
   let expired = false;
   const abort = () => {
     expired = true;

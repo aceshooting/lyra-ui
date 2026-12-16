@@ -11,7 +11,7 @@ import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { FormAssociated, isLiveDisabled } from '../../../internal/form-associated.js';
+import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -424,6 +424,7 @@ const emojiHaystacks = new WeakMap<EmojiPickerItem, { locale: string; value: str
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-emoji-picker:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -1385,7 +1386,7 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
       errorText: this.errorText,
       helpTextSlot: false,
     });
-    const invalid = hasError || (this.touched && !this.internals.validity.valid);
+    const invalid = hasError || (this.touched && !this.internals.validity.valid && !isBarredFromValidation(this, this.internals));
     const gridLabel = hostAriaLabel(this);
     const searchLabel = this.localize('emojiPickerSearchLabel');
     const placeholder = this.searchPlaceholder ?? this.localize('emojiPickerSearchPlaceholder');
@@ -1405,6 +1406,8 @@ export class LyraEmojiPicker extends FormAssociated(EmojiPickerBase) {
               role="combobox"
               aria-expanded="true"
               aria-autocomplete="list"
+              spellcheck="false"
+              autocorrect="off"
               .value=${this.queryText}
               aria-label=${searchLabel}
               placeholder=${searchPlaceholder}

@@ -133,3 +133,18 @@ it('falls back to the localized label for a non-string accessible label', async 
   await el.updateComplete;
   expect(group.getAttribute('aria-label')).to.equal(fallback);
 });
+
+it('leaves a key that an earlier listener handled or that belongs to composition alone', async () => {
+  const el = await comparer();
+  const input = rangeOf(el);
+  const press = (init: KeyboardEventInit, handled = false): number => {
+    const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true, ...init });
+    if (handled) event.preventDefault();
+    input.dispatchEvent(event);
+    return el.position;
+  };
+  const before = el.position;
+  expect(press({}, true)).to.equal(before);
+  expect(press({ isComposing: true })).to.equal(before);
+  expect(press({})).to.equal(before + 1);
+});

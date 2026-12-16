@@ -32,8 +32,8 @@ import {
   MIN_NATIVE_PLAYBACK_RATE as MIN_PLAYBACK_RATE,
   NATIVE_MEDIA_CONTROLLER_EVENTS,
   NativeMediaController,
-  safeNativeMediaSource as safeMediaSrc,
 } from '../../../internal/media-controller.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -906,7 +906,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.lastEmittedTime = null;
       this.lastReportedSourceError = NO_REPORTED_ERROR;
       this.mediaController.startGeneration();
-      if (changed.has('src') && this.authoredSrc && !safeMediaSrc(this.authoredSrc)) {
+      if (changed.has('src') && this.authoredSrc && !safeMediaSrcFor(this, this.authoredSrc)) {
         const error = new TypeError('The media source URL is not allowed.');
         if (mayEmitConnectionTransition) {
           this.announceRenderError();
@@ -1215,7 +1215,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     const current = (): HTMLMediaElement | undefined => {
       const media = this.mediaEl;
       const authoredSrc = this.authoredSrc;
-      const safeSrc = authoredSrc ? safeMediaSrc(authoredSrc) : null;
+      const safeSrc = authoredSrc ? safeMediaSrcFor(this, authoredSrc) : null;
       if (media && (!authoredSrc || safeSrc) &&
           media.localName === this.detectedKind() && media.getAttribute('src') === safeSrc) return media;
       return undefined;
@@ -1794,7 +1794,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   private renderTracks(): unknown {
     return this.tracks.map((t) => {
-      const trackSrc = safeMediaSrc(t.src);
+      const trackSrc = safeMediaSrcFor(this, t.src);
       return trackSrc
         ? html`<track src=${trackSrc} kind=${t.kind} srclang=${t.srclang} label=${t.label} ?default=${t.default} />`
         : nothing;
@@ -1805,8 +1805,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     const explicitHostLabel = hostAriaLabel(this);
     const aggregateLabel = explicitHostLabel ?? (normalizeLabel(this.name) ?? this.localize('avPlayerLabel'));
     const authoredSrc = this.authoredSrc;
-    const safeSrc = authoredSrc ? safeMediaSrc(authoredSrc) : null;
-    const safePoster = this.poster ? safeMediaSrc(this.poster) : null;
+    const safeSrc = authoredSrc ? safeMediaSrcFor(this, authoredSrc) : null;
+    const safePoster = this.poster ? safeMediaSrcFor(this, this.poster) : null;
     const kind = this.detectedKind();
     const baseOwnsAggregate = explicitHostLabel === null && Boolean(normalizeLabel(this.name) || (!safeSrc && authoredSrc));
     // Every block boundary binds flush: an inherited preserving white-space would otherwise render

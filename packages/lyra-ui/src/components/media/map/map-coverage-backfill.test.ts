@@ -453,10 +453,9 @@ describe('lr-map coverage backfill', () => {
     await element.updateComplete;
     peer.fire('contextmenu', { point: { x: 20, y: 20 }, lngLat: { lng: 1, lat: 2 }, originalEvent: new MouseEvent('contextmenu') });
     await element.updateComplete;
-    await captureDevWarnings(async () => {
-      element.coordinateMenu = false;
-      await element.updateComplete;
-    });
+    // Disabling the menu closes it within the same update, with no warning to hide.
+    element.coordinateMenu = false;
+    await element.updateComplete;
 
     // Anchor disconnect seam emits lr-map-anchor-disconnect for both reasons (line 5999).
     const disconnectReasons: string[] = [];
@@ -554,8 +553,9 @@ describe('lr-map coverage backfill', () => {
       peer.idle = true;
       peer.fire('idle');
       await element.whenIdle();
-    });
-    expect(warnings.some((m) => m.includes('missing layer anchor'))).to.equal(true);
+    }, ['lyra-map-missing-layer-anchor']);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('missing layer anchor');
     expect(peer.prepareCalls).to.be.greaterThan(beforePrepare);
 
     // Update label options in place (diffing layout/paint/filter/zoom range, lines 9120-9134) and remove point.image (line 9057),

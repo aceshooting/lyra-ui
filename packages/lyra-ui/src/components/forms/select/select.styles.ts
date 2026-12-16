@@ -342,15 +342,16 @@ export const styles = css`
   }
   /* The chip row is overlaid on the trigger, so it is inset past whatever the trigger paints at
      either edge: the measured start/end adornments (--_lr-select-start-inset/-end-inset, written by
-     select.class.ts while multiple, 0px when empty) plus the expand icon. */
+     select.class.ts while multiple, 0px when empty) plus the trigger's own border, padding and
+     expand icon. */
   .control > [part="tags"] {
     z-index: var(--lr-layer-content);
     align-self: center;
     margin-inline-start: calc(
-      var(--lr-form-control-padding-inline) + var(--_lr-select-start-inset, 0px)
+      var(--lr-border-width-thin) + var(--lr-form-control-padding-inline) + var(--_lr-select-start-inset, 0px)
     );
     margin-inline-end: calc(
-      var(--lr-select-expand-size, var(--_lr-select-expand-size)) +
+      var(--lr-select-expand-size, var(--_lr-select-expand-size)) + var(--lr-border-width-thin) +
         var(--lr-form-control-padding-inline) + var(--_lr-select-end-inset, 0px)
     );
     padding-block: var(--lr-form-control-padding-block);
@@ -610,6 +611,10 @@ export const styles = css`
     [part="option-badge"] {
       border: var(--lr-border-width-thin) solid CanvasText;
     }
+    :host(:disabled) [part="trigger"],
+    :host(:disabled) [part~="tag"] {
+      border-color: GrayText;
+    }
   }
 
   [part="option"] {
@@ -617,6 +622,7 @@ export const styles = css`
     min-inline-size: 0;
     max-inline-size: 100%;
     cursor: pointer;
+    ${interactiveTransition}
   }
 
   [part="option-label"] {

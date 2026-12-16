@@ -1862,30 +1862,27 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
 
   override render(): TemplateResult {
     const popupRole = this.popupSurfaceRole;
-    return html`
-      <span part="trigger" @click=${this.onTriggerClick} @keydown=${this.onTriggerKeyDown}>
-        <slot name="trigger" @slotchange=${this.onTriggerSlotChange}></slot>
-      </span>
-      ${this.rendersHoverBridge
+    // Bound flush: the host often has no white-space of its own, so indentation between these tags
+    // would render as blank lines under an inherited `pre` or `pre-wrap`.
+    return html`<span part="trigger" @click=${this.onTriggerClick} @keydown=${this.onTriggerKeyDown}
+        ><slot name="trigger" @slotchange=${this.onTriggerSlotChange}></slot
+      ></span>${this.rendersHoverBridge
         ? html`<span part="hover-bridge" aria-hidden="true"></span>`
-        : nothing}
-      <div id=${this.popupId} part=${this.popupPartNames} role=${popupRole ?? nothing}
+        : nothing}<div id=${this.popupId} part=${this.popupPartNames} role=${popupRole ?? nothing}
         aria-label=${popupRole ? this.effectivePopupLabel : nothing}
         ?hidden=${this.popupHidden}
         ?inert=${this.popupHidden || !this.open || !this.anchorPositioned}
         ?data-hidden=${!this.open || !this.anchorPositioned} ?data-has-arrow=${this.rendersArrow}
         @mouseenter=${this.onPopupPointerEnter} @mouseleave=${this.onPopupPointerLeave}
-        ?data-closable=${this.closable} @click=${this.onPopupClick}>
-        <span class="glass-scroll-layer" aria-hidden="true"></span>
-        ${this.closable ? html`<button type="button" part="close-button"
+        ?data-closable=${this.closable} @click=${this.onPopupClick}
+        ><span class="glass-scroll-layer" aria-hidden="true"></span
+        >${this.closable ? html`<button type="button" part="close-button"
           role=${popupRole === 'menu' ? 'menuitem' : nothing}
-          aria-label=${this.localize('close')} @click=${() => { void this.hide(); }}>${closeIcon()}</button>` : nothing}
-        <div part=${this.contentPartNames}>${this.renderPopupContent()}</div>
-        ${this.rendersArrow
+          aria-label=${this.localize('close')} @click=${() => { void this.hide(); }}>${closeIcon()}</button>` : nothing}<div
+          part=${this.contentPartNames}>${this.renderPopupContent()}</div
+        >${this.rendersArrow
           ? html`<span part=${this.arrowPartNames + ' arrow-' + this.resolvedSide}></span>`
-          : nothing}
-      </div>
-    `;
+          : nothing}</div>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-popover': LyraPopover; } }

@@ -203,3 +203,52 @@ it('waits through WebGL context loss and reinstalls after the restored style loa
     expect(test.sources.size).to.equal(1); expect(test.layers.size).to.equal(1);
   } finally { layer.dispose(); }
 });
+
+it('reports pending, not drawn, while a restored context rebuilds its style without an update', () => {
+  const test = lineLayerHarness(), canvas = test.map.getCanvas();
+  const listeners = new Map<string, () => void>();
+  test.map.on = ((type: string, listener: () => void) => { listeners.set(type, listener); return test.map; }) as typeof test.map.on;
+  let styleLoaded = true;
+  test.map.isStyleLoaded = () => styleLoaded;
+  const layer = createMapSceneLineLayer(test.options);
+  try {
+    layer.update(request(1));
+    styleLoaded = false;
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    test.sources.clear(); test.layers.clear();
+    expect(layer.capture().outcome).to.deep.equal({ state: 'failed', code: 'context-lost' });
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(layer.capture()).to.deep.equal({ revision: 1, outcome: { state: 'pending' } });
+    styleLoaded = true;
+    listeners.get('style.load')!();
+    expect(layer.capture().outcome.state).to.equal('drawn');
+    expect(test.sources.size).to.equal(1); expect(test.layers.size).to.equal(1);
+  } finally { layer.dispose(); }
+});
+
+for (const rebuilding of [false, true]) {
+  it(`recovers a restored context when the engine cannot report its style state (${rebuilding ? 'rebuilding' : 'ready'})`, () => {
+    const test = lineLayerHarness(), canvas = test.map.getCanvas();
+    const listeners = new Map<string, () => void>();
+    test.map.on = ((type: string, listener: () => void) => { listeners.set(type, listener); return test.map; }) as typeof test.map.on;
+    let accepting = true;
+    const add = test.map.addSource.bind(test.map);
+    test.map.addSource = (id, specification) => {
+      if (!accepting) throw new Error('Style is not done loading');
+      return add(id, specification);
+    };
+    const layer = createMapSceneLineLayer(test.options);
+    try {
+      layer.update(request(1));
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+      test.sources.clear(); test.layers.clear(); accepting = !rebuilding;
+      layer.update(request(2));
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      if (rebuilding) { accepting = true; listeners.get('style.load')!(); }
+      expect(layer.capture()).to.deep.equal({ revision: 2, outcome: { state: 'drawn', approximate: false } });
+      expect(test.sources.size).to.equal(1);
+      layer.update(request(3));
+      expect(layer.capture()).to.deep.equal({ revision: 3, outcome: { state: 'drawn', approximate: false } });
+    } finally { layer.dispose(); }
+  });
+}

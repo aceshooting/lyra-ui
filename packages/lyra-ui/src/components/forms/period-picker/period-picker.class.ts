@@ -568,7 +568,8 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const [start = '', end = ''] = this.customDraft.split('/');
     const knownDate = unsafeStatic(tag('known-date'));
     return html`<div class="endpoints" @input=${this.stopPickerEvent} @change=${this.stopPickerEvent}
-      @lr-change=${this.stopPickerEvent} @lr-invalid=${this.stopPickerEvent}>
+      @lr-change=${this.stopPickerEvent} @lr-invalid=${this.stopPickerEvent}
+      @focus=${this.stopPickerEvent} @blur=${this.stopPickerEvent}>
       ${[true, false].map((editingStart) => staticHtml`<${knownDate}
         label=${this.localize(editingStart ? 'rangeStart' : 'rangeEnd')}
         .locale=${this.renderMessageLocale}

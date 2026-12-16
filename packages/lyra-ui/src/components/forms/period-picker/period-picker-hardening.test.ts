@@ -68,3 +68,26 @@ it('keeps the custom endpoints\' focus moves and validity events inside the pick
   expect(endpoint.checkValidity()).to.equal(false);
   expect(leaked).to.deep.equal([]);
 });
+
+it('keeps focus entering, crossing and leaving a custom endpoint inside the picker', async () => {
+  const mount = await fixture<HTMLElement>(html`<div><button>Outside</button><lr-period-picker value="custom:2026-01-05/2026-03-01"
+    today="2026-12-01" locale="en-GB"></lr-period-picker></div>`);
+  const el = mount.querySelector('lr-period-picker')!;
+  part(el, 'trigger').click();
+  await el.updateComplete;
+  await waitUntil(() => getComputedStyle(part(el, 'popup')).visibility === 'visible', 'the dialog was never placed');
+  const endpoint = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('.endpoints > *')!;
+  await endpoint.updateComplete;
+  const fields = endpoint.shadowRoot!.querySelectorAll<HTMLInputElement>('[part~="field-input"]');
+  const outside = mount.querySelector('button')!;
+  outside.focus();
+  const leaked: string[] = [];
+  let moves = 0;
+  endpoint.addEventListener('focus', () => moves++);
+  for (const type of ['focus', 'blur']) mount.addEventListener(type, () => leaked.push(type));
+  fields[0]!.focus();
+  fields[1]!.focus();
+  outside.focus();
+  expect(moves, 'the endpoint relayed its moves').to.be.above(0);
+  expect(leaked).to.deep.equal([]);
+});

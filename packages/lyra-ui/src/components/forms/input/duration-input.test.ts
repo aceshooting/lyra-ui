@@ -327,3 +327,65 @@ describe('lr-duration-input attribute defaults and large values', () => {
     expect(field.validity.stepMismatch, 'a step ratio past the number range cannot be verified').to.equal(true);
   });
 });
+
+describe('lr-duration-input amounts near the safe-integer ceiling', () => {
+  it('rejects a fraction of a second at any magnitude', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Elapsed" unit="seconds"></lr-duration-input>`);
+    field.value = 3e14 + 0.5;
+    expect(field.validity.badInput, 'seconds').to.equal(true);
+    field.value = 3e14 + 1;
+    expect(field.validity.valid, 'whole seconds').to.equal(true);
+    field.unit = 'minutes';
+    field.value = (3e14 + 0.5) / 60;
+    await field.updateComplete;
+    expect(field.validity.badInput, 'minutes').to.equal(true);
+    field.value = (3e14 + 1) / 60;
+    expect(field.validity.valid, 'whole seconds in minutes').to.equal(true);
+  });
+
+  it('reports a step mismatch for ratios too large to judge and for one second off a whole-second step', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Elapsed" unit="seconds"></lr-duration-input>`);
+    field.value = 1;
+    field.step = 3e-15;
+    await field.updateComplete;
+    expect(field.validity.stepMismatch, 'tiny step').to.equal(true);
+    field.step = 7;
+    field.value = 7 * 4e14;
+    await field.updateComplete;
+    expect(field.validity.valid, 'on the grid').to.equal(true);
+    field.value = 7 * 4e14 + 1;
+    expect(field.validity.stepMismatch, 'one second off').to.equal(true);
+    field.step = 0.1;
+    field.value = 3;
+    await field.updateComplete;
+    expect(field.validity.valid, 'a decimal step still tolerates rounding').to.equal(true);
+  });
+});
+
+describe('lr-duration-input readonly and size attributes', () => {
+  it('validates again in the task that clears readonly and shows the error in the same render', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Paid time" required></lr-duration-input>`);
+    field.reportValidity();
+    field.readonly = true;
+    expect([field.hasAttribute('readonly'), field.checkValidity()]).to.deep.equal([true, true]);
+    await field.updateComplete;
+    expect(field.input!.getAttribute('aria-invalid')).to.equal('false');
+    field.readonly = false;
+    expect([field.hasAttribute('readonly'), field.checkValidity()]).to.deep.equal([false, false]);
+    await field.updateComplete;
+    expect(field.input!.getAttribute('aria-invalid')).to.equal('true');
+    expect(field.shadowRoot!.querySelector<HTMLElement>('[part~="error"]')!.hidden).to.equal(false);
+    field.setAttribute('readonly', '');
+    expect(field.readonly).to.equal(true);
+    field.removeAttribute('readonly');
+    expect(field.readonly).to.equal(false);
+  });
+
+  it('restores the size and label-placement defaults when the attributes are removed', async () => {
+    const field = await fixture<LyraDurationInput>(html`<lr-duration-input label="Paid time" size="l" label-placement="start"></lr-duration-input>`);
+    field.removeAttribute('size');
+    field.removeAttribute('label-placement');
+    await field.updateComplete;
+    expect([field.size, field.labelPlacement]).to.deep.equal(['m', 'top']);
+  });
+});

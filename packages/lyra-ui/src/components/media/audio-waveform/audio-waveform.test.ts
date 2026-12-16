@@ -835,18 +835,68 @@ describe('<lr-audio-waveform> trim and lifecycle edges', () => {
     expect(state.frame.pending).to.equal(false);
     expect(state.currentTimeState).to.equal(0);
     await loaded(el);
+  });
+
+  /** Counts native loads of the mounted clip. */
+  function countLoads(audio: HTMLAudioElement): () => number {
     let loads = 0;
     const load = audio.load.bind(audio);
     audio.load = () => { loads += 1; load(); };
-    const parent = el.parentNode!;
-    el.remove();
-    await aTimeout(0);
-    el.reload();
-    expect(loads, 'no fetch while detached').to.equal(0);
-    parent.appendChild(el);
-    expect(loads, 'the deferred reload runs on reconnect').to.equal(1);
-    await loaded(el);
+    return () => loads;
+  }
+
+  it('defers a detached reload() until the host returns, then restarts an unchanged source once', async () => {
+    const url = URL.createObjectURL(wav());
+    try {
+      const el = await mountLoaded(html`<lr-audio-waveform src=${url} .peaks=${PEAKS}></lr-audio-waveform>`);
+      const loads = countLoads(media(el));
+      const parent = el.parentNode!;
+      el.remove();
+      await aTimeout(0);
+      el.reload();
+      expect(loads(), 'no fetch while detached').to.equal(0);
+      parent.appendChild(el);
+      expect(loads(), 'the deferred reload runs on reconnect').to.equal(1);
+      await loaded(el);
+      el.remove();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   });
+
+  for (const change of ['a released local clip', 'a replaced src', 'a cleared src'] as const) {
+    it(`never reloads the outdated media element for ${change} after a detached reload()`, async () => {
+      const urls = [URL.createObjectURL(wav()), URL.createObjectURL(wav(3))];
+      try {
+        const local = change === 'a released local clip';
+        const el = await mountLoaded(local
+          ? html`<lr-audio-waveform .data=${wav()} .peaks=${PEAKS}></lr-audio-waveform>`
+          : html`<lr-audio-waveform src=${urls[0]} .peaks=${PEAKS}></lr-audio-waveform>`);
+        const outdated = media(el);
+        const loads = countLoads(outdated);
+        let errors = 0;
+        el.addEventListener('lr-render-error', () => { errors += 1; });
+        const parent = el.parentNode!;
+        el.remove();
+        if (local) await aTimeout(0);
+        else el.src = change === 'a replaced src' ? urls[1]! : '';
+        el.reload();
+        parent.appendChild(el);
+        expect(loads()).to.equal(0);
+        await el.updateComplete;
+        if (change === 'a cleared src') expect(el.shadowRoot!.querySelector('audio') === null).to.equal(true);
+        else {
+          expect(media(el) === outdated, 'the current source has its own element').to.equal(false);
+          await loaded(el);
+          expect(el.duration).to.be.closeTo(local ? 2 : 3, 0.05);
+        }
+        expect(errors).to.equal(0);
+        el.remove();
+      } finally {
+        for (const url of urls) URL.revokeObjectURL(url);
+      }
+    });
+  }
 
   it('keeps forced-colors trim handles on system colors while hovered', async function () {
     try {

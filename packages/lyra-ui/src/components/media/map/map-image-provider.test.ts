@@ -22,6 +22,8 @@ class ProviderMap {
   on(_type: string, listener: (event: { id: string }) => void): void { this.listeners.add(listener); }
   off(_type: string, listener: (event: { id: string }) => void): void { this.listeners.delete(listener); }
 }
+/** The provider's own diagnostics; any other warning still reaches the console. */
+const IMAGE_PROVIDER_KEY = 'lyra-map-image-provider:';
 const asMap = (map: ProviderMap) => map as unknown as MapLibreMapCapability;
 
 async function harness(owned: readonly string[] = [], usage = { count: 0, encodedBytes: 0, decodedPixels: 0 }) {
@@ -75,7 +77,7 @@ describe('map lazy image provider', () => {
       }, context);
       for (const id of ['none', 'wrong', 'throws', 'first', 'second']) await map.resolver!(id);
       for (const id of ['none', 'wrong', 'throws', 'second']) await map.resolver!(id);
-    });
+    }, [IMAGE_PROVIDER_KEY]);
     expect([...map.images.keys()]).to.deep.equal(['first']);
     expect(asked).to.deep.equal(['none', 'wrong', 'throws', 'first', 'second']);
     expect(warnings.length).to.equal(4); expect(warnings.join(' ')).not.to.include('private');
@@ -177,7 +179,7 @@ for (const usage of [
     const { context } = await harness([], usage); const map = new ProviderMap(); const provider = new MapImageProvider();
     try {
       provider.configure(asMap(map), (id: string) => descriptor(id), context);
-      await captureDevWarnings(async () => { await map.resolver!('extra'); });
+      expect(await captureDevWarnings(async () => { await map.resolver!('extra'); }, [IMAGE_PROVIDER_KEY])).to.have.length(1);
       expect(provider.ids.size).to.equal(0); expect(map.images.size).to.equal(0);
     } finally { provider.dispose(); }
   });
@@ -239,7 +241,7 @@ describe('map provider synchronous ownership boundaries', () => {
       const update = provider.beginOwnedUpdate([]);
       try {
         expect(update.budget(usage)).to.equal(true);
-        await captureDevWarnings(async () => { await map.resolver!('extra'); });
+        expect(await captureDevWarnings(async () => { await map.resolver!('extra'); }, [IMAGE_PROVIDER_KEY])).to.have.length(1);
         expect(provider.ids.size).to.equal(0); expect(map.images.size).to.equal(0);
       } finally { update.rollback(); provider.dispose(); }
     });
@@ -485,8 +487,8 @@ it('rechecks measured bytes after concurrent preparation and disposes the over-b
     await Promise.resolve();
     expect(releases.size).to.equal(2);
     releases.get('a')!(); await a;
-    const warnings = await captureDevWarnings(async () => { releases.get('b')!(); await b; });
-    expect(warnings.join(' ')).to.include('image budget');
+    const warnings = await captureDevWarnings(async () => { releases.get('b')!(); await b; }, [IMAGE_PROVIDER_KEY]);
+    expect(warnings).to.have.length(1); expect(warnings[0]).to.include('image budget');
     expect([...provider.ids]).to.deep.equal(['a']); expect([...map.images.keys()]).to.deep.equal(['a']);
     expect(disposed).to.deep.equal(['b']);
     provider.reset();
@@ -507,8 +509,8 @@ for (const missing of ['encodedBytes', 'decodedPixels'] as const) {
     provider.configure(asMap(map), (id: string) => descriptor(id), { ...context, prepare });
     try {
       await map.resolver!('first');
-      const warnings = await captureDevWarnings(async () => { await map.resolver!('second'); });
-      expect(warnings.join(' ')).to.include('image budget');
+      const warnings = await captureDevWarnings(async () => { await map.resolver!('second'); }, [IMAGE_PROVIDER_KEY]);
+      expect(warnings).to.have.length(1); expect(warnings[0]).to.include('image budget');
       expect([...provider.ids]).to.deep.equal(['first']); expect([...map.images.keys()]).to.deep.equal(['first']);
       provider.reset();
       expect(disposed).to.include('first');
@@ -529,8 +531,8 @@ for (const failure of ['decode', 'runtime unavailable'] as const) {
     };
     provider.configure(asMap(map), descriptor, { ...context, prepare });
     try {
-      const warnings = await captureDevWarnings(async () => { await map.resolver!('pin'); await map.resolver!('pin'); });
-      expect(warnings.join(' ')).to.include(failure);
+      const warnings = await captureDevWarnings(async () => { await map.resolver!('pin'); await map.resolver!('pin'); }, [IMAGE_PROVIDER_KEY]);
+      expect(warnings).to.have.length(1); expect(warnings[0]).to.include(failure);
       expect(attempts).to.equal(1);
       expect(map.images.size).to.equal(0);
       provider.configure(asMap(map), (id: string) => descriptor(id), context);

@@ -3,6 +3,7 @@ import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import '../../lr-skeleton.js';
 import type { LyraSkeleton, LyraSkeletonEffect } from '../../lr-skeleton.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 // Removed-attribute regression tests below deliberately author these; see the helper.
 expectStaleAttribute('lr-skeleton', 'variant');
@@ -126,28 +127,13 @@ it('gives pulse and sheen distinct rendered animations, disabled under reduced m
     expect(getComputedStyle(sheenIndicator).animationName).to.equal('none');
     return;
   }
-  const reducedRule = sheen.shadowRoot!.adoptedStyleSheets
-    .flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
-        rule.conditionText === '(prefers-reduced-motion: reduce)' &&
-        [...rule.cssRules].some(
-          (nested) =>
-            nested instanceof CSSStyleRule &&
-            nested.selectorText.includes('indicator') &&
-            nested.style.getPropertyPriority('animation') === 'important',
-        ),
-    );
-  expect(reducedRule).to.exist;
-  const originalCondition = reducedRule!.media.mediaText;
   try {
-    reducedRule!.media.mediaText = 'all';
+    await setReducedMotion('reduce');
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(getComputedStyle(sheenIndicator).animationName).to.equal('none');
     expect(getComputedStyle(sheenIndicator).backgroundImage).to.equal('none');
   } finally {
-    reducedRule!.media.mediaText = originalCondition;
+    await setReducedMotion('no-preference');
   }
 });
 

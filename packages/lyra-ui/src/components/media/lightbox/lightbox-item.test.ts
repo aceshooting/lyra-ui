@@ -1080,3 +1080,21 @@ describe('lr-lightbox slotted items presentation', () => {
     expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });
+
+it('forwards only plain positive integer dimensions to the native media', async () => {
+  const el = await fixture<LyraLightbox>(html`<lr-lightbox label="Clips">
+    <lr-lightbox-item type="video" src=${clip} thumbnail=${svg('red')} alt="Clip" .width=${1e21} .height=${0.3}></lr-lightbox-item>
+  </lr-lightbox>`);
+  const item = el.querySelector<LyraLightboxItem>('lr-lightbox-item')!;
+  const size = (media: Element): (string | null)[] => [media.getAttribute('width'), media.getAttribute('height')];
+  const thumbnail = item.shadowRoot!.querySelector('[part="thumbnail-image"]')!;
+  // The native parser stops at the exponent, so "1e+21" would reserve a single pixel.
+  expect(size(thumbnail)).to.deep.equal([String(Number.MAX_SAFE_INTEGER), '1']);
+  el.open = true;
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="video"]') !== null);
+  expect(size(el.shadowRoot!.querySelector('[part="video"]')!)).to.deep.equal([String(Number.MAX_SAFE_INTEGER), '1']);
+  item.width = Number.NaN;
+  item.height = Number.POSITIVE_INFINITY;
+  await item.updateComplete;
+  expect(size(thumbnail)).to.deep.equal([null, null]);
+});

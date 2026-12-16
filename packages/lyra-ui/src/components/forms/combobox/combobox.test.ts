@@ -2837,9 +2837,6 @@ describe("row state feedback on the already-selected option", () => {
     const selected = await measureRow(
       (rows) => rows.find((row) => row.getAttribute("aria-selected") === "true")!
     );
-    if (control === null || selected === null) {
-      this.skip();
-    }
     expect(control.hover, "an unselected row hovers to the row tint").to.equal(
       "rgb(1, 2, 3)"
     );

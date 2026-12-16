@@ -220,7 +220,7 @@ describe('lr-currency-picker optional search and groups', () => {
     expect(picker.value).to.equal('EUR');
   });
 
-  it('restores the child display when a still-rendered row becomes unavailable before its commit', async () => {
+  it('refuses a still-rendered row that became unavailable before its commit', async () => {
     const picker = await fixture<LyraCurrencyPicker>(html`<lr-currency-picker searchable value="EUR"
       .currencies=${['EUR', 'USD']}></lr-currency-picker>`);
     await settle(picker);
@@ -232,6 +232,10 @@ describe('lr-currency-picker optional search and groups', () => {
     staleRow.click();
     expect(picker.value).to.equal('EUR');
     expect(combo(picker).value).to.equal('EUR');
+    await settle(picker);
+    // Refused like a veto: the list stays open on the same filter, and closing it restores the display.
+    expect([combo(picker).open, input(picker).value]).to.deep.equal([true, 'dollar']);
+    await combo(picker).hide();
     await settle(picker);
     expect(input(picker).value).to.equal('EUR');
     expect(changes).to.equal(0);

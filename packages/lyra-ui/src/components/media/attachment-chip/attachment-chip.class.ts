@@ -13,7 +13,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { closeIcon, expandIcon, fileIcon, retryIcon } from '../../../internal/icons.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { styles } from './attachment-chip.styles.js';
 import {
   normalizeReflectedOptionalSize,
@@ -425,8 +425,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   /** Validates a host-supplied URL through the owner document's realm and location. */
   private safeHostSrc(value: unknown): string | null {
-    const view = this.ownerDocument?.defaultView;
-    return view ? safeMediaSrc(value, view.URL, view.location) : safeMediaSrc(value);
+    return safeMediaSrcFor(this, value);
   }
 
   /** The host-supplied thumbnail, when it is present and safe. */
@@ -590,7 +589,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   private renderThumbnail(): TemplateResult {
     const hostThumbnailSrc = this.hostThumbnailSrc;
     if (this.file && !hostThumbnailSrc) {
-      const fileImageSrc = this.objectUrl ? safeMediaSrc(this.objectUrl) : null;
+      const fileImageSrc = this.objectUrl ? safeMediaSrcFor(this, this.objectUrl) : null;
       return isImageMimeType(this.effectiveMimeType)
         ? // `nothing`, never `''`: an empty `src` is a valid URL that resolves against the
           // document, so the browser would re-request the page itself as an image. The

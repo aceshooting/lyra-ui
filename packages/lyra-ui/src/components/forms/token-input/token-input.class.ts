@@ -322,6 +322,7 @@ const stringArrayConverter = {
  * themeable independently of error text and invalid borders.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * required marker.
+ * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate blank - Matches while there are no tokens.
  * @cssstate readonly - Matches while `readonly` is set.
  * @cssstate required - Matches while `required` is set.
@@ -1104,8 +1105,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     // At the `max-tags` limit nothing commits and the text stays put for the user to correct.
     if (added.length === 0 && overflow.length > 0) return;
+    // Through the accessor, so the native text follows before this task's next range edit.
     if (added.length === 0) {
-      this.draft = '';
+      this.inputValue = '';
       return;
     }
     // One cancelable proposal per candidate lets a listener reject a single token; the batch
@@ -1139,7 +1141,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       live.push(token);
     }
     if (live.length > this.value.length) this.updateValue(live);
-    this.draft = [...rejected, ...overflow].join(Array.from(this.delimiter || ',')[0]);
+    this.inputValue = [...rejected, ...overflow].join(Array.from(this.delimiter || ',')[0]);
   }
 
   /** Removes every token the `lr-token-remove-request` listeners do not protect. */

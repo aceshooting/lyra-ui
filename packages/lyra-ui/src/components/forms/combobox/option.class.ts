@@ -355,7 +355,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         attributes: ['inert', 'hidden', 'aria-hidden'],
         changed: records => {
           const changed = records.some(record => ancestors.has(record.target as Element) &&
-            (record.attributeName === 'hidden' ? record.target.contains(this) : !defaultLabelForwardingSlots(this).length));
+            // The label observer follows `inert` on these ancestors once the option forwards a slot.
+            (record.attributeName === 'hidden' ? record.target.contains(this)
+              : record.attributeName === 'aria-hidden' || !defaultLabelForwardingSlots(this).length));
           if (changed) this.emit('lr-option-change');
         },
       });

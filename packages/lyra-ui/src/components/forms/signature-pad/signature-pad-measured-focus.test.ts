@@ -103,6 +103,8 @@ it('themes the signature surface and both pointer states of its clear button', a
     pad.style.setProperty('--lr-signature-pad-invalid-border-color', 'rgb(6, 7, 8)');
     pad.setCustomValidity('Invalid signature');
     expect(pad.reportValidity()).to.equal(false);
+    // reportValidity() focuses the surface, and the invalid edge yields while it holds focus.
+    pad.blur();
     await waitUntil(() => getComputedStyle(surface).borderTopColor === 'rgb(6, 7, 8)');
   } finally {
     await resetMouse();

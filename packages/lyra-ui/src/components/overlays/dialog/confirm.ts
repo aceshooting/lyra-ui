@@ -6,6 +6,7 @@ import {
   appendTransientDescription,
   createTransientAction,
   createTransientDialog,
+  registerTransientElements,
   transientActionLabel,
 } from './transient-dialog.js';
 
@@ -30,6 +31,10 @@ export interface ConfirmOptions {
   /** Space-separated classes added to the transient `<lr-dialog>`, so application styles can
    *  scope `--lr-dialog-*` and `--lr-button-*` tokens to confirmations. */
   className?: string | undefined;
+  /** Document the dialog mounts into. Defaults to the current document. Another document (an
+   *  iframe or popup) must have the Lyra dialog elements registered in its own window; otherwise
+   *  the promise rejects. */
+  ownerDocument?: Document | undefined;
 }
 
 // Zero-specificity defaults, so any application rule (for example through `className`) wins.
@@ -54,6 +59,9 @@ const DESCRIPTION_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0; color
  * is removed after its exit animation. Veto through `lr-hide` or
  * `lr-close-request` to keep the confirmation open.
  *
+ * The dialog code loads on the first call, so the dialog mounts asynchronously: never look for it in
+ * the same task as the call. The promise rejects when that code fails to load.
+ *
  * Styling: the title is the dialog's own header title, so `--lr-dialog-heading-*` and
  * `::part(heading)` apply. Both actions are `<lr-button>` elements in the `footer` slot (cancel is
  * `appearance="outlined"`, confirm is `appearance="accent"` with `variant="brand"` or
@@ -70,11 +78,13 @@ const DESCRIPTION_STYLE = `:where([${DESCRIPTION_ATTRIBUTE}]) { margin: 0; color
  * });
  * if (ok) deleteConversation();
  */
-export function confirm(options: ConfirmOptions): Promise<boolean> {
+export async function confirm(options: ConfirmOptions): Promise<boolean> {
   const { title, description, confirmLabel, cancelLabel, variant, size, headingLevel, className } = options;
+  const ownerDocument = options.ownerDocument ?? document;
+  await registerTransientElements();
 
   return new Promise<boolean>((resolve) => {
-    const dialog = createTransientDialog({ title, size, headingLevel, className });
+    const dialog = createTransientDialog({ title, size, headingLevel, className }, ownerDocument);
     if (description) appendTransientDescription(dialog, description, DESCRIPTION_ATTRIBUTE, DESCRIPTION_STYLE);
 
     dialog.addEventListener('lr-close', (event) => {
@@ -82,17 +92,18 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
     });
 
     dialog.append(
-      createTransientAction(ACTION_ATTRIBUTE, 'cancel', transientActionLabel('cancel', cancelLabel), 'neutral', () => void dialog.close('cancel')),
+      createTransientAction(ownerDocument, ACTION_ATTRIBUTE, 'cancel', transientActionLabel('cancel', cancelLabel, ownerDocument), 'neutral', () => void dialog.close('cancel')),
       createTransientAction(
+        ownerDocument,
         ACTION_ATTRIBUTE,
         'confirm',
-        transientActionLabel('confirm', confirmLabel),
+        transientActionLabel('confirm', confirmLabel, ownerDocument),
         variant === 'danger' ? 'danger' : 'brand',
         () => void dialog.close('confirm'),
       ),
     );
 
     dialog.open = true;
-    document.body.appendChild(dialog);
+    ownerDocument.body.appendChild(dialog);
   });
 }

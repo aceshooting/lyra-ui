@@ -365,14 +365,22 @@ export function mapControlExport(source: unknown, name: string): MapLibreControl
     try { return (candidate as Record<string, unknown>)[name]; } catch { return undefined; }
   };
   try {
-    const holder = resolveOptionalPeerCapability(source, (candidate): candidate is object => isConstructor(control(candidate)));
-    const constructor = holder ? control(holder) : undefined;
-    return isConstructor(constructor) ? constructor as MapLibreControlConstructor : null;
+    let constructor: unknown;
+    const holder = resolveOptionalPeerCapability(source, (candidate): candidate is object => isConstructor(constructor = control(candidate)));
+    return holder ? constructor as MapLibreControlConstructor : null;
   } catch { return null; }
 }
 
 /** The standard peer controls `<lr-map controls>` can add, by kind. */
 export type MapControlKind = 'navigation' | 'scale' | 'geolocate' | 'globe' | 'terrain' | 'attribution';
+
+function importModularControl(kind: MapControlKind): Promise<unknown> {
+  return kind === 'navigation'
+    ? import('@aceshooting/lyra-map/controls/navigation')
+    : kind === 'scale' ? import('@aceshooting/lyra-map/controls/scale')
+    : kind === 'geolocate' ? import('@aceshooting/lyra-map/controls/geolocate')
+    : import('@aceshooting/lyra-map/controls/attribution');
+}
 
 /**
  * Loads one standard control constructor for the selected engine. The full engine carries every
@@ -384,6 +392,7 @@ export async function loadMapControl(
   kind: MapControlKind,
   engine: 'modular' | 'maplibre',
   module: MaplibreModule | undefined,
+  importer: (kind: MapControlKind) => Promise<unknown> = importModularControl,
 ): Promise<MapLibreControlConstructor | null> {
   if (kind === 'globe' || kind === 'terrain') {
     const runtime = await import('./map-scene-controls.js');
@@ -394,14 +403,10 @@ export async function loadMapControl(
   if (isConstructor(provided)) return provided as MapLibreControlConstructor;
   if (engine !== 'modular') return null;
   try {
-    const source: unknown = kind === 'navigation'
-      ? await import('@aceshooting/lyra-map/controls/navigation')
-      : kind === 'scale' ? await import('@aceshooting/lyra-map/controls/scale')
-      : kind === 'geolocate' ? await import('@aceshooting/lyra-map/controls/geolocate')
-      : await import('@aceshooting/lyra-map/controls/attribution');
-    return mapControlExport(source, name);
-  } catch (error) {
-    if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map:control:${kind}`, `<lr-map> could not load the ${kind} control from \`@aceshooting/lyra-map\`.`, error);
+    return mapControlExport(await importer(kind), name);
+  } catch {
+    // The importer's own error is never logged: it can carry file paths.
+    if (DEV_DIAGNOSTICS) devWarnOnce(`lyra-map:control:${kind}`, `<lr-map> could not load the ${kind} control from \`@aceshooting/lyra-map\`.`);
     return null;
   }
 }

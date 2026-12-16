@@ -16,7 +16,7 @@ import type { NativeMediaPreferences } from '../../../internal/media-controller.
 import { finiteRange, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { tag } from '../../../internal/prefix.js';
-import { safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
 import { getOwnDataDescriptor, MISSING_OWN_DATA_DESCRIPTOR, UNSAFE_OWN_DATA_DESCRIPTOR } from '../../../internal/data-descriptors.js';
 import type { LyraVideo, LyraVideoControls } from '../../lr-video.js';
@@ -61,7 +61,7 @@ export interface LyraVideoPlaylistItem {
   readonly unavailable?: boolean;
 }
 
-/** The most seed rows one `items` assignment retains, matching the shared collection entry bound. */
+/** The most slots one `items` assignment reads, matching the shared collection entry bound. */
 const MAX_SEED_ITEMS = 10_000;
 const EMPTY_SEED: readonly LyraVideoPlaylistItem[] = Object.freeze([]);
 
@@ -72,7 +72,7 @@ function seedField(source: object, key: string): unknown {
 }
 
 /**
- * Copies the seed into a bounded, frozen snapshot of own data fields. Entries that are not plain
+ * Copies the seed's leading slots into a bounded, frozen snapshot of own data fields. Entries that are not plain
  * records are dropped; a field read through an accessor or a revoked proxy reads as absent, and a
  * collection that cannot be read at all fails closed to no rows.
  */
@@ -82,7 +82,7 @@ function snapshotSeedItems(value: unknown): readonly LyraVideoPlaylistItem[] {
     const length = seedField(value, 'length');
     if (typeof length !== 'number' || !Number.isSafeInteger(length) || length <= 0) return EMPTY_SEED;
     const items: LyraVideoPlaylistItem[] = [];
-    for (let index = 0; index < length && items.length < MAX_SEED_ITEMS; index++) {
+    for (let index = 0; index < Math.min(length, MAX_SEED_ITEMS); index++) {
       try {
         const entry = seedField(value, String(index));
         if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
@@ -246,7 +246,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
    * Initial row metadata for deterministic server rendering, indexed to the direct video children.
    * Assign the same value before the first server and browser render. Once live children can be
    * observed, their title/poster/duration/inert state replaces this seed. Each assignment is copied
-   * into a frozen snapshot of at most 10,000 entries holding only own data fields; later changes to
+   * into a frozen snapshot of its first 10,000 slots holding only own data fields; later changes to
    * the assigned array or its entries do not reach the rows, so assign a new array to update them.
    */
   @property({ attribute: false })
@@ -874,7 +874,7 @@ export class LyraVideoPlaylist extends LyraElement<LyraVideoPlaylistEventMap> {
     disabled: boolean,
   ): TemplateResult {
     const title = this.itemTitle(item.title, index);
-    const poster = safeMediaSrc(typeof item.poster === 'string' ? item.poster : '');
+    const poster = safeMediaSrcFor(this, typeof item.poster === 'string' ? item.poster : '');
     const duration = finiteRange(
       typeof item.duration === 'number' ? item.duration : 0,
       0,

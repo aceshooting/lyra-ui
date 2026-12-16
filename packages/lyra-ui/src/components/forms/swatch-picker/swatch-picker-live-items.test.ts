@@ -87,6 +87,30 @@ it('keeps a nested items assignment made by an item getter', async () => {
   expect(el.items.map((item) => item.value), 'the outer array is still assignable').to.deep.equal(['green']);
 });
 
+it('treats a sparse hole as no swatch even when the array inherits an entry there', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette"></lr-swatch-picker>`);
+  const items: SwatchPickerItem[] = new Array<SwatchPickerItem>(2);
+  items[1] = green;
+  const inherited = Object.create(Array.prototype) as Record<number, SwatchPickerItem>;
+  inherited[0] = { value: 'inherited', color: 'rgb(1, 2, 3)', label: 'Inherited' };
+  Object.setPrototypeOf(items, inherited);
+  el.items = items;
+  await el.updateComplete;
+  expect(el.items.map((item) => item.value)).to.deep.equal(['green']);
+  expect(el.shadowRoot!.querySelectorAll('[part~="swatch"]').length).to.equal(1);
+});
+
+it('stops reading an array once one of its getters assigned items again', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette"></lr-swatch-picker>`);
+  const outer: SwatchPickerItem[] = [green, green];
+  let later = 0;
+  Object.defineProperty(outer, '0', { get() { el.items = [green]; return green; } });
+  Object.defineProperty(outer, '1', { get() { later += 1; return green; } });
+  el.items = outer;
+  expect(el.items.length).to.equal(1);
+  expect(later).to.equal(0);
+});
+
 it('reports no activation when a change-request listener disables the picker during a duplicate switch', async () => {
   const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette" value="red" .items=${[
     { value: 'red', color: '#d1242f', label: 'Red' },
@@ -117,4 +141,53 @@ it('reports no activation when a change-request listener removes the proposed sw
   el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]!.click();
   await el.updateComplete;
   expect(log).to.deep.equal([]);
+});
+
+for (const [name, label] of [['invalid', () => ''], ['throwing', () => { throw new Error('unavailable label'); }]] as const) {
+  it(`stops reading rows once an ${name} field getter assigned items again`, async () => {
+    const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette"></lr-swatch-picker>`);
+    let later = 0;
+    el.items = [
+      { value: 'bad', color: 'red', get label(): string { el.items = [green]; return label(); } },
+      { get value(): string { later += 1; return 'later'; }, color: 'red', label: 'Later' },
+    ];
+    expect(el.items.map((item) => item.value)).to.deep.equal(['green']);
+    expect(later).to.equal(0);
+  });
+}
+
+it('reads no row of an array whose length getter assigned items again', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette"></lr-swatch-picker>`);
+  let reads = 0;
+  el.items = new Proxy([green], {
+    get(target, property, receiver) {
+      if (property === 'length') el.items = [{ ...green, value: 'inner' }];
+      if (property === '0') reads += 1;
+      return Reflect.get(target, property, receiver) as unknown;
+    },
+  });
+  expect(el.items.map((item) => item.value)).to.deep.equal(['inner']);
+  expect(reads).to.equal(0);
+});
+
+it('keeps the newer snapshot of an item object whose getter assigned items again', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Palette"></lr-swatch-picker>`);
+  let reentered = false;
+  const shared: SwatchPickerItem = {
+    value: 'shared',
+    color: 'red',
+    get label(): string {
+      if (!reentered) {
+        reentered = true;
+        el.items = [shared];
+        return 'Superseded';
+      }
+      return 'Shared';
+    },
+  };
+  el.items = [shared];
+  const snapshot = el.items[0];
+  // An equal newcomer ahead of it must not take over the surviving object's snapshot.
+  el.items = [{ value: 'shared', color: 'red', label: 'Shared' }, shared];
+  expect(el.items[1] === snapshot, 'the surviving item keeps its identity').to.equal(true);
 });

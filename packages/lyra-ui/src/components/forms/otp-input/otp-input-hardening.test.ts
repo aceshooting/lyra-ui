@@ -169,3 +169,44 @@ describe('lr-otp-input template whitespace', () => {
     expect(renderedTemplateWhitespace(wrapper)).to.deep.equal([]);
   });
 });
+
+describe('lr-otp-input disablement with an uncommitted edit', () => {
+  for (const target of ['host', 'fieldset'] as const) {
+    it(`commits nothing when disabling its ${target} blurs the control`, async () => {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-otp-input label="Code" length="4"></lr-otp-input></fieldset>`);
+      const el = fieldset.querySelector('lr-otp-input')!;
+      await el.updateComplete;
+      control(el).focus();
+      await waitUntil(() => el.shadowRoot!.activeElement === control(el), 'control focused');
+      keydown(el, '1');
+      const events = record(el, ['change', 'lr-change']);
+      if (target === 'host') el.disabled = true;
+      else fieldset.disabled = true;
+      control(el).blur();
+      await el.updateComplete;
+      expect(events, 'disabled').to.deep.equal([]);
+      if (target === 'host') el.disabled = false;
+      else fieldset.disabled = false;
+      await el.updateComplete;
+      control(el).focus();
+      control(el).blur();
+      expect(events, 'the abandoned edit is not committed later').to.deep.equal([]);
+    });
+  }
+});
+
+describe('lr-otp-input active edge', () => {
+  for (const appearance of ['outlined', 'filled', 'contained'] as const) {
+    it(`keeps the active edge on the focused segment of an invalid ${appearance} field`, async () => {
+      const el = await fixture<LyraOtpInput>(html`<lr-otp-input data-lr-theme-scope label="Code" length="2" required appearance=${appearance}
+        style="--lr-transition-fast: 0s; --lr-otp-input-invalid-border-color: rgb(200, 0, 0); --lr-otp-input-active-border-color: rgb(0, 0, 200)"></lr-otp-input>`);
+      control(el).focus();
+      el.reportValidity();
+      await el.updateComplete;
+      const [active, idle] = segments(el);
+      expect([hasPart(active!, 'active'), hasPart(active!, 'invalid'), hasPart(idle!, 'invalid')]).to.deep.equal([true, true, true]);
+      expect(getComputedStyle(active!).borderTopColor).to.equal('rgb(0, 0, 200)');
+      if (appearance !== 'contained') expect(getComputedStyle(idle!).borderTopColor).to.equal('rgb(200, 0, 0)');
+    });
+  }
+});

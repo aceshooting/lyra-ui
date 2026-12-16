@@ -11,7 +11,7 @@ import '../../lr-message-actions.js';
 import type { LyraToggle, LyraToggleChangeDetail } from './toggle.class.js';
 import type { LyraToggleGroup } from '../toggle-group/toggle-group.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
-import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 
 const control = (el: LyraToggle): HTMLButtonElement =>
@@ -52,16 +52,6 @@ function contrast(first: string, second: string): number {
 }
 
 /** Enters real forced-colours emulation, reporting whether the engine honoured it. */
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 describe('<lr-toggle>', () => {
   afterEach(async () => {

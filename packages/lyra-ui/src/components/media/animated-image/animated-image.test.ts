@@ -1105,3 +1105,21 @@ describe('source lifecycle hardening', () => {
     }
   });
 });
+
+it('settles a load in a frame document it was moved into', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const el = document.createElement('lr-animated-image') as LyraAnimatedImage;
+  el.alt = 'Moved';
+  try {
+    frame.contentDocument!.body.append(el);
+    await el.updateComplete;
+    const settled = oneEvent(el, 'lr-load');
+    el.src = DATA_URI;
+    await settled;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-loaded')).to.equal(true);
+  } finally {
+    frame.remove();
+  }
+});

@@ -8,8 +8,9 @@ import { slotConsumerNodes, slotContentKindOf, type SlotContentKind } from '../.
 import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
 import { playIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
-import { safeLinkHref, safeMediaSrc } from '../../../internal/safe-url.js';
+import { safeLinkHref, safeMediaSrcFor } from '../../../internal/safe-url.js';
 import { literalSetConverter } from '../../../internal/converters.js';
+import { finiteInteger } from '../../../internal/numbers.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { styles } from './lightbox-item.styles.js';
@@ -33,7 +34,7 @@ function isTemplate(node: Node): boolean {
 /** Whole-number pixel dimension from an attribute or property, or `undefined` when blank/invalid. */
 function dimension(value: unknown): number | undefined {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : undefined;
+  return Number.isFinite(parsed) && parsed > 0 ? finiteInteger(Math.round(parsed), 1, 1) : undefined;
 }
 
 /**
@@ -133,10 +134,12 @@ export class LyraLightboxItem extends LyraElement {
   @property() thumbnail = '';
 
   /** Intrinsic width of the full-size media in pixels. Pair with `height` to reserve space. */
+  // numeric-guard-exempt: dimension() and the parent lightbox admit only finite positive sizes.
   @property({ converter: { fromAttribute: (value: string | null) => dimension(value) } })
   width?: number;
 
   /** Intrinsic height of the full-size media in pixels. */
+  // numeric-guard-exempt: same handling as width above.
   @property({ converter: { fromAttribute: (value: string | null) => dimension(value) } })
   height?: number;
 
@@ -160,7 +163,7 @@ export class LyraLightboxItem extends LyraElement {
   /** @internal Thumbnail URL from the slotted image or the `thumbnail` property, already validated. */
   get thumbnailSrc(): string {
     const image = this.thumbnailElement;
-    return safeMediaSrc(image?.currentSrc || image?.getAttribute('src') || this.thumbnail) ?? '';
+    return safeMediaSrcFor(this, image?.currentSrc || image?.getAttribute('src') || this.thumbnail) ?? '';
   }
 
   /** @internal Alt text for the lightbox. */
@@ -182,7 +185,7 @@ export class LyraLightboxItem extends LyraElement {
   /** @internal The validated full-size URL the lightbox loads, chosen from `srcset` when needed. */
   get mediaSrc(): string {
     const chosen = this.src || chooseSrcsetCandidate(this.srcset, this.sizes, this.ownerDocument.defaultView);
-    return safeMediaSrc(chosen) ?? '';
+    return safeMediaSrcFor(this, chosen) ?? '';
   }
 
   /** @internal Called by the parent lightbox to publish its `active` and `morphing` states. */
@@ -226,7 +229,7 @@ export class LyraLightboxItem extends LyraElement {
    *  neither is empty. Kept outside the template so a server-rendered image hydrates unchanged. */
   private syncContentState(): void {
     const content = this.pageContent();
-    const empty = content === 0 && !safeMediaSrc(this.thumbnail);
+    const empty = content === 0 && !safeMediaSrcFor(this, this.thumbnail);
     this.toggleAttribute('data-empty', empty);
     setCustomState(this.itemInternals, 'empty', empty);
     const image = this.renderRoot.querySelector<HTMLImageElement>('[part="thumbnail-image"]');
@@ -276,7 +279,7 @@ export class LyraLightboxItem extends LyraElement {
     const href = safeLinkHref(this.src) ?? undefined;
     const width = dimension(this.width);
     const height = dimension(this.height);
-    const thumbnail = safeMediaSrc(this.thumbnail);
+    const thumbnail = safeMediaSrcFor(this, this.thumbnail);
     const thumbnailImage = this.thumbnailElement;
     const content = this.pageContent();
     const nativeName = content === 1 || normalizeLabel(thumbnailImage?.alt)

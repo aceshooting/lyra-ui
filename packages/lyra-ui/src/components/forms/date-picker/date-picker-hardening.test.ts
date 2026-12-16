@@ -100,6 +100,27 @@ describe('lr-date-picker bounded availability scans', () => {
     expect(calls).to.be.below(2_000);
   });
 
+  for (const reason of ['disabled', 'weekdays'] as const) {
+    it(`scans no days for a tab stop when every date is unavailable (${reason})`, async () => {
+      const el = await fixture<LyraDatePicker>(html`<lr-date-picker value="2026-07-15"></lr-date-picker>`);
+      const priv = el as unknown as { isDisabled: (...args: unknown[]) => boolean };
+      let calls = 0;
+      const original = priv.isDisabled;
+      priv.isDisabled = function (this: unknown, ...args: unknown[]) { calls++; return original.apply(this, args); };
+      if (reason === 'disabled') el.disabled = true;
+      else el.disabledDaysOfWeek = 'sun mon tue wed thu fri sat';
+      await el.updateComplete;
+      expect(rovingDay(el)).to.equal(undefined);
+      // The rendered month asks once or twice per cell; a search would add hundreds more.
+      expect(calls, 'the update').to.be.below(150);
+      calls = 0;
+      day(el, '2026-07-15').parentElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }),
+      );
+      expect(calls, 'a grid key press').to.be.below(10);
+    });
+  }
+
   it('caps the days a predicate rejecting every day costs a decades view', async () => {
     let calls = 0;
     const el = await fixture<LyraDatePicker>(html`<lr-date-picker view="decades"
@@ -208,6 +229,34 @@ describe('lr-date-picker read-only previews', () => {
   });
 });
 
+const outlineOf = (element: HTMLElement): string[] => {
+  const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(element);
+  return [outlineStyle, outlineWidth, outlineOffset];
+};
+
+/** The focus outline of the today period and of another enabled period in the same grid. */
+async function periodFocusOutlines(el: LyraDatePicker): Promise<{ today: string[]; other: string[] }> {
+  const items = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="view-item"]')];
+  const todayItem = items.find((item) => item.matches('[part~="view-item-today"]'))!;
+  const otherItem = items.find((item) => item !== todayItem && !item.matches('[part~="view-item-selected"]'))!;
+  await focusByKeyboard(otherItem);
+  const other = outlineOf(otherItem);
+  await focusByKeyboard(todayItem);
+  expect(todayItem.matches(':focus-visible')).to.equal(true);
+  return { today: outlineOf(todayItem), other };
+}
+
+describe('lr-date-picker period focus ring', () => {
+  it('gives a focused today period the same ring as any other period', async () => {
+    const el = await fixture<LyraDatePicker>(html`<lr-date-picker view="months" today="2026-07-15"></lr-date-picker>`);
+    const resting = outlineOf(el.shadowRoot!.querySelector<HTMLElement>('[part~="view-item-today"]')!);
+    const { today, other } = await periodFocusOutlines(el);
+    expect(other[0]).to.equal('solid');
+    expect(today).to.deep.equal(other);
+    expect(today, 'the ring replaces the today outline').to.not.deep.equal(resting);
+  });
+});
+
 describe('lr-date-picker forced colors', () => {
   it('keeps the focus ring on a focused today period under forced colors', async function () {
     try {
@@ -218,10 +267,9 @@ describe('lr-date-picker forced colors', () => {
     try {
       if (!matchMedia('(forced-colors: active)').matches) this.skip();
       const el = await fixture<LyraDatePicker>(html`<lr-date-picker view="months" today="2026-07-15"></lr-date-picker>`);
-      const item = el.shadowRoot!.querySelector<HTMLElement>('[part~="view-item-today"]')!;
-      await focusByKeyboard(item);
-      expect(item.matches(':focus-visible')).to.equal(true);
-      expect(getComputedStyle(item).outlineStyle).to.equal('solid');
+      const { today, other } = await periodFocusOutlines(el);
+      expect(today[0]).to.equal('solid');
+      expect(today).to.deep.equal(other);
     } finally {
       await setForcedColors('none');
     }

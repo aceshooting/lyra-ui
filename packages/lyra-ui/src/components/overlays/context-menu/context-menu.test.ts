@@ -1091,6 +1091,7 @@ describe('<lr-context-menu>', () => {
       const existing = document.createRange();
       existing.selectNodeContents(text);
       selection.addRange(existing);
+      if (selection.rangeCount === 0) this.skip();
       shown = oneEvent(el, 'lr-after-show');
       observed = selectionAfterShow();
       await hold(text);
@@ -1110,6 +1111,7 @@ describe('<lr-context-menu>', () => {
       const fieldRange = document.createRange();
       fieldRange.selectNodeContents(text);
       selection.addRange(fieldRange);
+      if (selection.rangeCount === 0) this.skip();
       // wait-reason: hold the press across the long-press delay with the selection live
       await aTimeout(HOLD_MS);
       await shown;

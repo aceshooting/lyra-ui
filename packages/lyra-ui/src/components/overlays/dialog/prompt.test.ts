@@ -8,10 +8,12 @@ import type { LyraDialog } from '../../lr-dialog.js';
 import type { LyraButton } from '../../lr-button.js';
 import type { LyraInput } from '../../lr-input.js';
 
-function getMountedDialog(): LyraDialog {
-  const dialog = [...document.querySelectorAll<LyraDialog>('lr-dialog')].at(-1);
-  if (!dialog) throw new Error('expected prompt() to mount an lr-dialog');
-  return dialog;
+async function getMountedDialog(): Promise<LyraDialog> {
+  // The dialog code loads on the first call, so the dialog mounts after it; a settled dialog may
+  // still be animating out.
+  const find = () => [...document.querySelectorAll<LyraDialog>('lr-dialog')].filter((dialog) => dialog.open).at(-1);
+  await waitUntil(() => find() !== undefined, 'prompt() mounts an open lr-dialog');
+  return find()!;
 }
 
 async function removed(): Promise<void> {
@@ -49,7 +51,7 @@ async function ready(dialog: LyraDialog): Promise<LyraInput> {
 
 it('renders a labelled field with the initial value and focuses it', async () => {
   const result = prompt({ title: 'Rename', label: 'Name', value: 'Draft' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const field = await ready(dialog);
   const state = {
     label: field.label,
@@ -69,7 +71,7 @@ it('renders a labelled field with the initial value and focuses it', async () =>
 
 it('resolves the edited value from the confirm button and from Enter in the field', async () => {
   const first = prompt({ title: 'Rename', label: 'Name' });
-  let dialog = getMountedDialog();
+  let dialog = await getMountedDialog();
   await ready(dialog);
   await sendKeys({ type: 'Report' });
   await press(actions(dialog)[1]);
@@ -77,7 +79,7 @@ it('resolves the edited value from the confirm button and from Enter in the fiel
   await removed();
 
   const second = prompt({ title: 'Rename', label: 'Name', value: 'Q3' });
-  dialog = getMountedDialog();
+  dialog = await getMountedDialog();
   await ready(dialog);
   await sendKeys({ type: ' final' });
   await sendKeys({ press: 'Enter' });
@@ -90,7 +92,7 @@ it('ignores composing and already-consumed Enter presses before accepting a real
     seen.push(value);
     return null;
   } });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   try {
     const field = await ready(dialog);
     const input = nativeOf(field);
@@ -115,7 +117,7 @@ it('ignores composing and already-consumed Enter presses before accepting a real
 
 it('keeps focus and completion with the nested dialog until control returns to the prompt', async () => {
   const result = prompt({ title: 'Rename', label: 'Name', value: 'Draft' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const field = await ready(dialog);
   const child = document.createElement('lr-dialog');
   child.label = 'Confirm a detail';
@@ -144,20 +146,20 @@ it('keeps focus and completion with the nested dialog until control returns to t
 
 it('resolves null on Escape, the backdrop and removal', async () => {
   const escaped = prompt({ title: 'Rename', label: 'Name', value: 'x' });
-  await ready(getMountedDialog());
+  await ready(await getMountedDialog());
   await sendKeys({ press: 'Escape' });
   expect(await escaped).to.equal(null);
   await removed();
 
   const backdrop = prompt({ title: 'Rename', label: 'Name' });
-  let dialog = getMountedDialog();
+  let dialog = await getMountedDialog();
   await dialog.updateComplete;
   dialog.shadowRoot!.querySelector<HTMLElement>('[part~="backdrop"]')!.click();
   expect(await backdrop).to.equal(null);
   await removed();
 
   const detached = prompt({ title: 'Rename', label: 'Name' });
-  dialog = getMountedDialog();
+  dialog = await getMountedDialog();
   await dialog.updateComplete;
   dialog.remove();
   expect(await detached).to.equal(null);
@@ -173,7 +175,7 @@ it('keeps the dialog open with the validate() message until the value passes', a
       return value.trim() ? null : 'Enter a name';
     },
   });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const field = await ready(dialog);
   await press(actions(dialog)[1]);
   await field.updateComplete;
@@ -205,7 +207,7 @@ it('honors custom labels, placeholder, size, headingLevel and className', async 
     headingLevel: '4',
     className: 'x-prompt',
   });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const field = await ready(dialog);
   const state = {
     labels: actions(dialog).map((button) => button.textContent),
@@ -243,7 +245,7 @@ it('localizes its default action labels through the active locale', async () => 
   setLyraLocale('x-test-prompt');
   try {
     const result = prompt({ title: 'Renommer', label: 'Nom' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     await dialog.updateComplete;
     const labels = actions(dialog).map((button) => button.textContent);
     await press(actions(dialog)[0]);
@@ -261,7 +263,7 @@ it('is accessible while open and returns focus to the opener', async () => {
   try {
     await focusByKeyboard(opener);
     const result = prompt({ title: 'Rename', label: 'Name', description: 'Shown in the sidebar.' });
-    const dialog = getMountedDialog();
+    const dialog = await getMountedDialog();
     await ready(dialog);
     await expect(dialog).to.be.accessible();
     await press(actions(dialog)[1]);
@@ -275,7 +277,7 @@ it('is accessible while open and returns focus to the opener', async () => {
 
 it('resolves the current value, not a vetoed submission, when a later close confirms', async () => {
   const result = prompt({ title: 'Rename', label: 'Name', value: 'First' });
-  const dialog = getMountedDialog();
+  const dialog = await getMountedDialog();
   const field = await ready(dialog);
   const veto = (event: Event): void => event.preventDefault();
   dialog.addEventListener('lr-hide', veto);

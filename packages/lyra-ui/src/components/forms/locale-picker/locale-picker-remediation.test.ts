@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, fixtureCleanup, oneEvent, waitUntil } from '
 import { setFlagUrlResolver } from '../../media/flag/flag.class.js';
 import { setLyraLocale } from '../../../internal/localization.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { restoreLyraLocaleAfterEach } from '../../../../test/active-locale.js';
 import type { LyraLocalePicker } from '../../lr-locale-picker.js';
 import type { LyraOtpInput } from '../../lr-otp-input.js';
 import type { LyraPhoneInput } from '../../lr-phone-input.js';
@@ -10,6 +11,8 @@ import '../../lr-otp-input.js';
 import '../../lr-phone-input.js';
 
 before(() => expectLocaleFallback('fr', ['localePickerLabel', 'loading']));
+// Commits here switch the page locale; a failing test must not leave its locale for the next.
+restoreLyraLocaleAfterEach();
 
 const TEST_FLAG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E';
 before(() => setFlagUrlResolver(async () => TEST_FLAG_SRC));

@@ -791,6 +791,9 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
         // An lr-start listener may cancel, pause, rebuild or detach; its decision stands.
         if (!this.startStillWanted(animation)) return;
       }
+      // A replay started by an `lr-finish` listener reaches a still finished animation. Pausing
+      // leaves that state, without which an instant snap or a zero duration fires no second finish.
+      if (animation.playState === 'finished') animation.pause();
       // Built for reduced motion: a later start snaps to the end exactly like a playing mount.
       if (this.instantFinish) finishInstantly(animation);
       else animation.play();

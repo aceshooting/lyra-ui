@@ -104,15 +104,16 @@ export class MapCanvasAllocationController {
       const host = this.host.element, base = this.host.base(), target = this.host.target();
       let allocation: MapCanvasAllocation | undefined;
       const view = host.ownerDocument.defaultView;
-      // Only the viewport or a same-document HTML element can ever supply an allocation; anything
-      // else (null, a forged object, another document's node) is not polled every frame.
-      let pollable = false;
+      // Only the viewport or a connected same-document HTML element can supply an allocation;
+      // anything else (null, a forged object, a detached or foreign node) is not polled every
+      // frame. A detached target contains the host only once the host itself reconnects inside it,
+      // which refreshes.
+      let validTarget = false;
       if (host.isConnected && base && target !== undefined && view) {
         try {
           const candidate = target as HTMLElement | null;
-          pollable = target === 'viewport' || isElementNode(candidate) && candidate !== host &&
+          validTarget = target === 'viewport' || isElementNode(candidate) && candidate !== host && candidate.isConnected &&
             candidate.namespaceURI === 'http://www.w3.org/1999/xhtml' && candidate.ownerDocument === host.ownerDocument;
-          const validTarget = target === 'viewport' || pollable && candidate!.isConnected;
           this.watch(validTarget ? target === 'viewport' ? host : candidate! : undefined);
           if (validTarget && compatibleAncestors(base, target)) {
             const rect = base.getBoundingClientRect();
@@ -143,7 +144,7 @@ export class MapCanvasAllocationController {
         this.host.changed(allocation);
       }
       if (this.stopped) return;
-      if (pollable && this.visible && host.isConnected && this.host.target() !== undefined && view && host.ownerDocument.defaultView === view) this.schedule(view);
+      if (validTarget && this.visible && host.isConnected && this.host.target() !== undefined && view && host.ownerDocument.defaultView === view) this.schedule(view);
       else this.cancel();
     } finally { this.updating = false; }
   }
