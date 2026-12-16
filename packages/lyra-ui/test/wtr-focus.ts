@@ -1,7 +1,7 @@
 import { sendKeys } from '@web/test-runner-commands';
 import { expect } from '@open-wc/testing';
 import { resetMouse, sendMouse } from './wtr-mouse.js';
-import { composedParentElement } from '../src/internal/active-element.js';
+import { composedParentElement, deepActiveElementIn } from '../src/internal/active-element.js';
 
 /**
  * Focus-modality helpers for keyboard-gated hover/focus surfaces.
@@ -11,9 +11,19 @@ import { composedParentElement } from '../src/internal/active-element.js';
  * modality-sensitive test sets the modality explicitly with one of these helpers.
  */
 
-/** The nearest composed ancestor that is an open modal overlay host, else `document.body`.
- *  Sentinels go there, never beside the target: a sibling of a slotted trigger would become
- *  `lr-tooltip`/`lr-popover` content, and a click outside an open modal would light-dismiss it. */
+/** True for a native modal or popover the test itself authored. One rendered by a Lyra component is
+ *  reached through its host, whose shadow tree stays untouched; a Lyra host that is itself a
+ *  popover (the toast region) manages its children, so a sentinel never goes inside it. */
+function isAuthoredTopLayer(node: Element): boolean {
+  if (node.localName.startsWith('lr-') || !node.matches(':modal, :popover-open')) return false;
+  const host = (node.getRootNode() as Partial<ShadowRoot>).host;
+  return !host?.localName.startsWith('lr-');
+}
+
+/** The nearest composed ancestor that is an open modal overlay host or an authored native modal or
+ *  popover, else `document.body`. Sentinels go there, never beside the target: a sibling of a
+ *  slotted trigger would become `lr-tooltip`/`lr-popover` content, a click outside an open modal or
+ *  auto popover would light-dismiss it, and the page behind a modal is inert. */
 function sentinelScope(target: Element): Element {
   for (let node = composedParentElement(target); node; node = composedParentElement(node)) {
     if (
@@ -22,6 +32,7 @@ function sentinelScope(target: Element): Element {
     ) {
       return node;
     }
+    if (isAuthoredTopLayer(node)) return node;
   }
   return target.ownerDocument.body;
 }
@@ -49,7 +60,7 @@ export async function focusByKeyboard(target: HTMLElement | SVGElement, scope?: 
   try {
     first.focus();
     await sendKeys({ press: 'Tab' });
-    expect(doc.activeElement === second, 'Tab reached the second sentinel').to.equal(true);
+    expect(deepActiveElementIn(doc) === second, 'Tab reached the second sentinel').to.equal(true);
     target.focus();
   } finally {
     first.remove();
@@ -67,11 +78,14 @@ export async function focusAfterPointer(target: HTMLElement | SVGElement, scope?
   host.prepend(button);
   try {
     const rect = button.getBoundingClientRect();
-    await sendMouse({
-      type: 'click',
-      position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)],
-    });
-    await resetMouse();
+    try {
+      await sendMouse({
+        type: 'click',
+        position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)],
+      });
+    } finally {
+      await resetMouse();
+    }
     target.focus();
   } finally {
     button.remove();

@@ -1,4 +1,6 @@
 import { fixture, html, waitUntil } from '@open-wc/testing';
+import { installMapEnvironment } from './map-environment.js';
+import { deepActiveElementIn } from '../src/internal/active-element.js';
 import { ControlMapEngine, FakeAttributionControl, FakeGeolocateControl } from './map-control-engine.js';
 import '../src/components/lr-map.js';
 import '../src/components/lr-map-anchor.js';
@@ -32,21 +34,18 @@ export class AnchorMapEngine extends ControlMapEngine {
   }
 }
 
-const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
-const originalContext = HTMLCanvasElement.prototype.getContext;
+let restoreEnvironment: (() => void) | undefined;
 
 /** Constructs maps on connection and fakes WebGL2, as the slot-anchor suites do. */
 export function stubMapEnvironment(): void {
   AnchorMapEngine.initialReady = true; AnchorMapEngine.prepare = undefined;
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-    value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
+  restoreMapEnvironment();
+  restoreEnvironment = installMapEnvironment();
 }
 
 export function restoreMapEnvironment(): void {
-  if (originalObserver) Object.defineProperty(window, 'IntersectionObserver', originalObserver);
-  else Reflect.deleteProperty(window, 'IntersectionObserver');
-  HTMLCanvasElement.prototype.getContext = originalContext;
+  restoreEnvironment?.();
+  restoreEnvironment = undefined;
 }
 
 export interface MountedMap { readonly map: LyraMap; readonly engine: AnchorMapEngine; readonly wrapper: HTMLDivElement }
@@ -137,7 +136,5 @@ export function zIndex(anchor: LyraMapAnchor): number {
 
 /** The deep focused element, compared by identity without handing a node to a failing assertion. */
 export function deepActive(): Element | null {
-  let active: Element | null = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
+  return deepActiveElementIn(document);
 }

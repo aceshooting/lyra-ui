@@ -66,7 +66,7 @@ export function scrollbarWidthIsReported(): boolean {
   return reportsScrollbarWidth;
 }
 
-function collectStyleRules(sheet: CSSStyleSheet, out: CSSStyleRule[]): void {
+function collectStyleRules(sheet: CSSStyleSheet, view: Window & typeof globalThis, out: CSSStyleRule[]): void {
   let rules: CSSRuleList;
   try {
     rules = sheet.cssRules;
@@ -75,11 +75,11 @@ function collectStyleRules(sheet: CSSStyleSheet, out: CSSStyleRule[]): void {
     return;
   }
   for (const rule of Array.from(rules)) {
-    if (rule instanceof CSSStyleRule) {
+    if (rule instanceof view.CSSStyleRule) {
       out.push(rule);
     } else if ('cssRules' in rule) {
       // Grouping rules (`@media`, `@container`, `@supports`, ...) nest further style rules.
-      collectStyleRules(rule as unknown as CSSStyleSheet, out);
+      collectStyleRules(rule as unknown as CSSStyleSheet, view, out);
     }
   }
 }
@@ -103,7 +103,7 @@ function findScrollbarWidthDeclaration(root: ShadowRoot, selector: string): stri
 
   const rules: CSSStyleRule[] = [];
   for (const sheet of sheets) {
-    collectStyleRules(sheet, rules);
+    collectStyleRules(sheet, root.ownerDocument.defaultView!, rules);
   }
 
   let declared: string | undefined;
@@ -143,12 +143,13 @@ function parseVarDeclaration(declared: string): { property: string; fallback: st
  * readback, is required on an engine that cannot report `scrollbar-width` truthfully.
  */
 export function readScrollbarWidth(partEl: Element, selector: string): string {
+  const view = partEl.ownerDocument.defaultView!;
   if (scrollbarWidthIsReported()) {
-    return getComputedStyle(partEl).scrollbarWidth;
+    return view.getComputedStyle(partEl).scrollbarWidth;
   }
 
   const root = partEl.getRootNode();
-  if (!(root instanceof ShadowRoot)) {
+  if (!(root instanceof view.ShadowRoot)) {
     throw new Error('readScrollbarWidth: partEl must be rendered inside a shadow root');
   }
 
@@ -160,7 +161,7 @@ export function readScrollbarWidth(partEl: Element, selector: string): string {
     return declared;
   }
 
-  const hookValue = getComputedStyle(partEl).getPropertyValue(varRef.property).trim();
+  const hookValue = view.getComputedStyle(partEl).getPropertyValue(varRef.property).trim();
   if (hookValue) return hookValue;
   if (varRef.fallback) return varRef.fallback;
   throw new Error(
@@ -173,6 +174,7 @@ export function readScrollbarWidth(partEl: Element, selector: string): string {
  * property (where the declaration is dropped and there is no rendered value to assert).
  */
 export function readScrollbarColor(element: Element): string | null {
-  if (!CSS.supports('scrollbar-color', 'red blue')) return null;
-  return getComputedStyle(element).getPropertyValue('scrollbar-color').trim();
+  const view = element.ownerDocument.defaultView!;
+  if (!view.CSS.supports('scrollbar-color', 'red blue')) return null;
+  return view.getComputedStyle(element).getPropertyValue('scrollbar-color').trim();
 }

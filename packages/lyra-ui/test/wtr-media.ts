@@ -1,40 +1,13 @@
+import { executeServerCommand } from '@web/test-runner-commands';
+
 export type ReducedMotionPreference = 'reduce' | 'no-preference';
 export type ForcedColorsPreference = 'active' | 'none';
 export type ColorSchemePreference = 'light' | 'dark' | 'no-preference';
 
-interface CommandResponse {
-  executed: boolean;
-  result?: unknown;
-}
-
-interface WebSocketModule {
-  sendMessageWaitForResponse(message: {
-    type: 'wtr-command';
-    sessionId: string;
-    command: string;
-    payload?: unknown;
-  }): Promise<CommandResponse>;
-}
-
-const sessionId = new URL(window.location.href).searchParams.get('wtr-session-id');
-const webSocketModulePath = '/__web-dev-server__web-socket.js';
+export type ContrastPreference = 'more' | 'no-preference';
 
 async function setMediaPreference(command: string, payload: unknown): Promise<void> {
-  if (sessionId === null) {
-    throw new Error('Media emulation requires a browser controlled by Web Test Runner.');
-  }
-
-  const webSocketModule = (await import(webSocketModulePath)) as WebSocketModule;
-  const response = await webSocketModule.sendMessageWaitForResponse({
-    type: 'wtr-command',
-    sessionId,
-    command,
-    payload,
-  });
-
-  if (!response.executed) {
-    throw new Error(`Web Test Runner did not execute the ${command} command.`);
-  }
+  await executeServerCommand(command, payload);
 }
 
 export async function setReducedMotion(preference: ReducedMotionPreference): Promise<void> {
@@ -48,4 +21,24 @@ export async function setForcedColors(preference: ForcedColorsPreference): Promi
 /** Emulates the operating-system colour scheme (`prefers-color-scheme`) for the whole page. */
 export async function setColorScheme(preference: ColorSchemePreference): Promise<void> {
   await setMediaPreference('set-color-scheme', preference);
+}
+
+/** Emulates the operating-system contrast preference (`prefers-contrast`) for the whole page. */
+export async function setContrast(preference: ContrastPreference): Promise<void> {
+  await setMediaPreference('set-contrast', preference);
+}
+
+/**
+ * Turns on emulated forced colors and reports whether the engine honors it. On `false` the
+ * emulation is already undone, so the caller skips; on `true` the caller must restore `'none'`.
+ */
+export async function enterForcedColors(): Promise<boolean> {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return false;
+  }
+  if (matchMedia('(forced-colors: active)').matches) return true;
+  await setForcedColors('none');
+  return false;
 }

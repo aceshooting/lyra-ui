@@ -1,4 +1,5 @@
 import { fixture, html, waitUntil } from '@open-wc/testing';
+import { installMapEnvironment } from './map-environment.js';
 import type { LyraMap } from '../src/components/media/map/map.class.js';
 import { LYRA_MAP_EMPTY_STYLE } from '../src/components/media/map/map-empty-style.js';
 
@@ -64,18 +65,8 @@ export class CameraPeer {
     if (this.failAfterMove) throw new Error('Camera failed after its event'); return this;
   }
 }
-const originalObserver = window.IntersectionObserver;
-const originalContext = HTMLCanvasElement.prototype.getContext;
 /** Installs the WebGL2 and observer stubs a scripted peer needs; returns their restoration. */
-export function installCameraPeerEnvironment(): () => void {
-  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: undefined });
-  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, writable: true,
-    value(this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id === 'webgl2' ? {} : originalContext.call(this, id as never, ...(rest as [])); } });
-  return () => {
-    Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: originalObserver });
-    HTMLCanvasElement.prototype.getContext = originalContext;
-  };
-}
+export const installCameraPeerEnvironment = installMapEnvironment;
 /** Mounts a style-ready `lr-map` over a `CameraPeer`; `motion` sets the wrapper's `data-lr-motion`. */
 export async function mountCameraPeerMap(motion: 'system' | 'reduce' = 'system') {
   const wrapper = await fixture<HTMLDivElement>(html`<div data-lr-motion=${motion}></div>`);

@@ -21,6 +21,7 @@ import type {
 import { layeredLayout } from '../src/internal/layered-layout.js';
 import { invalidateLyraTheme } from '../src/internal/theme-watcher.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../src/internal/announcer.js';
+import { sinkElement, sinkTexts } from './announcements.js';
 import { resetMouse, sendMouse } from './wtr-mouse.js';
 
 export type GraphSimulationNode = LyraGraphNode & D3SimulationNodeDatum;
@@ -87,24 +88,15 @@ export async function mountGraphPair(seed?: number): Promise<LyraGraph> {
   return readyGraphPair(el);
 }
 
-export function announcementSink(
+export const announcementSink = (
   doc: Document = document,
   politeness: 'polite' | 'assertive' = 'polite'
-): HTMLElement | null {
-  return doc.querySelector<HTMLElement>(
-    `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`
-  );
-}
+): HTMLElement | null => sinkElement(politeness, doc);
 
-export function announcementTexts(
+export const announcementTexts = (
   doc: Document = document,
   politeness: 'polite' | 'assertive' = 'polite'
-): string[] {
-  const sink = announcementSink(doc, politeness);
-  return sink
-    ? Array.from(sink.children).map((child) => child.textContent ?? '')
-    : [];
-}
+): string[] => sinkTexts(politeness, doc);
 
 export function stubPointerCapture(canvas: HTMLCanvasElement): {
   captured: Set<number>;

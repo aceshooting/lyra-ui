@@ -1,3 +1,4 @@
+import { withSelectedRange } from '../shadow-selection.js';
 import { expect, fixture, html, oneEvent } from '@open-wc/testing';
 import type { LyraCodeBlockBase } from '../../src/components/conversation/code-block/code-block-base.class.js';
 
@@ -134,33 +135,7 @@ export function assertCodeBlockSelection(tag: CodeBlockTag): void {
       el.shadowRoot as unknown as { getSelection?: () => Selection | null }
     ).getSelection?.();
     const selection = shadowSelection ?? window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    // WebKit rejects a programmatic Selection whose endpoints live in a shadow tree. Its native
-    // drag selection is exposed through getComposedRanges(), so provide that same range shape when
-    // the setup was rejected and restore the browser global in finally.
-    const needsSelectionFacade =
-      selection.rangeCount === 0 || selection.isCollapsed;
-    const ownGetSelectionDescriptor = Object.getOwnPropertyDescriptor(
-      window,
-      "getSelection"
-    );
-    if (needsSelectionFacade) {
-      const composedRange = {
-        startContainer: range.startContainer,
-        startOffset: range.startOffset,
-        endContainer: range.endContainer,
-        endOffset: range.endOffset,
-      } as StaticRange;
-      const facade = {
-        getComposedRanges: () => [composedRange],
-      } as unknown as Selection;
-      Object.defineProperty(window, "getSelection", {
-        configurable: true,
-        value: () => facade,
-      });
-    }
-    try {
+    await withSelectedRange(selection, range, async () => {
       const listener = oneEvent(el, "lr-text-select");
       body.dispatchEvent(
         new MouseEvent("mouseup", { bubbles: true, composed: true })
@@ -175,20 +150,7 @@ export function assertCodeBlockSelection(tag: CodeBlockTag): void {
         end: 2,
       });
       expect(event.detail.text.length).to.be.greaterThan(0);
-    } finally {
-      selection.removeAllRanges();
-      if (needsSelectionFacade) {
-        if (ownGetSelectionDescriptor) {
-          Object.defineProperty(
-            window,
-            "getSelection",
-            ownGetSelectionDescriptor
-          );
-        } else {
-          Reflect.deleteProperty(window, "getSelection");
-        }
-      }
-    }
+    });
   });
 
   it('emits lr-text-select for selectNodeContents(code) and excludes a trailing line at endOffset === 0', async () => {
@@ -208,37 +170,12 @@ export function assertCodeBlockSelection(tag: CodeBlockTag): void {
         el.shadowRoot as unknown as { getSelection?: () => Selection | null }
       ).getSelection?.();
       const selection = shadowSelection ?? window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const needsFacade = selection.rangeCount === 0 || selection.isCollapsed;
-      const ownDescriptor = Object.getOwnPropertyDescriptor(window, 'getSelection');
-      if (needsFacade) {
-        const composedRange = {
-          startContainer: range.startContainer,
-          startOffset: range.startOffset,
-          endContainer: range.endContainer,
-          endOffset: range.endOffset,
-        } as StaticRange;
-        const facade = {
-          getComposedRanges: () => [composedRange],
-        } as unknown as Selection;
-        Object.defineProperty(window, 'getSelection', {
-          configurable: true,
-          value: () => facade,
-        });
-      }
-      try {
+      return withSelectedRange(selection, range, async () => {
         const listener = oneEvent(el, 'lr-text-select');
         body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
         const event = (await listener) as CustomEvent<{ anchor: unknown }>;
         return event.detail.anchor;
-      } finally {
-        selection.removeAllRanges();
-        if (needsFacade) {
-          if (ownDescriptor) Object.defineProperty(window, 'getSelection', ownDescriptor);
-          else Reflect.deleteProperty(window, 'getSelection');
-        }
-      }
+      });
     };
 
     const allRange = document.createRange();

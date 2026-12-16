@@ -2,12 +2,7 @@ import { html } from '@open-wc/testing';
 import '../src/components/lr-table.js';
 import '../src/components/lr-select.js';
 import type { LyraTable, TableColumn } from '../src/components/lr-table.js';
-import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../src/internal/announcer.js';
-// Registers the real shipped `ar` catalog's `data` slice so the `lang="ar-EG"` resize-value
-// test below (which only overrides `resizeValuePixels`) can render without tripping the
-// dev-mode locale-fallback warning that strict-console platform lanes treat as fatal.
-import '../src/translations/ar/data.js';
-
+import { sinkElement as politeSink, sinkTexts as politeTexts } from './announcements.js';
 
 export class TableOpaqueControlElement extends HTMLElement {
   private readonly control: HTMLButtonElement;
@@ -54,14 +49,9 @@ if (!customElements.get('table-open-shell')) {
   customElements.define('table-open-shell', TableOpenShellElement);
 }
 
-export function sinkElement(doc: Document = document): HTMLElement | null {
-  return doc.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`);
-}
-
-export function sinkTexts(doc: Document = document): string[] {
-  const sink = sinkElement(doc);
-  return sink ? Array.from(sink.children, (child) => child.textContent ?? '') : [];
-}
+/** Table announcements are polite, so these take only the document. */
+export const sinkElement = (doc: Document = document): HTMLElement | null => politeSink('polite', doc);
+export const sinkTexts = (doc: Document = document): string[] => politeTexts('polite', doc);
 
 export interface Row {
   id: string;
@@ -173,15 +163,18 @@ export function installTableTestHooks(): void {
   // (delegating to whatever console.warn the harness installed). The dedicated
   // "accessible name" describe block installs its own console.warn stub in
   // a nested beforeEach, so its assertions on the warning are unaffected.
-  let previousWarn: typeof console.warn;
+  let previousWarn: typeof console.warn | undefined;
   beforeEach(() => {
-    previousWarn = console.warn;
+    const warn = console.warn;
+    previousWarn = warn;
     console.warn = (...args: unknown[]) => {
       if (typeof args[0] === 'string' && args[0].includes('no accessible name')) return;
-      return previousWarn(...args);
+      return warn(...args);
     };
   });
   afterEach(() => {
-    console.warn = previousWarn;
+    // Mocha still runs this hook when an earlier beforeEach threw before the one above ran.
+    if (previousWarn) console.warn = previousWarn;
+    previousWarn = undefined;
   });
 }

@@ -1,23 +1,22 @@
-/** Counts identity comparisons on dense fixture-owned element arrays during one synchronous pass. */
+import { searchComparisons } from './array-membership-cost.js';
+
+/** Counts identity comparisons on dense arrays that hold a fixture element during one synchronous pass. */
 export function measureElementArrayLookups(elements: readonly Element[], operation: () => void): number {
-  const owned = new Set(elements);
+  const owned = new Set<unknown>(elements);
   const includes = Array.prototype.includes;
   const indexOf = Array.prototype.indexOf;
   let comparisons = 0;
-  const count = (array: unknown[], index: number, fromIndex: number | undefined) => {
-    if (fromIndex === undefined && owned.has(array[0] as Element)) {
-      comparisons += index < 0 ? array.length : index + 1;
-    }
+  const count = (array: unknown[], method: 'includes' | 'indexOf', value: unknown, fromIndex: number | undefined) => {
+    if (array.some(entry => owned.has(entry))) comparisons += searchComparisons(array, method, value, fromIndex);
   };
   Array.prototype.includes = function (this: unknown[], value: unknown, fromIndex?: number): boolean {
-    const result = includes.call(this, value, fromIndex);
-    if (fromIndex === undefined && owned.has(this[0] as Element)) count(this, indexOf.call(this, value), fromIndex);
-    return result;
+    count(this, 'includes', value, fromIndex);
+    return includes.call(this, value, fromIndex);
   };
+  // An explicit `undefined` start searches from zero, as an omitted one does.
   Array.prototype.indexOf = function (this: unknown[], value: unknown, fromIndex?: number): number {
-    const result = indexOf.call(this, value, fromIndex);
-    count(this, result, fromIndex);
-    return result;
+    count(this, 'indexOf', value, fromIndex);
+    return indexOf.call(this, value, fromIndex);
   };
   try { operation(); return comparisons; }
   finally { Array.prototype.includes = includes; Array.prototype.indexOf = indexOf; }

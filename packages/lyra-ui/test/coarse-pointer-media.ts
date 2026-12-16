@@ -18,11 +18,12 @@
  * poisons every later test in the same file.
  */
 export function forceCoarsePointer(el: Element): () => void {
+  const MediaRule = el.ownerDocument.defaultView!.CSSMediaRule;
   const mediaRules = (el.shadowRoot?.adoptedStyleSheets ?? [])
     .flatMap((sheet) => [...sheet.cssRules])
     .filter(
       (rule): rule is CSSMediaRule =>
-        rule instanceof CSSMediaRule &&
+        rule instanceof MediaRule &&
         rule.conditionText.includes('hover: none') &&
         rule.conditionText.includes('pointer: coarse'),
     );

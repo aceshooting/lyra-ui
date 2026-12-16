@@ -14,7 +14,7 @@ it('serves a named waveform and enables seeking and trimming after native metada
     expect(served.querySelector('[role="group"]')?.getAttribute('aria-label')).to.equal('Recording');
     expect(served.querySelector('[part="waveform"]')?.localName).to.equal('canvas');
     expect(served.querySelector('[part="seek"]')?.getAttribute('aria-disabled')).to.equal('true');
-    expect(served.querySelector('[part="trim-end"]')).to.equal(null);
+    expect(served.querySelector('[part="trim-end"]') === null).to.equal(true);
     expect(served.querySelector('audio')?.hasAttribute('muted')).to.equal(false);
     expect(served.querySelector('audio')?.hasAttribute('loop')).to.equal(false);
 

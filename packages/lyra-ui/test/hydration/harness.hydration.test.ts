@@ -1,4 +1,4 @@
-import { html, replacedServerNodes, ssrFixture } from '../wtr-ssr-fixture.js';
+import { html, replacedServerNodes, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
 import { expect } from '@open-wc/testing';
 
 async function rejection(run: () => Promise<unknown>): Promise<string> {
@@ -47,6 +47,16 @@ describe('ssrFixture harness', () => {
       }),
     );
     expect(message).to.contain('beyond the known defect');
+  });
+
+  it('loads every static document with its server markup, also when renders for two locales overlap', async () => {
+    const label = async (options: { catalogs?: string[]; serverLocale?: string }) => {
+      const served = await ssrStaticDocument(html`<lr-callout closable>Text</lr-callout>`, options);
+      return served.body.querySelector('lr-callout')?.shadowRoot?.querySelector('[part="close-button"]')?.getAttribute('aria-label');
+    };
+    const labels = await Promise.all(Array.from({ length: 20 }, (_, index) =>
+      label(index % 2 ? {} : { catalogs: ['fr'], serverLocale: 'fr' })));
+    expect(labels).to.deep.equal(Array.from({ length: 20 }, (_, index) => (index % 2 ? 'Close' : 'Fermer')));
   });
 
   it('tells a re-rendered server node from a collapsed progressive fallback', () => {

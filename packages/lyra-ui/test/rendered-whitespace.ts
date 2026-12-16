@@ -35,12 +35,13 @@ const LIT_MARKER = /^\?lit\$\d+\$$/;
 function styleParent(text: Text): Element | null {
   if (text.assignedSlot) return text.assignedSlot;
   if (text.parentElement) return text.parentElement;
-  const parent = text.parentNode;
-  return parent instanceof ShadowRoot ? parent.host : null;
+  return (text.parentNode as Partial<ShadowRoot> | null)?.host ?? null;
 }
 
 function preservesWhiteSpace(element: Element): boolean {
-  const style = getComputedStyle(element) as CSSStyleDeclaration & { whiteSpaceCollapse?: string };
+  const view = element.ownerDocument.defaultView;
+  if (!view) return false;
+  const style = view.getComputedStyle(element) as CSSStyleDeclaration & { whiteSpaceCollapse?: string };
   const collapse = style.whiteSpaceCollapse;
   if (typeof collapse === 'string' && collapse !== '') return PRESERVING_COLLAPSE.has(collapse);
   return PRESERVING_WHITE_SPACE.has(style.whiteSpace);
@@ -52,15 +53,15 @@ function isBreakShaped(data: string): boolean {
 }
 
 function renders(text: Text): boolean {
-  const range = document.createRange();
+  const range = text.ownerDocument.createRange();
   range.selectNodeContents(text);
   return range.getClientRects().length > 0;
 }
 
 function followsLitMarker(text: Text): boolean {
   const previous = text.previousSibling;
-  if (!(previous instanceof Comment)) return false;
-  const data = previous.data;
+  if (previous?.nodeType !== Node.COMMENT_NODE) return false;
+  const data = (previous as Comment).data;
   return data === '' || LIT_MARKER.test(data) || data.startsWith('lit-part');
 }
 
@@ -71,11 +72,14 @@ function describeParent(element: Element | null): string {
 }
 
 function collectTextNodes(root: Node, out: Text[]): void {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  // Node types, not `instanceof`: an adopted or iframe tree belongs to another realm.
+  const walker = (root.ownerDocument ?? (root as Document)).createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   let node: Node | null = walker.currentNode;
   while (node) {
-    if (node instanceof Text) out.push(node);
-    else if (node instanceof Element && node.shadowRoot) collectTextNodes(node.shadowRoot, out);
+    if (node.nodeType === Node.TEXT_NODE) out.push(node as Text);
+    else if (node.nodeType === Node.ELEMENT_NODE && (node as Element).shadowRoot) {
+      collectTextNodes((node as Element).shadowRoot!, out);
+    }
     node = walker.nextNode();
   }
 }

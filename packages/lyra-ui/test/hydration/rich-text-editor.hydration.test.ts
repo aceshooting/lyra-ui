@@ -15,7 +15,7 @@ it('renders a busy frame on the server and mounts an editable, sanitized value a
   await field.updateComplete;
   const content = field.shadowRoot!.querySelector('[part="content"]')!;
   expect(content.getAttribute('contenteditable')).to.equal('true');
-  expect(content.hasAttribute('aria-busy')).to.equal(false);
+  expect(content.getAttribute('aria-busy')).to.equal('false');
   expect(field.value).to.equal('<p>Hi <strong>there</strong></p>');
   expect(field.applyFormat('undo')).to.equal(false);
 });

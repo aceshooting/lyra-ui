@@ -6,6 +6,8 @@
  * relative-luminance math runs. That keeps the ratio independent of the engine's serialization.
  */
 
+import { resolvedColorIn } from './shadow-style.js';
+
 type Rgba = [number, number, number, number];
 
 interface ColorCanvas {
@@ -43,7 +45,8 @@ function colorCanvas(document_: Document): ColorCanvas {
   return created;
 }
 
-/** Paints `color` into a 1x1 canvas and reads it back as `[r, g, b, a]` bytes. */
+/** Paints `color` into a 1x1 canvas and reads it back as `[r, g, b, a]` bytes. Throws for text the
+ *  canvas cannot parse (an unset token, for example), which would otherwise measure as black. */
 export function toRgba(color: string): [number, number, number, number] {
   const document_ = document;
   const { context, rgba } = colorCanvas(document_);
@@ -57,9 +60,16 @@ export function toRgba(color: string): [number, number, number, number] {
     }
   }
 
-  // Invalid colors retain a fresh canvas's black fallback, not the previous paint.
-  context.fillStyle = 'black';
+  // An assignment the canvas cannot parse keeps the previous value: only such a color leaves both
+  // of two different starting values in place.
+  context.fillStyle = '#000000';
   context.fillStyle = color;
+  const overBlack = context.fillStyle;
+  context.fillStyle = '#ffffff';
+  context.fillStyle = color;
+  if (overBlack === '#000000' && context.fillStyle === '#ffffff') {
+    throw new Error(`toRgba: ${JSON.stringify(color)} is not a color this canvas can parse`);
+  }
   context.clearRect(0, 0, 1, 1);
   context.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
@@ -92,18 +102,14 @@ export function contrastRatio(foreground: string, background: string): number {
 /** The first non-transparent computed background among `nodes`, in order. */
 export function effectiveBackground(...nodes: Element[]): string {
   for (const node of nodes) {
-    const background = getComputedStyle(node).backgroundColor;
+    const background = node.ownerDocument.defaultView!.getComputedStyle(node).backgroundColor;
     if (toRgba(background)[3] !== 0) return background;
   }
-  return getComputedStyle(document.body).backgroundColor;
+  const doc = nodes[0]?.ownerDocument ?? document;
+  return doc.defaultView!.getComputedStyle(doc.body).backgroundColor;
 }
 
 /** Resolves a custom property as `root` sees it, by probing a throwaway child of `root`. */
 export function resolvedColorToken(root: ShadowRoot | Element, token: string): string {
-  const probe = document.createElement('span');
-  probe.style.setProperty('color', `var(${token})`);
-  root.appendChild(probe);
-  const value = getComputedStyle(probe).color;
-  probe.remove();
-  return value;
+  return resolvedColorIn(root, `var(${token})`);
 }

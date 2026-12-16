@@ -1,5 +1,9 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import type { MarkdownRuntimeBase } from '../../src/components/conversation/markdown/markdown-base.class.js';
+import { captureConsoleWarnings } from '../expected-dev-warnings.js';
+
+const SANITIZER_WARNING =
+  "<lr-markdown>/<lr-markdown-core>: HTML sanitization is unavailable because the optional DOMPurify peer could not load. Content is rendered as plain text unless trusted HTML is explicitly selected.";
 
 export function assertMarkdownSanitizerDiagnostics(tag: 'lr-markdown' | 'lr-markdown-core'): void {
   async function mount(): Promise<MarkdownRuntimeBase> {
@@ -24,35 +28,19 @@ export function assertMarkdownSanitizerDiagnostics(tag: 'lr-markdown' | 'lr-mark
       "precondition: marked must have actually loaded"
     ).to.exist;
 
-    const runtime = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
-    const originalIssuedWarnings = runtime.litIssuedWarnings;
-    const originalWarn = console.warn;
-    const messages: string[] = [];
-    runtime.litIssuedWarnings = new Set();
-    console.warn = (...args: unknown[]) => messages.push(args.map(String).join(" "));
-    try {
-      const renderFallback = async (): Promise<void> => {
-        const listener = oneEvent(el, "lr-render-error");
-        internals.deps = { marked: internals.deps!.marked, DOMPurify: undefined };
-        internals.renderMarkdown();
-        const { detail } = await listener;
-        expect(detail.error).to.exist;
-      };
+    const renderFallback = async (): Promise<void> => {
+      const listener = oneEvent(el, "lr-render-error");
+      internals.deps = { marked: internals.deps!.marked, DOMPurify: undefined };
+      internals.renderMarkdown();
+      const { detail } = await listener;
+      expect(detail.error).to.exist;
+    };
+    const development = await captureConsoleWarnings(async () => {
       await renderFallback();
       await renderFallback();
-      expect(messages).to.deep.equal([
-        "<lr-markdown>/<lr-markdown-core>: HTML sanitization is unavailable because the optional DOMPurify peer could not load. Content is rendered as plain text unless trusted HTML is explicitly selected.",
-      ]);
-
-      messages.length = 0;
-      delete runtime.litIssuedWarnings;
-      await renderFallback();
-      expect(messages).to.deep.equal([]);
-    } finally {
-      if (originalIssuedWarnings === undefined) delete runtime.litIssuedWarnings;
-      else runtime.litIssuedWarnings = originalIssuedWarnings;
-      console.warn = originalWarn;
-    }
+    });
+    expect(development).to.deep.equal([[SANITIZER_WARNING]]);
+    expect(await captureConsoleWarnings(renderFallback, { diagnostics: false })).to.deep.equal([]);
 
     await el.updateComplete;
     expect(
@@ -75,12 +63,6 @@ export function assertMarkdownSanitizerDiagnostics(tag: 'lr-markdown' | 'lr-mark
     const onRenderError = (event: Event): void => {
       errors.push((event as CustomEvent<{ error: unknown }>).detail.error);
     };
-    const runtime = globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> };
-    const originalIssuedWarnings = runtime.litIssuedWarnings;
-    const originalWarn = console.warn;
-    const messages: string[] = [];
-    runtime.litIssuedWarnings = new Set();
-    console.warn = (...args: unknown[]) => messages.push(args.map(String).join(" "));
     el.addEventListener("lr-render-error", onRenderError);
     try {
       const renderFallback = (): void => {
@@ -94,22 +76,15 @@ export function assertMarkdownSanitizerDiagnostics(tag: 'lr-markdown' | 'lr-mark
         };
         expect(() => internals.renderMarkdown()).to.not.throw();
       };
-      renderFallback();
-      renderFallback();
-      expect(messages).to.deep.equal([
-        "<lr-markdown>/<lr-markdown-core>: HTML sanitization is unavailable because the optional DOMPurify peer could not load. Content is rendered as plain text unless trusted HTML is explicitly selected.",
-      ]);
-      expect(messages.join(" ")).to.not.contain(failure.message);
-
-      messages.length = 0;
-      delete runtime.litIssuedWarnings;
-      renderFallback();
-      expect(messages).to.deep.equal([]);
+      // The whole argument list is compared, so the private failure cannot ride along as a detail.
+      const development = await captureConsoleWarnings(() => {
+        renderFallback();
+        renderFallback();
+      });
+      expect(development).to.deep.equal([[SANITIZER_WARNING]]);
+      expect(await captureConsoleWarnings(renderFallback, { diagnostics: false })).to.deep.equal([]);
     } finally {
       el.removeEventListener("lr-render-error", onRenderError);
-      if (originalIssuedWarnings === undefined) delete runtime.litIssuedWarnings;
-      else runtime.litIssuedWarnings = originalIssuedWarnings;
-      console.warn = originalWarn;
     }
 
     expect(errors).to.have.lengthOf(3);

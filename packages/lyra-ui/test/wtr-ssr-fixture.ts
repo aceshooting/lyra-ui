@@ -6,6 +6,7 @@ import { litElementLoadedBeforeHydrationSupport } from './wtr-ssr-hydration-orde
 import '@lit-labs/ssr-client/lit-element-hydrate-support.js';
 import { hydrate } from '@lit-labs/ssr-client';
 import { executeServerCommand } from '@web/test-runner-commands';
+import { formatConsoleArg } from './console-args.js';
 import { nothing, render, type TemplateResult } from 'lit';
 
 export { html } from 'lit';
@@ -164,7 +165,7 @@ function captureDiagnostics(): { readonly messages: string[]; stop(): void } {
   const messages: string[] = [];
   const originalWarn = console.warn;
   const originalError = console.error;
-  const format = (args: unknown[]) => args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(' ');
+  const format = (args: unknown[]) => args.map((arg) => (arg instanceof Error ? arg.message : formatConsoleArg(arg))).join(' ');
   console.warn = (...args: unknown[]) => void messages.push(`console.warn: ${format(args)}`);
   console.error = (...args: unknown[]) => void messages.push(`console.error: ${format(args)}`);
   const onError = (event: ErrorEvent) => {

@@ -1,3 +1,5 @@
+import { executeServerCommand } from '@web/test-runner-commands';
+
 type MouseButton = 'left' | 'middle' | 'right';
 
 export type MouseCommand =
@@ -11,42 +13,11 @@ export interface WheelCommand {
   readonly deltaY?: number;
 }
 
-interface CommandResponse {
-  executed: boolean;
-  result?: unknown;
-}
-
-interface WebSocketModule {
-  sendMessageWaitForResponse(message: {
-    type: 'wtr-command';
-    sessionId: string;
-    command: string;
-    payload?: unknown;
-  }): Promise<CommandResponse>;
-}
-
-const sessionId = new URL(window.location.href).searchParams.get('wtr-session-id');
-const webSocketModulePath = '/__web-dev-server__web-socket.js';
-
 async function executeMouseCommand(
   command: 'send-mouse' | 'send-wheel',
-  payload?: unknown
+  payload: MouseCommand | WheelCommand
 ): Promise<void> {
-  if (sessionId === null) {
-    throw new Error('Mouse commands require a browser controlled by Web Test Runner.');
-  }
-
-  const webSocketModule = (await import(webSocketModulePath)) as WebSocketModule;
-  const response = await webSocketModule.sendMessageWaitForResponse({
-    type: 'wtr-command',
-    sessionId,
-    command,
-    payload,
-  });
-
-  if (!response.executed) {
-    throw new Error(`Web Test Runner did not execute the ${command} command.`);
-  }
+  await executeServerCommand(command, payload);
 }
 
 const heldMouseButtons = new Set<MouseButton>();

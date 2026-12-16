@@ -31,10 +31,12 @@ export async function expectFocusReturnsToReshownOpener(scenario: HiddenOpenerSc
     await scenario.open();
     opener.style.visibility = 'hidden';
     await scenario.close();
-    await waitUntil(
-      () => opener.style.visibility === '' && deepActiveElement(document) === opener,
-      `focus stayed on ${deepActiveElement(document)?.localName ?? 'nothing'}`,
-    );
+    try {
+      await waitUntil(() => opener.style.visibility === '' && deepActiveElement(document) === opener);
+    } catch (cause) {
+      // Read here, not in the waitUntil() message, which is built before the wait starts.
+      throw new Error(`focus stayed on ${deepActiveElement(document)?.localName ?? 'nothing'}`, { cause });
+    }
   } finally {
     scenario.host.removeEventListener(scenario.closeEvent, reShow);
     opener.remove();

@@ -10,8 +10,16 @@
  */
 export async function recordInlineStyleWrites(run: () => unknown): Promise<string[]> {
   const writes: string[] = [];
-  const describe = (element: Element) => `<${element.localName}${element.getAttribute('part') ? ` part="${element.getAttribute('part')}"` : ''}>`;
-  const markupStyles = (text: string) => /<style[\s>/]/iu.test(text) || /[\s"']style\s*=/iu.test(text);
+  const describe = (target: Element | ShadowRoot): string => {
+    if ('host' in target && target.nodeType === 11) return `#shadow-root of ${describe(target.host)}`;
+    const element = target as Element;
+    const part = element.getAttribute('part');
+    return `<${element.localName}${part ? ` part="${part}"` : ''}>`;
+  };
+  // A slash separates attributes as whitespace does (`<div/style="...">`), but only inside a tag:
+  // a URL path such as `/style=1` is not an attribute.
+  const markupStyles = (text: string) =>
+    /<style[\s>/]/iu.test(text) || /(?:[\s"']|<[a-z][^\s/>]*\/+)style\s*=/iu.test(text);
 
   const elementProto = Element.prototype;
   const documentProto = Document.prototype;
@@ -47,9 +55,9 @@ export async function recordInlineStyleWrites(run: () => unknown): Promise<strin
   const watchMarkup = (target: object, descriptor: PropertyDescriptor, label: string) => {
     Object.defineProperty(target, label, {
       ...descriptor,
-      set(this: Element, text: string) {
+      set(this: Element | ShadowRoot, text: string) {
         // Lit renames bound attributes to `name$lit$` while it prepares a template.
-        if (markupStyles(String(text).replaceAll(/style\$lit\$/giu, ''))) writes.push(`${label} on ${describe(this as Element)}: ${String(text).slice(0, 120)}`);
+        if (markupStyles(String(text).replaceAll(/style\$lit\$/giu, ''))) writes.push(`${label} on ${describe(this)}: ${String(text).slice(0, 120)}`);
         descriptor.set!.call(this, text);
       },
     });

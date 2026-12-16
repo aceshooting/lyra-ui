@@ -1,6 +1,6 @@
 import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../wtr-focus.js';
-import { resetMouse, sendMouse } from '../wtr-mouse.js';
+import { hoverUntilMatched, resetMouse } from '../wtr-mouse.js';
 
 /** Resolve the structural cell and its separate native action inside a viewer's virtual list. */
 export function highlightedCellAction(host: HTMLElement): { cell: HTMLElement; action: HTMLButtonElement; root: ShadowRoot } {
@@ -147,17 +147,15 @@ export function describeCellHighlightStyling(options: CellHighlightStylingOption
     it('changes the rendered highlight action background under real pointer hover', async () => {
       const { action } = await mountHighlighted(await create('style="--lr-color-brand-quiet: rgb(1, 2, 3)"'));
       const resting = getComputedStyle(action).backgroundColor;
-      const box = action.getBoundingClientRect();
-      await resetMouse();
-      await sendMouse({
-        type: 'move',
-        position: [Math.round(box.left + box.width / 2), Math.round(box.top + box.height / 2)],
-      });
-      await waitUntil(
-        () => getComputedStyle(action).backgroundColor !== resting,
-        'the highlighted-cell action never entered its rendered hover state',
-      );
-      expect(getComputedStyle(action).backgroundColor).to.not.equal(resting);
+      try {
+        await hoverUntilMatched(action, 'the highlighted-cell action never registered :hover');
+        await waitUntil(
+          () => getComputedStyle(action).backgroundColor !== resting,
+          'the highlighted-cell action never entered its rendered hover state',
+        );
+      } finally {
+        await resetMouse();
+      }
     });
 
     it('exports data-row, cell, and cell-highlight to a consumer stylesheet', async () => {

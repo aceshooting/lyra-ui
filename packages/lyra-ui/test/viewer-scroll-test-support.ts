@@ -118,8 +118,8 @@ export async function assertScrollFrameFollowsAdoption(
     frameWindow.cancelAnimationFrame = originalFrameCancel;
     window.matchMedia = originalMatchMedia;
     frameWindow.matchMedia = originalFrameMatchMedia;
-    renderRoot.querySelector =
-      originalQuerySelector as typeof renderRoot.querySelector;
+    // The stub is an own property over the prototype method.
+    Reflect.deleteProperty(renderRoot, 'querySelector');
     frame.remove();
   }
 }

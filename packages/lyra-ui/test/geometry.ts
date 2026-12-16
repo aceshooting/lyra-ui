@@ -4,8 +4,8 @@ export function centerOf(target: Element): [number, number] {
   return [rect.left + rect.width / 2, rect.top + rect.height / 2];
 }
 
-/** Measures the first rendered occurrence of text under a root. */
-export function glyphRect(root: Node, needle: string): DOMRect {
+/** The range over the first occurrence of text under a root. */
+export function textRange(root: Node, needle: string): Range {
   const doc = root.ownerDocument ?? document;
   const walker = doc.createTreeWalker(root, 4);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -14,7 +14,13 @@ export function glyphRect(root: Node, needle: string): DOMRect {
     const range = doc.createRange();
     range.setStart(node, index);
     range.setEnd(node, index + needle.length);
-    return range.getClientRects()[0] ?? range.getBoundingClientRect();
+    return range;
   }
   throw new Error(`text ${JSON.stringify(needle)} not rendered`);
+}
+
+/** Measures the first rendered occurrence of text under a root: its first line box. */
+export function glyphRect(root: Node, needle: string): DOMRect {
+  const range = textRange(root, needle);
+  return range.getClientRects()[0] ?? range.getBoundingClientRect();
 }

@@ -2,6 +2,8 @@ import {
   deprecationWarningKey,
   type LyraDeprecatedUsageKind,
 } from '../src/internal/dev-mode-attribute-warning.js';
+import { formatConsoleArg } from './console-args.js';
+import { captureKeyedWarnings } from './expected-dev-warnings.js';
 
 interface LitWarningGlobal {
   litIssuedWarnings?: Set<string>;
@@ -70,41 +72,10 @@ export async function captureDeprecationWarnings(
   usages: readonly DeprecatedUsage[],
   body: () => unknown
 ): Promise<CapturedDeprecationWarning[]> {
-  const global = globalThis as LitWarningGlobal;
-  const created = global.litIssuedWarnings === undefined;
-  const store = (global.litIssuedWarnings ??= new Set<string>());
-  const seededBefore = [...store].filter((key) => key.startsWith(DEPRECATION_KEY_PREFIX));
-  for (const usage of usages) store.delete(usageKey(usage));
-
-  const captured: CapturedDeprecationWarning[] = [];
-  let known = new Set(store);
-  const previousWarn = console.warn;
-  console.warn = (...args: unknown[]) => {
-    // warnDeprecatedUsage() records its key immediately before it warns, so a deprecation key that
-    // appeared since the previous call identifies this message.
-    const fresh = [...store].filter(
-      (key) => key.startsWith(DEPRECATION_KEY_PREFIX) && !known.has(key)
-    );
-    known = new Set(store);
-    const key = fresh.at(-1);
-    if (key === undefined) {
-      previousWarn.apply(console, args);
-      return;
-    }
-    captured.push({ key, message: args.map(String).join(' ') });
-  };
-  try {
-    await body();
-    return captured;
-  } finally {
-    console.warn = previousWarn;
-    if (created) {
-      delete global.litIssuedWarnings;
-    } else {
-      for (const key of [...store]) {
-        if (key.startsWith(DEPRECATION_KEY_PREFIX)) store.delete(key);
-      }
-      for (const key of seededBefore) store.add(key);
-    }
-  }
+  const rearmed = new Set(usages.map(usageKey));
+  const captured = await captureKeyedWarnings({
+    captures: (key) => key.startsWith(DEPRECATION_KEY_PREFIX),
+    rearms: (key) => rearmed.has(key),
+  }, body);
+  return captured.map(({ key, args }) => ({ key, message: args.map(formatConsoleArg).join(' ') }));
 }

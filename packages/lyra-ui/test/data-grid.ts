@@ -1,10 +1,8 @@
 import { fixture, html, waitUntil } from '@open-wc/testing';
-import { hoverUntilMatched, resetMouse, sendMouse } from './wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from './wtr-mouse.js';
 import '../src/components/lr-data-grid.js';
 import type { LyraDataGrid } from '../src/components/lr-data-grid.js';
 import type { DataGridColumn } from '../src/components/data/data-grid/data-grid-types.js';
-import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../src/internal/announcer.js';
-
 
 export interface Person {
   id: number;
@@ -84,24 +82,7 @@ export function measurementAccess<Row>(
 export const delay = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-export function sinkElement(
-  politeness: "polite" | "assertive",
-  doc: Document = document
-): HTMLElement | null {
-  return doc.querySelector<HTMLElement>(
-    `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`
-  );
-}
-
-export function sinkTexts(
-  politeness: "polite" | "assertive",
-  doc: Document = document
-): string[] {
-  const element = sinkElement(politeness, doc);
-  return element
-    ? Array.from(element.children).map((child) => child.textContent ?? "")
-    : [];
-}
+export { sinkElement, sinkTexts } from './announcements.js';
 
 export function header<Row>(element: LyraDataGrid<Row>, id: string): HTMLElement {
   const result = element.shadowRoot!.querySelector<HTMLElement>(
@@ -141,6 +122,19 @@ export async function valueGrid(
   return element;
 }
 
+/** Waits for a live token to paint; a retired one must not paint once every transition has finished. */
+async function expectBackground(target: HTMLElement, color: string, retired: boolean): Promise<void> {
+  const paints = (): boolean => getComputedStyle(target).backgroundColor === color;
+  if (!retired) {
+    await waitUntil(paints, `${color} was never painted`);
+    return;
+  }
+  // A re-wired token starts from the resting color, so an immediate read would pass vacuously.
+  await settlePointer();
+  for (const animation of target.getAnimations()) animation.finish();
+  if (paints()) throw new Error(`a retired token still paints ${color}`);
+}
+
 export async function expectInteractionTokens(style: string, retired = false): Promise<void> {
   const element = await dataGrid(html`
     <lr-data-grid
@@ -168,30 +162,29 @@ export async function expectInteractionTokens(style: string, retired = false): P
     await waitUntil(() => getComputedStyle(row).backgroundColor === 'rgb(1, 2, 3)');
     await sendMouse({ type: 'down' });
     await waitUntil(() => row.matches(':active'));
-    await waitUntil(() => (getComputedStyle(row).backgroundColor === 'rgb(4, 5, 6)') !== retired);
+    await expectBackground(row, 'rgb(4, 5, 6)', retired);
     await sendMouse({ type: 'up' });
 
     await hoverUntilMatched(handle, 'the resize control never registered :hover');
-    await waitUntil(() => (getComputedStyle(handle).backgroundColor === 'rgb(7, 8, 9)') !== retired);
+    await expectBackground(handle, 'rgb(7, 8, 9)', retired);
     await sendMouse({ type: 'down' });
     await waitUntil(() => handle.matches(':active'));
-    await waitUntil(() => (getComputedStyle(handle).backgroundColor === 'rgb(10, 11, 12)') !== retired);
+    await expectBackground(handle, 'rgb(10, 11, 12)', retired);
     await sendMouse({ type: 'up' });
 
     await hoverUntilMatched(sortableHeader, 'the sortable header never registered :hover');
-    await waitUntil(() => (getComputedStyle(sortableHeader).backgroundColor === 'rgb(13, 14, 15)') !== retired);
+    await expectBackground(sortableHeader, 'rgb(13, 14, 15)', retired);
     await sendMouse({ type: 'down' });
     await waitUntil(() => sortableHeader.matches(':active'));
-    await waitUntil(() => (getComputedStyle(sortableHeader).backgroundColor === 'rgb(16, 17, 18)') !== retired);
+    await expectBackground(sortableHeader, 'rgb(16, 17, 18)', retired);
     await sendMouse({ type: 'up' });
 
     await hoverUntilMatched(pageSize, 'the page-size control never registered :hover');
-    await waitUntil(() => (getComputedStyle(pageSize).backgroundColor === 'rgb(7, 8, 9)') !== retired);
+    await expectBackground(pageSize, 'rgb(7, 8, 9)', retired);
     await sendMouse({ type: 'down' });
     await waitUntil(() => pageSize.matches(':active'));
-    await waitUntil(() => (getComputedStyle(pageSize).backgroundColor === 'rgb(19, 20, 21)') !== retired);
+    await expectBackground(pageSize, 'rgb(19, 20, 21)', retired);
   } finally {
-    await sendMouse({ type: 'up' });
     await resetMouse();
   }
 }

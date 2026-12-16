@@ -34,13 +34,14 @@ export function countCalls<T extends object, K extends keyof T>(target: T, key: 
   const original = target[key];
   if (typeof original !== 'function') throw new TypeError('countCalls requires a method');
   let calls = 0;
-  Object.defineProperty(target, key, { configurable: true, writable: true, value: new Proxy(original, {
+  let restored = false;
+  Object.defineProperty(target, key, { configurable: true, writable: true, enumerable: own?.enumerable ?? false, value: new Proxy(original, {
     apply(fn, receiver, args) { calls++; return Reflect.apply(fn, receiver, args); },
     construct(fn, args, newTarget) { calls++; return Reflect.construct(fn, args, newTarget); },
   }) });
   return {
     get calls() { return calls; },
-    restore() { if (own) Object.defineProperty(target, key, own); else Reflect.deleteProperty(target, key); },
+    restore() { if (restored) return; restored = true; if (own) Object.defineProperty(target, key, own); else Reflect.deleteProperty(target, key); },
   };
 }
 
@@ -129,6 +130,6 @@ export async function benchmark(host: HTMLElement, update: (iteration: number) =
     settle: async () => {},
   });
   samples.sort((a, b) => a - b);
-  return { medianMs: samples[Math.floor(samples.length / 2)] ?? 0, layoutReads: measured.rectReads,
+  return { medianMs: samples[Math.floor(samples.length / 2)] ?? 0, layoutReads: measured.layoutReads,
     domNodes: measured.domNodes, heapDelta: measured.heapDeltaBytes };
 }

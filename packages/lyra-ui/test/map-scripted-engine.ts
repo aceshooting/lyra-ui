@@ -118,7 +118,11 @@ export class ScriptedOverlayMap {
   }
 
   once(type: string, listener: Listener): this {
-    return this.on(type, listener);
+    const wrapped: Listener = (event) => {
+      this.listeners.get(type)?.delete(wrapped);
+      listener(event);
+    };
+    return this.on(type, wrapped);
   }
 
   fire(type: string, eventData: Record<string, unknown> = {}): void {
@@ -272,7 +276,13 @@ export class ScriptedOverlayMap {
   }
 
   resize(): void {}
-  remove(): void {}
+
+  /** Like the engine, a removed map calls no listener again. */
+  remove(): void {
+    this.listeners.clear();
+    const index = ScriptedOverlayMap.instances.indexOf(this);
+    if (index >= 0) ScriptedOverlayMap.instances.splice(index, 1);
+  }
 }
 
 class ScriptedPopup {
@@ -309,8 +319,6 @@ class ScriptedMarker {
 
   remove(): void {}
 }
-
-export const originalGetContext = HTMLCanvasElement.prototype.getContext;
 
 interface Harness {
   readonly el: LyraMap;
