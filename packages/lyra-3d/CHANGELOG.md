@@ -1,5 +1,36 @@
 # @aceshooting/lyra-3d
 
+## 2.0.1
+
+### Patch Changes
+
+- e5f579e: Generated views keep their `error` readiness after a failed render until an input is fixed, instead of returning to `loading`. The DevTools panel outlines a conditional element only while the view shows it, releases the inspected element of a rejected view, and forgets the records of a target replaced while the panel is outside the document. A stored dashboard record whose metadata is not an object is refused before its isolation checks run.
+
+  In the 3D engines, a mount that cannot create its viewport can be retried, and graph and model engines keep their own copy of a style or visual state passed after mounting. Graph dragging stays accurate under a CSS transform, graph labels keep rendering after a resize, also when glow was on before the first frame, and extreme canvas sizes neither overflow nor lose the shorter edge. Panorama picks agree before and after a frame, and an object that claims another document or window no longer passes as panorama media. Model descriptors refuse hidden attributes and storage whose buffer reports another size; the real size counts toward the memory limit.
+
+  In the document editor, Escape on a closed link tool closes its tooltip and then leaves the toolbar. A held or modified Escape no longer runs on into the discard prompt or the toolbar. Alt+F10 reaches the file or navigation tools while no formatting tool is enabled, and dismissing the native Open picker returns lost focus to the editor's controls. An SVG `url()` whose fragment follows a no-break space or another character that CSS does not treat as whitespace is refused as an external resource.
+
+  In the map companion, a scene layer told of a style replacement during a WebGL context loss waits for the new style before it remounts.
+
+  Turning off `coordinate-menu` on `<lr-map>` closes an open coordinate menu within the same update instead of scheduling another one.
+
+  In the single-script build, the `optionalPeers` of one `start()` or `discover()` call apply to that scan only; a narrow or refused call no longer removes companion elements and flag artwork from a page that is already watched.
+- e5f579e: Hardens the shared viewport and the points and panorama engines. Pointer picking, hover and panning now map client coordinates into the viewport's layout size, so they stay accurate under a CSS transform such as `scale()`. The backing store lowers its device pixel ratio when needed so that neither edge exceeds 8192 device pixels or the GPU's reported limits and its area stays within 33,554,432 device pixels; CSS sizes and coordinates are unchanged. Style palettes are read as at most 256 own data entries without running getters, iterators or array species, an overlong font family falls back to the default, and engines keep their own copy of the style they were given.
+
+  Points label text keeps rendering correctly after a resize or device pixel ratio change, the label pass skips rows without text, segment lines are built without an interleaved copy, and point sizes share the admitted column. Label, axis and tick arrays are read by index as own data elements, never through custom iterators, with each axis and tick field read once. A mount whose setup throws releases its viewport, and an immersive presentation's inline return survives a context loss while it waits for a nonzero size and reports `restored()` once. Immersive support and sessions are taken from the window that owns the engine's canvas.
+
+  Panorama pointer picks bring the field of view and hotspots up to date first and stop after a media failure, unchanged visual state no longer repaints every hotspot, and hotspot positions are computed once per revision. In a browser, panorama media is recognised by its platform interface, so media from another window is accepted and look-alike objects are refused; video observation follows the document presenting the canvas and keeps scheduling when that document has no window.
+
+  Worker tasks report a throwing kernel factory, update or output post through `onError` in both worker and main-thread modes instead of throwing or retrying a deterministic failure on the main thread.
+
+  In the graph engine, superseding a glow setup during `mount()` no longer tears the engine down, and a mount retired while it builds leaves no observer behind. A restored WebGL context resumes force layout only when the loss interrupted it, malformed layout frames stop layout instead of corrupting the scene, and a throwing decoration build releases everything it created. Spatial edges now show keyboard focus, dashed edges keep their own pattern, storage refusals carry `reason: 'budget'`, and `fit()` before mounting honors the pending point size. Pins, labels, dash patterns and orbit inputs are read once without running custom iterators, and label, fit and DAG passes do less work on large graphs.
+
+  In the model engine, the format decoders now always read the variant that admission checked: short and indented ASCII STL files load, and a solid name with control characters that could disguise a binary face count is refused. Strided glTF accessors load when the last row has no padding or a row crosses a stride boundary, and many accessors over one strided view no longer multiply its memory. Materials that reuse a glTF texture share one descriptor. Empty PCD clouds load, OBJ sections of different primitive kinds keep their own materials, and OBJ sections that mix faces, lines and points, colored and uncolored vertices, or incomplete face references are refused as `unsupported`.
+
+  Point colors outside the displayable range are clamped instead of failing the load, drawables without vertices are no longer items, and an item's position is the center of its own geometry without its child nodes. A failed `mount()` can be retried, a throwing `progress` listener no longer reports a model failure, and caller data that disposes the engine or supplies a newer revision while being read cannot install stale work. Aborting from inside a preparation step releases everything that step built, and worker results are validated for hidden members, shadowed array storage and projective matrices. Decoding, validation and preparation process values in blocks, which greatly reduces their overhead on large models.
+
+  The internal map rendering layer tracks deleted framebuffers and failed state changes, refuses malformed arguments and storage detached during a reservation, reads each budget lease once, accepts glTF strides up to 252 elements, and can finish an interrupted renderer teardown after a context loss.
+
 ## 2.0.0
 
 ### Major Changes

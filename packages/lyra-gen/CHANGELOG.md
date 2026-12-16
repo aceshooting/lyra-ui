@@ -1,5 +1,132 @@
 # Changelog
 
+## 2.3.0
+
+### Minor Changes
+
+- 6cba24f: - `bindDashboardSelection()` has its own entry, `@aceshooting/lyra-gen/dashboard-selection.js`, which registers no element. `dashboard-binding.js` still exports it.
+  - `lr-gen-view` passes its `strings` overrides to the generated Lyra components.
+  - Number formats in a view without a locale use English instead of the platform default, and negative durations let the locale place the sign.
+
+### Patch Changes
+
+- e5f579e: Generated views keep their `error` readiness after a failed render until an input is fixed, instead of returning to `loading`. The DevTools panel outlines a conditional element only while the view shows it, releases the inspected element of a rejected view, and forgets the records of a target replaced while the panel is outside the document. A stored dashboard record whose metadata is not an object is refused before its isolation checks run.
+
+  In the 3D engines, a mount that cannot create its viewport can be retried, and graph and model engines keep their own copy of a style or visual state passed after mounting. Graph dragging stays accurate under a CSS transform, graph labels keep rendering after a resize, also when glow was on before the first frame, and extreme canvas sizes neither overflow nor lose the shorter edge. Panorama picks agree before and after a frame, and an object that claims another document or window no longer passes as panorama media. Model descriptors refuse hidden attributes and storage whose buffer reports another size; the real size counts toward the memory limit.
+
+  In the document editor, Escape on a closed link tool closes its tooltip and then leaves the toolbar. A held or modified Escape no longer runs on into the discard prompt or the toolbar. Alt+F10 reaches the file or navigation tools while no formatting tool is enabled, and dismissing the native Open picker returns lost focus to the editor's controls. An SVG `url()` whose fragment follows a no-break space or another character that CSS does not treat as whitespace is refused as an external resource.
+
+  In the map companion, a scene layer told of a style replacement during a WebGL context loss waits for the new style before it remounts.
+
+  Turning off `coordinate-menu` on `<lr-map>` closes an open coordinate menu within the same update instead of scheduling another one.
+
+  In the single-script build, the `optionalPeers` of one `start()` or `discover()` call apply to that scan only; a narrow or refused call no longer removes companion elements and flag artwork from a page that is already watched.
+- 6cba24f: - `<lr-gen-devtools>` and generated boards read the shared size tokens and logical container queries; under forced colors the devtools buttons and tree rows outline hover and press without covering the focus ring.
+  - The docx editor uses a logical container query and the shared font-weight token, gives its image handles a pressed state, and outlines hovered and pressed find results, outline targets and image handles under forced colors.
+  - A selected `<lr-gen-devtools>` tree row shows a pressed state.
+- 6cba24f: Number and date formats in generated views, tables and time ranges treat an invalid, private-use-only (`x-acme`) or undetermined (`und`) locale as English, and an underscore tag (`fr_FR`) as `fr-FR`, instead of throwing a `RangeError` or dropping the formatting.
+- e5f579e: Harden generated views, the developer inspector, dashboards, chat, catalogs, policy checks, adapters and exports:
+
+  - Streaming previews in `lr-gen-view` no longer change committed state: they start no data queries, their missing controls no longer drop dirty edits, and the committed document is reconciled and revision-checked against the last committed revision, not the preview.
+  - `lr-gen-view` reads each live value a node shows through a frozen JSON copy and reads document and preview metadata without running accessors. A render whose child property write throws ends in an error state instead of retrying every frame, data queries abort as soon as the view becomes empty or is rejected, and `whenSettled()` waits for the new outcome of a revision re-armed by a reconnect.
+  - `reset()` keeps native form resets when a controlled host accepts the proposals synchronously, forms that contain a repeat now submit, and focus is restored after reorders in views adopted into another document.
+  - Chat source authorization now also strips generated reads, live reads, item reads, computations, bindings and accessibility labels that target a host-authorized citation or source-card property, and refreshing sources no longer falls back to a preview authorized before the refresh. Moving a chat surface restores focus inside iframe and adopted documents.
+  - The developer inspector reads documents, state and event details as bounded JSON, so rejected or cyclic inputs display as unreadable instead of crashing. It masks numeric copies of sensitive values and sensitive paths in submit payloads, forgets the records and selection of a cleared or replaced target or surface, shows one focus ring per tree item, uses system highlight colours for the selection in forced-colors mode, leaves modified key presses to the page, and caches its number and time formatters.
+  - `DashboardApplication` lets a navigation supersede earlier ones only once it commits, so a cancelled leave prompt or an unresolved share link no longer abandons a navigation already loading, and `refresh()` no longer reloads a route the viewer is already leaving.
+  - `planDashboard()` and `dryRunDashboard()` cover root-level queries, so a failing root query blocks publishing. A repeat with a missing item list counts as empty, each host live value a panel reads must be bounded JSON, and long timeouts are clamped instead of firing at once.
+  - Dashboard grid cells carry the layout's minimum sizes, and layouts that change nothing are no longer saved. A shared-state listener removed during a dispatch is no longer called, clearing dangling selection with nothing dangling has no effect, and selection bindings ignore calls after disposal and report only real changes.
+  - `createCatalog()` deep-freezes the whole definition, including objects below an already frozen shell, and validates and keeps a single snapshot of `fieldPolicy`. Reviewed URLs refuse percent-encoded dot segments, bidirectional controls, an empty `@` userinfo and values over 2048 characters, and open-map URL inspection refuses values or schemas beyond its bounds instead of passing them.
+  - `neutralizeCsvFormula()` also quotes formula triggers after leading blanks or NUL characters, line-feed starts and full-width triggers; localized CSV prints negative zero as `0` and keeps non-finite spellings; a `NaN` export cap falls back to its default; printable HTML ends raw-text elements such as `textarea` and `script` at their first end tag, honours abrupt comments, and refuses oversized input before reducing it; timeline rows resolve bound state; printing a live view reads one snapshot.
+  - JSON equality and admission treat negative zero as zero, matching a JSON round trip, and compiled schema caches keep a bounded number of limit variants per schema.
+  - A2UI v1 resolves an absolute `/` binding inside a template to the data model root, and the exported catalog `$ref`s use standard URI encoding.
+  - JSON Patch counts added and removed member keys toward its byte budget and checks the patched view against every limit; child diffing no longer rescans sibling lists.
+  - `readPointer()`, the AG-UI reducer, `LyraGenAiSdkBridge.resolveData()` and `DashboardStore` treat revoked or throwing proxies as unreadable instead of throwing, and a listed dashboard is authorized from the same metadata copy it returns.
+  - `LyraGenAiSdkBridge` keeps isolation metadata on interrupted parts, keeps id-less transient chunks in their own namespace, and requires a transient chunk to pass every earlier transient revision of its surface.
+  - `exportLyraTemplate()` exports the computed `format-date` `timeZone` only when the mapping lists `timeZone` and the policy allows it, and refuses static export of a `tracker` category that names a `variant`.
+  - `mcpAppCatalog()` keeps generated input away from resources declared `input: false`, requires a resource `src` to be a relative or HTTP(S) URL of at most 2048 characters, refuses a base catalog that already defines `mcp-tool-call`, admits its options once, and deep-freezes resources, host capabilities and map region features.
+  - Condition and computation references to state or live data cannot read the whole root, a rejected one records no ownership read, and a `NaN` or non-numeric `maxIsolated` allows no isolation (`Infinity` stays unlimited).
+  - Model evaluation rejects cumulative usage that falls back or arrives as an array, keeps earlier figures for undefined members, reports malformed requests instead of throwing, and tracks lineup spend without floating-point drift.
+  - Built-in `sum` fails instead of overflowing, `formatNumber` and `pluralCategory` reuse a bounded per-locale formatter cache, registered function contracts are deep-frozen, and time and duration formats of huge finite values no longer throw.
+  - `mockLiveData()` never builds sparse or oversized arrays and treats a non-finite `itemCount` as the default; `connectScriptedConversation()` recognizes a view from another realm when restoring focus.
+- Updated dependencies [e0aebd0]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [6ec91cf]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [01fc3aa]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [ea999d8]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [23bfe3d]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [d7eded2]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [71f4391]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+  - @aceshooting/lyra-ui@37.0.0
+
 ## 2.2.0
 
 ### Minor Changes

@@ -1,5 +1,0 @@
----
-'@aceshooting/lyra-ui': patch
----
-
-Harden shared form-control, accessibility, localization, drag-and-drop, canvas, hierarchy, and styling helpers across components: preserve focus rings under forced-colors mode, keep canvas-painted token colors (charts, heatmaps) resolving to their real values under forced colors, forward host `ariaDescribedByElements`/`ariaControlsElements` references to the internal control (including a replacement array), route external `<label>` activation and `aria-label` updates reliably, prevent MIME-parameter accept bypasses, avoid DST midnight drift in `lr-date-picker`, fix IEC rate localization in `lr-format-bytes`, honor `data-lr-motion="reduce"` and scoped custom-element registries, prevent stale focus or lifecycle leaks in overlays, hierarchy viewers, and combobox pickers, keep `lr-chart` legends, tooltips and ticks rendering when a formatter returns a value that cannot become text, read a literal tab `delimiter` attribute on `lr-data-view` as a tab, and give `lr-model-select` and `lr-voice-picker` options the 44px touch-target floor under a coarse pointer.

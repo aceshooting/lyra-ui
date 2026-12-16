@@ -78,7 +78,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-recurrence-input` · lr-recurrence-input.js · `experimental` since `35.0.0` · ~56 KiB gzip — Edits a five-field cron expression and submits the original text as its form value.
 - `lr-duration-input` · lr-duration-input.js · `experimental` since `35.0.0` · ~48 KiB gzip — Edits elapsed time in hours, minutes and optional seconds.
 - `lr-markdown-editor` · lr-markdown-editor.js · `experimental` since `36.2.0` · ~113 KiB gzip — a lightweight, form-associated Markdown editor between `<lr-textarea>` and a full document editor.
-- `lr-rich-text-editor` · lr-rich-text-editor.js · `experimental` since `unreleased` · ~82 KiB gzip — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the rich counterpart of `<lr-textarea>` and...
+- `lr-rich-text-editor` · lr-rich-text-editor.js · `experimental` since `37.0.0` · ~82 KiB gzip — a form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the rich counterpart of `<lr-textarea>` and...
 
 ## Data display, dashboards & flow canvas — `components/data/` (42)
 
@@ -123,7 +123,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-data-view` · lr-data-view.js · `experimental` since `36.2.0` · ~249 KiB gzip — a titled panel that shows one dataset as a table, a bar chart or a pie chart, switched from icon-only header toggles, with a value-column...
 - `lr-kanban` · lr-kanban.js · `experimental` since `36.2.0` · ~44 KiB gzip — An accessible multi-column board of cards with optional swimlanes, work-in-progress limits, keyboard and pointer card movement, and...
 - `lr-scheduler` · lr-scheduler.js · `experimental` since `36.2.0` · ~58 KiB gzip — day, week and work-week time-grid views of the same events `lr-calendar` shows by month.
-- `lr-gantt` · lr-gantt.js · `experimental` since `unreleased` · ~66 KiB gzip — a horizontal time chart of hierarchical tasks beside a task table, with a resource timeline view of the same records.
+- `lr-gantt` · lr-gantt.js · `experimental` since `37.0.0` · ~66 KiB gzip — a horizontal time chart of hierarchical tasks beside a task table, with a resource timeline view of the same records.
 
 ## Layout, navigation & structure — `components/layout/` (42)
 

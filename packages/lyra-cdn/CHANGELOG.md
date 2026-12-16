@@ -1,5 +1,30 @@
 # @aceshooting/lyra-cdn
 
+## 37.0.0
+
+### Patch Changes
+
+- e5f579e: Generated views keep their `error` readiness after a failed render until an input is fixed, instead of returning to `loading`. The DevTools panel outlines a conditional element only while the view shows it, releases the inspected element of a rejected view, and forgets the records of a target replaced while the panel is outside the document. A stored dashboard record whose metadata is not an object is refused before its isolation checks run.
+
+  In the 3D engines, a mount that cannot create its viewport can be retried, and graph and model engines keep their own copy of a style or visual state passed after mounting. Graph dragging stays accurate under a CSS transform, graph labels keep rendering after a resize, also when glow was on before the first frame, and extreme canvas sizes neither overflow nor lose the shorter edge. Panorama picks agree before and after a frame, and an object that claims another document or window no longer passes as panorama media. Model descriptors refuse hidden attributes and storage whose buffer reports another size; the real size counts toward the memory limit.
+
+  In the document editor, Escape on a closed link tool closes its tooltip and then leaves the toolbar. A held or modified Escape no longer runs on into the discard prompt or the toolbar. Alt+F10 reaches the file or navigation tools while no formatting tool is enabled, and dismissing the native Open picker returns lost focus to the editor's controls. An SVG `url()` whose fragment follows a no-break space or another character that CSS does not treat as whitespace is refused as an external resource.
+
+  In the map companion, a scene layer told of a style replacement during a WebGL context loss waits for the new style before it remounts.
+
+  Turning off `coordinate-menu` on `<lr-map>` closes an open coordinate menu within the same update instead of scheduling another one.
+
+  In the single-script build, the `optionalPeers` of one `start()` or `discover()` call apply to that scan only; a narrow or refused call no longer removes companion elements and flag artwork from a page that is already watched.
+- e5f579e: Hardens the companion packages and how they are assembled.
+
+  `@aceshooting/lyra-cdn`: the loader reads its attributes from the marked or configuring script tag, whatever the case of `type="module"`, and never from an unrelated module script. `data-lyra-optional-peers` now also governs the companion elements and flag artwork, ignores the case of `all` and `none`, and treats a value that names no peer as the default. Companions load for a `start()` or `discover()` that runs before the document is ready. `stop()` also ends the language watch, a newer language ends an older catalog load, and a catalog request that fails is reported in the console. The bundle carries the compact locale catalogs that `@aceshooting/lyra-translations` publishes.
+
+  `@aceshooting/lyra-flags` and `@aceshooting/lyra-ui`: the `flag-peer-bulk-standard.js` registration imports `@aceshooting/lyra-flags/standard/bulk`, so a bundler no longer emits one loader chunk per country beside the shared table. Every shipped flag is checked to be a passive drawing.
+
+  `@aceshooting/lyra-ide`: references between companion modules in `custom-elements.json` now name the modules the manifest lists, and the editor data is validated and replaced as a whole.
+
+  `@aceshooting/lyra-translations`: a refused assembly keeps the previous catalogs, a locale missing from the build is reported, and the freshness check reads catalogs as data instead of running them.
+
 ## 36.2.0
 
 No changes in this release.

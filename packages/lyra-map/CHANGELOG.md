@@ -1,5 +1,31 @@
 # @aceshooting/lyra-map
 
+## 2.2.2
+
+### Patch Changes
+
+- e5f579e: Generated views keep their `error` readiness after a failed render until an input is fixed, instead of returning to `loading`. The DevTools panel outlines a conditional element only while the view shows it, releases the inspected element of a rejected view, and forgets the records of a target replaced while the panel is outside the document. A stored dashboard record whose metadata is not an object is refused before its isolation checks run.
+
+  In the 3D engines, a mount that cannot create its viewport can be retried, and graph and model engines keep their own copy of a style or visual state passed after mounting. Graph dragging stays accurate under a CSS transform, graph labels keep rendering after a resize, also when glow was on before the first frame, and extreme canvas sizes neither overflow nor lose the shorter edge. Panorama picks agree before and after a frame, and an object that claims another document or window no longer passes as panorama media. Model descriptors refuse hidden attributes and storage whose buffer reports another size; the real size counts toward the memory limit.
+
+  In the document editor, Escape on a closed link tool closes its tooltip and then leaves the toolbar. A held or modified Escape no longer runs on into the discard prompt or the toolbar. Alt+F10 reaches the file or navigation tools while no formatting tool is enabled, and dismissing the native Open picker returns lost focus to the editor's controls. An SVG `url()` whose fragment follows a no-break space or another character that CSS does not treat as whitespace is refused as an external resource.
+
+  In the map companion, a scene layer told of a style replacement during a WebGL context loss waits for the new style before it remounts.
+
+  Turning off `coordinate-menu` on `<lr-map>` closes an open coordinate menu within the same update instead of scheduling another one.
+
+  In the single-script build, the `optionalPeers` of one `start()` or `discover()` call apply to that scan only; a narrow or refused call no longer removes companion elements and flag artwork from a page that is already watched.
+- e5f579e: Hardens scene layers, terrain sampling, prepared layers and style preparation.
+
+  Scene bridge: terrain sampling no longer saves and restores the full WebGL state for fence polls and buffer readback, and cancelling a sample batch does no GL work. Disposing, hiding or replacing a bridge from inside a native callback defers the cleanup until that callback returns. A refused terrain registration keeps the previous packet's registrations, a restored context waits for a pending style, and visibility tracking follows the canvas when another document adopts it.
+
+  Custom layers: a failed installation is reported once instead of being retried on every frame, a preparation that fails after its style changed releases everything it created, native lookups that throw stay isolated, and an unusable pixel ratio falls back to one. An invalid `setInteraction()` value keeps the last accepted state. The `SceneBridge` type no longer lists `setInteraction()`: the bridge never had that method, so a call always threw. `SceneLayer` still has it.
+
+  Prepared layers now always land directly beneath their anchor when anchored and unanchored layers are mixed, and `@aceshooting/lyra-map/testing` uses the same order and refuses the same unknown anchors and cycles. Style requirements are copied with cycle, depth and accessor checks before an empty style is created, and a superseded style diff no longer records its URL or fonts.
+
+  Scene descriptors created in another window are accepted, and marker, terrain-point and resource accounting is now incremental, so large packets no longer cost quadratic time.
+- 0506319: Update the map style specification dependency to 27.4.0 and refresh its bundled notice.
+
 ## 2.2.1
 
 ### Patch Changes

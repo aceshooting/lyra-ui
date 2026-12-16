@@ -332,7 +332,7 @@ type ToolbarStop =
  * @cssstate loading - The editing engine is loading.
  * @cssstate unavailable - The editing engine could not load; the plain-text fallback is shown.
  * @status experimental
- * @since unreleased
+ * @since 37.0.0
  */
 export class LyraRichTextEditor extends FormAssociated(LyraRichTextEditorBase) {
   // GENERATED DEFAULT-STRING SLICE: START

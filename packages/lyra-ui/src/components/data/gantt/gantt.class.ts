@@ -334,7 +334,7 @@ function normalizeColumns(value: unknown): GanttColumn[] {
  * @cssprop [--lr-gantt-splitter-hover-bg=var(--lr-color-brand-quiet)] - Hovered splitter fill.
  * @cssprop [--lr-gantt-button-hover-bg=var(--lr-color-brand-quiet)] - Hovered toolbar button fill.
  * @status experimental
- * @since unreleased
+ * @since 37.0.0
  */
 export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

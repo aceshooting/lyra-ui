@@ -1,5 +1,122 @@
 # @aceshooting/lyra-docs
 
+## 0.10.1
+
+### Patch Changes
+
+- e5f579e: Generated views keep their `error` readiness after a failed render until an input is fixed, instead of returning to `loading`. The DevTools panel outlines a conditional element only while the view shows it, releases the inspected element of a rejected view, and forgets the records of a target replaced while the panel is outside the document. A stored dashboard record whose metadata is not an object is refused before its isolation checks run.
+
+  In the 3D engines, a mount that cannot create its viewport can be retried, and graph and model engines keep their own copy of a style or visual state passed after mounting. Graph dragging stays accurate under a CSS transform, graph labels keep rendering after a resize, also when glow was on before the first frame, and extreme canvas sizes neither overflow nor lose the shorter edge. Panorama picks agree before and after a frame, and an object that claims another document or window no longer passes as panorama media. Model descriptors refuse hidden attributes and storage whose buffer reports another size; the real size counts toward the memory limit.
+
+  In the document editor, Escape on a closed link tool closes its tooltip and then leaves the toolbar. A held or modified Escape no longer runs on into the discard prompt or the toolbar. Alt+F10 reaches the file or navigation tools while no formatting tool is enabled, and dismissing the native Open picker returns lost focus to the editor's controls. An SVG `url()` whose fragment follows a no-break space or another character that CSS does not treat as whitespace is refused as an external resource.
+
+  In the map companion, a scene layer told of a style replacement during a WebGL context loss waits for the new style before it remounts.
+
+  Turning off `coordinate-menu` on `<lr-map>` closes an open coordinate menu within the same update instead of scheduling another one.
+
+  In the single-script build, the `optionalPeers` of one `start()` or `discover()` call apply to that scan only; a narrow or refused call no longer removes companion elements and flag artwork from a page that is already watched.
+- 6cba24f: - `<lr-gen-devtools>` and generated boards read the shared size tokens and logical container queries; under forced colors the devtools buttons and tree rows outline hover and press without covering the focus ring.
+  - The docx editor uses a logical container query and the shared font-weight token, gives its image handles a pressed state, and outlines hovered and pressed find results, outline targets and image handles under forced colors.
+  - A selected `<lr-gen-devtools>` tree row shows a pressed state.
+- 6cba24f: `lr-docx-editor` loads its command palette on first use. Search results and document targets have rounded corners, and the scrolling toolbars follow the theme scrollbar width and colour.
+- e5f579e: Harden the DOCX editor's document checks, downloads, focus, keyboard and localization:
+
+  - Document admission refuses SVG pictures that carry HTML elements, a root outside the SVG namespace, resource attributes such as `srcset` or `poster`, escaped CSS, or any `url()` that is not a `#fragment` of the same picture. Relationship parts are checked whatever the letter case of their path.
+  - `fetchDocxBytes()` and `openUrl()` refuse URLs without a host and responses whose final URL cannot be parsed, and no longer wait on a body whose cancellation hangs. `openUrl()` validates its options before it cancels the current source, and judges custom-scheme pages by the owner window's location.
+  - An open document with charts no longer measures its layout on every frame.
+  - Color, highlight, line-spacing and link panels close when another document opens or the editor disconnects. An aborted open reports no `lr-error` and emits `lr-change` with a `null` snapshot, and a lost session is reported once.
+  - Escape closes an open tooltip, panel, picker list or the command palette before it dismisses the discard prompt or leaves the toolbar. Alt+F10 and the Enter shortcuts of the tool fields ignore repeated, composing, modified and already handled keys.
+  - Opening Review with the pointer moves focus to its heading. Refused color picks no longer move focus later, closing the link panel does not take focus from where the user moved it, replacing matches from the find bar keeps focus there instead of moving it into the document, and cancelling a reply keeps focus in Review.
+  - Color palettes apply only from an enabled swatch, not from their padding, and reopen on the last applied color.
+  - Events from the editor's own controls stay inside it; events from slotted icons pass through.
+  - `strings` and `locale` reach every composed control, and open command palette rows follow a new catalog in the same update.
+  - Forced-colors mode keeps the applied color bars, the current match and matched text visible, document targets follow the motion tokens, and Replace image shows its accepted formats in one tooltip.
+  - Document operations accept a real `AbortSignal` from any realm and refuse signal-like objects with `invalid-option`. Plain options, arrays and image nodes from another realm are accepted.
+  - Search, match selection and replacement return `busy` while native input settles or a save or command runs. Edit batches publish one state change after they commit, and text composition revokes retained selections.
+  - Commands that use a retained selection are refused once that selection moves, but not when focus only moves to a toolbar.
+  - Fragment text omits deleted, moved-away and compatibility-fallback content. Body checks accept any level for the first heading.
+  - Image titles and descriptions store CR and CRLF as LF, so later image insertion keeps working.
+  - Block moves that would leave a table as the last body block are refused.
+  - Refused tracking changes keep the previous author, unchanged cell shading also compares the pattern, and charts read sparse indexes, multi-level categories and cell-linked titles correctly.
+- Updated dependencies [e0aebd0]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [6ec91cf]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [01fc3aa]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [ea999d8]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [23bfe3d]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [d7cf20f]
+- Updated dependencies [d7eded2]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+- Updated dependencies [71f4391]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [e5f579e]
+- Updated dependencies [0506319]
+- Updated dependencies [0506319]
+- Updated dependencies [e5f579e]
+  - @aceshooting/lyra-ui@37.0.0
+
 ## 0.10.0
 
 ### Minor Changes

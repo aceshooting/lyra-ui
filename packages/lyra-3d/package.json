@@ -1,6 +1,6 @@
 {
   "name": "@aceshooting/lyra-3d",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "WebGL engines for Lyra UI's 3D views, loaded on demand by the components that opt in",
   "keywords": [
     "webgl",
