@@ -75,7 +75,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
   activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
   contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
-- `accessibleLabel: string = ''` (attribute `aria-label`) — names the nested calendar section,
+- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an empty
+  string set as a property leaves it unnamed,
   whether authored as the host attribute or set programmatically; unset, the section keeps the
   localized purpose name
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —

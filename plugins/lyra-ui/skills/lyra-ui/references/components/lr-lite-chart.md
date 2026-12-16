@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 45 parts, 51 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 46 parts, 51 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -686,7 +686,8 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the
+unavailable-prepared-data message, which also carries `description`), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,

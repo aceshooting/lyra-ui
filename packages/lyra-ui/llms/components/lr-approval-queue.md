@@ -52,8 +52,9 @@ Resolved rows (`approved`/`denied`) are never actionable. Replacing `requests` r
 selection and dialog state before another activation can use it; a request that disappears or is
 resolved while open closes the dialog, and reentrant host updates during selection cannot reopen a
 stale request. An open request with unchanged arguments keeps its draft and pending decision across
-new arrays. A resolved decision is announced, and focus lost with it moves to the next pending row
-(else the `count` part). Newly arriving pending requests (after the first render) announce the
+new arrays. A resolved decision is announced once, and focus lost with it moves to the next pending row
+(else the `count` part). A held decision that its `waitUntil()` promise rejected, that was reverted, or
+whose review the host closed or deselected is not announced when the request resolves later. Newly arriving pending requests (after the first render) announce the
 updated `approvalQueuePendingCount` politely. Rows are keyed by request id.
 
 

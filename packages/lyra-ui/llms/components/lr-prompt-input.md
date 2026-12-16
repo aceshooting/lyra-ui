@@ -18,7 +18,7 @@
 
 Whitespace-only name overrides use the same fallback as an omitted name.
 
-In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available.
+In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available. When entering `readonly` hides the focused queue action, focus moves to the queue; when it hides the focused attachment button, focus moves to the editor.
 
 An omitted attachment, attachment capability, source, selected source ID or queue item shows the localized `promptInputCollectionLimit` notice. Moving the caret away from a pending suggestion dismisses the popup without editing the draft. When a suggestion is inserted, the caret moves after it unless an event listener changes the textarea selection.
 
@@ -31,8 +31,9 @@ request. `label` names the prompt section; it is not generic field chrome.
 
 `components/conversation/prompt-input/prompt-input-register.js` registers the composer, attachments
 and mention popover. Import model-select, voice-picker, source-picker and prompt-queue entries when
-their corresponding data can be supplied. The default entry registers those four the first time
-`modelCatalog`, `voiceCatalog`, `sources` or `queue` renders them; `updateComplete` waits for that
+their corresponding data can be supplied. The default entry registers those four and the
+mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue`, `mentionItems` or
+`commandItems` renders them; `updateComplete` waits for that
 registration.
 
 **Properties:** `value: string = ''`; `status: 'idle' | 'sending' | 'streaming' = 'idle'`;

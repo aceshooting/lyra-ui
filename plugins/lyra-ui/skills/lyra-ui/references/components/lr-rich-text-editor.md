@@ -76,7 +76,8 @@ Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `erro
 actions, except undo and redo. `Shift+Enter` inserts a line break; `Tab`/`Shift+Tab` indent and
 outdent inside a list item and otherwise move focus as usual; `Alt+F10` moves focus to the toolbar.
 The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End move between its
-buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Links never navigate on click;
+buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling, hiding or enabling a
+slotted item moves the tab stop with it. Links never navigate on click;
 `Mod+click` opens one in a new tab without an opener.
 
 **Methods:** `applyFormat(action, { level?, href? })` (returns whether it edited; dispatches a

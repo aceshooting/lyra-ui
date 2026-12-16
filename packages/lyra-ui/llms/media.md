@@ -234,8 +234,8 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-standard.js` instead of
   `flag-peer-bulk.js` (only one flag peer entry — each
   `setFlagUrlResolver()` call replaces the previous resolver). It registers
-  `@aceshooting/lyra-flags/standard`'s `createFlagUrlResolver()`, which is backed by the same
-  standard-tier-only eager map as the root's, without statically importing the detailed and
+  `@aceshooting/lyra-flags/standard/bulk`'s `createFlagUrlResolver()`, which is backed by the same
+  standard-tier-only eager map as the root's, without the per-country loaders or the detailed and
   compact loader maps the root entry needs for its per-call `variant`. Those maps are what
   `flag-peer-bulk.js` pays for its batching: on a real production build with a 156-country flag
   column, routing bulk resolution through the package root emitted +65 detailed SVGs and +31
@@ -874,7 +874,7 @@ whose timestamps are all equal displays its trail and stays paused.
 The method accepts `LyraMapPlaybackTrackOptions { readonly allowEqualTimestamps?: boolean | undefined }`.
 
 `playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
-one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
+one; it returns `false` in a document without a window, which has no frames to play on. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
 timestamp to the ends and preserves a running clock until the last sample. Read the boolean
 `playbackPlaying` to synchronize a play/pause control. Set `playbackSpeed` (`playback-speed`,
 default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
@@ -2327,7 +2327,8 @@ the union of their extents, with the same options, queueing, `cameraPadding`, wr
 `source: 'fit'`. `maxZoom` defaults to `16`, so one marker does not zoom to the street; pass it
 (a non-finite value for no ceiling) to change that. The extent is a plain west-to-east span, so data
 on both sides of the antimeridian frames the long way round. Self-referencing or cyclic GeoJSON
-and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever.
+and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever, and one call reads at most 5,000,000 array entries in order,
+so leading features count first. `options` are read as own data properties, so a getter is ignored.
 Returns `false`, doing nothing, when nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
 tick are already counted.
 
@@ -2363,8 +2364,8 @@ calling the same methods through `map`, which the element neither knows about no
 
 `project(lngLat)` returns the `[x, y]` CSS pixel position of a `[longitude, latitude]` in the map's
 container, and `unproject([x, y])` the inverse, so an overlay can sit on a coordinate; both read the
-camera as it is now and return `undefined` before the map exists, for a non-finite input, or when
-the engine cannot project. Pair `project()` with `lr-map-move` to keep an overlay glued to a moving
+camera as it is now and return `undefined` before the map exists, for an input without two finite own
+numbers, or when the engine cannot project. Pair `project()` with `lr-map-move` to keep an overlay glued to a moving
 map.
 
 `getVisibleBounds(options?: LyraMapVisibleBoundsOptions): LyraMapBounds | null` synchronously reads
@@ -4555,8 +4556,8 @@ await frame.updateComplete;
 `focus(options?)`, `blur()`, and `click()` forward to the scrollable `viewport`, which is the
 component's own keyboard target — a bare host `.focus()` would otherwise be a silent no-op.
 
-**Events:** `lr-zoom-change` carries `detail: { zoom }`; a host detached before its update does not
-fire it. `lr-render-error` carries
+**Events:** `lr-zoom-change` carries `detail: { zoom }`; a zoom action on a detached host, or on one
+detached before its update, does not fire it. `lr-render-error` carries
 `detail: { error: Error }` when an image fails to load. The frame displays and announces a
 localized failure message. The viewport relays `focus` and `blur` once as bubbling, composed
 native `FocusEvent`s from the owner realm, preserving `relatedTarget`.
@@ -5446,7 +5447,7 @@ start/finish lifecycle, including reduced motion.
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
   resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
   for a `playbackRate` of `0`; replaying a finished animation finishes and reports `lr-finish`
-  again. Reserve it for genuine user-triggered feedback.
+  again, also when an `lr-finish` listener restarts it. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;
@@ -6854,7 +6855,7 @@ records the stopped state but never changes selection; recovery and retry remain
 </lr-video-playlist>
 ```
 
-`items` is copied into a frozen snapshot of at most 10,000 entries holding only own data
+The first 10,000 slots of `items` are copied into a frozen snapshot holding only own data
 `title`, `poster`, `duration` and `unavailable` fields; an accessor or revoked proxy reads as absent,
 and later mutation of the assigned array changes nothing. With `repeat="one"`, a playlist removed
 while restarting does not resume playback.
@@ -8219,7 +8220,7 @@ map.dataLayers = [roads];
 
 ## `lr-image-editor`
 
-Use `src` for the photo and `alt` for its accessible description. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
+Use `src` for the photo and `alt` for its accessible description. `alt` is unset by default, which names the preview with the localized image-editor label; an explicit `alt=""` marks the preview decorative while no markup tool is active. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
 
 The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
 

@@ -1,5 +1,5 @@
 import { html } from 'lit';
-import { setLyraStyle } from '../packages/lyra-ui/src/theme/theme.js';
+import { styleScope } from './style-scope.js';
 import { GEMSTONES } from '../packages/lyra-ui/src/theme/gemstones-data.js';
 
 /**
@@ -131,7 +131,7 @@ function panel(mode, label, look) {
 
 /**
  * A third scenario alongside the light/dark side-by-side above: the shadcn look with a gemstone
- * accent layered on top (`setLyraStyle({ accent })`, the same runtime a consumer calls). The accent
+ * accent layered on top, applied to this panel only with `applyLyraStyleScope()`. The accent
  * ramp is resolved for one mode at a time, so unlike `panel()` this cannot show light and dark
  * side by side -- toggle the `Theme` toolbar global to see both. Only primary/brand-driven fills
  * (button, checked checkbox/switch, a `variant="brand"` badge, a streaming chat message's border)
@@ -140,9 +140,8 @@ function panel(mode, label, look) {
  * verified against computed styles.
  */
 function accentPanel(gemstone) {
-  setLyraStyle({ accent: gemstone.fill });
   return html`
-    <section data-lr-look="shadcn" style=${panelStyle}>
+    <section ${styleScope({ look: 'shadcn', accent: gemstone.fill })} data-lr-look="shadcn" style=${panelStyle}>
       <h2 style="margin: 0; font-size: var(--lr-theme-font-size-lg, 1.125rem)">shadcn/ui, ${gemstone.key} accent</h2>
       <div style=${rowStyle}>
         <lr-button>Primary</lr-button>

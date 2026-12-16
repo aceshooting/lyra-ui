@@ -34,9 +34,17 @@ class BuilderDirective extends AsyncDirective {
   }
   own(host, controller) {
     let released = false;
+    // Storybook can remove the canvas without telling Lit. Watch only the ancestors' own child
+    // lists, so the editor's constant subtree changes never wake this observer.
     const observer = new MutationObserver(() => {
-      if (this.cleanup === cleanup && (!host.isConnected || host !== this.host)) this.release();
+      if (this.cleanup !== cleanup) return;
+      if (!host.isConnected || host !== this.host) this.release();
+      else watchAncestors();
     });
+    const watchAncestors = () => {
+      observer.disconnect();
+      for (let node = host.parentNode; node; node = node.parentNode ?? node.host) observer.observe(node, { childList: true });
+    };
     const cleanup = () => {
       if (released) return;
       released = true;
@@ -46,7 +54,7 @@ class BuilderDirective extends AsyncDirective {
       if (this.controller === controller) this.controller = undefined;
     };
     this.cleanup = cleanup;
-    observer.observe(host.ownerDocument, { childList: true, subtree: true });
+    watchAncestors();
   }
   release() {
     this.revision = (this.revision ?? 0) + 1;

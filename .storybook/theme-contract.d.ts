@@ -11,6 +11,8 @@ export interface StoryPresentation {
 export const STORY_PRESENTATION_DEFAULTS: Readonly<StoryPresentation>;
 export function normalizeStoryPresentation(globals?: Record<string, unknown>): StoryPresentation;
 
+export function storyGlobalsFromUrl(href: string): Record<string, string>;
+
 export type StoryColorName =
   | 'surface'
   | 'text'

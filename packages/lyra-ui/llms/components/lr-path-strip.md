@@ -16,6 +16,8 @@
 
 ## `lr-path-strip`
 
+Focus on a node survives clearing the path (it moves to the region) and repopulating it. The `limit` notice's total includes entries dropped at the collection boundary. `.strings` overrides reach the scroller.
+
 Set `--lr-path-strip-action-hover-bg` to customize the hovered control background.
 
 A linear node → relation → node chain rendering "why A connects to B" (GraphRAG local-search

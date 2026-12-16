@@ -23,7 +23,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 `lr-permission-rule-change-request` carries `{ ruleId, decision }`. Cancel it to suppress the subsequent `lr-permission-rule-change` notification.
 
@@ -43,13 +45,13 @@ legend while it has visible text, then the group itself (`base`), or the rule li
 these fallbacks carry `tabindex="-1"`. A locale or `.strings` change does not re-announce the limit.
 `disabled` removes the decision selects from interaction; `readonly` renders each decision as plain
 text (no select, so nothing reads as operable), and refuses every change. A blank rule `label` names its select from the
-`scope`. `label` names the visible group; host `aria-label` overrides the internal fieldset name.
+`scope`. `label` names the visible group; host `aria-label` overrides the internal group name.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and permission-rule group. |
+| `base` | Labelled `role="group"` panel of the permission rules. |
 | `legend` | Visible group label; while nonblank, the first focus fallback when no decision select remains operable. |
 | `list` | Rendered rule rows. |
 | `rule` | One rule row. |

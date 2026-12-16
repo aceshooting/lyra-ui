@@ -68,6 +68,14 @@ plain splice-and-reassign. The palette never reorders `items` on its own, so not
 `defaultPrevented` and the event is not cancelable. The new position is announced only once the
 re-rendered group order confirms the host applied it.
 
+A disabled item never requests a reorder, placement or drag, and neither does an item a handler
+still references after `items` or the filter changed but before the re-render. Arrow keys on a
+pointer-focused disabled row move to the neighbouring enabled rows. A pending arrow-key focus move
+is dropped when a newer move starts, the palette disconnects or is adopted, or focus deliberately
+moves elsewhere first. The search field's native `input` events stay inside the component, and
+search case folding uses the same resolved Intl locale as the item text, so a registered catalog
+tag that is not a valid BCP 47 locale still filters.
+
 **Slots:** `header` (content above the search field, e.g. a heading or tabs), `footer` (content
 below the list).
 

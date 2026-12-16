@@ -9,9 +9,10 @@ Bring the project at `$1` (default: the current working directory) onto the late
 
 1. **Check drift.** Read the installed version from `package.json` and the lockfile and compare it
    with `npm view @aceshooting/lyra-ui version`. Also check the companions the project uses:
-   bump `@aceshooting/lyra-translations` and `@aceshooting/lyra-ide` to lyra-ui's version; bump
-   `@aceshooting/lyra-flags`, `@aceshooting/lyra-docs` and `@aceshooting/lyra-map` to their latest
-   release whose peer ranges accept it (`npm view <pkg> version peerDependencies`).
+   bump `@aceshooting/lyra-translations`, `@aceshooting/lyra-ide` and `@aceshooting/lyra-cdn`
+   (including a version pinned in a CDN URL) to lyra-ui's version; bump `@aceshooting/lyra-flags`,
+   `@aceshooting/lyra-docs`, `@aceshooting/lyra-map`, `@aceshooting/lyra-gen` and
+   `@aceshooting/lyra-3d` to their latest release whose peer ranges accept it (`npm view <pkg> version peerDependencies`).
 2. **Read the notes before bumping.** Fetch `https://www.lyra-ui.com/changelog.json` and read every
    release between the installed version and `latest`; `kind: "major"` entries are breaking and
    required reading. npm is the authority on what is published and the feed only carries notes: if

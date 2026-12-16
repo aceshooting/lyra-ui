@@ -111,7 +111,8 @@ It emits no selection event and cannot create a value. A query matching the curr
 label follows the combobox convention of showing the full list. Mode changes, reset and reconnect
 clear unfinished filtering. Native guidance forwards `autocomplete='off'`, `inputMode=''`
 (`inputmode`), `enterKeyHint=''` (`enterkeyhint`), `spellcheck=false`, `autocapitalize=''`,
-and `autocorrect=true` (HTML `on`/`off`).
+and `autocorrect=true` (HTML `on`/`off`; writes also take `'off'`/`'false'` strings; the filter
+carries no `autocorrect` hint until one is set).
 The readonly `input: HTMLInputElement | null` exposes the filter, or null in compact mode.
 After directly editing its DOM value, dispatch a native `input` event to refilter. Keyboard
 selection, disabled-row navigation, IME handling and popup behavior follow the composed control.

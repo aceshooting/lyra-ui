@@ -15,8 +15,8 @@ otherwise use the plugin copy.
 
 Upgrading between Lyra majors is a separate task for `/lyra-ui:update`: run
 `npx lyra-ui-migrate --origin=lyra-v31 --check <path>` for Lyra 31 to 32, `--origin=lyra-v32` for Lyra 32 to 33 (`--help` lists every profile).
-The [Lyra 33 to 34 upgrade guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34) covers
-nullable reads, deferred browser registration, and Vite plugin types. No migration command is needed.
+The [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) lists what breaks in every
+major from v28 to the latest and which majors have a migration command; v34 and later are manual.
 
 Migration is best-effort for both ecosystems. Resolve each occurrence against the source prefix and
 the installed package version that supplied it (installing both libraries does not change an

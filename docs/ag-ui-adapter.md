@@ -71,5 +71,8 @@ The deliberately ignored set is tested explicitly:
   to their reasoning equivalents before adapting.
 - `CUSTOM` without host routing, unknown event types, and malformed supported payloads.
 
-Serializable ignored events leave the sequence unchanged. All incoming records still pass the
-provider snapshot boundary, so non-serializable or over-budget records produce an adapter error.
+Ignored events leave the sequence unchanged. An event type the adapter does not handle, including
+`CUSTOM` without host routing, returns `[]` before its payload is copied, so a non-serializable or
+over-budget one produces no error. Every handled type, including a routed `CUSTOM`, passes the
+provider snapshot boundary first, and a non-serializable or over-budget record of such a type
+produces an adapter error.

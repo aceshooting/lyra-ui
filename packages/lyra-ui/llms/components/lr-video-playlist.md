@@ -8,7 +8,7 @@
 - **Status** `experimental` since `8.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify` — see `llms/peers.md`
+- **Optional peers** `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 6 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -130,7 +130,7 @@ records the stopped state but never changes selection; recovery and retry remain
 </lr-video-playlist>
 ```
 
-`items` is copied into a frozen snapshot of at most 10,000 entries holding only own data
+The first 10,000 slots of `items` are copied into a frozen snapshot holding only own data
 `title`, `poster`, `duration` and `unavailable` fields; an accessor or revoked proxy reads as absent,
 and later mutation of the assigned array changes nothing. With `repeat="one"`, a playlist removed
 while restarting does not resume playback.

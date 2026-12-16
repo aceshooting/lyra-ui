@@ -67,9 +67,8 @@ registration-free `.class.js` subpath, the split SSR/hydration entries, and the 
 
 ### The support window
 
-The published support window is Chromium 120+, Gecko 121+, WebKit 16.4+ and Node 22+ (ESM only,
-no CommonJS entry). These floors derive from `:dir()`, `:has()`, `@container`, `color-mix()` and
-`ElementInternals` form association, not individual version-by-version verification. Lyra ships
+The published support window is Chromium 120+, Gecko 125+, WebKit 17+ and Node 22+ (ESM only,
+no CommonJS entry). These floors derive from `:dir()` and the Popover API, not individual version-by-version verification. Lyra ships
 untranspiled ES2022 modules without polyfills or build-time downleveling. There is no `browserslist`
 field: it would describe a build step Lyra does not have. Raising a floor is semver-major. Full policy, including WebKit's
 cross-shadow-selection gap and conditions for dropping a `@supports` fallback:
@@ -129,7 +128,7 @@ The entry points, then:
   names, and both constructor references. An existing non-Lyra definition is reported with an
   `unknown` existing version rather than guessed provenance.
 - **Root barrel.** `import '@aceshooting/lyra-ui';` registers **nothing**. Its broad compatibility
-  surface of commonly used classes, helpers and types is not exhaustive for component-owned types
+  surface of helpers, base classes and types is not exhaustive for component-owned types
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
@@ -367,10 +366,16 @@ independent. Importing it has no side effects or registrations.
   `{ limit, maximum, error }`. A statically over-limit insertion launches no definitions from that
   insertion; a later failure in its first-update shadow content leaves the already loaded parent
   intact. Later work can still retry.
-- Optional-peer tags are skipped by default. `optionalPeers: ['dompurify', 'postal-mime']` enables
-  a tag only when the allowlist contains **all** packages recorded for it, except that a tag with
-  interchangeable peers needs only one whole group: `lr-spreadsheet-viewer` loads with `xlsx`, or
-  with `fflate` and `saxes` together. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
+- A tag that cannot work without an optional peer is skipped by default.
+  `optionalPeers: ['dompurify', 'postal-mime']` enables a tag only when the allowlist contains
+  **all** packages it needs, except that a tag with interchangeable peers needs only one whole
+  group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
+  `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
+  holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
+  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `llms/components/` lists its needed peers first and the extra ones after them. The list selects
+  tags, not imports: a loaded component still tries an extra peer when its feature is used, and
+  falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
   its marker and in-flight cache, so a later scan or insertion can invoke the loader again.
   Browser caching of failed native module fetches can still prevent a new network request;
   clearing the loader cache does not clear the browser's module map.

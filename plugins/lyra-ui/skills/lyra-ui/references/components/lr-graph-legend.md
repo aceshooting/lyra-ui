@@ -83,7 +83,11 @@ as `lr-graph` paints untyped-color nodes, so a theme switch repaints both alike,
 - Ships no coupling to `lr-graph`'s optional `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers —
   `types`/`counts`/`hiddenTypes` are plain data the host derives from a graph, never a live reference
   to one.
-- Blank type ids and later duplicates are omitted first-wins. `hiddenTypes` is likewise projected
-  to nonblank first occurrences before visibility checks or change events.
+- Blank type ids and later duplicates are omitted first-wins. An entry without a nonblank string
+  label is omitted without claiming its id, so a later valid entry with that id still renders.
+  `hiddenTypes` is likewise projected to nonblank first occurrences before visibility checks or
+  change events.
+- Assigning `hiddenTypes` from an `lr-visibility-change-request` listener resolves the request,
+  even when it writes back the current array.
 
 ---

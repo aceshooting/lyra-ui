@@ -79,8 +79,10 @@ selection does not ask. `lr-selection-change` (`detail: { selectedSourceIds }`, 
 array, fired after every toggle including select-all. Also fired when a `sources` reassignment
 prunes a previously-selected id that is no longer a valid leaf. Not fired when a consumer sets
 `selectedSourceIds` directly; that assignment is normalized silently). The select-all checkbox's and the filter field's
-`lr-checkbox-toggle-request`, native `input`/`change`, and `lr-input`/`lr-change` stay inside the
-component; `lr-selection-change` is the host-level report.
+`lr-checkbox-toggle-request`, native `input`/`change`, `lr-input`/`lr-change`, the filter's
+`lr-change-request`/`lr-clear`/`lr-input-settled`, `lr-invalid`, and both controls' relayed
+bubbling `focus`/`blur` stay inside the component, so an ancestor cannot veto the filter's commit
+and desynchronize it from the tree; `lr-selection-change` is the host-level report.
 
 **Slots:** none.
 
@@ -95,7 +97,9 @@ mirrored under RTL; the surrounding treeitem owns keyboard expansion),
 badge), `label`, `empty` (an `lr-empty`: `noData` when `sources` is empty, `noMatches` when a filter
 empties the tree), `error` (a nonempty raw
 payload containing no valid roots), `limit` (`role="note"`; localized `sourcePickerLimit` message when the bounded
-normalizer omitted sources, also announced politely once it appears after mount). Post-mount no-match and recovery transitions announce through the shared
+normalizer omitted sources or the public `sources` snapshot dropped entries — for example a folder
+whose `children` exceed the 10,000-entry snapshot ceiling — also announced politely once it appears
+after mount; when nothing renderable survived it replaces the `empty`/`error` state). Post-mount no-match and recovery transitions announce through the shared
 light-DOM polite sink; positive matches announce a localized count. The shadow messages are visible
 mirrors, never live regions.
 

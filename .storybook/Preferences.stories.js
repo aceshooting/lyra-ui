@@ -1,10 +1,9 @@
 import { html } from 'lit';
-import { ref } from 'lit/directives/ref.js';
 import '../packages/lyra-ui/src/theme.css';
 import '../packages/lyra-ui/src/preferences.css';
 import '../packages/lyra-ui/src/looks/material.css';
 import '../packages/lyra-ui/src/looks/shadcn.css';
-import { applyLyraStyleScope } from '../packages/lyra-ui/src/theme/theme.js';
+import { styleScope } from './style-scope.js';
 import '../packages/lyra-ui/src/components/lr-card.js';
 import '../packages/lyra-ui/src/components/lr-input.js';
 import '../packages/lyra-ui/src/components/lr-button.js';
@@ -26,9 +25,7 @@ export const AcrossLooks = {
     <div data-lr-contrast=${contrast} data-lr-motion=${motion}
       style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem">
       ${['lyra', 'material', 'shadcn'].flatMap(look => ['light', 'dark'].map(mode => html`
-        <section ${ref(element => {
-          if (element) queueMicrotask(() => applyLyraStyleScope(element, { look, mode }));
-        })} style="padding:1rem;display:grid;gap:1rem;min-inline-size:0;background:var(--lr-theme-color-surface-default);color:var(--lr-theme-color-text-normal)">
+        <section ${styleScope({ look, mode })} style="padding:1rem;display:grid;gap:1rem;min-inline-size:0;background:var(--lr-theme-color-surface-default);color:var(--lr-theme-color-text-normal)">
           <h2 style="margin:0">${look} · ${mode}</h2>
           <lr-card>
             <span slot="header">Inherited preferences</span>

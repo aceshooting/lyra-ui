@@ -27,9 +27,11 @@ The shared `passive-svg` profile (the same post-sanitization engine used for emb
 removes author `<style>`/`style`, SVG animation elements, and external
 resource or paint-server references before insertion, preventing fetched SVG content from escaping
 the viewer's paint box or starting secondary requests. Local `url(#id)` paint servers and embedded
-raster data remain available. A document whose local `<use>` references (nested ones included)
-would clone more than 100,000 elements is refused with the localized
-`documentPreviewResourceTooLarge` message instead of freezing the page.
+raster data remain available. A document whose local `<use>` references (nested ones included, and
+those inside patterns, markers, clips, masks or gradients that a rendered `url(#id)` or `href`
+reaches) would clone more than 100,000 elements is refused with the localized
+`documentPreviewResourceTooLarge` message instead of freezing the page. The same element, depth and
+`<use>` ceilings apply to SVG embedded in HTML, email, DOCX and included documents.
 
 Fitting SVG content stays centered. In a capped nonzoomable viewer, overflowing content begins
 inside the body's reachable scroll range, keeping both its top and bottom available.
@@ -121,5 +123,5 @@ wrap long labels, and outline the action matching `activeHighlightId` (which car
 Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the graphic. Presentation attributes keep
 only a single local-fragment `url(#id)`; external URLs, CSS comments and image functions such as
-`image-set()` are removed. A `<use>` chain nested more than 256 references deep is refused as too
+`image-set()` are removed. A rendered chain of references nested more than 256 deep is refused as too
 large.

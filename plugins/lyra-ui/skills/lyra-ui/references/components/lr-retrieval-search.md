@@ -42,7 +42,8 @@ at the same size tier, so the toolbar row renders as one flush line.
 - `errorText: string = ''` (attribute `error-text`) — last failed search's message, shown verbatim
   (caller-owned text, not localized) in a neutral visible region. A new non-empty value is announced
   through a shared assertive light-DOM region when it is presented: an error set while `loading`
-  is announced once `loading` ends; initial and reconnect content is not replayed
+  is announced once `loading` ends; initial and reconnect content is not replayed. A removed
+  attribute or a non-string reads as `''`, as does a removed or non-string `query`
 - `empty: boolean = false` (reflected) — host-driven "the last completed search returned zero
   results"; never inferred, since this component holds no results data (see `lr-retrieval-results`).
   A later transition into the settled empty state announces the localized “No matches” heading
@@ -80,7 +81,8 @@ at the same size tier, so the toolbar row renders as one flush line.
 **Events:**
 
 - `lr-input` (`detail: { value: string }`) — the user edited or cleared the query; `query` already
-  holds the value. The field's native `input`/`change`, `lr-change` and `lr-clear` stay inside.
+  holds the value. The field's native `input`/`change`, `lr-change-request`, `lr-change`,
+  `lr-input-settled`, `lr-invalid` and `lr-clear` stay inside.
 - `lr-mode-change` (`detail: { mode: LyraRetrievalMode }`) — the user picked a retrieval mode; `mode`
   already holds it.
 - `lr-search` (`detail: RetrievalQuery` from `@aceshooting/lyra-ui/ai` = `{ text: string;
@@ -98,7 +100,8 @@ scope: string[] }`) — a chip's remove button was activated; the complete alrea
 **CSS parts:** `base` (the `role="search"` landmark unless a non-empty host label owns the
 component), `row`, `query`, `mode` (omitted while `withoutMode` is set), `submit` (reads
 "Search" while idle, "Cancel" while `loading`), `filters` (omitted entirely when both `filters` and
-`scope` are empty), `spinner` (only while `loading`), `error` (neutral visible message, only when
+`scope` are empty; the composed `lr-chip-group` renders the one named "Active filters" group
+inside its own shadow root), `spinner` (only while `loading`), `error` (neutral visible message, only when
 `errorText` is non-empty and not `loading`), `empty` (only when `empty` and neither `loading` nor
 `errorText`).
 

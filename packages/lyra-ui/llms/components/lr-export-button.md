@@ -47,7 +47,9 @@ The format menu follows the [shared surface treatment](../shared/styles-and-toke
   When set it replaces `rows` for that download, so a consumer can export a collection it already
   holds — an `<lr-table>`'s `viewRows`, say — without copying it into this element and keeping a
   second live copy. The `columns` fallback derives its header row from the lazily supplied rows. A
-  non-array return is treated as no rows, matching how `rows` normalizes one; a callback that throws
+  non-array return is treated as no rows, matching how `rows` normalizes one. Holes and non-object
+  entries are left out of both sources, and a sparse array costs only the entries it holds; a callback
+  that throws
   is reported through `lr-export-error` and the shared failure announcement, since an export whose
   data could not be collected has failed
 - `bom: boolean = false` (reflected) — prepends a UTF-8 byte-order mark (U+FEFF) to the built-in

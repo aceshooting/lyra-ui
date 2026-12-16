@@ -17,7 +17,7 @@ For a *missing component* first rule out a naming mismatch (skip this for the ot
 a free read-only call that files nothing, as many phrasings as you like:
 
 ```bash
-curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=kanban+board+swimlane'
+curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=barcode+scanner+camera'
 ```
 
 **Ask before you file.** Filing sends the user's description to an external service. Show the user
@@ -28,11 +28,11 @@ effect of noticing something, for any kind of report.
 curl -sS -X POST https://www.lyra-ui.com/api/v1/feature-requests \
   -H 'Content-Type: application/json' \
   -d '{
-    "title": "Kanban board",
-    "description": "Needed a drag-and-drop board with swimlanes for a task view; nothing in the catalog covers it.",
-    "use_case": "A task-tracking view where cards move between status columns.",
-    "searched_for": ["kanban", "board", "swimlane", "drag drop"],
-    "settled_for": "a hand-rolled div grid with HTML5 drag events",
+    "title": "Barcode scanner",
+    "description": "Needed a camera view that reads EAN and Code 128 barcodes into a form field; lr-qr-code only renders codes.",
+    "use_case": "A stock-intake form where items are scanned instead of typed.",
+    "searched_for": ["barcode", "scanner", "camera", "EAN"],
+    "settled_for": "a hand-rolled video element with the BarcodeDetector API",
     "kind": "feature",
     "labels": ["feature:new-component"],
     "agent": "claude-code",
@@ -44,7 +44,7 @@ curl -sS -X POST https://www.lyra-ui.com/api/v1/feature-requests \
 An unclassified report waits in a manual triage queue.
 
 - `title`: short and specific (`"lr-select ignores disabled on keyboard nav"`, not "select bug"),
-  at most 120 characters. Name components by tag (`lr-kanban-board`) so the gap is searchable.
+  at most 120 characters. Name components by tag (`lr-barcode-scanner`) so the gap is searchable.
 - `description` (at most 4000): missing component, the behavior needed plus the `lr-*` components
   checked and why each fell short (this separates a real gap from a naming mismatch); bug, the
   component and version, the exact attribute/property/event/part, what the contract promises
@@ -129,7 +129,7 @@ Examples:
 
 | report | `kind` | `labels` |
 | --- | --- | --- |
-| No kanban board component | `feature` | `feature:new-component` |
+| No barcode scanner component | `feature` | `feature:new-component` |
 | `lr-select` loses focus to `<body>` when closed with Escape | `bug` | `bug:focus`, `bug:keyboard` |
 | `lr-table` select editor opens on its first option instead of the row's value | `bug` | `bug:state-data`, `bug:events` |
 | `lr-dialog` lacks a placement option that `lr-drawer` already offers | `harmonization` | `harmonization:behavior` |

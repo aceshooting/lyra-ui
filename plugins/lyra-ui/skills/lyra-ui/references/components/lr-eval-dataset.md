@@ -67,8 +67,8 @@ expectedOutput?: string; tags?: readonly string[]; metadata?: Record<string, unk
   internal `lr-export-button`
 - `disabled: boolean = false` (reflected) — disables every add/remove/import/export affordance, e.g.
   while a host-side mutation is still in flight
-- `label: string = ''` — purpose-specific accessible name for the nested grid; defaults to the
-  localized `evalDatasetLabel`. A host `aria-label` remains on the custom-element host as its
+- `label?: string` — purpose-specific accessible name for the nested grid; omission localizes
+  `evalDatasetLabel`, and an explicit empty string leaves the grid unnamed. A host `aria-label` remains on the custom-element host as its
   overall name and is not cloned onto the independently interactive grid
 
 The provider query type is `EvalDatasetSourceQuery { readonly search: string;

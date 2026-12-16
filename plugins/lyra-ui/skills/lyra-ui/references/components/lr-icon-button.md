@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify` — see `llms/peers.md`
+- **Optional peers** `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 4 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -128,7 +128,8 @@ activating the action button or a safe anchor through the same path as pointer/k
 to `<lr-message-actions>` and any other `LyraToolbarAction` toolbar. A roving-tabindex owner needs
 it: writing `tabindex` on a custom-element host neither adds nor removes its shadow-internal
 button's tab stop, so without it a slotted icon button either stays permanently tabbable or drops
-out of the toolbar's stop list. `control: HTMLButtonElement | HTMLAnchorElement | null` (read-only)
+out of the toolbar's stop list. A disabled link holds no leased `tabindex`, so it stays
+unfocusable, and the toolbar's value applies again once it is enabled. `control: HTMLButtonElement | HTMLAnchorElement | null` (read-only)
 is the internal native control that owns the role, for projecting a host IDREF relationship onto it;
 it is `null` before the first render, mirroring `<lr-virtual-list>`'s `scrollContainer`.
 

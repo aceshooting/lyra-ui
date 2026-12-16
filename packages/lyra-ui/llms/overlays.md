@@ -92,7 +92,7 @@ promoted instance no longer stacks at `--lr-overlay-stack-index`/`--lr-layer-pop
 it paints above everything outside the top layer, including toasts. A promoted overlay whose
 trigger scrolls out of its scroller is hidden until the trigger returns. An overlay that is not
 trapped keeps the z-index layering above. Promotion needs the native Popover API; a popover
-polyfill does not count, and without it (older Firefox and Safari releases in the support window)
+polyfill does not count, and without it (Firefox before 125 and Safari before 17, both outside the support window)
 such an ancestor still contains and clips the overlay, except inside `lr-virtual-list` rows (see
 `lr-virtual-list`). Overlays opened inside `lr-pan-zoom` content align with their trigger and render
 at UI scale with either strategy. The full-viewport modal surfaces that are not anchored overlays
@@ -1190,7 +1190,7 @@ if (ok) deleteConversation();
 ```
 
 `confirm(options: ConfirmOptions): Promise<boolean>` where
-`ConfirmOptions = { title: string; description?: string; confirmLabel?: string /* = 'Confirm' */; cancelLabel?: string /* = 'Cancel' */; variant?: 'neutral' | 'danger' /* = 'neutral' */; size?: LyraSize /* = 'm' */; headingLevel?: LyraHeadingLevel /* = '2' */; className?: string }`.
+`ConfirmOptions = { title: string; description?: string; confirmLabel?: string /* = 'Confirm' */; cancelLabel?: string /* = 'Cancel' */; variant?: 'neutral' | 'danger' /* = 'neutral' */; size?: LyraSize /* = 'm' */; headingLevel?: LyraHeadingLevel /* = '2' */; className?: string; ownerDocument?: Document /* = document */ }`.
 
 Resolves `true` only when the confirm button is pressed — Escape, a backdrop click, and the cancel
 button all resolve `false`. It sets `lightDismiss = true` on its transient dialog explicitly, so the
@@ -1228,9 +1228,12 @@ with `className`:
   `--lr-color-<variant>-on-loud`), which in turn reads the matching `--lr-theme-color-*` hook and
   falls back to the shared neutral ramp — so retheming the grid retints the confirm button with no
   `::part()` rule, in light and dark alike.
-- Importing `confirm` is side-effect free and does not register `<lr-dialog>` or `<lr-button>`.
-  Invoking the helper synchronously registers both classes before mounting the transient element;
-  consumers do not need a separate registration import for helper-created dialogs.
+- Importing `confirm` is side-effect free and does not load `<lr-dialog>` or `<lr-button>`. The
+  first call imports and registers both, so the dialog mounts asynchronously: never query for it in
+  the same task as the call. A failed import rejects the promise; the next call retries.
+- `ownerDocument` mounts the dialog into another document (an iframe or popup). That window must
+  have the Lyra dialog and button elements registered; otherwise the promise rejects with a
+  `TypeError`. Labels resolve their language from that document's body.
 
 ### `prompt()`
 
@@ -1250,7 +1253,7 @@ if (name !== null) renameConversation(name);
 ```
 
 `prompt(options: PromptOptions): Promise<string | null>` where
-`PromptOptions = { title: string; label: string; description?: string; value?: string /* = '' */; placeholder?: string; validate?: (value: string) => string | null | undefined; confirmLabel?: string /* = 'Confirm' */; cancelLabel?: string /* = 'Cancel' */; size?: LyraSize /* = 'm' */; headingLevel?: LyraHeadingLevel /* = '2' */; className?: string }`.
+`PromptOptions = { title: string; label: string; description?: string; value?: string /* = '' */; placeholder?: string; validate?: (value: string) => string | null | undefined; confirmLabel?: string /* = 'Confirm' */; cancelLabel?: string /* = 'Cancel' */; size?: LyraSize /* = 'm' */; headingLevel?: LyraHeadingLevel /* = '2' */; className?: string; ownerDocument?: Document /* = document */ }`.
 
 Resolves the submitted string when the confirm button is pressed or Enter is pressed in the field,
 and `null` on Escape, a backdrop click, the cancel button or removal. The body holds one labelled
@@ -1270,7 +1273,8 @@ opener once it settles. Actions are `<lr-button>` elements in the `footer` slot 
 `data-lr-prompt-action="cancel" | "confirm"`, and `description` becomes a zero-specificity
 `<p data-lr-prompt-description>` above the field, so `--lr-dialog-*`, `--lr-input-*` and
 `--lr-button-*` tokens scoped through `className` all apply. Importing `prompt` is side-effect
-free; invoking it registers `<lr-dialog>`, `<lr-input>` and `<lr-button>`.
+free; the first call imports and registers `<lr-dialog>`, `<lr-input>` and `<lr-button>`, so the
+dialog mounts asynchronously, and `ownerDocument` works as for `confirm()`.
 
 ---
 
@@ -3760,6 +3764,7 @@ These named interfaces and helper signatures are available to typed integrations
     size?: LyraSize;
     headingLevel?: LyraHeadingLevel;
     className?: string;
+    ownerDocument?: Document;
   }`
 
 - **`components-overlays-dialog-prompt-contracts`** — Supporting data types and helpers for this component family.
@@ -3778,6 +3783,7 @@ These named interfaces and helper signatures are available to typed integrations
     size?: LyraSize;
     headingLevel?: LyraHeadingLevel;
     className?: string;
+    ownerDocument?: Document;
   }`
 
 - **`components-overlays-dialog-dialog-contracts`** — Supporting data types and helpers for this component family.

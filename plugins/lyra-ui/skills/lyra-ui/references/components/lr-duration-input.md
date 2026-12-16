@@ -36,7 +36,7 @@ Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can excee
   min="0" max="2880" step="5" unit="minutes" required></lr-duration-input>
 ```
 
-The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero; a step too small for the value-to-step ratio to stay finite reports `stepMismatch`. Large minute amounts of whole seconds stay valid despite binary rounding. Removing the `spellcheck`, `autocorrect` or `autocomplete` attribute (or writing `null` to `autocorrect`) restores the `false`, `false` and `'off'` defaults.
+The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero; a step too small to judge against the value reports `stepMismatch`. Large minute amounts of whole seconds stay valid despite binary rounding. Removing the `spellcheck`, `autocorrect` or `autocomplete` attribute (or writing `null` to `autocorrect`) restores the `false`, `false` and `'off'` defaults.
 
 Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText` properties
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
@@ -44,7 +44,8 @@ name the native editor. Set `labelPlacement` to `start` (attribute `label-placem
 for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
 localized `Duration` name. The field supports `readonly`, `disabled`, `size`, `appearance` (`LyraAppearance = 'outlined'`, reflected),
 `pill` (`boolean = false`, reflected), `labelDisplay` (`LyraLabelDisplay = 'visible'`, attribute `label-display`, reflected), and `placeholder` —
-the same field-frame vocabulary as `lr-input` and `lr-number-input`. Unsupported `appearance` and `label-display` values fall back to `'outlined'` and `'visible'`.
+the same field-frame vocabulary as `lr-input` and `lr-number-input`. Unsupported `appearance` and `label-display` values fall back to `'outlined'` and `'visible'`. Removing the
+`size` or `label-placement` attribute restores `'m'` or `'top'`. Changing `readonly` updates validity at once.
 Once the user has interacted, an invalid field reflects `data-invalid` and shows its localized validation message in the
 `error` part, unless `errorText` or slotted `error` content replaces it.
 

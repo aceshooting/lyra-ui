@@ -23,7 +23,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 Set `--lr-decision-legend-font-size` to size the panel legend. Positive and negative statuses use `--lr-decision-positive-color` and `--lr-decision-negative-color`.
 
@@ -36,13 +38,13 @@ buttons emit
 `'allow-session'`, or `'deny'`. A missing/blank identity and `disabled` state gate every action.
 The host must validate the displayed scope, authorize the operation, persist any decision, and
 update `status`; this presentation component does none of those things itself. Host `aria-label`
-overrides the internal fieldset name.
+overrides the internal group name.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and permission-request group. |
+| `base` | Labelled `role="group"` panel of the permission request. |
 | `legend` | Visible request label. |
 | `description` | Host-supplied request description. |
 | `scope-label` | Localized scope label. |

@@ -8,7 +8,7 @@
 - **Status** `experimental` since `35.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `shiki` — see `llms/peers.md`
+- **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 4 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -24,20 +24,27 @@ The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragmen
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribute `hash-prefix`),
 `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
-(property only; a non-array value is ignored). Experimental.
+(property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
+characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
+is ignored). Experimental.
 
 **CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
-embedded schema and code-block views stay inside the viewer. Local JSON pointers may address array
-items by index.
+embedded schema and code-block views, and `input` events from its search, parameter and body
+fields, stay inside the viewer. Local JSON pointers may address array items by index. While a
+request is pending, keyboard focus on **Try it** moves to **Cancel**, and back to **Try it** when the
+request settles or is cancelled. A response whose `status` is not an integer from 0 to 999 is shown
+as a failure. Every execution outcome and every failed source is announced, even when it repeats.
+A same-task DOM move keeps the loaded reference, search, expanded operation and pending request;
+`hash-prefix` adds a `hashchange` listener only while it is set.
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
 readonly body: string; readonly signal: AbortSignal }`.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at operation, parameter, request, response, example and schema entry points. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example and schema entry points; a pointer to an array stays a literal reference. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {

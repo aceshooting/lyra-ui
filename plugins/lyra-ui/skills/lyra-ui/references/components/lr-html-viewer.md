@@ -26,7 +26,9 @@ Its passive-document profile is network-silent and non-interactive: links, form 
 elements are unwrapped to their ordinary text/children where safe; remote navigation and resource
 attributes are removed. Images load only inline base64 GIF, JPEG, PNG, or WebP data, while
 same-document SVG fragment references may remain; an `<a>` itself never remains in the rendered
-preview.
+preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, image-map `<area>`
+elements are removed, and `slot` and `inert` attributes are dropped, so a document can neither
+project the viewer's own children nor hide its text from assistive technology.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS

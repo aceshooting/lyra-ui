@@ -1,13 +1,19 @@
 Viewer loading contract: `lr-archive-viewer`, `lr-calendar-viewer`, `lr-contact-viewer`,
 `lr-csv-viewer`, `lr-dataset-viewer`, `lr-document-viewer`, `lr-docx-viewer`, `lr-ebook-viewer`,
-`lr-email-viewer`, `lr-html-viewer`, `lr-notebook-viewer`, `lr-pdf-viewer`, `lr-pptx-viewer`,
-`lr-spreadsheet-viewer`, `lr-svg-viewer`, and `lr-xml-viewer` use one shared visible
-`[part="spinner"]` treatment. Its localized label is ordinary readable text (including without
+`lr-email-viewer`, `lr-html-viewer`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-pdf-viewer`,
+`lr-pptx-viewer`, `lr-spreadsheet-viewer`, `lr-svg-viewer`, and `lr-xml-viewer` use one shared
+visible `[part="spinner"]` treatment. Under forced colors its moving segment keeps a distinct
+system colour from the track. Its localized label is ordinary readable text (including without
 CSS), its decorative ring stops under reduced motion, and `[part="base"]` (`[part="body"]` for
 `lr-document-viewer`) exposes explicit `aria-busy="true"|"false"` while transition announcements
 remain in the shared document-level sink.
 That shared ring uses `--lr-duration-ambient` with `--lr-easing-linear`; reduced motion stops the
 ring rather than merely shortening the animation.
+
+Viewer naming: a non-empty host `aria-label` attribute names the host, which takes the viewer role
+through `ElementInternals` while the shadow owner drops its own role and name. A name the host
+cannot expose itself, such as a programmatically assigned `accessibleLabel` property, names the
+shadow owner instead, which then keeps its role.
 
 Viewer search events use `detail: { query, matchCount, matchCountExact, activeIndex }`.
 `matchCountExact: false` means the retained `matchCount` is a known lower bound, never an exact
@@ -109,9 +115,10 @@ as needed when it reconnects.
   with no conversion step never has to explicitly set `"ready"`.
 - `progress?: number` (type `Number`) — 0-100. Only consulted while `status="converting"`. Unset (the
   default) renders an indeterminate spinner instead of a determinate progress bar.
-- `errorText: string = ''` (attribute `error-text`; spelled `errorMessage`/`error-message` before
+- `errorText?: string` (attribute `error-text`; spelled `errorMessage`/`error-message` before
   9.0.0) — shown via `[part="error"]` while `status="error"`. Caller-supplied text, not localized;
-  left empty, the localized `documentPreviewGenericError` fallback shows instead.
+  unset, the localized `documentPreviewGenericError` fallback shows instead, and an explicit empty
+  string shows no message.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"24rem"`); once set,
   `[part="body"]` scrolls internally past this height instead of growing the page — same contract as
   `lr-json-viewer`'s identically-named prop. Invalid CSS `max-height` values, declaration breaks,
@@ -132,6 +139,8 @@ as needed when it reconnects.
   `highlights` to update it; the original public anchor identity remains available for
   reference-based `scrollToAnchor()`. Regions use on-image controls while their minimum hit areas
   fit without overlapping. If the hit areas overlap, a separate action list provides the controls.
+  At most 100 region highlights paint at once: the first ones in caller order, with the
+  `activeHighlightId` match always among them.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the `highlights`
   entry, if any, currently treated as active (`data-active` on its `region-highlight`).
 - `anchorKinds: readonly LyraAnchor['kind'][] = ['region']` (this viewer's supported
@@ -293,7 +302,8 @@ value such as ` APPLICATION/ATOM+XML ; charset=utf-8 `. Exact registry keys reta
 filename extensions remain a fallback, and the renderer receives the original MIME value.
 
 A host `aria-label` names the nested dialog or inline region by attribute presence, including an
-explicitly empty value. The modal still displays its `name` heading. The inline region falls back
+explicitly empty value. The modal displays its `name` as the dialog heading, or the localized viewer
+label when `name` is blank. The inline region falls back
 to the file name or localized viewer label. Inline mode preserves focus outside the viewer and
 Escape leaves inline content in place. The body becomes a separately named tab stop when it overflows.
 
@@ -302,7 +312,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
 - `open: boolean = false` (reflected) — opens or closes the viewer dialog in modal mode.
 - `inline: boolean = false` (reflected) — keeps the document visible in a page region independently
   of `open`. Returning to modal presentation uses the current `open` value.
-- `name: string = ''` — display name passed to the renderer and used as the dialog heading.
+- `name: string = ''` — display name passed to the renderer and shown as the dialog heading (the
+  localized viewer label when blank).
 - `mimeType: string = ''` (attribute `mime-type`) — MIME type used for exact renderer dispatch.
 - `src: string = ''` — source URL passed to the selected renderer or the fallback preview.
 - `data: Blob | ArrayBuffer | null = null` (property only) — accepts a Blob, File, or ArrayBuffer.
@@ -580,8 +591,10 @@ requires the package content-types, relationships, and main document parts. Pass
 `requireParts` only when validating a partial ZIP independently of DOCX document admission.
 It returns entry metadata rather than expanded content. `validDocxZipName` checks one entry path;
 it does not validate an archive. Explicit admission rejections throw `DocxZipAdmissionError` with
-code `invalid-document`, `resource-limit`, or `aborted`; malformed UTF-8 may throw `TypeError`
-from the fatal decoder.
+code `invalid-document`, `resource-limit`, or `aborted`; a malformed UTF-8 entry name is an
+`invalid-document` rejection. An archive whose end-record comment hides another end-record
+signature is rejected as `invalid-document`, because ZIP readers that open the last such signature
+would otherwise read an archive these checks never inspected.
 `DOCX_ZIP_LIMITS` publishes the shared input, entry, expansion, XML, node, and depth ceilings.
 
 Every rendered heading's slug (the same GitHub-slugger-style algorithm `<lr-markdown>` uses) is
@@ -609,9 +622,11 @@ only; reassign after mutation), `activeHighlightId: string | null = null` (attri
 `LyraAnchor.kind` values).
 
 **Methods:** `getHeadingTree()` returns the document-ordered outline as `DocxHeadingItem[]` (`{ id,
-label, level }`), cached on every successful load. `search(query)` resolves the match count via a
-case-insensitive substring search over the rendered content's text (empty/whitespace query behaves
-like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches
+label, level }`), cached on every successful load and empty from the moment its source is replaced,
+after a failure, once the source is cleared, and after a disconnect. Replacing or clearing the source retires a pending
+`scrollToAnchor()` retry, which resolves `false`. `search(query)` resolves the match count via a
+case-insensitive substring search over the rendered content's text (empty/whitespace query, or a
+non-string one, behaves like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches
 (wrapping, resolving `false` when there are none); `clearSearch()` clears the query, matches, and
 painted marks. It indexes at most 1,000,000 code units/20,000 text nodes per content generation,
 accepts at most 4,096 query code units, scans at most 4,000,000 code units, retains 1,000 matches,
@@ -639,7 +654,7 @@ diagnostics are emitted.
 highlight), `highlight-actions` (keyboard-accessible actions for resolved highlights),
 `highlight-action` (one native highlight activation button), `search-match` (a painted in-document
 search match), and `search-match-active` (the currently active search match, also carries
-`search-match`), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
+`search-match`; under forced colors both keep system mark/highlight colors with an outline), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree).
 
@@ -712,11 +727,14 @@ per-instance `strings` after the message loads updates it without reparsing the 
 When `foldQuotes` is enabled, `search(query)` reveals matching supported plain-text and HTML quoted
 replies before navigating. Reveal uses the shared text index's Unicode normalization, whitespace
 collapse, soft-hyphen removal, locale matching, and query/work bounds, so padded or normalized
-queries reveal the same quote as ordinary matching text. Folding remains opt-in.
+queries reveal the same quote as ordinary matching text. Each outermost quote is scanned once, and a
+match opens every quote enclosing it, so nested replies are not re-scanned. Folding remains opt-in.
+Changing `src` retires a pending `anchor` retry aimed at the previous message.
 
 Parser output is admitted through a bounded direct-data projection: malformed optional fields,
 recipients, and attachment entries are omitted without discarding later valid siblings. Accepted
-string, `Uint8Array`, and `ArrayBuffer` attachment bytes are copied before use, and every
+string, `Uint8Array` (identified by its internal type, not `Symbol.toStringTag`, so a `DataView`
+or another typed array is omitted), and `ArrayBuffer` attachment bytes are copied before use, and every
 `lr-attachment-open` creates a fresh Blob, so later source mutation cannot change event bytes.
 
 Sanitized HTML uses the passive-document profile: anchors, form controls, and custom elements are
@@ -889,7 +907,8 @@ Lists entry names and human-readable declared uncompressed sizes inside a `.zip`
 listing-only: entry content is never inflated, rendered, or previewed, and the component has no
 runtime archive-parser dependency. One owned central-directory parser validates local-header
 bounds, supported compression methods, entry names, and the 10,000-entry ceiling (nothing is
-inflated, so a large declared size is listed), then returns the immutable metadata used directly by
+inflated, so a large declared size is listed; a stored, uncompressed entry whose declared size
+differs from its stored bytes is rejected as malformed), then returns the immutable metadata used directly by
 the listing. The list composes `<lr-virtual-list>` for large archives.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
@@ -905,7 +924,11 @@ virtualized row into view. Queries are capped at 4,096 code units and each pass 
 code units; `matchCountExact: false` reports a ceiling-truncated lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
 `lr-anchor-result`. A fragment id is the exact ZIP entry path. A text quote resolves within one
 complete entry path; both forms first mount the absolute virtualized row and only then perform the
-shared DOM-level anchor resolution. Rendered rows intentionally do not expose entry paths as DOM
+shared DOM-level anchor resolution. Quotes, highlights and selections address entry paths only:
+the icon and the visually hidden kind and size text are outside the quotable text. Locating a
+quote's entry charges each entry path plus the quote's own fields to one 4,000,000 code-unit
+pass, so a very long quote over a very large listing can report `found: false`. Replacing or
+clearing `src` retires a pending `scrollToAnchor()` retry, which resolves `false`. Rendered rows intentionally do not expose entry paths as DOM
 ids; the fragment mapping is resolved against archive metadata. A jump whose archive is replaced
 by a concurrent `src` reassignment mid-flight, or whose row cannot be located after the wait,
 reports `found: false` rather than a phantom success. A ZIP central directory may legally repeat
@@ -1089,6 +1112,17 @@ epub.js doesn't persist annotations across a fresh `renderTo()`.
 Rejected or synchronous failures from display, previous/next navigation, search annotation, or
 anchor application enter the localized error state and emit `lr-render-error`. Anchor failures
 emit one `{ found: false }`, and superseded async anchor/search work cannot mutate the current book.
+A book epub.js cannot open (a missing container or package document, which it reports through its
+`openFailed` event without settling `ready`) likewise enters the error state instead of staying busy.
+Replacing or clearing `src` cancels a pending `scrollToAnchor()` retry, which then resolves `false`
+without `lr-anchor-result`; an anchor applied after a same-task `src` change never navigates the
+outgoing book. A `location` assigned while the first chapter is still displaying is shown once that
+display finishes.
+
+Every serialized chapter starts with the viewer's chapter Content-Security-Policy `<meta>` (no
+network access; only archived `blob:`/`data:` resources and inline styles), added after epub.js's
+archive-resource substitution. A misplaced or nested `<head>`, an SVG or namespace-prefixed root, or
+a manifest path that rewrites chapter markup therefore cannot displace or disable the policy.
 
 ## `lr-pptx-viewer`
 
@@ -1113,7 +1147,9 @@ value behaves as `'width'`. `zoom: number = 1` multiplies that baseline and is c
 the mounted presentation; a zoom above `1` scrolls inside `[part="container"]`. The viewer has no
 built-in zoom controls, so the application renders its own and sets `zoom`/`fit`. A renderer
 without view support keeps its current scale, and a rejected view change is reported as a
-recoverable `pptx-slide-render-error` diagnostic.
+recoverable `pptx-slide-render-error` diagnostic and retried by the next view change. View changes
+reach the renderer one at a time and always clamped, including a `zoom` written from an `lr-load`
+listener before the viewer's next update.
 
 `showNotes: boolean = false` (attribute `show-notes`, reflected) shows the current slide's speaker
 notes as plain text in `[part="notes"]` below the slides and follows slide changes. The region is
@@ -1177,12 +1213,18 @@ state, emits `lr-render-error`, and does not escape as an unhandled promise reje
 `renderPageThumbnailToContainer(page, container, options?)` renders a
 one-based, width-bounded DOM/SVG slide preview and resolves to a caller-owned disposable handle (or
 `false` when unavailable/invalid); it generation-checks asynchronous preview resources after they
-settle.
+settle. Only the latest call for a container commits or restores it: an earlier call that settles
+later resolves `false` and disposes its own preview without touching the newer one.
 `search(query)` searches the renderer's complete presentation model, not its windowed DOM, retains
 at most 10,000 validated results, navigates the matching slide, and paints a renderer-owned node
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
 results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
+change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
+viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events.
+When a focused slide button disables itself, the other one takes focus; when neither can (a
+one-slide replacement deck, or a load), the viewer region takes it until focus leaves.
 `getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
 when the slide has none, and `null` for an invalid index, before a presentation has mounted, or
 when its notes cannot be read. Treat the text as untrusted content.
@@ -1306,9 +1348,11 @@ The shared `passive-svg` profile (the same post-sanitization engine used for emb
 removes author `<style>`/`style`, SVG animation elements, and external
 resource or paint-server references before insertion, preventing fetched SVG content from escaping
 the viewer's paint box or starting secondary requests. Local `url(#id)` paint servers and embedded
-raster data remain available. A document whose local `<use>` references (nested ones included)
-would clone more than 100,000 elements is refused with the localized
-`documentPreviewResourceTooLarge` message instead of freezing the page.
+raster data remain available. A document whose local `<use>` references (nested ones included, and
+those inside patterns, markers, clips, masks or gradients that a rendered `url(#id)` or `href`
+reaches) would clone more than 100,000 elements is refused with the localized
+`documentPreviewResourceTooLarge` message instead of freezing the page. The same element, depth and
+`<use>` ceilings apply to SVG embedded in HTML, email, DOCX and included documents.
 
 Fitting SVG content stays centered. In a capped nonzoomable viewer, overflowing content begins
 inside the body's reachable scroll range, keeping both its top and bottom available.
@@ -1400,7 +1444,7 @@ wrap long labels, and outline the action matching `activeHighlightId` (which car
 Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the graphic. Presentation attributes keep
 only a single local-fragment `url(#id)`; external URLs, CSS comments and image functions such as
-`image-set()` are removed. A `<use>` chain nested more than 256 references deep is refused as too
+`image-set()` are removed. A rendered chain of references nested more than 256 deep is refused as too
 large.
 
 ## `lr-html-viewer`
@@ -1414,7 +1458,9 @@ Its passive-document profile is network-silent and non-interactive: links, form 
 elements are unwrapped to their ordinary text/children where safe; remote navigation and resource
 attributes are removed. Images load only inline base64 GIF, JPEG, PNG, or WebP data, while
 same-document SVG fragment references may remain; an `<a>` itself never remains in the rendered
-preview.
+preview. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, image-map `<area>`
+elements are removed, and `slot` and `inert` attributes are dropped, so a document can neither
+project the viewer's own children nor hide its text from assistive technology.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
 `max-height`); invalid CSS
@@ -1542,7 +1588,8 @@ Malformed or over-limit input displays a localized error and emits `lr-render-er
 **Host-owned source input:** A defined `dataSource` takes precedence over `table` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
-source work and restores the current `table` or URL input. Source pages never overwrite the
+source work and restores the current `table` or URL input, loading it again because the source
+replaced the loaded document. Source pages never overwrite the
 legacy `table` getter. The source remains host-owned by identity rather than being cloned. After
 changing its data or revision, reassign it (the same identity is accepted) or call the viewer's
 unnamed `requestUpdate()`. Source replacement, refresh and locale changes invalidate stale reads,
@@ -1593,7 +1640,10 @@ complete. This also applies to the page scroll mode.
 case-insensitive substring search over header fields followed by every body cell's raw string
 value, ordered row then column (empty/whitespace query behaves like
 `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches (wrapping,
-resolving `false` when there are none); `clearSearch()` clears the query, matches, and cursor.
+resolving `false` when there are none); `clearSearch()` clears the query, matches, and cursor. A
+newer jump from search navigation, `scrollToAnchor()` or `clearSearch()` supersedes one still
+resolving. When a limit change or a disconnect drops the loaded table, its matches drop with it and
+the query runs again after the next load.
 
 **Events:** `lr-load` carries a `null` detail and bubbles across shadow roots after the parsed document renders;
 `lr-render-error` with `detail.error` when fetching, parsing, in-memory admission, or
@@ -1602,7 +1652,9 @@ data-source validation/read/search fails.
 `detail.diagnostic` (`code: 'delimited-parse-diagnostic'`, `source: 'papaparse'`,
 `severity: 'warning'`, `fatal: false`, `cause: errors`) while the partial table remains rendered.
 Exceeding that diagnostic budget is a resource-limit error. Valid single-column files do not
-generate an undetectable-delimiter diagnostic.
+generate an undetectable-delimiter diagnostic. Delimiter detection examines at most the first
+10 rows within the first MiB of text, so a single oversized row cannot force a full scan per
+candidate delimiter.
 `lr-highlight-activate` (`detail: { highlightId }`) — a `highlights` cell was clicked or activated via
 Enter/Space. `lr-anchor-result` (`detail: { found }`) — fired after an `anchor` assignment or a
 `scrollToAnchor()` call. `lr-search-change` (`detail: { query, matchCount, matchCountExact, activeIndex }`) — from
@@ -1837,7 +1889,9 @@ older structural sources that do not.
 controlled state within its supported range. `getPageText(page)` resolves the raw reading-order text
 of one page (per-page LRU-cached, 64 pages), rejecting on no loaded document or an out-of-range page.
 Until a newly assigned `src` has loaded, the previous document answers none of `getPageText()`,
-`goToPage()`, `getOutline()` or `renderPageThumbnail()`.
+`goToPage()`, `getOutline()`, `renderPageThumbnail()`, `search()` or anchors: from the moment a
+`src`/`data`/`workerSrc` is assigned (even in the same task), and also when it is assigned while
+that work awaits, they resolve `[]`/`false`/`0` instead of answering for the retired document.
 `pageViewerSnapshot` is a synchronously readable readonly lifecycle/page/count snapshot for page
 rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` renders `page` into a caller-owned `canvas` at
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
@@ -1850,6 +1904,7 @@ peer output is capped at 10,000 unique items and 100 levels, with cycles ignored
 1,000,000 corpus code units, and 4,000,000 search code units while retaining 10,000 matches;
 `searchNext()` and `searchPrevious()` advance/step back through matches (wrapping,
 resolving `false` when there are none); `clearSearch()` clears the query, matches, and painted marks.
+A disconnected viewer answers these queries as one without a document.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `toolbar`,
 `previous-button`, `next-button`, `zoom-out-button`,
@@ -2008,13 +2063,16 @@ loading another document. `activeAnnotationId: string | null = null` (attribute
 `active-annotation-id`) follows `lr-annotation-activate` (`{ annotationId }`, `null` when cleared).
 
 Keyboard: each page's annotations are one tab stop (`[part="annotation"]` buttons named like
-`Highlight 1, page 1`, with the comment as description). Arrows move between them (Left/Right swap
+`Highlight 1, page 1`, with the comment as description) that stays on the annotation focused last;
+assigning `activeAnnotationId` moves it. Arrows move between them (Left/Right swap
 under RTL), Enter/Space activates, Delete/Backspace requests deletion (focus moves to the next
-annotation) and Escape clears the active one. With a drawing tool, each page gets a focusable
+annotation unless it has already moved elsewhere) and Escape clears the active one. With a drawing tool, each page gets a focusable
 `[part="annotation-surface"]`: arrows move a marker in physical directions (a PDF page never
 mirrors), Shift moves farther, Enter starts and finishes a drawing or rectangle and places a note or
 signature, and Escape cancels. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, except
-in text fields. `pointercancel` or a lost capture abandons a stroke. Drawing tools cover the page;
+in text fields. `pointercancel` or a lost capture abandons a stroke; a mouse stroke released outside
+the window without capture ends on the next move. A keyboard drawing is abandoned when its surface
+loses focus, and any drawing is abandoned when its page leaves the mounted window. Drawing tools cover the page;
 `select` and `highlight` leave text selection and form fields reachable. With `highlight`, each
 finished text selection becomes one highlight per page it covers.
 
@@ -2033,6 +2091,7 @@ Assignment stores a frozen null-prototype copy and fires nothing. Edits fire `lr
 A signature field (or the `signature` tool) opens an `lr-dialog` containing `lr-signature-pad`;
 placing it creates a `signature` annotation through `lr-annotation-create`. The result is an image of
 a drawn mark, not a cryptographic signature. Focus returns to the control that opened the dialog.
+Once the dialog is dismissed, its buttons place nothing while the exit plays.
 
 The host can store the annotation array as JSON with the document and assign it to a fresh viewer
 on reopen. To embed overlays and signature strokes in PDF bytes, use a PDF writer such as `pdf-lib`.
@@ -2060,7 +2119,18 @@ The viewer includes the data model that snapshots assigned `annotations` and `fo
 synchronously. It loads the drawing and form runtime when you enable `annotate` or `forms`, or
 supply a nonempty annotations list. If the runtime cannot load, the viewer shows a localized
 `[part="annotation-error"]` notice once the document is ready. Opening the signature dialog loads
-`lr-dialog` and `lr-signature-pad`.
+`lr-dialog` and `lr-signature-pad`; `updateComplete` waits for them. Each signature request gets a
+fresh pad, a request dismissed before its dialog shows settles at once (undo/redo stays available),
+and `strings` overrides reach the dialog, the pad and each page's highlight layer. Closing the
+signature dialog or the comment editor returns focus only when focus would otherwise be lost.
+Events those internal children and the native field controls raise (`input`, `change`, `lr-show`,
+`lr-after-hide`, `lr-change` and the like) do not leave the viewer; listen for the viewer's own
+`lr-form-field-*` and `lr-annotation-*` events. Anchoring a selection or a text-quote leaves painted
+search marks and the live selection intact. Page canvases scrolled out of the mounted window, and all
+of them when a document is torn down, release their bitmap memory at once. When a focused toolbar button disables
+itself, its paired control (previous/next, zoom out/in) takes focus; when neither can (a one-page
+document, or a load that replaces the toolbar), the viewer region takes it as a programmatic stop
+that is dropped once focus leaves.
 
 Tokens:
 `--lr-pdf-viewer-annotation-highlight-color`, `--lr-pdf-viewer-annotation-ink-color`,
@@ -2140,7 +2210,10 @@ search results and navigation. Unrelated presentation updates reuse source data.
 
 The source supplies a `revision` and at most 256 sheet descriptors with unique nonempty `key`
 and `name` values and a `data: LyraTabularSource` for each sheet. Sheet keys and names are each
-limited to 65,536 UTF-16 units. Each sheet exposes full logical
+limited to 65,536 UTF-16 units. Each descriptor's fields are read once per binding; a `sheets`
+value that is not an array is invalid input (`documentPreviewFailedToLoad`), not a resource limit.
+A whitespace-only sheet name shows its one-based position on its tab, and its table takes the
+viewer's label, as in the in-memory workbook. Each sheet exposes full logical
 body `rowCount`, `columnCount`, separate `columnAt(index)` labels, and either scalar `cellAt` or
 asynchronous rectangular `readCells`. Only the active sheet's cells are read for viewport
 rendering. Read requests carry revision, locale and an `AbortSignal`; replies must match the
@@ -2269,7 +2342,11 @@ installs the same registration lazily and exports `SPREADSHEET_VIEWER_TAG`
 
 Fetched cells render through their workbook number formats: date and time cells localize with the
 effective locale, other formatted numbers (percent, currency, zero-padded codes) show the
-workbook's formatted text, and General numbers use locale digits without grouping.
+workbook's formatted text, and General numbers use locale digits without grouping at up to 15
+significant digits (magnitudes below 1e-18 use scientific notation). A non-finite number (`NaN`,
+`Infinity`) renders as a blank cell and matches no search. The built-in reader treats an empty
+shared-string value as a blank cell and reads shared-string indices and number-format ids as
+decimal digits only.
 
 Remote resources use `maxBytes`. By default, each sheet's used range is bounded to 10,000 rows
 and 1,000 columns; `maxRows` and `maxColumns` configure those limits. Every workbook remains
@@ -2345,7 +2422,8 @@ first row. Malformed or over-limit input displays a localized error and emits `l
 **Host-owned source input:** A defined `dataSource` takes precedence over `rows` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
-source work and restores the current `rows` or URL input. Source pages never overwrite the
+source work and restores the current `rows` or URL input, loading it again because the source
+replaced the loaded document. Source pages never overwrite the
 legacy `rows` getter. The source remains host-owned by identity rather than being cloned. After
 changing its data or revision, reassign it (the same identity is accepted) or call the viewer's
 unnamed `requestUpdate()`. Source replacement, refresh and locale changes invalidate stale reads,
@@ -2408,7 +2486,9 @@ data-source validation/read/search fails.
 `detail.diagnostic` (`code: 'delimited-parse-diagnostic'`, `source: 'papaparse'`,
 `severity: 'warning'`, `fatal: false`, `cause: errors`) while the partial grid remains rendered.
 Exceeding that diagnostic budget is a resource-limit error. Valid single-column files do not
-generate an undetectable-delimiter diagnostic.
+generate an undetectable-delimiter diagnostic. Delimiter detection examines at most the first
+10 rows within the first MiB of text, so a single oversized row cannot force a full scan per
+candidate delimiter.
 `lr-highlight-activate` (`detail: { highlightId }`) — a `highlights` cell was clicked or activated via
 Enter/Space. `lr-anchor-result` (`detail: { found }`) — fired after an `anchor` assignment or a
 `scrollToAnchor()` call. `lr-search-change` (`detail: { query, matchCount, matchCountExact, activeIndex }`) — from
@@ -2477,8 +2557,11 @@ the light DOM;
 there is deliberately no `allow-scripts`-style escape hatch (the Web Awesome/Shoelace equivalents'
 raw injection option is omitted, not shipped as a no-op).
 The post-sanitization transclusion profile is network-silent and non-interactive: anchors are
-retained, but only resolvable same-document `#fragment` links survive and those ids are rebased per
-include instance. Other navigation and resource attributes such as `href`, `src`, `srcset`,
+retained, but only resolvable same-document `#fragment` links on HTML `<a>` elements survive (SVG
+links, MathML `href` and image-map `<area>` elements do not) and those ids are rebased per include
+instance. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, and `slot` and
+`inert` attributes are removed, so included content always stays in the default slot and in the
+accessibility tree. Other navigation and resource attributes such as `href`, `src`, `srcset`,
 `action`, `ping`, and `poster` are removed, so images never load. Form controls and custom elements
 cannot remain interactive; their wrappers are unwrapped when their ordinary children are safe,
 while elements such as inputs that have no passive content are removed.
@@ -2569,7 +2652,9 @@ never transcluded.
 
 Every inserted subtree is a clone. Its ids are rebased per Include instance, including references
 from labels, ARIA idrefs, fragment links, and `url(#id)` attributes, so repeating one source does
-not add duplicate document ids. `name` attributes are dropped, so an included `<img name>` cannot
+not add duplicate document ids; the rebased ids come from the shared generated-id sequence, so they
+stay unique across Include instances from separately bundled copies too. `reload()` right after a
+`src` assignment loads the new source once and resolves after it is inserted. `name` attributes are dropped, so an included `<img name>` cannot
 shadow a `window` or `document` property. Concurrent consumers lease shared work: disconnecting one aborts
 the request only when no other subscriber still needs it. Rejected work is evicted and can be
 retried; a stale response never paints over a newer `src`.
@@ -2628,15 +2713,20 @@ individual targets are replaced by `highlight-actions` (a non-overlapping action
 the box tall and scrolling) containing one `highlight-action` button per rendered highlight. The
 switch is layer-wide: while no two highlights' hit areas overlap, every highlight keeps its in-place
 target, and once any pair overlaps, every highlight in the layer moves to the action list. The
+overlap check is bounded: a layout too dense to decide within its comparison budget uses the action
+list. The
 action matching `activeHighlightId` carries `aria-current="true"` and a thick outline. Keyboard focus and the roving
 tab stop follow a highlight's `id` when `items` is re-sorted or prepended.
 
 Enter/Space activation ignores Alt/Ctrl/Meta-modified, IME-composing and auto-repeating keys, and
 arrow navigation ignores modified or composing keys, so browser shortcuts keep working. `items` are
-snapshotted with each rectangle sanitized once; a whitespace-only item `label` is treated as absent.
+snapshotted with each rectangle sanitized once; only `id`, `rects`, a string `label` and a known
+`tone` are kept, so other fields and invalid tones do not reach `items` or the rendered state. A
+whitespace-only item `label` is treated as absent.
 The active highlight has a thicker outline by default. It grows mostly outward to keep the
-content inside small rectangles legible. Under reduced motion, `flash(id)` keeps the tone's fill
-and briefly emphasizes the outline. In forced colors, an unfilled system-color outline marks the
+content inside small rectangles legible. Under reduced motion (the media query or an ancestor's
+`data-lr-motion="reduce"`), `flash(id)` keeps the tone's fill and briefly emphasizes the outline;
+the rect then carries `data-flash="reduced"`. In forced colors, an unfilled system-color outline marks the
 rectangle, with a dashed outline for the flash cue.
 
 **Themeable custom properties:**
@@ -2683,7 +2773,7 @@ viewer, allocation width, status, or document identity changes.
 a page number was typed in mediated mode. `detail: { page }`. In wired mode the rail also sets
 `viewer.page` itself.
 
-Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while Arrow, Home, End, and Page keys move across pages. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
+Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while ArrowUp/ArrowDown, Home, End, and PageUp/PageDown (one viewport of rows, clamped) move across pages; keys are ignored while the rail or any ancestor, across shadow roots, is `inert`. A highlight's page is read from its anchor's own positive-integer `page` field. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
 page instead of using the rendered window's local index or being lost with the virtualized row.
 Rapid consecutive shrinks supersede an in-flight repair, so focus lands on the latest count. The
 numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the digits of the
@@ -2771,14 +2861,17 @@ default when unset; `'none'` removes the cap); invalid CSS
 LyraAnchorKind[] = ['node-path', 'fragment']` (this viewer's supported `LyraAnchor.kind` values for
 the shared anchor-target contract). The inherited carrier fields `highlights: readonly LyraHighlight[] = []`
 (property only) and `activeHighlightId: string | null = null` (attribute `active-highlight-id`)
-paint every highlight entry that resolves to a cell index (capped at 100 painted highlights), each
+paint every highlight entry that resolves to a cell index (capped at 100 painted highlights;
+unresolved and same-cell entries do not count toward the cap), each
 tinted by its tone and, when its `id` matches `activeHighlightId`, outlined. Use
 `anchor: LyraAnchor | string | null = null` or `scrollToAnchor()` for notebook-cell navigation.
 
 **Methods:** `search(query)` resolves the match count over cell sources and text outputs — a
-matching cell counts as one match (empty/whitespace query behaves like `clearSearch()`);
-queries are capped at 4,096 code units and one pass at 4,000,000 source/output code units, with
-`matchCountExact: false` reporting a truncated lower bound;
+matching cell counts as one match (an empty/whitespace or non-string query behaves like
+`clearSearch()`); queries are capped at 4,096 code units and one pass at 4,000,000 source/output
+code units, plus at most 4,000,000 raw output code units inspected while HTML/SVG tags and
+comments, ANSI escapes and JSON structure are stripped, with `matchCountExact: false` reporting a
+truncated lower bound;
 `searchNext()`/`searchPrevious()` advance/step back through matches, scrolling to and marking the
 target cell with the persistent active-cell paint, and each resolves `true` once the active match
 moved or `false` when there are none, the target cell could not be shown, or a newer search, a
@@ -2787,7 +2880,9 @@ resolves, so one find-in-page host can drive them all; `clearSearch()` clears th
 matches. A superseded `search()` emits no `lr-search-change`.
 
 **Events:** `lr-load` — `detail: { cellCount, language }`, fired once a notebook has been parsed
-and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`).
+and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`);
+the composed code blocks' own `lr-load` never reaches the host. The viewer's `strings` overrides
+are forwarded to its composed markdown, code-block and JSON children.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`, including
 canonical source reset and effective-locale re-evaluation. When an HTML or SVG output cannot be sanitized,
 `lr-viewer-diagnostic` reports `notebook-sanitizer-unavailable` with `fatal: false`; an HTML or SVG
@@ -2947,6 +3042,12 @@ highlight scan or fallback to a parent is performed.
 Source `search(query)` delegates to optional global `search({ revision, locale, signal, query,
 limit })`, returning `{ hits: [{ key }], total, exhaustive }`. It counts nodes across the complete
 hierarchy, retains at most 10,000 hits/2,000,000 key units, and accepts queries up to 4,096 units.
+A whitespace-only query behaves like `clearSearch()`, and a longer query matches nothing and
+reports `matchCountExact: false`; neither re-projects the provider or replaces the tree with an
+error. `revealSourceKey()` and `node-path` anchors also resolve while the source runtime is still
+loading for the first time. Copy and highlight-action buttons inside source rows keep only
+Enter/Space to themselves, so Escape and navigation keys still reach the row, the tree and any
+enclosing dialog.
 `total` is a known global total or `null`; `exhaustive` means every global hit was returned.
 XML search reveals its first returned hit; next/previous reveal retained keys without repeating
 global search. `lr-search-change` retains `{ query, matchCount, matchCountExact, activeIndex }`;
@@ -3210,8 +3311,9 @@ lines) or both side-by-side panes, resolving whether any found the target. `sear
 clipboard failure bubbles `lr-error` plus `lr-copy-error`
 (`detail: { ok: false, text, reason, error }`) unchanged from `lr-diff-view`. Also emits
 `lr-download` (`detail: { src, filename }`), `lr-highlight-activate` (`detail: { highlightId }`), and
-`lr-render-error` (`detail: { error }`). In diff mode, `lr-search-change`, `lr-anchor-result`
-(`detail: { found }`) and `lr-text-select` bubble from the internal `lr-diff-view`. Side by side,
+`lr-render-error` (`detail: { error }`). In diff mode, `lr-search-change` and `lr-anchor-result`
+(`detail: { found }`) bubble from the internal `lr-diff-view`; the diff view reports no text
+selections, so the compare view does not emit `lr-text-select`. Side by side,
 an `anchor` assignment or `scrollToAnchor()` emits one `lr-anchor-result` for the pair of panes
 (`found` when either pane found the target). Pane events bubble unchanged from the pane's
 `lr-document-preview`; to tell the side, look for the `[part="pane-old"]` or `[part="pane-new"]`
@@ -3258,7 +3360,9 @@ the viewer reports its own outcome through `lr-load`, `lr-render-error` and
 `maplibre-gl` peer isn't installed, it falls back to a status line plus a `<lr-json-viewer
 expand-depth="2">` of the raw value instead of the map. The JSON-viewer fallback is registered
 lazily only when the map peer is unavailable. Loaded documents survive disconnect/reconnect while
-`src` is unchanged; changing `src` reloads the document.
+`src` is unchanged, and a map rebuilt after a genuine reconnect is framed to the data again (a
+same-task move keeps the reader's camera); changing `src` reloads the document. Replacing `src` or
+`data` retires a pending `anchor` retry aimed at the previous document.
 
 **Large spatial datasets:** `src` remains a bounded GeoJSON document preview; it accepts neither a
 tile manifest nor a catalog provider. For a million-record spatial source, keep records, indexing,
@@ -3281,10 +3385,14 @@ unbroken values from widening a 320px allocation.
 the same shape validation and the same graph-unit, nesting, text, serialized-size and 10,000-position
 ceilings, with the localized `geojsonViewInvalid` or `documentPreviewResourceTooLarge` message and
 `lr-render-error` on failure. The value must be JSON-compatible plain data: `undefined`, functions,
-non-finite numbers, cycles and an object reused at two places in the graph are rejected as invalid.
+non-finite numbers, cycles, an object reused at two places in the graph, and built-ins whose
+contents live in internal slots (`Date`, `Map`, `Set`, typed arrays, `RegExp` and similar) are
+rejected as invalid. The `data` getter returns a
+deeply frozen snapshot.
 The viewer synchronously snapshots each own data property once at assignment (rejecting own getters without invoking them), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
 the view. Whenever `data` is non-null it takes precedence over `src`, which
-is not fetched (an in-flight load is superseded); `null` restores `src`. Supplied data survives
+is not fetched (an in-flight load is superseded); `null` restores `src` and synchronously
+supersedes a pending host-data admission. Supplied data survives
 disconnect/reconnect.
 
 **Properties:** `src: string = ''` — URL to fetch and parse; ignored while `data` is set.
@@ -4209,20 +4317,27 @@ The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragmen
 **Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
 ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribute `hash-prefix`),
 `operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
-(property only; a non-array value is ignored). Experimental.
+(property only; copied and frozen on assignment, keeping at most 8 own string entries of up to 64
+characters, so later mutation has no effect; a non-array value, or an array with an accessor entry,
+is ignored). Experimental.
 
 **CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
 
 A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
-embedded schema and code-block views stay inside the viewer. Local JSON pointers may address array
-items by index.
+embedded schema and code-block views, and `input` events from its search, parameter and body
+fields, stay inside the viewer. Local JSON pointers may address array items by index. While a
+request is pending, keyboard focus on **Try it** moves to **Cancel**, and back to **Try it** when the
+request settles or is cancelled. A response whose `status` is not an integer from 0 to 999 is shown
+as a failure. Every execution outcome and every failed source is announced, even when it repeats.
+A same-task DOM move keeps the loaded reference, search, expanded operation and pending request;
+`hash-prefix` adds a `hashchange` listener only while it is set.
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;
 readonly parameters: readonly Readonly<{ name: string; location: string; value: string }>[];
 readonly body: string; readonly signal: AbortSignal }`.
 
-Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at operation, parameter, request, response, example and schema entry points. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
+Import `@aceshooting/lyra-ui/components/lr-openapi-viewer.js` to browse an OpenAPI 3 JSON reference inside a shadow root. Supply an object through `.spec` or a document URL through `src`. A defined `spec` takes precedence. URL loading uses the viewer URL policy, the browser's default same-origin credentials, and a 4 MiB limit. Search by method, path, operation ID, summary, or first tag, then expand an operation to inspect parameters, request and response schemas, JSON examples, and authored `x-codeSamples`. Set `.clients` to an array of sample language names to filter those samples. Set `hash-prefix="reference"` to share an expanded operation using a URL fragment such as `#reference/GET%20%2Fbooks`. Local JSON pointers resolve at path item, parameter, request, response, example and schema entry points; a pointer to an array stays a literal reference. External references remain text. Browsing is passive. To enable **Try it**, provide a property-only `operationFetcher(request)` that returns a `Response` or a promise of one. Submission passes the method, path template, operation ID, named parameter values (including their location), raw request body and abort signal. The host chooses destinations, substitutes parameters, applies authorization and sends the request. Each parameter accepts 2,048 characters and the body accepts 16,384. The viewer displays the HTTP status and up to 64 KiB of response text; oversized responses display an error. Cancellation, switching operations, replacing the source or handler, and disconnecting invalidate the pending result.
 
 ```js
 viewer.operationFetcher = ({ method, path, signal }) => {

@@ -189,7 +189,7 @@ companion; its format differs from widget-v2. Read its
 [integration guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
 and installed explicit `exports` map before importing runtime modules. The
 [compatibility guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/compatibility.md)
-defines its 1.x contract and qualification limits; only the A2UI candidate entry is separately
+defines its 2.x contract and qualification limits; only the A2UI candidate entry is separately
 experimental. Its
 [guided demo](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
 is shipped application source with simulated data and scripted en/fr/ar replies, not an exported

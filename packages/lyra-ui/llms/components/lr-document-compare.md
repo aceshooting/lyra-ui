@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.1.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `shiki` — see `llms/peers.md`
+- **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 8 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -85,8 +85,9 @@ lines) or both side-by-side panes, resolving whether any found the target. `sear
 clipboard failure bubbles `lr-error` plus `lr-copy-error`
 (`detail: { ok: false, text, reason, error }`) unchanged from `lr-diff-view`. Also emits
 `lr-download` (`detail: { src, filename }`), `lr-highlight-activate` (`detail: { highlightId }`), and
-`lr-render-error` (`detail: { error }`). In diff mode, `lr-search-change`, `lr-anchor-result`
-(`detail: { found }`) and `lr-text-select` bubble from the internal `lr-diff-view`. Side by side,
+`lr-render-error` (`detail: { error }`). In diff mode, `lr-search-change` and `lr-anchor-result`
+(`detail: { found }`) bubble from the internal `lr-diff-view`; the diff view reports no text
+selections, so the compare view does not emit `lr-text-select`. Side by side,
 an `anchor` assignment or `scrollToAnchor()` emits one `lr-anchor-result` for the pair of panes
 (`found` when either pane found the target). Pane events bubble unchanged from the pane's
 `lr-document-preview`; to tell the side, look for the `[part="pane-old"]` or `[part="pane-new"]`

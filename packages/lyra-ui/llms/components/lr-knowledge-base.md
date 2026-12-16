@@ -33,7 +33,10 @@ Page indices truncate/clamp to a safe nonnegative offset; nonfinite page/size in
 Page-size and accepted sort changes reset page zero. An out-of-range page receives at most one
 corrective last-page request; controlled page writes and correction emit no user page event.
 The table's compact server pagination navigates global pages; its internal one-based page-change
-event is consumed to update `sourcePage`.
+event is consumed to update `sourcePage`. Legacy `sources` longer than one 100-row page get the
+table's client pagination, and switching between the two routes shows the incoming route's own
+page. The per-row `lr-dropdown` lifecycle events (`lr-show`, `lr-after-show`, `lr-hide`,
+`lr-after-hide`) stay inside the component; a menu whose row is no longer current does not open.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-knowledge-base.js";

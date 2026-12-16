@@ -746,6 +746,7 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   width or intercepting pointer activation. Expanded meta stays inline. The same content
   describes the native link or button in both modes. End-slot placement is unchanged.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
+  The disclosure of an item with `children` is disabled too; set `expanded` to show or hide them.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;
   reflects `aria-current="page"` on `[part='base']` and drives the current visual treatment. The rail
   has no built-in routing, so the consumer sets this per item (e.g. by comparing `href` against the
@@ -781,8 +782,8 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   and the disclosure, while each keeps its own activation, focus order and focus ring. An
   unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
   current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
-  fill of a current item mixes from its own current fill, and a disabled row paints no hover fill
-  on its disclosure.
+  fill of a current item mixes from its own current fill. A disabled row paints no hover fill of
+  its own, but its disclosure, which stays operable, keeps one.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The
@@ -804,8 +805,8 @@ default commit even when it assigns the value the property already held. Not emi
 vetoed or listener-resolved request (`detail: { expanded }`). `lr-activate` — bubbles, emitted when
 the item's own enabled base link or button is activated (`detail: { item }`).
 
-Disabling a focused item, or removing the children of an item whose disclosure held focus, moves
-focus to the item's base control or the rail instead of dropping it to the document.
+Disabling a focused item, or removing all children of an item whose disclosure or children held
+focus, moves focus to the item's base control or the rail instead of dropping it to the document.
 
 **Methods:** `focus(options?: FocusOptions): void` moves focus to the internal native link or
 button; a call before the first render is applied once it renders. `blur(): void` removes focus

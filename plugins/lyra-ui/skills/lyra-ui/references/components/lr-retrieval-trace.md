@@ -17,6 +17,8 @@
 
 ## `lr-retrieval-trace`
 
+A stage whose `startMs` is not a finite number, or whose `endMs` is present but not finite, cannot be placed on the timeline and is omitted from the evidence list too. Evidence rows share the timeline's 500-row ceiling; a longer list adds the `limit` notice.
+
 A retrieval pipeline's stage timeline (query rewriting, embedding, retrieval, reranking, filtering)
 rendered through `lr-span-waterfall`, plus a disclosure list exposing each stage's evidence. Never
 fetches, ranks, or computes retrieval results itself.
@@ -83,7 +85,7 @@ the existing `evidence-metadata`, `evidence-metadata-row`, `evidence-metadata-ke
 `evidence-metadata` (a `<dl>`), `evidence-metadata-row` (one key/value pair), `evidence-metadata-key`
 (`<dt>`), `evidence-metadata-value` (`<dd>`), `chunk-inspector` (the stage-owned inspector), `limit`
 (localized `role="note"` notice shown when a `stages` assignment exceeds the shared collection
-snapshot limits).
+snapshot limits, or when more than 500 stages would render evidence rows).
 
 **Themeable custom properties:** `--lr-retrieval-trace-active-border-color` (default
 `var(--lr-color-brand)`) — the border color of the `[part='evidence-row']` whose stage matches

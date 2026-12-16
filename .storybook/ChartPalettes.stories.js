@@ -1,7 +1,6 @@
 import { html, svg } from 'lit';
-import { ref } from 'lit/directives/ref.js';
 import '../packages/lyra-ui/src/theme.css';
-import { applyLyraStyleScope } from '../packages/lyra-ui/src/theme/theme.js';
+import { styleScope } from './style-scope.js';
 import { LYRA_CHART_PALETTES, getLyraChartPaletteTokens, getLyraChartSeriesCue } from '../packages/lyra-ui/src/theme/options/charts.js';
 import { sampleLyraChartScale } from '../packages/lyra-ui/src/theme/chart-palette.js';
 import '../packages/lyra-ui/src/components/lr-lite-chart.js';
@@ -29,7 +28,7 @@ const scale = (colors, labels) => html`<div style="display:flex;gap:0.25rem">
 export const AllLooksAndModes = {
   render: () => html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:1rem">
     ${Object.entries(LYRA_CHART_PALETTES).flatMap(([name, modes]) => ['light', 'dark'].map(mode => html`
-      <section ${ref(element => { if (element) queueMicrotask(() => applyLyraStyleScope(element, { mode, overrides: getLyraChartPaletteTokens(name) })); })} style=${panel}>
+      <section ${styleScope({ mode, overrides: getLyraChartPaletteTokens(name) })} style=${panel}>
         <h2 style="margin:0">${name} · ${mode}</h2>
         <lr-lite-chart type="line" aria-label="Regional totals" .labels=${['Jan', 'Feb', 'Mar', 'Apr']} .datasets=${series}></lr-lite-chart>
         <h3 style="margin:0">Sequential</h3>

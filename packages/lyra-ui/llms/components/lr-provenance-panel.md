@@ -17,6 +17,8 @@
 
 ## `lr-provenance-panel`
 
+An entity `label` or `type` that is not text is ignored instead of coerced. `.strings` overrides reach every composed child.
+
 The grounding breakdown for one answer: a sectioned disclosure panel (Entities / Relationships /
 Communities / Text chunks) composing this family's own pieces. The chat ↔ graph ↔ document glue
 component. Pure projection + event conduit: no fetching, no graph/viewer imports, no persistence.

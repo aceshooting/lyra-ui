@@ -147,6 +147,13 @@ inside the synchronous handler.
   type graph, so add it once (a root `main.ts`, or a `.d.ts` in the project's `include`). A direct
   element reference never needs it — `LyraElement` overrides `addEventListener`, so
   `table.addEventListener('lr-sort', …)` resolves through `LyraTableEventMap` first either way.
+- **`@aceshooting/lyra-ui/events` is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
+  generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
+  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
+  constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
+  shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
+  a compile-time concern, so it deliberately costs zero. The module also exports
+  `LyraGlobalEventMap`, for writing your own typed helper over it.
 - **`instanceof` narrowing: `@aceshooting/lyra-ui/event-classes`.** Every event a component dispatches
   is a `LyraEvent` (a bubbling, composed `CustomEvent`), and this subpath exports one class per event
   name — `lr-step-change` → `LyraStepChangeEvent` — whose `instanceof` is true for exactly those events
@@ -166,14 +173,7 @@ inside the synchronous handler.
   the names match the type aliases in `@aceshooting/lyra-ui/events` (import from one subpath per
   file). Events created for an element adopted into another window keep that window's `CustomEvent`
   constructor but still match.
-  `LyraGlobalEventMap` is exported as well, for writing your own typed helper over it.
 
-- **The surface is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
-  generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
-  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
-  constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
-  shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
-  a compile-time concern, so it deliberately costs zero.
 - **A shared event name narrows to the union of its dispatchers.** One name can come from several
   components with different details, such as `lr-select` and `lr-selection-change`, so
   its global entry is the _union_ of their entries, and `event.detail` there exposes only what all
@@ -1593,6 +1593,22 @@ These named interfaces and helper signatures are available to typed integrations
   scrollToAnchor(target: LyraAnchor | string): Promise<boolean>;
 }`
 
+- **`internal-text-quote-contracts`** — Shared utility contracts.
+  The searchable text scope a text viewer builds for `search()` and quote anchors; a viewer subclass
+  returns it from its protected `buildTextScope()` hook. `truncated` means later content was not
+  indexed, so a match count is only a lower bound.
+
+  `TextOffsetMapping {
+  text: string;
+  expansions: Uint32Array | number[];
+}`
+  `TextQuoteScope {
+  text: string;
+  segments: TextQuoteSegment[];
+  truncated: boolean;
+  globalNormalization?: TextOffsetMapping;
+}`
+
 - **`ssr-contracts`** — Shared utility contracts.
   `buildLyraSsrStaticSafety(tags: readonly string[], tagCapabilities: Readonly<Record<string, LyraSsrTagCapabilities>>, auditedStaticSafeTags: readonly string[]): LyraSsrStaticSafetyResult`
   Fail-closed classifier behind `LYRA_SSR_STATIC_SAFETY`/`getLyraSsrStaticSafety`: a tag present in
@@ -2365,6 +2381,18 @@ These named interfaces and helper signatures are available to typed integrations
   `installHappyDomResponseBytesShim(proto: BytesBody | undefined = globalThis.Response?.prototype as BytesBody | undefined): () => void`
   `installHappyDomShims(): void`
   `installStubInternalsForTest(host: Element): StubElementInternals`
+  `StubElementInternals {
+  form: HTMLFormElement | null;
+  labels: NodeList;
+  states: Set<string>;
+  validity: { valid: boolean };
+  validationMessage: string;
+  willValidate: boolean;
+  setFormValue(value: string | File | FormData | null, state?: string | FormData | null): void;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  setValidity(flags?: Partial<ValidityStateFlags>, message?: string, anchor?: HTMLElement): void;
+}`
 
 - **`testing-jsdom-shims-contracts`** — Shared utility contracts.
   `JsdomAdoptedStyleSheetsTargets {
@@ -3091,21 +3119,6 @@ These named interfaces and helper signatures are available to typed integrations
   motion: LyraMotionPreference;
   increasedContrast: boolean;
   reducedMotion: boolean;
-}`
-
-- **`theme-style-ownership-contracts`** — Public contracts from `theme/style-ownership.js`.
-  This theme handoff structure records the prior attribute/property value (`before`), CSS priority, last helper-written value (`written`), and optional original token request (`requested`). The reader returns a bounded data-only snapshot or `undefined` for malformed input; it does not apply styles. Theme/style helpers manage these records automatically. Use those helpers to change styles.
-
-  `OwnedStyleValue {
-  before: string | null;
-  priority: string;
-  written: string | null;
-  requested?: string;
-}`
-  `readStyleOwnership(raw: unknown): StyleOwnership | undefined`
-  `StyleOwnership {
-  attributes: Map<string, OwnedStyleValue>;
-  properties: Map<string, OwnedStyleValue>;
 }`
 
 - **`utilities-scoped-registry-loader-contracts`** — Public contracts from `utilities/scoped-registry-loader.js`.

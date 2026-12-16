@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.1.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `shiki` — see `llms/peers.md`
+- **Optional peers** `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 12 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -27,7 +27,8 @@ the first run, so a normal populated evaluation needs both children. The default
 
 Composes `lr-table` (the comparison table), `lr-rubric-form` (the review surface), and
 `lr-diff-view` (baseline↔selected output diff) rather than re-deriving any of their behavior.
-The table uses `label` or the localized purpose-specific evaluation-runs name. A host `aria-label`
+The table uses `label?: string`, or the localized purpose-specific evaluation-runs name when it is omitted
+(an explicit empty string leaves the table unnamed). A host `aria-label`
 on `<lr-eval-result>` remains the overall host name and is not cloned onto the independently
 interactive table; use `label` to distinguish several comparison grids on one page.
 
@@ -124,8 +125,8 @@ model?: string; promptVersion?: string; output: string; scores?: RubricValue; re
   `lr-table.columns`, not re-derived here; malformed, empty/blank, and later duplicate column keys are omitted
 - `rubricKeys: RubricKey[] = []` (attribute: false) — plain pass-through to `lr-rubric-form.keys`;
   empty/blank and later duplicate rubric keys are omitted
-- `label: string = ''` — accessible name for the independently interactive comparison grid;
-  falls back to the localized evaluation-runs name when unset
+- `label?: string` — accessible name for the independently interactive comparison grid;
+  omitted, it is the localized evaluation-runs name; an explicit empty string leaves the grid unnamed
 - `selectedRunId: string | null = null` (attribute `selected-run-id`) — the run open for review and the diff's
   **new** side; null falls back to the first legacy run, or the first global current-query run
   in source mode

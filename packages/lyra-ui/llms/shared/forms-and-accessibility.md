@@ -111,16 +111,19 @@ first arrives are replayed when it does, so pages that never use external labels
   `setAttribute('value', …)` updates the current reset default and updates the live value only while
   it is still pristine. `form.reset()` restores that current default and clears the dirty flag.
   `formStateRestoreCallback()` restores string state synchronously without emitting a user event.
-- **Who uses the mixin.** Ten classes take it directly — `lr-input` (and its `lr-number-input` /
-  `lr-time-input` subclasses), `lr-textarea`, `lr-code-editor`, `lr-otp-input`, `lr-color-picker`,
-  `lr-emoji-picker`, `lr-date-input`, `lr-phone-input`, `lr-chat-composer`, and
-  `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
+- **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
+  `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
+  `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`,
+  `lr-code-editor`, `lr-otp-input`, `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`,
+  `lr-date-time-input`, `lr-phone-input`, `lr-country-picker`, `lr-currency-picker`,
+  `lr-time-zone-picker`, `lr-unit-picker`, `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
   equivalent with the same `setValidity`/default-capture behavior — `lr-slider` because its value
   is numeric (and its range submission has two entries), `lr-combobox` because its value
   can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
   `<lr-option>` rather than a `value` attribute. Divergences are documented per component.
-  `lr-button` is form-associated only to act as a submit/reset control: it carries no value and no
-  validity. `lr-icon-button` is deliberately an action/link primitive rather than a form-associated
+  `lr-button` is form-associated to act as a submit/reset control: its `value` is sent with its
+  `name` only when it is the submitter, and it is invalid only while `required` without a `value` or
+  while a custom error is set (`setCustomValidity()`, `custom-error`). `lr-icon-button` is deliberately an action/link primitive rather than a form-associated
   submitter; use an icon-only `lr-button` when the action must submit or reset a form.
   `lr-time-range` is form-associated only for fieldset-cascaded disablement: no submission value,
   no state restoration.
@@ -135,8 +138,10 @@ does not supply a label. A host `aria-label` retains its documented naming prece
 
 The display choice affects the `form-control-label` part only: hint/error text, their description
 relationships, required semantics and validation are unchanged. It does not hide the whole control.
-The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-time-input`, `lr-textarea`,
-`lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
+The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-recurrence-input`,
+`lr-native-time-input`, `lr-time-input`, `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`,
+`lr-rich-text-editor`, `lr-code-editor`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
+`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
 `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`
 and `lr-voice-picker`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
 `label-display="visible"` to add its field caption. Supporting text follows each component's own
@@ -260,6 +265,9 @@ Six states, in three pairs:
 | `required` / `optional`       | the control's `required` is set / is not set           |
 | `valid` / `invalid`           | `validity.valid` is `true` / `false`                   |
 | `user-valid` / `user-invalid` | the same, **and** the control has been interacted with |
+
+They also publish `disabled` while the control is disabled in effect: its own `disabled`, an
+ancestor `<fieldset disabled>`, or a disabled owning group.
 
 Exactly one of the first two pairs matches at any moment. The third is the one that differs:
 **before the control has been interacted with, neither `user-valid` nor `user-invalid` matches** —

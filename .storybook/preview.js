@@ -3,6 +3,7 @@ import './layer-order.css';
 import { LyraDocsContainer } from './docs-container.js';
 import { LyraDocsPage } from './docs-page.js';
 import { normalizeStoryPresentation, STORY_PRESENTATION_DEFAULTS } from './theme-contract.js';
+import { storyGlobalsFromUrl } from './theme-contract.js';
 import { installDocsPreloadRecovery } from './docs-load-boundaries.js';
 import { setLyraStyle } from '../packages/lyra-ui/src/theme/theme.js';
 // The preview uses the exact stylesheet consumers import. Storybook-specific colors stay in the
@@ -43,10 +44,10 @@ import '@aceshooting/lyra-map/map.css';
 // content-hashed chunks. A tab that's had the docs open across a redeploy can still hold a
 // cached iframe bundle referencing a story chunk hash the new deploy already deleted, so the
 // dynamic import 404s ("Failed to fetch dynamically imported module"). Vite's preload-helper
-// (bundled into iframe.html) dispatches this event in exactly that case; reload once to pick up
-// the current build. Guarded via sessionStorage since reload re-executes this file from scratch,
-// so an in-memory flag would never survive the reload and could loop forever on a genuinely
-// broken deploy. A mounted builder handles lazy-load errors locally to preserve its draft.
+// (bundled into iframe.html) dispatches this event in exactly that case; reload once per build to
+// pick up the current one. Guarded via sessionStorage since reload re-executes this file from
+// scratch, so an in-memory flag would never survive the reload and could loop forever on a
+// genuinely broken deploy. A mounted builder handles lazy-load errors locally to preserve its draft.
 installDocsPreloadRecovery(window);
 
 const LOOK_STYLE_ID = 'lr-storybook-look';
@@ -82,14 +83,7 @@ function applyLyraPresentation(globals) {
 }
 
 function bootstrapLyraPresentationFromUrl() {
-  const serialized = new URL(window.location.href).searchParams.get('globals') ?? '';
-  const globals = Object.fromEntries(
-    serialized
-      .split(';')
-      .map((entry) => entry.split(':', 2))
-      .filter(([name, value]) => name && value),
-  );
-  applyLyraPresentation(globals);
+  applyLyraPresentation(storyGlobalsFromUrl(window.location.href));
 }
 
 // Story modules can evaluate top-level fixture data before decorators run. Apply URL-selected

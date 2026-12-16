@@ -8,7 +8,7 @@ Use only entries in the installed package's explicit `exports` map. Its `example
 application source recipes, not importable package subpaths; `docs/compatibility.md` owns the
 implementation-path migration and separately experimental entry boundary.
 
-The 1.x compatibility contract covers the declared view/chat/dashboard, static SSR, pinned SDK
+The 2.x compatibility contract covers the declared view/chat/dashboard, static SSR, pinned SDK
 and owned protocol profiles; only `adapters/a2ui-candidate.js` is an experimental exported API.
 Read the installed compatibility guide's qualification limits before making release or performance
 claims; provider/comparator campaigns and human assistive-technology review are not implied.

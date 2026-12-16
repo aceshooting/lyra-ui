@@ -66,9 +66,8 @@ registration-free `.class.js` subpath, the split SSR/hydration entries, and the 
 
 ### The support window
 
-The published support window is Chromium 120+, Gecko 121+, WebKit 16.4+ and Node 22+ (ESM only,
-no CommonJS entry). These floors derive from `:dir()`, `:has()`, `@container`, `color-mix()` and
-`ElementInternals` form association, not individual version-by-version verification. Lyra ships
+The published support window is Chromium 120+, Gecko 125+, WebKit 17+ and Node 22+ (ESM only,
+no CommonJS entry). These floors derive from `:dir()` and the Popover API, not individual version-by-version verification. Lyra ships
 untranspiled ES2022 modules without polyfills or build-time downleveling. There is no `browserslist`
 field: it would describe a build step Lyra does not have. Raising a floor is semver-major. Full policy, including WebKit's
 cross-shadow-selection gap and conditions for dropping a `@supports` fallback:
@@ -128,7 +127,7 @@ The entry points, then:
   names, and both constructor references. An existing non-Lyra definition is reported with an
   `unknown` existing version rather than guessed provenance.
 - **Root barrel.** `import '@aceshooting/lyra-ui';` registers **nothing**. Its broad compatibility
-  surface of commonly used classes, helpers and types is not exhaustive for component-owned types
+  surface of helpers, base classes and types is not exhaustive for component-owned types
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
@@ -366,10 +365,16 @@ independent. Importing it has no side effects or registrations.
   `{ limit, maximum, error }`. A statically over-limit insertion launches no definitions from that
   insertion; a later failure in its first-update shadow content leaves the already loaded parent
   intact. Later work can still retry.
-- Optional-peer tags are skipped by default. `optionalPeers: ['dompurify', 'postal-mime']` enables
-  a tag only when the allowlist contains **all** packages recorded for it, except that a tag with
-  interchangeable peers needs only one whole group: `lr-spreadsheet-viewer` loads with `xlsx`, or
-  with `fflate` and `saxes` together. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
+- A tag that cannot work without an optional peer is skipped by default.
+  `optionalPeers: ['dompurify', 'postal-mime']` enables a tag only when the allowlist contains
+  **all** packages it needs, except that a tag with interchangeable peers needs only one whole
+  group: `lr-spreadsheet-viewer` loads with `xlsx`, or with `fflate` and `saxes` together, and
+  `lr-map` with `@aceshooting/lyra-map` or `maplibre-gl`. A peer that only adds a feature never
+  holds a tag back: `lr-icon`, `lr-combobox` and `lr-code-block` always load, chart tags need only
+  `chart.js`, and Markdown tags need only `marked` and `dompurify`. Each component's page in
+  `llms/components/` lists its needed peers first and the extra ones after them. The list selects
+  tags, not imports: a loaded component still tries an extra peer when its feature is used, and
+  falls back if that peer is missing. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
   its marker and in-flight cache, so a later scan or insertion can invoke the loader again.
   Browser caching of failed native module fetches can still prevent a new network request;
   clearing the loader cache does not clear the browser's module map.
@@ -639,6 +644,13 @@ inside the synchronous handler.
   type graph, so add it once (a root `main.ts`, or a `.d.ts` in the project's `include`). A direct
   element reference never needs it — `LyraElement` overrides `addEventListener`, so
   `table.addEventListener('lr-sort', …)` resolves through `LyraTableEventMap` first either way.
+- **`@aceshooting/lyra-ui/events` is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
+  generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
+  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
+  constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
+  shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
+  a compile-time concern, so it deliberately costs zero. The module also exports
+  `LyraGlobalEventMap`, for writing your own typed helper over it.
 - **`instanceof` narrowing: `@aceshooting/lyra-ui/event-classes`.** Every event a component dispatches
   is a `LyraEvent` (a bubbling, composed `CustomEvent`), and this subpath exports one class per event
   name — `lr-step-change` → `LyraStepChangeEvent` — whose `instanceof` is true for exactly those events
@@ -658,14 +670,7 @@ inside the synchronous handler.
   the names match the type aliases in `@aceshooting/lyra-ui/events` (import from one subpath per
   file). Events created for an element adopted into another window keep that window's `CustomEvent`
   constructor but still match.
-  `LyraGlobalEventMap` is exported as well, for writing your own typed helper over it.
 
-- **The surface is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
-  generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
-  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
-  constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
-  shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
-  a compile-time concern, so it deliberately costs zero.
 - **A shared event name narrows to the union of its dispatchers.** One name can come from several
   components with different details, such as `lr-select` and `lr-selection-change`, so
   its global entry is the _union_ of their entries, and `event.detail` there exposes only what all
@@ -971,16 +976,19 @@ first arrives are replayed when it does, so pages that never use external labels
   `setAttribute('value', …)` updates the current reset default and updates the live value only while
   it is still pristine. `form.reset()` restores that current default and clears the dirty flag.
   `formStateRestoreCallback()` restores string state synchronously without emitting a user event.
-- **Who uses the mixin.** Ten classes take it directly — `lr-input` (and its `lr-number-input` /
-  `lr-time-input` subclasses), `lr-textarea`, `lr-code-editor`, `lr-otp-input`, `lr-color-picker`,
-  `lr-emoji-picker`, `lr-date-input`, `lr-phone-input`, `lr-chat-composer`, and
-  `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
+- **Who uses the mixin.** These controls take it directly or through a shared base class — `lr-input`,
+  `lr-number-input`, `lr-recurrence-input`, `lr-native-time-input`, `lr-time-input`,
+  `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`, `lr-rich-text-editor`,
+  `lr-code-editor`, `lr-otp-input`, `lr-color-picker`, `lr-emoji-picker`, `lr-date-input`,
+  `lr-date-time-input`, `lr-phone-input`, `lr-country-picker`, `lr-currency-picker`,
+  `lr-time-zone-picker`, `lr-unit-picker`, `lr-chat-composer`, and `lr-known-date`. Controls with non-string values or markup-derived defaults hand-roll an
   equivalent with the same `setValidity`/default-capture behavior — `lr-slider` because its value
   is numeric (and its range submission has two entries), `lr-combobox` because its value
   can be an array in `multiple` mode, `lr-select` because its default comes from a `selected`
   `<lr-option>` rather than a `value` attribute. Divergences are documented per component.
-  `lr-button` is form-associated only to act as a submit/reset control: it carries no value and no
-  validity. `lr-icon-button` is deliberately an action/link primitive rather than a form-associated
+  `lr-button` is form-associated to act as a submit/reset control: its `value` is sent with its
+  `name` only when it is the submitter, and it is invalid only while `required` without a `value` or
+  while a custom error is set (`setCustomValidity()`, `custom-error`). `lr-icon-button` is deliberately an action/link primitive rather than a form-associated
   submitter; use an icon-only `lr-button` when the action must submit or reset a form.
   `lr-time-range` is form-associated only for fieldset-cascaded disablement: no submission value,
   no state restoration.
@@ -995,8 +1003,10 @@ does not supply a label. A host `aria-label` retains its documented naming prece
 
 The display choice affects the `form-control-label` part only: hint/error text, their description
 relationships, required semantics and validation are unchanged. It does not hide the whole control.
-The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-time-input`, `lr-textarea`,
-`lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
+The default is `'visible'` on `lr-input`, `lr-number-input`, `lr-recurrence-input`,
+`lr-native-time-input`, `lr-time-input`, `lr-duration-input`, `lr-textarea`, `lr-markdown-editor`,
+`lr-rich-text-editor`, `lr-code-editor`, `lr-otp-input`, `lr-signature-pad`, `lr-slider`,
+`lr-checkbox-group`, `lr-radio-group`, `lr-select`, `lr-combobox`, `lr-date-input`, `lr-phone-input`, `lr-token-input`, `lr-locale-picker`,
 `lr-country-picker`, `lr-currency-picker`, `lr-time-zone-picker`, `lr-unit-picker`, `lr-model-select`
 and `lr-voice-picker`. `lr-segmented` uses the same vocabulary but defaults to `'hidden'`; set
 `label-display="visible"` to add its field caption. Supporting text follows each component's own
@@ -1120,6 +1130,9 @@ Six states, in three pairs:
 | `required` / `optional`       | the control's `required` is set / is not set           |
 | `valid` / `invalid`           | `validity.valid` is `true` / `false`                   |
 | `user-valid` / `user-invalid` | the same, **and** the control has been interacted with |
+
+They also publish `disabled` while the control is disabled in effect: its own `disabled`, an
+ancestor `<fieldset disabled>`, or a disabled owning group.
 
 Exactly one of the first two pairs matches at any moment. The third is the one that differs:
 **before the control has been interacted with, neither `user-valid` nor `user-invalid` matches** —
@@ -3392,6 +3405,7 @@ and opacity tokens first. These additional hooks customize only the light-DOM bu
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | `--lr-layout-gap`                         | `--lr-space-m`; default gap for `lr-stack`, `lr-cluster`, `lr-grid-auto` and `lr-grid-12` |
 | `--lr-grid-12-intrinsic-inline-size`      | `--lr-size-20rem`; placeholder inline size of an `lr-grid-12` container that sizes to its content, such as a flex item without a set width |
+| `--lr-container-intrinsic-inline-size`    | `--lr-size-20rem`; placeholder inline size of an `lr-container` that sizes to its content |
 | `--lr-grid-min-inline-size`               | `--lr-size-14rem`; minimum auto-grid item inline size                        |
 | `--lr-content-max-inline-size`            | `--lr-size-48rem`; `lr-center` content measure                               |
 | `--lr-prose-max-inline-size`              | `65ch`; `lr-prose` and `lr-max-inline-prose` measure                         |
@@ -3425,8 +3439,13 @@ menus and modal panels. It is shipped by `theme.css` for the built-in profile an
 `surfaces/glass.css` asset for applications composing their own stylesheet set:
 
 ```css
-@import "@aceshooting/lyra-ui/theme.css";
+@import "@aceshooting/lyra-ui/theme.css"; /* includes the chrome rules and the token layer */
+```
+
+```css
+/* or, without theme.css: */
 @import "@aceshooting/lyra-ui/tokens-root.css";
+@import "@aceshooting/lyra-ui/surfaces/glass.css";
 ```
 
 ```html
@@ -3954,10 +3973,11 @@ set a user can switch between.
 
 ### Smaller catalogs: `@aceshooting/lyra-translations/<locale>/<family>.js`
 
-Each locale above is also published as twelve smaller, side-effect-only **family slices** — one per
+Each locale above is also published as thirteen smaller, side-effect-only **family slices** — one per
 component family (`agent-tools`, `charts`, `conversation`, `data`, `forms`, `layout`, `media`,
 `overlays`, `retrieval`, `utility`, `viewers`), plus `shared` for the handful of messages more than
-one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`). Import only
+one family reaches (roving-focus/overlay/a11y strings like `collapse`, `open`, `search`) and `docx-editor` for `lr-docx-editor` from
+`@aceshooting/lyra-docs`. Import only
 the families the application actually renders instead of the whole-locale aggregate above:
 
 ```ts
@@ -4267,7 +4287,7 @@ companion; its format differs from widget-v2. Read its
 [integration guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
 and installed explicit `exports` map before importing runtime modules. The
 [compatibility guide](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/compatibility.md)
-defines its 1.x contract and qualification limits; only the A2UI candidate entry is separately
+defines its 2.x contract and qualification limits; only the A2UI candidate entry is separately
 experimental. Its
 [guided demo](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
 is shipped application source with simulated data and scripted en/fr/ar replies, not an exported
@@ -4567,6 +4587,11 @@ that need form-value or validity behavior: it supplies
 `form`/`labels`/`validity`/`validationMessage`/`willValidate`. The shim is a no-op where the
 platform already provides internals, so it is safe in a shared setup file.
 
+`installStubInternalsForTest(host)` returns the same stand-in for one element without installing
+anything, typed as the exported `StubElementInternals`. Use it to check your own form-associated
+code against the stub, even in a browser that has native internals: `form` follows the host's
+current `<form>`, `states` is a `Set`, `validity.valid` is always `true`, and the setters do nothing.
+
 `installHappyDomShims()` installs that shim plus Happy DOM gap fixes, each a no-op where
 the engine already behaves (feature-detected, so safe in a shared setup file and never part of a
 production bundle): `installHappyDomShadowFocusShim()` makes `ShadowRoot.activeElement` return
@@ -4754,7 +4779,7 @@ await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
 await chooseSwatch(swatchPicker, 'ruby'); // clicks the matching swatch radio
 await chooseCurrency(currencyPicker, 'EUR'); // opens the composed listbox, clicks the EUR option
-await openPopover(popover); // clicks the slotted (or `for`) trigger, waits for lr-after-show
+await openPopover(popover); // clicks the slotted, `forElement` or `for` trigger, waits for lr-after-show
 await closePopover(popover); // presses Escape, waits for lr-after-hide; { via: 'trigger' } clicks instead
 await submitConfirmDecision(confirmBar, 'approved'); // clicks [part="approve-button"]
 await toggleSwitch(switchEl); // calls switchEl.click(), lr-switch's own activation path
@@ -4797,15 +4822,17 @@ catalog exactly (`"EUR"`). When it resolves, the picker has emitted `input`, `lr
 and `lr-change` once if the value changed.
 
 `openPopover(popover, { timeoutMs? })` clicks the `<lr-popover>` interaction trigger (the slotted
-`trigger` element, else its `for` target) and resolves after `lr-show` and `lr-after-show`. A
+`trigger` element, else its connected `forElement`, else its `for` target) and resolves after `lr-show` and `lr-after-show`. A
 `hover`/`focus` popover opens and pins, as for a user's click. `closePopover(popover, { via?,
 timeoutMs? })` presses Escape on the focused element by default, which closes the topmost overlay,
 or clicks the trigger again with `via: 'trigger'`. It resolves after `lr-hide` and `lr-after-hide`,
-with focus back on the trigger. Both resolve at once when the popover is already in the requested
+with focus back on the trigger. Lifecycle events that bubble from an overlay nested in the content
+do not count. Both resolve at once when the popover is already in the requested
 state. They throw when the interaction is refused: an `lr-show`/`lr-hide` veto, a disabled popover
-or trigger, `trigger="manual"`, no trigger, or Escape going to a newer overlay. Use `show()`/`hide()`
-for manual and `showAt()` popovers. A missing `lr-after-*` event rejects after `timeoutMs`
-(default 2000).
+or trigger, `trigger="manual"` or `trigger="hover-card"` (a click does not open it), no trigger, or
+Escape going to a newer overlay. Use `show()`/`hide()` for manual, hover-card and `showAt()`
+popovers. A missing `lr-after-*` event rejects after `timeoutMs` (default 2000); `Infinity` waits
+without a deadline, and a negative or `NaN` value rejects with a `RangeError`.
 
 `chooseOption()` accepts any of `<lr-combobox>`, `<lr-select>`, `<lr-model-select>`,
 `<lr-locale-picker>` and `<lr-voice-picker>` — every component that independently implements the
@@ -4971,11 +4998,11 @@ always the complete flattened set, including everything inherited from a supercl
 has no type-level inheritance chain a consumer could otherwise walk. `attributes`, `members`,
 `events`, `slots`, and `cssProperties` are the opposite: a subclass declaration lists only its own
 entries plus any inherited entry it explicitly overrides, pruning an inherited-and-unmodified entry
-of those four kinds. This is intentional, not a gap — a TypeScript/JS consumer already gets the
+of those five kinds. This is intentional, not a gap — a TypeScript/JS consumer already gets the
 full set for free from the generated `.d.ts` `extends` chain, the same resolution `web-types.json`
 and `vscode-html-data.json` perform ahead of time. A consumer reading `custom-elements.json`
 directly and needing the complete `attributes`/`members`/`events`/`slots`/`cssProperties` set for
-those four kinds must walk the declaration's own `superclass.name`/`superclass.module` across
+those five kinds must walk the declaration's own `superclass.name`/`superclass.module` across
 `modules[].declarations[]` itself, or read `web-types.json`/`vscode-html-data.json` instead, which
 are already fully resolved.
 
@@ -5942,7 +5969,7 @@ under a different name. Most apparent gaps are discovery failures, not missing c
 Then check the live catalog — one read-only request, no side effects, nothing filed:
 
 ```bash
-curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=kanban+board+swimlane'
+curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=barcode+scanner+camera'
 ```
 
 It returns the closest components with doc links. Search as many phrasings as you like; this
@@ -5958,10 +5985,10 @@ said yes, do not send it.
 curl -sS -X POST https://www.lyra-ui.com/api/v1/feature-requests \
   -H 'Content-Type: application/json' \
   -d '{
-    "title": "Kanban board",
-    "description": "Needed a drag-and-drop board with swimlanes for a task view; nothing in the catalog covers it.",
-    "searched_for": ["kanban", "board", "swimlane", "drag drop"],
-    "settled_for": "a hand-rolled div grid with HTML5 drag events",
+    "title": "Barcode scanner",
+    "description": "Needed a camera view that reads EAN and Code 128 barcodes into a form field; lr-qr-code only renders codes.",
+    "searched_for": ["barcode", "scanner", "camera", "EAN"],
+    "settled_for": "a hand-rolled video element with the BarcodeDetector API",
     "agent": "claude-code"
   }'
 ```
@@ -5992,7 +6019,7 @@ filing their own report can use the human-facing routes in `SUPPORT.md`.
 
 Keep the report short and concrete:
 
-- **Name the component you wanted**, in library style (`lr-kanban-board`), so the gap is searchable.
+- **Name the component you wanted**, in library style (`lr-barcode-scanner`), so the gap is searchable.
 - **Say what it had to do** in a sentence or two — the behaviour, not your implementation.
 - **List the `lr-*` components you actually checked** and why each fell short. This is what separates
   a real gap from a naming mismatch, and it is the part only you can supply.
@@ -7222,6 +7249,22 @@ These named interfaces and helper signatures are available to typed integrations
   scrollToAnchor(target: LyraAnchor | string): Promise<boolean>;
 }`
 
+- **`internal-text-quote-contracts`** — Shared utility contracts.
+  The searchable text scope a text viewer builds for `search()` and quote anchors; a viewer subclass
+  returns it from its protected `buildTextScope()` hook. `truncated` means later content was not
+  indexed, so a match count is only a lower bound.
+
+  `TextOffsetMapping {
+  text: string;
+  expansions: Uint32Array | number[];
+}`
+  `TextQuoteScope {
+  text: string;
+  segments: TextQuoteSegment[];
+  truncated: boolean;
+  globalNormalization?: TextOffsetMapping;
+}`
+
 - **`ssr-contracts`** — Shared utility contracts.
   `buildLyraSsrStaticSafety(tags: readonly string[], tagCapabilities: Readonly<Record<string, LyraSsrTagCapabilities>>, auditedStaticSafeTags: readonly string[]): LyraSsrStaticSafetyResult`
   Fail-closed classifier behind `LYRA_SSR_STATIC_SAFETY`/`getLyraSsrStaticSafety`: a tag present in
@@ -7994,6 +8037,18 @@ These named interfaces and helper signatures are available to typed integrations
   `installHappyDomResponseBytesShim(proto: BytesBody | undefined = globalThis.Response?.prototype as BytesBody | undefined): () => void`
   `installHappyDomShims(): void`
   `installStubInternalsForTest(host: Element): StubElementInternals`
+  `StubElementInternals {
+  form: HTMLFormElement | null;
+  labels: NodeList;
+  states: Set<string>;
+  validity: { valid: boolean };
+  validationMessage: string;
+  willValidate: boolean;
+  setFormValue(value: string | File | FormData | null, state?: string | FormData | null): void;
+  checkValidity(): boolean;
+  reportValidity(): boolean;
+  setValidity(flags?: Partial<ValidityStateFlags>, message?: string, anchor?: HTMLElement): void;
+}`
 
 - **`testing-jsdom-shims-contracts`** — Shared utility contracts.
   `JsdomAdoptedStyleSheetsTargets {
@@ -8720,21 +8775,6 @@ These named interfaces and helper signatures are available to typed integrations
   motion: LyraMotionPreference;
   increasedContrast: boolean;
   reducedMotion: boolean;
-}`
-
-- **`theme-style-ownership-contracts`** — Public contracts from `theme/style-ownership.js`.
-  This theme handoff structure records the prior attribute/property value (`before`), CSS priority, last helper-written value (`written`), and optional original token request (`requested`). The reader returns a bounded data-only snapshot or `undefined` for malformed input; it does not apply styles. Theme/style helpers manage these records automatically. Use those helpers to change styles.
-
-  `OwnedStyleValue {
-  before: string | null;
-  priority: string;
-  written: string | null;
-  requested?: string;
-}`
-  `readStyleOwnership(raw: unknown): StyleOwnership | undefined`
-  `StyleOwnership {
-  attributes: Map<string, OwnedStyleValue>;
-  properties: Map<string, OwnedStyleValue>;
 }`
 
 - **`utilities-scoped-registry-loader-contracts`** — Public contracts from `utilities/scoped-registry-loader.js`.

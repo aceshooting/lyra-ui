@@ -1,33 +1,40 @@
 import { toId } from 'storybook/internal/csf';
+import { objectProperty, parseModule, resolveIdentifierInit, restoreLineEndings, unwrapExpression } from 'storybook/internal/csf-tools';
 
 import { groupedStoryTitle } from './story-indexer.js';
 
 const STORY_FILE = /\.stories\.[cm]?[jt]sx?(?:\?.*)?$/;
-// Keep inline and multiline runtime metadata aligned with the grouped story index.
-const TITLE_PROPERTY = /(^|[{,])(\s*title\s*:\s*)(['"`])([^'"`\r\n]+)\3(\s*,)/m;
 
+/** The object literal behind `export default`, including a typed or named one. */
+function metaObject(program) {
+  const exported = program.body.find(statement => statement.type === 'ExportDefaultDeclaration');
+  let node = unwrapExpression(exported?.declaration);
+  if (node?.type === 'Identifier') node = unwrapExpression(resolveIdentifierInit(program, node.name));
+  return node?.type === 'ObjectExpression' ? node : undefined;
+}
+
+/** Keeps runtime metadata aligned with the grouped story index. */
 export function transformStoryTitle(source, fileName) {
   if (!STORY_FILE.test(fileName)) return source;
+  // The offsets index the parsed code, whose line endings are normalized.
+  const { code, program } = parseModule(source, fileName.split('?')[0]);
+  const meta = metaObject(program);
+  const title = meta && objectProperty(meta, 'title');
+  const literal = title && unwrapExpression(title.value);
+  if (literal?.type !== 'Literal' || typeof literal.value !== 'string') return source;
 
-  const defaultExport = /\bexport\s+default\s+(?:([A-Za-z_$][\w$]*)\s*;|(?=\{))/.exec(source);
-  if (!defaultExport) return source;
-  const declaration = defaultExport[1]
-    ? new RegExp(`\\bconst\\s+${defaultExport[1]}\\b`).exec(source)
-    : defaultExport;
-  if (!declaration || declaration.index > defaultExport.index) return source;
-  const start = declaration.index;
-  const end = defaultExport[1] ? defaultExport.index : source.length;
-  const metadata = source.slice(start, end);
-  const match = metadata.match(TITLE_PROPERTY);
-  if (!match) return source;
+  const groupedTitle = groupedStoryTitle(fileName, literal.value);
+  if (groupedTitle === literal.value) return source;
 
-  const [, prefix, property, quote, originalTitle, comma] = match;
-  const groupedTitle = groupedStoryTitle(fileName, originalTitle);
-  if (groupedTitle === originalTitle) return source;
-
-  const indentation = property.match(/(?:^|\n)([^\S\r\n]*)title/)?.[1] ?? '';
-  const replacement = `${prefix}${property}${quote}${groupedTitle}${quote}${comma}\n${indentation}id: '${toId(originalTitle)}',`;
-  return source.slice(0, start) + metadata.replace(match[0], replacement) + source.slice(end);
+  // Grouping only adds a prefix, so the authored literal keeps its own quotes and escapes.
+  const prefix = groupedTitle.slice(0, groupedTitle.length - literal.value.length);
+  const start = literal.start + 1;
+  const indentation = /(?:^|\n)([^\S\n]*)$/.exec(code.slice(0, title.start))?.[1] ?? '';
+  const id = objectProperty(meta, 'id') ? '' : `,\n${indentation}id: '${toId(literal.value)}'`;
+  return restoreLineEndings(
+    `${code.slice(0, start)}${prefix}${code.slice(start, title.end)}${id}${code.slice(title.end)}`,
+    source,
+  );
 }
 
 export function storyTitlePlugin() {

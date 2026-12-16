@@ -44,8 +44,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, forwarded verbatim to every expanded
 - `label?: string` — fallback name for the stable overall group; omission uses the localized memory
   panel label. A non-empty host `aria-label` makes the host the sole overall owner; an explicitly
   empty host label stays empty
-- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens each `item`'s padding; `m` and larger keep the full padding.
-- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each memory item's bordered, filled box; `'plain'` removes the border, background and corner radius from every `item`, for use inside an already-bordered container.
+- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens each `item`'s padding; `m` and larger keep the full padding. A removed or unrecognized value falls back to `m`.
+- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each memory item's bordered, filled box; `'plain'` removes the border, background and corner radius from every `item`, for use inside an already-bordered container. A removed or unrecognized value falls back to `card`.
 
 Each memory list is canonicalized independently by nonblank `id`. Malformed rows and later
 duplicates are omitted first-wins before empty state, focus/disclosure state, confirmations, counts,
@@ -108,8 +108,12 @@ section's items exceed the 500-item render ceiling).
 falling to `<body>` when the control unmounts. Cancelling — Escape or Deny — returns focus to the
 control the confirmation replaced: the row's own action for a per-item confirmation, and
 `forget-all-button` for the bulk one. This holds through a controlled `shortTerm`/`longTerm`
-replacement that closes an open confirmation. Escape only stops propagating when it actually closed
-a confirmation, so it never blocks an enclosing dialog for nothing.
+replacement that closes an open confirmation, unless focus has meanwhile moved to another control.
+Escape only stops propagating when it actually closed a confirmation, so it never blocks an
+enclosing dialog for nothing; an Escape that ends IME composition, carries Alt/Ctrl/Meta or was
+already `preventDefault()`ed does not cancel, and arrow roving likewise ignores an already-handled
+key. Disconnecting closes an open confirmation. `.strings` reaches the composed confirmation bars
+and provenance panels.
 
 **Themeable custom properties:** `--lr-memory-panel-confidence-success-color` (default
 `var(--lr-color-success)`), `--lr-memory-panel-confidence-warning-color` (default

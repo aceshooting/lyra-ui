@@ -31,7 +31,7 @@ its builtin renderer:
 (receives `(lower, upper, upperInclusive, index)`), `samples: readonly LyraHistogramSample[] | null = null`,
 `categoryColors: readonly (readonly [category: string, color: string])[] = []`,
 `zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`,
-`seriesLabel: string = ''` (`series-label`), `withoutLimitSummary: boolean = false`
+`seriesLabel: string | undefined` (`series-label`), `withoutLimitSummary: boolean = false`
 (`without-limit-summary`, reflected; the notice stays assistive-only), and
 `roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then
 `samples`, then `values`), unavailable states and the 64-category / 40,000-cell matrix ceiling

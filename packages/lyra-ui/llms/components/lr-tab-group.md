@@ -22,6 +22,9 @@ Use `--lr-tab-group-tablist-justify` to align fitting horizontal tabs at `start`
 `end`. The default is normal flex alignment. Overflow aligns to inline-start in either
 direction so the first tab stays reachable.
 
+Whenever the active tab changes (keyboard, click or a write to `active`), the strip scrolls just
+enough to show it in full; the page does not scroll.
+
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
 
 A descriptor’s `aria-labelledby` or `aria-label` names its rendered tab. The default slot supplies the fallback name.
@@ -57,8 +60,9 @@ focus back to the strip, and `<lr-tab>.blur()` also releases More or the menu it
 collapsed tab. While the drawer module is still loading, focus stays on the visible strip. Disabled
 overflow items and an exhausted `fixed-scroll-controls` control read as unavailable and show no
 pressed state. A panel whose name matches another tab's internal projection slot (`x-tab` beside a
-tab for `x`) still renders in its own panel. Unsupported script writes of `placement`, `activation`
-and `overflow` resolve to their defaults, and removing the `active` attribute restores `''`.
+tab for `x`) still renders in its own panel. Unsupported values of `placement`, `activation` and
+`overflow`, from markup or script, resolve to their defaults at once and the attribute is rewritten;
+removing the `active` attribute restores `''`.
 
 In a host with a definite block size, `fill-body` (`fillBody`) stretches the active panel to the
 body's block size and moves scrolling into the panel content, the same attribute `lr-card` and

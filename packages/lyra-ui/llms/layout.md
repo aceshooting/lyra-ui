@@ -1198,7 +1198,7 @@ logical positioning, so both cues and gradients mirror under RTL and rotate to t
 vertical scroller. Before the first client measurement, both cues are hidden and both optional
 controls are disabled, so server-rendered markup never advertises a false scroll direction. A control
 that has focus when it reaches its edge and disables, or is removed by turning `controls` off, hands
-focus to the viewport rather than dropping it to `<body>`. The controls scroll with the viewport's
+focus to the viewport rather than dropping it to `<body>`. `:state(focus-visible)` is set on the host while the viewport has keyboard focus. The controls scroll with the viewport's
 own `scroll-behavior` (smooth by default, or an author `::part(viewport)` override), and instantly
 under reduced motion, including an inherited `data-lr-motion="reduce"`. Under forced colors a
 hovered or pressed control paints `Highlight`/`HighlightText` and a disabled one `GrayText`.
@@ -1247,6 +1247,9 @@ Use `--lr-tab-group-tablist-justify` to align fitting horizontal tabs at `start`
 `end`. The default is normal flex alignment. Overflow aligns to inline-start in either
 direction so the first tab stays reachable.
 
+Whenever the active tab changes (keyboard, click or a write to `active`), the strip scrolls just
+enough to show it in full; the page does not scroll.
+
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
 
 A descriptor’s `aria-labelledby` or `aria-label` names its rendered tab. The default slot supplies the fallback name.
@@ -1282,8 +1285,9 @@ focus back to the strip, and `<lr-tab>.blur()` also releases More or the menu it
 collapsed tab. While the drawer module is still loading, focus stays on the visible strip. Disabled
 overflow items and an exhausted `fixed-scroll-controls` control read as unavailable and show no
 pressed state. A panel whose name matches another tab's internal projection slot (`x-tab` beside a
-tab for `x`) still renders in its own panel. Unsupported script writes of `placement`, `activation`
-and `overflow` resolve to their defaults, and removing the `active` attribute restores `''`.
+tab for `x`) still renders in its own panel. Unsupported values of `placement`, `activation` and
+`overflow`, from markup or script, resolve to their defaults at once and the attribute is rewritten;
+removing the `active` attribute restores `''`.
 
 In a host with a definite block size, `fill-body` (`fillBody`) stretches the active panel to the
 body's block size and moves scrolling into the panel content, the same attribute `lr-card` and
@@ -1662,8 +1666,9 @@ fires a non-cancelable `lr-step-select`, and the host decides whether/how `steps
 step. A non-empty `steps` array always wins. `goTo()`, `next()` and `previous()` read the children as
 they are at the call, so a step appended or un-hidden in the same turn is reachable at once. A focused
 step that `linear` locks hands focus to the current tab stop. The child-mode list never scrolls, so it
-takes no edge fade and no read-only scroll stop. Unsupported script writes of `orientation`,
-`narrowOrientation` and `orientationBreakpointBasis` resolve to their defaults, and removing the
+takes no edge fade and no read-only scroll stop. Unsupported values of `orientation`,
+`narrowOrientation` and `orientationBreakpointBasis`, from markup or script, resolve to their defaults
+at once and the attribute is rewritten; removing the
 `active` attribute restores `''`.
 
 ```html
@@ -2450,7 +2455,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 - `value: string = ''` — the currently selected item's `value`. Removing the attribute, or
   assigning `null`/`undefined`, clears it to `''`. An `lr-change-request` listener that accepts
   the proposal by assigning the proposed `value` itself completes the selection: focus moves to
-  that segment and `lr-activate` fires (no `lr-change`, since the listener made the change).
+  that segment and `lr-activate` fires (no `lr-change`, since the listener made the change). If it
+  also calls `preventDefault()`, focus still moves but `lr-activate` does not fire.
 - `label: string = ''` — field caption and accessible-name fallback. Property-only naming keeps
   its existing `aria-label` value on the internal `role="radiogroup"`.
 - `labelDisplay: LyraLabelDisplay = 'hidden'` (reflected, attribute `label-display`) — shared
@@ -2478,7 +2484,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   `m`/`medium`, `l`/`large`), so migrating from either upstream is a tag rename with no attribute
   rewrite. Before 8.0.0 this component carried its own six-tier scale that had drifted from that
   one; `m` is still the default, but the tiers now resolve to the shared control heights, paddings
-  and font sizes rather than to this component's former private values.
+  and font sizes rather than to this component's former private values. Unsupported values, and
+  removing the attribute, normalize to `'m'`, and an unsupported attribute is rewritten.
 - `layout: 'scroll' | 'wrap' | 'grid' = 'scroll'` (reflected; type `LyraSegmentedLayout`; an unsupported value normalizes to `scroll`) — `scroll`
   keeps one horizontally scrolling row with edge fades, each label on a single line. `wrap` breaks segments onto as many rows as
   the width needs; `grid` places them in `--lr-segmented-columns` (default `3`) equal columns. Both
@@ -2504,7 +2511,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   key is about to select a segment whose value differs from `value`, which still holds
   `previousValue` while it dispatches. Cancelable: `preventDefault()` keeps the current selection,
   and neither `lr-change` nor `lr-activate` fires. A listener may instead resolve it by assigning
-  `value` itself, which also suppresses the built-in commit. Re-picking the current value never asks.
+  `value` itself, which also suppresses the built-in commit; assigning the proposed value moves focus
+  to that segment. Re-picking the current value never asks.
 - `lr-change` (`detail: { value }`) — fired when the selected value changes via click or keyboard.
 - `lr-activate` (`detail: { value }`) — fired on **every** activation of a non-disabled
   segment (a click, or an Arrow/Home/End key that lands on one), whether or not the selection
@@ -3895,6 +3903,7 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   width or intercepting pointer activation. Expanded meta stays inline. The same content
   describes the native link or button in both modes. End-slot placement is unchanged.
 - `disabled: boolean = false` (reflected) — prevents activation while retaining the item in the rail.
+  The disclosure of an item with `children` is disabled too; set `expanded` to show or hide them.
 - `current: boolean = false` (reflected) — marks this as the destination for the current page/view;
   reflects `aria-current="page"` on `[part='base']` and drives the current visual treatment. The rail
   has no built-in routing, so the consumer sets this per item (e.g. by comparing `href` against the
@@ -3930,8 +3939,8 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   and the disclosure, while each keeps its own activation, focus order and focus ring. An
   unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
   current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
-  fill of a current item mixes from its own current fill, and a disabled row paints no hover fill
-  on its disclosure.
+  fill of a current item mixes from its own current fill. A disabled row paints no hover fill of
+  its own, but its disclosure, which stays operable, keeps one.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The
@@ -3953,8 +3962,8 @@ default commit even when it assigns the value the property already held. Not emi
 vetoed or listener-resolved request (`detail: { expanded }`). `lr-activate` — bubbles, emitted when
 the item's own enabled base link or button is activated (`detail: { item }`).
 
-Disabling a focused item, or removing the children of an item whose disclosure held focus, moves
-focus to the item's base control or the rail instead of dropping it to the document.
+Disabling a focused item, or removing all children of an item whose disclosure or children held
+focus, moves focus to the item's base control or the rail instead of dropping it to the document.
 
 **Methods:** `focus(options?: FocusOptions): void` moves focus to the internal native link or
 button; a call before the first render is applied once it renders. `blur(): void` removes focus
@@ -6288,7 +6297,7 @@ until something else registers it, the same trade `icon-button-register.js` docu
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000
   entries per string-array field. Create and reassign a new record after changes (the same record is
   ignored). Writing `null` or
-  `undefined` clears the value; reads remain the canonical non-null empty record. Built-in controls
+  `undefined` clears the value and discards every pending debounced draft; reads remain the canonical non-null empty record. Built-in controls
   use strings/string arrays; if an untyped boundary supplies a boolean, `false` is canonical empty
   and omitted while `true` remains set. Custom controls instead use their adapter's `isEmpty` or
   `clearValue` contract, so either boolean can be meaningful in a custom domain. A write that

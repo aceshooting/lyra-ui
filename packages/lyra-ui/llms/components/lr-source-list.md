@@ -25,6 +25,8 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 
 ### `lr-source-list`
 
+A list writes item roles onto its children only while connected. A slotted card whose `source-id` was removed reports `itemId: ''` and its `lr-toggle` is still contained.
+
 **Properties:**
 
 - `expanded: boolean = false` (reflected) — whether the card list is currently shown. Starts
@@ -84,6 +86,8 @@ tokens — `--lr-color-border`, `--lr-color-surface`,
 **Optional peer deps:** none.
 
 ### `lr-source-card`
+
+Removing the `source-id` attribute restores `''`, so `lr-toggle` reports `itemId: ''`; `lr-open` reports `href: undefined` once `href` is removed.
 
 The excerpt toggle’s accessible name combines its visible localized text with the source title.
 

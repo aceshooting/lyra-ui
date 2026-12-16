@@ -24,6 +24,17 @@ export function normalizeStoryPresentation(globals = {}) {
   };
 }
 
+/** Read the `globals=name:value;name:value` selection of a manager or preview URL. */
+export function storyGlobalsFromUrl(href) {
+  const serialized = new URL(href).searchParams.get('globals') ?? '';
+  return Object.fromEntries(
+    serialized
+      .split(';')
+      .map((entry) => entry.split(':', 2))
+      .filter(([name, value]) => name && value),
+  );
+}
+
 const COLOR_PROPERTIES = {
   surface: '--lr-theme-color-surface-default',
   text: '--lr-theme-color-text-normal',

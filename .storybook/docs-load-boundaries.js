@@ -52,15 +52,27 @@ function hasEditableBuilder(view) {
     host.isConnected && typeof host.themeBuilder?.change === 'function' && host.querySelector('.tb-builder'));
 }
 
-/** Recover stale deployment chunks once, preserving a mounted editor's local recovery. */
+/** Identifies the loaded build by its content-hashed entry module. */
+function loadedBuild(view) {
+  return view.document.querySelector?.('script[type="module"][src]')?.getAttribute('src') || '1';
+}
+
+/** Recover stale deployment chunks once per build, preserving a mounted editor's local recovery. */
 export function installDocsPreloadRecovery(view) {
   const recover = () => {
     if (hasEditableBuilder(view)) return;
     const key = 'lr-docs-reloaded-after-preload-error';
-    if (!view.sessionStorage.getItem(key)) {
-      view.sessionStorage.setItem(key, '1');
-      view.location.reload();
+    const build = loadedBuild(view);
+    try {
+      const storage = view.sessionStorage;
+      if (storage.getItem(key) && storage.getItem(`${key}-build`) === build) return;
+      storage.setItem(`${key}-build`, build);
+      storage.setItem(key, '1');
+    } catch {
+      // Without storage a reload could not be limited, so leave the failure to its caller.
+      return;
     }
+    view.location.reload();
     // Do not preventDefault: the failed import must still reject for its caller.
   };
   view.addEventListener('vite:preloadError', recover);

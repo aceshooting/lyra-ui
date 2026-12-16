@@ -81,7 +81,7 @@ documented WebKit guard first.
 
 | | |
 |---|---|
-| Supported | **≥ 22** for Lyra UI and contributor tooling; the asset-only flag companion retains Node ≥ 20 |
+| Supported | **≥ 22** for every published package and contributor tooling |
 | Proven by CI | Node 22 on primary and platform-contract jobs, including packed consumers |
 | Module format | ESM only. No CommonJS entry point, no `require()` path. |
 

@@ -83,7 +83,7 @@ until something else registers it, the same trade `icon-button-register.js` docu
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000
   entries per string-array field. Create and reassign a new record after changes (the same record is
   ignored). Writing `null` or
-  `undefined` clears the value; reads remain the canonical non-null empty record. Built-in controls
+  `undefined` clears the value and discards every pending debounced draft; reads remain the canonical non-null empty record. Built-in controls
   use strings/string arrays; if an untyped boundary supplies a boolean, `false` is canonical empty
   and omitted while `true` remains set. Custom controls instead use their adapter's `isEmpty` or
   `clearValue` contract, so either boolean can be meaningful in a custom domain. A write that

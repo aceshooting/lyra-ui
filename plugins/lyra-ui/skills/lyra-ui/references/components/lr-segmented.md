@@ -69,7 +69,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 - `value: string = ''` — the currently selected item's `value`. Removing the attribute, or
   assigning `null`/`undefined`, clears it to `''`. An `lr-change-request` listener that accepts
   the proposal by assigning the proposed `value` itself completes the selection: focus moves to
-  that segment and `lr-activate` fires (no `lr-change`, since the listener made the change).
+  that segment and `lr-activate` fires (no `lr-change`, since the listener made the change). If it
+  also calls `preventDefault()`, focus still moves but `lr-activate` does not fire.
 - `label: string = ''` — field caption and accessible-name fallback. Property-only naming keeps
   its existing `aria-label` value on the internal `role="radiogroup"`.
 - `labelDisplay: LyraLabelDisplay = 'hidden'` (reflected, attribute `label-display`) — shared
@@ -97,7 +98,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   `m`/`medium`, `l`/`large`), so migrating from either upstream is a tag rename with no attribute
   rewrite. Before 8.0.0 this component carried its own six-tier scale that had drifted from that
   one; `m` is still the default, but the tiers now resolve to the shared control heights, paddings
-  and font sizes rather than to this component's former private values.
+  and font sizes rather than to this component's former private values. Unsupported values, and
+  removing the attribute, normalize to `'m'`, and an unsupported attribute is rewritten.
 - `layout: 'scroll' | 'wrap' | 'grid' = 'scroll'` (reflected; type `LyraSegmentedLayout`; an unsupported value normalizes to `scroll`) — `scroll`
   keeps one horizontally scrolling row with edge fades, each label on a single line. `wrap` breaks segments onto as many rows as
   the width needs; `grid` places them in `--lr-segmented-columns` (default `3`) equal columns. Both
@@ -123,7 +125,8 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   key is about to select a segment whose value differs from `value`, which still holds
   `previousValue` while it dispatches. Cancelable: `preventDefault()` keeps the current selection,
   and neither `lr-change` nor `lr-activate` fires. A listener may instead resolve it by assigning
-  `value` itself, which also suppresses the built-in commit. Re-picking the current value never asks.
+  `value` itself, which also suppresses the built-in commit; assigning the proposed value moves focus
+  to that segment. Re-picking the current value never asks.
 - `lr-change` (`detail: { value }`) — fired when the selected value changes via click or keyboard.
 - `lr-activate` (`detail: { value }`) — fired on **every** activation of a non-disabled
   segment (a click, or an Arrow/Home/End key that lands on one), whether or not the selection

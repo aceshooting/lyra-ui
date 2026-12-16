@@ -34,6 +34,12 @@ the collection to publish record changes. Canonical records, id/order indexes, a
 projection are reused across selection and presentation changes. Replace a custom grouping callback
 when its behavior changes, or issue a keyless `requestUpdate()` to refresh its projection.
 
+A non-array `chunks`, `selectedChunkIds` or `groupOrder` reads as empty. `sort`, `grouping` and
+`presentation` read as `'score'`, `'none'` and `'expanded'` when the attribute is removed or holds
+an unsupported value; a removed `active-chunk-id` or `error-text` reads as `''`. Clearing or
+replacing `dataSource` with an invalid provider drops the previous provider's selection resolution,
+so no stale selection failure appears.
+
 A localized `[part="limit"]` note reports retained and assigned-source counts above the input
 ceiling, using the effective locale. Initial truncation is silent; a later transition into input
 truncation is announced politely. Virtualization continues to window the admitted result set.

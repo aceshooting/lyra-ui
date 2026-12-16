@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify`, `katex`, `marked`, `shiki` — see `llms/peers.md`
+- **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 24 parts, 61 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `code-block`: `--lr-code-block-tab-size`, `--lr-markdown-code-bg`, `--lr-markdown-code-block-font-size`, `--lr-markdown-code-block-line-height`, `--lr-markdown-code-block-padding`, `--lr-markdown-code-block-radius`; `content`: `--lr-markdown-font-mono`, `--lr-markdown-max-height`; `table`: `--lr-markdown-table-header-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -95,8 +95,8 @@ uses for its own `[part="body"]`.
   page request an arbitrary URL as soon as it renders. With `without-images`, every Markdown image
   renders as its alt text, exactly like a refused URL, and the finished HTML is enforced too:
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
-  `<image>`/`<feImage>` are removed, and `<video>` loses its `poster`. In `sanitize` mode authored
-  `<style>` elements are also removed; `trusted` mode does not inspect authored CSS. Changing it
+  `<image>`/`<feImage>` are removed, and `<video>` loses its `poster`. `sanitize` mode always removes
+  authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
   `<lr-markdown without-images></lr-markdown>`.
 - `withoutGfm: boolean = false` (attribute `without-gfm`) — disables GitHub-flavored Markdown

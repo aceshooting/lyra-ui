@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-3d`, `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom` — see `llms/peers.md`
+- **Optional peers** `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom`; `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
 - **Themeable via** 43 parts, 18 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `focus-halo`: `--lr-graph-focus-halo-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -24,7 +24,8 @@ or `'webgl'`; invalid values normalize to `'builtin'`. The 3D view lazily reques
 `@aceshooting/lyra-3d/graph` when WebGL is selected; 2D ignores this preference. Failure falls
 back to built-in spatial rendering and then the paginated list. Localized feedback accompanies
 `lr-engine-fallback` with `{ from, to, reason }`; reasons are `'unavailable'`, `'unsupported'`,
-`'context-lost'` or `'error'`.
+`'context-lost'` or `'error'`. Re-assigning the current `engine` value retries a failed 3D
+renderer without refreshing data (it never re-queries `graphSource`).
 
 **Custom 3D bodies:** `nodeRenderer: LyraGraphNodeRenderer | null | undefined = undefined`
 (property only) supplies a synchronous mesh callback for local `view="3d" engine="webgl"` scenes.
@@ -42,7 +43,8 @@ Geometry is copied without changing caller buffers. Limits are 64 triangles per 
 Mixed-scene storage preflight can refuse a smaller scene when combined staging/sorting costs
 exceed its bounds. The callback runs in cancellable scheduled slices; each callback itself is
 trusted synchronous application code. Promise results, accessors, shared/resizable buffers and
-invalid geometry are refused. Assign a new callback identity to refresh captured application data;
+invalid geometry are refused; plain mesh records and Float32Arrays from another realm (an iframe)
+are admitted. Assign a new callback identity to refresh captured application data;
 hover, selection, theme and camera changes preserve the admitted geometry. Reset with `null` or
 `undefined`. Source-provider, builtin, 2D and list branches retain standard nodes and show a
 localized availability notice without invoking the callback. Keyboard/list identities and labels
@@ -75,14 +77,19 @@ optional Uint16Array columns are `category`, `edgeCategory`. Required Uint32Arra
 checks lengths, coordinates and indices; coordinates are bounded to ±10,000,000 graph units.
 Assign a new immutable object after changes. Column edge IDs are `column-edge-${row}`.
 Built-in/list alternatives page all admitted rows in groups of 200. Columns in 2D report invalid
-data rather than displaying stale arrays.
+data rather than displaying stale arrays: the error part replaces the loading state at once and is
+announced assertively whenever columns become unusable (invalid data, or a switch to 2D). The
+`ids`, `labels` and `categories` arrays are copied once, by index, at admission (labels capped at
+4 MiB in total), so later reads, iterators or proxies cannot change admitted text; a column that
+throws while being read is rejected.
 
 A node-link diagram whose default 2D force layout uses `d3-force`. Set `view="3d"` for an
 orbitable perspective view of real x/y/z positions, or `view="list"` for a visible, paginated
 list of all admitted graph items. The 3D and list views require no optional peer.
 
 **Complete graph provider:** `graphSource: GraphSource | undefined` (attribute: false)
-takes precedence over `nodes` and `edges`; an invalid defined source fails visibly. Setting
+takes precedence over `nodes` and `edges`; an invalid defined source fails visibly, including one
+that replaces a working source (the previous source's records are cleared, not kept). Setting
 `undefined` restores the current legacy arrays. `GraphSource` is
 `LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>`; see the
 [shared graph-source protocol](../shared/events-and-types.md). Record keys are `node:<id>` or
@@ -225,7 +232,7 @@ spatial/list mode, or undefined for a missing/hidden node or 2D view. `getNodePo
 returning x/y, now world x/y for spatial/list modes. `getNodeScreenPosition(id)` returns projected
 CSS `{ x, y }` relative to the host border-box top-left; add the host's `getBoundingClientRect()`
 left/top for viewport overlays. It returns undefined in list view, for missing/hidden nodes or
-points behind the spatial near plane. Screen coordinates may lie outside the viewport; world
+points behind the spatial near plane, and while the 3D surface has no visible box. Screen coordinates may lie outside the viewport; world
 coordinates must never be passed directly to a viewport-positioned popover.
 
 Spatial parts: `spatial-toolbar`, `spatial-control`, `spatial-canvas`, `spatial-instructions`,
@@ -360,7 +367,9 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   force mode. Switching `layout` at runtime repositions every node without a tween. The layering
   algorithm itself lives in the standalone, dependency-free `layeredLayout()` export
   (`@aceshooting/lyra-ui/utilities/layered-layout`), reusable by any other layered-diagram consumer
-- `renderer: 'svg' | 'canvas' = 'svg'` — `'canvas'` swaps the per-node/per-link SVG DOM for a single
+- `renderer: 'svg' | 'canvas' = 'svg'` — a removed or unsupported value resolves to `'svg'`, as an
+  unsupported `fitTo` resolves to `'none'`, `selectionMode` to `'none'`, and `nodeLabels` to unset.
+  `'canvas'` swaps the per-node/per-link SVG DOM for a single
   DPR-aware `<canvas>`; every event/method/property behaves identically to `'svg'`, with hit-testing
   resolved via an offscreen color-picking canvas instead of DOM event targets. Trade-offs: no
   `::part(node)`/`::part(link)` styling (pixels, not elements — theme via cssprops instead), no
@@ -524,7 +533,8 @@ module fails closed through the localized `part="error"` alert. Install with
 - `width`/`height` are also live-reactive post-mount: changing either re-centers the `forceCenter`
   force on the new midpoint and nudges the simulation via `alpha(0.1).restart()`, in addition to
   resizing the rendered `viewBox` — both branches apply independently, so setting `width` and
-  `chargeStrength` in the same synchronous batch retunes both, not just one.
+  `chargeStrength` in the same synchronous batch retunes both, not just one. A relative size (`em`,
+  `rem`, `vw`, `vh`) is resolved again after a reparent, an adoption or a theme change.
 - zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); in the
   2D view, pan/zoom/drag are still pointer-only with no keyboard equivalent (the 3D view's camera keys are listed above). Links (`<line part="link">`) are now
   keyboard-operable too (`tabindex="0"`, `role="button"`, `aria-label`, Enter/Space), matching nodes.
@@ -579,6 +589,14 @@ of the box with no host styling required); a host typically computes the set fro
 it back — `lr-knowledge-graph-explorer`'s own `highlight` property is exactly this composition,
 built-in. Empty (the default) renders every node/edge at full opacity, unchanged from today.
 
+Selection changes are compared by their canonical id lists, so adding a duplicate or blank id
+announces nothing, and a non-array value assigned from untyped code reads as an empty selection.
+The double-activation expand gesture is keyed by node id: a node reorder between the two presses
+emits no `lr-node-expand`. When a re-render replaces the focused item's element (a `nodeTypes`
+shape, `renderer`, `withEdgeLabels` or `nodeLabels` change) focus returns to the same item only if
+it was lost; removing every node moves focus to the empty state. A keyboard move whose focus
+lands after an update never pulls focus back from elsewhere on the page.
+
 An activation listener that replaces controlled selection, active graph data, view, renderer,
 selection mode, hidden types or the host connection retires the originating action: it emits no later selection proposal from that
 activation. A subsequent activation uses the current graph normally. This applies to both array
@@ -600,6 +618,20 @@ to a node, or to fit the whole graph), both resolving once the tween settles. `l
 coalescing every source that can move a rendered node's screen position — a pan/zoom gesture, a
 `focusNode()`/`fit()` tween, and every simulation tick — so a consumer anchoring its own UI (e.g. a
 details popover) to a node's `getBoundingClientRect()` can re-read it from this event instead of
-polling its own `requestAnimationFrame` loop.
+polling its own `requestAnimationFrame` loop. The tween duration reads `--lr-transition-base` in
+either CSS time unit (`180ms`, `0.3s`). A `fit()` whose nodes are all removed mid-tween, or a
+`focusNode()` whose node is removed, settles to `false` without moving the camera; a camera call
+deferred while the host is unmeasurable settles once it is measured, even with no drawable graph.
+In `renderer="canvas"`, pointer math accounts for ancestor CSS transforms (as `getNodeScreenPosition()`
+does), a node drag never also pans, a node drag in either renderer ends any running camera tween (as a pan does), and a new canvas surface starts from its own identity camera.
+In the 3D view, the WebGL companion fits the first non-empty scene it receives and a `fit()` waits for
+the current data to reach it; a context-lost companion is never driven while the builtin renderer
+stands in. Hits, Shift-pan and screen positions account for ancestor transforms, the builtin
+backing store is capped by pixel area, and labels that are not own string data fall back to the id.
+The companion's style follows the host's `data-lr-motion` scope and `dir`, and both canvases
+re-resolve after a device-pixel-ratio change. Engine-reported positions are admitted only as own
+finite numbers within the authored-position bounds. Custom-node and glow notices are announced
+independently. Edges without an `id` whose `source->target` collides with an explicit id get a
+disambiguated identity that never collides with any other edge.
 
 ---

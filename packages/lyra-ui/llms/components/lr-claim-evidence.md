@@ -17,6 +17,8 @@
 
 ## `lr-claim-evidence`
 
+When the focused claim disappears, focus moves to the active surviving claim, or to the region when none remain. `.strings` overrides reach the composed badges and empty state.
+
 Controlled claim-by-claim grounding audit relating `GroundedClaim[]` to complete `Citation[]`
 records. Dangling citation ids are ignored rather than rendered as invented evidence.
 

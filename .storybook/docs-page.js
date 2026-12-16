@@ -11,13 +11,7 @@ import {
 import { createElement, Fragment } from 'react';
 
 import componentImports from 'virtual:lyra-component-imports';
-import customElements from '../packages/lyra-ui/custom-elements.json';
-import {
-  buildComponentMetadataIndex,
-  componentMetadataPresentation,
-} from './component-metadata.js';
-
-const componentMetadataByTag = buildComponentMetadataIndex(customElements);
+import componentMetadata from 'virtual:lyra-component-metadata';
 
 /**
  * The autodocs page reproduces Storybook's default block order and adds the CEM-derived maturity /
@@ -44,9 +38,7 @@ function componentTag(resolvedMeta) {
 }
 
 function metadataBlock(resolvedMeta) {
-  const metadata = componentMetadataPresentation(
-    componentMetadataByTag.get(componentTag(resolvedMeta)),
-  );
+  const metadata = componentMetadata[componentTag(resolvedMeta)];
   if (!metadata) return null;
   return createElement(
     'section',

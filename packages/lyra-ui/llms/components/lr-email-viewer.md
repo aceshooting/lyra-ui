@@ -40,11 +40,14 @@ per-instance `strings` after the message loads updates it without reparsing the 
 When `foldQuotes` is enabled, `search(query)` reveals matching supported plain-text and HTML quoted
 replies before navigating. Reveal uses the shared text index's Unicode normalization, whitespace
 collapse, soft-hyphen removal, locale matching, and query/work bounds, so padded or normalized
-queries reveal the same quote as ordinary matching text. Folding remains opt-in.
+queries reveal the same quote as ordinary matching text. Each outermost quote is scanned once, and a
+match opens every quote enclosing it, so nested replies are not re-scanned. Folding remains opt-in.
+Changing `src` retires a pending `anchor` retry aimed at the previous message.
 
 Parser output is admitted through a bounded direct-data projection: malformed optional fields,
 recipients, and attachment entries are omitted without discarding later valid siblings. Accepted
-string, `Uint8Array`, and `ArrayBuffer` attachment bytes are copied before use, and every
+string, `Uint8Array` (identified by its internal type, not `Symbol.toStringTag`, so a `DataView`
+or another typed array is omitted), and `ArrayBuffer` attachment bytes are copied before use, and every
 `lr-attachment-open` creates a fresh Blob, so later source mutation cannot change event bytes.
 
 Sanitized HTML uses the passive-document profile: anchors, form controls, and custom elements are

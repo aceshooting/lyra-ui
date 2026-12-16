@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify`, `katex`, `marked`, `shiki` — see `llms/peers.md`
+- **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 24 parts, 8 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `cell`: `--lr-notebook-viewer-active-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -63,14 +63,17 @@ default when unset; `'none'` removes the cap); invalid CSS
 LyraAnchorKind[] = ['node-path', 'fragment']` (this viewer's supported `LyraAnchor.kind` values for
 the shared anchor-target contract). The inherited carrier fields `highlights: readonly LyraHighlight[] = []`
 (property only) and `activeHighlightId: string | null = null` (attribute `active-highlight-id`)
-paint every highlight entry that resolves to a cell index (capped at 100 painted highlights), each
+paint every highlight entry that resolves to a cell index (capped at 100 painted highlights;
+unresolved and same-cell entries do not count toward the cap), each
 tinted by its tone and, when its `id` matches `activeHighlightId`, outlined. Use
 `anchor: LyraAnchor | string | null = null` or `scrollToAnchor()` for notebook-cell navigation.
 
 **Methods:** `search(query)` resolves the match count over cell sources and text outputs — a
-matching cell counts as one match (empty/whitespace query behaves like `clearSearch()`);
-queries are capped at 4,096 code units and one pass at 4,000,000 source/output code units, with
-`matchCountExact: false` reporting a truncated lower bound;
+matching cell counts as one match (an empty/whitespace or non-string query behaves like
+`clearSearch()`); queries are capped at 4,096 code units and one pass at 4,000,000 source/output
+code units, plus at most 4,000,000 raw output code units inspected while HTML/SVG tags and
+comments, ANSI escapes and JSON structure are stripped, with `matchCountExact: false` reporting a
+truncated lower bound;
 `searchNext()`/`searchPrevious()` advance/step back through matches, scrolling to and marking the
 target cell with the persistent active-cell paint, and each resolves `true` once the active match
 moved or `false` when there are none, the target cell could not be shown, or a newer search, a
@@ -79,7 +82,9 @@ resolves, so one find-in-page host can drive them all; `clearSearch()` clears th
 matches. A superseded `search()` emits no `lr-search-change`.
 
 **Events:** `lr-load` — `detail: { cellCount, language }`, fired once a notebook has been parsed
-and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`).
+and validated (`language` from `metadata.language_info.name`/`kernelspec.language`, else `''`);
+the composed code blocks' own `lr-load` never reaches the host. The viewer's `strings` overrides
+are forwarded to its composed markdown, code-block and JSON children.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`, including
 canonical source reset and effective-locale re-evaluation. When an HTML or SVG output cannot be sanitized,
 `lr-viewer-diagnostic` reports `notebook-sanitizer-unavailable` with `fatal: false`; an HTML or SVG

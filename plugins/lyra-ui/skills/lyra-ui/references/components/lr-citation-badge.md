@@ -17,6 +17,8 @@
 
 ## `lr-citation-badge`
 
+A whitespace-only `label` counts as absent. Under forced colors, hover and press draw a system outline.
+
 An inline `[n]` citation marker with a hover or keyboard-focus preview popover (the focused control matches `:focus-visible` and no pointer press preceded it) and confidence/verification-status
 coloring. First-party invention (no Web Awesome equivalent). Meant to sit inline in a chat message's
 text, each badge carrying a `source-id` that matches a corresponding `<lr-source-card>` shown

@@ -239,7 +239,7 @@ component and a release blocker for a new one.
 - **A standalone helper function's usage example in `llms/<family>.md` imports from its own
   granular subpath, never the bare `@aceshooting/lyra-ui` root.** The root registers nothing
   (registration side effects live in `src/all.ts`, reached as `@aceshooting/lyra-ui/all.js`), but it
-  re-exports the whole library's public classes and types, so importing it just to call one helper
+  re-exports the library's curated public types and helpers, so importing it just to call one helper
   (e.g. `confirm()`/`toast()`) puts that entire named-export graph in front of the consumer's
   bundler and leans the example's correctness on tree-shaking a consumer's build may not perform
   (a `sideEffects: false` misconfiguration, a CommonJS interop step, a `dev` build). A granular

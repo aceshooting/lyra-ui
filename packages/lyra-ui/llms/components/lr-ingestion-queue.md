@@ -173,8 +173,11 @@ fallback text and action semantics apply. Historical failures stay quiet on page
 and reconnect even with `announce`; loading/errors use localized source status announcements.
 
 Same-source assignment or keyless `requestUpdate()` refreshes source/revision. Named paints and
-string overrides reuse the current page; reconnect replays the current bounded request. Changes to
-source, revision, refresh intent or connection revoke obsolete work. Requests receive an abort
+string overrides reuse the current page; reconnect replays the current bounded request. A detached
+queue defers source and page changes to its next connection, so a same-task DOM move loads the
+latest page; a real disconnect or adoption releases the provider binding and its rows. Changes to
+source, revision, refresh intent or connection revoke obsolete work, and a change made while the
+queue is rebinding (for example from a provider abort listener) is applied rather than dropped. Requests receive an abort
 signal and stale results cannot publish; the provider owns callback execution cost and cooperation
 with cancellation. Rapid changes retain bounded active work and latest intent, without page history
 or a complete queue cache.

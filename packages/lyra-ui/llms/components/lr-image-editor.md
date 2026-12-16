@@ -16,7 +16,7 @@
 
 ## `lr-image-editor`
 
-Use `src` for the photo and `alt` for its accessible description. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
+Use `src` for the photo and `alt` for its accessible description. `alt` is unset by default, which names the preview with the localized image-editor label; an explicit `alt=""` marks the preview decorative while no markup tool is active. Remote image servers must permit anonymous CORS access so the browser can read and export pixels. A caller-owned object URL can load a local file.
 
 The editor offers exposure, contrast, highlights, shadows, saturation, vibrance, warmth, tint and vignette. Select Original, Monochrome or Vivid to replace the color adjustments while keeping the crop and orientation. Choose a crop aspect ratio, size and position, rotate clockwise by quarter turns, or flip horizontally or vertically. The Straighten slider supports −10° to +10° in 0.1° increments and zooms enough to cover the frame. Enter a value beside any slider, including crop size and position, and press Enter or leave the field to apply it. Before shows the source image. After shows the edited result.
 

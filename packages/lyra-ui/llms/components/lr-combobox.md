@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify` — see `llms/peers.md`
+- **Optional peers** `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 43 parts, 58 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `combobox`: `--lr-combobox-gap`, `--lr-combobox-radius`; `form-control-label`: `--lr-form-control-required-content`; `listbox`: `--lr-theme-scrollbar-color`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-width`; `option-badge`: `--lr-combobox-option-badge-bg`
 - **Documented with** `lr-option` (same section below)
@@ -261,7 +261,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   92vw default used to shorten the listbox against its own trigger in exactly the full-width case
   `sync` exists for, and `lr-popup` never applied it either. It still applies with `sync` unset.
   A change applies live while the listbox is open: setting it sizes the open listbox, and unsetting
-  it releases the copied width
+  it releases the copied width. An unsupported value, or removing the attribute, unsets it
 - `clearable: boolean = false` (reflected) — displays the clear button while there is something to
   clear on **either** axis this control owns: a committed selection, or _visible_ filter text. See
   "the clear button covers two axes" below
@@ -344,8 +344,9 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   most 2,000 rows/250,000 aggregate text units, skips malformed or hostile rows, and never trusts a
   provider to enforce the ceiling. A current rejection clears stale rows and renders a localized
   failed-source dialog with a retry control in place of the listbox; Tab from the input reaches the
-  retry control without closing the popup, focus leaving the popup closes it, and a keyboard retry
-  returns focus to the input. That visible state is not a shadow live region. The same localized message is appended
+  retry control without closing the popup, focus leaving the popup closes it (committing typed text
+  under `commit="text"`), and a keyboard retry returns focus to the input. Replacement
+  `source-error` content counts as part of the popup, also when a wrapper forwards it through a slot. That visible state is not a shadow live region. The same localized message is appended
   to `[data-lr-live-region="assertive"]` in the document for each fresh post-mount rejection,
   including an identical retry, while raw caught error text stays out of the UI.)
 - `sourceDelay: number = 200` (attribute `source-delay` — debounce in ms between the last keystroke

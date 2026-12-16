@@ -55,7 +55,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `readonly` (default `false`) keeps the signature focusable and submittable while blocking drawing
-  and clearing. Setting it discards an in-progress stroke.
+  and clearing. Setting it, or disabling the pad or its fieldset, discards an in-progress stroke.
 
 - `name: string = ''` (reflected) — the form entry name.
 - `label: string = ''` — visible label text, before the `label` slot.
@@ -123,7 +123,8 @@ as fractions of the box) and `LyraSignaturePadEventMap`; constants `SIGNATURE_PA
 `--lr-signature-pad-fill`, `--lr-signature-pad-border-color` and `--lr-signature-pad-radius`
 style the drawing surface. Use `--lr-signature-pad-hover-border-color` and
 `--lr-signature-pad-invalid-border-color` for its hover and validation states. The invalid border
-falls back to `--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
+falls back to `--lr-form-control-invalid-border-color`, then `--lr-color-danger`, and yields while
+the surface holds focus.
 `--lr-signature-pad-clear-hover-bg` and `--lr-signature-pad-clear-active-bg` set the clear
 button's hover and pressed backgrounds independently. The
 required marker takes the shared `--lr-form-control-required-content`,

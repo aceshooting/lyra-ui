@@ -33,8 +33,9 @@ fires a non-cancelable `lr-step-select`, and the host decides whether/how `steps
 step. A non-empty `steps` array always wins. `goTo()`, `next()` and `previous()` read the children as
 they are at the call, so a step appended or un-hidden in the same turn is reachable at once. A focused
 step that `linear` locks hands focus to the current tab stop. The child-mode list never scrolls, so it
-takes no edge fade and no read-only scroll stop. Unsupported script writes of `orientation`,
-`narrowOrientation` and `orientationBreakpointBasis` resolve to their defaults, and removing the
+takes no edge fade and no read-only scroll stop. Unsupported values of `orientation`,
+`narrowOrientation` and `orientationBreakpointBasis`, from markup or script, resolve to their defaults
+at once and the attribute is rewritten; removing the
 `active` attribute restores `''`.
 
 ```html

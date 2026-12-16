@@ -186,7 +186,8 @@ Initial focus deliberately does _not_ land on Approve: approving a tool call is 
 potentially irreversible action, so a user who opens the dialog and reflexively presses Enter/Space
 before reading anything should deny, not approve. Deny gets the initial focus instead — the same
 "focus the safe action" convention a native destructive-confirmation dialog typically follows for its
-own Cancel button. Tab/Shift+Tab are bounded to the panel's own focusable content, and
+own Cancel button. The same holds when a listener reopens the dialog for the next proposal while an
+approval is settling. Tab/Shift+Tab are bounded to the panel's own focusable content, and
 `<lr-json-viewer>`'s internal controls plus slotted custom-element controls are found through the
 shared composed-tree focus traversal used by the other modal families.
 

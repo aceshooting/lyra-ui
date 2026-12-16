@@ -8,7 +8,7 @@
 - **Status** `experimental` since `36.2.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `xlsx` — see `llms/peers.md`
+- **Optional peers** `xlsx` only for extra features — see `llms/peers.md`
 - **Themeable via** 8 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 

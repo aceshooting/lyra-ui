@@ -23,7 +23,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 `lr-background-runs` displays controlled run records with statuses `queued`, `running`,
 `collecting`, `waiting-input`, `waiting-approval`, `completed`, `failed`, and `cancelled`. Open
@@ -53,7 +55,7 @@ spelling included, the same shape `lr-subagent-panel` emits.
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and run group. |
+| `base` | Labelled `role="group"` panel of the runs. |
 | `legend` | Visible component label. |
 | `list` | Run rows. |
 | `run` | One row, keyed by `data-run-id`. |

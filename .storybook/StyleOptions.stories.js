@@ -1,7 +1,6 @@
 import { html } from 'lit';
-import { ref } from 'lit/directives/ref.js';
 import '../packages/lyra-ui/src/theme.css';
-import { applyLyraStyleScope } from '../packages/lyra-ui/src/theme/theme.js';
+import { styleScope } from './style-scope.js';
 import { LYRA_SHAPE_PRESETS } from '../packages/lyra-ui/src/theme/options/shape.js';
 import { LYRA_TYPOGRAPHY_PRESETS } from '../packages/lyra-ui/src/theme/options/typography.js';
 import { LYRA_ELEVATION_PRESETS } from '../packages/lyra-ui/src/theme/options/elevation.js';
@@ -20,9 +19,7 @@ export default {
 
 const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1.5rem;padding:1rem';
 const panel = 'padding:1rem;display:grid;gap:1rem;align-content:start;background:var(--lr-theme-color-surface-default);color:var(--lr-theme-color-text-normal);font-family:var(--lr-theme-font-family-body);line-height:var(--lr-theme-line-height-normal);min-inline-size:0';
-const apply = (overrides, mode = 'light') => ref(element => {
-  if (element) queueMicrotask(() => applyLyraStyleScope(element, { mode, overrides }));
-});
+const apply = (overrides, mode = 'light') => styleScope({ mode, overrides });
 
 export const ShapeAndElevation = {
   render: () => html`<div style=${grid}>
@@ -44,6 +41,7 @@ export const ShapeAndElevation = {
 const samples = {
   system: { lang: 'en', text: 'Shared workspace · 123 · Long text wraps with the available space.' },
   arabic: { lang: 'ar', dir: 'rtl', text: 'مَسَاحَةُ عَمَلٍ مُشْتَرَكَة · English · ١٢٣' },
+  urdu: { lang: 'ur', dir: 'rtl', text: 'مشترکہ کام کی جگہ · English · ۱۲۳' },
   hebrew: { lang: 'he', dir: 'rtl', text: 'סְבִיבַת עֲבוֹדָה מְשֻׁתֶּפֶת · English · 123' },
   devanagari: { lang: 'hi', text: 'साझा कार्यक्षेत्र · English · १२३' },
   thai: { lang: 'th', text: 'พื้นที่ทำงานร่วมกัน · English · ๑๒๓' },

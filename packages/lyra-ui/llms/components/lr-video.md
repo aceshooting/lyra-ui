@@ -8,7 +8,7 @@
 - **Status** `experimental` since `8.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-3d`, `dompurify` — see `llms/peers.md`
+- **Optional peers** `@aceshooting/lyra-3d`, `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 25 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 

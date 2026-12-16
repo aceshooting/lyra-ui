@@ -8,7 +8,7 @@
 - **Status** `stable` since `6.2.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-3d` — see `llms/peers.md`
+- **Optional peers** `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
 - **Themeable via** 17 parts, 12 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `plot`: `--lr-embedding-explorer-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -36,10 +36,13 @@ Validation occurs once per assignment. Empty or invalid columns do not restore s
 Built-in/text alternatives page 200 rows; WebGL renders every admitted row. `lr-point-select`
 retains the point payload and adds `id` and admitted row `index` (`sourceIndex` in source mode).
 Additional parts: `engine`, `engine-notice`, `rows`, `row`, `pagination`, `page-button`.
+Assigning `pointColumns` while the explorer is disconnected supersedes any interrupted `points`
+scan, so reconnecting does not restart it. `strings` reaches the composed cluster legend, and
+points and rows stay interactive after the explorer is adopted into another document.
 
 **Complete spatial source:** `source: LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint>
 | null = null` (attribute: false) takes precedence over `points` without copying the complete
-population. Setting `null` restores the legacy point-array route. `viewport: LyraSpatialBounds
+population. Setting `null` or `undefined` restores the legacy point-array route. `viewport: LyraSpatialBounds
 | null = null` (attribute: false) uses `{ minX, maxX, minY, maxY }`; `null` shows the complete global
 domain. Source storage, indexing and aggregation remain host-owned.
 
@@ -111,7 +114,8 @@ activation behavior describes the legacy route with `source` null.
 
 **Properties:** `points: EmbeddingPoint[] = []` (attribute: false), where each point is `{ id, x,
 y, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
-`selected-point-id`); `height: string = '360px'` (any CSS length valid for `block-size`,
+`selected-point-id`; a removed attribute or non-string selects nothing); `height: string = '360px'`
+(removing the attribute restores `360px`; any CSS length valid for `block-size`,
 including `auto` for `viewBox`-derived aspect-ratio sizing; it is the fallback behind
 `--lr-embedding-explorer-height`, so a consumer value of that property wins, and a value the browser
 cannot parse falls back to `auto`);

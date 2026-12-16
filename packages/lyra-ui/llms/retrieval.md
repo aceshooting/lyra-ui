@@ -30,7 +30,8 @@ or `'webgl'`; invalid values normalize to `'builtin'`. The 3D view lazily reques
 `@aceshooting/lyra-3d/graph` when WebGL is selected; 2D ignores this preference. Failure falls
 back to built-in spatial rendering and then the paginated list. Localized feedback accompanies
 `lr-engine-fallback` with `{ from, to, reason }`; reasons are `'unavailable'`, `'unsupported'`,
-`'context-lost'` or `'error'`.
+`'context-lost'` or `'error'`. Re-assigning the current `engine` value retries a failed 3D
+renderer without refreshing data (it never re-queries `graphSource`).
 
 **Custom 3D bodies:** `nodeRenderer: LyraGraphNodeRenderer | null | undefined = undefined`
 (property only) supplies a synchronous mesh callback for local `view="3d" engine="webgl"` scenes.
@@ -48,7 +49,8 @@ Geometry is copied without changing caller buffers. Limits are 64 triangles per 
 Mixed-scene storage preflight can refuse a smaller scene when combined staging/sorting costs
 exceed its bounds. The callback runs in cancellable scheduled slices; each callback itself is
 trusted synchronous application code. Promise results, accessors, shared/resizable buffers and
-invalid geometry are refused. Assign a new callback identity to refresh captured application data;
+invalid geometry are refused; plain mesh records and Float32Arrays from another realm (an iframe)
+are admitted. Assign a new callback identity to refresh captured application data;
 hover, selection, theme and camera changes preserve the admitted geometry. Reset with `null` or
 `undefined`. Source-provider, builtin, 2D and list branches retain standard nodes and show a
 localized availability notice without invoking the callback. Keyboard/list identities and labels
@@ -81,14 +83,19 @@ optional Uint16Array columns are `category`, `edgeCategory`. Required Uint32Arra
 checks lengths, coordinates and indices; coordinates are bounded to ±10,000,000 graph units.
 Assign a new immutable object after changes. Column edge IDs are `column-edge-${row}`.
 Built-in/list alternatives page all admitted rows in groups of 200. Columns in 2D report invalid
-data rather than displaying stale arrays.
+data rather than displaying stale arrays: the error part replaces the loading state at once and is
+announced assertively whenever columns become unusable (invalid data, or a switch to 2D). The
+`ids`, `labels` and `categories` arrays are copied once, by index, at admission (labels capped at
+4 MiB in total), so later reads, iterators or proxies cannot change admitted text; a column that
+throws while being read is rejected.
 
 A node-link diagram whose default 2D force layout uses `d3-force`. Set `view="3d"` for an
 orbitable perspective view of real x/y/z positions, or `view="list"` for a visible, paginated
 list of all admitted graph items. The 3D and list views require no optional peer.
 
 **Complete graph provider:** `graphSource: GraphSource | undefined` (attribute: false)
-takes precedence over `nodes` and `edges`; an invalid defined source fails visibly. Setting
+takes precedence over `nodes` and `edges`; an invalid defined source fails visibly, including one
+that replaces a working source (the previous source's records are cleared, not kept). Setting
 `undefined` restores the current legacy arrays. `GraphSource` is
 `LyraGraphSource<LyraGraphNode, LyraGraphEdge & { readonly id: string }>`; see the
 [shared graph-source protocol](shared/events-and-types.md). Record keys are `node:<id>` or
@@ -231,7 +238,7 @@ spatial/list mode, or undefined for a missing/hidden node or 2D view. `getNodePo
 returning x/y, now world x/y for spatial/list modes. `getNodeScreenPosition(id)` returns projected
 CSS `{ x, y }` relative to the host border-box top-left; add the host's `getBoundingClientRect()`
 left/top for viewport overlays. It returns undefined in list view, for missing/hidden nodes or
-points behind the spatial near plane. Screen coordinates may lie outside the viewport; world
+points behind the spatial near plane, and while the 3D surface has no visible box. Screen coordinates may lie outside the viewport; world
 coordinates must never be passed directly to a viewport-positioned popover.
 
 Spatial parts: `spatial-toolbar`, `spatial-control`, `spatial-canvas`, `spatial-instructions`,
@@ -366,7 +373,9 @@ boolean; color?: string; dash?: number[]; curvature?: number }` (source/target a
   force mode. Switching `layout` at runtime repositions every node without a tween. The layering
   algorithm itself lives in the standalone, dependency-free `layeredLayout()` export
   (`@aceshooting/lyra-ui/utilities/layered-layout`), reusable by any other layered-diagram consumer
-- `renderer: 'svg' | 'canvas' = 'svg'` — `'canvas'` swaps the per-node/per-link SVG DOM for a single
+- `renderer: 'svg' | 'canvas' = 'svg'` — a removed or unsupported value resolves to `'svg'`, as an
+  unsupported `fitTo` resolves to `'none'`, `selectionMode` to `'none'`, and `nodeLabels` to unset.
+  `'canvas'` swaps the per-node/per-link SVG DOM for a single
   DPR-aware `<canvas>`; every event/method/property behaves identically to `'svg'`, with hit-testing
   resolved via an offscreen color-picking canvas instead of DOM event targets. Trade-offs: no
   `::part(node)`/`::part(link)` styling (pixels, not elements — theme via cssprops instead), no
@@ -530,7 +539,8 @@ module fails closed through the localized `part="error"` alert. Install with
 - `width`/`height` are also live-reactive post-mount: changing either re-centers the `forceCenter`
   force on the new midpoint and nudges the simulation via `alpha(0.1).restart()`, in addition to
   resizing the rendered `viewBox` — both branches apply independently, so setting `width` and
-  `chargeStrength` in the same synchronous batch retunes both, not just one.
+  `chargeStrength` in the same synchronous batch retunes both, not just one. A relative size (`em`,
+  `rem`, `vw`, `vh`) is resolved again after a reparent, an adoption or a theme change.
 - zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); in the
   2D view, pan/zoom/drag are still pointer-only with no keyboard equivalent (the 3D view's camera keys are listed above). Links (`<line part="link">`) are now
   keyboard-operable too (`tabindex="0"`, `role="button"`, `aria-label`, Enter/Space), matching nodes.
@@ -585,6 +595,14 @@ of the box with no host styling required); a host typically computes the set fro
 it back — `lr-knowledge-graph-explorer`'s own `highlight` property is exactly this composition,
 built-in. Empty (the default) renders every node/edge at full opacity, unchanged from today.
 
+Selection changes are compared by their canonical id lists, so adding a duplicate or blank id
+announces nothing, and a non-array value assigned from untyped code reads as an empty selection.
+The double-activation expand gesture is keyed by node id: a node reorder between the two presses
+emits no `lr-node-expand`. When a re-render replaces the focused item's element (a `nodeTypes`
+shape, `renderer`, `withEdgeLabels` or `nodeLabels` change) focus returns to the same item only if
+it was lost; removing every node moves focus to the empty state. A keyboard move whose focus
+lands after an update never pulls focus back from elsewhere on the page.
+
 An activation listener that replaces controlled selection, active graph data, view, renderer,
 selection mode, hidden types or the host connection retires the originating action: it emits no later selection proposal from that
 activation. A subsequent activation uses the current graph normally. This applies to both array
@@ -606,7 +624,21 @@ to a node, or to fit the whole graph), both resolving once the tween settles. `l
 coalescing every source that can move a rendered node's screen position — a pan/zoom gesture, a
 `focusNode()`/`fit()` tween, and every simulation tick — so a consumer anchoring its own UI (e.g. a
 details popover) to a node's `getBoundingClientRect()` can re-read it from this event instead of
-polling its own `requestAnimationFrame` loop.
+polling its own `requestAnimationFrame` loop. The tween duration reads `--lr-transition-base` in
+either CSS time unit (`180ms`, `0.3s`). A `fit()` whose nodes are all removed mid-tween, or a
+`focusNode()` whose node is removed, settles to `false` without moving the camera; a camera call
+deferred while the host is unmeasurable settles once it is measured, even with no drawable graph.
+In `renderer="canvas"`, pointer math accounts for ancestor CSS transforms (as `getNodeScreenPosition()`
+does), a node drag never also pans, a node drag in either renderer ends any running camera tween (as a pan does), and a new canvas surface starts from its own identity camera.
+In the 3D view, the WebGL companion fits the first non-empty scene it receives and a `fit()` waits for
+the current data to reach it; a context-lost companion is never driven while the builtin renderer
+stands in. Hits, Shift-pan and screen positions account for ancestor transforms, the builtin
+backing store is capped by pixel area, and labels that are not own string data fall back to the id.
+The companion's style follows the host's `data-lr-motion` scope and `dir`, and both canvases
+re-resolve after a device-pixel-ratio change. Engine-reported positions are admitted only as own
+finite numbers within the authored-position bounds. Custom-node and glow notices are announced
+independently. Edges without an `id` whose `source->target` collides with an explicit id get a
+disambiguated identity that never collides with any other edge.
 
 ---
 
@@ -663,6 +695,14 @@ uncategorized bucket; `fromIndex`/`toIndex` index into `items` itself, so applyi
 plain splice-and-reassign. The palette never reorders `items` on its own, so nothing consults
 `defaultPrevented` and the event is not cancelable. The new position is announced only once the
 re-rendered group order confirms the host applied it.
+
+A disabled item never requests a reorder, placement or drag, and neither does an item a handler
+still references after `items` or the filter changed but before the re-render. Arrow keys on a
+pointer-focused disabled row move to the neighbouring enabled rows. A pending arrow-key focus move
+is dropped when a newer move starts, the palette disconnects or is adopted, or focus deliberately
+moves elsewhere first. The search field's native `input` events stay inside the component, and
+search case folding uses the same resolved Intl locale as the item text, so a registered catalog
+tag that is not a valid BCP 47 locale still filters.
 
 **Slots:** `header` (content above the search field, e.g. a heading or tabs), `footer` (content
 below the list).
@@ -786,12 +826,18 @@ as `lr-graph` paints untyped-color nodes, so a theme switch repaints both alike,
 - Ships no coupling to `lr-graph`'s optional `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers —
   `types`/`counts`/`hiddenTypes` are plain data the host derives from a graph, never a live reference
   to one.
-- Blank type ids and later duplicates are omitted first-wins. `hiddenTypes` is likewise projected
-  to nonblank first occurrences before visibility checks or change events.
+- Blank type ids and later duplicates are omitted first-wins. An entry without a nonblank string
+  label is omitted without claiming its id, so a later valid entry with that id still renders.
+  `hiddenTypes` is likewise projected to nonblank first occurrences before visibility checks or
+  change events.
+- Assigning `hiddenTypes` from an `lr-visibility-change-request` listener resolves the request,
+  even when it writes back the current array.
 
 ---
 
 ## `lr-entity-card`
+
+Property values are read as own data; nested objects and null-prototype values format through the bounded value formatter. At most 500 properties render; a longer set adds a localized `limit` part notice. `.strings` overrides reach every composed child.
 
 A dossier card for one knowledge-graph entity: type badge, description, key/value property rows,
 degree, community chip, plus a built-in "focus in graph" action. Never fetches or focuses a graph
@@ -835,7 +881,8 @@ number; communityId?: string }`; field names deliberately mirror `lr-graph`'s `L
 
 **CSS parts:** `base`, `header`, `type-badge`, `title` (`role="heading" aria-level="3"` by default),
 `description`, `properties`, `property` (one key/value row), `degree`, `community`, `actions`,
-`focus-button`, `empty` (shown when `entity` is `null`).
+`focus-button`, `limit` (localized `role="note"` notice shown when `properties` has more than 500
+entries), `empty` (shown when `entity` is `null`).
 
 **Themeable custom properties:** `--lr-entity-card-bg` (default `var(--lr-color-surface)`) —
 `[part='base']`'s RESTING background, the companion to the dense `size` tier's levers below;
@@ -881,6 +928,8 @@ from tokens.
 ---
 
 ## `lr-entity-chip`
+
+A held Space key is consumed on every auto-repeat but opens only once. Non-text `text`, `type` and `typeLabel` values are ignored.
 
 An inline `@entity` mention for agent prose: flow content, keyboard-focusable, with a hover or
 keyboard-focus preview popover (the focused control matches `:focus-visible` and no pointer press preceded it). The knowledge-graph sibling of `lr-citation-badge`, reusing its interaction
@@ -966,6 +1015,10 @@ One entity's relationship rows: relation, direction, neighbor, with per-row navi
 expand-in-graph affordances. Never computes neighbors itself (the host derives rows from its own
 graph data) and never mutates a graph.
 
+A non-string `relation` renders empty and a blank or non-string neighbor `label` falls back to the
+node id, instead of throwing or printing a coerced value. A `types` entry without a nonblank `label`
+is ignored, so a later valid entry with the same `id` names the type, or the raw `type` shows.
+
 With `graphSource` unset, the `limit` part reports retained/source relationship-row counts when input admission omits
 rows. Virtualization covers the retained rows; it does not recover omitted source rows.
 
@@ -985,7 +1038,8 @@ import type { LyraGraphSourceQuery, LyraGraphSourceSummary } from
 `centerKey: string | null = null` (attribute: false) is a canonical `'node:' + originalId` key;
 null shows a localized choose-center state with no query. Nonblank canonical node keys are at most
 65,536 UTF-16 units. `sourceDirection: NeighborSourceDirection = 'both'` (`source-direction`)
-accepts `'in' | 'out' | 'both'`. Property-only
+accepts `'in' | 'out' | 'both'`; removing the attribute restores `'both'`, while an unsupported
+value still fails the source query visibly. Property-only
 `sourceNodeTypes: readonly string[] = []` accepts at most 500 input entries, then deduplicates/sorts
 nonblank type IDs, each at
 most 65,536 UTF-16 units and together at most 2,000,000 units. Invalid scopes fail visibly.
@@ -1099,6 +1153,8 @@ the same value. Plus shared tokens.
 ---
 
 ## `lr-path-strip`
+
+Focus on a node survives clearing the path (it moves to the region) and repopulating it. The `limit` notice's total includes entries dropped at the collection boundary. `.strings` overrides reach the scroller.
 
 Set `--lr-path-strip-action-hover-bg` to customize the hovered control background.
 
@@ -1282,6 +1338,14 @@ activated — the event a host routes into `lr-document-viewer`, setting `src` f
 toggle was activated, expanding or collapsing it). The internal virtual list's scroll and range
 events stay inside the component.
 
+A non-array `expandedChunkIds` (`null`, a bare string) expands nothing, and a toggle then starts a
+fresh string-id array. A non-string or blank `title` uses the localized untitled-source name.
+`thresholds` is read only through own data properties; an accessor-backed, throwing or revoked-proxy
+object uses the default tiers. When an update unmounts the focused row action (a smaller `size`, a
+removed chunk, emptied `chunks`), focus moves to the same chunk's remaining action, else the nearest
+row's open button, else the programmatically focusable `base`; focus that already moved elsewhere
+stays put.
+
 **Slots:** none.
 
 **CSS parts:** `base` (the result wrapper; it is the `role="group"` named by `label` only for a
@@ -1444,8 +1508,10 @@ selection does not ask. `lr-selection-change` (`detail: { selectedSourceIds }`, 
 array, fired after every toggle including select-all. Also fired when a `sources` reassignment
 prunes a previously-selected id that is no longer a valid leaf. Not fired when a consumer sets
 `selectedSourceIds` directly; that assignment is normalized silently). The select-all checkbox's and the filter field's
-`lr-checkbox-toggle-request`, native `input`/`change`, and `lr-input`/`lr-change` stay inside the
-component; `lr-selection-change` is the host-level report.
+`lr-checkbox-toggle-request`, native `input`/`change`, `lr-input`/`lr-change`, the filter's
+`lr-change-request`/`lr-clear`/`lr-input-settled`, `lr-invalid`, and both controls' relayed
+bubbling `focus`/`blur` stay inside the component, so an ancestor cannot veto the filter's commit
+and desynchronize it from the tree; `lr-selection-change` is the host-level report.
 
 **Slots:** none.
 
@@ -1460,7 +1526,9 @@ mirrored under RTL; the surrounding treeitem owns keyboard expansion),
 badge), `label`, `empty` (an `lr-empty`: `noData` when `sources` is empty, `noMatches` when a filter
 empties the tree), `error` (a nonempty raw
 payload containing no valid roots), `limit` (`role="note"`; localized `sourcePickerLimit` message when the bounded
-normalizer omitted sources, also announced politely once it appears after mount). Post-mount no-match and recovery transitions announce through the shared
+normalizer omitted sources or the public `sources` snapshot dropped entries — for example a folder
+whose `children` exceed the 10,000-entry snapshot ceiling — also announced politely once it appears
+after mount; when nothing renderable survived it replaces the `empty`/`error` state). Post-mount no-match and recovery transitions announce through the shared
 light-DOM polite sink; positive matches announce a localized count. The shadow messages are visible
 mirrors, never live regions.
 
@@ -1521,6 +1589,8 @@ set the step, not the depth. Plus shared tokens otherwise.
 ---
 
 ## `lr-provenance-panel`
+
+An entity `label` or `type` that is not text is ignored instead of coerced. `.strings` overrides reach every composed child.
 
 The grounding breakdown for one answer: a sectioned disclosure panel (Entities / Relationships /
 Communities / Text chunks) composing this family's own pieces. The chat ↔ graph ↔ document glue
@@ -1732,7 +1802,8 @@ virtualized navigator), `source-row` (a hierarchy row with global position metad
 (loading, empty and global-count status), and `source-error` (failure and retry status).
 
 **Themeable custom properties:** `--lr-mind-map-ring-gap` (default `6rem`, radius step per depth
-ring, read on each relayout: connect, resize, `dir`/`lang`, data or expansion change). `--lr-mind-map-link-color` (default `var(--lr-color-border)`) and `--lr-mind-map-link-width` (default `1.5`) style the links; `--lr-mind-map-node-fill` (default `var(--lr-color-brand)`) fills each topic circle. `--lr-mind-map-node-hover-halo` (default `var(--lr-color-brand-quiet)`) — stroke color of
+ring, read on each relayout: connect, resize, `dir`/`lang`, data or expansion change; a zero,
+negative or unresolvable length uses the default). `--lr-mind-map-link-color` (default `var(--lr-color-border)`) and `--lr-mind-map-link-width` (default `1.5`) style the links; `--lr-mind-map-node-fill` (default `var(--lr-color-brand)`) fills each topic circle. `--lr-mind-map-node-hover-halo` (default `var(--lr-color-brand-quiet)`) — stroke color of
 the halo drawn around a topic node's dot on `:hover`, giving mouse users the same "this is
 clickable" feedback keyboard users already get from the drawn `focus-ring` part.
 `--lr-mind-map-label-halo` (default `var(--lr-color-surface)`) — halo stroke behind topic labels.
@@ -1774,6 +1845,8 @@ clickable" feedback keyboard users already get from the drawn `focus-ring` part.
 ---
 
 ## `lr-citation-badge`
+
+A whitespace-only `label` counts as absent. Under forced colors, hover and press draw a system outline.
 
 An inline `[n]` citation marker with a hover or keyboard-focus preview popover (the focused control matches `:focus-visible` and no pointer press preceded it) and confidence/verification-status
 coloring. First-party invention (no Web Awesome equivalent). Meant to sit inline in a chat message's
@@ -1909,6 +1982,8 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 
 ### `lr-source-list`
 
+A list writes item roles onto its children only while connected. A slotted card whose `source-id` was removed reports `itemId: ''` and its `lr-toggle` is still contained.
+
 **Properties:**
 
 - `expanded: boolean = false` (reflected) — whether the card list is currently shown. Starts
@@ -1968,6 +2043,8 @@ tokens — `--lr-color-border`, `--lr-color-surface`,
 **Optional peer deps:** none.
 
 ### `lr-source-card`
+
+Removing the `source-id` attribute restores `''`, so `lr-toggle` reports `itemId: ''`; `lr-open` reports `href: undefined` once `href` is removed.
 
 The excerpt toggle’s accessible name combines its visible localized text with the source title.
 
@@ -2100,6 +2177,8 @@ resolving forwarding slots to their assigned content, and again on every `slotch
 ---
 
 ## `lr-entity-dossier`
+
+Only text `confidence` fields reach the stat (`variant` falls back to `neutral`, non-array `rows` to none). `.strings` overrides reach every composed child.
 
 Entity detail surface: a persistent header (`lr-entity-card` + an optional confidence `lr-stat`)
 above an `lr-tab-group` strip whose default tab labels are Relationships (`lr-neighbor-list`),
@@ -2241,6 +2320,15 @@ At most 500 citations render as `evidence-item` rows; a `citations` array past t
 reports its true count in `evidence-count` but renders a localized `limit` notice after the list
 rather than mounting an unbounded number of rows. The full citation set is still forwarded to the
 composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap.
+Warnings follow the same 500-item budget: `warnings-count` reports every warning and a localized
+`warnings-limit` note (`groundingSummaryWarningsLimit`) follows a capped `warnings-list`.
+
+`thresholds` is read only through own data properties: an accessor-backed, throwing or revoked-proxy
+object falls back to the default tiers instead of failing the render. Composed `lr-stat`,
+`lr-citation-badge`, `lr-claim-evidence` and `lr-empty` children receive this component's
+`.strings` overrides. When an update removes the focused evidence badge or claims detail (removed
+citations, `without-claims`, a cleared `assessment`), focus moves to the same or nearest remaining
+badge, else to the programmatically focusable `base`; focus that already moved elsewhere stays put.
 
 **Events:** `lr-citation-select` (`detail: CitationSelectEventDetail` from
 `@aceshooting/lyra-ui/ai` = `{ citation: Citation }`) — emitted when an evidence badge is activated
@@ -2261,7 +2349,8 @@ its semantics survive list-style resets),
 `evidence-item` (one `<li>` containing a badge + always-visible label/span text),
 `evidence-label` (omitted when `Citation.label` is unset), `evidence-span` (the formatted
 `Citation.span` range, omitted when unset), `limit` (localized notice shown when `citations` exceeds
-the 500-citation render ceiling), `claims` (the claim/evidence region), `empty`
+the 500-citation render ceiling), `warnings-limit` (localized notice shown when warnings exceed the
+500-item render ceiling), `claims` (the claim/evidence region), `empty`
 (shown when `assessment` is `null`).
 
 **Themeable custom properties:** shared tokens only.
@@ -2429,8 +2518,11 @@ fallback text and action semantics apply. Historical failures stay quiet on page
 and reconnect even with `announce`; loading/errors use localized source status announcements.
 
 Same-source assignment or keyless `requestUpdate()` refreshes source/revision. Named paints and
-string overrides reuse the current page; reconnect replays the current bounded request. Changes to
-source, revision, refresh intent or connection revoke obsolete work. Requests receive an abort
+string overrides reuse the current page; reconnect replays the current bounded request. A detached
+queue defers source and page changes to its next connection, so a same-task DOM move loads the
+latest page; a real disconnect or adoption releases the provider binding and its rows. Changes to
+source, revision, refresh intent or connection revoke obsolete work, and a change made while the
+queue is rebinding (for example from a provider abort listener) is applied rather than dropped. Requests receive an abort
 signal and stale results cannot publish; the provider owns callback execution cost and cooperation
 with cancellation. Rapid changes retain bounded active work and latest intent, without page history
 or a complete queue cache.
@@ -2515,7 +2607,10 @@ Page indices truncate/clamp to a safe nonnegative offset; nonfinite page/size in
 Page-size and accepted sort changes reset page zero. An out-of-range page receives at most one
 corrective last-page request; controlled page writes and correction emit no user page event.
 The table's compact server pagination navigates global pages; its internal one-based page-change
-event is consumed to update `sourcePage`.
+event is consumed to update `sourcePage`. Legacy `sources` longer than one 100-row page get the
+table's client pagination, and switching between the two routes shows the incoming route's own
+page. The per-row `lr-dropdown` lifecycle events (`lr-show`, `lr-after-show`, `lr-hide`,
+`lr-after-hide`) stay inside the component; a menu whose row is no longer current does not open.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-knowledge-base.js";
@@ -2727,6 +2822,13 @@ neighborhood expansion, pinned nodes, path finding between pins, node selection,
 overlay. Composes `lr-graph`, `lr-graph-legend`, `lr-entity-card`, `lr-neighbor-list`,
 `lr-path-strip`, and `lr-popover.showAt()`.
 
+`renderer`, `view`, `fitTo`, `highlight` and `nodeLabels` read as their defaults when the
+attribute is removed or holds an unsupported value. `strings` reaches every composed `lr-*` child.
+Its search field, details popover and buttons keep their own events inside the explorer, and a
+slotted element's `lr-hide` never closes the details. Disconnecting or adopting the explorer
+closes the details popover but keeps the selection, so details reopen on reconnect. A `null`
+`entityDetails`, `nodeTypes` or `path` reads as empty.
+
 Removing `query` retains `null` property readback while clearing the search input, results
 and search dimming; an explicitly empty value remains empty and later queries work normally.
 Path-node `lr-entity-select` is consumed by the explorer and enters the same selection, graph
@@ -2932,11 +3034,13 @@ described above, after clearing the toolbar query and hidden types.
   — a pin toggle (details pin action or a pinned chip's remove button) is about to commit.
   Cancelable: `preventDefault()` keeps the current pins, announces nothing and emits no
   `lr-pin-change`. A listener may instead resolve it by assigning a new `pinnedNodeIds` array itself,
-  which also suppresses the built-in commit.
+  which also suppresses the built-in commit. Any assignment counts, including writing back the
+  current array itself. A listener that disconnects the explorer also cancels the commit.
 - `lr-pin-change` (`detail: { pinnedNodeIds: string[] }`) — the complete updated array. Already
   self-applied before emitting, so reassigning back is optional.
 - `lr-hidden-types-change-request` carries the proposed `{ hiddenTypes, previousHiddenTypes }`. Call
   `preventDefault()` to veto the legend change, or assign a new `hiddenTypes` array to resolve it.
+  Any assignment counts, including writing back the current array itself.
 - `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — a node type's visibility changed
   via the composed legend. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
   `lr-search-change`, so reassigning back is optional.
@@ -3053,8 +3157,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, forwarded verbatim to every expanded
 - `label?: string` — fallback name for the stable overall group; omission uses the localized memory
   panel label. A non-empty host `aria-label` makes the host the sole overall owner; an explicitly
   empty host label stays empty
-- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens each `item`'s padding; `m` and larger keep the full padding.
-- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each memory item's bordered, filled box; `'plain'` removes the border, background and corner radius from every `item`, for use inside an already-bordered container.
+- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens each `item`'s padding; `m` and larger keep the full padding. A removed or unrecognized value falls back to `m`.
+- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each memory item's bordered, filled box; `'plain'` removes the border, background and corner radius from every `item`, for use inside an already-bordered container. A removed or unrecognized value falls back to `card`.
 
 Each memory list is canonicalized independently by nonblank `id`. Malformed rows and later
 duplicates are omitted first-wins before empty state, focus/disclosure state, confirmations, counts,
@@ -3117,8 +3221,12 @@ section's items exceed the 500-item render ceiling).
 falling to `<body>` when the control unmounts. Cancelling — Escape or Deny — returns focus to the
 control the confirmation replaced: the row's own action for a per-item confirmation, and
 `forget-all-button` for the bulk one. This holds through a controlled `shortTerm`/`longTerm`
-replacement that closes an open confirmation. Escape only stops propagating when it actually closed
-a confirmation, so it never blocks an enclosing dialog for nothing.
+replacement that closes an open confirmation, unless focus has meanwhile moved to another control.
+Escape only stops propagating when it actually closed a confirmation, so it never blocks an
+enclosing dialog for nothing; an Escape that ends IME composition, carries Alt/Ctrl/Meta or was
+already `preventDefault()`ed does not cancel, and arrow roving likewise ignores an already-handled
+key. Disconnecting closes an open confirmation. `.strings` reaches the composed confirmation bars
+and provenance panels.
 
 **Themeable custom properties:** `--lr-memory-panel-confidence-success-color` (default
 `var(--lr-color-success)`), `--lr-memory-panel-confidence-warning-color` (default
@@ -3158,6 +3266,12 @@ avoids applying the shared 50,000-value deep-copy budget to arbitrary nested pro
 the collection to publish record changes. Canonical records, id/order indexes, and the sorted/grouped
 projection are reused across selection and presentation changes. Replace a custom grouping callback
 when its behavior changes, or issue a keyless `requestUpdate()` to refresh its projection.
+
+A non-array `chunks`, `selectedChunkIds` or `groupOrder` reads as empty. `sort`, `grouping` and
+`presentation` read as `'score'`, `'none'` and `'expanded'` when the attribute is removed or holds
+an unsupported value; a removed `active-chunk-id` or `error-text` reads as `''`. Clearing or
+replacing `dataSource` with an invalid provider drops the previous provider's selection resolution,
+so no stale selection failure appears.
 
 A localized `[part="limit"]` note reports retained and assigned-source counts above the input
 ceiling, using the effective locale. Initial truncation is silent; a later transition into input
@@ -3429,7 +3543,8 @@ at the same size tier, so the toolbar row renders as one flush line.
 - `errorText: string = ''` (attribute `error-text`) — last failed search's message, shown verbatim
   (caller-owned text, not localized) in a neutral visible region. A new non-empty value is announced
   through a shared assertive light-DOM region when it is presented: an error set while `loading`
-  is announced once `loading` ends; initial and reconnect content is not replayed
+  is announced once `loading` ends; initial and reconnect content is not replayed. A removed
+  attribute or a non-string reads as `''`, as does a removed or non-string `query`
 - `empty: boolean = false` (reflected) — host-driven "the last completed search returned zero
   results"; never inferred, since this component holds no results data (see `lr-retrieval-results`).
   A later transition into the settled empty state announces the localized “No matches” heading
@@ -3467,7 +3582,8 @@ at the same size tier, so the toolbar row renders as one flush line.
 **Events:**
 
 - `lr-input` (`detail: { value: string }`) — the user edited or cleared the query; `query` already
-  holds the value. The field's native `input`/`change`, `lr-change` and `lr-clear` stay inside.
+  holds the value. The field's native `input`/`change`, `lr-change-request`, `lr-change`,
+  `lr-input-settled`, `lr-invalid` and `lr-clear` stay inside.
 - `lr-mode-change` (`detail: { mode: LyraRetrievalMode }`) — the user picked a retrieval mode; `mode`
   already holds it.
 - `lr-search` (`detail: RetrievalQuery` from `@aceshooting/lyra-ui/ai` = `{ text: string;
@@ -3485,7 +3601,8 @@ scope: string[] }`) — a chip's remove button was activated; the complete alrea
 **CSS parts:** `base` (the `role="search"` landmark unless a non-empty host label owns the
 component), `row`, `query`, `mode` (omitted while `withoutMode` is set), `submit` (reads
 "Search" while idle, "Cancel" while `loading`), `filters` (omitted entirely when both `filters` and
-`scope` are empty), `spinner` (only while `loading`), `error` (neutral visible message, only when
+`scope` are empty; the composed `lr-chip-group` renders the one named "Active filters" group
+inside its own shadow root), `spinner` (only while `loading`), `error` (neutral visible message, only when
 `errorText` is non-empty and not `loading`), `empty` (only when `empty` and neither `loading` nor
 `errorText`).
 
@@ -3512,6 +3629,8 @@ tokens.
 ---
 
 ## `lr-retrieval-trace`
+
+A stage whose `startMs` is not a finite number, or whose `endMs` is present but not finite, cannot be placed on the timeline and is omitted from the evidence list too. Evidence rows share the timeline's 500-row ceiling; a longer list adds the `limit` notice.
 
 A retrieval pipeline's stage timeline (query rewriting, embedding, retrieval, reranking, filtering)
 rendered through `lr-span-waterfall`, plus a disclosure list exposing each stage's evidence. Never
@@ -3579,7 +3698,7 @@ the existing `evidence-metadata`, `evidence-metadata-row`, `evidence-metadata-ke
 `evidence-metadata` (a `<dl>`), `evidence-metadata-row` (one key/value pair), `evidence-metadata-key`
 (`<dt>`), `evidence-metadata-value` (`<dd>`), `chunk-inspector` (the stage-owned inspector), `limit`
 (localized `role="note"` notice shown when a `stages` assignment exceeds the shared collection
-snapshot limits).
+snapshot limits, or when more than 500 stages would render evidence rows).
 
 **Themeable custom properties:** `--lr-retrieval-trace-active-border-color` (default
 `var(--lr-color-brand)`) — the border color of the `[part='evidence-row']` whose stage matches
@@ -3601,6 +3720,8 @@ falls back to that token, so rendering is unchanged. Plus shared tokens otherwis
   inspector's own `lr-chunk-open` becomes `lr-stage-chunk-action`.
 
 ## `lr-rag-answer`
+
+At most 500 answer citations and 500 data-driven sources render; a longer list adds a localized `limit` part notice after it. An `assessment` with none of its documented fields counts as no assessment. A source `mimeType` renders only when it is non-blank text. A JS-only `accessibleLabel` names the article without removing its role; a whitespace-only host label counts as absent. The generated source list's own `lr-toggle` stays inside, while an `lr-toggle` from a source card slotted into `sources` reaches host listeners. `.strings` overrides reach every composed child.
 
 The `empty` CSS part exposes the empty-state container.
 
@@ -3660,7 +3781,9 @@ source list. Either slot renders from its assigned content without requiring the
 
 **CSS parts:** `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
 `loading`, `error` (neutral visible error message), `retry`,
-`grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`.
+`grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`, `limit`
+(localized `role="note"` notice shown when the answer citations or the data-driven sources exceed 500
+rows).
 
 ## `lr-embedding-explorer`
 
@@ -3683,10 +3806,13 @@ Validation occurs once per assignment. Empty or invalid columns do not restore s
 Built-in/text alternatives page 200 rows; WebGL renders every admitted row. `lr-point-select`
 retains the point payload and adds `id` and admitted row `index` (`sourceIndex` in source mode).
 Additional parts: `engine`, `engine-notice`, `rows`, `row`, `pagination`, `page-button`.
+Assigning `pointColumns` while the explorer is disconnected supersedes any interrupted `points`
+scan, so reconnecting does not restart it. `strings` reaches the composed cluster legend, and
+points and rows stay interactive after the explorer is adopted into another document.
 
 **Complete spatial source:** `source: LyraSpatialPointSource<EmbeddingPoint & LyraSpatialPoint>
 | null = null` (attribute: false) takes precedence over `points` without copying the complete
-population. Setting `null` restores the legacy point-array route. `viewport: LyraSpatialBounds
+population. Setting `null` or `undefined` restores the legacy point-array route. `viewport: LyraSpatialBounds
 | null = null` (attribute: false) uses `{ minX, maxX, minY, maxY }`; `null` shows the complete global
 domain. Source storage, indexing and aggregation remain host-owned.
 
@@ -3758,7 +3884,8 @@ activation behavior describes the legacy route with `source` null.
 
 **Properties:** `points: EmbeddingPoint[] = []` (attribute: false), where each point is `{ id, x,
 y, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
-`selected-point-id`); `height: string = '360px'` (any CSS length valid for `block-size`,
+`selected-point-id`; a removed attribute or non-string selects nothing); `height: string = '360px'`
+(removing the attribute restores `360px`; any CSS length valid for `block-size`,
 including `auto` for `viewBox`-derived aspect-ratio sizing; it is the fallback behind
 `--lr-embedding-explorer-height`, so a consumer value of that property wins, and a value the browser
 cannot parse falls back to `auto`);
@@ -3816,7 +3943,8 @@ Plus shared tokens.
 
 Tabbed operations shell composing `lr-knowledge-base` and `lr-ingestion-queue`. It forwards source
 and ingestion actions under namespaced events; host-owned controls such as chunking, embedding,
-permissions, and connector settings go in the `settings` slot.
+permissions, and connector settings go in the `settings` slot. Its `.strings` overrides reach both composed
+children, and tab arrow keys another handler already `preventDefault()`ed do not move the tab.
 Only the active child view is mounted. With its corresponding provider unset, if the shell's own
 admission truncates the source or ingestion array, an `input-limit` note for the active tab reports
 the original assigned count; it does not infer that count from the already-truncated child input. Initial and reconnect notes
@@ -3924,6 +4052,8 @@ these, as outer `::part()` rules always do. Under forced colors only the selecte
 
 ## `lr-claim-evidence`
 
+When the focused claim disappears, focus moves to the active surviving claim, or to the region when none remain. `.strings` overrides reach the composed badges and empty state.
+
 Controlled claim-by-claim grounding audit relating `GroundedClaim[]` to complete `Citation[]`
 records. Dangling citation ids are ignored rather than rendered as invented evidence.
 
@@ -3990,9 +4120,10 @@ dense/sparse/rerank/final score breakdowns.
 **Properties:** `sets: RetrievalComparisonSet[] = []` (attribute: false), where
 `RetrievalComparisonSet = { id: string; label: string; chunks: RetrievalChunk[] }`;
 `topK: number = 10` (attribute `top-k`, finite integer clamped to 1–100);
-`selectedChunkId: string = ''` (attribute `selected-chunk-id`); `headingLevel: LyraHeadingLevel =
+`selectedChunkId: string = ''` (attribute `selected-chunk-id`; a removed attribute or non-string
+selects nothing); `headingLevel: LyraHeadingLevel =
 '3'` (attribute `heading-level`, each set heading; `'none'` keeps the visible text without heading
-semantics); `label?: string` (fallback name for the overall comparison region; a non-empty host `aria-label` makes the host the sole overall
+semantics; a set with a blank or missing label gets neither a heading nor a section name); `label?: string` (fallback name for the overall comparison region; a non-empty host `aria-label` makes the host the sole overall
 owner, while an explicitly empty host label stays empty on the region).
 `RetrievalChunk` is the shared AI record carrying id/text/score/source plus optional rank, locator,
 trace metadata, and `scores?: { dense?, sparse?, rerank?, final }`.
@@ -4001,8 +4132,8 @@ earlier listener already handled is left alone); the selected chunk remains cont
 `selectedChunkId`. While the `sets` grid overflows inline it takes its own Tab stop, so columns
 without a focusable result stay scrollable from the keyboard. Within equal ranks, a non-finite
 score orders as zero, as it is displayed.
-- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the compared `chunk` buttons' padding; `m` and larger keep the full padding.
-- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each compared chunk's bordered, filled button; `'plain'` removes the border, background and corner radius from every `chunk`, for use inside an already-bordered container.
+- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the compared `chunk` buttons' padding; `m` and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
+- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each compared chunk's bordered, filled button; `'plain'` removes the border, background and corner radius from every `chunk`, for use inside an already-bordered container. A removed attribute or unsupported value reads and reflects as `'card'`.
 
 Set ids and each set's nested chunk ids are canonicalized independently. Malformed/blank rows and
 later duplicates are omitted first-wins before empty state, overlap/count calculations, ranking,
@@ -4035,6 +4166,8 @@ import "@aceshooting/lyra-ui/components/lr-retrieval-compare.js";
 **Pointer-state tokens:** `--lr-retrieval-compare-chunk-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-retrieval-compare-chunk-active-bg`.
 
 ## `lr-rag-eval-dashboard`
+
+At most 500 metric controls render (the active metric is always one of them); a longer list adds a localized `metrics-limit` part notice. Latest metric cards are computed in one pass over the admitted runs. Removing the `chart-height` attribute restores `220px`. The trend chart's `lr-datum-activate`, `lr-point-activate` and `lr-category-activate` stay inside. When a focused run, metric or slice control, or the trend chart holding focus, disappears, focus moves to a surviving control (its own group first), or to the region. `.strings` overrides reach every composed child.
 
 Controlled RAG evaluation overview with latest metric cards, per-metric trends, evaluation slices,
 and run history. The host computes metrics and owns evaluation execution. Metric cards show
@@ -4086,7 +4219,8 @@ corresponding selection properties.
 `metric-selected`, `metric-category` (the caller-supplied category rendered visibly on each metric),
 `chart`, `metric-unavailable` (an unmatched controlled `metricId`), `runs`, `runs-heading`, `run`,
 `limit` (localized notice that only the most recent 500
-filtered runs are shown), `input-limit`, `slices-limit`, `empty`.
+filtered runs are shown), `metrics-limit` (localized notice that only the first 500 metric controls
+are shown), `input-limit`, `slices-limit`, `empty`.
 
 **Themeable custom properties:** `--lr-rag-eval-dashboard-selected-border-color` (default
 `var(--lr-color-brand)`) — border color shared by the controlled active slice and metric.
@@ -4102,6 +4236,8 @@ import "@aceshooting/lyra-ui/components/lr-rag-eval-dashboard.js";
 **Pointer-state tokens:** `--lr-rag-eval-dashboard-item-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-rag-eval-dashboard-item-active-bg` for the slice, metric and run buttons.
 
 ## `lr-research-progress`
+
+The default `limit` notice says that some earlier steps are not shown, without a count; an override of `researchProgressLimit` still receives `{count}`.
 
 The shared `--lr-progress-track-color`, `--lr-progress-track-radius`, `--lr-progress-indicator-color`, and `--lr-progress-indicator-variant-color` hooks control the progress track and indicator.
 
@@ -4325,6 +4461,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/retrieval/graph/graph-loader.js`.
   `D3ZoomBehavior<ElementType extends Element, Datum> {
     scaleExtent(extent: [number, number]): this;
+    filter?(predicate: (event: { readonly type: string; readonly button?: number; readonly ctrlKey?: boolean }) => boolean): this;
     on(type: 'start' | 'end', listener: () => void): this;
     on(type: 'zoom', listener: (event: {
       transform: D3ZoomTransform;

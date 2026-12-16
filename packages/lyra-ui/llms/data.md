@@ -181,8 +181,8 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 - `rows: readonly StatRow[] = []` (attribute: false) — `StatRow { readonly label: string; readonly
 value: string; readonly exactValue?: string }`; at most the first 10,000 rows are snapshotted and
   frozen at assignment. Only own data elements and fields are read: accessors are never invoked, a
-  record with an accessor-backed field is skipped, and a hole or non-object entry keeps its
-  position as a blank row without reading an inherited value. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
+  hole or a record with an accessor-backed field is skipped, and a non-object entry keeps its
+  position as a blank row. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
   label/value breakdown list (`[part="rows"]`/`[part="row"]`/
   `[part="row-label"]`/`[part="row-value"]`) beneath the caption, hidden entirely when empty. A row's
   optional `exactValue` mirrors the headline `exactValue`/`exact-value` pattern: rendered as a `title`
@@ -548,7 +548,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `select` lists `editorOptions: readonly { value: string | number | boolean | null; label: string }[]`
   after an empty "no choice" option named by the localized `dataGridEditorNoValue` text ("No value";
   blank is `null`, never an unknown value). An option whose value is `''` or `null` replaces that
-  generic choice (blank then commits that option's value). A current value missing from the options
+  generic choice (blank then commits that option's value); an option that only has an empty `label`
+  does not. A current value missing from the options
   shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
   column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
   Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
@@ -589,9 +590,11 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   dialog stays open), and focus leaving the editor within the page commits (an invalid draft is
   then discarded and reported). An `lr-cell-edit-invalid` listener that ends editing (turns
   `editable` off, disconnects the grid, or opens another editor) keeps it closed, and an
-  `lr-cell-edit` listener that moves focus elsewhere keeps that focus after Enter or Tab. The
-  editor's native `input` events stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
-  `stopEditing()`, or a data change that removes the cell — focus returns to the cell.
+  `lr-cell-edit` listener that moves focus elsewhere keeps that focus. The native `input` events of
+  the editor and of the grid's own search, filter, selection, column-visibility and page-size
+  controls stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
+  `stopEditing()`, or a data change that removes the cell — focus returns to the cell unless it was
+  already moved elsewhere.
   Delete/Backspace clears the editable cells of the range; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Y and
   Ctrl/Cmd+Shift+Z redo. Each is left to the page when there is nothing to clear, undo or redo.
 - With `cell-selection`: Shift+Arrow (inline arrows mirror under RTL) and Shift+Home/End extend the
@@ -1235,7 +1238,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   sort, filter or page inputs change
 - `rowsTruncated: boolean` (readonly) — `true` when admission stopped at `maxRows` with at least
   one further row still to come (a source that throws part-way or misreports its `length` is
-  judged by what admission actually read);
+  judged by what admission actually read, and an array with its own iterator is asked for one value
+  past the limit);
   excluded rows are not shown, counted, paged or exported. The localized `row-limit` part reports
   the number actually retained, and post-mount truncation changes are announced politely.
 - `rowKey?: (row: T) => K` (attribute: false) — derives each row's stable identity for
@@ -1393,7 +1397,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   exception being a displaced row that is filtered or paged out of view, which has no `row` object
   for the detail to carry and is reported through `expandedRowKeys` alone. An unrecognized attribute
   value reads (and reflects) as `'none'`, the controlled behaviour. A request listener that removes
-  the table, switches `expansionMode` or replaces `expandedContent` cancels that activation
+  the table, switches `expansionMode` or replaces `expandedContent`, `rows`, `rowKey` or
+  `canExpand` cancels that activation
 - `expandedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false; `ReadonlySet<K>` on a
   parameterized element) — expanded state bounded to `maxRows` keys. Who writes it depends on
   `expansionMode`: under the default `'none'` the table never mutates it and consumers reassign it
@@ -1848,7 +1853,8 @@ next is disabled once `hasNext` is `false`. Events, focus management, and the ap
 announcement all use the same contract as known-total pagination — `lr-before-page-change`/
 `lr-page-change`/`lr-activate` fire the same way, and focus still follows the applied page — except
 the announcement text has no total-pages figure (`"Page {page}"` instead of `"Page {page} of
-{totalPages}"`). Any negative `total` other than exactly `-1` still renders the ordinary empty
+{totalPages}"`). The native `input` and `change` events of the page field and the page-size selector
+stay inside the pager; key events, including the Enter that commits a page, reach the host. Any negative `total` other than exactly `-1` still renders the ordinary empty
 state.
 
 **9.0.0 migration:** remove reads of `pageCount` and use the required mirrored `totalPages` getter.
@@ -1921,8 +1927,10 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   exists past the current one. Consulted only in indeterminate mode; previous availability is always
   derivable from `page` alone. Once it is `false` in indeterminate mode, typing a page past the
   current one marks the page field `aria-invalid="true"` and announces the correction, like an
-  out-of-range page with a known total
-- `disabled: boolean = false` (reflected)
+  out-of-range page with a known total: the message names the current page as the maximum, the field
+  carries it as `max`, and a draft still being typed is judged again when `hasNext` changes
+- `disabled: boolean = false` (reflected) — not form-associated: like a native link it ignores an
+  ancestor `<fieldset disabled>`; set it to disable the controls with a form
 - `loading: boolean = false` (reflected) — disables all controls and sets `aria-busy="true"` on the
   internal navigation landmark
 - `withSummary: boolean = false` (attribute `with-summary`, reflected) — renders the built-in range
@@ -1962,8 +1970,9 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   compact page-jump input), applied through the two custom properties below. The applied page stays a
   solid brand chip in all five, so the appearance never decides whether the current page is
   identifiable
-- `itemLabel: string = ''` (attribute `item-label`) — custom item noun used in the summary; empty
-  selects the CLDR plural form of the localized `items` message for the active locale
+- `itemLabel?: string` (attribute `item-label`) — custom item noun used in the summary, shown as
+  written; omitted selects the CLDR plural form of the localized `items` message for the active
+  locale, and an empty string shows no noun
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — host accessible-name override
   forwarded to the internal `<nav>` landmark; takes precedence over `label`
 - `label?: string` — explicit fallback accessible name for the internal `<nav>` landmark, applied
@@ -4826,7 +4835,9 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   edges, `fit()`, drop points and `toContentPoint()` in both directions and orientations.
 - Only a primary-button press (and only the first touch) starts a pan, node drag or connection;
   the click a browser synthesizes after a moved node drag is not an activation. An unreleased
-  connection ends on Escape or when the window loses focus. On a canvas that is both
+  connection ends on Escape (wherever focus is; the key is then handled, so the selection and an
+  enclosing overlay stay as they are) or when the window loses focus, which also abandons a pan or
+  node drag whose pointer could not be captured. On a canvas that is both
   `nodes-draggable` and `connectable`, a press on an output handle starts a connection.
 - The dotted `background` part always covers the viewport, whatever the pan and zoom; it follows
   them by background offset and size rather than being a fixed-size layer inside the world.
@@ -4838,7 +4849,7 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   the default node cards.
 - Focus on a node, edge or navigator control that an update removes or disables moves to the
   next available item (or the viewport) instead of the document. Keyboard connect mode ends when
-  focus moves to another item or leaves the canvas, and Ctrl/Cmd+Arrow does not move nodes while
+  focus leaves the source node's control, and Ctrl/Cmd+Arrow does not move nodes while
   it is active. Escape inside a node's card content returns focus to that node.
 - A drag passing over a node keeps the drop highlight; under forced colors the focused drop
   target keeps a system-colored focus indicator.
@@ -5560,7 +5571,8 @@ title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts a
   week numbers, and other starts apply the same four-day rule to the displayed rows. Click or
   activate the `week-number` button with Enter or Space to emit `lr-week-select`. Its detail
   contains the inclusive ISO dates `{ start, end }`. The selected day stays unchanged.
-- `accessibleLabel: string = ''` (attribute `aria-label`) — names the nested calendar section,
+- `accessibleLabel?: string` (attribute `aria-label`) — names the nested calendar section; an empty
+  string set as a property leaves it unnamed,
   whether authored as the host attribute or set programmatically; unset, the section keeps the
   localized purpose name
 - `dayContent?: LyraCalendarDayContent` (JS only, default unset) —
@@ -5725,9 +5737,11 @@ host `aria-label` wins, then `label`, then the localized default). `[part='base'
 `--lr-timeline-opposite-size`, default `30%`; above the marker when horizontal; the far column when
 alternating), `with-opposite`, the `icon` slot (alias of `marker-icon`) and `with-icon` (server-render
 hints that also force the column or icon marker), and the `connector` and `timeline-item` part aliases of
-`rail` and `base`. Custom properties: `--lr-timeline-icon-marker-size` (defaults to the marker size),
+`rail` and `base`. Custom properties: `--lr-timeline-icon-marker-size` (default `2em`),
 `--lr-timeline-connector-color` / `--lr-timeline-connector-width` (aliases that win over the
-`--lr-timeline-rail-*` pair) and `--lr-timeline-connector-gap` (default `0px`).
+`--lr-timeline-rail-*` pair) and `--lr-timeline-connector-gap` (default `0.35em`).
+Defaults match Web Awesome: marker `1em`, icon marker `2em`, connector gap `0.35em`. `lr-timeline` sets `:state(stacked)` while its
+items run as a column (`vertical`, or `auto` while too narrow for a row).
 Migration: `wa-timeline`'s `--gap`, `--marker-size`, `--icon-marker-size`, `--connector-color`,
 `--connector-width` and `--connector-gap` become the `--lr-timeline-*` names above.
 
@@ -5886,7 +5900,7 @@ inter-item spacing and the length each rail bridges. `--lr-timeline-cluster-size
 `var(--lr-color-on-brand)`) sets its foreground. `--lr-scroll-fade-size` (default `2rem`) controls
 each horizontal-overflow edge fade; forced-colors mode removes the masks while retaining native
 scrolling. On the item: `--lr-timeline-marker-size`
-(default `var(--lr-size-1-25rem)`, both dimensions so the dot stays circular),
+(default `1em`, both dimensions so the dot stays circular),
 `--lr-timeline-ordered-marker-size` (falls back to `--lr-timeline-marker-size`, then
 `var(--lr-size-1-5rem)`),
 `--lr-timeline-title-font-weight` (default `var(--lr-font-weight-semibold)`, the item title),
@@ -8353,8 +8367,8 @@ The default `europe` layout and the `world` layout use country codes. `us-states
   the localized `"Map"` names the plot and table and the figure caption stays hidden. An
   authored empty host `aria-label` marks the plot decorative (`aria-hidden`), while the ranked
   table keeps a real caption
-- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column; a
-  blank value uses the localized `"Value"`
+- `valueLabel?: string` (attribute `value-label`) — heading for the legend and value column;
+  omitted or whitespace-only uses the localized `"Value"`, and an empty string leaves it empty
 - `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
@@ -8758,7 +8772,8 @@ segment per day.
   daylight-saving days keep one column. A wall time skipped by a forward change resolves to the
   change itself and a repeated one to its earlier instant, so later wall times never map to earlier
   instants; skipped slots are `aria-disabled`, show no hover or press feedback, and the keyboard
-  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped), and
+  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped, also
+  after a change of zone, day range or slot length), and
   every request ends at least one slot after it starts.
 - `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
   nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
@@ -8771,8 +8786,9 @@ segment per day.
 - `editable: boolean = false` (reflected) — enables the create, move and resize requests.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
-- `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler" (also for a blank value).
+- `accessibleLabel?: string` (attribute `aria-label`) — a host `aria-label` wins, else the
+  localized "Scheduler" (also for a whitespace-only value); an empty string set as a property
+  leaves the scheduler unnamed.
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).

@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` — see `llms/peers.md`
+- **Optional peers** any one of `@aceshooting/lyra-map`; `maplibre-gl`; `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 105 parts, 116 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `anchor-body`: `--lr-map-anchor-close-reservation`; `anchor-close`: `--lr-map-anchor-close-reservation`; `initialization-activate`: `--lr-map-initialization-activate-label-display`; `initialization-activate-label`: `--lr-map-initialization-activate-label-display`; `initialization-placeholder`: `--lr-map-initialization-placeholder-bg`; `initialization-skeleton`: `--lr-map-initialization-skeleton-display`; `legend-disclosure`: `--lr-map-legend-disclosure-font-weight`, `--lr-map-legend-disclosure-min-height`, `--lr-map-legend-disclosure-padding`; `legend-group-heading`: `--lr-map-legend-group-heading-color`, `--lr-map-legend-group-heading-padding`; `legend-toggle`: `--lr-map-legend-toggle-font-weight`, `--lr-map-legend-toggle-min-height`, `--lr-map-legend-toggle-padding`; `popup-close-button`: `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -361,7 +361,7 @@ whose timestamps are all equal displays its trail and stays paused.
 The method accepts `LyraMapPlaybackTrackOptions { readonly allowEqualTimestamps?: boolean | undefined }`.
 
 `playTrack(): boolean` starts or resumes a connected multi-point track and restarts a completed
-one. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
+one; it returns `false` in a document without a window, which has no frames to play on. `pauseTrack(): void` holds the current time. `seekTrack(time: number): boolean` clamps a finite
 timestamp to the ends and preserves a running clock until the last sample. Read the boolean
 `playbackPlaying` to synchronize a play/pause control. Set `playbackSpeed` (`playback-speed`,
 default 1, range 1/16–64) to change the rate. The head follows a linear interpolation of latitude
@@ -1814,7 +1814,8 @@ the union of their extents, with the same options, queueing, `cameraPadding`, wr
 `source: 'fit'`. `maxZoom` defaults to `16`, so one marker does not zoom to the street; pass it
 (a non-finite value for no ceiling) to change that. The extent is a plain west-to-east span, so data
 on both sides of the antimeridian frames the long way round. Self-referencing or cyclic GeoJSON
-and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever.
+and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever, and one call reads at most 5,000,000 array entries in order,
+so leading features count first. `options` are read as own data properties, so a getter is ignored.
 Returns `false`, doing nothing, when nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
 tick are already counted.
 
@@ -1850,8 +1851,8 @@ calling the same methods through `map`, which the element neither knows about no
 
 `project(lngLat)` returns the `[x, y]` CSS pixel position of a `[longitude, latitude]` in the map's
 container, and `unproject([x, y])` the inverse, so an overlay can sit on a coordinate; both read the
-camera as it is now and return `undefined` before the map exists, for a non-finite input, or when
-the engine cannot project. Pair `project()` with `lr-map-move` to keep an overlay glued to a moving
+camera as it is now and return `undefined` before the map exists, for an input without two finite own
+numbers, or when the engine cannot project. Pair `project()` with `lr-map-move` to keep an overlay glued to a moving
 map.
 
 `getVisibleBounds(options?: LyraMapVisibleBoundsOptions): LyraMapBounds | null` synchronously reads

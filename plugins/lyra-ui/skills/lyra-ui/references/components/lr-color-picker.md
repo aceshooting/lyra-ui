@@ -200,7 +200,8 @@ The shared form methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`. `resetValidity()` clears only consumer-supplied custom validity and recomputes
 the current intrinsic constraints; it leaves `value`/`defaultValue` and prior interaction state
-unchanged.
+unchanged. The read-only `validationTarget: HTMLElement | null` is the value field the browser's
+validation message points at.
 
 **Slots:** `label`, `hint`, `error`. Slotted label text replaces the `label` property's visible text
 and names both the trigger and dialog; a host `aria-label` remains the strongest naming override.

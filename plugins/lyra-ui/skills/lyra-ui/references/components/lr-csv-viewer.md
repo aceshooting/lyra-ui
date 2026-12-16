@@ -75,7 +75,8 @@ first row. Malformed or over-limit input displays a localized error and emits `l
 **Host-owned source input:** A defined `dataSource` takes precedence over `rows` and `src`,
 bypassing file fetching and parsing. Invalid defined sources show a localized error and emit
 `lr-render-error`; they do not fall back to legacy input. Setting `dataSource = undefined` cancels
-source work and restores the current `rows` or URL input. Source pages never overwrite the
+source work and restores the current `rows` or URL input, loading it again because the source
+replaced the loaded document. Source pages never overwrite the
 legacy `rows` getter. The source remains host-owned by identity rather than being cloned. After
 changing its data or revision, reassign it (the same identity is accepted) or call the viewer's
 unnamed `requestUpdate()`. Source replacement, refresh and locale changes invalidate stale reads,
@@ -138,7 +139,9 @@ data-source validation/read/search fails.
 `detail.diagnostic` (`code: 'delimited-parse-diagnostic'`, `source: 'papaparse'`,
 `severity: 'warning'`, `fatal: false`, `cause: errors`) while the partial grid remains rendered.
 Exceeding that diagnostic budget is a resource-limit error. Valid single-column files do not
-generate an undetectable-delimiter diagnostic.
+generate an undetectable-delimiter diagnostic. Delimiter detection examines at most the first
+10 rows within the first MiB of text, so a single oversized row cannot force a full scan per
+candidate delimiter.
 `lr-highlight-activate` (`detail: { highlightId }`) — a `highlights` cell was clicked or activated via
 Enter/Space. `lr-anchor-result` (`detail: { found }`) — fired after an `anchor` assignment or a
 `scrollToAnchor()` call. `lr-search-change` (`detail: { query, matchCount, matchCountExact, activeIndex }`) — from

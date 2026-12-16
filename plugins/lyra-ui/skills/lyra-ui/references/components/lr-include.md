@@ -27,8 +27,11 @@ the light DOM;
 there is deliberately no `allow-scripts`-style escape hatch (the Web Awesome/Shoelace equivalents'
 raw injection option is omitted, not shipped as a no-op).
 The post-sanitization transclusion profile is network-silent and non-interactive: anchors are
-retained, but only resolvable same-document `#fragment` links survive and those ids are rebased per
-include instance. Other navigation and resource attributes such as `href`, `src`, `srcset`,
+retained, but only resolvable same-document `#fragment` links on HTML `<a>` elements survive (SVG
+links, MathML `href` and image-map `<area>` elements do not) and those ids are rebased per include
+instance. Fetched `<slot>` and `<marquee>` elements are unwrapped to their text, and `slot` and
+`inert` attributes are removed, so included content always stays in the default slot and in the
+accessibility tree. Other navigation and resource attributes such as `href`, `src`, `srcset`,
 `action`, `ping`, and `poster` are removed, so images never load. Form controls and custom elements
 cannot remain interactive; their wrappers are unwrapped when their ordinary children are safe,
 while elements such as inputs that have no passive content are removed.
@@ -119,7 +122,9 @@ never transcluded.
 
 Every inserted subtree is a clone. Its ids are rebased per Include instance, including references
 from labels, ARIA idrefs, fragment links, and `url(#id)` attributes, so repeating one source does
-not add duplicate document ids. `name` attributes are dropped, so an included `<img name>` cannot
+not add duplicate document ids; the rebased ids come from the shared generated-id sequence, so they
+stay unique across Include instances from separately bundled copies too. `reload()` right after a
+`src` assignment loads the new source once and resolves after it is inserted. `name` attributes are dropped, so an included `<img name>` cannot
 shadow a `window` or `document` property. Concurrent consumers lease shared work: disconnecting one aborts
 the request only when no other subscriber still needs it. Rejected work is evicted and can be
 retried; a stale response never paints over a newer `src`.

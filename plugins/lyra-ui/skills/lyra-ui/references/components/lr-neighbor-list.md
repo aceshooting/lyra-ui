@@ -22,6 +22,10 @@ One entity's relationship rows: relation, direction, neighbor, with per-row navi
 expand-in-graph affordances. Never computes neighbors itself (the host derives rows from its own
 graph data) and never mutates a graph.
 
+A non-string `relation` renders empty and a blank or non-string neighbor `label` falls back to the
+node id, instead of throwing or printing a coerced value. A `types` entry without a nonblank `label`
+is ignored, so a later valid entry with the same `id` names the type, or the raw `type` shows.
+
 With `graphSource` unset, the `limit` part reports retained/source relationship-row counts when input admission omits
 rows. Virtualization covers the retained rows; it does not recover omitted source rows.
 
@@ -41,7 +45,8 @@ import type { LyraGraphSourceQuery, LyraGraphSourceSummary } from
 `centerKey: string | null = null` (attribute: false) is a canonical `'node:' + originalId` key;
 null shows a localized choose-center state with no query. Nonblank canonical node keys are at most
 65,536 UTF-16 units. `sourceDirection: NeighborSourceDirection = 'both'` (`source-direction`)
-accepts `'in' | 'out' | 'both'`. Property-only
+accepts `'in' | 'out' | 'both'`; removing the attribute restores `'both'`, while an unsupported
+value still fails the source query visibly. Property-only
 `sourceNodeTypes: readonly string[] = []` accepts at most 500 input entries, then deduplicates/sorts
 nonblank type IDs, each at
 most 65,536 UTF-16 units and together at most 2,000,000 units. Invalid scopes fail visibly.

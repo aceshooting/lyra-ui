@@ -93,6 +93,12 @@ highlight scan or fallback to a parent is performed.
 Source `search(query)` delegates to optional global `search({ revision, locale, signal, query,
 limit })`, returning `{ hits: [{ key }], total, exhaustive }`. It counts nodes across the complete
 hierarchy, retains at most 10,000 hits/2,000,000 key units, and accepts queries up to 4,096 units.
+A whitespace-only query behaves like `clearSearch()`, and a longer query matches nothing and
+reports `matchCountExact: false`; neither re-projects the provider or replaces the tree with an
+error. `revealSourceKey()` and `node-path` anchors also resolve while the source runtime is still
+loading for the first time. Copy and highlight-action buttons inside source rows keep only
+Enter/Space to themselves, so Escape and navigation keys still reach the row, the tree and any
+enclosing dialog.
 `total` is a known global total or `null`; `exhaustive` means every global hit was returned.
 XML search reveals its first returned hit; next/previous reveal retained keys without repeating
 global search. `lr-search-change` retains `{ query, matchCount, matchCountExact, activeIndex }`;

@@ -3,7 +3,7 @@ const BUILDER_MESSAGES = Object.freeze({
   compact: 'Compact', comfortable: 'Comfortable', touch: 'Touch', solid: 'Solid', glass: 'Glass', more: 'Increased', reduce: 'Reduced',
   title: 'Theme builder', intro: 'Choose a look, refine its tokens, and take the result into your application.',
   editor: 'Design choices', preview: 'Live preview', jump: 'Jump to preview', diagnostics: 'Contrast and palette diagnostics',
-  sourceCoverage: 'Built-in source: {count} messages', reviewTier: 'Review tier', reviewStatus: 'Review status', 'tier_ai-assisted': 'AI-assisted', tier_human: 'Human-reviewed', tier_native: 'Native-speaker-reviewed', review_approved: 'Approved', review_pending: 'Pending', colors: 'Rendered foreground / background',
+  sourceCoverage: 'Built-in source: {count} messages', reviewTier: 'Review tier', reviewStatus: 'Review status', 'tier_ai-assisted': 'AI-assisted', 'tier_independent-human': 'Human-reviewed', 'tier_native-speaker': 'Native-speaker-reviewed', review_approved: 'Approved', 'review_pending-independent-review': 'Pending', colors: 'Rendered foreground / background',
   locale: 'Preview language', coverage: 'Own + inherited messages', fallback: 'Runtime fallback', localeHelp: 'Coverage and review tier are separate; preview language does not translate this editor.', error_locale: 'This catalog could not load. Your current language and draft are unchanged. Reload and restore your draft to retry.',
   recoverLocale: 'Reload and restore draft', recoveryUnavailable: 'The draft could not be saved for reloading. Your edits are still here. Use Export to copy or download them before reloading.',
   recoveryRejected: 'The saved draft could not be restored. No saved choices were applied.', downloadRecovery: 'Download recovery data',

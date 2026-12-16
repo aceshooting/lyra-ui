@@ -5,11 +5,15 @@ import { Meta } from '@storybook/addon-docs/blocks';
 # Optional looks
 
 Choose a starting appearance, then select density, surface treatment, mode and accent independently.
-The default Lyra appearance requires no look import. Each additional look has an optional stylesheet
-and an equivalent portable runtime definition.
+`theme.css` already includes the built-in profile: the shadcn look, Glass surface, Emerald accent,
+System mode and comfortable density. The `lyra` look is also part of `theme.css`, so selecting it
+needs no extra import. Every other look has an optional stylesheet, and each has an equivalent
+portable runtime definition.
 
 | Look | Character | Useful starting point |
 | --- | --- | --- |
+| `shadcn` | Neutral surfaces, monochrome primary controls and compact sizing | The built-in default; general product interfaces |
+| `material` | Tonal surfaces, rounded containers and pill-shaped buttons | Interfaces that follow Material-style conventions |
 | `data` | Cool neutral surfaces, blue emphasis and small corner radii | Tables, records and operational interfaces |
 | `terminal` | Green emphasis, square corners and local monospace stacks | Command output, code and technical workspaces |
 | `high-contrast` | Black/white surfaces, strong boundaries and a wider focus ring | Interfaces that benefit from emphatic separation |
@@ -34,8 +38,8 @@ import '@aceshooting/lyra-ui/components/lr-button.js';
 </section>
 ```
 
-Substitute `terminal.css` or `high-contrast.css` and the corresponding look identifier. Import only
-the looks you offer. Import `surfaces/glass.css` separately when offering `data-lr-surface="glass"`;
+Substitute `material.css`, `terminal.css` or `high-contrast.css` and the corresponding look
+identifier; `theme.css` already supplies `shadcn` and `lyra`. Import only the looks you offer. Import `surfaces/glass.css` separately when offering `data-lr-surface="glass"`;
 the look itself selects no surface treatment. Real backdrop content affects translucent surfaces,
 so evaluate legibility in the composition where they will appear.
 
@@ -58,7 +62,8 @@ applyLyraStyleScope(region, {
 applyLyraStyleScope(region, null);
 ```
 
-The matching exports are `LYRA_DATA_LOOK` and `LYRA_HIGH_CONTRAST_LOOK` from their same-named
+The matching exports are `LYRA_SHADCN_LOOK`, `LYRA_MATERIAL_LOOK`, `LYRA_DATA_LOOK` and
+`LYRA_HIGH_CONTRAST_LOOK` from their same-named
 `theme/looks/*.js` modules. Runtime definitions carry the same light/dark pairs as their stylesheet.
 Use `lyraLookCss` from `theme/look-css.js` to serialize a validated application-owned definition;
 the builder provides import, editing and export flows using this existing format.

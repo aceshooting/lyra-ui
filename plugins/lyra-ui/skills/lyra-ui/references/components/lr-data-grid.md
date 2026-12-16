@@ -201,7 +201,8 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `select` lists `editorOptions: readonly { value: string | number | boolean | null; label: string }[]`
   after an empty "no choice" option named by the localized `dataGridEditorNoValue` text ("No value";
   blank is `null`, never an unknown value). An option whose value is `''` or `null` replaces that
-  generic choice (blank then commits that option's value). A current value missing from the options
+  generic choice (blank then commits that option's value); an option that only has an empty `label`
+  does not. A current value missing from the options
   shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
   column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
   Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
@@ -242,9 +243,11 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   dialog stays open), and focus leaving the editor within the page commits (an invalid draft is
   then discarded and reported). An `lr-cell-edit-invalid` listener that ends editing (turns
   `editable` off, disconnects the grid, or opens another editor) keeps it closed, and an
-  `lr-cell-edit` listener that moves focus elsewhere keeps that focus after Enter or Tab. The
-  editor's native `input` events stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
-  `stopEditing()`, or a data change that removes the cell — focus returns to the cell.
+  `lr-cell-edit` listener that moves focus elsewhere keeps that focus. The native `input` events of
+  the editor and of the grid's own search, filter, selection, column-visibility and page-size
+  controls stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
+  `stopEditing()`, or a data change that removes the cell — focus returns to the cell unless it was
+  already moved elsewhere.
   Delete/Backspace clears the editable cells of the range; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Y and
   Ctrl/Cmd+Shift+Z redo. Each is left to the page when there is nothing to clear, undo or redo.
 - With `cell-selection`: Shift+Arrow (inline arrows mirror under RTL) and Shift+Home/End extend the

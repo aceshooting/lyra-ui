@@ -180,7 +180,17 @@ published `invalid` painted every greyed-out control in the form red.
 
 `required`/`optional` are unaffected: they describe the attribute, not the outcome, so a disabled
 required field still matches `:state(required)`, exactly like native `:required`. Style the barred
-case through `:state(disabled)`/`:disabled` and `:state(readonly)` instead. Full description in
+case through `:state(disabled)`/`:disabled` and `:state(readonly)` instead.
+
+Every form-associated control matches `:state(disabled)` while it is disabled in effect: its own
+`disabled`, an ancestor `<fieldset disabled>`, or a disabled owning group. `disabled` itself stays
+`false` under a disabled fieldset, as on a native `<input>`. That includes `lr-input`,
+`lr-number-input`, `lr-textarea`, `lr-select`, `lr-radio-group`, `lr-rating`, `lr-color-picker` and
+`lr-token-input`:
+
+```css
+lr-textarea:state(disabled) { opacity: 0.6; }
+``` Full description in
 `llms/shared.md` → "CSS custom states".
 
 `lr-select`, `lr-checkbox`, `lr-switch`, `lr-radio-group` and `lr-checkbox-group` deliberately
@@ -480,7 +490,7 @@ zoom on focus; see [Touch font floor](shared/forms-and-accessibility.md#touch-fo
   92vw default used to shorten the listbox against its own trigger in exactly the full-width case
   `sync` exists for, and `lr-popup` never applied it either. It still applies with `sync` unset.
   A change applies live while the listbox is open: setting it sizes the open listbox, and unsetting
-  it releases the copied width
+  it releases the copied width. An unsupported value, or removing the attribute, unsets it
 - `clearable: boolean = false` (reflected) — displays the clear button while there is something to
   clear on **either** axis this control owns: a committed selection, or _visible_ filter text. See
   "the clear button covers two axes" below
@@ -563,8 +573,9 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   most 2,000 rows/250,000 aggregate text units, skips malformed or hostile rows, and never trusts a
   provider to enforce the ceiling. A current rejection clears stale rows and renders a localized
   failed-source dialog with a retry control in place of the listbox; Tab from the input reaches the
-  retry control without closing the popup, focus leaving the popup closes it, and a keyboard retry
-  returns focus to the input. That visible state is not a shadow live region. The same localized message is appended
+  retry control without closing the popup, focus leaving the popup closes it (committing typed text
+  under `commit="text"`), and a keyboard retry returns focus to the input. Replacement
+  `source-error` content counts as part of the popup, also when a wrapper forwards it through a slot. That visible state is not a shadow live region. The same localized message is appended
   to `[data-lr-live-region="assertive"]` in the document for each fresh post-mount rejection,
   including an identical retry, while raw caught error text stays out of the UI.)
 - `sourceDelay: number = 200` (attribute `source-delay` — debounce in ms between the last keystroke
@@ -2194,7 +2205,8 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `granularity: LyraDatePickerGranularity = 'day'` — select one day, a whole week, a month
   (`YYYY-MM`) or a year (`YYYY`). Week granularity submits a day range; month and year select one
   period in either `mode`. Changing it keeps the selected period: a month or year becomes its first
-  day (or first month), a day becomes its week, month or year, and a range keeps its first day
+  day (or first month), a day becomes its week, month or year, and a range keeps its first day. A
+  week selected in `mode="single"` becomes its first day when `granularity` returns to `day`
 - `hint: string = ''`
 - `isDateDisabled?: (date: Date) => boolean` (JS only)
 - `label: string = ''`
@@ -3067,7 +3079,9 @@ wrapper), `caret` (the decorative dropdown chevron, present only while either ca
 set), `spinner` (present only while `loading`).
 
 **CSS custom states:** `disabled` (including fieldset-disablement and loading), `icon-button`
-(one text-free default-slot element), `link` (safe anchor mode), and `loading`.
+(one text-free default-slot element), `link` (safe anchor mode), `loading`, and the validity states
+`required`/`optional`, `valid`/`invalid` (both absent while disabled, loading or a link) and
+`user-valid`/`user-invalid` (after a click or `reportValidity()`).
 
 **Themeable custom properties.** Colour slots follow the active `variant`'s semantic colour row
 unless marked variant-independent:
@@ -3403,7 +3417,8 @@ activating the action button or a safe anchor through the same path as pointer/k
 to `<lr-message-actions>` and any other `LyraToolbarAction` toolbar. A roving-tabindex owner needs
 it: writing `tabindex` on a custom-element host neither adds nor removes its shadow-internal
 button's tab stop, so without it a slotted icon button either stays permanently tabbable or drops
-out of the toolbar's stop list. `control: HTMLButtonElement | HTMLAnchorElement | null` (read-only)
+out of the toolbar's stop list. A disabled link holds no leased `tabindex`, so it stays
+unfocusable, and the toolbar's value applies again once it is enabled. `control: HTMLButtonElement | HTMLAnchorElement | null` (read-only)
 is the internal native control that owns the role, for projecting a host IDREF relationship onto it;
 it is `null` before the first render, mirroring `<lr-virtual-list>`'s `scrollContainer`.
 
@@ -4377,6 +4392,9 @@ readback. Explicit empty strings remain empty; later supplied text renders norma
   (`with-now`) adds a localized Now footer unless the `footer` slot replaces it.
 - `autocomplete = ''` is forwarded to a visually hidden, nameless native time input used only as
   the browser autofill seam; the FACE host remains the sole submitted control.
+
+The read-only `validationTarget: HTMLElement | null` is the segment the browser's validation
+message points at.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` delegate to the active segment; `focus()` and
 `click()` are synchronous no-ops while directly or fieldset disabled, so they cannot create focus
@@ -6437,7 +6455,8 @@ the radio that is already checked, after the value events when the selection mov
 standalone radio checks itself, it dispatches the cancelable `lr-radio-select-request`
 (`{ checked: true, value }`, while `checked` still reads `false`): `preventDefault()` leaves it
 unchecked with no value events, and a listener that writes `checked` itself suppresses the built-in
-commit; a request that leaves it unchecked emits no `lr-activate`. Standalone
+commit; a request that leaves it unchecked emits no `lr-activate`. Nothing commits either when a
+listener removes the radio, moves it to another document or hands it to a group. Standalone
 radios sharing a non-empty `name` and form owner are mutually exclusive: selecting one unchecks the
 others (arrow-key movement between them still needs `lr-radio-group`). The internal control's native
 `focus` and `blur` are re-dispatched as bubbling, composed host events.
@@ -6744,7 +6763,8 @@ edit the cell at the live compact caret rather than a stale internal index.
 their typed aliases `lr-input` and `lr-change` (`detail: { value }`), and
 `lr-clear` (no detail) after `clear()`'s `input`/`change` — editing the field empty with
 Backspace/Delete or typing never emits it. Fixed-cell and native-input edits (autofill, mobile
-keyboards) emit `input` immediately and one `change` when the field settles on blur or Enter; the
+keyboards) emit `input` immediately and one `change` when the field settles on blur or Enter.
+Disabling the field or its fieldset drops an edit that has not settled, without a `change`. The
 platform's own blur-time `change` after an Enter commit is not repeated. Native input is refused
 while disabled (including a same-task fieldset cascade) or `readonly`. Pasting the code already
 entered emits nothing. Intermediate IME
@@ -6826,7 +6846,8 @@ raised, bordered row whose radius remains controlled by `--segment-border-radius
 Active and invalid states are independently themeable through
 `--lr-otp-input-active-border-color`, `--lr-otp-input-active-ring-color`, and
 `--lr-otp-input-invalid-border-color`, with the shared focus color and the shared invalid border
-(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks. Under `contained`, the invalid border paints
+(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks. The focused
+segment of an invalid field keeps its active border. Under `contained`, the invalid border paints
 the single row (and the row's hover step pauses) instead of edging each cell.
 
 `--lr-otp-input-hover-border-color` (default `var(--lr-color-brand)`) is the border of a hovered segment that is neither active nor invalid; under `contained` it steps the single row border instead.
@@ -6972,7 +6993,7 @@ holds the current selection), like the request events of `lr-checkbox-group` and
 `lr-toggle-group`: `preventDefault()` keeps the current selection and fires no value events, and a
 listener that resolves the request by assigning `value` (or a radio's `checked`) suppresses the
 built-in commit, as does one that changes the acted-on radio's `value` (the approved proposal no
-longer matches what would commit). A refused or redirected request emits no `lr-activate`, and an arrow key it refused
+longer matches what would commit) or removes the group or moves it to another document. A refused or redirected request emits no `lr-activate`, and an arrow key it refused
 leaves focus on the radio it started from, as in `lr-segmented` and `lr-tab-group`. `lr-invalid` (no detail) is the group's
 cancelable alias of a failed validity check; `preventDefault()` also cancels the native `invalid`
 event behind it.
@@ -7864,7 +7885,8 @@ The shared form methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`. `resetValidity()` clears only consumer-supplied custom validity and recomputes
 the current intrinsic constraints; it leaves `value`/`defaultValue` and prior interaction state
-unchanged.
+unchanged. The read-only `validationTarget: HTMLElement | null` is the value field the browser's
+validation message points at.
 
 **Slots:** `label`, `hint`, `error`. Slotted label text replaces the `label` property's visible text
 and names both the trigger and dialog; a host `aria-label` remains the strongest naming override.
@@ -9537,8 +9559,9 @@ in both modes, following the country picker's event contract.
 listener may instead resolve it by assigning `value` itself, which also suppresses the built-in
 commit. A listener that disables, detaches or adopts the picker, or removes the proposed entry,
 cancels the choice, as does a picker disabled (directly or by its fieldset) or an entry
-unavailable before the request: the visible control's display, including a searchable filter's
-text, is restored to the current value, and it reports no `lr-activate`/`lr-clear` for the choice. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
+unavailable before the request. A canceled choice acts like a veto: the popup stays open with any
+filter text (disabling the picker then closes it and shows the current value), and it reports no
+`lr-activate`/`lr-clear`. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
 `value` synchronously, then emits exactly one `input`, `lr-input`, `change`, `lr-change` sequence. The prefixed details are
 `LyraCurrencyChangeDetail { readonly value: string; readonly previousValue: string }`.
 Re-selecting the current code, programmatic
@@ -9735,7 +9758,8 @@ It emits no selection event and cannot create a value. A query matching the curr
 label follows the combobox convention of showing the full list. Mode changes, reset and reconnect
 clear unfinished filtering. Native guidance forwards `autocomplete='off'`, `inputMode=''`
 (`inputmode`), `enterKeyHint=''` (`enterkeyhint`), `spellcheck=false`, `autocapitalize=''`,
-and `autocorrect=true` (HTML `on`/`off`).
+and `autocorrect=true` (HTML `on`/`off`; writes also take `'off'`/`'false'` strings; the filter
+carries no `autocorrect` hint until one is set).
 The readonly `input: HTMLInputElement | null` exposes the filter, or null in compact mode.
 After directly editing its DOM value, dispatch a native `input` event to refilter. Keyboard
 selection, disabled-row navigation, IME handling and popup behavior follow the composed control.
@@ -10005,7 +10029,7 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `readonly` (default `false`) keeps the signature focusable and submittable while blocking drawing
-  and clearing. Setting it discards an in-progress stroke.
+  and clearing. Setting it, or disabling the pad or its fieldset, discards an in-progress stroke.
 
 - `name: string = ''` (reflected) — the form entry name.
 - `label: string = ''` — visible label text, before the `label` slot.
@@ -10073,7 +10097,8 @@ as fractions of the box) and `LyraSignaturePadEventMap`; constants `SIGNATURE_PA
 `--lr-signature-pad-fill`, `--lr-signature-pad-border-color` and `--lr-signature-pad-radius`
 style the drawing surface. Use `--lr-signature-pad-hover-border-color` and
 `--lr-signature-pad-invalid-border-color` for its hover and validation states. The invalid border
-falls back to `--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
+falls back to `--lr-form-control-invalid-border-color`, then `--lr-color-danger`, and yields while
+the surface holds focus.
 `--lr-signature-pad-clear-hover-bg` and `--lr-signature-pad-clear-active-bg` set the clear
 button's hover and pressed backgrounds independently. The
 required marker takes the shared `--lr-form-control-required-content`,
@@ -10343,7 +10368,7 @@ Enter an elapsed duration as `h:mm` (the default) or `hh:mm:ss`. Hours can excee
   min="0" max="2880" step="5" unit="minutes" required></lr-duration-input>
 ```
 
-The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero; a step too small for the value-to-step ratio to stay finite reports `stepMismatch`. Large minute amounts of whole seconds stay valid despite binary rounding. Removing the `spellcheck`, `autocorrect` or `autocomplete` attribute (or writing `null` to `autocorrect`) restores the `false`, `false` and `'off'` defaults.
+The example displays `7:55` and submits `475`. `value` is a nonnegative number or `null`. Set `unit="seconds"` to read, submit and constrain the numeric value in seconds. Changing `unit` reinterprets the current numeric value. The editor supports whole-second precision. The `value` attribute sets the numeric reset default. A blank or malformed draft yields `null` and omits the form entry. Malformed text remains editable and reports `badInput`; a committed blank draft is cleared so the placeholder shows again. Unsupported `unit` and `format` values, and a removed attribute, read as `'minutes'` and `'h:mm'`. A negative zero reads as `0`. Required blanks report `valueMissing`; constraints report `rangeUnderflow`, `rangeOverflow` or `stepMismatch`. Step is measured from the finite minimum or zero; a step too small to judge against the value reports `stepMismatch`. Large minute amounts of whole seconds stay valid despite binary rounding. Removing the `spellcheck`, `autocorrect` or `autocomplete` attribute (or writing `null` to `autocorrect`) restores the `false`, `false` and `'off'` defaults.
 
 Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText` properties
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
@@ -10351,7 +10376,8 @@ name the native editor. Set `labelPlacement` to `start` (attribute `label-placem
 for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
 localized `Duration` name. The field supports `readonly`, `disabled`, `size`, `appearance` (`LyraAppearance = 'outlined'`, reflected),
 `pill` (`boolean = false`, reflected), `labelDisplay` (`LyraLabelDisplay = 'visible'`, attribute `label-display`, reflected), and `placeholder` —
-the same field-frame vocabulary as `lr-input` and `lr-number-input`. Unsupported `appearance` and `label-display` values fall back to `'outlined'` and `'visible'`.
+the same field-frame vocabulary as `lr-input` and `lr-number-input`. Unsupported `appearance` and `label-display` values fall back to `'outlined'` and `'visible'`. Removing the
+`size` or `label-placement` attribute restores `'m'` or `'top'`. Changing `readonly` updates validity at once.
 Once the user has interacted, an invalid field reflects `data-invalid` and shows its localized validation message in the
 `error` part, unless `errorText` or slotted `error` content replaces it.
 
@@ -10607,7 +10633,8 @@ Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `erro
 actions, except undo and redo. `Shift+Enter` inserts a line break; `Tab`/`Shift+Tab` indent and
 outdent inside a list item and otherwise move focus as usual; `Alt+F10` moves focus to the toolbar.
 The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End move between its
-buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Links never navigate on click;
+buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Disabling, hiding or enabling a
+slotted item moves the tab stop with it. Links never navigate on click;
 `Mod+click` opens one in a new tab without an opener.
 
 **Methods:** `applyFormat(action, { level?, href? })` (returns whether it edited; dispatches a

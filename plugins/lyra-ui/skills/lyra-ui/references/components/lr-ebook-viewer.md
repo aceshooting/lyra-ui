@@ -130,3 +130,14 @@ epub.js doesn't persist annotations across a fresh `renderTo()`.
 Rejected or synchronous failures from display, previous/next navigation, search annotation, or
 anchor application enter the localized error state and emit `lr-render-error`. Anchor failures
 emit one `{ found: false }`, and superseded async anchor/search work cannot mutate the current book.
+A book epub.js cannot open (a missing container or package document, which it reports through its
+`openFailed` event without settling `ready`) likewise enters the error state instead of staying busy.
+Replacing or clearing `src` cancels a pending `scrollToAnchor()` retry, which then resolves `false`
+without `lr-anchor-result`; an anchor applied after a same-task `src` change never navigates the
+outgoing book. A `location` assigned while the first chapter is still displaying is shown once that
+display finishes.
+
+Every serialized chapter starts with the viewer's chapter Content-Security-Policy `<meta>` (no
+network access; only archived `blob:`/`data:` resources and inline styles), added after epub.js's
+archive-resource substitution. A misplaced or nested `<head>`, an SVG or namespace-prefixed root, or
+a manifest path that rewrites chapter markup therefore cannot displace or disable the policy.

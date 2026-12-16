@@ -23,9 +23,10 @@ dense/sparse/rerank/final score breakdowns.
 **Properties:** `sets: RetrievalComparisonSet[] = []` (attribute: false), where
 `RetrievalComparisonSet = { id: string; label: string; chunks: RetrievalChunk[] }`;
 `topK: number = 10` (attribute `top-k`, finite integer clamped to 1–100);
-`selectedChunkId: string = ''` (attribute `selected-chunk-id`); `headingLevel: LyraHeadingLevel =
+`selectedChunkId: string = ''` (attribute `selected-chunk-id`; a removed attribute or non-string
+selects nothing); `headingLevel: LyraHeadingLevel =
 '3'` (attribute `heading-level`, each set heading; `'none'` keeps the visible text without heading
-semantics); `label?: string` (fallback name for the overall comparison region; a non-empty host `aria-label` makes the host the sole overall
+semantics; a set with a blank or missing label gets neither a heading nor a section name); `label?: string` (fallback name for the overall comparison region; a non-empty host `aria-label` makes the host the sole overall
 owner, while an explicitly empty host label stays empty on the region).
 `RetrievalChunk` is the shared AI record carrying id/text/score/source plus optional rank, locator,
 trace metadata, and `scores?: { dense?, sparse?, rerank?, final }`.
@@ -34,8 +35,8 @@ earlier listener already handled is left alone); the selected chunk remains cont
 `selectedChunkId`. While the `sets` grid overflows inline it takes its own Tab stop, so columns
 without a focusable result stay scrollable from the keyboard. Within equal ranks, a non-finite
 score orders as zero, as it is displayed.
-- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the compared `chunk` buttons' padding; `m` and larger keep the full padding.
-- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each compared chunk's bordered, filled button; `'plain'` removes the border, background and corner radius from every `chunk`, for use inside an already-bordered container.
+- `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens the compared `chunk` buttons' padding; `m` and larger keep the full padding. A removed attribute or unsupported value reads and reflects as `m`.
+- `frame: LyraFrame = 'card'` (reflected) — container treatment. `'card'` keeps each compared chunk's bordered, filled button; `'plain'` removes the border, background and corner radius from every `chunk`, for use inside an already-bordered container. A removed attribute or unsupported value reads and reflects as `'card'`.
 
 Set ids and each set's nested chunk ids are canonicalized independently. Malformed/blank rows and
 later duplicates are omitted first-wins before empty state, overlap/count calculations, ranking,

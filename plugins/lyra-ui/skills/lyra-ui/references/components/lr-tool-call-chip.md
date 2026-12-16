@@ -31,6 +31,9 @@ its content.
 **Properties:**
 
 - `name: string = ''` — the tool/function name, e.g. `web_search`
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — names the chip's button in place
+  of its computed name (category, name, summary, status and duration); an empty or whitespace-only
+  value keeps the computed name, since the button must stay named
 - `displayName?: string` (attribute `display-name`, 21.1.0) — the application's own,
   already-translated label for the tool (e.g. `Lecture d’un fichier`). It replaces `name` in the
   visible `name` part and the chip's accessible name only; `lr-tool-call-chip-select` still reports

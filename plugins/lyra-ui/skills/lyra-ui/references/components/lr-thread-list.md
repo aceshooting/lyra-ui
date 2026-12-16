@@ -17,6 +17,8 @@
 
 ## `lr-thread-list`
 
+Date groups depend on the reader's day and time zone, so server-rendered markup lists the threads without date headings; they appear right after hydration.
+
 For the row actions and search clear button, set `--lr-icon-button-radius` for the corners. The fill, border and foreground use these tokens in resting, hover and pressed states respectively.
 
 - `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color`
@@ -74,7 +76,8 @@ The built-in pager proposes a page with cancelable `lr-source-page-change-reques
 zero-based); `preventDefault()` skips the write. Every component-owned `sourcePage` write (an
 accepted pager request, the page-zero reset, the provider's last-page correction, or the jump to
 the page holding `activeConversationId`) then fires `lr-source-page-change` (`detail: { page }`), so
-a controlled `.sourcePage=${state.page}` binding can follow it; host assignments never fire it.
+a controlled `.sourcePage=${state.page}` binding can follow it; host assignments never fire it, and
+one that replaces a component write before it is reported silences that report.
 
 ```ts
 import type { ThreadListSource, ThreadListSourceQuery } from

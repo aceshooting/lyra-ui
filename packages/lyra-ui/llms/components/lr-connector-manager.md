@@ -23,7 +23,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 Set `--lr-decision-legend-font-size` to size the panel legend. Positive and negative statuses use `--lr-decision-positive-color` and `--lr-decision-negative-color`.
 
@@ -45,15 +47,15 @@ action names and announcements. The 100-row limit is announced once when it firs
 when only its localized text changes. Tab visits each
 row's action in order; a `connecting` or unknown row has none.
 
-**Properties:** `label?: string` (attribute `label`) — visible fieldset legend; when omitted or
+**Properties:** `label?: string` (attribute `label`) — visible group legend; when omitted or
 `null`, the component uses the localized `connectorManagerLabel`, while an explicit empty string
-remains empty visually, but the fieldset keeps the localized accessible name when the legend is blank.
+remains empty visually, but the group keeps the localized accessible name when the legend is blank.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and connector group. |
+| `base` | Labelled `role="group"` panel of the connectors. |
 | `legend` | Visible component label. |
 | `list` | Connector rows. |
 | `connector` | One row, keyed by `data-connector-id`. |

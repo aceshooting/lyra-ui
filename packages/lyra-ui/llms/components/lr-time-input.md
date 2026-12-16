@@ -88,6 +88,9 @@ readback. Explicit empty strings remain empty; later supplied text renders norma
 - `autocomplete = ''` is forwarded to a visually hidden, nameless native time input used only as
   the browser autofill seam; the FACE host remains the sole submitted control.
 
+The read-only `validationTarget: HTMLElement | null` is the segment the browser's validation
+message points at.
+
 **Methods:** `focus(options?)`, `blur()`, and `click()` delegate to the active segment; `focus()` and
 `click()` are synchronous no-ops while directly or fieldset disabled, so they cannot create focus
 events from a removed tab stop. If a controlled locale, `hourFormat`, or `step` change removes the

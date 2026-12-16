@@ -396,7 +396,8 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `granularity: LyraDatePickerGranularity = 'day'` — select one day, a whole week, a month
   (`YYYY-MM`) or a year (`YYYY`). Week granularity submits a day range; month and year select one
   period in either `mode`. Changing it keeps the selected period: a month or year becomes its first
-  day (or first month), a day becomes its week, month or year, and a range keeps its first day
+  day (or first month), a day becomes its week, month or year, and a range keeps its first day. A
+  week selected in `mode="single"` becomes its first day when `granularity` returns to `day`
 - `hint: string = ''`
 - `isDateDisabled?: (date: Date) => boolean` (JS only)
 - `label: string = ''`

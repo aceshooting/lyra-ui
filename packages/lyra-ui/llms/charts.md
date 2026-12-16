@@ -381,7 +381,8 @@ canvas capability becomes available.
   and likewise leave the public token/default in control.
 - `xLabel: string | null = null` (attribute `x-label`)
 - `yLabel: string | null = null` (attribute `y-label`)
-- `y2Label: string = ''` (attribute `y2-label`)
+- `y2Label: string | null = null` (attribute `y2-label`). An explicitly empty `yLabel` or `y2Label`
+  names a stack-total table column plainly "Total"; unset uses the localized axis name.
 - `withoutZeroBaseline: boolean = false` (attribute `without-zero-baseline`) — lets a linear value
   axis start at the data minimum instead of always including zero.
 - `stacked: boolean = false` — stacks the `x`/`y`(/`y2`) scale entries `buildScales()` returns; only
@@ -1804,7 +1805,8 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the
+unavailable-prepared-data message, which also carries `description`), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,
@@ -2026,6 +2028,11 @@ Each is `LyraChart` with a named default `type` — respectively `line`, `bar`, 
 `radar`, `polarArea`, `bubble`, `scatter`. In parity with the mirrored tags, `type` remains writable
 and accepts the full `LyraChartType` vocabulary; the tag name is a convenient default, not a lock.
 
+`lr-radar-chart` and `lr-polar-area-chart` hide the radial scale's tick labels by default, like the
+mirrored tags; the data table and tooltips still carry the values. Show them with
+`config = { options: { scales: { r: { ticks: { display: true } } } } }`. `<lr-chart type="radar">` keeps
+its tick labels.
+
 `syncGroup: string = ''` (attribute `sync-group`) is inherited. The default vertical categorical
 `lr-line-chart` and `lr-bar-chart` configurations can participate in
 [Synchronized categorical charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md#synchronized-categorical-charts). The other six default chart
@@ -2163,8 +2170,9 @@ Give each point a finite `colorValue` (`LyraChartPoint.colorValue`), then set:
   stop.
 - `colorSteps: number = 0` (`color-steps`): quantises the ramp into 2–32 equal classes. `0` keeps
   it continuous.
-- `colorLabel: string = ''` (`color-label`): names the variable. Without it, the localized
-  `scatterColorScale` string ("Color scale") is used.
+- `colorLabel: string | undefined` (`color-label`): names the variable. Omitted uses the localized
+  `scatterColorScale` string ("Color scale"); an explicit `""` shows point colour values without a
+  name, and the color bar keeps the localized accessible name.
 
 The scale paints only scatter or bubble datasets built from `datasets` points. A point without a
 `colorValue` keeps its series color. In forced-colors mode, the canvas keeps its forced-colors
@@ -2284,8 +2292,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)
-- `seriesLabel: string = ''` (attribute `series-label`) — dataset label used for the
-  legend/tooltip/table; empty falls back to localized "Frequency". Inherited `label` keeps its
+- `seriesLabel: string | undefined` (attribute `series-label`) — dataset label used for the
+  legend/tooltip/table; omitted uses the localized "Frequency", and an explicit `""` leaves the series
+  unnamed. Inherited `label` keeps its
   chart-wide accessible-name meaning.
 - `scaleType` (`scale-type`) chooses a linear or logarithmic frequency axis on either backend.
   `annotations` adds threshold and band markers on both backends.
@@ -2471,7 +2480,7 @@ its builtin renderer:
 (receives `(lower, upper, upperInclusive, index)`), `samples: readonly LyraHistogramSample[] | null = null`,
 `categoryColors: readonly (readonly [category: string, color: string])[] = []`,
 `zones: readonly LyraHistogramZone[] = []`, `distribution: LyraHistogramDistribution | null = null`,
-`seriesLabel: string = ''` (`series-label`), `withoutLimitSummary: boolean = false`
+`seriesLabel: string | undefined` (`series-label`), `withoutLimitSummary: boolean = false`
 (`without-limit-summary`, reflected; the notice stays assistive-only), and
 `roundedBars: boolean = false` (`rounded-bars`). The limits, precedence (`distribution`, then
 `samples`, then `values`), unavailable states and the 64-category / 40,000-cell matrix ceiling

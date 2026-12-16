@@ -16,6 +16,8 @@
 
 ## `lr-research-progress`
 
+The default `limit` notice says that some earlier steps are not shown, without a count; an override of `researchProgressLimit` still receives `{count}`.
+
 The shared `--lr-progress-track-color`, `--lr-progress-track-radius`, `--lr-progress-indicator-color`, and `--lr-progress-indicator-variant-color` hooks control the progress track and indicator.
 
 `lr-research-progress` presents a read-only ordered list of host-owned research steps and an

@@ -120,7 +120,8 @@ edit the cell at the live compact caret rather than a stale internal index.
 their typed aliases `lr-input` and `lr-change` (`detail: { value }`), and
 `lr-clear` (no detail) after `clear()`'s `input`/`change` — editing the field empty with
 Backspace/Delete or typing never emits it. Fixed-cell and native-input edits (autofill, mobile
-keyboards) emit `input` immediately and one `change` when the field settles on blur or Enter; the
+keyboards) emit `input` immediately and one `change` when the field settles on blur or Enter.
+Disabling the field or its fieldset drops an edit that has not settled, without a `change`. The
 platform's own blur-time `change` after an Enter commit is not repeated. Native input is refused
 while disabled (including a same-task fieldset cascade) or `readonly`. Pasting the code already
 entered emits nothing. Intermediate IME
@@ -202,7 +203,8 @@ raised, bordered row whose radius remains controlled by `--segment-border-radius
 Active and invalid states are independently themeable through
 `--lr-otp-input-active-border-color`, `--lr-otp-input-active-ring-color`, and
 `--lr-otp-input-invalid-border-color`, with the shared focus color and the shared invalid border
-(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks. Under `contained`, the invalid border paints
+(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks. The focused
+segment of an invalid field keeps its active border. Under `contained`, the invalid border paints
 the single row (and the row's hover step pauses) instead of edging each cell.
 
 `--lr-otp-input-hover-border-color` (default `var(--lr-color-brand)`) is the border of a hovered segment that is neither active nor invalid; under `contained` it steps the single row border instead.

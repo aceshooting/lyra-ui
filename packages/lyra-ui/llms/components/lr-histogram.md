@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
-- **Optional peers** `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` — see `llms/peers.md`
+- **Optional peers** `chart.js`; `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` only for extra features — see `llms/peers.md`
 - **Themeable via** 19 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `canvas`: `--lr-chart-canvas-hover-outline-color`, `--lr-chart-canvas-hover-outline-width`; `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
@@ -84,8 +84,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
 - `bins: number = 10` — finite values are floored and clamped to 0–1,000 before allocation;
   non-finite values produce no buckets
 - `values: readonly number[] = []` (attribute: false)
-- `seriesLabel: string = ''` (attribute `series-label`) — dataset label used for the
-  legend/tooltip/table; empty falls back to localized "Frequency". Inherited `label` keeps its
+- `seriesLabel: string | undefined` (attribute `series-label`) — dataset label used for the
+  legend/tooltip/table; omitted uses the localized "Frequency", and an explicit `""` leaves the series
+  unnamed. Inherited `label` keeps its
   chart-wide accessible-name meaning.
 - `scaleType` (`scale-type`) chooses a linear or logarithmic frequency axis on either backend.
   `annotations` adds threshold and band markers on both backends.

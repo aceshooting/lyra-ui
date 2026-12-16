@@ -107,7 +107,7 @@ holds the current selection), like the request events of `lr-checkbox-group` and
 `lr-toggle-group`: `preventDefault()` keeps the current selection and fires no value events, and a
 listener that resolves the request by assigning `value` (or a radio's `checked`) suppresses the
 built-in commit, as does one that changes the acted-on radio's `value` (the approved proposal no
-longer matches what would commit). A refused or redirected request emits no `lr-activate`, and an arrow key it refused
+longer matches what would commit) or removes the group or moves it to another document. A refused or redirected request emits no `lr-activate`, and an arrow key it refused
 leaves focus on the radio it started from, as in `lr-segmented` and `lr-tab-group`. `lr-invalid` (no detail) is the group's
 cancelable alias of a failed validity check; `preventDefault()` also cancels the native `invalid`
 event behind it.

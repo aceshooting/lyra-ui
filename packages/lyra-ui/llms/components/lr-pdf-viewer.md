@@ -137,7 +137,9 @@ older structural sources that do not.
 controlled state within its supported range. `getPageText(page)` resolves the raw reading-order text
 of one page (per-page LRU-cached, 64 pages), rejecting on no loaded document or an out-of-range page.
 Until a newly assigned `src` has loaded, the previous document answers none of `getPageText()`,
-`goToPage()`, `getOutline()` or `renderPageThumbnail()`.
+`goToPage()`, `getOutline()`, `renderPageThumbnail()`, `search()` or anchors: from the moment a
+`src`/`data`/`workerSrc` is assigned (even in the same task), and also when it is assigned while
+that work awaits, they resolve `[]`/`false`/`0` instead of answering for the retired document.
 `pageViewerSnapshot` is a synchronously readable readonly lifecycle/page/count snapshot for page
 rails and other late subscribers. `renderPageThumbnail(page, canvas, options?)` renders `page` into a caller-owned `canvas` at
 `options.width` CSS px (default 96), devicePixelRatio-aware, resolving `false` when not ready or out
@@ -150,6 +152,7 @@ peer output is capped at 10,000 unique items and 100 levels, with cycles ignored
 1,000,000 corpus code units, and 4,000,000 search code units while retaining 10,000 matches;
 `searchNext()` and `searchPrevious()` advance/step back through matches (wrapping,
 resolving `false` when there are none); `clearSearch()` clears the query, matches, and painted marks.
+A disconnected viewer answers these queries as one without a document.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `toolbar`,
 `previous-button`, `next-button`, `zoom-out-button`,
@@ -308,13 +311,16 @@ loading another document. `activeAnnotationId: string | null = null` (attribute
 `active-annotation-id`) follows `lr-annotation-activate` (`{ annotationId }`, `null` when cleared).
 
 Keyboard: each page's annotations are one tab stop (`[part="annotation"]` buttons named like
-`Highlight 1, page 1`, with the comment as description). Arrows move between them (Left/Right swap
+`Highlight 1, page 1`, with the comment as description) that stays on the annotation focused last;
+assigning `activeAnnotationId` moves it. Arrows move between them (Left/Right swap
 under RTL), Enter/Space activates, Delete/Backspace requests deletion (focus moves to the next
-annotation) and Escape clears the active one. With a drawing tool, each page gets a focusable
+annotation unless it has already moved elsewhere) and Escape clears the active one. With a drawing tool, each page gets a focusable
 `[part="annotation-surface"]`: arrows move a marker in physical directions (a PDF page never
 mirrors), Shift moves farther, Enter starts and finishes a drawing or rectangle and places a note or
 signature, and Escape cancels. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, except
-in text fields. `pointercancel` or a lost capture abandons a stroke. Drawing tools cover the page;
+in text fields. `pointercancel` or a lost capture abandons a stroke; a mouse stroke released outside
+the window without capture ends on the next move. A keyboard drawing is abandoned when its surface
+loses focus, and any drawing is abandoned when its page leaves the mounted window. Drawing tools cover the page;
 `select` and `highlight` leave text selection and form fields reachable. With `highlight`, each
 finished text selection becomes one highlight per page it covers.
 
@@ -333,6 +339,7 @@ Assignment stores a frozen null-prototype copy and fires nothing. Edits fire `lr
 A signature field (or the `signature` tool) opens an `lr-dialog` containing `lr-signature-pad`;
 placing it creates a `signature` annotation through `lr-annotation-create`. The result is an image of
 a drawn mark, not a cryptographic signature. Focus returns to the control that opened the dialog.
+Once the dialog is dismissed, its buttons place nothing while the exit plays.
 
 The host can store the annotation array as JSON with the document and assign it to a fresh viewer
 on reopen. To embed overlays and signature strokes in PDF bytes, use a PDF writer such as `pdf-lib`.
@@ -360,7 +367,18 @@ The viewer includes the data model that snapshots assigned `annotations` and `fo
 synchronously. It loads the drawing and form runtime when you enable `annotate` or `forms`, or
 supply a nonempty annotations list. If the runtime cannot load, the viewer shows a localized
 `[part="annotation-error"]` notice once the document is ready. Opening the signature dialog loads
-`lr-dialog` and `lr-signature-pad`.
+`lr-dialog` and `lr-signature-pad`; `updateComplete` waits for them. Each signature request gets a
+fresh pad, a request dismissed before its dialog shows settles at once (undo/redo stays available),
+and `strings` overrides reach the dialog, the pad and each page's highlight layer. Closing the
+signature dialog or the comment editor returns focus only when focus would otherwise be lost.
+Events those internal children and the native field controls raise (`input`, `change`, `lr-show`,
+`lr-after-hide`, `lr-change` and the like) do not leave the viewer; listen for the viewer's own
+`lr-form-field-*` and `lr-annotation-*` events. Anchoring a selection or a text-quote leaves painted
+search marks and the live selection intact. Page canvases scrolled out of the mounted window, and all
+of them when a document is torn down, release their bitmap memory at once. When a focused toolbar button disables
+itself, its paired control (previous/next, zoom out/in) takes focus; when neither can (a one-page
+document, or a load that replaces the toolbar), the viewer region takes it as a programmatic stop
+that is dropped once focus leaves.
 
 Tokens:
 `--lr-pdf-viewer-annotation-highlight-color`, `--lr-pdf-viewer-annotation-ink-color`,

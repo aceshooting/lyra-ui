@@ -22,8 +22,8 @@ reaches**. That is the one thing worth understanding before anything else on thi
 
 | Layer | Name shape | Who sets it | How far it reaches |
 | --- | --- | --- | --- |
-| 1 — theme inputs | `--lr-theme-*` | You | Everywhere below it, through every nested shadow root |
-| 2 — internal tokens | `--lr-*` | The library | The element it is set on, and its direct `lr-*` children |
+| 1 — theme inputs | `--lr-theme-*` | You | Everything below the theme scope it is set on, through every nested shadow root |
+| 2 — internal tokens | `--lr-*` | The library | Everything below it, down to the next theme scope; tokens derived from it follow only when it is set on a scope |
 | 3 — component knobs | `--lr-<component>-*` | You, per element | That one component |
 
 **Layer 1 is the application input layer.** `theme.css` supplies `--lr-theme-*` values on its root
@@ -93,10 +93,10 @@ step. To move one slot, set its input — the grid slot and every flat alias abo
 The element carrying the input must be a theme scope (here, marked with `data-lr-theme-scope`); see
 *Where an override actually reaches* below.
 
-The ramp itself has **no** `--lr-theme-*` hook, and each step is declared on every `lr-*` element's
-own `:host` — so a ramp override written at `:root` is shadowed at the first component it meets and
-changes nothing. Retheme through the `--lr-theme-*` inputs; see
-[Where an override actually reaches](#where-an-override-actually-reaches) for why.
+The ramp itself has **no** `--lr-theme-*` hook. Its steps are build-time data behind the grid, not CSS
+custom properties that components read, so declaring one changes nothing. Retheme through the
+`--lr-theme-*` inputs; see
+[Where an override actually reaches](#where-an-override-actually-reaches) for how far each one reaches.
 
 <a href="./llms/tokens.md" target="_blank" rel="noreferrer">`llms/tokens.md`</a> is the generated
 catalog of every token: theme input and fallback for themeable tokens, or the resolved alias, ramp,

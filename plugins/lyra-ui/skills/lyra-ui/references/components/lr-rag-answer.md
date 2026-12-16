@@ -8,13 +8,15 @@
 - **Status** `stable` since `6.2.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
-- **Optional peers** `dompurify`, `katex`, `marked`, `shiki` — see `llms/peers.md`
-- **Themeable via** 12 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
+- **Themeable via** 13 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
 
 ## `lr-rag-answer`
+
+At most 500 answer citations and 500 data-driven sources render; a longer list adds a localized `limit` part notice after it. An `assessment` with none of its documented fields counts as no assessment. A source `mimeType` renders only when it is non-blank text. A JS-only `accessibleLabel` names the article without removing its role; a whitespace-only host label counts as absent. The generated source list's own `lr-toggle` stays inside, while an `lr-toggle` from a source card slotted into `sources` reaches host listeners. `.strings` overrides reach every composed child.
 
 The `empty` CSS part exposes the empty-state container.
 
@@ -74,4 +76,6 @@ source list. Either slot renders from its assigned content without requiring the
 
 **CSS parts:** `base`, `answer`, `empty` (an `lr-empty` with a localized idle heading when no answer or evidence exists),
 `loading`, `error` (neutral visible error message), `retry`,
-`grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`.
+`grounding`, `citations`, `citation-list`, `sources`, `source-list`, `section-heading`, `limit`
+(localized `role="note"` notice shown when the answer citations or the data-driven sources exceed 500
+rows).

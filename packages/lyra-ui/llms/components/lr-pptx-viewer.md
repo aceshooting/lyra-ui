@@ -38,7 +38,9 @@ value behaves as `'width'`. `zoom: number = 1` multiplies that baseline and is c
 the mounted presentation; a zoom above `1` scrolls inside `[part="container"]`. The viewer has no
 built-in zoom controls, so the application renders its own and sets `zoom`/`fit`. A renderer
 without view support keeps its current scale, and a rejected view change is reported as a
-recoverable `pptx-slide-render-error` diagnostic.
+recoverable `pptx-slide-render-error` diagnostic and retried by the next view change. View changes
+reach the renderer one at a time and always clamped, including a `zoom` written from an `lr-load`
+listener before the viewer's next update.
 
 `showNotes: boolean = false` (attribute `show-notes`, reflected) shows the current slide's speaker
 notes as plain text in `[part="notes"]` below the slides and follows slide changes. The region is
@@ -102,12 +104,18 @@ state, emits `lr-render-error`, and does not escape as an unhandled promise reje
 `renderPageThumbnailToContainer(page, container, options?)` renders a
 one-based, width-bounded DOM/SVG slide preview and resolves to a caller-owned disposable handle (or
 `false` when unavailable/invalid); it generation-checks asynchronous preview resources after they
-settle.
+settle. Only the latest call for a container commits or restores it: an earlier call that settles
+later resolves `false` and disposes its own preview without touching the newer one.
 `search(query)` searches the renderer's complete presentation model, not its windowed DOM, retains
 at most 10,000 validated results, navigates the matching slide, and paints a renderer-owned node
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
 results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+Search, stepping and anchors answer only for the current source: after a same-task `src`/`data`
+change they resolve `0`/`false` without querying or navigating the outgoing deck, and on a detached
+viewer `search()`/`searchNext()`/`searchPrevious()` resolve `0`/`false` without events.
+When a focused slide button disables itself, the other one takes focus; when neither can (a
+one-slide replacement deck, or a load), the viewer region takes it until focus leaves.
 `getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
 when the slide has none, and `null` for an invalid index, before a presentation has mounted, or
 when its notes cannot be read. Treat the text as untrusted content.

@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [charts](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/charts.md)
 - **Deprecations** none
-- **Optional peers** `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` — see `llms/peers.md`
+- **Optional peers** `chart.js`; `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` only for extra features — see `llms/peers.md`
 - **Themeable via** 19 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `canvas`: `--lr-chart-canvas-hover-outline-color`, `--lr-chart-canvas-hover-outline-width`; `center`: `--lr-chart-legend-justify`; `legend-swatch`: `--lr-chart-pattern-step`
 - **Documented with** `lr-bar-chart`, `lr-pie-chart`, `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`, `lr-scatter-chart` (same section below)
@@ -23,6 +23,11 @@ The inherited `sampling` attribute accepts `auto` (default) or `none`. For categ
 Each is `LyraChart` with a named default `type` — respectively `line`, `bar`, `pie`, `doughnut`,
 `radar`, `polarArea`, `bubble`, `scatter`. In parity with the mirrored tags, `type` remains writable
 and accepts the full `LyraChartType` vocabulary; the tag name is a convenient default, not a lock.
+
+`lr-radar-chart` and `lr-polar-area-chart` hide the radial scale's tick labels by default, like the
+mirrored tags; the data table and tooltips still carry the values. Show them with
+`config = { options: { scales: { r: { ticks: { display: true } } } } }`. `<lr-chart type="radar">` keeps
+its tick labels.
 
 `syncGroup: string = ''` (attribute `sync-group`) is inherited. The default vertical categorical
 `lr-line-chart` and `lr-bar-chart` configurations can participate in
@@ -161,8 +166,9 @@ Give each point a finite `colorValue` (`LyraChartPoint.colorValue`), then set:
   stop.
 - `colorSteps: number = 0` (`color-steps`): quantises the ramp into 2–32 equal classes. `0` keeps
   it continuous.
-- `colorLabel: string = ''` (`color-label`): names the variable. Without it, the localized
-  `scatterColorScale` string ("Color scale") is used.
+- `colorLabel: string | undefined` (`color-label`): names the variable. Omitted uses the localized
+  `scatterColorScale` string ("Color scale"); an explicit `""` shows point colour values without a
+  name, and the color bar keeps the localized accessible name.
 
 The scale paints only scatter or bubble datasets built from `datasets` points. A point without a
 `colorValue` keeps its series color. In forced-colors mode, the canvas keeps its forced-colors

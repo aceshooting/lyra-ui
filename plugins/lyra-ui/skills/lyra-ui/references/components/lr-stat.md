@@ -70,8 +70,8 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 - `rows: readonly StatRow[] = []` (attribute: false) — `StatRow { readonly label: string; readonly
 value: string; readonly exactValue?: string }`; at most the first 10,000 rows are snapshotted and
   frozen at assignment. Only own data elements and fields are read: accessors are never invoked, a
-  record with an accessor-backed field is skipped, and a hole or non-object entry keeps its
-  position as a blank row without reading an inherited value. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
+  hole or a record with an accessor-backed field is skipped, and a non-object entry keeps its
+  position as a blank row. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
   label/value breakdown list (`[part="rows"]`/`[part="row"]`/
   `[part="row-label"]`/`[part="row-value"]`) beneath the caption, hidden entirely when empty. A row's
   optional `exactValue` mirrors the headline `exactValue`/`exact-value` pattern: rendered as a `title`

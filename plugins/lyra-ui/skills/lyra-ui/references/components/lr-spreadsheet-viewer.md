@@ -88,7 +88,10 @@ search results and navigation. Unrelated presentation updates reuse source data.
 
 The source supplies a `revision` and at most 256 sheet descriptors with unique nonempty `key`
 and `name` values and a `data: LyraTabularSource` for each sheet. Sheet keys and names are each
-limited to 65,536 UTF-16 units. Each sheet exposes full logical
+limited to 65,536 UTF-16 units. Each descriptor's fields are read once per binding; a `sheets`
+value that is not an array is invalid input (`documentPreviewFailedToLoad`), not a resource limit.
+A whitespace-only sheet name shows its one-based position on its tab, and its table takes the
+viewer's label, as in the in-memory workbook. Each sheet exposes full logical
 body `rowCount`, `columnCount`, separate `columnAt(index)` labels, and either scalar `cellAt` or
 asynchronous rectangular `readCells`. Only the active sheet's cells are read for viewport
 rendering. Read requests carry revision, locale and an `AbortSignal`; replies must match the
@@ -217,7 +220,11 @@ installs the same registration lazily and exports `SPREADSHEET_VIEWER_TAG`
 
 Fetched cells render through their workbook number formats: date and time cells localize with the
 effective locale, other formatted numbers (percent, currency, zero-padded codes) show the
-workbook's formatted text, and General numbers use locale digits without grouping.
+workbook's formatted text, and General numbers use locale digits without grouping at up to 15
+significant digits (magnitudes below 1e-18 use scientific notation). A non-finite number (`NaN`,
+`Infinity`) renders as a blank cell and matches no search. The built-in reader treats an empty
+shared-string value as a blank cell and reads shared-string indices and number-format ids as
+decimal digits only.
 
 Remote resources use `maxBytes`. By default, each sheet's used range is bounded to 10,000 rows
 and 1,000 columns; `maxRows` and `maxColumns` configure those limits. Every workbook remains

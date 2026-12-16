@@ -3,6 +3,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { defineLyraLook, parseLyraStyleRecord, applyLyraStyleScope } from '../../packages/lyra-ui/src/theme/theme.js';
 import { applyLyraPreferences, getLyraPreferences, lyraPreferenceAttributes } from '../../packages/lyra-ui/src/theme/preferences.js';
 import { lyraLookCss } from '../../packages/lyra-ui/src/theme/look-css.js';
+import { GEMSTONES } from '../../packages/lyra-ui/src/theme/gemstones-data.js';
 import { LOOK_SLOTTED_INPUTS } from '../../packages/lyra-ui/src/theme/look-inputs.js';
 import { createBuilderModel, BUILDER_ACCENTS } from './model.js';
 import { createCatalog, FIELD_GROUPS } from './catalog.js';
@@ -28,7 +29,7 @@ import '../../packages/lyra-ui/src/looks/high-contrast.css';
 import '../../packages/lyra-ui/src/surfaces/glass.css';
 import './styles.css';
 
-const model = createBuilderModel({ defineLyraLook, parseLyraStyleRecord, lyraPreferenceAttributes, lyraLookCss });
+const model = createBuilderModel({ defineLyraLook, parseLyraStyleRecord, lyraPreferenceAttributes, lyraLookCss, gemstones: GEMSTONES });
 const catalog = createCatalog(defineLyraLook);
 const paired = new Set(LOOK_SLOTTED_INPUTS);
 function semanticValue(name, value) {
@@ -94,6 +95,11 @@ export function mountThemeBuilder(host, options = {}) {
       schedule();
       return true;
     } catch (error) { state.errors[field] = errorText(error); draw(); return false; }
+  }
+  /** Discards every unapplied token edit together with the error it reported. */
+  function discardTokenEdits() {
+    state.raw = {};
+    for (const name of Object.keys(state.errors)) if (name.startsWith('--')) delete state.errors[name];
   }
   const isModified = () => draft.look.id !== 'lyra' || draft.runtime || Object.keys(model.overrides(draft)).length > 0 || draft.axes.mode !== 'light' || draft.axes.surface !== 'solid' || draft.axes.density !== 'comfortable' || draft.axes.accent !== null || draft.axes.accentBackground !== null || (draft.preferences.motion ?? 'system') !== 'system' || (draft.preferences.contrast ?? 'system') !== 'system';
   async function selectLocale(value, { restoreCurrent = false } = {}) {
@@ -244,19 +250,19 @@ export function mountThemeBuilder(host, options = {}) {
     return html`<lr-details data-group=${group} summary=${t(group)}>
       <div class="tb-fields">
         ${select(`preset-${group}`, t('preset'), state.presets[group] ?? '', [['', t('default')], ...Object.keys(catalog[group])], value => {
-          state.presets[group] = value; state.raw = {};
+          state.presets[group] = value; discardTokenEdits();
           if (group === 'typography') { state.script = value || 'system'; if (!value) state.pair = 'system'; }
           const selected = value ? catalog[group][value] : {};
           change({ type: 'group', group, tokens: group === 'typography' && value ? { ...selected, ...composeBuilderFontTokens(state.pair, selected) } : selected }, group);
         })}
         ${group === 'typography' ? html`<p>${t('fontHelp')}</p>${select('font-pair', t('fontPair'), state.pair, Object.keys(catalog.fontPairs), value => {
-          state.pair = value; state.raw = {};
+          state.pair = value; discardTokenEdits();
           change({ type: 'group', group, tokens: { ...(catalog.typography[state.script] ?? {}), ...composeBuilderFontTokens(value, catalog.typography[state.script]) } }, group);
         })}` : nothing}
         ${group === 'motion' ? html`<p>${t('motionHelp')}</p>` : nothing}
         ${group === 'elevation' ? html`<p>${t('elevationHelp')}</p>` : nothing}
         ${fields(group)}
-        <lr-button appearance="plain" @click=${() => { state.presets[group] = ''; state.raw = {}; if (group === 'typography') { state.script = 'system'; state.pair = 'system'; } change({ type: 'group', group, tokens: {} }, group); }}>${t('resetGroup')}</lr-button>
+        <lr-button appearance="plain" @click=${() => { state.presets[group] = ''; discardTokenEdits(); if (group === 'typography') { state.script = 'system'; state.pair = 'system'; } change({ type: 'group', group, tokens: {} }, group); }}>${t('resetGroup')}</lr-button>
       </div>
     </lr-details>`;
   }
@@ -304,7 +310,7 @@ export function mountThemeBuilder(host, options = {}) {
       <lr-textarea data-import-text label=${t('importText')} .value=${state.importText} @lr-input=${event => { ++readRevision; state.importText = event.currentTarget.value; validateImport(); }}></lr-textarea>
       ${state.importResult ? html`<p role=${state.importResult.ok ? 'status' : 'alert'}>${state.importResult.ok ? t('importReady') : state.importResult.issues.map(errorText).join(' ')}</p>` : nothing}
       <div class="tb-actions"><lr-button data-apply-import ?disabled=${!state.importResult?.ok} @click=${() => {
-        if (state.importResult?.ok && change({ type: 'import', value: state.importResult.value })) { ++readRevision; state.raw = {}; if (state.importResult.value.kind === 'style-record') { state.presets = {}; state.script = 'system'; state.pair = 'system'; } state.panel = ''; state.status = t('importApplied'); schedule(); }
+        if (state.importResult?.ok && change({ type: 'import', value: state.importResult.value })) { ++readRevision; discardTokenEdits(); if (state.importResult.value.kind === 'style-record') { state.presets = {}; state.script = 'system'; state.pair = 'system'; } state.panel = ''; state.status = t('importApplied'); schedule(); }
       }}>${t('apply')}</lr-button><lr-button appearance="plain" @click=${() => { ++readRevision; state.panel = ''; draw(); }}>${t('cancel')}</lr-button></div>
     </section>`;
   }
@@ -351,10 +357,10 @@ export function mountThemeBuilder(host, options = {}) {
             @lr-change=${event => change({ type: 'axis', name: 'accentBackground', value: event.currentTarget.value || null }, 'accentBackground')}></lr-input>
           ${select('contrast', t('contrast'), draft.preferences.contrast ?? 'system', ['system', 'more'], value => change({ type: 'preferences', value: { ...draft.preferences, contrast: value } }))}
           ${select('motion', t('motion'), draft.preferences.motion ?? 'system', ['system', 'reduce'], value => change({ type: 'preferences', value: { ...draft.preferences, motion: value } }))}
-          ${select('branch', t('branch'), state.branch, ['both', 'light', 'dark'], value => { state.branch = value; state.raw = {}; draw(); })}
+          ${select('branch', t('branch'), state.branch, ['both', 'light', 'dark'], value => { state.branch = value; discardTokenEdits(); draw(); })}
         </div>
         ${Object.keys(FIELD_GROUPS).map(group)}
-        <lr-details summary=${t('changed')}><div class="tb-changed">${Object.entries(model.overrides(draft)).length ? repeat(Object.entries(model.overrides(draft)), ([name]) => name, ([name, value]) => html`<p><code>${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}</code><lr-button size="small" appearance="plain" @click=${() => { delete state.raw[name]; change({ type: 'clear-token', name }); }}>${t('clearToken')}</lr-button></p>`) : t('emptyChanges')}</div></lr-details>
+        <lr-details summary=${t('changed')}><div class="tb-changed">${Object.entries(model.overrides(draft)).length ? repeat(Object.entries(model.overrides(draft)), ([name]) => name, ([name, value]) => html`<p><code>${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}</code><lr-button size="small" appearance="plain" @click=${() => { delete state.raw[name]; change({ type: 'clear-token', name }, name); }}>${t('clearToken')}</lr-button></p>`) : t('emptyChanges')}</div></lr-details>
         ${Object.entries(state.errors).filter(([key]) => !key.startsWith('--')).map(([, error]) => html`<p role="alert">${error}</p>`)}
       </section><section class="tb-preview-area" id="theme-builder-preview" tabindex="-1" aria-label=${t('preview')}>
         <div class="tb-preview-controls">
@@ -388,7 +394,7 @@ export function mountThemeBuilder(host, options = {}) {
     const fallback = catalog.runtimeFallbacks[state.locale];
     if (!entry) return '';
     const identity = `${entry.locale}${entry.sourceLocale ? ` (${entry.sourceLocale})` : ''}`;
-    const coverage = entry.kind === 'source' ? t('sourceCoverage', { count: number.format(entry.sourceKeyCount) }) : `${t('coverage')}: ${number.format(entry.translatedOwnKeyCount ?? 0)} + ${number.format(entry.inheritedKeyCount ?? 0)} / ${number.format(entry.sourceKeyCount)} · ${t('reviewTier')}: ${t(`tier_${entry.reviewTier}`)} · ${t('reviewStatus')}: ${t(`review_${entry.reviewStatus}`)}`;
+    const coverage = entry.kind === 'source' ? t('sourceCoverage', { count: number.format(entry.sourceKeyCount) }) : `${t('coverage')}: ${number.format(entry.translatedOwnKeyCount ?? 0)} + ${number.format(entry.inheritedKeyCount ?? 0)} / ${number.format(entry.sourceKeyCount)}${entry.reviewTier ? ` · ${t('reviewTier')}: ${t(`tier_${entry.reviewTier}`)}` : ''}${entry.reviewStatus ? ` · ${t('reviewStatus')}: ${t(`review_${entry.reviewStatus}`)}` : ''}`;
     return `${identity} · ${coverage}${fallback ? ` · ${t('fallback')}: ${fallback.resolvedLocale}` : ''} · ${t('localeHelp')}`;
   }
   function renderDiagnostics() {

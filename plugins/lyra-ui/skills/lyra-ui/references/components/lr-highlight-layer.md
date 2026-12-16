@@ -53,15 +53,20 @@ individual targets are replaced by `highlight-actions` (a non-overlapping action
 the box tall and scrolling) containing one `highlight-action` button per rendered highlight. The
 switch is layer-wide: while no two highlights' hit areas overlap, every highlight keeps its in-place
 target, and once any pair overlaps, every highlight in the layer moves to the action list. The
+overlap check is bounded: a layout too dense to decide within its comparison budget uses the action
+list. The
 action matching `activeHighlightId` carries `aria-current="true"` and a thick outline. Keyboard focus and the roving
 tab stop follow a highlight's `id` when `items` is re-sorted or prepended.
 
 Enter/Space activation ignores Alt/Ctrl/Meta-modified, IME-composing and auto-repeating keys, and
 arrow navigation ignores modified or composing keys, so browser shortcuts keep working. `items` are
-snapshotted with each rectangle sanitized once; a whitespace-only item `label` is treated as absent.
+snapshotted with each rectangle sanitized once; only `id`, `rects`, a string `label` and a known
+`tone` are kept, so other fields and invalid tones do not reach `items` or the rendered state. A
+whitespace-only item `label` is treated as absent.
 The active highlight has a thicker outline by default. It grows mostly outward to keep the
-content inside small rectangles legible. Under reduced motion, `flash(id)` keeps the tone's fill
-and briefly emphasizes the outline. In forced colors, an unfilled system-color outline marks the
+content inside small rectangles legible. Under reduced motion (the media query or an ancestor's
+`data-lr-motion="reduce"`), `flash(id)` keeps the tone's fill and briefly emphasizes the outline;
+the rect then carries `data-flash="reduced"`. In forced colors, an unfilled system-color outline marks the
 rectangle, with a dashed outline for the flash cue.
 
 **Themeable custom properties:**

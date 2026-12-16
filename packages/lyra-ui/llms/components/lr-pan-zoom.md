@@ -85,8 +85,8 @@ await frame.updateComplete;
 `focus(options?)`, `blur()`, and `click()` forward to the scrollable `viewport`, which is the
 component's own keyboard target — a bare host `.focus()` would otherwise be a silent no-op.
 
-**Events:** `lr-zoom-change` carries `detail: { zoom }`; a host detached before its update does not
-fire it. `lr-render-error` carries
+**Events:** `lr-zoom-change` carries `detail: { zoom }`; a zoom action on a detached host, or on one
+detached before its update, does not fire it. `lr-render-error` carries
 `detail: { error: Error }` when an image fails to load. The frame displays and announces a
 localized failure message. The viewport relays `focus` and `blur` once as bubbling, composed
 native `FocusEvent`s from the owner realm, preserving `relatedTarget`.

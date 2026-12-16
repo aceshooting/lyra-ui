@@ -32,7 +32,7 @@ function inspect(value, depth = 0) {
 }
 
 export function createBuilderModel(contracts) {
-  const { defineLyraLook, parseLyraStyleRecord, lyraPreferenceAttributes, lyraLookCss } = contracts;
+  const { defineLyraLook, parseLyraStyleRecord, lyraPreferenceAttributes, lyraLookCss, gemstones = {} } = contracts;
   const shippedIds = new Set();
   function tokens(value) {
     record(value, null, 'tokens');
@@ -199,8 +199,9 @@ export function createBuilderModel(contracts) {
     dependencies.push('@aceshooting/lyra-ui/preferences.css');
     const notes = [];
     if (draft.axes.accent !== null && !draft.accentName) notes.push('runtime-accent');
+    // A canonical record stores a named accent's fill beside its name; the strict importer requires both.
     const record = { version: 2, mode: draft.axes.mode, look: draft.storedLook ?? draft.look.id, density: draft.axes.density,
-      treatment: draft.axes.surface, accent: draft.axes.accent, surface: draft.axes.accentBackground,
+      treatment: draft.axes.surface, accent: gemstones[draft.accentName]?.fill ?? draft.axes.accent, surface: draft.axes.accentBackground,
       ...(draft.accentName ? { accentName: draft.accentName } : {}), ...(draft.runtime ? { tokens: draft.look.tokens } : {}),
       ...(Object.keys(overrides(draft)).length ? { overrides: overrides(draft) } : {}) };
     let value;

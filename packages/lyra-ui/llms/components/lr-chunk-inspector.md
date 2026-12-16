@@ -67,6 +67,14 @@ activated — the event a host routes into `lr-document-viewer`, setting `src` f
 toggle was activated, expanding or collapsing it). The internal virtual list's scroll and range
 events stay inside the component.
 
+A non-array `expandedChunkIds` (`null`, a bare string) expands nothing, and a toggle then starts a
+fresh string-id array. A non-string or blank `title` uses the localized untitled-source name.
+`thresholds` is read only through own data properties; an accessor-backed, throwing or revoked-proxy
+object uses the default tiers. When an update unmounts the focused row action (a smaller `size`, a
+removed chunk, emptied `chunks`), focus moves to the same chunk's remaining action, else the nearest
+row's open button, else the programmatically focusable `base`; focus that already moved elsewhere
+stays put.
+
 **Slots:** none.
 
 **CSS parts:** `base` (the result wrapper; it is the `role="group"` named by `label` only for a

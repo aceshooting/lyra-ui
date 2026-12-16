@@ -10,6 +10,11 @@ that need form-value or validity behavior: it supplies
 `form`/`labels`/`validity`/`validationMessage`/`willValidate`. The shim is a no-op where the
 platform already provides internals, so it is safe in a shared setup file.
 
+`installStubInternalsForTest(host)` returns the same stand-in for one element without installing
+anything, typed as the exported `StubElementInternals`. Use it to check your own form-associated
+code against the stub, even in a browser that has native internals: `form` follows the host's
+current `<form>`, `states` is a `Set`, `validity.valid` is always `true`, and the setters do nothing.
+
 `installHappyDomShims()` installs that shim plus Happy DOM gap fixes, each a no-op where
 the engine already behaves (feature-detected, so safe in a shared setup file and never part of a
 production bundle): `installHappyDomShadowFocusShim()` makes `ShadowRoot.activeElement` return
@@ -197,7 +202,7 @@ await setChecked(checkbox, true);
 await chooseOption(combobox, 'banana'); // opens the listbox, clicks the matching [part="option"] row
 await chooseSwatch(swatchPicker, 'ruby'); // clicks the matching swatch radio
 await chooseCurrency(currencyPicker, 'EUR'); // opens the composed listbox, clicks the EUR option
-await openPopover(popover); // clicks the slotted (or `for`) trigger, waits for lr-after-show
+await openPopover(popover); // clicks the slotted, `forElement` or `for` trigger, waits for lr-after-show
 await closePopover(popover); // presses Escape, waits for lr-after-hide; { via: 'trigger' } clicks instead
 await submitConfirmDecision(confirmBar, 'approved'); // clicks [part="approve-button"]
 await toggleSwitch(switchEl); // calls switchEl.click(), lr-switch's own activation path
@@ -240,15 +245,17 @@ catalog exactly (`"EUR"`). When it resolves, the picker has emitted `input`, `lr
 and `lr-change` once if the value changed.
 
 `openPopover(popover, { timeoutMs? })` clicks the `<lr-popover>` interaction trigger (the slotted
-`trigger` element, else its `for` target) and resolves after `lr-show` and `lr-after-show`. A
+`trigger` element, else its connected `forElement`, else its `for` target) and resolves after `lr-show` and `lr-after-show`. A
 `hover`/`focus` popover opens and pins, as for a user's click. `closePopover(popover, { via?,
 timeoutMs? })` presses Escape on the focused element by default, which closes the topmost overlay,
 or clicks the trigger again with `via: 'trigger'`. It resolves after `lr-hide` and `lr-after-hide`,
-with focus back on the trigger. Both resolve at once when the popover is already in the requested
+with focus back on the trigger. Lifecycle events that bubble from an overlay nested in the content
+do not count. Both resolve at once when the popover is already in the requested
 state. They throw when the interaction is refused: an `lr-show`/`lr-hide` veto, a disabled popover
-or trigger, `trigger="manual"`, no trigger, or Escape going to a newer overlay. Use `show()`/`hide()`
-for manual and `showAt()` popovers. A missing `lr-after-*` event rejects after `timeoutMs`
-(default 2000).
+or trigger, `trigger="manual"` or `trigger="hover-card"` (a click does not open it), no trigger, or
+Escape going to a newer overlay. Use `show()`/`hide()` for manual, hover-card and `showAt()`
+popovers. A missing `lr-after-*` event rejects after `timeoutMs` (default 2000); `Infinity` waits
+without a deadline, and a negative or `NaN` value rejects with a `RangeError`.
 
 `chooseOption()` accepts any of `<lr-combobox>`, `<lr-select>`, `<lr-model-select>`,
 `<lr-locale-picker>` and `<lr-voice-picker>` — every component that independently implements the
@@ -366,11 +373,11 @@ always the complete flattened set, including everything inherited from a supercl
 has no type-level inheritance chain a consumer could otherwise walk. `attributes`, `members`,
 `events`, `slots`, and `cssProperties` are the opposite: a subclass declaration lists only its own
 entries plus any inherited entry it explicitly overrides, pruning an inherited-and-unmodified entry
-of those four kinds. This is intentional, not a gap — a TypeScript/JS consumer already gets the
+of those five kinds. This is intentional, not a gap — a TypeScript/JS consumer already gets the
 full set for free from the generated `.d.ts` `extends` chain, the same resolution `web-types.json`
 and `vscode-html-data.json` perform ahead of time. A consumer reading `custom-elements.json`
 directly and needing the complete `attributes`/`members`/`events`/`slots`/`cssProperties` set for
-those four kinds must walk the declaration's own `superclass.name`/`superclass.module` across
+those five kinds must walk the declaration's own `superclass.name`/`superclass.module` across
 `modules[].declarations[]` itself, or read `web-types.json`/`vscode-html-data.json` instead, which
 are already fully resolved.
 
@@ -1339,7 +1346,7 @@ under a different name. Most apparent gaps are discovery failures, not missing c
 Then check the live catalog — one read-only request, no side effects, nothing filed:
 
 ```bash
-curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=kanban+board+swimlane'
+curl -sS 'https://www.lyra-ui.com/api/v1/components/search?q=barcode+scanner+camera'
 ```
 
 It returns the closest components with doc links. Search as many phrasings as you like; this
@@ -1355,10 +1362,10 @@ said yes, do not send it.
 curl -sS -X POST https://www.lyra-ui.com/api/v1/feature-requests \
   -H 'Content-Type: application/json' \
   -d '{
-    "title": "Kanban board",
-    "description": "Needed a drag-and-drop board with swimlanes for a task view; nothing in the catalog covers it.",
-    "searched_for": ["kanban", "board", "swimlane", "drag drop"],
-    "settled_for": "a hand-rolled div grid with HTML5 drag events",
+    "title": "Barcode scanner",
+    "description": "Needed a camera view that reads EAN and Code 128 barcodes into a form field; lr-qr-code only renders codes.",
+    "searched_for": ["barcode", "scanner", "camera", "EAN"],
+    "settled_for": "a hand-rolled video element with the BarcodeDetector API",
     "agent": "claude-code"
   }'
 ```
@@ -1389,7 +1396,7 @@ filing their own report can use the human-facing routes in `SUPPORT.md`.
 
 Keep the report short and concrete:
 
-- **Name the component you wanted**, in library style (`lr-kanban-board`), so the gap is searchable.
+- **Name the component you wanted**, in library style (`lr-barcode-scanner`), so the gap is searchable.
 - **Say what it had to do** in a sentence or two — the behaviour, not your implementation.
 - **List the `lr-*` components you actually checked** and why each fell short. This is what separates
   a real gap from a naming mismatch, and it is the part only you can supply.

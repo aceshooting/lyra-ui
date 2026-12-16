@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.1.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-3d`, `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom` — see `llms/peers.md`
+- **Optional peers** `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom`; `@aceshooting/lyra-3d` only for extra features — see `llms/peers.md`
 - **Themeable via** 19 parts, 2 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -29,6 +29,13 @@ Orchestration-level knowledge-graph surface: the `lr-graph` canvas plus entity s
 neighborhood expansion, pinned nodes, path finding between pins, node selection, and a details
 overlay. Composes `lr-graph`, `lr-graph-legend`, `lr-entity-card`, `lr-neighbor-list`,
 `lr-path-strip`, and `lr-popover.showAt()`.
+
+`renderer`, `view`, `fitTo`, `highlight` and `nodeLabels` read as their defaults when the
+attribute is removed or holds an unsupported value. `strings` reaches every composed `lr-*` child.
+Its search field, details popover and buttons keep their own events inside the explorer, and a
+slotted element's `lr-hide` never closes the details. Disconnecting or adopting the explorer
+closes the details popover but keeps the selection, so details reopen on reconnect. A `null`
+`entityDetails`, `nodeTypes` or `path` reads as empty.
 
 Removing `query` retains `null` property readback while clearing the search input, results
 and search dimming; an explicitly empty value remains empty and later queries work normally.
@@ -235,11 +242,13 @@ described above, after clearing the toolbar query and hidden types.
   — a pin toggle (details pin action or a pinned chip's remove button) is about to commit.
   Cancelable: `preventDefault()` keeps the current pins, announces nothing and emits no
   `lr-pin-change`. A listener may instead resolve it by assigning a new `pinnedNodeIds` array itself,
-  which also suppresses the built-in commit.
+  which also suppresses the built-in commit. Any assignment counts, including writing back the
+  current array itself. A listener that disconnects the explorer also cancels the commit.
 - `lr-pin-change` (`detail: { pinnedNodeIds: string[] }`) — the complete updated array. Already
   self-applied before emitting, so reassigning back is optional.
 - `lr-hidden-types-change-request` carries the proposed `{ hiddenTypes, previousHiddenTypes }`. Call
   `preventDefault()` to veto the legend change, or assign a new `hiddenTypes` array to resolve it.
+  Any assignment counts, including writing back the current array itself.
 - `lr-hidden-types-change` (`detail: { hiddenTypes: string[] }`) — a node type's visibility changed
   via the composed legend. Follows the same self-toggle-then-emit contract as `lr-pin-change`/
   `lr-search-change`, so reassigning back is optional.

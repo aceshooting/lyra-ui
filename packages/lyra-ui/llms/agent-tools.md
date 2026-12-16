@@ -15,6 +15,9 @@ its content.
 **Properties:**
 
 - `name: string = ''` — the tool/function name, e.g. `web_search`
+- `accessibleLabel: string | null = null` (attribute `aria-label`) — names the chip's button in place
+  of its computed name (category, name, summary, status and duration); an empty or whitespace-only
+  value keeps the computed name, since the button must stay named
 - `displayName?: string` (attribute `display-name`, 21.1.0) — the application's own,
   already-translated label for the tool (e.g. `Lecture d’un fichier`). It replaces `name` in the
   visible `name` part and the chip's accessible name only; `lr-tool-call-chip-select` still reports
@@ -1193,7 +1196,8 @@ Initial focus deliberately does _not_ land on Approve: approving a tool call is 
 potentially irreversible action, so a user who opens the dialog and reflexively presses Enter/Space
 before reading anything should deny, not approve. Deny gets the initial focus instead — the same
 "focus the safe action" convention a native destructive-confirmation dialog typically follows for its
-own Cancel button. Tab/Shift+Tab are bounded to the panel's own focusable content, and
+own Cancel button. The same holds when a listener reopens the dialog for the next proposal while an
+approval is settling. Tab/Shift+Tab are bounded to the panel's own focusable content, and
 `<lr-json-viewer>`'s internal controls plus slotted custom-element controls are found through the
 shared composed-tree focus traversal used by the other modal families.
 
@@ -1320,7 +1324,9 @@ value-serialization failure.
   value after changes; mutating the caller's prior object has no effect. It represents exactly
   what the consumer last assigned. A new object that leaves a number field's value unchanged (such
   as writing `lr-input`'s `detail.value` back) keeps the partial or unparseable text being typed
-  there; a changed value for that field replaces it.
+  there. A changed value for that field replaces it, including a schema `default` that applies
+  because the new object omits the key, and so does an object that cannot be retained. Every control
+  shows the assigned value, even when it is assigned from an `lr-input` listener to reject the edit.
   A field with no entry in `value` but a schema `default` _displays_ (and is _emitted_, via
   `lr-input`) as that default, but the `value` property itself is left alone until the user actually
   edits that field. JSON Schema ordinarily treats `default` as an annotation; this renderer
@@ -3177,7 +3183,7 @@ value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: Ba
   Finite numbers and bigint counts use the effective locale; strings keep their supplied text.
   Use `format: { style: 'percent' }` for a ratio. Invalid format options use the default locale format.
   `variant` tones `[part="metric-value"]` via `data-variant`, including the full
-  `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary. Empty/blank ids and later duplicates are omitted
+  `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary; `primary` renders as `brand`. Empty/blank ids and later duplicates are omitted
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s
@@ -3460,8 +3466,8 @@ expectedOutput?: string; tags?: readonly string[]; metadata?: Record<string, unk
   internal `lr-export-button`
 - `disabled: boolean = false` (reflected) — disables every add/remove/import/export affordance, e.g.
   while a host-side mutation is still in flight
-- `label: string = ''` — purpose-specific accessible name for the nested grid; defaults to the
-  localized `evalDatasetLabel`. A host `aria-label` remains on the custom-element host as its
+- `label?: string` — purpose-specific accessible name for the nested grid; omission localizes
+  `evalDatasetLabel`, and an explicit empty string leaves the grid unnamed. A host `aria-label` remains on the custom-element host as its
   overall name and is not cloned onto the independently interactive grid
 
 The provider query type is `EvalDatasetSourceQuery { readonly search: string;
@@ -3540,7 +3546,8 @@ the first run, so a normal populated evaluation needs both children. The default
 
 Composes `lr-table` (the comparison table), `lr-rubric-form` (the review surface), and
 `lr-diff-view` (baseline↔selected output diff) rather than re-deriving any of their behavior.
-The table uses `label` or the localized purpose-specific evaluation-runs name. A host `aria-label`
+The table uses `label?: string`, or the localized purpose-specific evaluation-runs name when it is omitted
+(an explicit empty string leaves the table unnamed). A host `aria-label`
 on `<lr-eval-result>` remains the overall host name and is not cloned onto the independently
 interactive table; use `label` to distinguish several comparison grids on one page.
 
@@ -3637,8 +3644,8 @@ model?: string; promptVersion?: string; output: string; scores?: RubricValue; re
   `lr-table.columns`, not re-derived here; malformed, empty/blank, and later duplicate column keys are omitted
 - `rubricKeys: RubricKey[] = []` (attribute: false) — plain pass-through to `lr-rubric-form.keys`;
   empty/blank and later duplicate rubric keys are omitted
-- `label: string = ''` — accessible name for the independently interactive comparison grid;
-  falls back to the localized evaluation-runs name when unset
+- `label?: string` — accessible name for the independently interactive comparison grid;
+  omitted, it is the localized evaluation-runs name; an explicit empty string leaves the grid unnamed
 - `selectedRunId: string | null = null` (attribute `selected-run-id`) — the run open for review and the diff's
   **new** side; null falls back to the first legacy run, or the first global current-query run
   in source mode
@@ -3831,8 +3838,8 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
   conjunction. The first status present in `error`, `denied`, `running`, `pending`, `incomplete`,
   `success` order supplies the group glyph and accessible status text. Empty timelines still show
   the empty state.
-- `groupSummary: string = ''` (attribute `group-summary`) — overrides the generated summary text
-  in grouped mode. The `summary` slot takes precedence over this property.
+- `groupSummary?: string` (attribute `group-summary`) — overrides the generated summary text
+  in grouped mode; an explicit empty string shows no summary text. The `summary` slot takes precedence over this property.
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
   `hour:minute` rendering of each entry's `startedAt`; a formatter that throws, or returns
   `null`/`undefined`, falls back to the default
@@ -4017,8 +4024,9 @@ Resolved rows (`approved`/`denied`) are never actionable. Replacing `requests` r
 selection and dialog state before another activation can use it; a request that disappears or is
 resolved while open closes the dialog, and reentrant host updates during selection cannot reopen a
 stale request. An open request with unchanged arguments keeps its draft and pending decision across
-new arrays. A resolved decision is announced, and focus lost with it moves to the next pending row
-(else the `count` part). Newly arriving pending requests (after the first render) announce the
+new arrays. A resolved decision is announced once, and focus lost with it moves to the next pending row
+(else the `count` part). A held decision that its `waitUntil()` promise rejected, that was reverted, or
+whose review the host closed or deselected is not announced when the request resolves later. Newly arriving pending requests (after the first render) announce the
 updated `approvalQueuePendingCount` politely. Rows are keyed by request id.
 
 
@@ -4523,9 +4531,9 @@ const panel = html`
   public `lr-span-visibility-change` event reports the resulting `{ hiddenKinds }` state. If an
   integration exposes the nested `lr-graph-legend`, attach a veto listener to that legend rather
   than to the wrapper.
-- **Empty `label` overrides:** a `label` that only names a region or nested interactive grid
-  (`lr-eval-dataset`, `lr-eval-result`, `lr-json-schema-viewer`) falls back to its localized
-  default when empty, because that surface must stay named. Visible heading text (`label` on
+- **Empty `label` overrides:** an empty `label` on `lr-json-schema-viewer` falls back to its
+  localized default, because that region must stay named. On `lr-eval-dataset` and `lr-eval-result`
+  an explicit empty `label` leaves the grid unnamed; omit it to keep the default. Visible heading text (`label` on
   `lr-eval-run`, `lr-agent-eval-dashboard` and `lr-change-review`; `heading` on `lr-prompt-studio`)
   renders any supplied string verbatim, so an empty string removes it; omit the property to keep
   the default.
@@ -5181,8 +5189,9 @@ before server rendering.
   `'args'`/`'result'`/`'error'` masks the whole branch, arrays are walked by index
   (`result.rows.0.ssn`), and a path with no match is a no-op. The same bounded rules as
   `<lr-tool-timeline>`: more than 100 paths, a path over 4,096 characters or 64 segments, or a walk
-  past 10,000 nodes fails closed to the placeholder, as does an unreadable list. Clone-owned: assign
-  a new array to change it
+  past 10,000 nodes fails closed to the placeholder, as does an unreadable list (it reads back as
+  an empty list, and writing that list back keeps everything masked). Clone-owned: assign a new array
+  to change it
 
 **Events:**
 
@@ -5386,7 +5395,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 `lr-permission-rule-change-request` carries `{ ruleId, decision }`. Cancel it to suppress the subsequent `lr-permission-rule-change` notification.
 
@@ -5406,13 +5417,13 @@ legend while it has visible text, then the group itself (`base`), or the rule li
 these fallbacks carry `tabindex="-1"`. A locale or `.strings` change does not re-announce the limit.
 `disabled` removes the decision selects from interaction; `readonly` renders each decision as plain
 text (no select, so nothing reads as operable), and refuses every change. A blank rule `label` names its select from the
-`scope`. `label` names the visible group; host `aria-label` overrides the internal fieldset name.
+`scope`. `label` names the visible group; host `aria-label` overrides the internal group name.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and permission-rule group. |
+| `base` | Labelled `role="group"` panel of the permission rules. |
 | `legend` | Visible group label; while nonblank, the first focus fallback when no decision select remains operable. |
 | `list` | Rendered rule rows. |
 | `rule` | One rule row. |
@@ -5456,7 +5467,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 Set `--lr-decision-legend-font-size` to size the panel legend. Positive and negative statuses use `--lr-decision-positive-color` and `--lr-decision-negative-color`.
 
@@ -5469,13 +5482,13 @@ buttons emit
 `'allow-session'`, or `'deny'`. A missing/blank identity and `disabled` state gate every action.
 The host must validate the displayed scope, authorize the operation, persist any decision, and
 update `status`; this presentation component does none of those things itself. Host `aria-label`
-overrides the internal fieldset name.
+overrides the internal group name.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and permission-request group. |
+| `base` | Labelled `role="group"` panel of the permission request. |
 | `legend` | Visible request label. |
 | `description` | Host-supplied request description. |
 | `scope-label` | Localized scope label. |
@@ -5506,7 +5519,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 Set `--lr-decision-legend-font-size` to size the panel legend. Positive and negative statuses use `--lr-decision-positive-color` and `--lr-decision-negative-color`.
 
@@ -5528,15 +5543,15 @@ action names and announcements. The 100-row limit is announced once when it firs
 when only its localized text changes. Tab visits each
 row's action in order; a `connecting` or unknown row has none.
 
-**Properties:** `label?: string` (attribute `label`) — visible fieldset legend; when omitted or
+**Properties:** `label?: string` (attribute `label`) — visible group legend; when omitted or
 `null`, the component uses the localized `connectorManagerLabel`, while an explicit empty string
-remains empty visually, but the fieldset keeps the localized accessible name when the legend is blank.
+remains empty visually, but the group keeps the localized accessible name when the legend is blank.
 
 **CSS parts:**
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and connector group. |
+| `base` | Labelled `role="group"` panel of the connectors. |
 | `legend` | Visible component label. |
 | `list` | Connector rows. |
 | `connector` | One row, keyed by `data-connector-id`. |
@@ -5577,7 +5592,9 @@ The card itself paints from `--lr-panel-frame-bg` (default `var(--lr-color-surfa
 `--lr-panel-frame-border-color` (default `var(--lr-color-border)`), `--lr-panel-frame-radius`
 (default `var(--lr-radius-xs)`) and `--lr-panel-frame-padding` (default `var(--lr-space-s)`),
 shared by `lr-permission-rules`, `lr-permission-grant`, `lr-connector-manager` and
-`lr-background-runs`, so one declaration retunes all four.
+`lr-background-runs`, so one declaration retunes all four. The panel is a `div` with
+`role="group"`, named by its `legend` part (the first line inside the frame) or by a host
+`aria-label`, not a native `<fieldset>`; `disabled` disables each rendered control directly.
 
 `lr-background-runs` displays controlled run records with statuses `queued`, `running`,
 `collecting`, `waiting-input`, `waiting-approval`, `completed`, `failed`, and `cancelled`. Open
@@ -5607,7 +5624,7 @@ spelling included, the same shape `lr-subagent-panel` emits.
 
 | Part | Purpose |
 | --- | --- |
-| `base` | Fieldset and run group. |
+| `base` | Labelled `role="group"` panel of the runs. |
 | `legend` | Visible component label. |
 | `list` | Run rows. |
 | `run` | One row, keyed by `data-run-id`. |

@@ -93,9 +93,10 @@ as needed when it reconnects.
   with no conversion step never has to explicitly set `"ready"`.
 - `progress?: number` (type `Number`) — 0-100. Only consulted while `status="converting"`. Unset (the
   default) renders an indeterminate spinner instead of a determinate progress bar.
-- `errorText: string = ''` (attribute `error-text`; spelled `errorMessage`/`error-message` before
+- `errorText?: string` (attribute `error-text`; spelled `errorMessage`/`error-message` before
   9.0.0) — shown via `[part="error"]` while `status="error"`. Caller-supplied text, not localized;
-  left empty, the localized `documentPreviewGenericError` fallback shows instead.
+  unset, the localized `documentPreviewGenericError` fallback shows instead, and an explicit empty
+  string shows no message.
 - `maxHeight: string = ''` (attribute `max-height`) — a CSS length (e.g. `"24rem"`); once set,
   `[part="body"]` scrolls internally past this height instead of growing the page — same contract as
   `lr-json-viewer`'s identically-named prop. Invalid CSS `max-height` values, declaration breaks,
@@ -116,6 +117,8 @@ as needed when it reconnects.
   `highlights` to update it; the original public anchor identity remains available for
   reference-based `scrollToAnchor()`. Regions use on-image controls while their minimum hit areas
   fit without overlapping. If the hit areas overlap, a separate action list provides the controls.
+  At most 100 region highlights paint at once: the first ones in caller order, with the
+  `activeHighlightId` match always among them.
 - `activeHighlightId: string | null = null` (attribute `active-highlight-id`) — the `highlights`
   entry, if any, currently treated as active (`data-active` on its `region-highlight`).
 - `anchorKinds: readonly LyraAnchor['kind'][] = ['region']` (this viewer's supported

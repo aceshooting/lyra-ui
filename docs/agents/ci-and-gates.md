@@ -133,8 +133,11 @@ gate. Read `EXEMPTIONS` for the current list and reasons.
   lowercase commit SHA from this repository, containing the dispatch's current main commit.
   Candidate preparation requires source mode, no publication capture and no dependency upgrade.
   A fresh isolated namespace of origin branch heads must contain the candidate; shared Git objects
-  or fork-only commits are insufficient. The trusted main verifier checks ancestry and unchanged executable preparation tooling under
-  `scripts/` and `packages/lyra-ui/scripts/`, including tests; fixture JSON may regenerate. It
+  or fork-only commits are insufficient. The trusted main verifier checks ancestry and that everything
+  preparation installs or executes is unchanged: every package's `scripts/` and `bin/`, root and
+  package tool configuration, `.storybook` executables other than stories, the lockfile, workspace and
+  npm settings, `patches/`, `.nvmrc`, and the install and script fields of every `package.json`. Tests
+  are included; fixture JSON, sources, stories and docs may change. It
   rechecks the checkout and tooling bytes/modes before enrollment and bundling using a frozen
   verifier. Tooling changes must qualify and merge separately first. The artifact's `baseCommit`
   identifies the candidate; `preparation` retains the trusted workflow commit/ref, source and
@@ -228,17 +231,19 @@ real data dependencies, so a red check names the phase to reproduce:
    other-package, dead-code and secret checks, then regenerate-and-diff of registrations, the manifest, editor data,
    README status, plugin references, skill archives and Storybook theme contracts. Copy the failing
    job's steps from `ci.yml`. `pnpm readme:check` covers root `README.md` and
-   `packages/lyra-ui/README.md` (the npm page); keep their badge rows in sync by hand and state only
+   `packages/lyra-ui/README.md` (the npm page): element totals, the family inventory and package
+   versions; keep their badge rows in sync by hand and state only
    a count derived from `custom-elements.json` ("N custom elements"), never a second hand-bumped
    "components" number.
 3. **`build-and-coverage`** shares one build and fans out: `build_and_coverage_build` (`pnpm build`)
-   uploads `dist/`; `_quality` (`check:component-quality:built`, `check:bundle-size`,
-   `codecov:bundle`), `_ssr` (`test:ssr`) and `_hydration` (`test:hydration`, then the three-engine
+   uploads the library, map and 3D `dist/` directories, which every later job downloads instead of
+   rebuilding (`lint_lane` runs beside it and builds its own); `_quality` (`check:component-quality:built`, `check:bundle-size`,
+   `codecov:bundle`) and `_ssr_hydration` (`test:ssr`, `test:hydration`, then the three-engine
    `test:hydration-fixtures`) consume it;
    `_coverage_shard` is an eight-leg matrix, each worker running
    `node scripts/coverage-shard-runner.mjs --shard N` in the pinned Playwright image and uploading one
-   `coverage/shards/coverage-shard-N` artifact (`if-no-files-found: error`); `_coverage` runs with
-   `always()`, merges (`--merge`), enforces `check:coverage-floors` on the merged report, and does the
+   `coverage/shards/coverage-shard-N` artifact (`if-no-files-found: error`); `_coverage` runs
+   when the shards finished, passing or failing, merges (`--merge`), enforces `check:coverage-floors` on the merged report, and does the
    non-fatal Codecov uploads. The runner refuses a missing `coverage-final.json`, `junit.xml` or
    `test-files.json` and proves the eight test manifests are disjoint, exhaustive and the
    deterministic partition of the inventory; the job separately rejects any non-success shard.
@@ -383,8 +388,8 @@ metric.
 `.github/workflows/upstream-watch.yml` is one short Ubuntu job (no install, no matrix; Node from
 `.nvmrc`) that runs weekly and on `workflow_dispatch`. It runs `scripts/check-upstream-drift.mjs`,
 which compares the newest stable `@awesome.me/webawesome` and `@shoelace-style/shoelace` releases with
-the reviewed `upstream-package-pins.json` and, per drifting package, opens or edits one open issue
-titled `Upstream drift: <pkg> <pinned> -> <latest>` (`issues: write` and `contents: read` only). It is
+the reviewed `upstream-package-pins.json` and keeps one open issue per drifting package, whose title
+(`Upstream drift: <pkg> <pinned> -> <latest>`) and body follow the newest release (`issues: write` and `contents: read` only). It is
 informational: it never fails on drift, is not in `contract-policy`, and never edits the pin. Its
 offline unit test, `test:upstream-drift`, is a `contract-policy` member. Details:
 [upstream-parity](upstream-parity.md).
@@ -426,7 +431,7 @@ package-entrypoint tests; sharding logic is covered by `test:tooling`):
 
 ```bash
 WTR_BROWSER=firefox WTR_STRICT_CONSOLE=1 \
-  WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=8 \
+  WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=10 \
   pnpm --filter @aceshooting/lyra-ui test:full-engine-shard
 ```
 
@@ -460,12 +465,14 @@ qualify a release, because the waits accept dispatched runs only.
 | flake hunt | a test fails its first attempt in 2 or more of the 3 runs (broken), a run loses a file (the harness crashed), or the tool breaks | Every test of the 40 most expensive files (from `scripts/fixtures/test-file-costs.json`) that fails a first attempt over three Chromium runs with `WTR_RETRIES=0`; a test failing once is flaky and is a `::warning` annotation, not a failure. | `pnpm --filter @aceshooting/lyra-ui exec node scripts/flake-hunt.mjs --runs 3` (`--engine firefox\|webkit`, `--broken-after n`, `--fail-on-failure` to fail on a flake too) |
 | mutation testing | Stryker or its sandbox breaks, or the report is missing, empty or holds no testable mutant | Stryker's score and surviving mutants for `packages/lyra-map`'s own logic modules (`stryker.config.mjs` lists them; the generated renderer and the three code-emitting transforms are out of scope because their mutants only show in a browser). Every mutant runs (`--force`) and no earlier result is reused, so the run always covers the commit it ran on; the score is a worklist, never a failure. | `pnpm --filter @aceshooting/lyra-map test:mutation` (incremental locally), then `node scripts/mutation-summary.mjs` |
 | bundle composition | the report cannot be built (a missing or unbuildable entry) | Minified and gzip size of representative built entries attributed to the modules that make them up, the modules nearly every component entry shares, and the esbuild metafiles for [esbuild's analyzer](https://esbuild.github.io/analyze/). Complements `check:bundle-size`, which only compares totals with budgets. | `node scripts/bundle-composition-report.mjs` after a build |
-| A/B benchmark | the 95% interval of a workload's slowdown lies entirely above 10%, or a workload produced no interval | tachometer (pinned in `benchmarks/ab.mjs`, run through `npx`, never a dependency) interleaves the built package and the latest published release in one browser session and samples until the interval is bounded within 5% either way or the timeout passes: 1,000 `lr-button`, a 10,000-row `lr-data-grid`, a 10,000-item `lr-virtual-list`. An interval that reaches past 10% but includes smaller values is inconclusive and warns. `benchmarks/` stays the phase-level regression gate; this is the second opinion against the last release. | `pnpm benchmark:ab` on a quiet machine (`--fail-above 10`) |
+| A/B benchmark | the 95% interval of a workload's slowdown lies entirely above 10%, or a workload produced no interval | tachometer (locked in `benchmarks/ab-tools/`, never a workspace dependency) interleaves the built package and the latest published release in one browser session and samples until the interval is bounded within 5% either way or the timeout passes: 1,000 `lr-button`, a 10,000-row `lr-data-grid`, a 10,000-item `lr-virtual-list`. An interval that reaches past 10% but includes smaller values is inconclusive and warns. `benchmarks/` stays the phase-level regression gate; this is the second opinion against the last release. | `pnpm benchmark:ab` on a quiet machine (`--fail-above 10`) |
 
-The A/B launcher reads the configured Chromium binary's version and installs the matching
-ChromeDriver using the pinned installer in a fresh, run-local npm cache. This prevents a stable
-or cached driver from lagging behind Playwright's Chromium after dependency upgrades. Both
-variants use that same browser and driver.
+The A/B launcher installs its tools into the run's own directory from the committed npm lockfile in
+`benchmarks/ab-tools/` with lifecycle scripts off, then runs only chromedriver's installer, for the
+version of the configured Chromium binary, and checks the version the driver reports. A stable or
+cached driver therefore cannot lag behind Playwright's Chromium after dependency upgrades. Both variants
+use that same browser and driver. The published baseline must be the exact registry archive, checked against the
+registry's SHA-512 integrity.
 
 The A/B limit is `DEFAULT_FAIL_ABOVE_PERCENT` in `benchmarks/ab.mjs` (10, passed explicitly by the
 workflow). Tachometer's `percentChange` interval is (local - published) / published, so positive means the
@@ -568,7 +575,8 @@ processes after one shared `pnpm build` when the host can fit them. A low page b
 `--serial` runs the lanes one at a time. Lane steps keep their
 order (the `chromium` lane is `check:component-quality:built` -> `test:ssr` -> `test:hydration` ->
 `test:hydration-fixtures` -> `test:coverage` -> `check:coverage-floors`). Each lane logs to its own file (path printed at start)
-and a failing lane's log is printed in full at the end.
+and the end of a failing lane's log is printed after the summary. Interrupting the sweep stops every lane
+with its browsers and servers and keeps the logs.
 
 The `firefox`/`webkit` lanes run `test:full-engine-shard` with `WTR_SHARD_INDEX=1 WTR_SHARD_TOTAL=1`
 (the complete suite in one process) when the host affords one engine shard. The sweep budgets every
@@ -616,7 +624,8 @@ versions admitted by their source locks until their source, transformations and 
 together. The upgrade script excludes those inputs; changing a package version alone is insufficient.
 Native MapLibre development consumers still update, and renderer-owned declaration dependencies use
 scoped overrides matching `packages/lyra-map/UPSTREAM.json`.
-Any dependency change after qualification needs a new commit and fresh qualification, and an existing
+After the dependency refresh the script runs `./scripts/regen.sh`, the one ordered list of generated
+artifacts. Any dependency change after qualification needs a new commit and fresh qualification, and an existing
 tag is never rewritten.
 
 **First package publication.** Use the normal changeset flow (including any dependent bump), then
@@ -750,7 +759,7 @@ tag, never on `main`.
 
 ### Delayed npm availability
 
-When the tagged Publish run completed its protected npm write and registry confirmation was its only failed publishing step, the read-only `verify-delayed-publication.yml` workflow can verify the release after npm makes it available. Dispatch the verifier on `main` with the reviewed stable tag, annotated tag object SHA, peeled source SHA, original Publish run ID and attempt, and the SHA-256 from its verified build. Both original verified artifacts must still be available during their 14-day retention.
+When the tagged Publish run completed its protected npm write and the registry confirmation step was its only failure, the read-only `verify-delayed-publication.yml` workflow can verify the release of any publishable package after npm makes it available. Dispatch the verifier on `main` with the reviewed stable tag, annotated tag object SHA, peeled source SHA, original Publish run ID and attempt, and the SHA-256 from its verified build. Both original verified artifacts must still be available during their 14-day retention.
 
 The verifier binds the original tag, successful qualification and protected publication evidence, compares all release payloads with the original artifacts, and verifies every GitHub provenance sidecar. It then checks the canonical npm bytes and npm provenance for the exact source. Record the original failed run and the separate successful recovery run together. After verified UI or flags publication, dispatch `release-feed-freshness.yml` on `main` with the verified `published_tag` to check the upgrade feed.
 
@@ -963,6 +972,8 @@ only real-prepack archives are published. `release-integrity.mjs validate-tarbal
 and tagged rebuild) and `check-package-size.mjs --tarball` (lyra-ui) reject a manifest that still
 carries those fields or lost or changed any other source field. A new package wires both hooks
 (`test:package-size` checks every `packages/*/package.json`).
+`release.yml` also rejects a lyra-ui or budgeted companion archive that exceeds its size budget before it
+collects release assets.
 
 ## Repository hygiene checks
 
@@ -970,7 +981,8 @@ Seven root scripts cover what the package gates cannot see: workflow security, s
 scripts, workspace dependencies, the lockfile and the release SBOM generator. They are repo-wide, so
 like `check:workflows` and `check:secrets` they run in `static-checks` and `scripts/ci.sh` (about ten
 seconds together), not in `contract-policy`. Each exits non-zero on any finding; fix the finding, and
-extend a config only for a reviewed exception with its reason beside it.
+extend a config only for a reviewed exception with its reason beside it. The scanners that take their files
+from Git (secrets, links, shell) fail when Git cannot list any, instead of passing on an empty list.
 
 | Script | Tool | Config and scope |
 |---|---|---|
@@ -1012,6 +1024,10 @@ Defer to `ci.yml` and `package.json#scripts` for when each runs.
   boundary needs (WCAG 2.2 SC 1.4.11).
 - `check:hit-area` (WCAG 2.5.8 target size) and `check:numeric-guards` (finite-number guards) are
   blocking parts of `contract-policy`.
+- A generator orders its output with `compareCodeUnits()` (`scripts/lib/compare-code-units.mjs`), never
+  `localeCompare()`, whose order depends on the machine's locale.
+- `check:duplication` accepts another patch release of `jscpd`; a minor or major one needs a reviewed
+  baseline.
 - `check:script-paths` fails a `package.json` script that names a literal source path which no longer
   exists. It exists because `wtr` silently drops unresolved paths: after a directory restructure
   `test:platform` ran one file of 21 for a long time while the matrix reported green.
@@ -1064,11 +1080,13 @@ and never counts against its timeout.
 
 ### Deterministic scale budgets
 
-Outside `contract-policy`, the Chromium-only `scale-budgets` CI job consumes the built artifacts,
+Outside `contract-policy`, the Chromium-only `scale-budgets / run` CI job consumes the built artifacts,
 runs `pnpm --filter @aceshooting/lyra-ui test:scale` without coverage instrumentation, then
 `pnpm --filter @aceshooting/lyra-ui check:scale-budgets`. The completed run is uploaded as
 `coverage/scale-measurements.jsonl`. Missing scenarios, counters, budgets, incomplete runs and
-counter regressions fail closed. Wall time and memory remain advisory.
+counter regressions fail closed. Wall time and memory remain advisory. The required `scale-budgets` check
+is a separate job that always reports: it passes when the run succeeded, or was skipped because the change
+cannot affect the runtime, and fails otherwise.
 The Chromium lane in `scripts/test.sh` runs the same pair. The component quality dashboard marks
 each tag as `measured` or `unmeasured` from its recorded counter budgets; a measured tag has evidence
 for the named scenarios, while the scale gate supplies current pass/fail results.

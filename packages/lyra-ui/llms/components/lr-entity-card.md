@@ -9,13 +9,15 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-entity-card-bg`, `--lr-entity-card-compact-gap`, `--lr-entity-card-compact-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
 
 ## `lr-entity-card`
+
+Property values are read as own data; nested objects and null-prototype values format through the bounded value formatter. At most 500 properties render; a longer set adds a localized `limit` part notice. `.strings` overrides reach every composed child.
 
 A dossier card for one knowledge-graph entity: type badge, description, key/value property rows,
 degree, community chip, plus a built-in "focus in graph" action. Never fetches or focuses a graph
@@ -59,7 +61,8 @@ number; communityId?: string }`; field names deliberately mirror `lr-graph`'s `L
 
 **CSS parts:** `base`, `header`, `type-badge`, `title` (`role="heading" aria-level="3"` by default),
 `description`, `properties`, `property` (one key/value row), `degree`, `community`, `actions`,
-`focus-button`, `empty` (shown when `entity` is `null`).
+`focus-button`, `limit` (localized `role="note"` notice shown when `properties` has more than 500
+entries), `empty` (shown when `entity` is `null`).
 
 **Themeable custom properties:** `--lr-entity-card-bg` (default `var(--lr-color-surface)`) —
 `[part='base']`'s RESTING background, the companion to the dense `size` tier's levers below;

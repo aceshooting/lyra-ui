@@ -4,7 +4,13 @@ import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { create } from 'storybook/theming';
 import { setLyraStyle } from '../packages/lyra-ui/src/theme/theme.js';
 
-import { normalizeStoryThemeName, storyColor, storyToken } from './theme-contract.js';
+import {
+  normalizeStoryPresentation,
+  normalizeStoryThemeName,
+  storyColor,
+  storyGlobalsFromUrl,
+  storyToken,
+} from './theme-contract.js';
 
 function productionDocsTheme(themeName) {
   return create({
@@ -32,9 +38,7 @@ function productionDocsTheme(themeName) {
 
 function themeFromUrl() {
   try {
-    const globals = new URL(window.parent.location.href).searchParams.get('globals') ?? '';
-    const match = globals.match(/(?:^|;)theme:([^;]+)/);
-    return match?.[1];
+    return storyGlobalsFromUrl(window.parent.location.href).theme;
   } catch {
     return undefined;
   }
@@ -54,17 +58,25 @@ function initialThemeName(context) {
 }
 
 export function LyraDocsContainer({ context, children }) {
-  const [themeName, setThemeName] = useState(() => initialThemeName(context));
+  // Only the mode needs an initial value: the preview has already applied the other choices. A
+  // guide page has no story decorator to re-run, so later changes of every choice land here.
+  const [presentation, setPresentation] = useState(() => ({ theme: initialThemeName(context) }));
+  const { theme: themeName, look, surface, accent, direction } = presentation;
   const [docsTheme, setDocsTheme] = useState(() => productionDocsTheme(themeName));
 
   useLayoutEffect(() => {
     setLyraStyle({ mode: themeName });
+    setLyraStyle({ look, surface, accent });
+    if (direction) {
+      document.documentElement.dir = direction;
+      document.documentElement.dataset.lyraDirection = direction;
+    }
     setDocsTheme(productionDocsTheme(themeName));
-  }, [themeName]);
+  }, [themeName, look, surface, accent, direction]);
 
   useEffect(() => {
     const onGlobalsUpdated = ({ globals }) => {
-      setThemeName(normalizeStoryThemeName(globals?.theme));
+      setPresentation(normalizeStoryPresentation(globals));
     };
     context.channel.on(GLOBALS_UPDATED, onGlobalsUpdated);
     return () => context.channel.off(GLOBALS_UPDATED, onGlobalsUpdated);

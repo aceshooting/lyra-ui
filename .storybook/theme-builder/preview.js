@@ -25,8 +25,8 @@ const sampleText = {
 export function previewTemplate(t, { script = 'system', direction = 'ltr', zoom = false, locale = 'en' } = {}) {
   const sample = sampleText[script] ?? ['en', direction, t('previewText')];
   return html`<div class="tb-preview-pair">
-    ${['primary', 'comparison'].map((key, index) => html`<section class="tb-specimen" data-preview=${key} lang=${locale} dir=${direction} style=${zoom ? '--_builder-text-scale:2' : ''}>
-      <p class="tb-mode-label" data-mode-label>${index ? t('comparison') : t('preview')}</p>
+    ${['primary', 'comparison'].map(key => html`<section class="tb-specimen" data-preview=${key} lang=${locale} dir=${direction} style=${zoom ? '--_builder-text-scale:2' : ''}>
+      <p class="tb-mode-label" data-mode-label></p>
       <h2 data-sample-heading>${t('previewTitle')}</h2>
       <p data-sample-body lang=${sample[0]}>${sample[2]}</p>
       <p class="tb-quiet" data-sample-quiet>${t('previewText')}</p>
@@ -64,9 +64,10 @@ export function previewTemplate(t, { script = 'system', direction = 'ltr', zoom 
 export function paintPalette(root, mode) {
   const palette = resolveLyraChartPalette(root, { mode });
   const context = root.querySelector('canvas').getContext('2d');
-  context.clearRect(0, 0, 320, 100);
+  context?.clearRect(0, 0, 320, 100);
   palette.categorical.forEach((color, index) => {
     root.querySelector(`[data-palette-mark="${index}"]`).setAttribute('fill', color);
+    if (!context) return;
     context.fillStyle = color;
     context.fillRect(index * 40 + 4, 80 - index * 7, 28, 20 + index * 7);
   });

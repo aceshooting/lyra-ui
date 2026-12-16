@@ -250,8 +250,8 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   `@aceshooting/lyra-ui/components/media/flag/flag-peer-bulk-standard.js` instead of
   `flag-peer-bulk.js` (only one flag peer entry — each
   `setFlagUrlResolver()` call replaces the previous resolver). It registers
-  `@aceshooting/lyra-flags/standard`'s `createFlagUrlResolver()`, which is backed by the same
-  standard-tier-only eager map as the root's, without statically importing the detailed and
+  `@aceshooting/lyra-flags/standard/bulk`'s `createFlagUrlResolver()`, which is backed by the same
+  standard-tier-only eager map as the root's, without the per-country loaders or the detailed and
   compact loader maps the root entry needs for its per-call `variant`. Those maps are what
   `flag-peer-bulk.js` pays for its batching: on a real production build with a 156-country flag
   column, routing bulk resolution through the package root emitted +65 detailed SVGs and +31

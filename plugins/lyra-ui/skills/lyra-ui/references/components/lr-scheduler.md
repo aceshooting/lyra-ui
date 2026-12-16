@@ -56,7 +56,8 @@ segment per day.
   daylight-saving days keep one column. A wall time skipped by a forward change resolves to the
   change itself and a repeated one to its earlier instant, so later wall times never map to earlier
   instants; skipped slots are `aria-disabled`, show no hover or press feedback, and the keyboard
-  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped), and
+  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped, also
+  after a change of zone, day range or slot length), and
   every request ends at least one slot after it starts.
 - `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
   nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
@@ -69,8 +70,9 @@ segment per day.
 - `editable: boolean = false` (reflected) — enables the create, move and resize requests.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
-- `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler" (also for a blank value).
+- `accessibleLabel?: string` (attribute `aria-label`) — a host `aria-label` wins, else the
+  localized "Scheduler" (also for a whitespace-only value); an empty string set as a property
+  leaves the scheduler unnamed.
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).

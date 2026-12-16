@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 17 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 0 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -63,6 +63,15 @@ At most 500 citations render as `evidence-item` rows; a `citations` array past t
 reports its true count in `evidence-count` but renders a localized `limit` notice after the list
 rather than mounting an unbounded number of rows. The full citation set is still forwarded to the
 composed `lr-claim-evidence` for claim-to-citation lookup, which applies its own render cap.
+Warnings follow the same 500-item budget: `warnings-count` reports every warning and a localized
+`warnings-limit` note (`groundingSummaryWarningsLimit`) follows a capped `warnings-list`.
+
+`thresholds` is read only through own data properties: an accessor-backed, throwing or revoked-proxy
+object falls back to the default tiers instead of failing the render. Composed `lr-stat`,
+`lr-citation-badge`, `lr-claim-evidence` and `lr-empty` children receive this component's
+`.strings` overrides. When an update removes the focused evidence badge or claims detail (removed
+citations, `without-claims`, a cleared `assessment`), focus moves to the same or nearest remaining
+badge, else to the programmatically focusable `base`; focus that already moved elsewhere stays put.
 
 **Events:** `lr-citation-select` (`detail: CitationSelectEventDetail` from
 `@aceshooting/lyra-ui/ai` = `{ citation: Citation }`) — emitted when an evidence badge is activated
@@ -83,7 +92,8 @@ its semantics survive list-style resets),
 `evidence-item` (one `<li>` containing a badge + always-visible label/span text),
 `evidence-label` (omitted when `Citation.label` is unset), `evidence-span` (the formatted
 `Citation.span` range, omitted when unset), `limit` (localized notice shown when `citations` exceeds
-the 500-citation render ceiling), `claims` (the claim/evidence region), `empty`
+the 500-citation render ceiling), `warnings-limit` (localized notice shown when warnings exceed the
+500-item render ceiling), `claims` (the claim/evidence region), `empty`
 (shown when `assessment` is `null`).
 
 **Themeable custom properties:** shared tokens only.

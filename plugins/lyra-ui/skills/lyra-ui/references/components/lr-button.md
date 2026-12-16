@@ -213,7 +213,9 @@ wrapper), `caret` (the decorative dropdown chevron, present only while either ca
 set), `spinner` (present only while `loading`).
 
 **CSS custom states:** `disabled` (including fieldset-disablement and loading), `icon-button`
-(one text-free default-slot element), `link` (safe anchor mode), and `loading`.
+(one text-free default-slot element), `link` (safe anchor mode), `loading`, and the validity states
+`required`/`optional`, `valid`/`invalid` (both absent while disabled, loading or a link) and
+`user-valid`/`user-invalid` (after a click or `reportValidity()`).
 
 **Themeable custom properties.** Colour slots follow the active `variant`'s semantic colour row
 unless marked variant-independent:

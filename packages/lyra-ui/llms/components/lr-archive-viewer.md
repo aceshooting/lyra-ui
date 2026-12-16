@@ -23,7 +23,8 @@ Lists entry names and human-readable declared uncompressed sizes inside a `.zip`
 listing-only: entry content is never inflated, rendered, or previewed, and the component has no
 runtime archive-parser dependency. One owned central-directory parser validates local-header
 bounds, supported compression methods, entry names, and the 10,000-entry ceiling (nothing is
-inflated, so a large declared size is listed), then returns the immutable metadata used directly by
+inflated, so a large declared size is listed; a stored, uncompressed entry whose declared size
+differs from its stored bytes is rejected as malformed), then returns the immutable metadata used directly by
 the listing. The list composes `<lr-virtual-list>` for large archives.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
@@ -39,7 +40,11 @@ virtualized row into view. Queries are capped at 4,096 code units and each pass 
 code units; `matchCountExact: false` reports a ceiling-truncated lower bound. `scrollToAnchor()` resolves text-quote and fragment anchors and emits
 `lr-anchor-result`. A fragment id is the exact ZIP entry path. A text quote resolves within one
 complete entry path; both forms first mount the absolute virtualized row and only then perform the
-shared DOM-level anchor resolution. Rendered rows intentionally do not expose entry paths as DOM
+shared DOM-level anchor resolution. Quotes, highlights and selections address entry paths only:
+the icon and the visually hidden kind and size text are outside the quotable text. Locating a
+quote's entry charges each entry path plus the quote's own fields to one 4,000,000 code-unit
+pass, so a very long quote over a very large listing can report `found: false`. Replacing or
+clearing `src` retires a pending `scrollToAnchor()` retry, which resolves `false`. Rendered rows intentionally do not expose entry paths as DOM
 ids; the fragment mapping is resolved against archive metadata. A jump whose archive is replaced
 by a concurrent `src` reassignment mid-flight, or whose row cannot be located after the wait,
 reports `found: false` rather than a phantom success. A ZIP central directory may legally repeat

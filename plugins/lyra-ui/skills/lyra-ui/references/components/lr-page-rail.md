@@ -45,7 +45,7 @@ viewer, allocation width, status, or document identity changes.
 a page number was typed in mediated mode. `detail: { page }`. In wired mode the rail also sets
 `viewer.page` itself.
 
-Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while Arrow, Home, End, and Page keys move across pages. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
+Page buttons use a roving `tabindex` (`0` on the current or focused stop, `-1` on all other rows) so Tab enters and leaves the rail in one stop while ArrowUp/ArrowDown, Home, End, and PageUp/PageDown (one viewport of rows, clamped) move across pages; keys are ignored while the rail or any ancestor, across shadow roots, is `inert`. A highlight's page is read from its anchor's own positive-integer `page` field. If `pageCount` shrinks past the currently focused row, focus moves to the absolute last remaining
 page instead of using the rendered window's local index or being lost with the virtualized row.
 Rapid consecutive shrinks supersede an in-flight repair, so focus lands on the latest count. The
 numeric type-ahead buffer is cleared on detach. Typed digits may be ASCII or the digits of the

@@ -16,6 +16,8 @@
 
 ## `lr-entity-dossier`
 
+Only text `confidence` fields reach the stat (`variant` falls back to `neutral`, non-array `rows` to none). `.strings` overrides reach every composed child.
+
 Entity detail surface: a persistent header (`lr-entity-card` + an optional confidence `lr-stat`)
 above an `lr-tab-group` strip whose default tab labels are Relationships (`lr-neighbor-list`),
 Retrieved chunks (`lr-chunk-inspector`, the supporting chunks), and Grounding

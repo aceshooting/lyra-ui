@@ -30,11 +30,14 @@ what is already registered rather than replacing it.
 
 `@aceshooting/lyra-ui/localization.js` is deliberately free of component imports and has no side
 effects on import, so an application can set up locales without pulling the component graph into its
-first-paint bundle. It exports `registerLyraLocale`, `setLyraLocale`, `getLyraLocale`,
-`getRegisteredLyraLocales`, `subscribeLyraLocaleRegistry`, `subscribeLyraLocale`, `bridgeLyraLocale`,
-`resolveLyraLocale`, `resolveLyraDirection`, `resolveLyraString`, `resolveLyraScopedString` and
-`LYRA_DEFAULT_STRINGS`, plus the types `LyraLocaleStrings`, `LyraMessage`, `LyraMessageKey`,
-`LyraPluralCategory`, `LyraPluralMessage`, `LyraLocaleBridgeOptions` and `LyraLocaleBridgeCleanup`.
+first-paint bundle. It exports `registerLyraLocale`, `registerLyraLocaleDelta`, `setLyraLocale`,
+`getLyraLocale`, `getLyraLocaleDirection`, `getRegisteredLyraLocales`, `getRegisteredLyraLocaleKeys`,
+`subscribeLyraLocaleRegistry`, `subscribeLyraLocale`, `bridgeLyraLocale`, `createLocaleLoader`,
+`resolveLyraLocale`, `resolveLyraDirection`, `resolveLyraString`, `resolveLyraScopedString`,
+`localizedGemstoneName` and `LYRA_DEFAULT_STRINGS`, plus the types `LyraLocaleStrings`,
+`LyraLocaleMeta`, `LyraLocaleDirection`, `LyraMessage`, `LyraMessageKey`, `LyraPluralCategory`,
+`LyraPluralMessage`, `LyraLocaleBridgeOptions`, `LyraLocaleBridgeCleanup`, `LyraLocaleLoader` and
+`LyraLocaleLoaderOptions`.
 Import these helpers from `@aceshooting/lyra-ui/localization.js`. The former
 `utilities/localization.js` route was removed in 23.0.0.
 
@@ -44,10 +47,12 @@ an unrecognized key is simply never looked up.
 
 ## The shipped catalogs
 
-Sixty-six optional catalogs ship with the package, alongside built-in English as the fallback.
+The optional catalogs ship in the companion package `@aceshooting/lyra-translations`; install it at
+the same version as `@aceshooting/lyra-ui`, which keeps built-in English as the fallback.
 Each optional catalog covers the keys in `LYRA_DEFAULT_STRINGS` and ships as a side-effect-only
 module: a bare import calls `registerLyraLocale()` for you, so there is nothing to read back from it.
-The package's `locales.json` manifest lists catalog tags and import paths and separates structural
+The `locales.json` manifest of `@aceshooting/lyra-ui` lists catalog tags and import paths and
+separates structural
 completeness from linguistic-review status; catalog completeness is not a claim of native-speaker
 review.
 
@@ -93,13 +98,14 @@ side-effectful because importing it registers that catalog.
 Resolution walks outward from the element and takes the first answer it finds:
 
 1. the element's own `locale` attribute, then its own `lang`;
-2. the nearest ancestor with `locale` or `lang`, crossing shadow boundaries;
-3. `<html lang>`;
-4. whatever `setLyraLocale()` last set;
+2. the nearest ancestor with `locale` or `lang`, crossing shadow boundaries; `lang` on `<html>` is
+   not read here, while a `locale` attribute there is;
+3. whatever `setLyraLocale()` last set;
+4. `<html lang>`;
 5. `'en'`.
 
-So `<html lang="fr">` is enough on its own, and it takes precedence over `setLyraLocale()` when both
-are present. Reach for `setLyraLocale()` when the page language attribute is not yours to control.
+So `<html lang="fr">` is enough on its own, and `setLyraLocale()` takes precedence over it when both
+are present. Call `setLyraLocale('')` to let the page language apply again.
 
 Message lookup then falls back **exact locale → base language → English**, per key. A component
 running under `fr-CA` reads an `fr-CA` catalog first, then `fr`, then the built-in English string —

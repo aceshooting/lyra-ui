@@ -66,8 +66,9 @@ before server rendering.
   `'args'`/`'result'`/`'error'` masks the whole branch, arrays are walked by index
   (`result.rows.0.ssn`), and a path with no match is a no-op. The same bounded rules as
   `<lr-tool-timeline>`: more than 100 paths, a path over 4,096 characters or 64 segments, or a walk
-  past 10,000 nodes fails closed to the placeholder, as does an unreadable list. Clone-owned: assign
-  a new array to change it
+  past 10,000 nodes fails closed to the placeholder, as does an unreadable list (it reads back as
+  an empty list, and writing that list back keeps everything masked). Clone-owned: assign a new array
+  to change it
 
 **Events:**
 

@@ -1973,11 +1973,11 @@ For `lr-icon`, the retired `auto-width` attribute migrates to `canvas="auto"`. R
 
 | Ecosystem | Exact | Rewritten | Warning required | Conceptual only | Unsupported | Automatic | Manual |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Web Awesome | 30 | 44 | 21 | 0 | 1 | 74 | 22 |
+| Web Awesome | 31 | 46 | 20 | 0 | 2 | 77 | 22 |
 | Shoelace | 18 | 28 | 12 | 0 | 0 | 46 | 12 |
-| **Total** | **48** | **72** | **33** | **0** | **1** | **120** | **34** |
+| **Total** | **49** | **74** | **32** | **0** | **2** | **123** | **34** |
 
-## Web Awesome (96)
+## Web Awesome (99)
 
 The pinned Web Awesome manifest is authoritative for this inventory; only rows marked automatic are codemod inputs.
 
@@ -1985,6 +1985,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 |---|---|---|---|
 | `<wa-accordion>` | `<lr-accordion>` | `warning-required` | Manual: Lyra snapshots each expand/collapse event detail into a frozen readonly value at dispatch time rather than exposing a live mutable item reference; migrated handlers that mutate the event detail in place must be reviewed. |
 | `<wa-accordion-item>` | `<lr-accordion-item>` | `rewritten` | Automatic: tag/import plus parts: base → accordion-item. |
+| `<wa-ambiance>` | — | `unsupported` | Manual: wa-ambiance samples an image into a palette and recolors its subtree from it. Lyra has no image-derived theming primitive yet, so the tag is not rewritten; keep wa-ambiance or set the --lr-theme-* inputs on a container by hand. |
 | `<wa-animated-image>` | `<lr-animated-image>` | `rewritten` | Automatic: tag/import plus events: wa-error → lr-error; events: wa-load → lr-load. |
 | `<wa-animation>` | `<lr-animation>` | `rewritten` | Automatic: tag/import plus events: wa-cancel → lr-cancel; events: wa-finish → lr-finish; events: wa-start → lr-start. |
 | `<wa-avatar>` | `<lr-avatar>` | `rewritten` | Automatic: tag/import plus events: wa-error → lr-error. |
@@ -1997,9 +1998,9 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-button-group>` | `<lr-button-group>` | `rewritten` | Automatic: tag/import plus parts: base → button-group. |
 | `<wa-callout>` | `<lr-callout>` | `exact` | Automatic: tag and supported side-effect registration import. Dismissible inline status, warning, and error message surface. |
 | `<wa-card>` | `<lr-card>` | `exact` | Automatic: tag and supported side-effect registration import. Generic bordered content container (`header`/`media`/`footer`/`actions` slots) — a direct `<lr-*>` counterpart to `wa-card`. |
-| `<wa-carousel>` | `<lr-carousel>` | `warning-required` | Manual: Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class; in v9 the slides member is a read-only live composition count rather than a writable reflected attribute. Migrated handlers that rely on item-specific members or write slides require review. |
+| `<wa-carousel>` | `<lr-carousel>` | `warning-required` | Manual: Lyra accepts arbitrary HTMLElement slides, so its slide-change detail is wider than the upstream carousel-item class. Migrated handlers that rely on item-specific members require review. |
 | `<wa-carousel-item>` | `<lr-carousel-item>` | `exact` | Automatic: tag and supported side-effect registration import. Optional semantic slide wrapper for carousel content. |
-| `<wa-chart>` | `<lr-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Core Chart.js wrapper (`LyraChartSeries`-based, plus raw `config` passthrough) with bounded `appendData()` streaming and `exportData('csv'. |
+| `<wa-chart>` | `<lr-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Core Chart.js wrapper (`LyraChartSeries`-based, plus raw `config` passthrough) with bounded `appendData()` streaming and `exportData()` to CSV text or a PNG data URL. |
 | `<wa-checkbox>` | `<lr-checkbox>` | `rewritten` | Automatic: tag/import plus events: wa-invalid → lr-invalid. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
 | `<wa-checkbox-group>` | `<lr-checkbox-group>` | `exact` | Automatic: tag and supported side-effect registration import. Form-associated group of checkboxes with array values and group validation. |
 | `<wa-code-highlighter>` | `<lr-code-block>` | `warning-required` | Manual: lr-code-block exposes its code as a named, focusable role="group" surface where wa-code-highlighter exposes a region landmark, so assistive-technology navigation that relies on the region landmark needs review. Highlighting also needs the optional shiki peer. A global registerCodeGrammar() call maps to registerCodeGrammar() from the root barrel or @aceshooting/lyra-ui/components/conversation/code-block/code-grammar-registry.js, which also accepts lazy loaders and aliases. |
@@ -2036,7 +2037,7 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-number-ticker>` | `<lr-number-ticker>` | `rewritten` | Automatic: tag/import plus events: wa-finish → lr-finish. Equivalent surface representation: easing defaults DEFAULT_EASING ≡ cubic-bezier(0.16, 1, 0.3, 1); no source rewrite. |
 | `<wa-option>` | `<lr-option>` | `exact` | Automatic: tag and supported side-effect registration import. Filterable single/multi select, form-associated; options separate live `selected` from attribute-backed/reset `defaultSelected`; `xs`–`xl` sizing; async rich rows and retained selection payloads via `source`/`selectedRows`; virtual scrolling with `max-render`. |
 | `<wa-otp-input>` | `<lr-otp-input>` | `rewritten` | Automatic: tag/import plus events: wa-clear → lr-clear; events: wa-complete → lr-complete; events: wa-invalid → lr-invalid. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
-| `<wa-page>` | `<lr-page>` | `warning-required` | Manual: Lyra returns a finite 0 for null and for an element in a detached document with no viewport; Web Awesome 3.15 returns null for null and measures detached-document geometry against the ambient page viewport. |
+| `<wa-page>` | `<lr-page>` | `exact` | Automatic: tag and supported side-effect registration import. Responsive application shell with header, navigation, aside, main, footer, and mobile navigation state under one page-level layout contract. |
 | `<wa-pagination>` | `<lr-pagination>` | `warning-required` | Manual: The page-change events are covered by deterministic member rewrites. `label` is now optional with no declared default (was `string = ''`) so an explicit empty string can suppress the localized fallback without a never-set value doing the same -- a default-value divergence with no rewrite rule to express it, so migrating consumers get a warning instead of a silent rename. |
 | `<wa-pie-chart>` | `<lr-pie-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Typed `<lr-chart>` subclasses with tag-specific defaults and the full writable `LyraChartType` vocabulary — same optional peer deps as `<lr-chart>`. |
 | `<wa-polar-area-chart>` | `<lr-polar-area-chart>` | `exact` | Automatic: tag and supported side-effect registration import. Typed `<lr-chart>` subclasses with tag-specific defaults and the full writable `LyraChartType` vocabulary — same optional peer deps as `<lr-chart>`. |
@@ -2071,6 +2072,8 @@ The pinned Web Awesome manifest is authoritative for this inventory; only rows m
 | `<wa-tag-input>` | `<lr-token-input>` | `rewritten` | Automatic: tag/import plus events: wa-clear → lr-clear; events: wa-create → lr-create; events: wa-invalid → lr-invalid; parts: tag__remove-button__base → tag__remove-button__button. |
 | `<wa-textarea>` | `<lr-textarea>` | `rewritten` | Automatic: tag/import plus events: wa-invalid → lr-invalid. Equivalent surface representation: name defaults null ≡ ; no source rewrite. |
 | `<wa-time-input>` | `<lr-time-input>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-clear → lr-clear; events: wa-hide → lr-hide; events: wa-invalid → lr-invalid; events: wa-show → lr-show. |
+| `<wa-timeline>` | `<lr-timeline>` | `rewritten` | Automatic: tag/import plus cssProperties: --gap → --lr-timeline-gap; cssProperties: --marker-size → --lr-timeline-marker-size; cssProperties: --icon-marker-size → --lr-timeline-icon-marker-size; cssProperties: --connector-color → --lr-timeline-connector-color; cssProperties: --connector-width → --lr-timeline-connector-width; cssProperties: --connector-gap → --lr-timeline-connector-gap. |
+| `<wa-timeline-item>` | `<lr-timeline-item>` | `rewritten` | Automatic: tag/import plus cssProperties: --marker-size → --lr-timeline-marker-size; cssProperties: --icon-marker-size → --lr-timeline-icon-marker-size; cssProperties: --connector-gap → --lr-timeline-connector-gap. |
 | `<wa-toast>` | `<lr-toast>` | `warning-required` | Manual: Lyra's create() overloads reference the Lyra*-prefixed LyraToastOptions/LyraToastCreateOptions type names (renamed from the unprefixed spellings in 9.0.0) instead of the upstream's own ToastCreateOptions text; the method's actual parameter count, order, and runtime shape are unchanged, only the printed TypeScript type names differ. |
 | `<wa-toast-item>` | `<lr-toast-item>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show. |
 | `<wa-tooltip>` | `<lr-tooltip>` | `rewritten` | Automatic: tag/import plus events: wa-after-hide → lr-after-hide; events: wa-after-show → lr-after-show; events: wa-hide → lr-hide; events: wa-show → lr-show; parts: base → tooltip; parts: base__popup → tooltip__popup; parts: base__arrow → tooltip__arrow. Equivalent surface representation: for defaults null ≡ ; no source rewrite. |

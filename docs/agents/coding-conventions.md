@@ -37,7 +37,8 @@
   (`src/internal/numbers.ts`) — never a bare `isNaN()` check (`isNaN(Infinity)` is `false`),
   never the raw property. An attribute or untyped JS caller can hand any string through
   regardless of the declared TypeScript type.
-  `pnpm run check:numeric-guards` finds them; a genuine exception takes a
+  `pnpm run check:numeric-guards` finds them, including a property typed or initialized as a number
+  that uses a custom converter; a genuine exception takes a
   `// numeric-guard-exempt: <reason>` comment.
 - An attribute-backed numeric property declares `converter: blankNumberConverter(<declared default>)`
   (`src/internal/converters.ts`) in place of `type: Number`, so an empty or whitespace attribute
@@ -98,8 +99,7 @@
   the `resolvedRel` getters in `button`, `icon-button`, `breadcrumb-item`, `card` and `menu-item`
   all delegate to it (it also strips `opener` in any letter case and de-duplicates tokens), so a new
   author-`rel` anchor calls it instead of re-typing the merge.
-  `app-rail-item.class.ts` still uses the simpler derive-only shape, which remains correct for a
-  control with no author `rel`. Never let `target` alone produce an anchor with no guard.
+  `app-rail-item.class.ts` also has an author `rel` and calls it directly in its template. Never let `target` alone produce an anchor with no guard.
 - **Resolve CSS colors before assigning `ctx.fillStyle`/`strokeStyle`.** Canvas 2D's setter is a
   spec'd silent no-op on an unparseable string: it keeps the previous value, usually black, with
   no error. Any canvas path deriving a color from a `--lr-*` property, a consumer callback, or a
@@ -288,7 +288,7 @@
 - **Granular, tree-shakeable exports.** Each component's `.class.ts` file is a side-effect-free class
   export; its tag-shaped entry `src/components/lr-<tag>.ts` is the one side-effectful module that
   registers the tag (it re-exports the class module and calls `defineElement()`). `src/lyra.ts` is the pure package
-  root, containing only curated named re-exports of classes/types/helpers. `src/all.ts` is the
+  root, containing only curated named re-exports of types, helpers and base classes, not component classes. `src/all.ts` is the
   explicit compatibility registration entry; its inventory-generated import block registers every
   root-included tag. Never put a hand-authored export inside that generated block or generate the
   `lyra.ts` export surface: the latter is reviewed and semver-covered by hand. The authored
@@ -302,10 +302,10 @@
   (`ERR_PACKAGE_PATH_NOT_EXPORTED`) rather than degrading, in a consumer's code and in this repo's
   own check fixtures alike. A helper that needs to be reachable gets a `src/utilities/` re-export,
   not just its `src/internal/` home.
-  `sideEffects` is an explicit enumerated array, not globs — every registration module is listed
-  individually in both compiled (`./dist/components/lr-<tag>.js`) and source
-  (`./src/components/lr-<tag>.ts`) forms, alongside `all.js`, and
-  CSS/locale/companion registration side effects. The pure `lyra.js` root is not a side effect.
+  `sideEffects` is a generated array. Globs cover the per-tag registration modules in both compiled
+  (`./dist/components/lr-*.js`) and source (`./src/components/lr-*.ts`) forms and the source locale
+  catalogs (`./src/translations/**/*.ts`); `all.js`, CSS and the other locale/companion registration
+  side effects are listed individually. The pure `lyra.js` root is not a side effect.
   Do not edit that array or the root-registration allowlist by hand. After adding, moving, or
   removing a component, refresh the inventory and run `pnpm registrations`; this regenerates the
   `all.ts` import block, allowlist, side-effect forms, and explicit package-export map (after
@@ -358,7 +358,7 @@
   remains intact. Require rendered coverage and checks that the parent still exposes its parts.
   Unmarked historical manifests retain their existing sparse-list inheritance behavior.
 - **Lean/full split.** A component with a meaningfully size-costly full feature set may ship as a
-  pair: a bundle-size-lean default (`x.class.ts`) and a full variant (`x-core.class.ts`), e.g.
+  pair: a full default (`x.class.ts`) and a bundle-size-lean variant (`x-core.class.ts`), e.g.
   `code-block`/`code-block-core` and `markdown`/`markdown-core`. Private render/helper logic
   shared between the two lives in a dedicated `x-shared.ts` module — never duplicated verbatim
   across both class files, which silently reintroduces exactly the maintenance burden the split

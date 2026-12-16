@@ -6,19 +6,39 @@ export function composite(foreground, background) {
   const alpha = foreground[3] / 255;
   return [...foreground.slice(0, 3).map((value, i) => value * alpha + background[i] * (1 - alpha)), 255];
 }
+const samplers = new WeakMap();
+/** One sampling context per document; null while the browser cannot provide one. */
+function sampler(document) {
+  let context = samplers.get(document) ?? null;
+  if (!context) {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+    context = canvas.getContext('2d', { willReadFrequently: true });
+    if (context) samplers.set(document, context);
+  }
+  return context;
+}
 function rgba(root, color) {
   if (typeof color !== 'string' || !CSS.supports('color', color)) return null;
-  const canvas = root.ownerDocument.createElement('canvas'); canvas.width = canvas.height = 1;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const context = sampler(root.ownerDocument);
+  if (!context) return null;
+  // The context is shared: clear the last pixel, and reset the fill in case this color is ignored.
+  context.clearRect(0, 0, 1, 1); context.fillStyle = '#000';
   context.fillStyle = color; context.fillRect(0, 0, 1, 1);
   return Array.from(context.getImageData(0, 0, 1, 1).data);
 }
-function token(root, name) {
-  const raw = getComputedStyle(root).getPropertyValue(name).trim();
-  if (!raw || !CSS.supports('color', raw)) return null;
+function tokenReader(root, rootStyle) {
   const probe = root.ownerDocument.createElement('span');
-  probe.style.color = `var(${name})`; probe.hidden = true; root.append(probe);
-  const value = getComputedStyle(probe).color; probe.remove(); return value;
+  probe.hidden = true; root.append(probe);
+  const probeStyle = getComputedStyle(probe);
+  return {
+    read(name) {
+      const raw = rootStyle.getPropertyValue(name).trim();
+      if (!raw || !CSS.supports('color', raw)) return null;
+      probe.style.color = `var(${name})`;
+      return probeStyle.color;
+    },
+    dispose() { probe.remove(); },
+  };
 }
 const matrices = {
   protanopia: [0.170556992, 0.829443014, 0, 0.170556991, 0.829443008, 0, -0.004517144, 0.004517144, 1],
@@ -46,6 +66,7 @@ export function measureBuilderPreview(roots, revision) {
   for (const root of roots) {
     const mode = root.dataset.resolvedMode;
     const rootStyle = getComputedStyle(root);
+    const tokens = tokenReader(root, rootStyle);
     const page = rootStyle.backgroundImage === 'none' ? rgba(root, rootStyle.backgroundColor) : null;
     const add = (name, foreground, background, threshold, field = 'contrast', state = 'rest') => {
       const fg = rgba(root, foreground); const bg = rgba(root, background);
@@ -55,12 +76,13 @@ export function measureBuilderPreview(roots, revision) {
       rows.push({ mode, name, state, field, foreground, background, value: ratio, threshold, result: ratio === null ? 'unknown' : ratio >= threshold ? 'pass' : 'fail' });
     };
     for (const surface of ['default', 'raised', 'overlay', 'container-lowest', 'container-low', 'container', 'container-high', 'container-highest']) {
-      for (const text of ['normal', 'quiet']) add(`text-${text} / ${surface}`, token(root, `--lr-theme-color-text-${text}`), token(root, `--lr-theme-color-surface-${surface}`), 4.5);
+      for (const text of ['normal', 'quiet']) add(`text-${text} / ${surface}`, tokens.read(`--lr-theme-color-text-${text}`), tokens.read(`--lr-theme-color-surface-${surface}`), 4.5);
     }
     for (const role of ['brand', 'success', 'warning', 'danger', 'neutral']) {
-      for (const level of ['quiet', 'normal', 'loud']) add(`${role}-${level}`, token(root, `--lr-theme-color-${role}-on-${level}`), token(root, `--lr-theme-color-${role}-fill-${level}`), 4.5, 'accent');
+      for (const level of ['quiet', 'normal', 'loud']) add(`${role}-${level}`, tokens.read(`--lr-theme-color-${role}-on-${level}`), tokens.read(`--lr-theme-color-${role}-fill-${level}`), 4.5, 'accent');
     }
-    add('border-strong / default', token(root, '--lr-theme-color-border-strong'), getComputedStyle(root).backgroundColor, 3, 'contrast');
+    add('border-strong / default', tokens.read('--lr-theme-color-border-strong'), getComputedStyle(root).backgroundColor, 3, 'contrast');
+    tokens.dispose();
     const button = root.querySelector('[data-brand]')?.shadowRoot?.querySelector('button');
     if (button) {
       const style = getComputedStyle(button);

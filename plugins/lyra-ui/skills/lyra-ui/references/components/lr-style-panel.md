@@ -24,7 +24,8 @@ density), `lr-select` (look), `lr-slider` (glass opacity), `lr-swatch-picker` in
 
 The `layout` property accepts `LyraStylePanelLayout = 'panel' | 'launcher'`.
 Set `layout="launcher"` for a topbar with separate controls in this order: language, mode, accent and design.
-The mode button switches directly to the opposite resolved light or dark mode. The design dialog
+The mode button switches directly to the opposite resolved light or dark mode; while `mode` is
+`unset` it follows live operating-system scheme changes. The design dialog
 holds every other axis plus the reset button, and includes the full mode selector when `axes`
 includes `mode`, so System remains available. When `accent` and `mode` are the only axes, as in
 `axes="accent mode"`, the launcher renders just the mode button and the accent popover, with no

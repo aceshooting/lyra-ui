@@ -54,7 +54,7 @@ start/finish lifecycle, including reduced motion.
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
   resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
   for a `playbackRate` of `0`; replaying a finished animation finishes and reports `lr-finish`
-  again. Reserve it for genuine user-triggered feedback.
+  again, also when an `lr-finish` listener restarts it. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;

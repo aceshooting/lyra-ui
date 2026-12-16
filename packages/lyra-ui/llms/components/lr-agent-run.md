@@ -55,7 +55,7 @@ value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: Ba
   Finite numbers and bigint counts use the effective locale; strings keep their supplied text.
   Use `format: { style: 'percent' }` for a ratio. Invalid format options use the default locale format.
   `variant` tones `[part="metric-value"]` via `data-variant`, including the full
-  `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary. Empty/blank ids and later duplicates are omitted
+  `neutral`/`brand`/`success`/`warning`/`danger` badge vocabulary; `primary` renders as `brand`. Empty/blank ids and later duplicates are omitted
   before metric rendering
 - `formatCost?: (cost: number) => string` (attribute: false) — overrides the default plain
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s

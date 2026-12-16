@@ -120,8 +120,9 @@ in both modes, following the country picker's event contract.
 listener may instead resolve it by assigning `value` itself, which also suppresses the built-in
 commit. A listener that disables, detaches or adopts the picker, or removes the proposed entry,
 cancels the choice, as does a picker disabled (directly or by its fieldset) or an entry
-unavailable before the request: the visible control's display, including a searchable filter's
-text, is restored to the current value, and it reports no `lr-activate`/`lr-clear` for the choice. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
+unavailable before the request. A canceled choice acts like a veto: the popup stays open with any
+filter text (disabling the picker then closes it and shows the current value), and it reports no
+`lr-activate`/`lr-clear`. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
 `value` synchronously, then emits exactly one `input`, `lr-input`, `change`, `lr-change` sequence. The prefixed details are
 `LyraCurrencyChangeDetail { readonly value: string; readonly previousValue: string }`.
 Re-selecting the current code, programmatic

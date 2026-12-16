@@ -45,8 +45,10 @@ requires the package content-types, relationships, and main document parts. Pass
 `requireParts` only when validating a partial ZIP independently of DOCX document admission.
 It returns entry metadata rather than expanded content. `validDocxZipName` checks one entry path;
 it does not validate an archive. Explicit admission rejections throw `DocxZipAdmissionError` with
-code `invalid-document`, `resource-limit`, or `aborted`; malformed UTF-8 may throw `TypeError`
-from the fatal decoder.
+code `invalid-document`, `resource-limit`, or `aborted`; a malformed UTF-8 entry name is an
+`invalid-document` rejection. An archive whose end-record comment hides another end-record
+signature is rejected as `invalid-document`, because ZIP readers that open the last such signature
+would otherwise read an archive these checks never inspected.
 `DOCX_ZIP_LIMITS` publishes the shared input, entry, expansion, XML, node, and depth ceilings.
 
 Every rendered heading's slug (the same GitHub-slugger-style algorithm `<lr-markdown>` uses) is
@@ -74,9 +76,11 @@ only; reassign after mutation), `activeHighlightId: string | null = null` (attri
 `LyraAnchor.kind` values).
 
 **Methods:** `getHeadingTree()` returns the document-ordered outline as `DocxHeadingItem[]` (`{ id,
-label, level }`), cached on every successful load. `search(query)` resolves the match count via a
-case-insensitive substring search over the rendered content's text (empty/whitespace query behaves
-like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches
+label, level }`), cached on every successful load and empty from the moment its source is replaced,
+after a failure, once the source is cleared, and after a disconnect. Replacing or clearing the source retires a pending
+`scrollToAnchor()` retry, which resolves `false`. `search(query)` resolves the match count via a
+case-insensitive substring search over the rendered content's text (empty/whitespace query, or a
+non-string one, behaves like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through matches
 (wrapping, resolving `false` when there are none); `clearSearch()` clears the query, matches, and
 painted marks. It indexes at most 1,000,000 code units/20,000 text nodes per content generation,
 accepts at most 4,096 query code units, scans at most 4,000,000 code units, retains 1,000 matches,
@@ -104,7 +108,7 @@ diagnostics are emitted.
 highlight), `highlight-actions` (keyboard-accessible actions for resolved highlights),
 `highlight-action` (one native highlight activation button), `search-match` (a painted in-document
 search match), and `search-match-active` (the currently active search match, also carries
-`search-match`), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
+`search-match`; under forced colors both keep system mark/highlight colors with an outline), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
 while the viewer and its composed ancestors are exposed to the accessibility tree).
 

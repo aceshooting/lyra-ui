@@ -347,7 +347,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   sort, filter or page inputs change
 - `rowsTruncated: boolean` (readonly) — `true` when admission stopped at `maxRows` with at least
   one further row still to come (a source that throws part-way or misreports its `length` is
-  judged by what admission actually read);
+  judged by what admission actually read, and an array with its own iterator is asked for one value
+  past the limit);
   excluded rows are not shown, counted, paged or exported. The localized `row-limit` part reports
   the number actually retained, and post-mount truncation changes are announced politely.
 - `rowKey?: (row: T) => K` (attribute: false) — derives each row's stable identity for
@@ -505,7 +506,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   exception being a displaced row that is filtered or paged out of view, which has no `row` object
   for the detail to carry and is reported through `expandedRowKeys` alone. An unrecognized attribute
   value reads (and reflects) as `'none'`, the controlled behaviour. A request listener that removes
-  the table, switches `expansionMode` or replaces `expandedContent` cancels that activation
+  the table, switches `expansionMode` or replaces `expandedContent`, `rows`, `rowKey` or
+  `canExpand` cancels that activation
 - `expandedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false; `ReadonlySet<K>` on a
   parameterized element) — expanded state bounded to `maxRows` keys. Who writes it depends on
   `expansionMode`: under the default `'none'` the table never mutates it and consumers reassign it

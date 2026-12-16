@@ -94,8 +94,8 @@ uses for its own `[part="body"]`.
   page request an arbitrary URL as soon as it renders. With `without-images`, every Markdown image
   renders as its alt text, exactly like a refused URL, and the finished HTML is enforced too:
   raw-HTML `<img>` and `<input type="image">` become their alt text, `<picture>` sources and SVG
-  `<image>`/`<feImage>` are removed, and `<video>` loses its `poster`. In `sanitize` mode authored
-  `<style>` elements are also removed; `trusted` mode does not inspect authored CSS. Changing it
+  `<image>`/`<feImage>` are removed, and `<video>` loses its `poster`. `sanitize` mode always removes
+  authored `<style>` elements; `trusted` mode does not inspect authored CSS. Changing it
   re-renders. Pair it with the default `sanitize` mode for language-model output:
   `<lr-markdown without-images></lr-markdown>`.
 - `withoutGfm: boolean = false` (attribute `without-gfm`) — disables GitHub-flavored Markdown
@@ -3730,6 +3730,8 @@ Vector icons per chip, by name or by slot:
 
 ## `lr-thread-list`
 
+Date groups depend on the reader's day and time zone, so server-rendered markup lists the threads without date headings; they appear right after hydration.
+
 For the row actions and search clear button, set `--lr-icon-button-radius` for the corners. The fill, border and foreground use these tokens in resting, hover and pressed states respectively.
 
 - `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color`
@@ -3787,7 +3789,8 @@ The built-in pager proposes a page with cancelable `lr-source-page-change-reques
 zero-based); `preventDefault()` skips the write. Every component-owned `sourcePage` write (an
 accepted pager request, the page-zero reset, the provider's last-page correction, or the jump to
 the page holding `activeConversationId`) then fires `lr-source-page-change` (`detail: { page }`), so
-a controlled `.sourcePage=${state.page}` binding can follow it; host assignments never fire it.
+a controlled `.sourcePage=${state.page}` binding can follow it; host assignments never fire it, and
+one that replaces a component write before it is reported silences that report.
 
 ```ts
 import type { ThreadListSource, ThreadListSourceQuery } from
@@ -4902,7 +4905,7 @@ Citation; truncated?: boolean; omittedTokens?: number; redactions?: ContextInspe
 - `composerReadOnly: boolean = false` (`composer-readonly`), `composerMinLength?: number`
   (`composer-minlength`) and `composerMaxLength?: number` (`composer-maxlength`) forward the native
   textarea's editing constraints.
-- `composerSpellcheck: boolean = true` (`composer-spellcheck`, string-aware true default),
+- `composerSpellcheck: boolean = true` (`composer-spellcheck`; the attribute value `false` turns it off in any letter case),
   `composerAutocapitalize: string = ''` (`composer-autocapitalize`),
   `composerAutocorrect: boolean = true` (`composer-autocorrect`, accepts `off`/`false` writes),
   `composerWrap: 'hard' | 'soft' | 'off' = 'soft'` (`composer-wrap`),
@@ -5221,7 +5224,7 @@ its header. `lr-copy-error` passes through the immutable failed clipboard outcom
 
 Whitespace-only name overrides use the same fallback as an omitted name.
 
-In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available.
+In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available. When entering `readonly` hides the focused queue action, focus moves to the queue; when it hides the focused attachment button, focus moves to the editor.
 
 An omitted attachment, attachment capability, source, selected source ID or queue item shows the localized `promptInputCollectionLimit` notice. Moving the caret away from a pending suggestion dismisses the popup without editing the draft. When a suggestion is inserted, the caret moves after it unless an event listener changes the textarea selection.
 
@@ -5234,8 +5237,9 @@ request. `label` names the prompt section; it is not generic field chrome.
 
 `components/conversation/prompt-input/prompt-input-register.js` registers the composer, attachments
 and mention popover. Import model-select, voice-picker, source-picker and prompt-queue entries when
-their corresponding data can be supplied. The default entry registers those four the first time
-`modelCatalog`, `voiceCatalog`, `sources` or `queue` renders them; `updateComplete` waits for that
+their corresponding data can be supplied. The default entry registers those four and the
+mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue`, `mentionItems` or
+`commandItems` renders them; `updateComplete` waits for that
 registration.
 
 **Properties:** `value: string = ''`; `status: 'idle' | 'sending' | 'streaming' = 'idle'`;

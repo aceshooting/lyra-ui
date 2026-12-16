@@ -2,7 +2,7 @@
 name: lyra-ui
 description: >
   Use when writing or reviewing code that imports @aceshooting/lyra-ui (or its lyra-docs,
-  lyra-flags, lyra-map, lyra-translations, lyra-ide and lyra-gen companions), uses any lr-* custom element, or
+  lyra-flags, lyra-map, lyra-3d, lyra-translations, lyra-ide, lyra-cdn and lyra-gen companions), uses any lr-* custom element, or
   migrates a project off Web Awesome (wa-*) or Shoelace (sl-*). Covers exact component APIs
   (attributes, slots, events, parts, CSS custom properties), design-token theming, localization,
   framework/TypeScript integration, and wa-*/sl-* to lr-* migration.
@@ -35,7 +35,7 @@ similarly named component in another library.
 | Cross-cutting topics | `references/shared/<topic>.md`: `imports-and-registration.md`, `events-and-types.md`, `forms-and-accessibility.md`, `styles-and-tokens.md`, `native-styles-and-utilities.md`, `localization-and-rtl.md`, `frameworks-and-ssr.md`, `ai-and-peers.md`, `testing-and-utilities.md` |
 | Design tokens / optional peers | `references/tokens.md` / `references/peers.md` |
 | One `wa-*`/`sl-*` tag | That tag's section in `references/migration.md` |
-| Version upgrades | The package `CHANGELOG.md`; [v33 to v34](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading-from-lyra-33-to-34); `references/shared/v29-to-v30-migration.md` |
+| Version upgrades | The package `CHANGELOG.md`; [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) (v28 onward); `references/shared/v29-to-v30-migration.md` |
 
 <!-- plugin-only:start -->
 If the project has lyra-ui installed, prefer `node_modules/@aceshooting/lyra-ui/llms/`: the same
@@ -76,7 +76,7 @@ Verify each name in the component file before use.
   one `satisfies LyraStyleStartOptions` profile; `setLyraStyle()` (incl. `surfaceOpacity`),
   `lr-style-change`, `lr-style-panel`. Don't commit the generated bootstrap asset.
 - Re-render on theme change, chart colours resolved once → `var()`/`color-mix()` strings in
-  configs; `resolveCanvasColor()` only for raw canvas.
+  configs; `resolveLyraChartPalette()` (`theme/chart-palette.js`) or `getComputedStyle()` only for raw canvas.
 - `setLyraLocale('en')` beside `en-GB` formatting → the full app locale everywhere (`Intl` too);
   `bridgeLyraLocale()` over hand-synced `<html lang dir>`; no re-translating Lyra chrome.
 - Two lyra-ui copies (split registries) → Vite `resolve.dedupe: ['@aceshooting/lyra-ui']`.
@@ -87,7 +87,8 @@ Verify each name in the component file before use.
 - Native or hand-built select/input/details/dl/progress/pager/drawer/tabs/pressed-button
   group/menu/typeahead/number field/`confirm()` → `lr-select`, `lr-input`, `lr-details`,
   `lr-description-list`, `lr-progress-bar`, `lr-pagination`, `lr-drawer`, `lr-tab-group`,
-  `lr-segmented`, `lr-dropdown`, `lr-combobox`, `lr-number-input`, `lr-confirm`.
+  `lr-segmented`, `lr-dropdown`, `lr-combobox`, `lr-number-input`, the `confirm()` helper from
+  `@aceshooting/lyra-ui/components/overlays/dialog/confirm.js` (inline: `lr-confirm-bar`).
 - Bare `<p>` banners, empty and loading states → `lr-callout`, `lr-empty`, `lr-skeleton`.
 - Split panes restacked via parts → `lr-multi-split orientation-breakpoint`; docked side
   panels → `lr-app-rail content-only`.
@@ -113,13 +114,15 @@ changing startup or persistence. No font files ship
 
 `@aceshooting/lyra-ide` (dev: editor data) and `@aceshooting/lyra-translations` (optional peer:
 locale catalogs, `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js` to lazy-load;
-exact imports in `@aceshooting/lyra-ui/locales.json`) install at lyra-ui's exact version. The others version
+exact imports in `@aceshooting/lyra-ui/locales.json`) install at lyra-ui's exact version, as does
+`@aceshooting/lyra-cdn` (single script tag for pages without a bundler). The others version
 independently; honour their peer ranges and read each installed README:
 
 - `@aceshooting/lyra-flags`: `<lr-flag>` assets (`references/components/lr-flag.md`).
 - `@aceshooting/lyra-docs`: experimental `<lr-docx-editor>`; core viewers stay in lyra-ui.
 - `@aceshooting/lyra-map`: default `<lr-map>` renderer; configure `lyraMapWorkerPlugin()` from
   `@aceshooting/lyra-map/vite` and await `map.prepareFeatures()` before adding new feature families.
+- `@aceshooting/lyra-3d`: optional WebGL engines for opted-in 3D views.
 - `@aceshooting/lyra-gen`: generated views, chat and dashboards; read [lyra-gen.md](lyra-gen.md)
   first. A roadmap or adapter does not establish released support or protocol conformance.
 

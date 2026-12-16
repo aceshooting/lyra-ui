@@ -7,6 +7,7 @@ import { lyraMapWorkerPlugin } from '@aceshooting/lyra-map/vite';
 import remarkGfm from 'remark-gfm';
 import { codecovVitePlugin } from '@codecov/vite-plugin';
 import { componentImportsPlugin } from './component-imports.js';
+import { componentMetadataPlugin } from './component-metadata-plugin.js';
 import { createGroupedStoryIndexer } from './story-indexer.js';
 import { storyTitlePlugin } from './story-title-plugin.js';
 import { sourcePackageExportsPlugin } from './source-package-exports.js';
@@ -118,6 +119,7 @@ const config = {
     // read at build time from the same `llms/components/<tag>.md` files `check:llms-artifacts`
     // resolves. See .storybook/component-imports.js.
     viteConfig.plugins.push(componentImportsPlugin());
+    viteConfig.plugins.push(componentMetadataPlugin());
     // Companion stories import public package routes; resolve their source targets so their
     // modules use the same graph as component stories.
     viteConfig.plugins.push(sourcePackageExportsPlugin());

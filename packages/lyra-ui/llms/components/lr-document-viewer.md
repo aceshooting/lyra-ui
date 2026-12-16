@@ -29,7 +29,8 @@ value such as ` APPLICATION/ATOM+XML ; charset=utf-8 `. Exact registry keys reta
 filename extensions remain a fallback, and the renderer receives the original MIME value.
 
 A host `aria-label` names the nested dialog or inline region by attribute presence, including an
-explicitly empty value. The modal still displays its `name` heading. The inline region falls back
+explicitly empty value. The modal displays its `name` as the dialog heading, or the localized viewer
+label when `name` is blank. The inline region falls back
 to the file name or localized viewer label. Inline mode preserves focus outside the viewer and
 Escape leaves inline content in place. The body becomes a separately named tab stop when it overflows.
 
@@ -38,7 +39,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
 - `open: boolean = false` (reflected) — opens or closes the viewer dialog in modal mode.
 - `inline: boolean = false` (reflected) — keeps the document visible in a page region independently
   of `open`. Returning to modal presentation uses the current `open` value.
-- `name: string = ''` — display name passed to the renderer and used as the dialog heading.
+- `name: string = ''` — display name passed to the renderer and shown as the dialog heading (the
+  localized viewer label when blank).
 - `mimeType: string = ''` (attribute `mime-type`) — MIME type used for exact renderer dispatch.
 - `src: string = ''` — source URL passed to the selected renderer or the fallback preview.
 - `data: Blob | ArrayBuffer | null = null` (property only) — accepts a Blob, File, or ArrayBuffer.

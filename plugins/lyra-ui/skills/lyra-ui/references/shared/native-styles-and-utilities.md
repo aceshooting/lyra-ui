@@ -444,6 +444,7 @@ and opacity tokens first. These additional hooks customize only the light-DOM bu
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | `--lr-layout-gap`                         | `--lr-space-m`; default gap for `lr-stack`, `lr-cluster`, `lr-grid-auto` and `lr-grid-12` |
 | `--lr-grid-12-intrinsic-inline-size`      | `--lr-size-20rem`; placeholder inline size of an `lr-grid-12` container that sizes to its content, such as a flex item without a set width |
+| `--lr-container-intrinsic-inline-size`    | `--lr-size-20rem`; placeholder inline size of an `lr-container` that sizes to its content |
 | `--lr-grid-min-inline-size`               | `--lr-size-14rem`; minimum auto-grid item inline size                        |
 | `--lr-content-max-inline-size`            | `--lr-size-48rem`; `lr-center` content measure                               |
 | `--lr-prose-max-inline-size`              | `65ch`; `lr-prose` and `lr-max-inline-prose` measure                         |
@@ -478,8 +479,13 @@ menus and modal panels. It is shipped by `theme.css` for the built-in profile an
 `surfaces/glass.css` asset for applications composing their own stylesheet set:
 
 ```css
-@import "@aceshooting/lyra-ui/theme.css";
+@import "@aceshooting/lyra-ui/theme.css"; /* includes the chrome rules and the token layer */
+```
+
+```css
+/* or, without theme.css: */
 @import "@aceshooting/lyra-ui/tokens-root.css";
+@import "@aceshooting/lyra-ui/surfaces/glass.css";
 ```
 
 ```html

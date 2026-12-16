@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.2.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `dompurify`, `katex`, `marked`, `shiki` — see `llms/peers.md`
+- **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
 - **Themeable via** 17 parts, 4 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -124,7 +124,7 @@ Citation; truncated?: boolean; omittedTokens?: number; redactions?: ContextInspe
 - `composerReadOnly: boolean = false` (`composer-readonly`), `composerMinLength?: number`
   (`composer-minlength`) and `composerMaxLength?: number` (`composer-maxlength`) forward the native
   textarea's editing constraints.
-- `composerSpellcheck: boolean = true` (`composer-spellcheck`, string-aware true default),
+- `composerSpellcheck: boolean = true` (`composer-spellcheck`; the attribute value `false` turns it off in any letter case),
   `composerAutocapitalize: string = ''` (`composer-autocapitalize`),
   `composerAutocorrect: boolean = true` (`composer-autocorrect`, accepts `off`/`false` writes),
   `composerWrap: 'hard' | 'soft' | 'off' = 'soft'` (`composer-wrap`),

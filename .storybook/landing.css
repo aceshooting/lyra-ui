@@ -90,6 +90,7 @@
   isolation: isolate;
   overflow: hidden;
   container-type: inline-size;
+  contain-intrinsic-inline-size: auto 60rem;
   color: var(--lr-docs-ink);
   background: var(--lr-docs-landing-background);
   border: 1px solid var(--lr-docs-border);
@@ -107,16 +108,18 @@
 }
 
 .lr-landing::before {
-  inset: 12% auto auto 48%;
-  width: 28rem;
-  height: 28rem;
+  inset-block-start: 12%;
+  inset-inline-start: 48%;
+  inline-size: 28rem;
+  block-size: 28rem;
   background: radial-gradient(circle, color-mix(in srgb, var(--lr-docs-cyan) 15%, transparent), transparent 68%);
 }
 
 .lr-landing::after {
-  inset: auto 8% 7% auto;
-  width: 18rem;
-  height: 18rem;
+  inset-block-end: 7%;
+  inset-inline-end: 8%;
+  inline-size: 18rem;
+  block-size: 18rem;
   border: 1px solid color-mix(in srgb, var(--lr-docs-pink) 24%, transparent);
   box-shadow:
     0 0 0 2rem color-mix(in srgb, var(--lr-docs-pink) 3%, transparent),
@@ -150,8 +153,8 @@
 }
 
 .lr-landing__eyebrow::before {
-  width: 2rem;
-  height: 1px;
+  inline-size: 2rem;
+  block-size: 1px;
   content: '';
   background: linear-gradient(90deg, transparent, var(--lr-docs-cyan));
 }
@@ -233,6 +236,17 @@
   color: var(--lr-docs-primary-text);
   background: linear-gradient(110deg, var(--lr-docs-cyan), var(--lr-docs-violet));
   box-shadow: 0 .6rem 2rem color-mix(in srgb, var(--lr-docs-cyan) 18%, transparent);
+}
+
+/* Keep an opaque fill: the shared hover tint would leave the inverted label without contrast. */
+.lr-landing__button--primary:hover,
+.lr-landing__button--primary:focus-visible {
+  border-color: transparent;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--lr-docs-cyan) 85%, var(--lr-docs-heading)),
+    color-mix(in srgb, var(--lr-docs-violet) 85%, var(--lr-docs-heading))
+  );
 }
 
 .lr-landing__signals {
@@ -474,7 +488,9 @@
     backdrop-filter: none;
   }
 
-  .lr-landing__button--primary {
+  .lr-landing__button--primary,
+  .lr-landing__button--primary:hover,
+  .lr-landing__button--primary:focus-visible {
     border-color: ButtonText;
     color: HighlightText;
     background: Highlight;
@@ -494,7 +510,12 @@
   .lr-landing__constellation img,
   .lr-landing__button,
   .lr-landing__card { animation: none; transition: none; }
+  .lr-landing__button:is(:hover, :focus-visible),
+  .lr-landing__card:is(:hover, :focus-visible) { transform: none; }
 }
+
+[data-lr-motion='reduce'] :is(.lr-landing__constellation img, .lr-landing__button, .lr-landing__card) { animation: none; transition: none; }
+[data-lr-motion='reduce'] :is(.lr-landing__button, .lr-landing__card):is(:hover, :focus-visible) { transform: none; }
 
 @container (max-width: 50rem) {
   .lr-landing__hero,

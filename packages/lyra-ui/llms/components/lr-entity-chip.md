@@ -16,6 +16,8 @@
 
 ## `lr-entity-chip`
 
+A held Space key is consumed on every auto-repeat but opens only once. Non-text `text`, `type` and `typeLabel` values are ignored.
+
 An inline `@entity` mention for agent prose: flow content, keyboard-focusable, with a hover or
 keyboard-focus preview popover (the focused control matches `:focus-visible` and no pointer press preceded it). The knowledge-graph sibling of `lr-citation-badge`, reusing its interaction
 contract wholesale. Carries ids through events only — no entity data resolution, no navigation.

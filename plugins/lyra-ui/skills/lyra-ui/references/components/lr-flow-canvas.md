@@ -385,7 +385,9 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   edges, `fit()`, drop points and `toContentPoint()` in both directions and orientations.
 - Only a primary-button press (and only the first touch) starts a pan, node drag or connection;
   the click a browser synthesizes after a moved node drag is not an activation. An unreleased
-  connection ends on Escape or when the window loses focus. On a canvas that is both
+  connection ends on Escape (wherever focus is; the key is then handled, so the selection and an
+  enclosing overlay stay as they are) or when the window loses focus, which also abandons a pan or
+  node drag whose pointer could not be captured. On a canvas that is both
   `nodes-draggable` and `connectable`, a press on an output handle starts a connection.
 - The dotted `background` part always covers the viewport, whatever the pan and zoom; it follows
   them by background offset and size rather than being a fixed-size layer inside the world.
@@ -397,7 +399,7 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   the default node cards.
 - Focus on a node, edge or navigator control that an update removes or disables moves to the
   next available item (or the viewport) instead of the document. Keyboard connect mode ends when
-  focus moves to another item or leaves the canvas, and Ctrl/Cmd+Arrow does not move nodes while
+  focus leaves the source node's control, and Ctrl/Cmd+Arrow does not move nodes while
   it is active. Escape inside a node's card content returns focus to that node.
 - A drag passing over a node keeps the drop highlight; under forced colors the focused drop
   target keeps a system-colored focus indicator.

@@ -55,7 +55,7 @@ logical positioning, so both cues and gradients mirror under RTL and rotate to t
 vertical scroller. Before the first client measurement, both cues are hidden and both optional
 controls are disabled, so server-rendered markup never advertises a false scroll direction. A control
 that has focus when it reaches its edge and disables, or is removed by turning `controls` off, hands
-focus to the viewport rather than dropping it to `<body>`. The controls scroll with the viewport's
+focus to the viewport rather than dropping it to `<body>`. `:state(focus-visible)` is set on the host while the viewport has keyboard focus. The controls scroll with the viewport's
 own `scroll-behavior` (smooth by default, or an author `::part(viewport)` override), and instantly
 under reduced motion, including an inherited `data-lr-motion="reduce"`. Under forced colors a
 hovered or pressed control paints `Highlight`/`HighlightText` and a disabled one `GrayText`.

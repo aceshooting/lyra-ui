@@ -19,7 +19,8 @@
 
 Tabbed operations shell composing `lr-knowledge-base` and `lr-ingestion-queue`. It forwards source
 and ingestion actions under namespaced events; host-owned controls such as chunking, embedding,
-permissions, and connector settings go in the `settings` slot.
+permissions, and connector settings go in the `settings` slot. Its `.strings` overrides reach both composed
+children, and tab arrow keys another handler already `preventDefault()`ed do not move the tab.
 Only the active child view is mounted. With its corresponding provider unset, if the shell's own
 admission truncates the source or ingestion array, an `input-limit` note for the active tab reports
 the original assigned count; it does not infer that count from the already-truncated child input. Initial and reconnect notes

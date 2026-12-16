@@ -32,7 +32,8 @@ next is disabled once `hasNext` is `false`. Events, focus management, and the ap
 announcement all use the same contract as known-total pagination — `lr-before-page-change`/
 `lr-page-change`/`lr-activate` fire the same way, and focus still follows the applied page — except
 the announcement text has no total-pages figure (`"Page {page}"` instead of `"Page {page} of
-{totalPages}"`). Any negative `total` other than exactly `-1` still renders the ordinary empty
+{totalPages}"`). The native `input` and `change` events of the page field and the page-size selector
+stay inside the pager; key events, including the Enter that commits a page, reach the host. Any negative `total` other than exactly `-1` still renders the ordinary empty
 state.
 
 **9.0.0 migration:** remove reads of `pageCount` and use the required mirrored `totalPages` getter.
@@ -105,8 +106,10 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   exists past the current one. Consulted only in indeterminate mode; previous availability is always
   derivable from `page` alone. Once it is `false` in indeterminate mode, typing a page past the
   current one marks the page field `aria-invalid="true"` and announces the correction, like an
-  out-of-range page with a known total
-- `disabled: boolean = false` (reflected)
+  out-of-range page with a known total: the message names the current page as the maximum, the field
+  carries it as `max`, and a draft still being typed is judged again when `hasNext` changes
+- `disabled: boolean = false` (reflected) — not form-associated: like a native link it ignores an
+  ancestor `<fieldset disabled>`; set it to disable the controls with a form
 - `loading: boolean = false` (reflected) — disables all controls and sets `aria-busy="true"` on the
   internal navigation landmark
 - `withSummary: boolean = false` (attribute `with-summary`, reflected) — renders the built-in range
@@ -146,8 +149,9 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   compact page-jump input), applied through the two custom properties below. The applied page stays a
   solid brand chip in all five, so the appearance never decides whether the current page is
   identifiable
-- `itemLabel: string = ''` (attribute `item-label`) — custom item noun used in the summary; empty
-  selects the CLDR plural form of the localized `items` message for the active locale
+- `itemLabel?: string` (attribute `item-label`) — custom item noun used in the summary, shown as
+  written; omitted selects the CLDR plural form of the localized `items` message for the active
+  locale, and an empty string shows no noun
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — host accessible-name override
   forwarded to the internal `<nav>` landmark; takes precedence over `label`
 - `label?: string` — explicit fallback accessible name for the internal `<nav>` landmark, applied

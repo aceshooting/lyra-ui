@@ -37,9 +37,11 @@ host `aria-label` wins, then `label`, then the localized default). `[part='base'
 `--lr-timeline-opposite-size`, default `30%`; above the marker when horizontal; the far column when
 alternating), `with-opposite`, the `icon` slot (alias of `marker-icon`) and `with-icon` (server-render
 hints that also force the column or icon marker), and the `connector` and `timeline-item` part aliases of
-`rail` and `base`. Custom properties: `--lr-timeline-icon-marker-size` (defaults to the marker size),
+`rail` and `base`. Custom properties: `--lr-timeline-icon-marker-size` (default `2em`),
 `--lr-timeline-connector-color` / `--lr-timeline-connector-width` (aliases that win over the
-`--lr-timeline-rail-*` pair) and `--lr-timeline-connector-gap` (default `0px`).
+`--lr-timeline-rail-*` pair) and `--lr-timeline-connector-gap` (default `0.35em`).
+Defaults match Web Awesome: marker `1em`, icon marker `2em`, connector gap `0.35em`. `lr-timeline` sets `:state(stacked)` while its
+items run as a column (`vertical`, or `auto` while too narrow for a row).
 Migration: `wa-timeline`'s `--gap`, `--marker-size`, `--icon-marker-size`, `--connector-color`,
 `--connector-width` and `--connector-gap` become the `--lr-timeline-*` names above.
 
@@ -198,7 +200,7 @@ inter-item spacing and the length each rail bridges. `--lr-timeline-cluster-size
 `var(--lr-color-on-brand)`) sets its foreground. `--lr-scroll-fade-size` (default `2rem`) controls
 each horizontal-overflow edge fade; forced-colors mode removes the masks while retaining native
 scrolling. On the item: `--lr-timeline-marker-size`
-(default `var(--lr-size-1-25rem)`, both dimensions so the dot stays circular),
+(default `1em`, both dimensions so the dot stays circular),
 `--lr-timeline-ordered-marker-size` (falls back to `--lr-timeline-marker-size`, then
 `var(--lr-size-1-5rem)`),
 `--lr-timeline-title-font-weight` (default `var(--lr-font-weight-semibold)`, the item title),

@@ -101,7 +101,9 @@ value-serialization failure.
   value after changes; mutating the caller's prior object has no effect. It represents exactly
   what the consumer last assigned. A new object that leaves a number field's value unchanged (such
   as writing `lr-input`'s `detail.value` back) keeps the partial or unparseable text being typed
-  there; a changed value for that field replaces it.
+  there. A changed value for that field replaces it, including a schema `default` that applies
+  because the new object omits the key, and so does an object that cannot be retained. Every control
+  shows the assigned value, even when it is assigned from an `lr-input` listener to reject the edit.
   A field with no entry in `value` but a schema `default` _displays_ (and is _emitted_, via
   `lr-input`) as that default, but the `value` property itself is left alone until the user actually
   edits that field. JSON Schema ordinarily treats `default` as an annotation; this renderer

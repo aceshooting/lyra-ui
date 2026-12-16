@@ -8,7 +8,7 @@
 - **Status** `stable` since `9.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` — see `llms/peers.md`
+- **Optional peers** `maplibre-gl`; `@aceshooting/lyra-map`, `dompurify` only for extra features — see `llms/peers.md`
 - **Themeable via** 7 parts, 1 custom property — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-geojson-viewer-max-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -46,7 +46,9 @@ the viewer reports its own outcome through `lr-load`, `lr-render-error` and
 `maplibre-gl` peer isn't installed, it falls back to a status line plus a `<lr-json-viewer
 expand-depth="2">` of the raw value instead of the map. The JSON-viewer fallback is registered
 lazily only when the map peer is unavailable. Loaded documents survive disconnect/reconnect while
-`src` is unchanged; changing `src` reloads the document.
+`src` is unchanged, and a map rebuilt after a genuine reconnect is framed to the data again (a
+same-task move keeps the reader's camera); changing `src` reloads the document. Replacing `src` or
+`data` retires a pending `anchor` retry aimed at the previous document.
 
 **Large spatial datasets:** `src` remains a bounded GeoJSON document preview; it accepts neither a
 tile manifest nor a catalog provider. For a million-record spatial source, keep records, indexing,
@@ -69,10 +71,14 @@ unbroken values from widening a 320px allocation.
 the same shape validation and the same graph-unit, nesting, text, serialized-size and 10,000-position
 ceilings, with the localized `geojsonViewInvalid` or `documentPreviewResourceTooLarge` message and
 `lr-render-error` on failure. The value must be JSON-compatible plain data: `undefined`, functions,
-non-finite numbers, cycles and an object reused at two places in the graph are rejected as invalid.
+non-finite numbers, cycles, an object reused at two places in the graph, and built-ins whose
+contents live in internal slots (`Date`, `Map`, `Set`, typed arrays, `RegExp` and similar) are
+rejected as invalid. The `data` getter returns a
+deeply frozen snapshot.
 The viewer synchronously snapshots each own data property once at assignment (rejecting own getters without invoking them), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
 the view. Whenever `data` is non-null it takes precedence over `src`, which
-is not fetched (an in-flight load is superseded); `null` restores `src`. Supplied data survives
+is not fetched (an in-flight load is superseded); `null` restores `src` and synchronously
+supersedes a pending host-data admission. Supplied data survives
 disconnect/reconnect.
 
 **Properties:** `src: string = ''` — URL to fetch and parse; ignored while `data` is set.

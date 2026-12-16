@@ -63,8 +63,8 @@ approved?: boolean; sourceKey?: string; icon?: string }`. `sourceKey` identifies
   conjunction. The first status present in `error`, `denied`, `running`, `pending`, `incomplete`,
   `success` order supplies the group glyph and accessible status text. Empty timelines still show
   the empty state.
-- `groupSummary: string = ''` (attribute `group-summary`) — overrides the generated summary text
-  in grouped mode. The `summary` slot takes precedence over this property.
+- `groupSummary?: string` (attribute `group-summary`) — overrides the generated summary text
+  in grouped mode; an explicit empty string shows no summary text. The `summary` slot takes precedence over this property.
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
   `hour:minute` rendering of each entry's `startedAt`; a formatter that throws, or returns
   `null`/`undefined`, falls back to the default
