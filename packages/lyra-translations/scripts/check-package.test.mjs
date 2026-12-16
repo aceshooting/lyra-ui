@@ -94,6 +94,8 @@ const manifestViolations = [
   ['another repository directory', ({ manifest }) => { manifest.repository.directory = 'packages/other'; }, /packages\/other/u],
   ['a side-effect declaration that hides catalogs from bundlers', ({ manifest }) => { manifest.sideEffects = false; }, /\.\/dist\/\*\*\/\*\.js/u],
   ['an extra published file', ({ manifest }) => { manifest.files.push('stray.json'); }, /stray\.json/u],
+  ['catalog modules served from another directory', ({ manifest }) => { manifest.exports['./*.js'].default = './src/*.js'; }, /\.\/src\/\*\.js/u],
+  ['catalog modules without a declaration', ({ manifest }) => { delete manifest.exports['./*.js'].types; }, /side-effect-only/u],
   ['an extra export', ({ manifest }) => { manifest.exports['./stray.json'] = './stray.json'; }, /stray\.json/u],
   ['a peer range other than the workspace caret', ({ manifest }) => { manifest.peerDependencies['@aceshooting/lyra-ui'] = '1.0.0'; }, /1\.0\.0/u],
   ['a bundled runtime dependency', ({ manifest }) => { manifest.dependencies = { 'left-pad': '1.0.0' }; }, /Catalogs register through the application lyra-ui/u],

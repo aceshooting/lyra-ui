@@ -430,34 +430,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/viewers/document-viewer/ooxml-part-guard.ts",
-    "to": "src/components/viewers/archive-viewer/zip-resource-guard.ts",
-    "unresolvedTo": "../archive-viewer/zip-resource-guard.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/viewers/docx-viewer/docx-resource-guard.ts",
-    "to": "src/components/viewers/document-viewer/ooxml-part-guard.ts",
-    "unresolvedTo": "../document-viewer/ooxml-part-guard.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/viewers/docx-viewer/docx-viewer-register.ts",
     "to": "src/components/viewers/document-viewer/registry.ts",
     "unresolvedTo": "../document-viewer/registry.js",
@@ -475,20 +447,6 @@
     "from": "src/components/viewers/ebook-viewer/ebook-viewer-register.ts",
     "to": "src/components/viewers/document-viewer/registry.ts",
     "unresolvedTo": "../document-viewer/registry.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/viewers/ebook-viewer/epub-resource-guard.ts",
-    "to": "src/components/viewers/archive-viewer/zip-resource-guard.ts",
-    "unresolvedTo": "../archive-viewer/zip-resource-guard.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -570,20 +528,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/viewers/pptx-viewer/pptx-resource-guard.ts",
-    "to": "src/components/viewers/document-viewer/ooxml-part-guard.ts",
-    "unresolvedTo": "../document-viewer/ooxml-part-guard.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/viewers/pptx-viewer/pptx-viewer-register.ts",
     "to": "src/components/viewers/document-viewer/registry.ts",
     "unresolvedTo": "../document-viewer/registry.js",
@@ -615,20 +559,6 @@
     "from": "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.ts",
     "to": "src/components/viewers/document-viewer/registry.ts",
     "unresolvedTo": "../document-viewer/registry.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/viewers/spreadsheet-viewer/xlsx-resource-guard.ts",
-    "to": "src/components/viewers/archive-viewer/zip-resource-guard.ts",
-    "unresolvedTo": "../archive-viewer/zip-resource-guard.js",
     "dependencyTypes": [
       "local",
       "import"

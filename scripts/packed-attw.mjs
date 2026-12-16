@@ -105,6 +105,11 @@ export function attwEntrypoints(manifest) {
   return entrypoints;
 }
 
+/** The entries that name their own declarations, for a package that also exports plain assets. */
+export function declaredTypeEntrypoints(manifest) {
+  return Object.entries(manifest.exports).filter(([, target]) => target?.types).map(([entrypoint]) => entrypoint).sort();
+}
+
 /** Deterministic round-robin partitioning keeps adjacent component class/registration pairs apart. */
 export function partitionAttwEntrypoints(entrypoints, shardIndex, shardTotal) {
   if (!Number.isSafeInteger(shardTotal) || shardTotal < 1) {

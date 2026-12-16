@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
-  DEFAULT_FAIL_ABOVE_PERCENT, CHROMEDRIVER_INSTALLER_VERSION, TACHOMETER_VERSION, WORKLOADS, evaluateAb, judgeWorkload, parseArguments, renderSummary, splitFlags,
+  DEFAULT_FAIL_ABOVE_PERCENT, WORKLOADS, assertBaseline, assertDriverVersion, evaluateAb, judgeWorkload, parseArguments, renderSummary, splitFlags,
   summarizeResult, tachometerConfig, tachometerInvocation, workloadPage,
 } from './ab.mjs';
 
-test('pins tachometer and describes three workloads that assert real work after the timed region', () => {
-  assert.match(TACHOMETER_VERSION, /^\d+\.\d+\.\d+$/u);
+test('describes three workloads that assert real work after the timed region', () => {
   assert.deepEqual(Object.keys(WORKLOADS), ['button', 'data-grid', 'virtual-list']);
   for (const { entry } of Object.values(WORKLOADS)) {
     assert.ok(entry.indexOf('bench.start()') < entry.indexOf('bench.stop()'), 'the timed region is bracketed');
@@ -108,19 +110,63 @@ test('splits --flag=value so a dash-leading value survives', () => {
   assert.deepEqual(splitFlags(['--published', 'latest', 'x=y']), ['--published', 'latest', 'x=y']);
 });
 
-test('pairs the driver with the selected Chromium instead of the stable installer default or a cached driver', () => {
-  const inherited = { PATH: '/usr/bin', CHROMEDRIVER_VERSION: '157.0.0.0', npm_config_cache: '/old/cache' };
+test('installs the locked tools without lifecycle scripts and pairs the driver with the selected Chromium', () => {
+  const inherited = { PATH: '/usr/bin', CHROMEDRIVER_VERSION: '157.0.0.0' };
   const invocation = tachometerInvocation('Chromium 159.0.8154.6\n', '/work/ab', inherited);
-  assert.match(CHROMEDRIVER_INSTALLER_VERSION, /^\d+\.\d+\.\d+$/u);
-  assert.deepEqual(invocation.args, [
-    '--yes', '--cache', '/work/ab/tool-cache',
-    '--package', `tachometer@${TACHOMETER_VERSION}`, '--package', `chromedriver@${CHROMEDRIVER_INSTALLER_VERSION}`, 'tachometer',
-  ]);
+  assert.equal(invocation.directory, '/work/ab/tools');
+  assert.deepEqual(invocation.install.map(([command, args]) => [command, args[0]]), [['npm', 'ci'], ['npm', 'rebuild']]);
+  assert.ok(invocation.install[0][1].includes('--ignore-scripts'));
+  assert.equal(invocation.install[1][1][1], 'chromedriver', 'only the driver download runs an install script');
+  assert.equal(invocation.command, '/work/ab/tools/node_modules/.bin/tachometer');
   assert.equal(invocation.env.CHROMEDRIVER_VERSION, '159.0.8154.6');
-  assert.equal(invocation.env.PATH, '/usr/bin');
-  assert.equal(inherited.CHROMEDRIVER_VERSION, '157.0.0.0', 'does not mutate the parent environment');
-  assert.equal(tachometerInvocation('Google Chrome for Testing 159.0.8154.6', '/next/run', inherited).args[2], '/next/run/tool-cache');
+  assert.equal(invocation.env.PATH, '/work/ab/tools/node_modules/.bin:/usr/bin');
+  assert.deepEqual(inherited, { PATH: '/usr/bin', CHROMEDRIVER_VERSION: '157.0.0.0' }, 'does not mutate the parent environment');
+  assert.equal(tachometerInvocation('Google Chrome for Testing 159.0.8154.6', '/next/run', inherited).directory, '/next/run/tools');
   assert.equal(tachometerInvocation('Google Chrome 157.0.8021.42', '/work/ab', inherited).env.CHROMEDRIVER_VERSION, '157.0.8021.42');
+});
+
+test('the tool lockfile pins exact versions with registry integrity, and only chromedriver has an install script', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./ab-tools/package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(readFileSync(new URL('./ab-tools/package-lock.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(manifest.dependencies), ['chromedriver', 'tachometer']);
+  assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies);
+  for (const [name, version] of Object.entries(manifest.dependencies)) {
+    assert.match(version, /^\d+\.\d+\.\d+$/u);
+    assert.equal(lock.packages[`node_modules/${name}`].version, version);
+  }
+  const installed = Object.entries(lock.packages).filter(([location]) => location !== '');
+  for (const [location, entry] of installed) {
+    assert.match(entry.resolved ?? '', /^https:\/\/registry\.npmjs\.org\//u, location);
+    assert.match(entry.integrity ?? '', /^sha512-/u, location);
+  }
+  assert.deepEqual(installed.filter(([, entry]) => entry.hasInstallScript).map(([location]) => location), ['node_modules/chromedriver']);
+});
+
+test('rejects a driver of another version', () => {
+  assert.doesNotThrow(() => assertDriverVersion('ChromeDriver 159.0.8154.6 (abc-refs/branch-heads/8154@{#1})\n', '159.0.8154.6'));
+  for (const reported of ['', 'ChromeDriver 159.0.8154.60 (abc)', 'ChromeDriver 157.0.8021.42 (abc)', 'Chromium 159.0.8154.6']) {
+    assert.throws(() => assertDriverVersion(reported, '159.0.8154.6'), /does not match Chromium 159\.0\.8154\.6/u, reported);
+  }
+});
+
+test('accepts only the exact, integrity-checked registry archive as the published baseline', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'lyra-ab-baseline-'));
+  const entry = {
+    version: '29.2.2', resolved: 'https://registry.npmjs.org/@aceshooting/lyra-ui/-/lyra-ui-29.2.2.tgz', integrity: `sha512-${'A'.repeat(86)}==`,
+  };
+  const check = (changes, version = '29.2.2') => {
+    writeFileSync(join(directory, 'package-lock.json'), JSON.stringify({ packages: changes && { 'node_modules/@aceshooting/lyra-ui': { ...entry, ...changes } } }));
+    assertBaseline(directory, version);
+  };
+  try {
+    assert.doesNotThrow(() => check({}));
+    for (const changes of [undefined, { version: '29.2.1' }, { integrity: undefined }, { integrity: 'sha1-x' }, { resolved: 'https://mirror.example/lyra-ui-29.2.2.tgz' }]) {
+      assert.throws(() => check(changes), /not the integrity-checked registry archive/u, JSON.stringify(changes));
+    }
+    for (const version of ['', 'latest', '^29.2.2', '29.2.2-beta.1']) assert.throws(() => check({}, version), /one exact release/u, version);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('rejects an unrecognized browser version before installing or launching a driver', () => {

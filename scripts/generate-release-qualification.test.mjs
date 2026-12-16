@@ -217,3 +217,21 @@ test('fails closed when the quality-tools workflow marks no job, so it cannot qu
     /not directly above a job/
   );
 });
+
+test('job order is code-unit order, independent of the locale of the generating host', () => {
+  const workflow = (name, jobs) => `\nname: ${name}\non:\n  workflow_dispatch:\n    inputs:\n      browsers:\n        default: 'chrome'\njobs:\n${jobs
+    .map((job, index) => `  # release-qualification: required\n  job_${index}:\n    name: ${job}\n    runs-on: ubuntu-latest\n`).join('')}`;
+  const { localeCompare } = String.prototype;
+  String.prototype.localeCompare = () => { throw new Error('locale-dependent ordering'); };
+  try {
+    const manifest = deriveReleaseQualification({
+      ciSource: workflow('CI', ['b', 'a-b', 'ab', 'C', 'a / 10', 'a / 1']),
+      fullEngineSource: workflow('Full browser-engine suite', ['a']),
+      qualityToolsSource: workflow('Quality tools', ['a']),
+      testAllBrowsersSource: workflow('Test All Browsers', ['a']),
+    });
+    assert.deepEqual(manifest.workflows.ci.requiredJobs, ['C', 'a / 1', 'a / 10', 'a-b', 'ab', 'b']);
+  } finally {
+    String.prototype.localeCompare = localeCompare;
+  }
+});

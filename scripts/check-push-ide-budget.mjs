@@ -75,6 +75,8 @@ export async function checkPushIdeBudget({ root, sha, trustedRevision = false })
       return 'Skipped IDE archive check because the sync command changed. Use the packed-companions CI job.';
     }
     run(node, ['scripts/sync.mjs'], ide, env);
+    // The scratch copy is discarded, so the published manifest needs no restore here.
+    run(node, ['packages/lyra-ui/scripts/packed-manifest.mjs', 'strip', '--dir', ide], scratch, env);
     run('pnpm', ['--config.ignore-scripts=true', 'pack', '--pack-destination', out], ide, env);
     const archives = readdirSync(out).filter((name) => name.endsWith('.tgz'));
     if (archives.length !== 1) throw new Error(`Expected one IDE archive, found ${archives.length}.`);

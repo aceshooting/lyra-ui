@@ -8,6 +8,6 @@
     "noUnusedParameters": false,
     "sourceMap": false
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "test/**/*.ts"],
   "exclude": ["src/**/*.stories.ts"]
 }

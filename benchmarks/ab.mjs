@@ -15,20 +15,21 @@
 // complement to `benchmarks/run.mjs`, not a replacement: that harness owns phases, semantic checks and
 // the regression rule. Run this on a quiet machine; a shared CI runner only resolves large changes.
 //
-// Tachometer is NOT a dependency: it runs through `npx` at the version pinned below. It ignores
+// Tachometer is NOT a workspace dependency: `ab-tools/` holds its own npm lockfile, installed into the
+// output directory with lifecycle scripts off; only chromedriver's installer runs, to fetch the driver of
+// the measured browser. Tachometer ignores
 // package.json `exports`/`imports` maps, so both variants are bundled first with the repository's
 // esbuild, each from inside its own `node_modules`, and tachometer only compares two plain pages.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const TACHOMETER_VERSION = '0.7.2';
-export const CHROMEDRIVER_INSTALLER_VERSION = '157.0.2';
 /** A workload fails the gate when it is slower than the published release by more than this, with 95% confidence. */
 export const DEFAULT_FAIL_ABOVE_PERCENT = 10;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const REGISTRY = '--registry=https://registry.npmjs.org';
 const libraryDirectory = join(root, 'packages', 'lyra-ui');
 
 const entryButton = `import '@aceshooting/lyra-ui/components/lr-button.js';
@@ -265,15 +266,42 @@ export function installedVersion(requireFromLibrary, name) {
   }
 }
 
-/** Install the driver for this browser, even when npm's stable driver or an older npx cache differs. */
+/** The tool installation and command for this browser: its own driver, never npm's stable one or an earlier run's. */
 export function tachometerInvocation(browserVersion, outputDir, environment = process.env) {
   const version = /^(?:Chromium|Google Chrome(?: for Testing)?) (\d+\.\d+\.\d+\.\d+)$/u.exec(browserVersion.trim())?.[1];
   if (!version) throw new Error(`Cannot read Chromium version: ${browserVersion.trim()}`);
+  const directory = join(outputDir, 'tools');
+  const bin = join(directory, 'node_modules', '.bin');
   return {
-    args: ['--yes', '--cache', join(outputDir, 'tool-cache'), '--package', `tachometer@${TACHOMETER_VERSION}`,
-      '--package', `chromedriver@${CHROMEDRIVER_INSTALLER_VERSION}`, 'tachometer'],
-    env: { ...environment, CHROMEDRIVER_VERSION: version },
+    directory,
+    install: [
+      // Every tool comes from the committed lockfile with its integrity hash, and runs no lifecycle script...
+      ['npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error', REGISTRY]],
+      // ...except the one that downloads the driver binary.
+      ['npm', ['rebuild', 'chromedriver', '--loglevel=error']],
+    ],
+    command: join(bin, 'tachometer'),
+    driver: join(bin, 'chromedriver'),
+    env: { ...environment, PATH: [bin, environment.PATH].filter(Boolean).join(delimiter), CHROMEDRIVER_VERSION: version },
   };
+}
+
+/** Rejects a driver that reports any version other than the measured browser's. */
+export function assertDriverVersion(reported, version) {
+  if (/^ChromeDriver (\S+)(?: |$)/u.exec(reported.trim())?.[1] !== version) {
+    throw new Error(`ChromeDriver does not match Chromium ${version}: ${reported.trim()}`);
+  }
+}
+
+/** Rejects an installed baseline that is not exactly the requested published release. */
+export function assertBaseline(directory, version) {
+  if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/u.test(version)) throw new Error(`The published version must be one exact release; got ${JSON.stringify(version)}.`);
+  const lock = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
+  const entry = lock.packages?.['node_modules/@aceshooting/lyra-ui'];
+  const archive = `https://registry.npmjs.org/@aceshooting/lyra-ui/-/lyra-ui-${version}.tgz`;
+  if (entry?.version !== version || entry.resolved !== archive || !/^sha512-[A-Za-z0-9+/]{86}==$/u.test(entry.integrity ?? '')) {
+    throw new Error(`The installed baseline is not the integrity-checked registry archive of ${version}.`);
+  }
 }
 
 function run(command, args, { cwd, label, capture = false, env } = {}) {
@@ -290,7 +318,7 @@ async function main() {
   const requireFromLibrary = createRequire(join(libraryDirectory, 'package.json'));
   const esbuild = createRequire(requireFromLibrary.resolve('@web/dev-server-esbuild'))('esbuild');
   const publishedVersion = options.published === 'latest'
-    ? run('npm', ['view', '@aceshooting/lyra-ui', 'version'], { capture: true, label: 'npm view' }).trim()
+    ? run('npm', ['view', '@aceshooting/lyra-ui', 'version', REGISTRY], { capture: true, label: 'npm view' }).trim()
     : options.published;
   // Both installs pin the dependency versions the workspace resolves, so the comparison sees the same Lit.
   const pins = Object.fromEntries(Object.keys(library.dependencies ?? {})
@@ -308,8 +336,10 @@ async function main() {
     const directory = join(options.outputDir, variant);
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: `ab-${variant}`, private: true, type: 'module', dependencies }));
-    run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: directory, label: `npm install (${variant})` });
+    run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error', REGISTRY], { cwd: directory, label: `npm install (${variant})` });
   }
+  // The baseline decides a release gate: it must be the exact release, checked against the registry's integrity.
+  assertBaseline(join(options.outputDir, 'published'), publishedVersion);
   // The local build is copied (not linked) so a concurrent rebuild cannot change the measured bytes.
   const installed = join(options.outputDir, 'local', 'node_modules', '@aceshooting', 'lyra-ui');
   mkdirSync(installed, { recursive: true });
@@ -324,6 +354,10 @@ async function main() {
   }
   // outputDir was cleared above: a driver installed for an earlier browser cannot survive here.
   const invocation = tachometerInvocation(run(browserBinary, ['--version'], { capture: true, label: 'Chromium version' }), options.outputDir);
+  mkdirSync(invocation.directory);
+  for (const file of ['package.json', 'package-lock.json']) cpSync(join(root, 'benchmarks', 'ab-tools', file), join(invocation.directory, file));
+  for (const [command, args] of invocation.install) run(command, args, { cwd: invocation.directory, env: invocation.env, label: `${command} ${args[0]} (tools)` });
+  assertDriverVersion(run(invocation.driver, ['--version'], { capture: true, label: 'ChromeDriver version' }), invocation.env.CHROMEDRIVER_VERSION);
   console.log(`A/B browser and ChromeDriver: ${invocation.env.CHROMEDRIVER_VERSION}`);
   const rows = [];
   for (const workload of options.workloads) {
@@ -347,7 +381,7 @@ async function main() {
       timeoutMinutes: options.timeoutMinutes, autoSampleConditions: options.autoSampleConditions, browserBinary,
     }), null, 2));
     console.log(`\n== ${WORKLOADS[workload].title}: published ${publishedVersion} vs local ${version}`);
-    run('npx', [...invocation.args, '--config', configPath, '--json-file', resultPath], { cwd: options.outputDir, env: invocation.env, label: 'tachometer' });
+    run(invocation.command, ['--config', configPath, '--json-file', resultPath], { cwd: options.outputDir, env: invocation.env, label: 'tachometer' });
     const results = JSON.parse(readFileSync(resultPath, 'utf8')).benchmarks ?? [];
     rows.push({ title: WORKLOADS[workload].title, summary: summarizeResult(results) });
   }

@@ -163,7 +163,8 @@ function requiredJobNames(source, label, dynamicAxes) {
   }
   if (new Set(names).size !== names.length)
     throw new Error(`${label}: qualification job names are not unique`);
-  return names.sort((a, b) => a.localeCompare(b));
+  // Code-unit order: the committed manifest must not depend on the host's locale or ICU build.
+  return names.sort();
 }
 
 function workflowDispatchCsvDefault(source, inputName, label) {

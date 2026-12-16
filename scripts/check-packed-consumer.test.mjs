@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { compactBuildCss } from '../packages/lyra-ui/scripts/compact-build-css.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { declaredTypeEntrypoints } from './packed-attw.mjs';
 import { suppliedPackedTarball, writePackedUiOverride } from './packed-tarball-input.mjs';
 
 const checkerSource = await readFile(
@@ -99,14 +100,14 @@ test('caps measured core and optional graphs without an implicit binary allowanc
       .map((match) => [match.groups.name, Number(match.groups.value.replaceAll('_', ''))]),
   );
   assert.deepEqual(terms, {
-    reviewedCoreMeasurementBytes: 6_955_795,
+    reviewedCoreMeasurementBytes: 7_334_680,
     reviewedRequiredShikiAssetBytes: 466_610,
-    selectedRegressionHeadroomBytes: 45,
+    selectedRegressionHeadroomBytes: 40,
   });
   const nonAssetCeiling = terms.reviewedCoreMeasurementBytes + terms.selectedRegressionHeadroomBytes;
   const ceiling = nonAssetCeiling;
-  assert.equal(nonAssetCeiling, 6_955_840);
-  assert.equal(ceiling, 6_955_840);
+  assert.equal(nonAssetCeiling, 7_334_720);
+  assert.equal(ceiling, 7_334_720);
   assert.equal(ceiling, Math.ceil(terms.reviewedCoreMeasurementBytes / 64) * 64,
     'the measured full graph receives only the next 64-byte boundary');
   assert.ok(terms.selectedRegressionHeadroomBytes / terms.reviewedCoreMeasurementBytes < 0.005,
@@ -129,8 +130,8 @@ test('caps measured core and optional graphs without an implicit binary allowanc
   assert.match(overage[0], /exceeds budget/u);
 
   for (const [entry, measurement, expectedCeiling] of [
-    ['map', 2_837_713, 2_837_760],
-    ['graph', 589_651, 589_696],
+    ['map', 2_852_126, 2_852_160],
+    ['graph', 609_129, 609_152],
   ]) {
     const entryBlock = checkerSource.match(new RegExp(`^  ${entry}: \\{([\\s\\S]*?)^  \\},`, 'mu'))?.[1];
     assert.ok(entryBlock, `${entry} must retain its packed bundle canary`);
@@ -425,6 +426,12 @@ test('declares Lit directly for consumer-authored migration templates', () => {
   assert.match(checkerSource, /const flagsTarball = \(await suppliedPackedTarball\(PACKED_TARBALL_ENVIRONMENT\.flags, \{[^}]*\}\)\) \?\? await pack\(flagsPackage, tarballDir\);\s*if \(migrationArtifactsDir\) await preservePackedTarball/u);
 });
 
+test('every typed lyra-flags entry gets the packed type check', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../packages/lyra-flags/package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(declaredTypeEntrypoints(manifest), ['.', './compact', './compact/bulk', './detailed', './standard', './standard/bulk']);
+  assert.match(checkerSource, /attwCommandArguments\(declaredTypeEntrypoints\(packedManifest\(flagsTarball\)\), flagsTarball\)/u);
+});
+
 test('a supplied tarball must be this checkout\'s package before any check uses it', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lyra-supplied-tarball-'));
   try {
@@ -502,4 +509,26 @@ test('default graphs reject unrequested WASM and encoded copies while explicit o
   }
   const optIn = checkerSource.slice(checkerSource.indexOf('  shikiOniguruma: {')).split('\n  },')[0];
   assert.match(optIn, /requiredShikiWasmBytes: coreRawBudget.reviewedRequiredShikiAssetBytes/u);
+});
+
+test('bundle graphs with Windows separators describe the same initial modules and chunks', () => {
+  const start = checkerSource.indexOf('/** Module ids and relative output paths with forward slashes');
+  const end = checkerSource.indexOf('\nfunction optionalPeerForModuleId', start);
+  assert.ok(start >= 0 && end > start);
+  const { describeBundleGraph, toPosixPath } = new Function(
+    `${checkerSource.slice(start, end)}\nreturn { describeBundleGraph, toPosixPath };`,
+  )();
+  const graph = {
+    chunks: [
+      { fileName: 'assets/index.js', isEntry: true, imports: ['assets/shared.js'], modules: ['C:\\app\\dist\\theme\\gemstones.js'] },
+      { fileName: 'assets/shared.js', isEntry: false, imports: ['assets/index.js'], modules: ['C:\\app\\shared.js'] },
+      { fileName: 'assets/lazy.js', isEntry: false, imports: [], modules: ['C:\\app\\flags\\loaders\\us.js'] },
+    ],
+  };
+  const result = describeBundleGraph(graph);
+  assert.deepEqual([...result.initialChunkNames].sort(), ['assets/index.js', 'assets/shared.js']);
+  assert.ok(result.initialChunkNames.has(toPosixPath('assets\\index.js')));
+  assert.deepEqual(result.initialModuleIds, ['C:/app/dist/theme/gemstones.js', 'C:/app/shared.js']);
+  assert.ok(result.bundledModuleIds.some((id) => id.includes('/flags/loaders/')));
+  assert.doesNotMatch(checkerSource, /replaceAll\('\\\\\\\\'/u, 'a doubled escape never matches a Windows separator');
 });

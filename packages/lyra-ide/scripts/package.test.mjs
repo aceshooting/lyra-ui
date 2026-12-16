@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -17,7 +17,7 @@ function fixture(webTypesVersion) {
   mkdirSync(from);
   mkdirSync(to);
   writeFileSync(join(to, 'package.json'), JSON.stringify({ version: '27.0.0' }));
-  for (const file of IDE_DATA_FILES) writeFileSync(join(from, file), JSON.stringify({ file, version: webTypesVersion, modules: [{ path: 'src/ui.ts' }] }));
+  for (const file of IDE_DATA_FILES) writeFileSync(join(from, file), JSON.stringify({ file, version: webTypesVersion, modules: [{ path: 'src/ui.ts' }], tags: [], properties: [] }));
   for (const name of ['lyra-docs', 'lyra-gen']) {
     mkdirSync(join(root, name));
     writeFileSync(join(root, name, 'custom-elements.json'), JSON.stringify({ modules: [{ path: `src/${name}.ts` }] }));
@@ -72,7 +72,7 @@ test('writes nothing when a companion manifest is malformed', () => {
   const { root, from, to } = fixture('27.0.0');
   try {
     writeFileSync(join(root, 'lyra-gen', 'custom-elements.json'), '{"modules": [');
-    assert.throws(() => syncIdeData({ from, to }), SyntaxError);
+    assert.throws(() => syncIdeData({ from, to }), /lyra-gen[\\/]custom-elements\.json is not valid JSON/u);
     for (const file of IDE_DATA_FILES) assert.throws(() => readFileSync(join(to, file)), { code: 'ENOENT' });
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -126,9 +126,9 @@ function stagedRepository(context, { uiVersion }) {
   const ui = join(root, 'packages', 'lyra-ui');
   mkdirSync(ui, { recursive: true });
   const [script] = stageScripts({ from: packageDir, to: ide, files: ['scripts/sync.mjs'] });
-  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: ui, files: ['scripts/is-main-module.mjs'] });
+  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: ui, files: ['scripts/is-main-module.mjs', 'scripts/companion-manifests.mjs'] });
   writeFileSync(join(ide, 'package.json'), JSON.stringify({ version: '27.0.0' }));
-  for (const file of IDE_DATA_FILES) writeFileSync(join(ui, file), JSON.stringify({ file, version: uiVersion, modules: [] }));
+  for (const file of IDE_DATA_FILES) writeFileSync(join(ui, file), JSON.stringify({ file, version: uiVersion, modules: [], tags: [], properties: [] }));
   for (const name of ['lyra-docs', 'lyra-gen']) {
     mkdirSync(join(root, 'packages', name), { recursive: true });
     writeFileSync(join(root, 'packages', name, 'custom-elements.json'), JSON.stringify({ modules: [] }));
@@ -192,4 +192,59 @@ test('resolves an attribute through its instance field, never a static member of
     }] }],
   });
   assert.deepEqual(manifest.modules[0].declarations[0].attributes.map((attribute) => attribute.description), [shared, shared]);
+});
+
+test('resolves the relative specifiers real companion manifests carry', () => {
+  const { root, from, to } = fixture('27.0.0');
+  try {
+    for (const [name, entry, target] of [['lyra-docs', 'src/docx/editor.ts', './docx-editor.class'], ['lyra-gen', 'src/gen-view.ts', './gen-view.class']]) {
+      writeFileSync(join(root, name, 'custom-elements.json'), JSON.stringify({ modules: [
+        { path: `/${entry}`, exports: [{ kind: 'js', name: '*', declaration: { name: '*', module: `${target}.js` } }] },
+        { path: join(dirname(entry), `${target}.ts`).replaceAll('\\', '/') },
+      ] }));
+    }
+    syncIdeData({ from, to });
+    const { modules } = JSON.parse(readFileSync(join(to, 'custom-elements.json'), 'utf8'));
+    const paths = new Set(modules.map((module) => module.path));
+    const references = modules.flatMap((module) => (module.exports ?? []).map((entry) => entry.declaration.module));
+    assert.deepEqual(references, ['lyra-docs/src/docx/docx-editor.class.ts', 'lyra-gen/src/gen-view.class.ts']);
+    assert.ok(references.every((reference) => paths.has(reference)), 'every reference names a listed module');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const [file, text, expected] of [
+  ['vscode-html-data.json', '{"tags": [', /vscode-html-data\.json is not valid JSON/u],
+  ['vscode-css-data.json', '', /vscode-css-data\.json is not valid JSON/u],
+  ['vscode-html-data.json', '{}', /vscode-html-data\.json must hold a "tags" array/u],
+  ['vscode-css-data.json', '[]', /vscode-css-data\.json must hold a JSON object/u],
+  ['custom-elements.json', '{}', /custom-elements\.json must hold a "modules" array/u],
+]) {
+  test(`keeps the previous data when ${file} is ${text || 'empty'}`, () => {
+    const { root, from, to } = fixture('27.0.0');
+    try {
+      syncIdeData({ from, to });
+      const before = IDE_DATA_FILES.map((name) => readFileSync(join(to, name), 'utf8'));
+      writeFileSync(join(from, 'web-types.json'), JSON.stringify({ version: '27.0.0', changed: true }));
+      writeFileSync(join(from, file), text);
+      assert.throws(() => syncIdeData({ from, to }), expected);
+      assert.deepEqual(IDE_DATA_FILES.map((name) => readFileSync(join(to, name), 'utf8')), before);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test('a failed write leaves no partial file and no temporary file', () => {
+  const { root, from, to } = fixture('27.0.0');
+  try {
+    // The last staged file cannot be written, so nothing is renamed into place.
+    mkdirSync(join(to, `.vscode-css-data.json.${process.pid}.tmp`));
+    assert.throws(() => syncIdeData({ from, to }), { code: 'EISDIR' });
+    assert.deepEqual(readdirSync(to).filter((name) => !name.endsWith('.tmp')), ['package.json']);
+    assert.equal(readdirSync(to).some((name) => name.startsWith('.web-types')), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -157,10 +157,16 @@ jobs:
         with:
           name: lyra-ui-dist
           path: packages/lyra-ui/dist
+      # The 3D companion's own test script rebuilds it; every other consumer reads this run's build.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
       - run: pnpm --filter @aceshooting/lyra-translations assemble
-      - run: pnpm --filter @aceshooting/lyra-map build
       # lyra-cdn's smoke test needs the built library; it runs in packed-consumer / cdn smoke.
       - run: pnpm --filter '!@aceshooting/lyra-ui' --filter '!@aceshooting/lyra-cdn' -r test
+      - run: pnpm --filter @aceshooting/lyra-flags lint
+      - run: pnpm --filter @aceshooting/lyra-cdn lint
       - run: pnpm --filter @aceshooting/lyra-map lint
       - run: pnpm --filter @aceshooting/lyra-3d lint
       - run: pnpm --filter @aceshooting/lyra-docs lint
@@ -272,9 +278,8 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  # release-qualification: required
-  scale-budgets:
-    name: scale-budgets
+  scale_budgets_run:
+    name: scale-budgets / run
     runs-on: ubuntu-latest
     needs: [build_and_coverage_build, changes]
     if: needs.changes.outputs.runtime != 'false'
@@ -316,6 +321,30 @@ jobs:
           name: scale-measurements
           path: packages/lyra-ui/coverage/scale-measurements.jsonl
           if-no-files-found: error
+
+  # Branch protection accepts a skipped required check. Without this aggregate, a failed build or
+  # change-scope job would skip the measurement and leave the required check satisfied.
+  # release-qualification: required
+  scale-budgets:
+    name: scale-budgets
+    if: ${{ always() }}
+    needs: [scale_budgets_run, changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the scale budget run
+        env:
+          SCALE_BUDGETS_RESULT: ${{ needs.scale_budgets_run.result }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUNTIME: ${{ needs.changes.outputs.runtime }}
+        run: |
+          if [[ "$SCALE_BUDGETS_RESULT" == "skipped" && "$CHANGES_RESULT" == "success" && "$RUNTIME" == "false" ]]; then
+            exit 0
+          fi
+          if [[ "$SCALE_BUDGETS_RESULT" != "success" ]]; then
+            echo "Scale budget run concluded: $SCALE_BUDGETS_RESULT" >&2
+            exit 1
+          fi
 
   # One job, two named steps (each suite is under a minute of work).
   build_and_coverage_ssr_hydration:
@@ -374,7 +403,10 @@ jobs:
           path: packages/lyra-ui/dist
       # Hydrated lr-map fixtures load the modular renderer; without it the engine import 404s and
       # strict console fails on the resulting optional-peer warning.
-      - run: pnpm --filter @aceshooting/lyra-map build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
       # Proves root + every granular import under plain Node, renders the complete declared SSR
       # matrix, then loads a real DSD response in Chromium and rejects hydration warnings,
       # replaced server nodes, or broken client-render fallbacks.
@@ -507,7 +539,12 @@ jobs:
 
   build_and_coverage_coverage:
     name: build-and-coverage / coverage
-    if: ${{ always() && needs.changes.outputs.runtime != 'false' }}
+    # A failed shard can still leave mergeable reports, so this also runs after a shard failure. When
+    # the shards never ran (a failed build or change-scope job) or the run was cancelled there is
+    # nothing to merge; build-and-coverage reports that as a failure.
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.runtime != 'false' &&
+      (needs.build_and_coverage_coverage_shard.result == 'success' || needs.build_and_coverage_coverage_shard.result == 'failure') }}
     runs-on: ubuntu-latest
     needs:
       - build_and_coverage_coverage_shard
@@ -575,6 +612,7 @@ jobs:
           name: lyra-ui-coverage-shard-8
           path: packages/lyra-ui/coverage/shards/coverage-shard-8
       - name: Download SSR coverage
+        if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: lyra-ui-coverage-ssr
@@ -775,7 +813,15 @@ jobs:
           name: lyra-ui-dist
           path: packages/lyra-ui/dist
       # The bundle reads every companion's dist.
-      - run: pnpm --filter @aceshooting/lyra-map --filter @aceshooting/lyra-3d --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-3d-dist
+          path: packages/lyra-3d/dist
+      - run: pnpm --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build
       - run: pnpm --filter @aceshooting/lyra-cdn build
       - run: pnpm --filter @aceshooting/lyra-cdn test
 
@@ -799,26 +845,46 @@ jobs:
         with:
           name: lyra-ui-dist
           path: packages/lyra-ui/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-3d-dist
+          path: packages/lyra-3d/dist
       - name: Pack the companion packages
         run: |
           set -euo pipefail
           mkdir -p artifacts/packed-companions
           (cd packages/lyra-flags && pnpm pack --pack-destination ../../artifacts/packed-companions)
-          pnpm --filter @aceshooting/lyra-map build
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-map
           (cd packages/lyra-map && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
-          pnpm --filter @aceshooting/lyra-3d build
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-map
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-3d
           (cd packages/lyra-3d && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-3d
           pnpm --filter @aceshooting/lyra-gen build
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-gen
           (cd packages/lyra-gen && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-gen
           pnpm --filter @aceshooting/lyra-docs build
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-docs
           (cd packages/lyra-docs && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-docs
           pnpm --filter @aceshooting/lyra-translations assemble
           pnpm --filter @aceshooting/lyra-translations lint
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-translations
           (cd packages/lyra-translations && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-translations
           pnpm --filter @aceshooting/lyra-ide sync
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-ide
           (cd packages/lyra-ide && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-ide
           pnpm --filter @aceshooting/lyra-cdn build
+          node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-cdn
           (cd packages/lyra-cdn && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)
+          node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-cdn
           git diff --exit-code
           node scripts/check-companion-package-sizes.mjs --packed-dir artifacts/packed-companions
           cd artifacts/packed-companions
@@ -1621,37 +1687,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - name: Bound apt so a degraded mirror cannot hang the leg
-        if: matrix.container == ''
-        run: |
-          sudo tee /etc/apt/apt.conf.d/99-lyra-ci >/dev/null <<'EOF'
-          Acquire::Retries "3";
-          Acquire::http::Timeout "20";
-          Acquire::https::Timeout "20";
-          EOF
       - name: Install browser OS dependencies
         if: matrix.container == ''
-        # Belt and braces: the runner image already ships Chrome/Edge and their libraries, so this
-        # normally has nothing to do. Two things make it worth guarding anyway. `timeout` signals
-        # only its direct child, so a killed attempt leaves an orphaned apt-get holding
-        # /var/lib/apt/lists/lock -- which made every subsequent retry fail instantly with
-        # "Could not get lock", turning three attempts into one. Each attempt therefore clears
-        # that state before the next. And because a degraded mirror is infrastructure rather than
-        # a defect in this library, exhausting the attempts warns instead of failing the leg: a
-        # genuinely missing library still surfaces immediately, as an explicit browser-launch
-        # error in the test step below.
-        run: |
-          for i in 1 2 3; do
-            if timeout -k 30 420 pnpm --filter @aceshooting/lyra-ui exec playwright install-deps ${{ matrix.install_browser }}; then
-              exit 0
-            fi
-            echo "::warning::install-deps attempt $i failed; clearing orphaned apt state"
-            sudo pkill -9 -x 'apt-get|dpkg' 2>/dev/null || true
-            sudo rm -f /var/lib/apt/lists/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend \
-              /var/cache/apt/archives/lock 2>/dev/null || true
-            sudo dpkg --configure -a 2>/dev/null || true
-          done
-          echo "::warning::install-deps did not succeed; continuing, since the runner image already provides these libraries"
+        # The runner image already ships Chrome/Edge and their libraries, so this normally has nothing
+        # to do, and a degraded mirror is infrastructure rather than a defect in this library:
+        # exhausting the bounded attempts warns instead of failing the leg. A genuinely missing
+        # library still surfaces immediately, as an explicit browser-launch error in the test step.
+        env:
+          INSTALL_BROWSER: ${{ matrix.install_browser }}
+        run: ./scripts/ci-install-browser-deps.sh "$INSTALL_BROWSER" || echo "::warning::continuing without install-deps, since the runner image already provides these libraries"
       - name: Install real browser channel
         if: matrix.container == ''
         env:
@@ -1685,13 +1729,16 @@ jobs:
           path: test-results/edge-startup.log
           if-no-files-found: warn
           retention-days: 7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.shard_index == 1
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
       - name: Qualify the map companion in each browser channel
         if: matrix.shard_index == 1
         env:
           WTR_BROWSER: ${{ matrix.install_browser }}
-        run: |
-          pnpm --filter @aceshooting/lyra-map build
-          pnpm --filter @aceshooting/lyra-map test:browser
+        run: pnpm --filter @aceshooting/lyra-map test:browser
       - name: Archive map companion qualification
         if: always() && matrix.shard_index == 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1700,15 +1747,18 @@ jobs:
           path: packages/lyra-map/test-results
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.shard_index == 1
+        with:
+          name: lyra-3d-dist
+          path: packages/lyra-3d/dist
       # Functional and fallback coverage only: hosted runners render WebGL in software, so frame-rate
       # targets are measured separately with LYRA_3D_GPU on real GPU hardware.
       - name: Qualify the 3D companion in each browser channel
         if: matrix.shard_index == 1
         env:
           WTR_BROWSER: ${{ matrix.install_browser }}
-        run: |
-          pnpm --filter @aceshooting/lyra-3d build
-          pnpm --filter @aceshooting/lyra-3d test:browser
+        run: pnpm --filter @aceshooting/lyra-3d test:browser
       - name: Archive 3D companion qualification
         if: always() && matrix.shard_index == 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

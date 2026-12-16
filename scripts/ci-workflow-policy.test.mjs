@@ -9,6 +9,14 @@ import test from 'node:test';
 import * as benchmarkCatalog from '../benchmarks/fixtures/catalog.mjs';
 import { validateComparison, verifyMeasurement } from '../benchmarks/release-quick.mjs';
 
+/** Hosted commands whose work scripts/ci.sh reaches through another command. */
+const EQUIVALENT_LOCALLY = new Set([
+  // ci.sh also runs the single-script-tag package's smoke test, which CI owns in another job.
+  "pnpm --filter '!@aceshooting/lyra-ui' --filter '!@aceshooting/lyra-cdn' -r test",
+  // Reports bundle sizes to a hosted service; it gates nothing.
+  'pnpm --filter @aceshooting/lyra-ui codecov:bundle',
+]);
+
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
 test('local aggregate checks companion archive budgets before packed consumers', () => {
@@ -36,7 +44,7 @@ for (const [includeUi, rejected] of [
     const calls = join(root, 'calls.jsonl');
     const ui = ['lyra-ui'];
     const companions = [
-      ['lyra-translations', 'assemble'], ['lyra-ide', 'sync'], ['lyra-map', 'build'],
+      ['lyra-flags', 'generate'], ['lyra-translations', 'assemble'], ['lyra-ide', 'sync'], ['lyra-map', 'build'],
       ['lyra-3d', 'build'], ['lyra-gen', 'build'], ['lyra-cdn', 'build'],
     ];
     try {
@@ -47,13 +55,16 @@ for (const [includeUi, rejected] of [
       for (const [name] of [ui, ...companions]) {
         const directory = join(root, 'packages', name);
         mkdirSync(directory, { recursive: true });
-        writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: `@aceshooting/${name}`, version: '0.0.0' }));
+        writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: `@aceshooting/${name}`, version: '0.0.0', scripts: { prepack: 'strip' } }));
+      }
+      for (const file of ['packed-manifest.mjs', 'is-main-module.mjs']) {
+        writeFileSync(join(root, 'packages/lyra-ui/scripts', file), read(`packages/lyra-ui/scripts/${file}`));
       }
       writeFileSync(join(bin, 'pnpm'), `#!${process.execPath}
 const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const args = process.argv.slice(2);
-appendFileSync(process.env.LYRA_COMPANION_TEST_LOG, JSON.stringify({ kind: args[0] === '--filter' ? 'prepare' : 'pack', args, cwd: process.cwd() }) + '\\n');
+appendFileSync(process.env.LYRA_COMPANION_TEST_LOG, JSON.stringify({ kind: args[0] === '--filter' ? 'prepare' : 'pack', args, cwd: process.cwd(), scripts: args[0] !== '--filter' && 'scripts' in JSON.parse(readFileSync('package.json', 'utf8')) }) + '\\n');
 if (args[0] === '--filter') process.exit(0);
 const metadata = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
 const [command, option, destination, ...rest] = metadata.name === '@aceshooting/lyra-ui' ? args
@@ -94,6 +105,8 @@ process.exit((archive ? name : kind) === process.env.LYRA_COMPANION_TEST_REJECT 
         assert.equal(preparation.cwd, root);
         assert.deepEqual(pack.args.slice(0, 3), ['--config.ignore-scripts=true', 'pack', '--pack-destination']);
         assert.equal(pack.cwd, join(root, 'packages', name));
+        assert.equal(pack.scripts, false, `${name}: the archive carries the published manifest`);
+        assert.ok(JSON.parse(readFileSync(join(root, 'packages', name, 'package.json'), 'utf8')).scripts, `${name}: the checkout manifest is restored`);
         assert.equal(check.exists, true, `${name}: gate consumes the produced archive`);
         assert.deepEqual(check.args, ['--package', `@aceshooting/${name}`, '--tarball',
           join(pack.args[3], `aceshooting-${name}-0.0.0.tgz`)]);
@@ -122,7 +135,7 @@ test('checks every prepared companion archive when two budgets fail and an archi
     mkdirSync(join(root, 'scripts'));
     mkdirSync(join(root, 'packages/lyra-ui/scripts'), { recursive: true });
     writeFileSync(join(root, 'scripts/check-companion-package-sizes.mjs'), read('scripts/check-companion-package-sizes.mjs'));
-    const expected = ['translations', 'ide', 'map', '3d', 'gen', 'cdn'];
+    const expected = ['flags', 'translations', 'ide', 'map', '3d', 'gen', 'cdn'];
     for (const name of expected.filter(name => name !== 'map')) {
       writeFileSync(join(destination, `aceshooting-lyra-${name}-0.0.0.tgz`), 'fixture archive');
     }
@@ -150,7 +163,7 @@ if (findings[name]) {
     assert.match(result.stderr, /packedBytes 125 exceeds hard budget 100[\s\S]*@aceshooting\/lyra-translations/u);
     assert.match(result.stderr, /fileCount 208 exceeds hard budget 200[\s\S]*@aceshooting\/lyra-ide/u);
     assert.match(result.stderr, /@aceshooting\/lyra-map: expected exactly one archive, found 0/u);
-    assert.equal(readdirSync(destination).length, 5, 'check-only mode preserves the prepared tarballs');
+    assert.equal(readdirSync(destination).length, 6, 'check-only mode preserves the prepared tarballs');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -180,7 +193,8 @@ test('hosted companion packaging checks all prepared archives before recording a
 });
 
 test('qualification and release Node setup never restores package-manager caches', () => {
-  const workflows = new Map([
+  // Reviewed step counts; every other workflow is discovered, so a new one cannot escape the rule.
+  const counts = new Map([
     ['ci.yml', 22],
     ['full-engine.yml', 2],
     ['test-all-browsers.yml', 2],
@@ -191,8 +205,14 @@ test('qualification and release Node setup never restores package-manager caches
     ['release-quick-benchmark.yml', 1],
     ['publish.yml', 2],
     ['verify-delayed-publication.yml', 1],
+    ['check-regressions.yml', 1],
+    ['external-links.yml', 1],
+    ['release-feed-freshness.yml', 1],
+    ['upgrade-feed-canary.yml', 1],
+    ['upstream-watch.yml', 1],
   ]);
-  for (const [name, count] of workflows) {
+  for (const name of readdirSync(new URL('../.github/workflows/', import.meta.url)).filter(file => /\.ya?ml$/u.test(file))) {
+    const count = counts.get(name) ?? 0;
     const source = read(`.github/workflows/${name}`);
     const steps = source.split(/\n(?= {6}- )/u)
       .filter(step => /uses: actions\/setup-node@/u.test(step));
@@ -309,7 +329,7 @@ test('hosted quick comparison uses immutable main inputs in one runner and retai
   assert.match(workflow, /permissions:\n  contents: read/u);
   assert.match(compare, /test "\$GITHUB_REF" = 'refs\/heads\/main'/u);
   assert.match(compare, /ref: \$\{\{ github\.sha \}\}[\s\S]+persist-credentials: false/u);
-  assert.match(compare, /pnpm install --frozen-lockfile[\s\S]+playwright install --with-deps chromium\n[\s\S]+pnpm --filter @aceshooting\/lyra-ui build[\s\S]+run: node benchmarks\/release-quick\.mjs/u);
+  assert.match(compare, /pnpm install --frozen-lockfile[\s\S]+ci-install-browser-deps\.sh chromium\n[^\n]+playwright install chromium\n[\s\S]+pnpm --filter @aceshooting\/lyra-ui build[\s\S]+run: node benchmarks\/release-quick\.mjs/u);
   assert.match(compare, /name: release-quick-\$\{\{ github\.sha \}\}-\$\{\{ github\.run_attempt \}\}[\s\S]+if-no-files-found: error/u);
   assert.doesNotMatch(compare, /continue-on-error/u);
 });
@@ -832,7 +852,7 @@ test('complete browser suites receive the built Map and 3D companions before the
   for (const [workflowPath, buildJob, testJob, buildCommand, testCommand] of [
     ['.github/workflows/ci.yml', 'build_and_coverage_build', 'build_and_coverage_coverage_shard',
       'run: pnpm build', 'name: Run coverage shard'],
-    ['.github/workflows/ci.yml', 'build_and_coverage_build', 'scale-budgets',
+    ['.github/workflows/ci.yml', 'build_and_coverage_build', 'scale_budgets_run',
       'run: pnpm build', 'run: pnpm --filter @aceshooting/lyra-ui test:scale'],
     ['.github/workflows/full-engine.yml', 'build', 'full-engine',
       'run: pnpm --filter @aceshooting/lyra-ui build', 'name: Run complete non-coverage test shard'],
@@ -853,6 +873,73 @@ test('complete browser suites receive the built Map and 3D companions before the
   }
 });
 
+test('ci.yml builds the map and 3D engines once and every consumer downloads that build', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  // Lint runs beside the build job, and the publication-independent Storybook job has its own build.
+  const rebuilds = [...workflow.matchAll(/^ {2}([\w-]+):\n(?: {4}[^\n]*\n|\n)+/gmu)]
+    .filter(([body]) => /pnpm (?:--filter @aceshooting\/\S+ )*--filter @aceshooting\/lyra-(?:map|3d) (?:--filter @aceshooting\/\S+ )*build\b/u.test(body))
+    .map(([, name]) => name);
+  assert.deepEqual(rebuilds, ['lint_lane']);
+  for (const [name, companions, consumer, guard = ''] of [
+    ['static-checks', ['lyra-map'], "pnpm --filter '!@aceshooting/lyra-ui'"],
+    ['build_and_coverage_ssr_hydration', ['lyra-map'], 'test:ssr'],
+    ['packed_consumer_cdn_smoke', ['lyra-map', 'lyra-3d'], '@aceshooting/lyra-cdn build'],
+    ['packed_consumer_companions', ['lyra-map'], '(cd packages/lyra-map &&'],
+    ['packed_consumer_companions', ['lyra-3d'], '(cd packages/lyra-3d &&'],
+    ['platform-contracts', ['lyra-map'], 'lyra-map test:browser', '        if: matrix.shard_index == 1\n'],
+    ['platform-contracts', ['lyra-3d'], 'lyra-3d test:browser', '        if: matrix.shard_index == 1\n'],
+  ]) {
+    const body = job(workflow, name);
+    assert.match(body, /needs: (?:build_and_coverage_build|\[build_and_coverage_build\b[^\n]*\])\n/u);
+    for (const companion of companions) {
+      const download = body.indexOf(`actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n${guard}        with:\n          name: ${companion}-dist\n          path: packages/${companion}/dist\n`);
+      assert.ok(download >= 0 && download < body.indexOf(consumer), `${name}: ${companion}`);
+    }
+  }
+});
+
+test('hosted runners install browser OS packages through the bounded, retried installer', () => {
+  const workflows = readdirSync(new URL('../.github/workflows/', import.meta.url)).filter((name) => /\.ya?ml$/u.test(name));
+  const users = [];
+  for (const name of workflows) {
+    const source = read(`.github/workflows/${name}`).replace(/^\s*#.*$/gmu, '');
+    assert.doesNotMatch(source, /playwright install-deps|--with-deps/u, name);
+    if (source.includes('./scripts/ci-install-browser-deps.sh')) users.push(name);
+  }
+  assert.deepEqual(users.sort(), ['check-regressions.yml', 'ci.yml', 'release-quick-benchmark.yml', 'test-all-browsers.yml']);
+
+  const root = mkdtempSync(join(tmpdir(), 'lyra-install-deps-'));
+  const calls = join(root, 'calls');
+  try {
+    writeFileSync(join(root, 'sudo'), '#!/usr/bin/env bash\nprintf "sudo %s\\n" "$*" >> "$CALLS"\nif [[ "$1" == tee ]]; then cat >> "$CALLS"; fi\nif [[ "$1" == pkill ]]; then exit 1; fi\n', { mode: 0o755 });
+    writeFileSync(join(root, 'timeout'), '#!/usr/bin/env bash\nprintf "timeout %s\\n" "$1 $2" >> "$CALLS"\nshift 2\nexec "$@"\n', { mode: 0o755 });
+    writeFileSync(join(root, 'pnpm'), '#!/usr/bin/env bash\nprintf "pnpm %s\\n" "$*" >> "$CALLS"\n[[ "$(grep -c "^pnpm " "$CALLS")" -ge "$SUCCEED_AT" ]]\n', { mode: 0o755 });
+    const run = (browser, succeedAt) => {
+      writeFileSync(calls, '');
+      const result = spawnSync('bash', [fileURLToPath(new URL('ci-install-browser-deps.sh', import.meta.url)), ...browser], {
+        encoding: 'utf8', timeout: 5000, env: { ...process.env, PATH: `${root}:${process.env.PATH}`, CALLS: calls, SUCCEED_AT: String(succeedAt) },
+      });
+      const log = readFileSync(calls, 'utf8');
+      return { status: result.status, stderr: result.stderr, log, attempts: log.split('\n').filter((line) => line.startsWith('pnpm ')) };
+    };
+    for (const [succeedAt, status, attempts] of [[1, 0, 1], [3, 0, 3], [9, 1, 3]]) {
+      const result = run(['chrome'], succeedAt);
+      assert.equal(result.status, status, result.stderr);
+      assert.deepEqual(result.attempts, Array(attempts).fill('pnpm --filter @aceshooting/lyra-ui exec playwright install-deps chrome'));
+      assert.match(result.log, /Acquire::Retries "3";/u);
+      assert.equal(result.log.split('timeout --kill-after=30s 420s').length - 1, attempts, 'every attempt is bounded');
+      assert.equal(result.log.split('sudo pkill -9 -x apt-get').length - 1, status ? attempts : attempts - 1);
+    }
+    for (const invalid of [[], ['firefox; true'], ['chrome', 'msedge']]) {
+      const result = run(invalid, 1);
+      assert.equal(result.status, 2);
+      assert.equal(result.log, '');
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('Storybook contract loads the Map Vite entry built by the docs producer', () => {
   const workflow = read('.github/workflows/ci.yml');
   const build = job(workflow, 'docs_build');
@@ -862,6 +949,18 @@ test('Storybook contract loads the Map Vite entry built by the docs producer', (
   assert.ok(builtAt >= 0 && uploadedAt > builtAt);
   const downloadedAt = contract.indexOf('name: storybook-lyra-map-dist\n          path: packages/lyra-map/dist');
   assert.ok(downloadedAt >= 0 && downloadedAt < contract.indexOf('run: pnpm storybook:check'));
+});
+
+test('the local aggregate runs every blocking gate of the hosted workflow', () => {
+  const runs = (source) => new Set(source.split('\n')
+    .map((line) => line.trim().replace(/^- /u, '').replace(/^run: /u, '').replace(/^(?:[A-Z_0-9]+=\S+ )+/u, '').replace(/^pnpm run /u, 'pnpm '))
+    .filter((line) => /^(?:pnpm |node |\.\/)/u.test(line)));
+  const local = runs(read('scripts/ci.sh'));
+  const workflow = read('.github/workflows/ci.yml');
+  const missing = ['static-checks', 'build_and_coverage_build', 'build_and_coverage_quality', 'scale_budgets_run', 'visual-regression']
+    .flatMap((name) => [...runs(job(workflow, name))])
+    .filter((command) => !local.has(command) && !EQUIVALENT_LOCALLY.has(command));
+  assert.deepEqual(missing, []);
 });
 
 test('static-checks does not repeat lint-owned contract gates', () => {
@@ -899,7 +998,7 @@ test('quality-tools is release qualification: every job is required, dispatchabl
   const manifest = JSON.parse(read('.github/release-qualification.json')).workflows.qualityTools;
   assert.deepEqual(manifest, {
     name: 'Quality tools', path: '.github/workflows/quality-tools.yml', event: 'workflow_dispatch', headBranch: 'main',
-    requiredJobs: [...names].sort((left, right) => left.localeCompare(right)),
+    requiredJobs: [...names].sort(),
   });
   assert.equal(manifest.requiredJobs.length, 4, 'flake hunt, mutation, bundle composition and the A/B benchmark');
 
@@ -962,6 +1061,58 @@ test('every hosted job declares a finite job timeout, budgeted from its measured
   });
 });
 
+test('the scale-budgets check passes only for a successful run or a reviewed change-scope skip', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  const run = job(workflow, 'scale_budgets_run');
+  assert.match(run, /\n {4}name: scale-budgets \/ run\n/u, 'the worker must not publish the required check name');
+  assert.match(run, /test:scale\n[\s\S]*check:scale-budgets\n/u);
+  assert.match(workflow, /# release-qualification: required\n {2}scale-budgets:\n {4}name: scale-budgets\n {4}if: \$\{\{ always\(\) \}\}\n {4}needs: \[scale_budgets_run, changes\]\n/u);
+  const script = job(workflow, 'scale-budgets').split('run: |\n')[1].replace(/^ {10}/gmu, '');
+  for (const result of ['success', 'failure', 'cancelled', 'skipped', '']) {
+    for (const changes of ['success', 'failure', 'cancelled', 'skipped']) {
+      for (const runtime of ['true', 'false', '']) {
+        const { status } = spawnSync('bash', ['-c', script], {
+          env: { PATH: process.env.PATH, SCALE_BUDGETS_RESULT: result, CHANGES_RESULT: changes, RUNTIME: runtime },
+        });
+        const accepted = result === 'success' || (result === 'skipped' && changes === 'success' && runtime === 'false');
+        assert.equal(status === 0, accepted, JSON.stringify({ result, changes, runtime }));
+      }
+    }
+  }
+});
+
+test('coverage merges only when the shards produced reports, and a skipped merge still fails the required check', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  const merge = job(workflow, 'build_and_coverage_coverage');
+  const condition = merge.match(/\n {4}if: >-\n((?: {6}.+\n)+)/u)[1].replace(/\s+/gu, ' ').trim().replace(/^\$\{\{ | \}\}$/gu, '');
+  const shards = 'needs.build_and_coverage_coverage_shard.result';
+  const runs = ({ cancelled = false, changes = 'success', runtime = 'true', shard = 'success' } = {}) => runInNewContext(
+    condition.replaceAll(shards, 'shard').replaceAll('needs.changes.result', 'changes').replaceAll('needs.changes.outputs.runtime', 'runtime'),
+    { cancelled: () => cancelled, changes, runtime, shard },
+  );
+  assert.equal(runs(), true);
+  assert.equal(runs({ shard: 'failure' }), true, 'failed shards keep their diagnostics');
+  for (const scope of [{ shard: 'skipped' }, { shard: 'cancelled' }, { cancelled: true }, { changes: 'failure', runtime: '' }, { runtime: 'false', shard: 'skipped' }]) {
+    assert.equal(runs(scope), false, JSON.stringify(scope));
+  }
+  for (const step of merge.split(/\n(?= {6}- )/u).filter((text) => text.includes('actions/download-artifact@'))) {
+    assert.match(step, /\n {8}if: \$\{\{ !cancelled\(\) \}\}\n/u, 'one missing report must not hide the others');
+  }
+  const aggregate = job(workflow, 'build-and-coverage');
+  const script = aggregate.slice(aggregate.indexOf('run: |\n') + 7).replace(/^ {10}/gmu, '');
+  for (const [runtime, accepted] of [['true', false], ['false', true]]) {
+    const result = spawnSync('bash', ['-c', script.replace(/\$\{\{ needs\.(\w+)\.result \}\}/gu, (_, id) => id === 'build_and_coverage_coverage' ? 'skipped' : 'success')], {
+      env: { PATH: process.env.PATH, CHANGES_RUNTIME: runtime }, encoding: 'utf8',
+    });
+    assert.equal(result.status === 0, accepted, result.stdout + result.stderr);
+  }
+});
+
+test('the upgrade feed check runs only the reviewed workflow on main', () => {
+  const steps = job(read('.github/workflows/release-feed-freshness.yml'), 'feed-matches-npm').split(/\n(?= {6}- )/u).slice(1);
+  assert.match(steps[0], /name: Require main\n {8}run: test "\$GITHUB_REF" = 'refs\/heads\/main'/u);
+});
+
 test('mocha retries stay at their default in the test lanes; only the flake hunt turns them off', () => {
   for (const file of ['ci.yml', 'full-engine.yml', 'test-all-browsers.yml']) {
     assert.doesNotMatch(read(`.github/workflows/${file}`), /WTR_RETRIES/u, `${file} keeps the retry`);
@@ -982,6 +1133,48 @@ const HEAD_SHA = '0ac8355c5975ef41eeac3ca3514512dda410d104';
 const CLOCK_START = 1_700_000_000;
 const hasJq = spawnSync('jq', ['--version']).status === 0;
 const needsJq = { skip: !hasJq && 'jq is not installed' };
+
+test('upstream drift keeps one open issue per package across pin and release changes', needsJq, () => {
+  const workflow = read('.github/workflows/upstream-watch.yml');
+  const script = workflow.slice(workflow.indexOf('- name: Open or refresh the drift issues')).split('run: |\n')[1].replace(/^ {10}/gmu, '');
+  const root = mkdtempSync(join(tmpdir(), 'lyra-upstream-watch-'));
+  try {
+    const issues = join(root, 'issues');
+    mkdirSync(issues);
+    writeFileSync(join(root, 'gh'), `#!/usr/bin/env bash
+if [[ "$2" == list ]]; then
+  if [[ " $* " == *' --jq '* ]]; then echo 'titles must reach jq as data, never as a program' >&2; exit 3; fi
+  cat "$OPEN_ISSUES"; exit
+fi
+printf '%s\\n' "$*" >> "$CALLS"
+`);
+    chmodSync(join(root, 'gh'), 0o755);
+    const run = (title, open) => {
+      writeFileSync(join(issues, 'webawesome.title'), `${title}\n`);
+      writeFileSync(join(issues, 'webawesome.md'), 'body');
+      writeFileSync(join(root, 'open.json'), JSON.stringify(open));
+      writeFileSync(join(root, 'calls'), '');
+      const result = spawnSync('bash', ['-c', script], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${root}:${process.env.PATH}`, ISSUE_DIR: issues, OPEN_ISSUES: join(root, 'open.json'), CALLS: join(root, 'calls') },
+      });
+      return { status: result.status, calls: readFileSync(join(root, 'calls'), 'utf8').trim(), stderr: result.stderr };
+    };
+    const body = `--body-file ${join(issues, 'webawesome.md')}`;
+    const title = 'Upstream drift: @awesome.me/webawesome 3.2.0 → 3.4.0';
+    const other = { number: 2, title: 'Upstream drift: @awesome.me/webawesome-pro 3.2.0 → 3.4.0' };
+    assert.equal(run(title, [other]).calls, `issue create --title ${title} ${body}`);
+    for (const previous of ['3.2.0 → 3.3.0', '3.1.0 → 3.2.0', '3.2.0 → 3.4.0']) {
+      const open = [other, { number: 9, title: `Upstream drift: @awesome.me/webawesome ${previous}` }, { number: 7, title: `Upstream drift: @awesome.me/webawesome ${previous}` }];
+      assert.equal(run(title, open).calls, `issue edit 7 --title ${title} ${body}`, previous);
+    }
+    const unusual = 'Upstream drift: @awesome.me/webawesome 3.2.0 → 3.4.0") | halt_error #';
+    assert.equal(run(unusual, [other]).calls, `issue create --title ${unusual} ${body}`);
+    assert.notEqual(run('Something else', []).status, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 const deployFlags = () => job(read(DEPLOY_DOCS), 'build').match(/^ {6}BADGE_FLAGS: (.+)$/mu)?.[1].split(' ') ?? [];
 

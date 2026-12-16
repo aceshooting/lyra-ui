@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sizeChecker = 'packages/lyra-ui/scripts/check-package-size.mjs';
+const packedManifest = 'packages/lyra-ui/scripts/packed-manifest.mjs';
 const UI = { name: '@aceshooting/lyra-ui', directory: 'packages/lyra-ui' };
 const COMPANIONS = [
+  { name: '@aceshooting/lyra-flags', directory: 'packages/lyra-flags', prepare: 'generate' },
   { name: '@aceshooting/lyra-translations', directory: 'packages/lyra-translations', prepare: 'assemble' },
   { name: '@aceshooting/lyra-ide', directory: 'packages/lyra-ide', prepare: 'sync' },
   { name: '@aceshooting/lyra-map', directory: 'packages/lyra-map', prepare: 'build' },
@@ -25,12 +27,19 @@ function run(command, args, cwd = root) {
 }
 
 function packArchive({ name, directory, prepare }, destination) {
-  const packOptions = [];
-  if (prepare) {
-    run('pnpm', ['--filter', name, prepare]);
-    packOptions.push('--config.ignore-scripts=true');
+  const pack = options => run('pnpm', [...options, 'pack', '--pack-destination', destination], resolve(root, directory));
+  if (!prepare) {
+    pack([]);
+    return;
   }
-  run('pnpm', [...packOptions, 'pack', '--pack-destination', destination], resolve(root, directory));
+  run('pnpm', ['--filter', name, prepare]);
+  // Skipping lifecycle scripts saves a second lyra-ui build, so their manifest strip runs here.
+  run(process.execPath, [packedManifest, 'strip', '--dir', directory]);
+  try {
+    pack(['--config.ignore-scripts=true']);
+  } finally {
+    run(process.execPath, [packedManifest, 'restore', '--dir', directory]);
+  }
 }
 
 function checkArchive({ name, prepare }, destination) {

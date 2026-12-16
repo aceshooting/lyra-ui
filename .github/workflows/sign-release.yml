@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Publish and Sign GitHub release assets replace the same assets of a release, so one run per tag.
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     uses: ./.github/workflows/release-verification.yml

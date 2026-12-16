@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildTranslations } from './build.mjs';
+import { assembledCatalogKeys, buildTranslations } from './build.mjs';
 import { isMainModule } from '../../lyra-ui/scripts/is-main-module.mjs';
 
 const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -14,19 +14,15 @@ function files(directory, prefix = '') {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? files(join(directory, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`]);
 }
 
-/** Message keys a catalog module registers, read by running it against a recording stand-in for the localization entry. */
+/** Message keys a catalog module registers, read as data; undefined when the module cannot be read. */
 export function catalogKeys(source) {
-  const registered = [];
-  // Only the module's leading import statements are removed; message text may contain the same words.
-  const imports = /^\s*import\s*(?:\{[^}]*\}\s*from\s*)?(?:"[^"]*"|'[^']*')\s*;?/u;
-  let body = source;
-  for (let match; (match = imports.exec(body));) body = body.slice(match[0].length);
   try {
-    // registerLyraLocale(locale, strings) and registerLyraLocaleDelta(locale, parent, strings): a regional delta lists only its own differences and inherits the rest from its parent at runtime, so it is compared with its own fresh assembly, never against the full key set.
-    const record = (...args) => { registered.push(...Object.keys(args.find(arg => arg !== null && typeof arg === 'object') ?? {})); };
-    new Function('registerLyraLocale', 'registerLyraLocaleDelta', body)(record, record);
-  } catch { return undefined; }
-  return new Set(registered);
+    // A regional delta lists only its own differences and inherits the rest from its parent at
+    // runtime, so it is compared with its own fresh assembly, never against the full key set.
+    return new Set(assembledCatalogKeys(source));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Compare an assembled tree with a fresh assembly; returns one finding string per problem. */
@@ -41,11 +37,14 @@ export function staleCatalogs(actual, expected) {
     if (fresh === built) continue;
     const a = catalogKeys(built);
     const b = catalogKeys(fresh);
-    const missing = a && b ? [...b].filter(key => !a.has(key)) : [];
-    findings.push(`${file}: stale${missing.length ? `, missing message keys ${missing.join(', ')}` : ''}`);
+    if (!a || !b) { findings.push(`${file}: ${a ? 'the fresh' : 'the assembled'} catalog cannot be read`); continue; }
+    const missing = [...b].filter(key => !a.has(key));
+    const extra = [...a].filter(key => !b.has(key));
+    findings.push([`${file}: stale`, ...(missing.length ? [`missing message keys ${missing.join(', ')}`] : []),
+      ...(extra.length ? [`removed message keys ${extra.join(', ')}`] : [])].join(', '));
   }
   const wanted = new Set(want);
-  for (const file of have) if (!wanted.has(file) && file !== 'side-effect-only.d.ts') findings.push(`${file}: no longer emitted by lyra-ui`);
+  for (const file of have) if (!wanted.has(file)) findings.push(`${file}: no longer emitted by lyra-ui`);
   return findings;
 }
 

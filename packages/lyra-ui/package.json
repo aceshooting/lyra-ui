@@ -1987,11 +1987,51 @@
     "./utilities/theme.js": "./dist/utilities/theme.js",
     "./utilities/tokens.js": "./dist/utilities/tokens.js",
     "./ai": "./dist/ai/index.js",
-    "./theme/*": "./dist/theme/*",
-    "./theme.js": "./dist/theme/theme.js",
-    "./theme/preferences.js": {
-      "types": "./dist/theme/preferences.d.ts",
-      "default": "./dist/theme/preferences.js"
+    "./theme/*": null,
+    "./theme/chart-palette.js": {
+      "types": "./dist/theme/chart-palette.d.ts",
+      "default": "./dist/theme/chart-palette.js"
+    },
+    "./theme/gemstones-data.js": {
+      "types": "./dist/theme/gemstones-data.d.ts",
+      "default": "./dist/theme/gemstones-data.js"
+    },
+    "./theme/gemstones.js": {
+      "types": "./dist/theme/gemstones.d.ts",
+      "default": "./dist/theme/gemstones.js"
+    },
+    "./theme/look-css.js": {
+      "types": "./dist/theme/look-css.d.ts",
+      "default": "./dist/theme/look-css.js"
+    },
+    "./theme/looks/data.js": {
+      "types": "./dist/theme/looks/data.d.ts",
+      "default": "./dist/theme/looks/data.js"
+    },
+    "./theme/looks/high-contrast.js": {
+      "types": "./dist/theme/looks/high-contrast.d.ts",
+      "default": "./dist/theme/looks/high-contrast.js"
+    },
+    "./theme/looks/material.js": {
+      "types": "./dist/theme/looks/material.d.ts",
+      "default": "./dist/theme/looks/material.js"
+    },
+    "./theme/looks/shadcn.js": {
+      "types": "./dist/theme/looks/shadcn.d.ts",
+      "default": "./dist/theme/looks/shadcn.js"
+    },
+    "./theme/looks/terminal.js": {
+      "types": "./dist/theme/looks/terminal.d.ts",
+      "default": "./dist/theme/looks/terminal.js"
+    },
+    "./theme/optional-look-bootstrap.mjs": "./dist/theme/optional-look-bootstrap.mjs",
+    "./theme/options/charts.js": {
+      "types": "./dist/theme/options/charts.d.ts",
+      "default": "./dist/theme/options/charts.js"
+    },
+    "./theme/options/elevation.js": {
+      "types": "./dist/theme/options/elevation.d.ts",
+      "default": "./dist/theme/options/elevation.js"
     },
     "./theme/options/shape.js": {
       "types": "./dist/theme/options/shape.d.ts",
@@ -2001,18 +2041,11 @@
       "types": "./dist/theme/options/typography.d.ts",
       "default": "./dist/theme/options/typography.js"
     },
-    "./theme/options/elevation.js": {
-      "types": "./dist/theme/options/elevation.d.ts",
-      "default": "./dist/theme/options/elevation.js"
+    "./theme/preferences.js": {
+      "types": "./dist/theme/preferences.d.ts",
+      "default": "./dist/theme/preferences.js"
     },
-    "./theme/options/charts.js": {
-      "types": "./dist/theme/options/charts.d.ts",
-      "default": "./dist/theme/options/charts.js"
-    },
-    "./theme/chart-palette.js": {
-      "types": "./dist/theme/chart-palette.d.ts",
-      "default": "./dist/theme/chart-palette.js"
-    },
+    "./theme.js": "./dist/theme/theme.js",
     "./preferences.css": "./dist/preferences.css",
     "./theme-bootstrap.js": "./dist/theme/theme-bootstrap.js",
     "./theme-color-bootstrap.js": "./dist/theme/theme-color-bootstrap.js",
@@ -2041,12 +2074,6 @@
     "./looks/terminal.css": "./dist/looks/terminal.css",
     "./looks/high-contrast.css": "./dist/looks/high-contrast.css",
     "./surfaces/glass.css": "./dist/surfaces/glass.css",
-    "./theme/look-css.js": "./dist/theme/look-css.js",
-    "./theme/looks/shadcn.js": "./dist/theme/looks/shadcn.js",
-    "./theme/looks/material.js": "./dist/theme/looks/material.js",
-    "./theme/looks/data.js": "./dist/theme/looks/data.js",
-    "./theme/looks/terminal.js": "./dist/theme/looks/terminal.js",
-    "./theme/looks/high-contrast.js": "./dist/theme/looks/high-contrast.js",
     "./accents.css": "./dist/accents.css",
     "./accent-roles.css": "./dist/accent-roles.css",
     "./framework-types": {
@@ -2101,9 +2128,7 @@
     "./map-custom-layers.js": {
       "types": "./dist/map-custom-layers.d.ts",
       "default": "./dist/map-custom-layers.js"
-    },
-    "./theme/presets.js": null,
-    "./theme/presets/shadcn.js": null
+    }
   },
   "sideEffects": [
     "./dist/accent-roles.css",
@@ -2125,7 +2150,6 @@
     "./dist/components/forms/currency-picker/currency-picker-register.js",
     "./dist/components/forms/icon-button/icon-button-register.js",
     "./dist/components/forms/index.js",
-    "./dist/components/forms/input/input-shared.js",
     "./dist/components/forms/time-zone-picker/time-zone-picker-register.js",
     "./dist/components/forms/unit-picker/unit-picker-register.js",
     "./dist/components/layout/dashboard-grid/dashboard-grid-register.js",
@@ -2181,6 +2205,7 @@
     "./dist/surfaces/glass.css",
     "./dist/theme-core.css",
     "./dist/theme.css",
+    "./dist/theme/optional-look-bootstrap.mjs",
     "./dist/theme/theme-bootstrap.js",
     "./dist/theme/theme-color-bootstrap.js",
     "./dist/translations/pseudo/ar-XB.js",
@@ -2204,7 +2229,6 @@
     "./src/components/forms/currency-picker/currency-picker-register.ts",
     "./src/components/forms/icon-button/icon-button-register.ts",
     "./src/components/forms/index.ts",
-    "./src/components/forms/input/input-shared.ts",
     "./src/components/forms/time-zone-picker/time-zone-picker-register.ts",
     "./src/components/forms/unit-picker/unit-picker-register.ts",
     "./src/components/layout/dashboard-grid/dashboard-grid-register.ts",
@@ -2260,6 +2284,7 @@
     "./src/surfaces/glass.css",
     "./src/theme-core.css",
     "./src/theme.css",
+    "./src/theme/optional-look-bootstrap.mjs",
     "./src/translations/**/*.ts"
   ],
   "scripts": {
@@ -2345,7 +2370,7 @@
     "check:architecture": "depcruise -c .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json src",
     "architecture:baseline": "depcruise -c .dependency-cruiser.cjs --baseline .dependency-cruiser-known-violations.json src",
     "check:oxlint": "pnpm --dir ../.. run lint:oxlint",
-    "check:lit-bases": "node scripts/check-lit-bases.mjs ../../.oxlintrc.json src ../lyra-3d/src ../lyra-map/src",
+    "check:lit-bases": "node scripts/check-lit-bases.mjs ../../.oxlintrc.json src ../lyra-3d/src ../lyra-docs/src ../lyra-gen/src ../lyra-map/src",
     "test:lit-lint": "OXLINTRC=../../.oxlintrc.json OXLINT_BIN=../../node_modules/.bin/oxlint CANARY_FIXTURE=scripts/fixtures/lit-lint-canary.fixture.ts node --test scripts/lit-lint-canary.test.mjs scripts/check-lit-bases.test.mjs scripts/lib/jsonc.property.test.mjs",
     "check:hit-area": "node scripts/check-hit-area.mjs",
     "check:icon-centring": "node scripts/check-icon-centring.mjs",
@@ -2723,7 +2748,7 @@
     "react": "^19.3.1",
     "saxes": "^6.0.0",
     "shiki": "^4.6.1",
-    "svelte": "^5.61.0",
+    "svelte": "^5.61.1",
     "typescript": "^7.0.2",
     "vue": "^3.5.47",
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",

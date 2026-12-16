@@ -34,7 +34,9 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - name: Install benchmark Chromium
-        run: pnpm --filter @aceshooting/lyra-ui exec playwright install --with-deps chromium
+        run: |
+          ./scripts/ci-install-browser-deps.sh chromium
+          timeout --kill-after=10s 300s pnpm --filter @aceshooting/lyra-ui exec playwright install chromium
       - name: Build the comparison candidate
         run: pnpm --filter @aceshooting/lyra-ui build
       - name: Measure both packages with the same quick harness

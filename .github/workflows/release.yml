@@ -214,9 +214,21 @@ jobs:
               echo "::error::Expected exactly one tarball for $tag."
               exit 1
             fi
-            if [[ "$name" == "@aceshooting/lyra-ui" ]]; then
-              node packages/lyra-ui/scripts/check-package-size.mjs --tarball "${tarballs[0]}"
-            fi
+            # The ceilings CI applies to ordinary packs also hold for the archives that ship.
+            case "$name" in
+              @aceshooting/lyra-ui)
+                node packages/lyra-ui/scripts/check-package-size.mjs --tarball "${tarballs[0]}"
+                ;;
+              @aceshooting/lyra-translations | @aceshooting/lyra-ide | @aceshooting/lyra-map | @aceshooting/lyra-3d | @aceshooting/lyra-gen | @aceshooting/lyra-cdn)
+                node packages/lyra-ui/scripts/check-package-size.mjs --package "$name" --tarball "${tarballs[0]}"
+                ;;
+              # These packages have no reviewed archive budget.
+              @aceshooting/lyra-flags | @aceshooting/lyra-docs) ;;
+              *)
+                echo "::error::$name has no archive size rule; add its budget or list it as unbudgeted."
+                exit 1
+                ;;
+            esac
             node scripts/release-integrity.mjs validate-tarball --tag "$tag" --file "${tarballs[0]}"
             node scripts/release-integrity.mjs collect-release-assets \
               --tag "$tag" --sha "$GITHUB_SHA" --directory "$dest"

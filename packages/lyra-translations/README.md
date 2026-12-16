@@ -33,6 +33,8 @@ Each locale also has one slice per component family for smaller bundles, for exa
 locale with its exact import specifiers, direction and coverage. A regional catalog that only
 records its differences from English ships only the slices that differ: `en-GB` has no `charts`,
 `layout`, `overlays` or `utility` slice, so import `en-GB.js` or a slice that `locales.json` lists.
+Every catalog shares one empty declaration, so TypeScript accepts any `.js` subpath; a path that
+`locales.json` does not list fails when it is bundled or loaded.
 
 The `docx-editor` slice translates the toolbar, dialogs, status messages and accessible
 names of `lr-docx-editor` from `@aceshooting/lyra-docs`. Import
@@ -51,7 +53,8 @@ text direction: set an inherited `dir` for RTL content.
 To load catalogs lazily instead, use `loadLyraLocale()` from `@aceshooting/lyra-ui/locale-loader.js`;
 it imports from this package.
 
-Upgrading from lyra-ui 26 or earlier: see the [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading).
+Upgrading from lyra-ui 26 or earlier: the catalogs moved to this package in [v27](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v27.md#2700); the
+[upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) covers v28 onward.
 
 ## Versioning
 

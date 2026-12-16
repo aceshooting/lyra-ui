@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import '../.storybook/source-package-exports.test.js';
 import '../.storybook/source-shiki-wasm.test.js';
+import '../.storybook/storybook-behavior.test.js';
+import '../.storybook/storybook-browser.test.js';
 
 import {
   buildStorybookDocsAuditPlan,
@@ -184,6 +186,9 @@ test('serves cacheable bundles with their byte length before Chromium starts cac
   const wasm = await fetch(`http://127.0.0.1:${server.address().port}/assets/engine.wasm`);
   assert.equal(wasm.headers.get('content-type'), 'application/wasm');
   assert.ok(await WebAssembly.compileStreaming(wasm) instanceof WebAssembly.Module);
+
+  const malformed = await fetch(`http://127.0.0.1:${server.address().port}/assets/%E0%A4%A`);
+  assert.equal(malformed.status, 400, 'a malformed escape is a bad request, not an unhandled rejection');
 });
 
 test('keeps failed bundle diagnostics when the docs wrapper never mounts', async (t) => {

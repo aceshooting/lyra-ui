@@ -131,7 +131,7 @@ jobs:
         if: matrix.browser == 'chrome' || matrix.browser == 'edge'
         env:
           INSTALL_BROWSER: ${{ matrix.browser == 'edge' && 'msedge' || 'chrome' }}
-        run: ./scripts/ci-phase.sh channel-os pnpm --filter @aceshooting/lyra-ui exec playwright install-deps "$INSTALL_BROWSER"
+        run: ./scripts/ci-phase.sh channel-os ./scripts/ci-install-browser-deps.sh "$INSTALL_BROWSER"
       - name: Install real browser channel
         if: matrix.browser == 'chrome' || matrix.browser == 'edge'
         env:

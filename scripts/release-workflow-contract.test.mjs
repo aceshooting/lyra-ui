@@ -775,8 +775,7 @@ test('delayed registry verification binds the failed attempt and rejects changed
   assert.doesNotMatch(original, /gh release upload|gh run rerun|npm publish ["$]/u);
   const scratch = mkdtempSync(path.join(tmpdir(), 'delayed-publication-'));
   try {
-    const repo = 'example/components', tag = 'lyra-ui@1.2.3', source = '1'.repeat(40), tagObject = '2'.repeat(40);
-    const tarball = 'aceshooting-lyra-ui-1.2.3.tgz';
+    const repo = 'example/components', source = '1'.repeat(40), tagObject = '2'.repeat(40);
     const mocked = String.raw`
 const args = process.argv.slice(2), cmd = path.basename(process.argv[1]);
 const problem = process.env.PROBLEM, repo = process.env.GITHUB_REPOSITORY, tag = process.env.TAG;
@@ -786,8 +785,8 @@ const print = item => console.log(JSON.stringify(item));
 const fail = () => process.exit(1);
 const ok = value => { if (!value) fail(); };
 const digest = text => crypto.createHash('sha256').update(text).digest('hex');
-const archive = 'aceshooting-lyra-ui-1.2.3.tgz', standalone = ['CHANGELOG.md','release-source.tar'];
-const npmURL = 'https://registry.npmjs.org/-/npm/v1/attestations/@aceshooting%2flyra-ui@1.2.3', predicate = 'https://slsa.dev/provenance/v1';
+const library = tag.split('@')[0], archive = 'aceshooting-'+library+'-1.2.3.tgz', standalone = ['CHANGELOG.md','release-source.tar'];
+const npmURL = 'https://registry.npmjs.org/-/npm/v1/attestations/@aceshooting%2f'+library+'@1.2.3', predicate = 'https://slsa.dev/provenance/v1';
 if (cmd === 'node') {
   ok(args.join(' ') === 'scripts/verify-npm-publication.mjs' && digest(fs.readFileSync(process.env.TARBALL)) === process.env.EXPECTED_SHA256 && problem !== 'registry-bytes');
 } else if (cmd === 'curl') {
@@ -800,8 +799,23 @@ if (cmd === 'node') {
   else if (url.includes('/jobs?')) {
     const success = name => ({name,conclusion:'success'});
     const steps = ['Generate release provenance','Upload provenance to GitHub release','Generate standalone release provenance','Upload standalone release provenance','Publish with protected npm token and provenance'].map(success);
-    steps.push({name:problem === 'wrong-failure' ? 'Publish to npm' : 'Confirm the registry serves the published tarball',conclusion:'failure'});
-    print([{jobs:[{name:'verify / verify',conclusion:'success'},{name:'publish',conclusion:'failure',steps}]}]);
+    steps.push({name:'Publish to npm',conclusion:'skipped'});
+    if (problem === 'no-write') steps.find(step => step.name.startsWith('Publish with')).conclusion = 'skipped';
+    if (problem === 'two-writes') steps.at(-1).conclusion = 'success';
+    if (problem === 'no-provenance') steps[0].conclusion = 'skipped';
+    if (problem === 'failed-publish') steps.push({name:'Clean up',conclusion:'failure'});
+    const confirmation = [success('Set up job'),{name:problem === 'wrong-failure' ? 'Set up Node' : 'Confirm the registry serves the published tarball',conclusion:problem === 'confirmed' ? 'success' : 'failure'}];
+    if (problem === 'two-failures') confirmation.push({name:'Other',conclusion:'failure'});
+    const jobs = [{name:'verify / verify',conclusion:problem === 'failed-verify' ? 'failure' : 'success',steps:[]},
+      {name:'publish',conclusion:problem === 'failed-publish' ? 'failure' : 'success',steps},
+      {name:'confirm-registry',conclusion:problem === 'confirmed' ? 'success' : 'failure',steps:confirmation},
+      {name:'dispatch-freshness',conclusion:'skipped',steps:[]}];
+    if (problem === 'other-job') jobs.push({name:'surprise',conclusion:'failure',steps:[]});
+    if (problem === 'cancelled-job') jobs.at(-1).conclusion = 'cancelled';
+    if (problem === 'no-confirmation') jobs.splice(2, 1);
+    // Publish runs before the registry confirmation became its own job are not verifiable this way.
+    if (problem === 'combined-job') { steps.push(...confirmation); jobs[1].conclusion = 'failure'; jobs.splice(2, 1); }
+    print([{jobs:jobs.slice(0,2)},{jobs:jobs.slice(2)}]);
   } else print({repository:{full_name:repo},head_repository:{full_name:repo},path:'.github/workflows/publish.yml',event:'workflow_dispatch',head_branch:tag,head_sha:sha,status:'completed',conclusion:'failure',run_attempt:problem === 'attempt' ? 2 : 1});
 } else if (args[0] === 'attestation') {
   ok(args[1] === 'verify' && arg('--repo')===repo && args.includes('--deny-self-hosted-runners') && arg('--format')==='json');
@@ -829,16 +843,88 @@ else if (args[1] === 'download' && ['run','release'].includes(args[0])) {
       writeFileSync(path.join(scratch,tool), executable);
       chmodSync(path.join(scratch,tool), 0o755);
     }
-    for (const problem of ['', 'tag', 'attempt', 'wrong-failure', 'asset', 'extra', 'registry-bytes', 'github-provenance', 'npm-provenance', 'github-run', 'npm-run']) {
+    const packages = read('.github/workflows/publish.yml').match(/const match = \/\^lyra-\(([^)]+)\)@/u)[1].split('|');
+    const cases = [...packages.map(name => ['', `lyra-${name}@1.2.3`]), ['package', 'lyra-unknown@1.2.3'],
+      ...['no-write', 'two-writes', 'no-provenance', 'failed-publish', 'confirmed', 'two-failures', 'failed-verify', 'other-job',
+        'cancelled-job', 'no-confirmation', 'combined-job', 'tag', 'attempt', 'wrong-failure', 'asset', 'extra', 'registry-bytes', 'github-provenance', 'npm-provenance', 'github-run', 'npm-run'].map(problem => [problem, 'lyra-ui@1.2.3'])];
+    assert.ok(packages.includes('cdn') && packages.length >= 9);
+    for (const [problem, tag] of cases) {
+      const tarball = `aceshooting-${tag.split('@')[0]}-1.2.3.tgz`;
       const result = spawnSync('bash', ['scripts/verify-delayed-publication.sh'], {
         cwd:root, encoding:'utf8', env:{PATH:scratch+':'+process.env.PATH, RUNNER_TEMP:scratch, GITHUB_REPOSITORY:repo,
           GITHUB_STEP_SUMMARY:path.join(scratch,'summary-'+problem), GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_REF:'refs/heads/main',
           TAG:tag, SOURCE_SHA:source, TAG_OBJECT:tagObject, PUBLISH_RUN:'99', ATTEMPT:'1', PROBLEM:problem,
           EXPECTED_SHA256:createHash('sha256').update(tarball).digest('hex')},
       });
-      assert.equal(result.status===0, problem==='', problem+' '+result.stderr);
+      assert.equal(result.status===0, problem==='', problem+' '+tag+' '+result.stderr);
     }
   } finally {
     rmSync(scratch,{recursive:true,force:true});
+  }
+});
+
+test('publication steps read inputs from the environment and recheck the tag before every release write', (t) => {
+  const workflow = read('.github/workflows/publish.yml');
+  const scripts = [...workflow.matchAll(/^ {8}run: (?:\|\n(?:(?: {10}.*)?\n)+|[^|].*\n)/gmu)].map(([script]) => script);
+  assert.ok(scripts.length > 5);
+  for (const script of scripts) assert.doesNotMatch(script, /\$\{\{/u, 'an expression must not be pasted into a shell script');
+
+  const directory = mkdtempSync(path.join(tmpdir(), 'lyra-publish-steps-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const log = path.join(directory, 'calls');
+  const sha = 'a'.repeat(40);
+  for (const command of ['git', 'gh', 'npm']) {
+    writeFileSync(path.join(directory, command), `#!/usr/bin/env bash
+if [[ "$(basename "$0")" == git ]]; then printf '%s\\trefs/tags/x^{}\\n' "$REMOTE_SHA"; exit; fi
+if [[ "$1 $2" == 'release download' ]]; then
+  while (( $# )); do if [[ "$1" == --dir ]]; then mkdir -p "$2"; cp "$TARBALL" "$2/"; fi; shift; done
+  exit
+fi
+printf '%s %s\\n' "$(basename "$0")" "$*" >> "$CALLS"
+`);
+    chmodSync(path.join(directory, command), 0o755);
+  }
+  const tarball = path.join(directory, 'package.tgz');
+  const bundle = path.join(directory, 'bundle.json');
+  writeFileSync(tarball, 'archive');
+  writeFileSync(bundle, '{"dsseEnvelope":{}}\n');
+  const run = (name, environment) => {
+    writeFileSync(log, '');
+    const result = spawnSync('bash', ['-e', '-c', stepScript(workflowStep(workflow, name))], {
+      cwd: directory, encoding: 'utf8', timeout: 10_000,
+      env: {
+        ...process.env, PATH: `${directory}:${process.env.PATH}`, CALLS: log, TAG: 'lyra-ui@1.2.3', TARBALL: tarball, BUNDLE: bundle,
+        GITHUB_REPOSITORY: 'owner/repository', RUNNER_TEMP: mkdtempSync(path.join(directory, 'temp-')), EXPECTED_TAG_SHA: sha, REMOTE_SHA: sha,
+        EXPECTED_SHA256: createHash('sha256').update('archive').digest('hex'), ...environment,
+      },
+    });
+    return { status: result.status, output: result.stdout + result.stderr, calls: readFileSync(log, 'utf8') };
+  };
+
+  const provenance = run('Upload provenance to GitHub release', {});
+  assert.equal(provenance.status, 0, provenance.output);
+  assert.match(provenance.calls, /^gh release upload lyra-ui@1\.2\.3 /mu);
+  for (const REMOTE_SHA of ['b'.repeat(40), '']) {
+    const moved = run('Upload provenance to GitHub release', { REMOTE_SHA });
+    assert.equal(moved.status, 1, moved.output);
+    assert.match(moved.output, /Release tag moved before provenance upload/u);
+    assert.equal(moved.calls, '');
+  }
+
+  for (const [GITHUB_EVENT_NAME, DRY_RUN, dry] of [['release', '', false], ['workflow_dispatch', 'false', false], ['workflow_dispatch', 'true', true], ['release', 'true', false]]) {
+    const attach = run('Rebind release tag and tarball after approval', { GITHUB_EVENT_NAME, DRY_RUN });
+    assert.equal(/gh release upload/u.test(attach.calls), !dry, `${GITHUB_EVENT_NAME} ${DRY_RUN}: ${attach.output}`);
+    const publish = run('Publish to npm', { GITHUB_EVENT_NAME, DRY_RUN });
+    assert.equal(publish.calls, `npm publish ${tarball} --access public${dry ? ' --dry-run' : ''}\n`, publish.output);
+  }
+});
+
+test('runs that replace the assets of one release queue behind each other', () => {
+  for (const [file, tag] of [
+    ['publish.yml', '${{ inputs.tag || github.event.release.tag_name }}'],
+    ['sign-release.yml', '${{ inputs.tag }}'],
+  ]) {
+    const workflow = read(`.github/workflows/${file}`);
+    assert.ok(workflow.includes(`\nconcurrency:\n  group: release-assets-${tag}\n  cancel-in-progress: false\n`), file);
   }
 });

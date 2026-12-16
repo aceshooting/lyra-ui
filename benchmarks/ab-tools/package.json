@@ -1,0 +1,8 @@
+{
+  "name": "@aceshooting/lyra-benchmark-ab-tools",
+  "private": true,
+  "dependencies": {
+    "chromedriver": "157.0.2",
+    "tachometer": "0.7.2"
+  }
+}

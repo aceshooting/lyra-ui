@@ -25,7 +25,11 @@ assert.deepEqual(manifest.publishConfig, { access: 'public' });
 assert.equal(manifest.repository.directory, 'packages/lyra-translations');
 assert.deepEqual(manifest.sideEffects, ['./dist/**/*.js']);
 assert.deepEqual(manifest.files, ['dist', 'CHANGELOG.md', 'README.md', 'LICENSE']);
-assert.deepEqual(Object.keys(manifest.exports), ['./*.js', './*.d.ts', './package.json']);
+assert.deepEqual(manifest.exports, {
+  './*.js': { types: './dist/side-effect-only.d.ts', default: './dist/*.js' },
+  './*.d.ts': { types: './dist/side-effect-only.d.ts', default: './dist/side-effect-only.d.ts' },
+  './package.json': './package.json',
+});
 assert.deepEqual(manifest.peerDependencies, { '@aceshooting/lyra-ui': 'workspace:^' });
 assert.equal(manifest.dependencies, undefined, 'Catalogs register through the application lyra-ui, never a bundled copy');
 assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');

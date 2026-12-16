@@ -1,10 +1,11 @@
 // Assembles the published tree from lyra-ui's build output: every real locale catalog
 // (dist/translations, minus the pseudo-locales that stay in lyra-ui) with its private runtime
 // import retargeted to the public `@aceshooting/lyra-ui/localization.js` entry.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  catalogMessageKeys,
   omitCatalogMessages,
   parseEnglishDefaultsModule,
   relativeSpecifiersOutsideCatalog,
@@ -156,6 +157,41 @@ function compactCatalog(source) {
     ? source.slice(0, start) + expression + source.slice(end) : source;
 }
 
+const JSON_STRING = String.raw`"(?:[^"\\]|\\.)*"`;
+const COMPACT_CATALOG = new RegExp(
+  String.raw`const strings=\(\(k,v(?:,p)?,o=\{\}\)=>\{for\(let i=0;i<k\.length;i\+\+\)o\[(?:(${JSON_STRING})\+)?k\[i\]\]=` +
+    String.raw`(?:p\[i\]\?\?)?v\[i\];return o\}\)\((${JSON_STRING})\.split\(" "\),`, 'u');
+
+/**
+ * Message keys of an assembled catalog module, in either the compiler's literal form or the form
+ * `compactCatalog` writes, read as data: the module is never run. Empty for a module that only
+ * imports other slices; throws when a `strings` value has any other shape.
+ */
+export function assembledCatalogKeys(source) {
+  const compact = COMPACT_CATALOG.exec(source);
+  if (compact) {
+    const prefix = compact[1] ? JSON.parse(compact[1]) : '';
+    return JSON.parse(compact[2]).split(' ').map((suffix) => prefix + suffix);
+  }
+  const keys = catalogMessageKeys(source);
+  if (keys === undefined && /\bregisterLyraLocale(?:Delta)?\s*\(/u.test(source)) throw new Error('unsupported catalog module');
+  return keys ?? [];
+}
+
+/** Puts a finished directory in place of `target`; the previous one returns if the swap fails. */
+function replaceDirectory(staging, target) {
+  const previous = `${staging}.previous`;
+  const replaces = existsSync(target);
+  if (replaces) renameSync(target, previous);
+  try {
+    renameSync(staging, target);
+  } catch (error) {
+    if (replaces) renameSync(previous, target);
+    throw error;
+  }
+  rmSync(previous, { recursive: true, force: true });
+}
+
 // A message equal to the English default is omitted where the runtime falls straight back to that
 // default (lyra-ui's scripts/locale-english-defaults.mjs decides which); every listed message must
 // be found in its locale's catalogs, so the list and the published catalogs cannot drift apart.
@@ -164,12 +200,26 @@ export function buildTranslations({ source = defaultSource, target = defaultTarg
     throw new Error('packages/lyra-ui/dist/translations is missing; run `pnpm --filter @aceshooting/lyra-ui build` first.');
   }
   const omitted = parseEnglishDefaultsModule(readFileSync(englishDefaults, 'utf8'));
-  rmSync(target, { recursive: true, force: true });
   const files = catalogFiles(source);
   if (files.length === 0) throw new Error('lyra-ui emitted no locale catalogs.');
+  mkdirSync(dirname(target), { recursive: true });
+  // Everything is assembled and checked beside the target, so a refused build keeps the previous one.
+  const staging = mkdtempSync(join(dirname(target), `.${basename(target)}-`));
+  try {
+    assembleCatalogs({ source, files, omitted, staging });
+    // `mkdtemp` creates a private directory; the output is an ordinary one.
+    chmodSync(staging, 0o755);
+    replaceDirectory(staging, target);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+  return files.length;
+}
+
+function assembleCatalogs({ source, files, omitted, staging }) {
   const removedByLocale = new Map();
   for (const file of files) {
-    const locale = file.includes('/') ? file.slice(0, file.indexOf('/')).toLowerCase() : '';
+    const locale = (file.includes('/') ? file.slice(0, file.indexOf('/')) : file.slice(0, -'.js'.length)).toLowerCase();
     const trimmed = omitCatalogMessages(retargetCatalogImports(readFileSync(join(source, file), 'utf8')),
       omitted.get(locale) ?? new Set());
     const output = trimmed.source;
@@ -180,17 +230,17 @@ export function buildTranslations({ source = defaultSource, target = defaultTarg
       for (const key of trimmed.removed) removed.add(key);
       removedByLocale.set(locale, removed);
     }
-    mkdirSync(dirname(join(target, file)), { recursive: true });
-    writeFileSync(join(target, file), compactCatalog(output));
+    mkdirSync(dirname(join(staging, file)), { recursive: true });
+    writeFileSync(join(staging, file), compactCatalog(output));
   }
-  // Every assembled locale with listed messages must omit exactly that list, counted once per key.
-  for (const [locale, removed] of removedByLocale) {
+  // Every locale with listed messages must be assembled and omit exactly that list, counted once per key.
+  for (const locale of new Set([...omitted.keys(), ...removedByLocale.keys()])) {
+    const removed = removedByLocale.get(locale) ?? new Set();
     const expected = omitted.get(locale) ?? new Set();
     if (removed.size !== expected.size || [...expected].some((key) => !removed.has(key)))
       throw new Error(`${locale}: the published catalogs do not carry exactly the listed English-default messages`);
   }
-  writeFileSync(join(target, 'side-effect-only.d.ts'), 'export {};\n');
-  return files.length;
+  writeFileSync(join(staging, 'side-effect-only.d.ts'), 'export {};\n');
 }
 
 if (isMainModule(import.meta.url)) {

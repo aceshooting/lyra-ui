@@ -43,6 +43,7 @@ This is the full manifest, with descriptions, status, deprecations and the compa
 (`custom-elements.slim.json`), so tools that only discover tags and their attributes, properties,
 events, slots, parts and CSS properties work without this package.
 
-Upgrading from lyra-ui 26 or earlier: see the [upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading).
+Upgrading from lyra-ui 26 or earlier: editor data moved to this package in [v27](https://github.com/aceshooting/lyra-ui/blob/main/docs/changelog/v27.md#2700); the
+[upgrade table](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/README.md#upgrading) covers v28 onward.
 
 MIT licensed.

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createWriteStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
-  blockedJobs, ciJobs, criticalPathRanks, hostCores, jobMatcher, parseCpuMax, pickReady, selectJobs, treePids, validateJobs,
+  blockedJobs, ciJobs, criticalPathRanks, hostCores, jobMatcher, parseCpuMax, pickReady, selectJobs, settleJobProcess, treePids, validateJobs,
 } from './ci-local.mjs';
 import { buildLintInventory, readPackageScripts } from '../packages/lyra-ui/scripts/lint-ci-shard.mjs';
 
@@ -100,4 +105,42 @@ test('the pool overcommits declared weights only while measured CPU use is low',
   assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: undefined }), 62);
   assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: 0.5 }), 93);
   assert.equal(capacityFor({ budget: 62, overcommit: 1.5, utilization: 0.95 }), 62);
+});
+
+test('a job whose process cannot be started settles once, with a complete log', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ci-local-settle-'));
+  try {
+    for (const [name, command, args, expected] of [
+      ['missing', 'lyra-missing-command', [], (result) => assert.equal(result.error.code, 'ENOENT')],
+      ['passing', process.execPath, ['-e', ''], (result) => assert.equal(result.code, 0)],
+      ['failing', process.execPath, ['-e', 'process.exit(7)'], (result) => assert.equal(result.code, 7)],
+    ]) {
+      const log = join(directory, name);
+      const output = createWriteStream(log);
+      const child = spawn(command, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      child.stdout?.pipe(output, { end: false });
+      child.stderr?.pipe(output, { end: false });
+      const results = [];
+      await new Promise((resolve) => settleJobProcess(child, output, (result) => { results.push(result); resolve(); }, 10));
+      assert.equal(output.writableFinished, true, name);
+      assert.equal(results.length, 1, name);
+      expected(results[0]);
+      if (name === 'missing') {
+        assert.match(readFileSync(log, 'utf8'), /ENOENT/u);
+        child.emit('error', new Error('again'));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        assert.equal(results.length, 1, 'a later event must not settle the job twice');
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('no job command embeds the checkout path, which may contain shell metacharacters', async () => {
+  const repositoryRoot = fileURLToPath(new URL('..', import.meta.url)).replace(/[/]$/u, '');
+  const jobs = await ciJobs();
+  const companions = jobs.find(({ id }) => id === 'pack:companions');
+  assert.match(companions.command, /cp -a "\$CI_LOCAL_REPOSITORY\/packages\/lyra-ui\/dist"/u);
+  for (const { id, command } of jobs) assert.equal(command.includes(repositoryRoot), false, id);
 });

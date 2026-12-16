@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { pinnedPlaywright, syncPlaywrightImages } from './sync-playwright-images.mjs';
+import { WORKFLOW_NAMES as WORKFLOWS, pinnedPlaywright, syncPlaywrightImages } from './sync-playwright-images.mjs';
 
-const WORKFLOWS = ['ci.yml', 'full-engine.yml', 'quality-tools.yml', 'test-all-browsers.yml', 'prepare-artifacts.yml'];
 function image(version, conditional) {
   const reference = `mcr.microsoft.com/playwright:v${version}-noble`;
   const value = conditional ? `\${{ inputs.mode == 'release' && '${reference}' || '' }}` : reference;
@@ -56,4 +57,22 @@ test('check mode reports stale images without writing; write mode updates every 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('every workflow that uses the Playwright image is synchronized', () => {
+  const directory = fileURLToPath(new URL('../.github/workflows/', import.meta.url));
+  const users = readdirSync(directory)
+    .filter((name) => /\.ya?ml$/u.test(name))
+    .filter((name) => readFileSync(path.join(directory, name), 'utf8').includes('mcr.microsoft.com/playwright:v'));
+  assert.deepEqual([...WORKFLOWS].sort(), users.sort());
+});
+
+test('the command requires exactly one known mode, so a bare call cannot look like a passed check', () => {
+  const script = fileURLToPath(new URL('./sync-playwright-images.mjs', import.meta.url));
+  for (const args of [[], ['--wrong'], ['--check', '--write'], ['']]) {
+    const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 2, JSON.stringify(args));
+    assert.match(result.stderr, /^usage:/u);
+  }
+  assert.equal(spawnSync(process.execPath, [script, '--check'], { encoding: 'utf8' }).status, 0);
 });

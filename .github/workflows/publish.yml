@@ -39,6 +39,11 @@ on:
 permissions:
   contents: read
 
+# Publish and Sign GitHub release assets replace the same assets of a release, so one run per tag.
+concurrency:
+  group: release-assets-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
 jobs:
   # Credential-free source/test/rebuild verification is shared with recovery signing.
   verify:
@@ -138,6 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.verify.outputs.tag }}
           TARBALL: ${{ steps.release_asset.outputs.path }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           canonical="https://github.com/$GITHUB_REPOSITORY.git"
@@ -146,7 +152,7 @@ jobs:
             echo "::error::Release tag moved after read-only verification."
             exit 1
           fi
-          if [[ ! ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.dry_run }}" == "true" ) ]]; then
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$DRY_RUN" != true ]]; then
             gh release upload "$TAG" "$TARBALL" --repo "$GITHUB_REPOSITORY" --clobber
           fi
           roundtrip="$RUNNER_TEMP/release-roundtrip"
@@ -291,10 +297,17 @@ jobs:
         if: ${{ github.event_name == 'release' || inputs.dry_run != true }}
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          EXPECTED_TAG_SHA: ${{ needs.verify.outputs.tag_sha }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.verify.outputs.tag }}
           TARBALL: ${{ steps.release_asset.outputs.path }}
         run: |
+          set -euo pipefail
+          remote_sha="$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG^{}" | cut -f1)"
+          if [[ "$remote_sha" != "$EXPECTED_TAG_SHA" ]]; then
+            echo "::error::Release tag moved before provenance upload."
+            exit 1
+          fi
           provenance="$TARBALL.sigstore.json"
           intoto="$TARBALL.intoto.jsonl"
           cp "$BUNDLE" "$provenance"
@@ -364,6 +377,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.verify.outputs.tag }}
           TARBALL: ${{ steps.release_asset.outputs.path }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           remote_sha="$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG^{}" | cut -f1)"
@@ -381,7 +395,7 @@ jobs:
             echo "::error::GitHub Release tarball changed before npm publish."
             exit 1
           fi
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.dry_run }}" == "true" ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$DRY_RUN" == true ]]; then
             npm publish "$TARBALL" --access public --dry-run
           else
             npm publish "$TARBALL" --access public

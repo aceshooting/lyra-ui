@@ -28,6 +28,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       - name: Compare the newest upstream releases with the pins
         env:
           ISSUE_DIR: ${{ runner.temp }}/upstream-issues
@@ -45,10 +46,16 @@ jobs:
           for title_file in "$ISSUE_DIR"/*.title; do
             body_file="${title_file%.title}.md"
             title="$(cat "$title_file")"
-            existing="$(gh issue list --state open --search "Upstream drift in:title" --limit 100 --json number,title \
-              --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
+            # "Upstream drift: <package> <pin> -> <latest>": one open issue per package, whatever the versions.
+            if [[ ! "$title" =~ ^(Upstream\ drift:\ [^[:space:]]+\ ). ]]; then
+              echo "::error::Unexpected drift issue title: $title"
+              exit 1
+            fi
+            prefix="${BASH_REMATCH[1]}"
+            existing="$(gh issue list --state open --search "Upstream drift in:title" --limit 100 --json number,title |
+              jq -r --arg prefix "$prefix" 'map(select(.title | startswith($prefix))) | min_by(.number) | .number // empty')"
             if [[ -n "$existing" ]]; then
-              gh issue edit "$existing" --body-file "$body_file"
+              gh issue edit "$existing" --title "$title" --body-file "$body_file"
               echo "Updated issue #$existing: $title"
             else
               gh issue create --title "$title" --body-file "$body_file"

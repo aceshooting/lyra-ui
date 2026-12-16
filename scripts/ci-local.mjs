@@ -254,20 +254,34 @@ const COMPANION_PACK = [
   'mkdir -p artifacts/packed-companions',
   '(cd packages/lyra-flags && pnpm pack --pack-destination ../../artifacts/packed-companions)',
   'pnpm --filter @aceshooting/lyra-map build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-map',
   '(cd packages/lyra-map && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-map',
   'pnpm --filter @aceshooting/lyra-3d build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-3d',
   '(cd packages/lyra-3d && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-3d',
   'pnpm --filter @aceshooting/lyra-gen build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-gen',
   '(cd packages/lyra-gen && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-gen',
   'pnpm --filter @aceshooting/lyra-docs build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-docs',
   '(cd packages/lyra-docs && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-docs',
   'pnpm --filter @aceshooting/lyra-translations assemble',
   'pnpm --filter @aceshooting/lyra-translations lint',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-translations',
   '(cd packages/lyra-translations && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-translations',
   'pnpm --filter @aceshooting/lyra-ide sync',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-ide',
   '(cd packages/lyra-ide && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-ide',
   'pnpm --filter @aceshooting/lyra-cdn build',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs strip --dir packages/lyra-cdn',
   '(cd packages/lyra-cdn && pnpm --config.ignore-scripts=true pack --pack-destination ../../artifacts/packed-companions)',
+  'node packages/lyra-ui/scripts/packed-manifest.mjs restore --dir packages/lyra-cdn',
   'git diff --exit-code',
   'node scripts/check-companion-package-sizes.mjs --packed-dir artifacts/packed-companions',
   'cd artifacts/packed-companions && tarballs=(*.tgz) && test "${#tarballs[@]}" -eq 8 && sha256sum "${tarballs[@]}" > SHA256SUMS',
@@ -401,7 +415,7 @@ export async function ciJobs({
   }
 
   // static-checks steps that consume the build; read-only in the main tree.
-  for (const name of ['lyra-map', 'lyra-3d', 'lyra-docs', 'lyra-gen', 'lyra-ide', 'lyra-translations']) {
+  for (const name of ['lyra-flags', 'lyra-cdn', 'lyra-map', 'lyra-3d', 'lyra-docs', 'lyra-gen', 'lyra-ide', 'lyra-translations']) {
     add({ id: `companion-lint:${name}`, cost: 40, cores: 2, needs: built, command: `pnpm --filter @aceshooting/${name} lint` });
   }
   for (const check of ['catalog', 'examples', 'bundles', 'api']) {
@@ -448,7 +462,7 @@ export async function ciJobs({
   // As CI's companion job downloads the library build, this snapshot takes the main tree's dist,
   // so the companion tarballs no longer wait for the library's own prepack.
   add({ id: 'pack:companions', workspace: 'companions', cost: 120, cores: 4, needs: ['snapshot:companions', 'build'],
-    command: `rm -rf packages/lyra-ui/dist && cp -a '${repositoryRoot}/packages/lyra-ui/dist' packages/lyra-ui/dist\n${COMPANION_PACK}` });
+    command: `rm -rf packages/lyra-ui/dist && cp -a "$CI_LOCAL_REPOSITORY/packages/lyra-ui/dist" packages/lyra-ui/dist\n${COMPANION_PACK}` });
   const packed = ['pack:ui', 'pack:companions'];
   const companionTarballs = { COMPANION_TARBALLS: `${RUN_DIRECTORY}/companions/artifacts/packed-companions` };
   add({ id: 'packed:contract', workspace: 'pack', cost: 360, cores: 4, needs: packed, env: companionTarballs,
@@ -478,6 +492,35 @@ function workspacePackagesWithTests() {
 // ---------------------------------------------------------------------------------------------
 // Snapshots
 // ---------------------------------------------------------------------------------------------
+
+/**
+ * Calls `done` exactly once with how a job's process ended, after its log is complete. A process that
+ * could not be started (`error` without a pid) never emits `exit`, so it settles here too.
+ */
+export function settleJobProcess(child, output, done, graceMs = 500) {
+  let settled = false;
+  const settle = (result) => {
+    if (settled) return;
+    settled = true;
+    setTimeout(() => {
+      if (child.pid !== undefined) {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* group already empty */ }
+      }
+      child.stdout?.unpipe(output);
+      child.stderr?.unpipe(output);
+      // Reported once flushed: a failure prints the tail of this file.
+      output.end(() => done(result));
+    }, graceMs);
+  };
+  // `exit`, not `close`: a leaked grandchild holding the pipes open must not keep the job alive.
+  // Whatever is left in the job's process group once its shell exits is a leak and is killed.
+  child.once('exit', (code, signal) => settle({ code, signal }));
+  child.on('error', (error) => {
+    output.write(`${error.message}\n`);
+    // With a pid the process runs and its `exit` follows (for example a failed kill()).
+    if (child.pid === undefined) settle({ error });
+  });
+}
 
 function git(args, cwd = repositoryRoot) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -645,7 +688,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
     if (job.snapshot) {
       createdSnapshots.push(workspaces[job.snapshot]);
       command = `${snapshotCommand()}\ncd "$CI_LOCAL_SNAPSHOT"\n${job.command}`;
-      snapshotEnvironment = { CI_LOCAL_REPOSITORY: repositoryRoot, CI_LOCAL_SNAPSHOT: workspaces[job.snapshot] };
+      snapshotEnvironment = { CI_LOCAL_SNAPSHOT: workspaces[job.snapshot] };
       cwd = repositoryRoot;
     }
     const port = nextPort;
@@ -657,7 +700,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
       // Rust tools (pnpm, oxlint, typos, zizmor) size their thread pools to the whole host; a
       // hundred of them at once exhausts the thread limit, so each job's pools follow its cores.
       env: {
-        ...environment, CI: 'true', WTR_PORT: String(port),
+        ...environment, CI: 'true', CI_LOCAL_REPOSITORY: repositoryRoot, WTR_PORT: String(port),
         TOKIO_WORKER_THREADS: String(Math.max(2, cores)), RAYON_NUM_THREADS: String(Math.max(2, cores)),
         UV_THREADPOOL_SIZE: String(Math.max(4, cores)),
         ...snapshotEnvironment,
@@ -665,26 +708,16 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    child.stdout.pipe(output, { end: false });
-    child.stderr.pipe(output, { end: false });
+    child.stdout?.pipe(output, { end: false });
+    child.stderr?.pipe(output, { end: false });
     const timeout = Math.max(MIN_TIMEOUT_SECONDS, TIMEOUT_FACTOR * job.cost);
     const entry = { job, child, cores, log, started: performance.now(), timeout, cpu: [], killedFor: undefined };
     running.set(job.id, entry);
     console.log(`[${formatClock(elapsed())}] start ${job.id} (${cores} cores, ${job.workspace})`);
-    // `exit`, not `close`: a leaked grandchild holding the pipes open must not keep the job alive.
-    // Whatever is left in the job's process group once its shell exits is a leak and is killed.
-    child.once('exit', (code, signal) => {
-      setTimeout(() => {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* group already empty */ }
-        child.stdout.unpipe(output);
-        child.stderr.unpipe(output);
-        output.end();
-        finish(job, entry.killedFor ? 1 : signal ? 1 : code ?? 1, entry.killedFor ?? (signal ? `signal ${signal}` : undefined));
-        schedule();
-      }, 500);
-    });
-    child.once('error', (error) => {
-      output.write(`${error.message}\n`);
+    settleJobProcess(child, output, ({ code, signal, error }) => {
+      const reason = entry.killedFor ?? (error ? `could not start: ${error.code ?? error.message}` : signal ? `signal ${signal}` : undefined);
+      finish(job, reason === undefined ? code ?? 1 : 1, reason);
+      schedule();
     });
   };
 
@@ -710,7 +743,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
   }
 
   const kill = (entry, reason) => {
-    if (entry.killedFor) return;
+    if (entry.killedFor || entry.child.pid === undefined) return;
     entry.killedFor = reason;
     console.log(`[${formatClock(elapsed())}] KILL ${entry.job.id}: ${reason}`);
     killTree(entry.child.pid, 'SIGTERM');
@@ -722,6 +755,7 @@ async function runCiLocal(argv = process.argv.slice(2), environment = process.en
     const table = processTable();
     const now = performance.now();
     for (const entry of running.values()) {
+      if (entry.child.pid === undefined) continue; // never started; its `error` event ends the job
       const age = (now - entry.started) / 1000;
       if (age > entry.timeout) {
         kill(entry, `exceeded ${Math.round(entry.timeout)} s (${TIMEOUT_FACTOR}x its ${entry.job.cost} s cost)`);

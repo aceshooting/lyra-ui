@@ -34,7 +34,8 @@ test('packs a reviewed fixture commit and checks its own budget', { skip: proces
   write('packages/lyra-ui/package.json', JSON.stringify({ name: '@aceshooting/lyra-ui', version: ide.version }));
   for (const name of ['lyra-ui', 'lyra-docs', 'lyra-gen']) write(`packages/${name}/custom-elements.json`, '{"modules":[]}');
   write('packages/lyra-ui/web-types.json', JSON.stringify({ version: ide.version }));
-  for (const type of ['css', 'html']) write(`packages/lyra-ui/vscode-${type}-data.json`, '{}');
+  write('packages/lyra-ui/vscode-html-data.json', '{"tags":[]}');
+  write('packages/lyra-ui/vscode-css-data.json', '{"properties":[]}');
   const budgetFile = 'packages/lyra-ui/scripts/package-budgets.json';
   const budgets = JSON.parse(readFileSync(join(root, budgetFile), 'utf8'));
   const maximum = budgets.companions['@aceshooting/lyra-ide'].maximum;

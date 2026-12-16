@@ -6,7 +6,7 @@ import { join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { attwCommandArguments, parsePackedConsumerArguments } from './packed-attw.mjs';
+import { attwCommandArguments, declaredTypeEntrypoints, parsePackedConsumerArguments } from './packed-attw.mjs';
 import { PACKED_TARBALL_ENVIRONMENT, packedManifest, suppliedPackedTarball, writePackedUiOverride } from './packed-tarball-input.mjs';
 import { checkPublishedCompatibilitySync, readCurrentCompatibilityContext } from '../packages/lyra-ui/scripts/check-published-compatibility.mjs';
 import { checkPublishedFieldHistorySync } from '../packages/lyra-ui/scripts/published-field-compatibility-io.mjs';
@@ -230,9 +230,13 @@ const coreRawBudget = {
   // 6,955,723 raw bytes across 23 files. The next 64-byte boundary is 6,955,776.
   // The scheduler's collapsed-column track sizing for current WebKit brings the same 23-file graph
   // to 6,955,795 raw bytes. The next 64-byte boundary is 6,955,840.
-  reviewedCoreMeasurementBytes: 6_955_795,
+  // Cross-family hardening, lazily loaded confirm/prompt dialog elements, packaging-boundary fixes
+  // and Web Awesome 3.16 parity states bring the installed graph to 7,334,536 raw bytes across 24
+  // files. Replacing the agent-tools panels' native fieldset with a labelled group brings the
+  // same graph to 7,334,680 raw bytes; the next 64-byte boundary is 7,334,720.
+  reviewedCoreMeasurementBytes: 7_334_680,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 45,
+  selectedRegressionHeadroomBytes: 40,
 };
 
 /**
@@ -441,7 +445,9 @@ const bundleEntries = {
     // changes bring the same 35-file graph to 2,837,298 raw bytes. The 35.2 shared tooltip,
     // icon registry and localization changes bring it to 2,837,588 raw bytes. The 35.2.0 version
     // stamp brings it to 2,837,713 raw bytes; the next 64-byte boundary is 2,837,760.
-    maxRawBytes: 2_837_760,
+    // Map, overlay and shared-runtime hardening bring the graph to 2,852,126 raw bytes across
+    // 33 files; the next 64-byte boundary is 2,852,160.
+    maxRawBytes: 2_852_160,
   },
   graph: {
     fixture: 'optional',
@@ -473,7 +479,9 @@ const bundleEntries = {
     // 589,569 raw bytes; the next 64-byte boundary is 589,632.
     // The shared control focus-repair option brings the same 15-file graph to 589,651 raw bytes;
     // the next 64-byte boundary is 589,696.
-    maxRawBytes: 589_696,
+    // Graph spatial, loader and shared-runtime hardening bring the same 15-file graph to
+    // 609,129 raw bytes; the next 64-byte boundary is 609,152.
+    maxRawBytes: 609_152,
   },
 };
 
@@ -1541,8 +1549,33 @@ function matchesOptionalPeer(specifier, peer) {
   return specifier === peer || specifier.startsWith(`${peer}/`);
 }
 
+/** Module ids and relative output paths with forward slashes, whatever separator the host uses. */
+function toPosixPath(path) {
+  return path.replaceAll('\\', '/');
+}
+
+/** Module ids of the whole bundle and of the chunks a page loads without any dynamic import. */
+function describeBundleGraph(graph) {
+  const moduleIds = (chunks) => chunks.flatMap((chunk) => chunk.modules.map(toPosixPath));
+  const chunksByName = new Map(graph.chunks.map((chunk) => [chunk.fileName, chunk]));
+  const pending = graph.chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
+  const initialChunkNames = new Set();
+  while (pending.length > 0) {
+    const fileName = pending.pop();
+    if (initialChunkNames.has(fileName)) continue;
+    initialChunkNames.add(fileName);
+    const chunk = chunksByName.get(fileName);
+    if (chunk) pending.push(...chunk.imports);
+  }
+  return {
+    bundledModuleIds: moduleIds(graph.chunks),
+    initialChunkNames,
+    initialModuleIds: moduleIds(graph.chunks.filter((chunk) => initialChunkNames.has(chunk.fileName))),
+  };
+}
+
 function optionalPeerForModuleId(moduleId) {
-  const normalizedId = moduleId.replaceAll('\\', '/');
+  const normalizedId = toPosixPath(moduleId);
   return optionalPeers.find(
     (peer) => matchesOptionalPeer(moduleId, peer) || normalizedId.includes(`/node_modules/${peer}/`),
   );
@@ -1620,9 +1653,7 @@ async function runBundle(fixtureDir, entry, config, noOptionalPeers, maplibreMaj
   const violations = [];
   const javascriptFiles = output.files.filter((file) => file.endsWith('.js'));
   const javascript = (await Promise.all(javascriptFiles.map((file) => readFile(file, 'utf8')))).join('\n');
-  const bundledModuleIds = graph.chunks.flatMap((chunk) =>
-    chunk.modules.map((moduleId) => moduleId.replaceAll('\\\\', '/')),
-  );
+  const { bundledModuleIds, initialChunkNames, initialModuleIds } = describeBundleGraph(graph);
   if (entry === 'compactFlagBulk') {
     assert.ok(bundledModuleIds.some(id => id.endsWith('/flags/eager-compact.js')), 'compact table was retained');
     assert.ok(!bundledModuleIds.some(id => id.includes('/flags/loaders/') || id.includes('/flags/detailed/')
@@ -1631,22 +1662,9 @@ async function runBundle(fixtureDir, entry, config, noOptionalPeers, maplibreMaj
       'compact and fallback artwork must remain independently loadable');
     assert.doesNotMatch(javascript, /data:image\/(?:webp|svg\+xml)[;,]/iu);
   }
-  const chunksByName = new Map(graph.chunks.map((chunk) => [chunk.fileName, chunk]));
-  const pendingInitialChunks = graph.chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName);
-  const initialChunkNames = new Set();
-  while (pendingInitialChunks.length > 0) {
-    const fileName = pendingInitialChunks.pop();
-    if (initialChunkNames.has(fileName)) continue;
-    initialChunkNames.add(fileName);
-    const chunk = chunksByName.get(fileName);
-    if (chunk) pendingInitialChunks.push(...chunk.imports);
-  }
-  const initialModuleIds = graph.chunks
-    .filter((chunk) => initialChunkNames.has(chunk.fileName))
-    .flatMap((chunk) => chunk.modules.map((moduleId) => moduleId.replaceAll('\\\\', '/')));
   const bundleDir = join(fixtureDir, 'bundle', entry);
   const initialFiles = output.files.filter((file) =>
-    initialChunkNames.has(relative(bundleDir, file).replaceAll('\\\\', '/')) ||
+    initialChunkNames.has(toPosixPath(relative(bundleDir, file))) ||
       (config.includeStaticFallback === true && file.endsWith('.html')),
   );
   const initialGzipBytes = (await Promise.all(
@@ -1943,6 +1961,7 @@ async function main() {
     const flagsTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.flags, {
       packageDir: flagsPackage,
       destination: tarballDir,
+      compareExports: true,
     })) ?? await pack(flagsPackage, tarballDir);
     if (migrationArtifactsDir) await preservePackedTarball({ tarballPath: flagsTarball, artifactsDir: join(migrationArtifactsDir, 'packages') });
     const mapTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.map, {
@@ -1976,6 +1995,8 @@ async function main() {
       root,
       'publint package check',
     );
+    await run(pnpm, ['exec', 'publint', 'run', '--strict', '--pack=false', flagsTarball], root, 'lyra-flags publint package check');
+    await run(pnpm, attwCommandArguments(declaredTypeEntrypoints(packedManifest(flagsTarball)), flagsTarball), root, 'lyra-flags Are The Types Wrong check');
     if (runAttw) {
       await run(
         process.execPath,

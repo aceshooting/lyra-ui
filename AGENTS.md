@@ -193,7 +193,7 @@ Full rules: **[docs/agents/coding-conventions.md](docs/agents/coding-conventions
   controls with their own checked, aggregate, or submitter lifecycle.
 - JSDoc sits DIRECTLY above `export class Lyra*` or `cem` empties the entry; check
   `custom-elements.json`.
-- Lean/full pairs (`x.class.ts`/`x-core.class.ts`) share logic via `x-shared.ts`.
+- Full/lean pairs (`x.class.ts`/`x-core.class.ts`) share logic via `x-shared.ts`.
 - Never reference internal process (audits, codenames, severity ratings, client names, local
   paths) in comments or shipped docs; the npm tarball publishes them.
 - License: MIT. TypeScript strict.

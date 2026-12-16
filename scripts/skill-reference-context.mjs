@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { changelogArchiveUrl } from '../packages/lyra-ui/scripts/archive-changelog.mjs';
@@ -155,9 +155,17 @@ function headingAnchors(text) {
   return anchors;
 }
 
-/** Fail closed if a focused shared guide's relative route or heading anchor is not packaged. */
-export function validateSharedTopicLinks(sharedTopicsDir) {
+/**
+ * Fail closed if a focused shared guide's relative route or heading anchor is not packaged.
+ * `packageRoot` is the directory that ships with the guides: a file outside it exists in a checkout
+ * but not for a reader of the package.
+ */
+export function validateSharedTopicLinks(
+  sharedTopicsDir,
+  packageRoot = path.resolve(sharedTopicsDir, '..', '..'),
+) {
   const problems = [];
+  const containedIn = realpathSync(packageRoot) + path.sep;
   for (const [topic] of SHARED_TOPICS) {
     const file = path.join(sharedTopicsDir, `${topic}.md`);
     if (!existsSync(file)) {
@@ -181,6 +189,14 @@ export function validateSharedTopicLinks(sharedTopicsDir) {
       const destination = path.resolve(path.dirname(file), linkPath || path.basename(file));
       if (!existsSync(destination)) {
         problems.push(`${topic}.md links to missing ${path.relative(sharedTopicsDir, destination)}.`);
+        continue;
+      }
+      if (!realpathSync(destination).startsWith(containedIn)) {
+        problems.push(`${topic}.md links outside the package: ${path.relative(sharedTopicsDir, destination)}.`);
+        continue;
+      }
+      if (!statSync(destination).isFile()) {
+        problems.push(`${topic}.md links to ${path.relative(sharedTopicsDir, destination)}, which is not a file.`);
         continue;
       }
       if (anchor && destination.endsWith('.md')) {

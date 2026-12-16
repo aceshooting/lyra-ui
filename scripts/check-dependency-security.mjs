@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFile, readdir, realpath, lstat } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
@@ -192,7 +192,11 @@ async function installedPackages(root, names) {
     for (const entry of entries) {
       if (entry.name.startsWith('.')) continue;
       if (entry.name.startsWith('@') && entry.isDirectory()) {
-        for (const scoped of await readdir(join(canonical, entry.name))) paths.push(join(canonical, entry.name, scoped));
+        for (const scoped of await readdir(join(canonical, entry.name), { withFileTypes: true })) {
+          if (!scoped.name.startsWith('.') && (scoped.isDirectory() || scoped.isSymbolicLink())) {
+            paths.push(join(canonical, entry.name, scoped.name));
+          }
+        }
       } else if (entry.isDirectory() || entry.isSymbolicLink()) paths.push(join(canonical, entry.name));
     }
     for (const path of paths) {
@@ -204,12 +208,17 @@ async function installedPackages(root, names) {
       queue.push(join(packageRoot, 'node_modules'));
       // pnpm places a package's dependencies beside that package in its virtual-store node_modules.
       const parent = dirname(packageRoot);
-      if (parent.includes(`${join('node_modules', '.pnpm')}/`)) {
+      if (isInVirtualStore(parent)) {
         queue.push(manifest.name.startsWith('@') ? dirname(parent) : parent);
       }
     }
   }
   return found;
+}
+
+/** Whether a directory lies inside pnpm's virtual store. */
+export function isInVirtualStore(directory, separator = sep) {
+  return directory.includes(['node_modules', '.pnpm', ''].join(separator));
 }
 
 export async function collectEvidence(root, mitigations) {

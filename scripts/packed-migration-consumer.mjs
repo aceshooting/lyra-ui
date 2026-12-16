@@ -736,6 +736,12 @@ export async function writeResolvedMigrationEntry({ fixtureDir, proof, entry = '
   }
 }
 
+/** Start a loopback server on a free port, so concurrent runs on one host cannot collide; returns its origin. */
+export async function listenOnLoopback(server) {
+  await new Promise((accept, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', accept); });
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
 /** Serve only the emitted consumer graph; browsers never resolve repository source modules. */
 export async function verifyResolvedMigrationBrowser({ bundleDir, proof, artifactsDir = join(bundleDir, 'evidence') }) {
   assertBrowserProof(proof);
@@ -761,9 +767,8 @@ export async function verifyResolvedMigrationBrowser({ bundleDir, proof, artifac
     } catch { response.writeHead(404).end(); }
   });
   // Sequential engines share one server and never exceed one browser process/page.
-  await new Promise((accept, reject) => { server.once('error', reject); server.listen(8370, '127.0.0.1', accept); });
-  const origin = 'http://127.0.0.1:8370';
   await mkdir(artifactsDir, { recursive: true });
+  const origin = await listenOnLoopback(server);
   try {
     for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
       const browser = await engine.launch({ headless: true });

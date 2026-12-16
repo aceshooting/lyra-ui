@@ -137,7 +137,8 @@ for (const [name, source] of [
   }
 }
 for (const required of [
-  `import { setLyraStyle } from '../packages/lyra-ui/src/theme/theme.js';`,
+  `import { styleScope } from './style-scope.js';`,
+  "${styleScope({ look: 'shadcn', accent: gemstone.fill })}",
   'data-lr-look=${look}',
   'data-lr-mode=${mode}',
   "sideBySide('shadcn/ui', 'shadcn')",
@@ -149,12 +150,14 @@ for (const required of [
   }
 }
 for (const unsupported of [
+  // Whole-page style calls would persist a story's choices beyond its own panel.
+  'setLyraStyle',
   'setLyraTheme',
   'themes/shadcn.css',
   'data-lr-theme=',
 ]) {
   if (shadcnStories.includes(unsupported)) {
-    throw new Error(`Shadcn stories use retired styling API ${unsupported}`);
+    throw new Error(`Shadcn stories use retired or whole-page styling API ${unsupported}`);
   }
 }
 if (docsContainerSource.includes('setLyraTheme') || docsContainerSource.includes('dataset.lrTheme')) {

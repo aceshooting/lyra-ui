@@ -20,7 +20,8 @@ export function run(command, args, cwd, label, { capture = false } = {}) {
       });
     }
     child.once('error', rejectRun);
-    child.once('exit', (code, signal) => {
+    // `close`, not `exit`: the pipes can still hold output after the process itself has exited.
+    child.once('close', (code, signal) => {
       if (code === 0) {
         resolveRun(output);
       } else {

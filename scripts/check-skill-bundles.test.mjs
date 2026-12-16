@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { compareSkillArchives, zipEntryDigests } from './check-skill-bundles.mjs';
@@ -69,4 +70,62 @@ test('changed, missing and extra entries are reported', () => {
 
 test('a non-zip buffer is rejected', () => {
   assert.throws(() => zipEntryDigests(Buffer.from('not a zip')), /not a zip archive/);
+});
+
+test('the packaged archives in the repository parse', () => {
+  for (const name of ['lyra-ui', 'compose-lyra-interfaces']) {
+    assert.ok(zipEntryDigests(readFileSync(new URL(`../skills/${name}.skill`, import.meta.url))).length > 0, name);
+  }
+});
+
+test('archives that extraction tools could read differently are rejected', () => {
+  const single = (change) => {
+    const archive = zip([['a.md', 'some content']]);
+    const eocd = archive.length - 22;
+    change(archive, archive.readUInt32LE(eocd + 16), eocd);
+    return archive;
+  };
+  const both = (archive, central, localAt, centralAt, value) => {
+    archive.writeUInt16LE(value, localAt);
+    archive.writeUInt16LE(value, central + centralAt);
+  };
+  const cases = [
+    [zip([['a.md', 'one'], ['a.md', 'two']]), /duplicate zip entry/u],
+    [zip([['../a.md', 'one']]), /unsafe zip entry name/u],
+    [zip([['/a.md', 'one']]), /unsafe zip entry name/u],
+    [zip([['a\\b.md', 'one']]), /unsafe zip entry name/u],
+    [Buffer.concat([zip([['a.md', 'one']]), Buffer.from('trailing')]), /not a zip archive/u],
+    [Buffer.concat([Buffer.from('prefix'), zip([['a.md', 'one']])]), /central directory/u],
+    [single((archive) => archive.write('b.md', 30)), /local header differs/u],
+    [single((archive) => archive.writeUInt32LE(0, 14)), /local header differs/u],
+    [single((archive, central) => { archive.writeUInt32LE(7, 14); archive.writeUInt32LE(7, central + 16); }), /checksum mismatch/u],
+    [single((archive, central) => { archive.writeUInt32LE(99, 22); archive.writeUInt32LE(99, central + 24); }), /size mismatch/u],
+    [single((archive, central) => archive.writeUInt32LE(0xfffff, central + 20)), /entry bounds/u],
+    [single((archive, central) => archive.writeUInt32LE(0xfffff, central + 42)), /local header/u],
+    [single((archive, central) => both(archive, central, 6, 8, 0x0008)), /unsupported zip flags/u],
+    [single((archive, central) => both(archive, central, 6, 8, 0x0001)), /unsupported zip flags/u],
+    [single((archive, central) => both(archive, central, 8, 10, 12)), /compression method/u],
+    [single((archive, central, eocd) => archive.writeUInt16LE(1, eocd + 4)), /multi-disk/u],
+    [single((archive, central, eocd) => { archive.writeUInt16LE(0, eocd + 8); archive.writeUInt16LE(0, eocd + 10); }), /more records/u],
+    [single((archive, central, eocd) => archive.writeUInt32LE(0xffffffff, eocd + 16)), /ZIP64/u],
+  ];
+  for (const [index, [archive, message]] of cases.entries()) assert.throws(() => zipEntryDigests(archive), message, `case ${index}`);
+});
+
+test('bytes that belong to no entry are rejected', () => {
+  const archive = zip([['a.md', 'one']]);
+  const eocd = archive.length - 22;
+  const central = archive.readUInt32LE(eocd + 16);
+  const padded = Buffer.concat([archive.subarray(0, central), Buffer.from('hidden'), archive.subarray(central)]);
+  padded.writeUInt32LE(central + 6, padded.length - 22 + 16);
+  assert.throws(() => zipEntryDigests(padded), /belongs to no entry/u);
+});
+
+test('an end-of-archive signature inside the archive comment is not the directory record', () => {
+  const archive = zip([['a.md', 'one']]);
+  const comment = Buffer.alloc(30, 0x20);
+  comment.writeUInt32LE(0x06054b50, 2);
+  const commented = Buffer.concat([archive, comment]);
+  commented.writeUInt16LE(comment.length, archive.length - 2);
+  assert.deepEqual(zipEntryDigests(commented).map(({ name }) => name), ['a.md']);
 });

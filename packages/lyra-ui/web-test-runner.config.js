@@ -178,6 +178,10 @@ function validateWheelCommand(payload) {
   }
 }
 
+// Buttons each page may still hold. @web/test-runner-commands' own `resetMouse()` reaches this plugin
+// too, and releasing an idle middle button pastes the Linux primary selection into a focused input.
+const heldMouseButtons = new WeakMap();
+
 const mouseCommandPlugin = {
   name: 'lyra-mouse-command',
   async executeCommand({ command, payload, session }) {
@@ -198,10 +202,13 @@ const mouseCommandPlugin = {
     if (session.browser.product !== 'webkit') {
       await page.bringToFront();
     }
+    let held = heldMouseButtons.get(page);
+    if (!held) heldMouseButtons.set(page, (held = new Set()));
     if (command === 'reset-mouse') {
-      await page.mouse.up({ button: 'left' });
-      await page.mouse.up({ button: 'middle' });
-      await page.mouse.up({ button: 'right' });
+      for (const button of held) {
+        await page.mouse.up({ button });
+        held.delete(button);
+      }
       await page.mouse.move(0, 0);
       return true;
     }
@@ -213,6 +220,9 @@ const mouseCommandPlugin = {
     }
 
     validateMouseCommand(payload);
+    const button = payload.button ?? 'left';
+    // A press that fails partway may still hold the button, so only a completed release clears it.
+    if (payload.type === 'down' || payload.type === 'click') held.add(button);
     switch (payload.type) {
       case 'move':
         await page.mouse.move(payload.position[0], payload.position[1]);
@@ -221,12 +231,14 @@ const mouseCommandPlugin = {
         await page.mouse.click(payload.position[0], payload.position[1], {
           button: payload.button,
         });
+        held.delete(button);
         return true;
       case 'down':
         await page.mouse.down({ button: payload.button });
         return true;
       case 'up':
         await page.mouse.up({ button: payload.button });
+        held.delete(button);
         return true;
     }
   },
@@ -235,10 +247,11 @@ const mouseCommandPlugin = {
 const reducedMotionPreferences = new Set(['reduce', 'no-preference']);
 const forcedColorsPreferences = new Set(['active', 'none']);
 const colorSchemePreferences = new Set(['light', 'dark', 'no-preference']);
+const contrastPreferences = new Set(['more', 'no-preference']);
 const mediaCommandPlugin = {
   name: 'lyra-media-command',
   async executeCommand({ command, payload, session }) {
-    if (command !== 'set-reduced-motion' && command !== 'set-forced-colors' && command !== 'set-color-scheme') return;
+    if (command !== 'set-reduced-motion' && command !== 'set-forced-colors' && command !== 'set-color-scheme' && command !== 'set-contrast') return;
     if (session.browser.type !== 'playwright') {
       throw new Error(`Media commands do not support browser type ${session.browser.type}.`);
     }
@@ -254,6 +267,13 @@ const mediaCommandPlugin = {
         throw new Error('Color scheme must be "light", "dark" or "no-preference".');
       }
       await session.browser.getPage(session.id).emulateMedia({ colorScheme: payload });
+      return true;
+    }
+    if (command === 'set-contrast') {
+      if (!contrastPreferences.has(payload)) {
+        throw new Error('Contrast must be "more" or "no-preference".');
+      }
+      await session.browser.getPage(session.id).emulateMedia({ contrast: payload });
       return true;
     }
     if (!forcedColorsPreferences.has(payload)) {
@@ -473,8 +493,15 @@ const testRunnerHtml = (testRunnerImport) => `
         )) resizeObserverNotice = event;
         else resizeObserverNotice = undefined;
       });
+      // Never throws: a value without a string conversion (Object.create(null)) must not spend the
+      // one-shot trip before the failure below is recorded.
+      const formatArg = (value) => {
+        try { return String(value); } catch {
+          try { return Object.prototype.toString.call(value); } catch { return '[unprintable value]'; }
+        }
+      };
       const failStrictConsole = (method, args) => {
-        const error = new Error('Unexpected browser console.' + method + ': ' + args.map(String).join(' '));
+        const error = new Error('Unexpected browser console.' + method + ': ' + args.map(formatArg).join(' '));
         globalThis.__LYRA_WTR_CONSOLE_FAILURE__ = {
           name: error.name, message: error.message, stack: error.stack,
         };

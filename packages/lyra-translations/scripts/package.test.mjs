@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stageScripts } from '../../../scripts/lib/coverage/staged-script.mjs';
-import { buildTranslations, parseStringLiteral } from './build.mjs';
+import { englishDefaultsModuleSource } from '../../lyra-ui/scripts/locale-english-defaults.mjs';
+import { assembledCatalogKeys, buildTranslations as assemble, parseStringLiteral } from './build.mjs';
 import {
   relativeSpecifiersOutsideCatalog,
   retargetCatalogImports,
@@ -37,6 +38,16 @@ test('catalog boundary accepts sibling imports and rejects traversal in module s
   assert.deepEqual(relativeSpecifiersOutsideCatalog('export { x } from "../../outside.js";', 'de-CH/forms.js'), ['../../outside.js']);
   assert.deepEqual(relativeSpecifiersOutsideCatalog('import("../../outside.js")', 'de-CH/forms.js'), ['../../outside.js']);
 });
+
+/** Assemble against fixture catalogs, whose English-default list is empty unless the test supplies one. */
+function buildTranslations(options) {
+  if (options.englishDefaults === undefined && options.source !== undefined) {
+    const englishDefaults = join(dirname(options.source), 'no-english-defaults.ts');
+    writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map()));
+    return assemble({ ...options, englishDefaults });
+  }
+  return assemble(options);
+}
 
 function assemblyFixture(context, entries = {}) {
   const root = mkdtempSync(join(tmpdir(), 'lyra-translations-build-'));
@@ -86,6 +97,7 @@ function stagedAssembler(root) {
     from: join(ownPackage, '..', 'lyra-ui'), to: join(root, 'packages', 'lyra-ui'),
     files: ['scripts/translations-companion.mjs', 'scripts/is-main-module.mjs', 'src/internal/locale-english-defaults.generated.ts'],
   });
+  writeFileSync(join(root, 'packages', 'lyra-ui', 'src/internal/locale-english-defaults.generated.ts'), englishDefaultsModuleSource(new Map()));
   return { packageDir, builder, catalogs: join(root, 'packages', 'lyra-ui', 'dist', 'translations') };
 }
 
@@ -163,7 +175,7 @@ test('packs repeated catalog keys while preserving registration arguments and th
   const entries = Object.entries(strings).map(([key, value]) => key + ':' + JSON.stringify(value));
   const { source, target } = assemblyFixture(context);
   const runtime = 'import{registerLyraLocale}from"../../internal/localization-runtime.js";';
-  async function assemble(properties) {
+  async function assembleFrench(properties) {
     const catalog = runtime + 'const strings={' + properties.join(',') + '};registerLyraLocale("fr",strings,{dir:"ltr"});';
     writeFileSync(join(source, 'fr.js'), catalog);
     buildTranslations({ source, target });
@@ -174,7 +186,7 @@ test('packs repeated catalog keys while preserving registration arguments and th
     return { output, call, original: retargetCatalogImports(catalog) };
   }
   for (const lastValue of ['"Open"', '"left|right"', '"a|b~c"', '"a|b~c\\u001fd"', "'single quoted'", '`template $1\\nline`', '"\\x41"']) {
-    const { call, output, original } = await assemble([...entries, 'documentEditorParagraphLast:' + lastValue]);
+    const { call, output, original } = await assembleFrench([...entries, 'documentEditorParagraphLast:' + lastValue]);
     assert.ok(Buffer.byteLength(output) < Buffer.byteLength(original));
     assert.equal(output.includes('Object.fromEntries'), false);
     assert.equal(call[0], 'fr');
@@ -191,7 +203,7 @@ test('packs repeated catalog keys while preserving registration arguments and th
     assert.deepEqual(call[2], { dir: 'ltr' });
   }
   // Interpolated template literals stay untouched rather than being misparsed as plain strings.
-  const interpolated = await assemble([...entries, 'documentEditorParagraphLast:`hi ${"x"}`']);
+  const interpolated = await assembleFrench([...entries, 'documentEditorParagraphLast:`hi ${"x"}`']);
   assert.equal(interpolated.output, interpolated.original);
   // Invalid escapes fall back cleanly to the array form without throwing or corrupting the value.
   writeFileSync(join(source, 'fr.js'), runtime + 'const strings={' + [...entries, 'documentEditorParagraphLast:"\\01"'].join(',') + '};registerLyraLocale("fr",strings,{dir:"ltr"});');
@@ -200,21 +212,21 @@ test('packs repeated catalog keys while preserving registration arguments and th
   assert.equal(octalOutput.includes('["Open"'), true);
   assert.equal(octalOutput.includes('"\\01"'), true);
   const mixed = Array.from({ length: 250 }, (_, i) => (i % 2 ? 'first' : 'second') + i + ':"Open"');
-  const { call, output, original } = await assemble(mixed);
+  const { call, output, original } = await assembleFrench(mixed);
   assert.ok(Buffer.byteLength(output) < Buffer.byteLength(original));
   assert.deepEqual(Object.entries(call[1]), mixed.map(property => [property.split(':')[0], 'Open']));
   const plural = { one: '{count} item', many: '{count} items', other: '{count} items' };
   const withPlurals = entries.map((entry, i) => i % 7 === 3
     ? entry.split(':')[0] + ':{' + Object.entries(plural).map(([category, text]) => category + ':' + JSON.stringify(text)).join(',') + '}'
     : entry);
-  const pluralBuild = await assemble([...withPlurals, "documentEditorSingle:{one:'a',other:'b'}"]);
+  const pluralBuild = await assembleFrench([...withPlurals, "documentEditorSingle:{one:'a',other:'b'}"]);
   assert.ok(Buffer.byteLength(pluralBuild.output) < Buffer.byteLength(pluralBuild.original));
   assert.deepEqual(Object.entries(pluralBuild.call[1]), [
     ...Object.entries(strings).map(([key, value], i) => [key, i % 7 === 3 ? plural : value]),
     ['documentEditorSingle', { one: 'a', other: 'b' }],
   ]);
   for (const properties of [[], ['short:"small"'], ['plural:{one:"a",other:"b"}']]) {
-    const { output, original } = await assemble(properties);
+    const { output, original } = await assembleFrench(properties);
     assert.equal(output, original);
   }
 });
@@ -224,21 +236,21 @@ test('omits only the listed English-default messages and fails when the list and
   const catalog = runtime + `const strings={keep:"Garder",same:"Same",tick:\`T\`,'quoted':"Q",plural:{one:"un",other:"x{y}"},tail:'T'};registerLyraLocale("fr",strings);`;
   const { source, target } = assemblyFixture(context, { 'fr/forms.js': catalog, 'fr/data.js': 'export {};\n', 'de/forms.js': catalog });
   const englishDefaults = join(source, '..', 'english.ts');
-  writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'same tick quoted plural tail',\n};\n");
+  writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['fr', ['same', 'tick', 'quoted', 'plural', 'tail']]])));
   buildTranslations({ source, target, englishDefaults });
   const output = readFileSync(join(target, 'fr/forms.js'), 'utf8');
   assert.match(output, /const strings=\{keep:"Garder"\};registerLyraLocale\("fr",strings\);$/u);
   assert.match(readFileSync(join(target, 'de/forms.js'), 'utf8'), /same:"Same"/u);
-  writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'same absent',\n};\n");
+  writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['fr', ['same', 'absent']]])));
   assert.throws(() => buildTranslations({ source, target, englishDefaults }), /fr: the published catalogs do not carry exactly/u);
   // The same key removed from two slices does not stand in for a listed key that is absent.
   writeFileSync(join(source, 'fr/data.js'), catalog);
-  writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'same absent',\n};\n");
+  writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['fr', ['same', 'absent']]])));
   assert.throws(() => buildTranslations({ source, target, englishDefaults }), /fr: the published catalogs do not carry exactly/u);
   writeFileSync(join(source, 'fr/data.js'), 'export {};\n');
   for (const broken of ['const strings={a:1};', 'const strings={a:`${x}`};', 'const strings={a:"open', 'const strings={a:{one:"x"', 'const strings={a b};']) {
     writeFileSync(join(source, 'fr/forms.js'), broken);
-    writeFileSync(englishDefaults, "export const LOCALE_ENGLISH_DEFAULT_KEYS = {\n  'fr': 'a',\n};\n");
+    writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['fr', ['a']]])));
     assert.throws(() => buildTranslations({ source, target, englishDefaults }), /catalog module/u, broken);
   }
 });
@@ -292,4 +304,56 @@ test('parseStringLiteral decodes ECMAScript string and template escapes and reje
   for (const invalid of ["'\\01'", "'\\1'", '"\\x4g"', '"\\u123"', '"\\u{}"', '"\\u{12"', '"\\u{110000}"']) {
     assert.equal(parseStringLiteral(invalid), undefined, invalid);
   }
+});
+
+test('a refused assembly keeps the previous output and leaves no staging directory', context => {
+  const { source, target } = assemblyFixture(context, { 'fr.js': 'export const locale = 1;\n' });
+  const englishDefaults = join(source, '..', 'english.ts');
+  buildTranslations({ source, target });
+  const kept = readdirSync(join(source, '..')).sort();
+  writeFileSync(join(source, 'de.js'), `export { value } from '../../outside.js';\n`);
+  assert.throws(() => buildTranslations({ source, target }), /imports outside the catalog tree/u);
+  rmSync(join(source, 'de.js'));
+  writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['sw', ['close']]])));
+  assert.throws(() => buildTranslations({ source, target, englishDefaults }), /sw: the published catalogs do not carry exactly/u,
+    'a listed locale that lyra-ui no longer emits is named');
+  rmSync(join(source, 'fr.js'));
+  assert.throws(() => buildTranslations({ source, target }), /emitted no locale catalogs/u);
+  assert.equal(readFileSync(join(target, 'fr.js'), 'utf8'), 'export const locale = 1;\n');
+  assert.deepEqual(readdirSync(join(source, '..')).sort(), [...kept, 'english.ts'].sort());
+});
+
+test('a top-level catalog follows the English-default list of the locale its file names', context => {
+  const catalog = 'import{registerLyraLocale}from"../internal/localization-runtime.js";const strings={keep:"Garder",same:"Same"};registerLyraLocale("pt-BR",strings);'
+    .replace('"../internal', '"../../internal');
+  const { source, target } = assemblyFixture(context, { 'pt-BR.js': catalog });
+  const englishDefaults = join(source, '..', 'english.ts');
+  writeFileSync(englishDefaults, englishDefaultsModuleSource(new Map([['pt-br', ['same']]])));
+  buildTranslations({ source, target, englishDefaults });
+  assert.match(readFileSync(join(target, 'pt-BR.js'), 'utf8'), /const strings=\{keep:"Garder"\};/u);
+});
+
+test('message text and comments that read like imports are not module specifiers', context => {
+  const catalog = `import{registerLyraLocale}from"../../internal/localization-runtime.js";/* from "../../x.js" */const strings={a:"Type import \\"../../../outside.js\\"",b:'from "../../../y.js"',c:\`import("../../../z.js")\`};registerLyraLocale("fr",strings);`;
+  const { source, target } = assemblyFixture(context, { 'fr/forms.js': catalog });
+  assert.equal(buildTranslations({ source, target }), 1);
+  assert.deepEqual(relativeSpecifiersOutsideCatalog('import(`../../outside.js`)', 'fr/forms.js'), ['../../outside.js']);
+  assert.throws(() => relativeSpecifiersOutsideCatalog(String.raw`import "\x2e./../outside.js"`, 'fr/forms.js'), /escaped module specifier/u);
+});
+
+test('reads the keys of literal, compact and aggregate modules and refuses any other shape', context => {
+  const keys = Array.from({ length: 60 }, (_, index) => `documentEditorParagraph${index}`);
+  const catalog = extra => `import{registerLyraLocale}from"../../internal/localization-runtime.js";const strings={${keys.map(key => `${key}:"Open"`).join(',')}${extra}};registerLyraLocale("fr",strings);`;
+  for (const extra of ['', ',other:"x"', ',documentEditorPlural:{one:"a",other:"b"}', ',documentEditorOctal:"\\01"']) {
+    const { source, target } = assemblyFixture(context, { 'fr.js': catalog(extra) });
+    buildTranslations({ source, target });
+    const output = readFileSync(join(target, 'fr.js'), 'utf8');
+    assert.match(output, /\.split\(" "\)/u, 'the compact form');
+    const expected = [...keys, ...(extra ? [extra.slice(1, extra.indexOf(':'))] : [])];
+    assert.deepEqual(assembledCatalogKeys(output), expected);
+    assert.deepEqual(assembledCatalogKeys(catalog(extra)), expected);
+  }
+  assert.deepEqual(assembledCatalogKeys('import"./fr/forms.js";\n'), []);
+  assert.throws(() => assembledCatalogKeys('registerLyraLocale("fr",make());'), /unsupported catalog module/u);
+  assert.throws(() => assembledCatalogKeys('const strings={a:"x"+b};registerLyraLocale("fr",strings);'), /catalog module/u);
 });

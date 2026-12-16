@@ -20,7 +20,7 @@ function writeJson(file, value) {
  * Run the contract script against a repository tree built around the committed manifest, with the
  * lyra-ui and root manifests it compares against supplied by the test. Each edit mutates a clone.
  */
-function check(context, edit = () => {}) {
+function check(context, edit = () => {}, missing) {
   const repository = mkdtempSync(join(tmpdir(), 'lyra-ide-contract-'));
   context.after(() => rmSync(repository, { recursive: true, force: true }));
   const manifest = structuredClone(realManifest);
@@ -29,8 +29,9 @@ function check(context, edit = () => {}) {
   edit(manifest, ui, root);
   const ide = join(repository, 'packages/lyra-ide');
   const [script] = stageScripts({ from: packageDir, to: ide, files: ['scripts/check-package.mjs', 'scripts/sync.mjs'] });
-  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: join(repository, 'packages/lyra-ui'), files: ['scripts/is-main-module.mjs'] });
+  stageScripts({ from: join(packageDir, '..', 'lyra-ui'), to: join(repository, 'packages/lyra-ui'), files: ['scripts/is-main-module.mjs', 'scripts/companion-manifests.mjs'] });
   writeJson(join(ide, 'package.json'), manifest);
+  for (const file of ['README.md', 'LICENSE']) if (file !== missing) writeFileSync(join(ide, file), 'text\n');
   writeJson(join(repository, 'packages/lyra-ui/package.json'), ui);
   writeJson(join(repository, 'package.json'), root);
   return spawnSync(process.execPath, [script], { encoding: 'utf8' });
@@ -56,6 +57,9 @@ const violations = [
   ['a custom elements pointer to another file', manifest => { manifest.customElements = 'elsewhere.json'; }, /elsewhere\.json/u],
   ['a web-types pointer to another file', manifest => { manifest['web-types'] = 'elsewhere.json'; }, /elsewhere\.json/u],
   ['an extra published file', manifest => { manifest.files.push('stray.json'); }, /stray\.json/u],
+  ['an export that points at another file', manifest => { manifest.exports['./web-types.json'] = './custom-elements.json'; }, /web-types\.json/u],
+  ['a pack that skips the copy', manifest => { manifest.scripts.prepack = 'node ../lyra-ui/scripts/packed-manifest.mjs strip'; }, /copies fresh editor data/u],
+  ['a missing sync command', manifest => { delete manifest.scripts.sync; }, /node scripts\/sync\.mjs/u],
   ['an extra export', manifest => { manifest.exports['./stray.json'] = './stray.json'; }, /stray\.json/u],
   ['a peer range other than the workspace caret', manifest => { manifest.peerDependencies['@aceshooting/lyra-ui'] = '1.0.0'; }, /1\.0\.0/u],
   ['a runtime dependency', manifest => { manifest.dependencies = { 'left-pad': '1.0.0' }; }, /left-pad/u],
@@ -77,3 +81,9 @@ for (const [name, edit, message] of violations) {
     assert.match(result.stderr, message);
   });
 }
+
+test('refuses a published document that does not exist', context => {
+  const result = check(context, undefined, 'LICENSE');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /LICENSE is published but missing/u);
+});

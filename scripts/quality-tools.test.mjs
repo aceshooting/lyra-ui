@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-import { linkInputs, lycheeArgs, pendingDocsTag, snapshotDocsRemap } from './check-links.mjs';
-import { SHELL_SHEBANG, shellScripts } from './check-shell.mjs';
+import { linkInputs, lycheeArgs, pendingDocsTag, snapshotDocsRemap, trackedMarkdown } from './check-links.mjs';
+import { readmeFreshnessErrors } from './check-readme-freshness.mjs';
+import { scanForSecrets } from './check-secrets.mjs';
+import { SHELL_SHEBANG, checkShell, shellScripts } from './check-shell.mjs';
 import { trackedFindings } from './check-spelling.mjs';
 import { ZIZMOR_ARGS } from './check-workflow-security.mjs';
 import { PINNED_TOOLS, capturePinnedTool, extractMember, pinnedToolPath, tarEntries } from './lib/pinned-tool.mjs';
@@ -289,4 +291,139 @@ test('each check has a package script, runs in static-checks and in the local CI
     assert.match(workflow, new RegExp(`- run: pnpm( run)? ${name}$`, 'mu'), `${name} runs in ci.yml`);
     assert.match(aggregate, new RegExp(`^pnpm( run)? ${name}$`, 'mu'), `${name} runs in scripts/ci.sh`);
   }
+});
+
+async function trackedFixture(t, files) {
+  const root = await mkdtemp(join(tmpdir(), 'lyra-tracked-files-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  execFileSync('git', ['init', '--quiet'], { cwd: root });
+  for (const [file, content] of Object.entries(files)) {
+    await mkdir(dirname(join(root, file)), { recursive: true });
+    await writeFile(join(root, file), content);
+  }
+  execFileSync('git', ['add', '--all'], { cwd: root });
+  return root;
+}
+
+/** An executable that appends each argument as one line to `log`, then exits with `status`. */
+async function argumentRecorder(root, status = 0, version = '') {
+  const binary = join(root, '.git', 'recorder');
+  const log = join(root, '.git', 'arguments');
+  await writeFile(binary, `#!/usr/bin/env bash\nif [[ "$1" == --version ]]; then echo '${version}'; exit; fi\nprintf '%s\\n' "$@" >> '${log}'\nexit ${status}\n`);
+  await chmod(binary, 0o755);
+  return { binary, recorded: () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+}
+
+test('tracked-file checks see unusual file names as files', async (t) => {
+  const root = await trackedFixture(t, { '-x.md': '', 'café.md': '', 'a b.sh': '', '-e.sh': '', '[a].txt': '' });
+  assert.deepEqual(trackedMarkdown(root).sort(), ['-x.md', 'café.md']);
+  assert.deepEqual(shellScripts(root), ['-e.sh', 'a b.sh']);
+
+  const secrets = await argumentRecorder(root);
+  assert.equal(scanForSecrets({ root, bin: secrets.binary }), 0);
+  assert.deepEqual(secrets.recorded().sort(), ['--no-glob', './-e.sh', './-x.md', './[a].txt', './a b.sh', './café.md'].sort());
+});
+
+test('shellcheck receives file names after an option terminator', async (t) => {
+  const root = await trackedFixture(t, { '-e.sh': '' });
+  const shell = await argumentRecorder(root, 0, '9.9.9');
+  const target = join(root, '.git/cache/shellcheck-9.9.9/recorder');
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, readFileSync(shell.binary));
+  await chmod(target, 0o755);
+  const options = {
+    pins: { shellcheck: { version: '9.9.9', member: 'recorder' } }, cacheDir: join(root, '.git/cache'), probe: () => null,
+  };
+  assert.equal(await checkShell({ root, options }), 0);
+  assert.deepEqual(shell.recorded(), ['--external-sources', '--', '-e.sh']);
+});
+
+test('the secret scan, shell lint and link check fail when they have nothing to check', async (t) => {
+  const root = await trackedFixture(t, {});
+  const secrets = await argumentRecorder(root);
+  assert.equal(scanForSecrets({ root, bin: secrets.binary }), 1);
+  assert.deepEqual(secrets.recorded(), []);
+  assert.equal(await checkShell({ root }), 1);
+  assert.throws(() => trackedMarkdown(root), /no tracked Markdown files/u);
+});
+
+test('a secret scanner that reports findings or cannot run fails the scan', async (t) => {
+  const root = await trackedFixture(t, { 'a.txt': '' });
+  for (const status of [1, 2]) {
+    assert.equal(scanForSecrets({ root, bin: (await argumentRecorder(root, status)).binary }), 1, String(status));
+  }
+  const { binary } = await argumentRecorder(root);
+  await chmod(binary, 0o644);
+  assert.equal(scanForSecrets({ root, bin: binary }), 1, 'a scanner that cannot be executed is not a clean scan');
+  assert.equal(scanForSecrets({ root, bin: join(root, 'missing') }), 1);
+});
+
+test('the workflow linter accepts the pinned actionlint however much version output follows, and bounds its download', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'lyra-actionlint-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = read('scripts/check-workflows.sh');
+  const version = script.match(/ACTIONLINT_VERSION="([^"]+)"/u)[1];
+  const log = join(root, 'log');
+  const stub = async (name, body) => {
+    await writeFile(join(root, name), `#!/usr/bin/env bash\n${body}`);
+    await chmod(join(root, name), 0o755);
+  };
+  // A reader that closes the pipe after the first line kills this stub with SIGPIPE.
+  const actionlint = (reported) => `if [[ "$1" == -version ]]; then echo '${reported}'; for ((i = 0; i < 20000; i++)); do echo 'built with go'; done; exit; fi\necho lint >> '${log}'\n`;
+  await stub('curl', `printf '%s\\n' "$@" >> '${log}'\nexit 28\n`);
+  const run = () => spawnSync('bash', [fileURLToPath(new URL('./check-workflows.sh', import.meta.url))], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${root}:${process.env.PATH}` },
+  });
+  await stub('actionlint', actionlint(version));
+  const pinned = run();
+  assert.equal(pinned.status, 0, pinned.stderr);
+  assert.equal(readFileSync(log, 'utf8'), 'lint\n');
+
+  await rm(log);
+  await stub('actionlint', actionlint(`${version}0`));
+  if (process.platform === 'linux' && process.arch === 'x64') {
+    assert.notEqual(run().status, 0, 'another version must be replaced by the pinned download');
+    const download = readFileSync(log, 'utf8').split('\n');
+    for (const option of ['--connect-timeout', '--max-time', '--retry']) assert.ok(download.includes(option), option);
+    assert.equal(download.includes('lint'), false);
+  }
+});
+
+test('README freshness covers every count and version the READMEs state', () => {
+  const readme = `The core package provides 3 MIT-licensed custom elements that you import.
+<sub>Three of 3 custom elements.</sub>
+3 custom elements across two component families.
+
+| Family | Highlights |
+|---|---|
+| a | x |
+| b | y |
+
+All 3 tags share three guarantees.
+\`@aceshooting/lyra-ui\` source is versioned at \`1.2.3\`; \`@aceshooting/lyra-flags\` source at \`4.5.6\`
+`;
+  const input = {
+    readme, packageReadme: '`<lr-a>` `<lr-b>` `<lr-c>`', tags: new Set(['lr-a', 'lr-b', 'lr-c']),
+    familyCount: 2, uiVersion: '1.2.3', flagsVersion: '4.5.6',
+  };
+  assert.deepEqual(readmeFreshnessErrors(input), []);
+  for (const [from, to] of [
+    ['provides 3 MIT', 'provides 4 MIT'], ['of 3 custom', 'of 4 custom'], ['\n3 custom', '\n4 custom'],
+    ['All 3 tags', 'All 4 tags'], ['1.2.3', '1.2.4'], ['4.5.6', '4.5.7'], ['| b | y |\n', ''], ['across two', 'across three'],
+    ['provides 3 MIT-licensed', 'provides many'], ['| Family |', '| Families |'],
+  ]) {
+    assert.ok(readme.includes(from), from);
+    assert.equal(readmeFreshnessErrors({ ...input, readme: readme.replace(from, to) }).length, 1, to);
+  }
+  assert.equal(readmeFreshnessErrors({ ...input, familyCount: 3 }).length, 2, 'prose and table both follow the family inventory');
+  assert.match(readmeFreshnessErrors({ ...input, packageReadme: '`<lr-a>` `<lr-c>`' }).join(), /lr-b/u);
+});
+
+test('oxlint covers the test directory of every package', () => {
+  const linted = JSON.parse(read('package.json')).scripts['lint:oxlint'].split(/\s+/u);
+  const directories = readdirSync(new URL('../packages', import.meta.url))
+    .map((name) => `packages/${name}/test`)
+    .filter((directory) => existsSync(new URL(`../${directory}`, import.meta.url)));
+  assert.ok(directories.length > 3);
+  assert.deepEqual(directories.filter((directory) => !linted.includes(directory)), []);
 });

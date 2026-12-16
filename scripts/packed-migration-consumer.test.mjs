@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { X_CASES, RETAINED_ROOT } from '../packages/lyra-ui/scripts/fixtures/lyra-renames/consumer/x-cases.mjs';
 import { compatibilityKey } from '../packages/lyra-ui/scripts/published-compatibility.mjs';
 import { emptyRenameProjection } from '../packages/lyra-ui/scripts/lyra-rename-ledger.mjs';
-import { projectInstalledFieldExposures, assertInstalledFieldEventMap, assertInstalledMigrationBanner, assertInstalledRetainedField, createV24SemanticMigrationCases, selectMigrationCases, assertMigrationReport, assertBrowserProof, runMigrationProcess, verifyPackedMigrationConsumers, writeResolvedMigrationEntry } from './packed-migration-consumer.mjs';
+import { projectInstalledFieldExposures, assertInstalledFieldEventMap, assertInstalledMigrationBanner, assertInstalledRetainedField, createV24SemanticMigrationCases, listenOnLoopback, selectMigrationCases, assertMigrationReport, assertBrowserProof, runMigrationProcess, verifyPackedMigrationConsumers, writeResolvedMigrationEntry } from './packed-migration-consumer.mjs';
 
 function currentContractFromHistoricalCapture(publishedMigration) {
   const inventory = structuredClone(publishedMigration);
@@ -689,4 +689,18 @@ test('preserves exact packed bytes and inventory before temporary fixtures disap
     assert.deepEqual(JSON.parse(await readFile(join(artifactsDir, 'fixture.tgz.json'), 'utf8')), receipt);
     assert.doesNotMatch(JSON.stringify(receipt), new RegExp(root.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')));
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('consumer servers of concurrent runs never compete for one port', async () => {
+  const { createServer } = await import('node:http');
+  const servers = [createServer((request, response) => response.end('a')), createServer((request, response) => response.end('b'))];
+  try {
+    const origins = [];
+    for (const server of servers) origins.push(await listenOnLoopback(server));
+    assert.notEqual(origins[0], origins[1]);
+    for (const origin of origins) assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/u);
+    assert.equal(await (await fetch(origins[1])).text(), 'b');
+  } finally {
+    for (const server of servers) await new Promise((resolve) => server.close(resolve));
+  }
 });

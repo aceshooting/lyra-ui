@@ -2,7 +2,7 @@
 # Reconcile a completed npm write whose original hosted registry check timed out.
 set -euo pipefail
 [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
-[[ "$TAG" =~ ^(lyra-(ui|ide|translations|docs|gen|flags|map|3d))@((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
+[[ "$TAG" =~ ^(lyra-(ui|ide|translations|docs|gen|flags|map|3d|cdn))@((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]
 package=${BASH_REMATCH[1]}
 version=${BASH_REMATCH[3]}
 [[ "$TAG_OBJECT" =~ ^[a-f0-9]{40}$ && "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
@@ -27,10 +27,16 @@ gh api "$api" | jq -e --arg repo "$repo" --arg tag "$TAG" --arg sha "$SOURCE_SHA
 gh api --paginate --slurp "$api/attempts/$ATTEMPT/jobs?per_page=100" > "$temp/jobs.json"
 jq -e '
   [.[].jobs[]] as $jobs |
-  [$jobs[]|select(.name=="verify / verify" and .conclusion=="success")]|length==1' "$temp/jobs.json" >/dev/null
+  def only(name; conclusion): [$jobs[]|select(.name==name)]|length==1 and .[0].conclusion==conclusion;
+  only("verify / verify"; "success") and only("publish"; "success") and only("confirm-registry"; "failure") and
+  # Nothing else in the run may have failed or been cancelled; the feed check is skipped after a failed confirmation.
+  ([$jobs[]|select(.name!="confirm-registry" and .conclusion!="success" and .conclusion!="skipped")]==[])' "$temp/jobs.json" >/dev/null
 jq -e '
-  [.[].jobs[]|select(.name=="publish" and .conclusion=="failure")]|select(length==1)|.[0].steps as $s|
-  ([$s[]|select(.conclusion=="failure")|.name]==["Confirm the registry serves the published tarball"]) and
+  [.[].jobs[]|select(.name=="confirm-registry")|.steps[]] as $s|
+  [$s[]|select(.conclusion!="success" and .conclusion!="skipped")|.name]==["Confirm the registry serves the published tarball"]' "$temp/jobs.json" >/dev/null
+jq -e '
+  [.[].jobs[]|select(.name=="publish")|.steps[]] as $s|
+  ([$s[]|select(.conclusion!="success" and .conclusion!="skipped")]==[]) and
   ([$s[]|select(.conclusion=="success" and (.name=="Publish to npm" or .name=="Publish with protected npm token and provenance"))]|length==1) and
   (["Generate release provenance","Upload provenance to GitHub release","Generate standalone release provenance","Upload standalone release provenance"] -
    [$s[]|select(.conclusion=="success")|.name]|length==0)' "$temp/jobs.json" >/dev/null

@@ -49,6 +49,7 @@ import {
   renderChangesetPackagePlan,
 } from './changeset-release-plan.mjs';
 import { normalizeBrowserInput } from './plan-test-browsers.mjs';
+import { WORKFLOW_NAMES as PLAYWRIGHT_WORKFLOW_NAMES } from './sync-playwright-images.mjs';
 import { updateDocumentationCounts, updateReadmeStatusLine } from './update-readme-status.mjs';
 import { COVERAGE_SHARD_TOTAL } from '../packages/lyra-ui/scripts/coverage-shard-runner.mjs';
 
@@ -1013,7 +1014,7 @@ test('requires the exhaustive packed ATTW matrix in the stable release gate', ()
   assert.match(companionsJob, /cd packages\/lyra-flags && pnpm pack --pack-destination/u);
   let previousPack = companionsJob.indexOf('(cd packages/lyra-flags && pnpm pack --pack-destination');
   for (const [name, preparation] of [
-    ['lyra-map', ['build']], ['lyra-3d', ['build']], ['lyra-gen', ['build']], ['lyra-docs', ['build']],
+    ['lyra-map', []], ['lyra-3d', []], ['lyra-gen', ['build']], ['lyra-docs', ['build']],
     ['lyra-translations', ['assemble', 'lint']], ['lyra-ide', ['sync']], ['lyra-cdn', ['build']],
   ]) {
     for (const command of preparation) {
@@ -1411,7 +1412,9 @@ test('requires complete fail-closed coverage shards before the stable build gate
     'coverage artifacts must not depend on upload-artifact hidden-file behavior'
   );
 
-  assert.match(mergeJob, /if: \$\{\{ always\(\) && needs\.changes\.outputs\.runtime != 'false' \}\}/u);
+  // The condition itself is evaluated in ci-workflow-policy.test.mjs.
+  assert.match(mergeJob, /if: >-\n {6}\$\{\{ !cancelled\(\) && needs\.changes\.result == 'success' && needs\.changes\.outputs\.runtime != 'false' &&/u);
+  assert.match(mergeJob, /needs\.build_and_coverage_coverage_shard\.result == 'failure'/u, 'failed shards keep their diagnostics');
   assert.match(mergeJob, /- build_and_coverage_coverage_shard\b/u);
   assert.match(mergeJob, /- build_and_coverage_ssr_hydration\b/u);
   for (const shard of shards) {
@@ -2645,11 +2648,11 @@ test('checkout-free publishing uses the Node version exported by tagged-source v
     'publishing must inherit the verified runtime, not duplicate the repository version pin');
 });
 
-test('release packing gates the selected UI archive before collecting assets and preserves companions', () => {
+test('release packing gates every budgeted archive before collecting assets', () => {
   const workflow = readFileSync(path.join(repoRoot, '.github/workflows/release.yml'), 'utf8');
   const pack = workflow.slice(workflow.indexOf('\n  pack:\n'), workflow.indexOf('\n  release:\n'));
-  const gate = /            if \[\[ "\$name" == "@aceshooting\/lyra-ui" \]\]; then\n              node packages\/lyra-ui\/scripts\/check-package-size\.mjs --tarball "\$\{tarballs\[0\]\}"\n            fi/u.exec(pack)?.[0];
-  assert.ok(gate, 'the UI archive gate must be scoped to the actual package identity');
+  const gate = /            case "\$name" in\n[\s\S]*?\n            esac\n/u.exec(pack)?.[0];
+  assert.ok(gate, 'the archive gates must be scoped to the actual package identity');
   assert.ok(pack.indexOf(gate) > pack.indexOf('if [[ "${#tarballs[@]}" -ne 1'),
     'the gate must consume the uniquely selected archive');
   assert.ok(pack.indexOf(gate) < pack.indexOf('validate-tarball --tag "$tag"'),
@@ -2664,16 +2667,31 @@ test('release packing gates the selected UI archive before collecting assets and
     gate,
     'printf \'assets-allowed\\n\'',
   ].join('\n');
-  for (const packageName of ['@aceshooting/lyra-ui', '@aceshooting/lyra-flags', '@aceshooting/lyra-docs']) {
+  const budgeted = [...readFileSync(path.join(repoRoot, 'scripts/check-companion-package-sizes.mjs'), 'utf8')
+    .matchAll(/\{ name: '(@aceshooting\/[^']+)', directory: '[^']+', prepare:/gu)].map((match) => match[1]);
+  const published = readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(repoRoot, 'packages', entry.name, 'package.json')))
+    .map((entry) => JSON.parse(readFileSync(path.join(repoRoot, 'packages', entry.name, 'package.json'), 'utf8')))
+    .filter((manifest) => !manifest.private).map((manifest) => manifest.name);
+  assert.ok(budgeted.length >= 6);
+  for (const packageName of [...published, '@aceshooting/lyra-unknown']) {
     for (const checkerStatus of [0, 1]) {
       const result = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
         env: { ...process.env, PACKAGE_NAME: packageName, CHECKER_STATUS: String(checkerStatus) },
         encoding: 'utf8',
       });
       const isUi = packageName === '@aceshooting/lyra-ui';
-      const expectedStatus = isUi ? checkerStatus : 0;
-      assert.equal(result.status, expectedStatus, `${packageName}: ${result.stderr}`);
-      const checked = isUi ? 'packages/lyra-ui/scripts/check-package-size.mjs\n--tarball\narchive with spaces.tgz\n' : '';
+      if (!published.includes(packageName)) {
+        assert.equal(result.status, 1, 'a package without a size rule must stop the release');
+        assert.doesNotMatch(result.stdout, /assets-allowed/u);
+        continue;
+      }
+      const gated = isUi || budgeted.includes(packageName);
+      const expectedStatus = gated ? checkerStatus : 0;
+      assert.equal(result.status, expectedStatus, `${packageName}: ${result.stdout}${result.stderr}`);
+      const checked = gated
+        ? `packages/lyra-ui/scripts/check-package-size.mjs\n${isUi ? '' : `--package\n${packageName}\n`}--tarball\narchive with spaces.tgz\n`
+        : '';
       assert.equal(result.stdout, checked + (expectedStatus === 0 ? 'assets-allowed\n' : ''),
         'the exact selected archive must be checked once, and any rejection must stop asset collection');
     }
@@ -2866,24 +2884,19 @@ test('package lifecycle and root custom-elements metadata are clean-checkout saf
 });
 
 test('editor data is generated only after its manifest and parity inventory inputs are fresh', () => {
-  const upgradeScript = readFileSync(
-    path.join(repoRoot, 'scripts/upgrade.sh'),
-    'utf8'
-  );
-  const manifestIndex = upgradeScript.indexOf('pnpm manifest');
-  const inventoryIndex = upgradeScript.indexOf(
-    'check-pinned-upstream-manifests.mjs --write-inventory'
-  );
-  const editorDataIndex = upgradeScript.indexOf('run generate-editor-data');
+  const regenScript = readFileSync(path.join(repoRoot, 'scripts/regen.sh'), 'utf8');
+  const manifestIndex = regenScript.indexOf('\npnpm manifest\n');
+  const inventoryIndex = regenScript.indexOf('\npnpm --filter @aceshooting/lyra-ui component-inventory\n');
+  const editorDataIndex = regenScript.indexOf('\npnpm --filter @aceshooting/lyra-ui generate-editor-data\n');
 
-  assert.ok(manifestIndex >= 0, 'upgrade must regenerate the manifest');
+  assert.ok(manifestIndex >= 0, 'regeneration must write the manifest');
   assert.ok(
     inventoryIndex > manifestIndex,
-    'upgrade must refresh the parity inventory after the manifest'
+    'regeneration must refresh the parity inventory after the manifest'
   );
   assert.ok(
     editorDataIndex > inventoryIndex,
-    'upgrade must refresh editor data after the parity inventory passes'
+    'regeneration must refresh editor data after the parity inventory passes'
   );
 
   const lyraPackage = JSON.parse(
@@ -2899,21 +2912,15 @@ test('editor data is generated only after its manifest and parity inventory inpu
   );
 });
 
-test('upgrade packages references after measuring component quality from the final build', () => {
+test('upgrade delegates every generated artifact to the canonical regeneration script', () => {
   const upgradeScript = readFileSync(path.join(repoRoot, 'scripts/upgrade.sh'), 'utf8');
-  const lastSourceWriter = upgradeScript.indexOf('run scoped-definitions');
-  const finalBuild = upgradeScript.lastIndexOf('pnpm build');
-  const quality = upgradeScript.indexOf('generate-component-quality.mjs --write --measure-gzip');
-  const packageScript = upgradeScript.indexOf('./package.sh');
-
-  assert.ok(lastSourceWriter >= 0, 'upgrade must regenerate source-backed registrations');
-  assert.ok(finalBuild > lastSourceWriter, 'upgrade must rebuild after its source generators');
-  assert.ok(quality > finalBuild, 'component quality must measure the final built output');
-  assert.ok(packageScript > quality, 'the reference index must use the fresh measurements');
-  assert.equal(
-    (upgradeScript.match(/generate-component-quality\.mjs --write --measure-gzip/gu) ?? []).length,
-    1,
-    'upgrade must write measured component quality only once, after the final build',
+  assert.equal(exactShellCommandCount(upgradeScript, './scripts/regen.sh'), 1);
+  const beforeRegeneration = upgradeScript.slice(0, upgradeScript.indexOf('\n./scripts/regen.sh\n'));
+  assert.match(beforeRegeneration, /if \[\[ "\$\{VERIFY:-1\}" == "0" \]\]; then[\s\S]*?exit 0\nfi\n/u, 'VERIFY=0 must stop before regeneration');
+  // A second hand-kept copy of the generator list drifts in order and content.
+  assert.doesNotMatch(
+    upgradeScript,
+    /^(?:pnpm (?:manifest|registrations|build|plugin:sync)|pnpm --filter @aceshooting\/lyra-ui |node packages\/lyra-ui\/scripts\/|\.\/package\.sh)/mu,
   );
 });
 
@@ -3035,8 +3042,8 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
       writeFileSync(binary, `#!/usr/bin/env bash\nif [[ "$1" == '-p' ]]; then echo '22.23.2'; exit 0; fi\nprintf '%s\\n' '${command} '"$*" >> "$UPGRADE_TEST_LOG"\nif [[ "\${UPGRADE_TEST_FAIL_REFRESH:-0}" == '1' && "$*" == '--recursive --include-workspace-root update --depth Infinity --no-save' ]]; then exit 42; fi\nif [[ "\${UPGRADE_TEST_FAIL_DEDUPE:-0}" == '1' && "$*" == 'dedupe' ]]; then exit 43; fi\n`);
       chmodSync(binary, 0o755);
     }
-    writeFileSync(path.join(root, 'package.sh'), '#!/usr/bin/env bash\necho package.sh >> "$UPGRADE_TEST_LOG"\n');
-    chmodSync(path.join(root, 'package.sh'), 0o755);
+    writeFileSync(path.join(root, 'scripts/regen.sh'), '#!/usr/bin/env bash\necho "regen.sh $*" >> "$UPGRADE_TEST_LOG"\n');
+    chmodSync(path.join(root, 'scripts/regen.sh'), 0o755);
     const run = (verify, failRefresh = false, failDedupe = false) => {
       writeFileSync(commandLog, '');
       const env = { ...process.env, PATH: `${path.join(root, 'bin')}:/usr/bin:/bin`, UPGRADE_TEST_LOG: commandLog, UPGRADE_TEST_FAIL_REFRESH: failRefresh ? '1' : '0', UPGRADE_TEST_FAIL_DEDUPE: failDedupe ? '1' : '0' };
@@ -3069,12 +3076,12 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
     assert.match(dependencyOnly.commands, /check-managed-peer-rewrites/u);
     assert.match(dependencyOnly.commands, /sync-package-manager-docs\.mjs --write/u);
     assert.match(dependencyOnly.commands, /check-peer-compatibility\.mjs --write-current-versions/u);
-    assert.doesNotMatch(dependencyOnly.commands, /pnpm manifest|pnpm build|package\.sh|generate-component-quality|run archive-changelog/u);
+    assert.doesNotMatch(dependencyOnly.commands, /pnpm manifest|pnpm build|regen\.sh|generate-component-quality|run archive-changelog/u);
     assert.match(dependencyOnly.output, /skipped because VERIFY=0/u);
     for (const verify of ['0', undefined]) {
       const failed = run(verify, true);
       assert.match(failed.commands, /--recursive --include-workspace-root update --depth Infinity --no-save/u);
-      assert.doesNotMatch(failed.commands, /pnpm dedupe|sync-docx-engine-peer|check-peer-compatibility\.mjs --write-current-versions|pnpm manifest|pnpm build|package\.sh/u);
+      assert.doesNotMatch(failed.commands, /pnpm dedupe|sync-docx-engine-peer|check-peer-compatibility\.mjs --write-current-versions|pnpm manifest|pnpm build|regen\.sh/u);
       assert.doesNotMatch(failed.output, /Dependencies upgraded|regeneration complete/u);
     }
     for (const verify of ['0', undefined]) {
@@ -3082,17 +3089,15 @@ test('upgrade dependency-only mode refreshes and deduplicates transitive depende
       assert.ok(failed.commands.indexOf('pnpm dedupe\n') > failed.commands.indexOf(refreshCommand));
       assert.equal(exactShellCommandCount(failed.commands, 'pnpm dedupe'), 1);
       assert.doesNotMatch(failed.commands, /lock\.toolchain\.vite/u);
-      assert.doesNotMatch(failed.commands, /sync-docx-engine-peer|check-peer-compatibility\.mjs --write-current-versions|pnpm manifest|pnpm build|package\.sh|generate-component-quality/u);
+      assert.doesNotMatch(failed.commands, /sync-docx-engine-peer|check-peer-compatibility\.mjs --write-current-versions|pnpm manifest|pnpm build|regen\.sh|generate-component-quality/u);
       assert.doesNotMatch(failed.output, /Dependencies upgraded|regeneration complete/u);
     }
     const full = run(undefined);
     assert.equal(exactShellCommandCount(full.commands, 'pnpm dedupe'), 1);
     assert.ok(full.commands.indexOf('pnpm dedupe\n') > full.commands.indexOf(refreshCommand));
     assert.ok(full.commands.indexOf('node scripts/sync-docx-engine-peer.mjs') > full.commands.indexOf('pnpm dedupe\n'));
-    assert.match(full.commands, /pnpm manifest/u);
-    assert.match(full.commands, /package\.sh/u);
-    assert.match(full.commands, /pnpm build/u);
-    assert.match(full.commands, /generate-component-quality\.mjs --write --measure-gzip/u);
+    assert.equal(full.commands.split('\n').filter((line) => line === 'regen.sh ').length, 1, 'regeneration runs once, without visual promotion');
+    assert.ok(full.commands.indexOf('regen.sh') > full.commands.indexOf('check-peer-compatibility.mjs --write-current-versions'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -3525,7 +3530,7 @@ test('static and local CI run the release-tooling self-tests and package-manager
   const toolingCommand = rootPackage.scripts['check:release-tooling'];
   assert.equal(
     toolingCommand,
-    'node --test scripts/prepare-artifacts.test.mjs scripts/prepare-source-contracts.test.mjs scripts/prepare-candidate-source.test.mjs scripts/release-prepare.test.mjs scripts/release-integrity.test.mjs scripts/verify-npm-publication.test.mjs scripts/check-peer-compatibility.test.mjs scripts/check-node-version.test.mjs scripts/sync-package-manager-docs.test.mjs scripts/sync-playwright-images.test.mjs scripts/update-framework-recipe-versions.test.mjs scripts/ci-workflow-policy.test.mjs scripts/prepare-codecov-lcov.test.mjs scripts/prepare-codecov-lcov.property.test.mjs scripts/quality-tools.test.mjs scripts/release-sbom.test.mjs && node scripts/sync-package-manager-docs.mjs --check',
+    'node --test scripts/prepare-artifacts.test.mjs scripts/prepare-source-contracts.test.mjs scripts/prepare-candidate-source.test.mjs scripts/release-prepare.test.mjs scripts/release-integrity.test.mjs scripts/verify-npm-publication.test.mjs scripts/check-peer-compatibility.test.mjs scripts/check-node-version.test.mjs scripts/sync-package-manager-docs.test.mjs scripts/sync-playwright-images.test.mjs scripts/update-framework-recipe-versions.test.mjs scripts/ci-workflow-policy.test.mjs scripts/browser-sweep-scripts.test.mjs scripts/prepare-codecov-lcov.test.mjs scripts/prepare-codecov-lcov.property.test.mjs scripts/quality-tools.test.mjs scripts/release-sbom.test.mjs && node scripts/sync-package-manager-docs.mjs --check',
     'one root command must keep all release-tooling unit tests and synchronized package-manager prose together',
   );
 
@@ -3842,11 +3847,8 @@ test('every Playwright container image tracks the pinned playwright dependency',
   // The browser jobs no longer run `playwright install`; they inherit the binaries baked into the
   // image. A version skew there is silent and total -- Playwright would look for a browser build
   // the image does not carry -- so the tag is gated rather than trusted.
-  for (const file of [
-    '.github/workflows/ci.yml',
-    '.github/workflows/full-engine.yml',
-    '.github/workflows/test-all-browsers.yml',
-  ]) {
+  for (const name of PLAYWRIGHT_WORKFLOW_NAMES) {
+    const file = `.github/workflows/${name}`;
     const src = readFileSync(path.join(repoRoot, file), 'utf8');
     const tags = [...src.matchAll(/mcr\.microsoft\.com\/playwright:v([0-9.]+)-/g)].map((m) => m[1]);
     assert.ok(tags.length > 0, `${file} must run its browser jobs in the pinned Playwright image`);
@@ -4025,7 +4027,7 @@ test('CI browser provisioning preserves requested rows, native engines and real 
     [browser, runInNewContext(timeout, { fromJSON, contains, matrix: { browser } }, { timeout: 100 })]));
   assert.deepEqual(minutes, { chromium: 25, chrome: 25, edge: 25, firefox: 45, safari: 45 });
   assert.equal([...testJob.matchAll(/timeout-minutes:/gu)].length, 1);
-  assert.match(testJob, /channel-os.*playwright install-deps "\$INSTALL_BROWSER"/u);
+  assert.match(testJob, /channel-os \.\/scripts\/ci-install-browser-deps\.sh "\$INSTALL_BROWSER"/u);
   assert.match(testJob, /channel-binary.*ci-install-browser\.sh "\$INSTALL_BROWSER"/u);
   assert.match(testJob, /matrix.browser == 'chrome' \|\| matrix.browser == 'edge'/u);
   assert.match(testJob, /matrix.browser == 'edge' && 'msedge' \|\| 'chrome'/u);

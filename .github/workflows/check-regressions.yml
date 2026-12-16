@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          package-manager-cache: false
 
       - name: Check the regression toolchain
         run: |
@@ -56,7 +56,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Install Chromium and its system dependencies
-        run: pnpm --filter @aceshooting/lyra-ui exec playwright install --with-deps chromium
+        run: |
+          ./scripts/ci-install-browser-deps.sh chromium
+          timeout --kill-after=10s 300s pnpm --filter @aceshooting/lyra-ui exec playwright install chromium
 
       - name: Prove the selected tests discriminate the original source
         env:

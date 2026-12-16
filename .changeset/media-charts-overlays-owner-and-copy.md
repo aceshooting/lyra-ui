@@ -1,0 +1,16 @@
+---
+'@aceshooting/lyra-ui': major
+---
+
+Media, chart and overlay fixes, with three breaking changes:
+
+- **Breaking:** `confirm()` and `prompt()` load the dialog, button and input elements on their first call instead of with the module, so the dialog mounts asynchronously. Migration: wait for the dialog (for example with `customElements.whenDefined('lr-dialog')` and a check on the next frame) instead of querying for it right after the call. A failed load now rejects the returned promise. Both helpers accept `ownerDocument` to mount into an iframe or popup whose window has the Lyra elements registered.
+- **Breaking:** copy properties whose default was `''` now default to `undefined`, so an explicit empty string is kept: `<lr-histogram>`/`<lr-histogram-core>` `seriesLabel`, `<lr-scatter-chart>` `colorLabel`, `<lr-chart>` `y2Label` (now `null`, like `xLabel`/`yLabel`) and `<lr-image-editor>` `alt` (an explicit `alt=""` marks the preview decorative). Migration: remove `series-label=""`, `color-label=""` or `alt=""` written only to get the default text.
+- **Breaking:** `<lr-radar-chart>` and `<lr-polar-area-chart>` hide the radial scale's tick labels by default, matching the mirrored tags. Migration: set `config = { options: { scales: { r: { ticks: { display: true } } } } }` to show them. `<lr-chart type="radar">` is unchanged.
+- **Breaking:** `<lr-tooltip>` and `<lr-toast>` treat a whitespace-only `aria-label` as absent and fall back to their default names.
+- Media URLs in `<lr-image-viewer>`, `<lr-image-editor>`, `<lr-av-player>`, `<lr-video>`, `<lr-audio-waveform>`, `<lr-pan-zoom>`, `<lr-video-playlist>`, `<lr-lightbox>`, `<lr-lightbox-item>`, `<lr-attachment-chip>` and `<lr-qr-code>` are checked against the element's own document, so an element in an iframe or popup accepts only that document's custom-scheme origin.
+- Under forced colors, hover outlines in `<lr-audio-waveform>`, `<lr-av-player>`, `<lr-image-viewer>`, `<lr-sequence-playback>` and `<lr-map>` no longer replace the keyboard focus ring.
+- A pressed control mixes from its authored hover colour in `<lr-chart>`, the chart legends, `<lr-map>`, `<lr-animated-image>`, `<lr-video-playlist>`, `<lr-attachment-chip>`, `<lr-alert>` and `<lr-toast-item>`.
+- `<lr-lite-chart>` marks its prepared-data failure text with `part="description error"`, measures axis labels with its own document's fonts, and reads a shared input-limit override from a parent locale catalog. Synchronized charts ignore an Escape that is already handled or composing.
+- `<lr-histogram>`, `<lr-histogram-core>` and `<lr-notification-list>` pass a custom catalog locale to their inner components unchanged. `<lr-map>` passes the legend count to the plural `items` message.
+- `<lr-image-comparer>` and the `<lr-map>` layers panel ignore keys an earlier listener handled or that belong to text composition. `<lr-lightbox>` keeps slotted control icons decorative and out of the tab order. The `<lr-image-editor>` markup instructions join their two sentences through the localized `sentencePair` message, and its select menus and the `<lr-map>` legend scrollbar follow the theme. The `<lr-drop-zone>` overlay uses the shared interaction transition.

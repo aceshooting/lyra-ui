@@ -12,16 +12,16 @@ const ASSEMBLED = 'assembled output of scripts/build.mjs: catalogs generated fro
 
 test('every JavaScript file of the package is either measured or excluded for a stated reason', async () => {
   const { included, excluded } = await sourceInventory({ root: ROOT, include: SCOPE.include, exclude: SCOPE.exclude });
-  assert.deepEqual(included.map(entry => entry.name), ['scripts/build.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs']);
+  assert.deepEqual(included.map(entry => entry.name), SCOPE.include);
   // The assembled tree exists only after `assemble`, so it may or may not be present here.
-  assert.deepEqual(excluded.map(({ reason }) => reason).filter(reason => reason !== ASSEMBLED).sort(), [SCOPE.exclude[1].reason, 'test'].sort());
+  assert.deepEqual(excluded.map(({ reason }) => reason).filter(reason => reason !== ASSEMBLED).sort(), ['test']);
   assert.equal(excluded.find(({ reason }) => reason === 'test').count, 4);
 });
 
 test('the assembled tree is excluded wholesale and a script outside it is not', async () => {
   const root = mkdtempSync(join(tmpdir(), 'lyra-translations-scope-'));
   try {
-    for (const file of ['scripts/build.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs', 'scripts/package.test.mjs',
+    for (const file of [...SCOPE.include, 'scripts/package.test.mjs',
       'dist/fr.js', 'dist/de-CH/forms.js', 'dist/pseudo/ar-XB.js']) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), 'export {};\n');
@@ -41,7 +41,7 @@ test('the assembled tree is excluded wholesale and a script outside it is not', 
 
 test('a script nobody classified would stop the measurement', async () => {
   await assert.rejects(sourceInventory({ root: ROOT, include: ['scripts/build.mjs'], exclude: SCOPE.exclude }),
-    /Unclassified JavaScript source: scripts\/check-package\.mjs/u);
+    /Unclassified JavaScript source: scripts\/check-fresh\.mjs/u);
 });
 
 test('the floor is a percentage the package can meet', () => {
@@ -73,5 +73,5 @@ test('the command line measures its own package and fails the run when the floor
   assert.equal(metadata.package, '@aceshooting/lyra-translations');
   assert.equal(metadata.complete, true);
   assert.deepEqual(metadata.included, SCOPE.include);
-  assert.deepEqual(metadata.unloaded, ['scripts/check-package.mjs', 'scripts/coverage.mjs']);
+  assert.deepEqual(metadata.unloaded, ['scripts/check-fresh.mjs', 'scripts/check-package.mjs', 'scripts/coverage.mjs']);
 });

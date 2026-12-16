@@ -198,8 +198,8 @@ declare -Ar WTR_LANE_PORTS=(
 
 # Test All Browsers partitions each browser's complete non-coverage suite into four shards. The
 # workflow assigns each shard to a separate browser-specific runner, while an ordinary local
-# invocation still runs all four. This is distinct from full-engine.yml's eight independently-hosted
-# shards per Firefox/WebKit engine. The smaller split matters because a handful of tests (see
+# invocation still runs all four. This is distinct from full-engine.yml's ten Firefox
+# and six WebKit shards, each on its own runner. The smaller split matters because a handful of tests (see
 # src/performance.test.ts's own large-graph/large-flow benchmarks) have been observed to time out
 # only when accumulated load from hundreds of preceding files in one giant run pushes them past
 # their deadline, never when run in a ~120-file shard or standalone.
@@ -260,9 +260,30 @@ cleanup_logs() {
   exit "$exit_status"
 }
 
-trap 'exit 143' TERM
-trap 'exit 130' INT
-trap 'exit 129' HUP
+# Each lane runs in its own process group (`set -m` around its start), so an interrupted sweep can
+# stop every lane with all of its descendants instead of leaving browsers and servers behind.
+LANE_GROUPS=()
+stop_lanes() {
+  local group attempt alive
+  for group in "${LANE_GROUPS[@]}"; do kill -TERM -- "-$group" 2>/dev/null || true; done
+  for (( attempt = 0; attempt < 30; attempt += 1 )); do
+    alive=0
+    for group in "${LANE_GROUPS[@]}"; do if kill -0 -- "-$group" 2>/dev/null; then alive=1; fi; done
+    if (( !alive )); then return; fi
+    sleep 0.1
+  done
+  for group in "${LANE_GROUPS[@]}"; do kill -KILL -- "-$group" 2>/dev/null || true; done
+}
+
+interrupted() { # exit-status
+  trap '' TERM INT HUP
+  stop_lanes
+  exit "$1"
+}
+
+trap 'interrupted 143' TERM
+trap 'interrupted 130' INT
+trap 'interrupted 129' HUP
 trap cleanup_logs EXIT
 echo "lane logs: $LOG_DIR"
 
@@ -272,17 +293,25 @@ declare -A LANE_STATUS=()
 if [[ "$SERIAL" == "1" ]]; then
   for browser in "${REQUESTED_BROWSERS[@]}"; do
     step "lane: $browser (serial)"
-    # Keep the lane outside an if-condition, which would disable errexit inside its shard loop.
-    set +e
-    ( set -euo pipefail; run_browser_lane "$browser" ) 2>&1 | tee "$LOG_DIR/$browser.log"
-    LANE_STATUS[$browser]=$?
-    set -e
+    # Start the lane outside an if-condition, which would disable errexit inside its shard loop;
+    # only the `wait` is guarded. Waiting for a background lane also lets a signal interrupt the
+    # sweep at once.
+    set -m
+    ( set -o pipefail; ( set -euo pipefail; run_browser_lane "$browser" ) 2>&1 | tee "$LOG_DIR/$browser.log" ) </dev/null &
+    LANE_GROUPS=("$!")
+    set +m
+    LANE_STATUS[$browser]=0
+    wait "$!" || LANE_STATUS[$browser]=$?
+    LANE_GROUPS=()
   done
 else
   for browser in "${REQUESTED_BROWSERS[@]}"; do
     step "starting lane: $browser"
-    ( set -euo pipefail; run_browser_lane "$browser" ) >"$LOG_DIR/$browser.log" 2>&1 &
+    set -m
+    ( set -euo pipefail; run_browser_lane "$browser" ) >"$LOG_DIR/$browser.log" 2>&1 </dev/null &
     LANE_PIDS[$browser]=$!
+    LANE_GROUPS+=("$!")
+    set +m
   done
 
   for browser in "${REQUESTED_BROWSERS[@]}"; do
@@ -307,7 +336,7 @@ done
 
 if [[ "$overall" != "0" ]]; then
   for browser in "${REQUESTED_BROWSERS[@]}"; do
-    if [[ "${LANE_STATUS[$browser]}" == "1" ]]; then
+    if [[ "${LANE_STATUS[$browser]}" != "0" ]]; then
       printf '\n\033[1;31m-- failure details from %s log (%s/%s.log) --\033[0m\n' "$browser" "$LOG_DIR" "$browser"
       if grep -q '❌' "$LOG_DIR/$browser.log"; then
         grep -B 15 -A 40 '❌' "$LOG_DIR/$browser.log"

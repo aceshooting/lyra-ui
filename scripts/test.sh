@@ -125,9 +125,30 @@ cleanup_logs() {
   exit "$exit_status"
 }
 
-trap 'exit 143' TERM
-trap 'exit 130' INT
-trap 'exit 129' HUP
+# Each lane runs in its own process group (`set -m` around its start), so an interrupted sweep can
+# stop every lane with all of its descendants instead of leaving browsers and servers behind.
+LANE_GROUPS=()
+stop_lanes() {
+  local group attempt alive
+  for group in "${LANE_GROUPS[@]}"; do kill -TERM -- "-$group" 2>/dev/null || true; done
+  for (( attempt = 0; attempt < 30; attempt += 1 )); do
+    alive=0
+    for group in "${LANE_GROUPS[@]}"; do if kill -0 -- "-$group" 2>/dev/null; then alive=1; fi; done
+    if (( !alive )); then return; fi
+    sleep 0.1
+  done
+  for group in "${LANE_GROUPS[@]}"; do kill -KILL -- "-$group" 2>/dev/null || true; done
+}
+
+interrupted() { # exit-status
+  trap '' TERM INT HUP
+  stop_lanes
+  exit "$1"
+}
+
+trap 'interrupted 143' TERM
+trap 'interrupted 130' INT
+trap 'interrupted 129' HUP
 trap cleanup_logs EXIT
 echo "lane logs: $LOG_DIR"
 
@@ -311,18 +332,25 @@ if [[ "$SERIAL" == "1" ]]; then
   for lane in "${LANE_ORDER[@]}"; do
     step "lane: $lane (serial)"
     # An if-condition disables errexit throughout a called function, even when the subshell
-    # sets it again. Capture the pipeline status outside a conditional so a failed step stops
-    # its lane before a later command can replace the failure with success.
-    set +e
-    ( set -euo pipefail; run_lane "$lane" ) 2>&1 | tee "$(lane_log "$lane")"
-    LANE_STATUS[$lane]=$?
-    set -e
+    # sets it again. Start the lane outside a conditional so a failed step stops it before a
+    # later command can replace the failure with success; only the `wait` is guarded. Waiting
+    # for a background lane also lets a signal interrupt the sweep at once.
+    set -m
+    ( set -o pipefail; ( set -euo pipefail; run_lane "$lane" ) 2>&1 | tee "$(lane_log "$lane")" ) </dev/null &
+    LANE_GROUPS=("$!")
+    set +m
+    LANE_STATUS[$lane]=0
+    wait "$!" || LANE_STATUS[$lane]=$?
+    LANE_GROUPS=()
   done
 else
   for lane in "${LANE_ORDER[@]}"; do
     step "starting lane: $lane"
-    ( set -euo pipefail; run_lane "$lane" ) >"$(lane_log "$lane")" 2>&1 &
+    set -m
+    ( set -euo pipefail; run_lane "$lane" ) >"$(lane_log "$lane")" 2>&1 </dev/null &
     LANE_PIDS[$lane]=$!
+    LANE_GROUPS+=("$!")
+    set +m
   done
 
   for lane in "${LANE_ORDER[@]}"; do
@@ -340,15 +368,15 @@ for lane in "${LANE_ORDER[@]}"; do
   if [[ "${LANE_STATUS[$lane]}" == "0" ]]; then
     printf '  \033[32mPASS\033[0m  %s\n' "$lane"
   else
-    printf '  \033[31mFAIL\033[0m  %s   (log: %s/%s.log)\n' "$lane" "$LOG_DIR" "$lane"
+    printf '  \033[31mFAIL\033[0m  %s   (log: %s)\n' "$lane" "$(lane_log "$lane")"
     overall=1
   fi
 done
 
 if [[ "$overall" != "0" ]]; then
   for lane in "${LANE_ORDER[@]}"; do
-    if [[ "${LANE_STATUS[$lane]}" == "1" ]]; then
-      printf '\n\033[1;31m-- tail of %s log (%s/%s.log) --\033[0m\n' "$lane" "$LOG_DIR" "$lane"
+    if [[ "${LANE_STATUS[$lane]}" != "0" ]]; then
+      printf '\n\033[1;31m-- tail of %s log (%s) --\033[0m\n' "$lane" "$(lane_log "$lane")"
       tail -n 60 "$(lane_log "$lane")"
     fi
   done

@@ -1,6 +1,6 @@
 // Manifest contract; the data files are copied by `prepack`, so only the committed shape is checked here.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { IDE_DATA_FILES } from './sync.mjs';
@@ -22,7 +22,13 @@ assert.equal(manifest.sideEffects, false);
 assert.equal(manifest.customElements, 'custom-elements.json');
 assert.equal(manifest['web-types'], 'web-types.json');
 assert.deepEqual(manifest.files, [...IDE_DATA_FILES, 'CHANGELOG.md', 'README.md', 'LICENSE']);
-assert.deepEqual(Object.keys(manifest.exports), [...IDE_DATA_FILES.map((file) => `./${file}`), './package.json']);
+assert.deepEqual(manifest.exports, Object.fromEntries([...IDE_DATA_FILES, 'package.json'].map((file) => [`./${file}`, `./${file}`])));
+assert.equal(manifest.scripts?.sync, 'node scripts/sync.mjs');
+assert.equal(manifest.scripts?.prepack, 'node scripts/sync.mjs && node ../lyra-ui/scripts/packed-manifest.mjs strip', 'a pack copies fresh editor data first');
+assert.equal(manifest.scripts?.postpack, 'node ../lyra-ui/scripts/packed-manifest.mjs restore');
+for (const file of ['README.md', 'LICENSE']) {
+  assert.ok(existsSync(path.join(repoRoot, 'packages/lyra-ide', file)), `${file} is published but missing`);
+}
 assert.deepEqual(manifest.peerDependencies, { '@aceshooting/lyra-ui': 'workspace:^' });
 assert.equal(manifest.dependencies, undefined);
 assert.equal(manifest.version, ui.version, 'Versions move with lyra-ui through the changeset fixed group');

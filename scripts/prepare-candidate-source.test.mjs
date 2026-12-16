@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { assertPreparationInputs } from './prepare-artifacts-paths.mjs';
 import { bundlePreparedSource } from './prepare-source-bundle.mjs';
 import { validateCandidateSource, assertPreparationAuthority, preparationReceipt } from './prepare-candidate-source.mjs';
@@ -235,3 +236,93 @@ test('actual workflow selection shell checks out only the verified immutable ori
     rmSync(scratch, { recursive: true, force: true });
   }
 }));
+
+/** Commits `files` to both main and the candidate, then each `change` only to a fresh candidate. */
+function expandedFixture(run) {
+  return fixture(({ root, git, candidate: base }) => {
+    const write = (files) => {
+      for (const [file, content] of Object.entries(files)) {
+        mkdirSync(join(root, file, '..'), { recursive: true });
+        writeFileSync(join(root, file), content);
+      }
+    };
+    write({
+      'package.sh': 'true\n', 'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n", 'pnpm-lock.yaml': 'lockfileVersion: 9\n',
+      'patches/a.patch': 'patch\n', '.nvmrc': '22.0.0\n', 'knip.config.js': 'export default {};\n',
+      'package.json': JSON.stringify({ name: 'root', scripts: { build: 'true' } }),
+      'packages/lyra-gen/package.json': JSON.stringify({ name: 'gen', version: '1.0.0', scripts: { build: 'true' }, dependencies: { a: '1.0.0' }, exports: { '.': './a.js' } }),
+      'packages/lyra-gen/scripts/build.mjs': 'export {};\n', 'packages/lyra-gen/a.js': 'export {};\n',
+      'packages/lyra-gen/web-test-runner.config.mjs': 'export default {};\n',
+      '.storybook/main.js': 'export default {};\n', '.storybook/Docs.stories.js': 'export default {};\n',
+      '.storybook/token-preview.generated.js': 'export default {};\n', '.storybook/Docs.mdx': '# Docs\n',
+    });
+    git('add', '.'); git('commit', '-m', 'Expanded authority');
+    const main = git('rev-parse', 'HEAD');
+    git('update-ref', 'refs/lyra-preparation-origin/main', main);
+    const controller = join(root, 'scripts/prepare-candidate-source.mjs');
+    const cli = (command, commit) => spawnSync(process.execPath, [controller, command, root, main, commit], {
+      encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/main' },
+    });
+    const attempt = (files) => {
+      write(files);
+      const working = (() => { try { assertPreparationAuthority(root, main, main); return true; } catch { return false; } })();
+      git('add', '--all'); git('commit', '-m', 'Candidate');
+      const commit = git('rev-parse', 'HEAD');
+      git('update-ref', 'refs/lyra-preparation-origin/candidate', commit);
+      const committed = (() => { try { assertPreparationAuthority(root, main, commit); return true; } catch { return false; } })();
+      const result = { working, committed, validated: cli('validate', commit).status === 0 };
+      git('checkout', '--quiet', '--detach', main);
+      return result;
+    };
+    git('checkout', '--quiet', '--detach', main);
+    assert.ok(base);
+    run({ root, git, main, attempt });
+  });
+}
+
+test('a candidate cannot change what preparation installs or executes outside the script directories', () => expandedFixture(({ attempt }) => {
+  const gen = { name: 'gen', version: '1.0.0', scripts: { build: 'true' }, dependencies: { a: '1.0.0' }, exports: { '.': './a.js' } };
+  for (const files of [
+    { 'package.sh': 'false\n' },
+    { 'pnpm-workspace.yaml': "packages:\n  - 'other/*'\n" },
+    { 'pnpm-lock.yaml': 'lockfileVersion: 8\n' },
+    { 'patches/a.patch': 'other\n' }, { 'patches/b.patch': 'new\n' },
+    { '.nvmrc': '21.0.0\n' }, { '.npmrc': 'script-shell=./x\n' }, { '.pnpmfile.cjs': 'module.exports = {};\n' },
+    { 'packages/lyra-gen/.npmrc': 'script-shell=./x\n' },
+    { 'knip.config.js': 'throw 1;\n' }, { 'vite.config.ts': 'export default {};\n' },
+    { 'packages/lyra-gen/scripts/build.mjs': 'throw 1;\n' }, { 'packages/lyra-gen/scripts/new.mjs': 'throw 1;\n' },
+    { 'packages/lyra-gen/bin/cli.mjs': 'throw 1;\n' },
+    { 'packages/lyra-gen/web-test-runner.config.mjs': 'throw 1;\n' }, { 'packages/lyra-gen/vite.config.ts': 'throw 1;\n' },
+    { '.storybook/main.js': 'throw 1;\n' }, { '.storybook/plugins/new.js': 'throw 1;\n' },
+    { 'package.json': JSON.stringify({ name: 'root', scripts: { build: 'false' } }) },
+    { 'packages/lyra-gen/package.json': JSON.stringify({ ...gen, scripts: { build: 'true', postinstall: 'false' } }) },
+    { 'packages/lyra-gen/package.json': JSON.stringify({ ...gen, dependencies: { a: '2.0.0' } }) },
+    { 'packages/lyra-gen/package.json': JSON.stringify({ ...gen, imports: { '#a': './b.js' } }) },
+    { 'packages/lyra-gen/package.json': JSON.stringify({ ...gen, bin: './b.js' }) },
+    { 'packages/lyra-gen/package.json': JSON.stringify({ ...gen, pnpm: { overrides: {} } }) },
+    { 'packages/lyra-new/package.json': JSON.stringify({ name: 'new', scripts: { build: 'false' } }) },
+  ]) {
+    assert.deepEqual(attempt(files), { working: false, committed: false, validated: false }, JSON.stringify(files));
+  }
+}));
+
+test('a candidate may change source, docs content and the manifest fields that generation writes', () => expandedFixture(({ attempt }) => {
+  for (const files of [
+    { 'packages/lyra-gen/src/index.ts': 'export {};\n' }, { 'packages/lyra-gen/a.js': 'export const a = 1;\n' },
+    { '.storybook/Docs.stories.js': 'export const a = 1;\n' }, { '.storybook/Docs.mdx': '# Other\n' },
+    { '.storybook/token-preview.generated.js': 'export const a = 1;\n' },
+    { 'packages/lyra-gen/package.json': `${JSON.stringify({ exports: { './b': './b.js' }, dependencies: { a: '1.0.0' }, scripts: { build: 'true' }, sideEffects: false, version: '1.1.0', name: 'gen' }, null, 2)}\n` },
+  ]) {
+    assert.deepEqual(attempt(files), { working: true, committed: true, validated: true }, JSON.stringify(files));
+  }
+}));
+
+test('the repository itself satisfies the preparation authority', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const tracked = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+  const manifests = tracked.filter((file) => /^(?:packages\/[^/]+\/)?package\.json$/u.test(file));
+  assert.ok(manifests.length > 5);
+  // A build must not leave files that the inventory check would read as added tooling.
+  const ignored = execFileSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--', 'scripts', '.storybook', 'packages/*/scripts', 'packages/*/bin'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(ignored.split('\n').filter((file) => /\.(?:[cm]?[jt]s|[jt]sx|sh|py)$/u.test(file)).join('\n'), '');
+});

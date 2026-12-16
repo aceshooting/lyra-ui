@@ -6,7 +6,8 @@ import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const defaultRoot = path.resolve(path.dirname(scriptPath), '..');
-const WORKFLOW_NAMES = ['ci.yml', 'full-engine.yml', 'quality-tools.yml', 'test-all-browsers.yml', 'prepare-artifacts.yml'];
+/** Every workflow that runs a job in the Playwright container image. */
+export const WORKFLOW_NAMES = ['ci.yml', 'full-engine.yml', 'quality-tools.yml', 'test-all-browsers.yml', 'prepare-artifacts.yml'];
 
 export function pinnedPlaywright(repoRoot = defaultRoot) {
   const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
@@ -35,17 +36,18 @@ export function syncPlaywrightImages({ write, repoRoot = defaultRoot }) {
   return { version, stale };
 }
 
-const mode = process.argv[2];
-if (!isMainModule(import.meta.url)) {
-  // Imported (for example by its test): expose the functions without running the CLI.
-} else if (mode === '--write' || mode === '--check') {
+function main(args) {
+  const [mode] = args;
+  if (args.length !== 1 || !['--write', '--check'].includes(mode)) {
+    console.error('usage: node scripts/sync-playwright-images.mjs --write|--check');
+    process.exit(2);
+  }
   const { version, stale } = syncPlaywrightImages({ write: mode === '--write' });
   if (mode === '--check' && stale.length > 0) {
     console.error(`Playwright images are stale for ${version}: ${stale.join(', ')}`);
     process.exit(1);
   }
   console.log(stale.length > 0 ? `Updated Playwright ${version}: ${stale.join(', ')}` : `Playwright images match ${version}.`);
-} else if (mode) {
-  console.error('usage: node scripts/sync-playwright-images.mjs --write|--check');
-  process.exit(2);
 }
+
+if (isMainModule(import.meta.url)) main(process.argv.slice(2));

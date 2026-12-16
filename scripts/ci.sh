@@ -462,8 +462,14 @@ pnpm check:release-tooling
 step "dependency security patches and audit"
 pnpm check:dependency-security
 
+step "CI scope and local CI tooling tests"
+node --test scripts/ci-change-scope.test.mjs scripts/ci-local.test.mjs
+
 step "shared coverage tooling"
 pnpm test:coverage-tooling
+
+step "benchmark harness tests"
+pnpm test:benchmarks
 
 # This mirrors static-checks' networked upstream contract: direct public npm fetches are pinned by
 # package identity, exact version, tarball SHA-512 and manifest SHA-256, with no lifecycle process.
@@ -489,11 +495,19 @@ WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-ui test:hydration-fixtures
 step "bundle-size budgets"
 pnpm --filter @aceshooting/lyra-ui check:bundle-size
 
+step "deterministic scale budgets"
+WTR_STRICT_CONSOLE=1 pnpm --filter @aceshooting/lyra-ui test:scale
+pnpm --filter @aceshooting/lyra-ui check:scale-budgets
+
 # lyra-ui's own Chromium suite runs once, below, via test:coverage (identical
 # file set with coverage instrumentation on) -- this step only covers the
 # other workspace package(s), e.g. lyra-flags.
 step "workspace tests (non-lyra-ui)"
 pnpm --filter '!@aceshooting/lyra-ui' -r test
+
+step "map and 3D companion type and package checks"
+pnpm --filter @aceshooting/lyra-map lint
+pnpm --filter @aceshooting/lyra-3d lint
 
 step "document companion type and package checks"
 pnpm --filter @aceshooting/lyra-docs lint
@@ -625,6 +639,11 @@ pnpm storybook:check-theme
 # screenshot mismatch cannot pass here and fail only after the push.
 step "visual regression"
 pnpm --filter @aceshooting/lyra-ui test:visual
+
+step "map legend compositor"
+for legend_browser in chromium webkit; do
+  MAP_LEGEND_BROWSER="$legend_browser" pnpm --filter @aceshooting/lyra-ui test:map-legend-compositor
+done
 
 step "lyra-ui check:package-size"
 pnpm --filter @aceshooting/lyra-ui check:package-size

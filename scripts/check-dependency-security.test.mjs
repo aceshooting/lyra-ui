@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { collectEvidence, parseAudit, patchRegistrations, sha256, validateMitigations } from './check-dependency-security.mjs';
+import { collectEvidence, isInVirtualStore, parseAudit, patchRegistrations, sha256, validateMitigations } from './check-dependency-security.mjs';
 
 const mitigations = JSON.parse(await readFile(new URL('./fixtures/dependency-security.json', import.meta.url)));
 const advisory = (entry) => ({
@@ -313,4 +313,36 @@ test('collects separate reachable versions with their own source digests and sca
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('installed-package discovery ignores stray files in a scope and follows the virtual store', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'lyra-installed-packages-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = join(root, 'node_modules/.pnpm/owner@1.0.0/node_modules');
+  for (const [directory, name] of [['@scope/owner', '@scope/owner'], ['picomatch', 'picomatch']]) {
+    await mkdir(join(store, directory), { recursive: true });
+    await writeFile(join(store, directory, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
+  }
+  await writeFile(join(store, 'picomatch/index.js'), 'patched');
+  await mkdir(join(root, 'packages'));
+  await mkdir(join(root, 'node_modules/@scope'), { recursive: true });
+  await symlink(join(store, '@scope/owner'), join(root, 'node_modules/@scope/owner'));
+  await writeFile(join(root, 'node_modules/@scope/.DS_Store'), 'finder metadata');
+  await writeFile(join(root, 'node_modules/@scope/notes.txt'), 'not a package');
+  await writeFile(join(root, 'pnpm-workspace.yaml'), "patchedDependencies:\n  'picomatch@1.0.0': patches/picomatch.patch\n");
+  await writeFile(join(root, 'osv-scanner.toml'), '');
+  await mkdir(join(root, 'patches'));
+  await writeFile(join(root, 'patches/picomatch.patch'), 'patch');
+  const [evidence] = await collectEvidence(root, [{
+    advisory: 'GHSA-test', package: 'picomatch', version: '1.0.0', patch: 'patches/picomatch.patch', files: { 'index.js': '' },
+  }]);
+  assert.deepEqual(evidence.installed, [{ version: '1.0.0', files: { 'index.js': sha256('patched') } }]);
+});
+
+test('the virtual store is recognized with either path separator', () => {
+  assert.equal(isInVirtualStore('/repo/node_modules/.pnpm/owner@1.0.0/node_modules', '/'), true);
+  assert.equal(isInVirtualStore('C:\\repo\\node_modules\\.pnpm\\owner@1.0.0\\node_modules', '\\'), true);
+  for (const [directory, separator] of [
+    ['/repo/node_modules', '/'], ['/repo/node_modules/.pnpm-store/owner', '/'], ['C:\\repo\\node_modules', '\\'],
+  ]) assert.equal(isInVirtualStore(directory, separator), false, directory);
 });

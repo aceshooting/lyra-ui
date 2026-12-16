@@ -120,7 +120,13 @@ const isHydrationWarning = (message) =>
   message.type() === 'warning' && /\bhydrat(?:e|ed|es|ing|ion)\b/i.test(message.text());
 
 export async function serve(request, response, directory = staticRoot) {
-  const requestPath = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+  let requestPath;
+  try {
+    requestPath = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+  } catch {
+    response.writeHead(400).end('Bad request');
+    return;
+  }
   const relativePath = requestPath === '/' ? 'index.html' : requestPath.slice(1);
   const filePath = normalize(join(directory, relativePath));
   if (filePath !== directory && !filePath.startsWith(`${directory}${sep}`)) {
@@ -560,44 +566,50 @@ async function main() {
   }
 
   const server = createServer(serve);
-  const baseUrl = await listen(server);
-  const browser = await chromium.launch({ headless: true });
-  const smokeContext = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
-  });
-  const page = await smokeContext.newPage();
+  let browser;
+  let smokeContext;
+  let page;
   let docsContext;
-  const browserErrors = [];
-  page.on('pageerror', (error) => {
-    browserErrors.push(`${currentStoryId}: pageerror: ${String(error)}`);
-  });
-  page.on('console', (message) => {
-    if (message.type() === 'error' || isHydrationWarning(message)) {
-      browserErrors.push(`${currentStoryId}: console: ${message.text()}`);
-    }
-  });
-  page.on('requestfailed', (request) => {
-    // Storybook 11's manager fetches static docgen/story-docs service payloads for the current
-    // component; navigating to the next page cancels the in-flight ones. A missing payload still
-    // fails through the HTTP status check below.
-    if (isAbortedStorybookServiceRequest(request, baseUrl)) return;
-    browserErrors.push(
-      `${currentStoryId}: request failed: ${request.url()} (${request.failure()?.errorText ?? 'unknown error'})`,
-    );
-  });
-  page.on('response', (response) => {
-    if (response.status() >= 400) {
-      browserErrors.push(`${currentStoryId}: HTTP ${response.status()}: ${response.url()}`);
-    }
-  });
-  const docsIdForTag = (tag) => {
-    const match = componentDocs.find(({ expectedTag }) => expectedTag === tag);
-    if (!match) throw new Error(`Storybook has no docs entry for ${tag}`);
-    return match.entry.id;
-  };
 
+  // Everything that can fail after the server exists runs inside this block: a listening server or a
+  // launched browser left behind would keep the process alive after the failure.
   try {
+    const baseUrl = await listen(server);
+    browser = await chromium.launch({ headless: true });
+    smokeContext = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 1,
+    });
+    page = await smokeContext.newPage();
+    const browserErrors = [];
+    page.on('pageerror', (error) => {
+      browserErrors.push(`${currentStoryId}: pageerror: ${String(error)}`);
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error' || isHydrationWarning(message)) {
+        browserErrors.push(`${currentStoryId}: console: ${message.text()}`);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      // Storybook 11's manager fetches static docgen/story-docs service payloads for the current
+      // component; navigating to the next page cancels the in-flight ones. A missing payload still
+      // fails through the HTTP status check below.
+      if (isAbortedStorybookServiceRequest(request, baseUrl)) return;
+      browserErrors.push(
+        `${currentStoryId}: request failed: ${request.url()} (${request.failure()?.errorText ?? 'unknown error'})`,
+      );
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        browserErrors.push(`${currentStoryId}: HTTP ${response.status()}: ${response.url()}`);
+      }
+    });
+    const docsIdForTag = (tag) => {
+      const match = componentDocs.find(({ expectedTag }) => expectedTag === tag);
+      if (!match) throw new Error(`Storybook has no docs entry for ${tag}`);
+      return match.entry.id;
+    };
+
     const docsFrame = await waitForDocs(page, baseUrl, docsIdForTag('lr-checkbox'), 'dark');
     await docsFrame.waitForSelector('lr-checkbox', { timeout: 15_000 });
     const darkDocsTheme = await docsFrame.evaluate(() => {
@@ -1025,10 +1037,10 @@ async function main() {
       `Docs layout audit passed for ${docsAudit.pages} component pages across ${docsAudit.checks} desktop, narrow, and RTL checks.`,
     );
   } finally {
-    await page.close().catch(() => {});
-    await smokeContext.close().catch(() => {});
+    await page?.close().catch(() => {});
+    await smokeContext?.close().catch(() => {});
     await docsContext?.close().catch(() => {});
-    await browser.close();
+    await browser?.close();
     await new Promise((resolve) => server.close(resolve));
   }
 

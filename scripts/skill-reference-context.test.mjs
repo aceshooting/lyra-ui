@@ -7,6 +7,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -170,6 +171,29 @@ test('heading anchors retain text, Unicode and duplicate suffixes without markup
       ].join('\n'));
     }
     assert.equal(validateSharedTopicLinks(path.join(directory, 'shared')), true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('shared topic links must reach a packaged file, not merely something that exists', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'lyra-topic-links-'));
+  try {
+    const shared = path.join(directory, 'package', 'references', 'shared');
+    mkdirSync(path.join(directory, 'package', 'references', 'components'), { recursive: true });
+    mkdirSync(shared);
+    writeFileSync(path.join(directory, 'outside.md'), '# Outside');
+    writeFileSync(path.join(directory, 'package', 'CHANGELOG.md'), '# Changes');
+    symlinkSync(path.join(directory, 'outside.md'), path.join(shared, 'linked.md'));
+    const validate = (link) => {
+      for (const [topic] of SHARED_TOPICS) writeFileSync(path.join(shared, `${topic}.md`), `# Topic\n\n[link](${link})\n`);
+      return validateSharedTopicLinks(shared);
+    };
+    assert.equal(validate('../../CHANGELOG.md#changes'), true);
+    assert.throws(() => validate('../../../outside.md'), /links outside the package/u);
+    assert.throws(() => validate('./linked.md'), /links outside the package/u);
+    assert.throws(() => validate('../components'), /is not a file/u);
+    assert.throws(() => validate('../components/'), /is not a file/u);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -62,8 +62,11 @@ The workloads are 1,000 `lr-button`, a 10,000-row `lr-data-grid` and a 10,000-it
 asserts after the timed region that the real work happened. Tachometer ignores `package.json` `exports`
 maps, so the script installs the published package with `npm`, copies the local `dist/`, bundles each
 variant with the repository's esbuild from inside its own `node_modules` (the same Lit is pinned in both)
-and lets tachometer compare two plain pages. Tachometer runs through `npx` at the version pinned in
-`benchmarks/ab.mjs`; it is not a dependency. Use Playwright's Chromium (default) or `--browser-binary`.
+and lets tachometer compare two plain pages. Tachometer is not a workspace
+dependency: `benchmarks/ab-tools/` pins it with its own npm lockfile, installed with lifecycle scripts off
+except the one that downloads the ChromeDriver of the measured browser. After changing a version there, run
+`npm install --package-lock-only --ignore-scripts` in that directory. The published baseline must be the exact
+registry archive, checked against the registry's SHA-512 integrity. Use Playwright's Chromium (default) or `--browser-binary`.
 On a quiet machine the interval narrows to about 1 to 2% in four to five minutes per workload; a shared
 runner (the "A/B benchmark" job of the Quality tools workflow) resolves large changes only.
 

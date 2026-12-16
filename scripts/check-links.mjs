@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 import { runPinnedTool } from './lib/pinned-tool.mjs';
+import { trackedFiles } from './lib/tracked-files.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -28,8 +29,11 @@ export function linkInputs(files) {
   return files.filter(file => file !== 'packages/lyra-ui/llms/00-llms-txt-intro.md');
 }
 
-function trackedMarkdown(root = ROOT) {
-  return linkInputs(execFileSync('git', ['ls-files', '*.md'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean));
+/** Tracked Markdown files to check. Throws rather than let an empty list pass as "no broken links". */
+export function trackedMarkdown(root = ROOT) {
+  const files = linkInputs(trackedFiles(root, ['*.md']));
+  if (files.length === 0) throw new Error('git lists no tracked Markdown files, so no links were checked.');
+  return files;
 }
 
 export function lycheeArgs({ external = false, root = ROOT } = {}) {

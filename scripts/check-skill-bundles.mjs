@@ -7,41 +7,103 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { crc32, inflateRawSync } from 'node:zlib';
 import { isMainModule } from '../packages/lyra-ui/scripts/is-main-module.mjs';
 
 const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
+const UTF8_NAME = 0x0800;
 
-/** Returns [{ name, sha256 }] sorted by name for every file entry of a zip buffer. */
-export function zipEntryDigests(buffer) {
-  let eocd = -1;
+function endOfCentralDirectory(buffer) {
   for (let at = buffer.length - 22; at >= Math.max(0, buffer.length - 22 - 0xffff); at -= 1) {
-    if (buffer.readUInt32LE(at) === EOCD) { eocd = at; break; }
+    // The record and its comment must end the file, so a signature inside the comment is not it.
+    if (buffer.readUInt32LE(at) === EOCD && at + 22 + buffer.readUInt16LE(at + 20) === buffer.length) return at;
   }
-  if (eocd < 0) throw new Error('not a zip archive: end of central directory not found');
+  throw new Error('not a zip archive: end of central directory not found');
+}
+
+/**
+ * Returns [{ name, sha256 }] sorted by name for every file entry of a zip buffer.
+ *
+ * Accepts only the plain archives package.sh writes and rejects everything that extraction tools
+ * interpret differently, so equal digests mean equal extracted files: one disk, no ZIP64, no
+ * encryption or data descriptors, unique safe names, local headers that repeat the central record,
+ * contents that match their declared size and CRC-32, and no bytes that belong to no entry.
+ */
+export function zipEntryDigests(buffer) {
+  const eocd = endOfCentralDirectory(buffer);
   const count = buffer.readUInt16LE(eocd + 10);
-  let cursor = buffer.readUInt32LE(eocd + 16);
-  const entries = [];
-  for (let index = 0; index < count; index += 1) {
-    if (buffer.readUInt32LE(cursor) !== CENTRAL) throw new Error('corrupt zip central directory');
-    const method = buffer.readUInt16LE(cursor + 10);
-    const compressedSize = buffer.readUInt32LE(cursor + 20);
-    const nameLength = buffer.readUInt16LE(cursor + 28);
-    const extraLength = buffer.readUInt16LE(cursor + 30);
-    const commentLength = buffer.readUInt16LE(cursor + 32);
-    const localOffset = buffer.readUInt32LE(cursor + 42);
-    const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
-    cursor += 46 + nameLength + extraLength + commentLength;
-    if (buffer.readUInt32LE(localOffset) !== LOCAL) throw new Error(`corrupt zip local header for ${name}`);
-    const dataStart = localOffset + 30 + buffer.readUInt16LE(localOffset + 26) + buffer.readUInt16LE(localOffset + 28);
-    const raw = buffer.subarray(dataStart, dataStart + compressedSize);
-    if (method !== 0 && method !== 8) throw new Error(`unsupported zip compression method ${method} for ${name}`);
-    const data = method === 0 ? raw : inflateRawSync(raw);
-    entries.push({ name, sha256: createHash('sha256').update(data).digest('hex') });
+  const directorySize = buffer.readUInt32LE(eocd + 12);
+  const directoryStart = buffer.readUInt32LE(eocd + 16);
+  if (buffer.readUInt16LE(eocd + 4) !== 0 || buffer.readUInt16LE(eocd + 6) !== 0 || buffer.readUInt16LE(eocd + 8) !== count) {
+    throw new Error('unsupported multi-disk zip archive');
   }
-  return entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+  if (count === 0xffff || directorySize === 0xffffffff || directoryStart === 0xffffffff) {
+    throw new Error('unsupported ZIP64 archive');
+  }
+  if (directoryStart + directorySize !== eocd) throw new Error('corrupt zip central directory bounds');
+
+  const entries = [];
+  const names = new Set();
+  let cursor = directoryStart;
+  for (let index = 0; index < count; index += 1) {
+    if (cursor + 46 > eocd || buffer.readUInt32LE(cursor) !== CENTRAL) throw new Error('corrupt zip central directory');
+    const flags = buffer.readUInt16LE(cursor + 8);
+    const method = buffer.readUInt16LE(cursor + 10);
+    const crc = buffer.readUInt32LE(cursor + 16);
+    const compressedSize = buffer.readUInt32LE(cursor + 20);
+    const size = buffer.readUInt32LE(cursor + 24);
+    const nameLength = buffer.readUInt16LE(cursor + 28);
+    const localStart = buffer.readUInt32LE(cursor + 42);
+    const rawName = buffer.subarray(cursor + 46, cursor + 46 + nameLength);
+    cursor += 46 + nameLength + buffer.readUInt16LE(cursor + 30) + buffer.readUInt16LE(cursor + 32);
+    if (cursor > eocd) throw new Error('corrupt zip central directory');
+
+    const name = rawName.toString('utf8');
+    if (names.has(name)) throw new Error(`duplicate zip entry: ${name}`);
+    names.add(name);
+    if (!name || /^\/|\\|\0|^[A-Za-z]:|(?:^|\/)\.{1,2}(?:\/|$)/u.test(name)) throw new Error(`unsafe zip entry name: ${JSON.stringify(name)}`);
+    if ((flags & ~UTF8_NAME) !== 0) throw new Error(`unsupported zip flags 0x${flags.toString(16)} for ${name}`);
+    if (method !== 0 && method !== 8) throw new Error(`unsupported zip compression method ${method} for ${name}`);
+
+    if (localStart + 30 > directoryStart || buffer.readUInt32LE(localStart) !== LOCAL) throw new Error(`corrupt zip local header for ${name}`);
+    const localNameLength = buffer.readUInt16LE(localStart + 26);
+    const dataStart = localStart + 30 + localNameLength + buffer.readUInt16LE(localStart + 28);
+    const dataEnd = dataStart + compressedSize;
+    if (dataEnd > directoryStart) throw new Error(`corrupt zip entry bounds for ${name}`);
+    if (buffer.readUInt16LE(localStart + 6) !== flags
+      || buffer.readUInt16LE(localStart + 8) !== method
+      || buffer.readUInt32LE(localStart + 14) !== crc
+      || buffer.readUInt32LE(localStart + 18) !== compressedSize
+      || buffer.readUInt32LE(localStart + 22) !== size
+      || !buffer.subarray(localStart + 30, localStart + 30 + localNameLength).equals(rawName)) {
+      throw new Error(`zip local header differs from the central directory for ${name}`);
+    }
+
+    const raw = buffer.subarray(dataStart, dataEnd);
+    let data = raw;
+    if (method === 8) {
+      const inflated = inflateRawSync(raw, { info: true, maxOutputLength: size + 1 });
+      if (inflated.engine.bytesWritten !== raw.length) throw new Error(`trailing compressed data for ${name}`);
+      data = inflated.buffer;
+    }
+    if (data.length !== size) throw new Error(`zip size mismatch for ${name}`);
+    if (crc32(data) !== crc) throw new Error(`zip checksum mismatch for ${name}`);
+    entries.push({ name, sha256: createHash('sha256').update(data).digest('hex'), localStart, dataEnd });
+  }
+  if (cursor !== eocd) throw new Error('zip central directory holds more records than it declares');
+
+  let expectedStart = 0;
+  for (const { name, localStart, dataEnd } of [...entries].sort((left, right) => left.localStart - right.localStart)) {
+    if (localStart !== expectedStart) throw new Error(`zip data before ${name} belongs to no entry, or entries overlap`);
+    expectedStart = dataEnd;
+  }
+  if (expectedStart !== directoryStart) throw new Error('zip data before the central directory belongs to no entry');
+
+  return entries
+    .map(({ name, sha256 }) => ({ name, sha256 }))
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 }
 
 /** Returns human-readable differences between two archives' contents; empty when equivalent. */
