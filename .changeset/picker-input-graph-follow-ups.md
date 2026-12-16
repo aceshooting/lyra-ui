@@ -2,7 +2,7 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Fix leftovers in `lr-source-picker`, `lr-input`, `lr-number-input`, `lr-graph`, `lr-pagination`, `lr-knowledge-graph-explorer` and `lr-json-viewer`:
+Fix edge cases in `lr-source-picker`, `lr-input`, `lr-number-input`, `lr-graph`, `lr-pagination`, `lr-knowledge-graph-explorer` and `lr-json-viewer`:
 
 - `lr-source-picker` keeps its select-all label at full contrast while `readonly` is set, dimming only the box as the source rows do. A `lr-selection-change-request` listener that writes back the array the picker already holds, such as the one received from `lr-selection-change`, now resolves the request instead of being overridden by the proposed selection.
 - `lr-input`, `lr-number-input`, `lr-graph` and `lr-pagination`, and the built-in icons they share with other components, no longer show blank lines and indentation when an ancestor sets a preserving `white-space` such as `pre-wrap`.

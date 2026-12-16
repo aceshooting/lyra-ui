@@ -12,6 +12,7 @@ export const PACKED_TARBALL_ENVIRONMENT = Object.freeze({
   engine3d: 'LYRA_PACKED_3D_TARBALL',
   translations: 'LYRA_PACKED_TRANSLATIONS_TARBALL',
   ide: 'LYRA_PACKED_IDE_TARBALL',
+  cdn: 'LYRA_PACKED_CDN_TARBALL',
 });
 
 export const packedManifest = (tarball) => JSON.parse(execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], {

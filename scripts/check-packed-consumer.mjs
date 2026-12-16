@@ -6,6 +6,7 @@ import { join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { verifyPackedCdnPackage } from './packed-cdn-consumer.mjs';
 import { attwCommandArguments, declaredTypeEntrypoints, parsePackedConsumerArguments } from './packed-attw.mjs';
 import { PACKED_TARBALL_ENVIRONMENT, packedManifest, suppliedPackedTarball, writePackedUiOverride } from './packed-tarball-input.mjs';
 import { checkPublishedCompatibilitySync, readCurrentCompatibilityContext } from '../packages/lyra-ui/scripts/check-published-compatibility.mjs';
@@ -29,6 +30,7 @@ const docsPackage = join(root, 'packages', 'lyra-docs');
 const mapPackage = join(root, 'packages', 'lyra-map');
 const translationsPackage = join(root, 'packages', 'lyra-translations');
 const idePackage = join(root, 'packages', 'lyra-ide');
+const cdnPackage = join(root, 'packages', 'lyra-cdn');
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const binName = (name) => (process.platform === 'win32' ? `${name}.cmd` : name);
@@ -234,9 +236,11 @@ const coreRawBudget = {
   // and Web Awesome 3.16 parity states bring the installed graph to 7,334,536 raw bytes across 24
   // files. Replacing the agent-tools panels' native fieldset with a labelled group brings the
   // same graph to 7,334,680 raw bytes; the next 64-byte boundary is 7,334,720.
-  reviewedCoreMeasurementBytes: 7_334_680,
+  // The final release-candidate fixes bring the same 24-file graph to 7,347,703 raw bytes; the
+  // next 64-byte boundary is 7,347,712.
+  reviewedCoreMeasurementBytes: 7_347_703,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 40,
+  selectedRegressionHeadroomBytes: 9,
 };
 
 /**
@@ -446,8 +450,9 @@ const bundleEntries = {
     // icon registry and localization changes bring it to 2,837,588 raw bytes. The 35.2.0 version
     // stamp brings it to 2,837,713 raw bytes; the next 64-byte boundary is 2,837,760.
     // Map, overlay and shared-runtime hardening bring the graph to 2,852,126 raw bytes across
-    // 33 files; the next 64-byte boundary is 2,852,160.
-    maxRawBytes: 2_852_160,
+    // 33 files; the next 64-byte boundary is 2,852,160. The final release-candidate fixes bring it
+    // to 2,858,969 raw bytes; the next 64-byte boundary is 2,859,008.
+    maxRawBytes: 2_859_008,
   },
   graph: {
     fixture: 'optional',
@@ -480,8 +485,9 @@ const bundleEntries = {
     // The shared control focus-repair option brings the same 15-file graph to 589,651 raw bytes;
     // the next 64-byte boundary is 589,696.
     // Graph spatial, loader and shared-runtime hardening bring the same 15-file graph to
-    // 609,129 raw bytes; the next 64-byte boundary is 609,152.
-    maxRawBytes: 609_152,
+    // 609,129 raw bytes; the next 64-byte boundary is 609,152. The final release-candidate fixes
+    // bring it to 610,932 raw bytes; the next 64-byte boundary is 610,944.
+    maxRawBytes: 610_944,
   },
 };
 
@@ -600,9 +606,17 @@ for (const specifier of ['translations/fr.js', 'custom-elements.json'].map((subp
   try { resolved = import.meta.resolve(specifier); } catch { resolved = undefined; }
   if (resolved) throw new Error(specifier + ' must not resolve from lyra-ui');
 }
+for (const subpath of ['en-GB/charts.js', 'nonexistent.js', 'fr.d.ts']) {
+  const refusal = await import('@aceshooting/lyra-translations/' + subpath).then(() => 'loaded', (error) => error.code);
+  if (refusal !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw new Error(subpath + ' must not be exported: ' + refusal);
+}
 `);
   await run(pnpm, ['install', '--ignore-scripts', '--config.auto-install-peers=false'], fixtureDir, 'lyra-translations fixture install');
   await run(process.execPath, ['load.mjs'], fixtureDir, 'lyra-translations load check');
+  const manifest = packedManifest(translationsTarball);
+  const typed = ['./fr.js', './en-GB/forms.js'];
+  assert.ok(typed.every((entry) => manifest.exports[entry]?.types), 'the sampled lyra-translations entries are typed exports');
+  await run(pnpm, attwCommandArguments(typed, translationsTarball), root, 'lyra-translations Are The Types Wrong check');
 }
 
 /** lyra-ide as consumers install it: every data file resolves through its export, and the manifest field points at the manifest. */
@@ -1988,6 +2002,11 @@ async function main() {
       destination: tarballDir,
       compareExports: true,
     })) ?? await pack(idePackage, tarballDir);
+    const cdnTarball = (await suppliedPackedTarball(PACKED_TARBALL_ENVIRONMENT.cdn, {
+      packageDir: cdnPackage,
+      destination: tarballDir,
+      compareExports: true,
+    })) ?? await pack(cdnPackage, tarballDir);
 
     await run(
       pnpm,
@@ -2012,6 +2031,7 @@ async function main() {
     await verifyPackedGenConsumer({ workspace, uiTarball, genTarball, run, pnpm, root });
     await verifyPackedTranslationsPackage({ workspace, uiTarball, translationsTarball });
     await verifyPackedIdePackage({ workspace, uiTarball, ideTarball });
+    await verifyPackedCdnPackage({ workspace, uiTarball, cdnTarball, run, pnpm, root });
 
     await writeFixture(
       coreFixture,

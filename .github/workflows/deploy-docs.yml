@@ -54,7 +54,7 @@ jobs:
       contents: read
     env:
       # The flags declared in codecov.yml; scripts/ci-workflow-policy.test.mjs keeps the two lists equal.
-      BADGE_FLAGS: lyra-ui lyra-map lyra-3d lyra-docs lyra-flags lyra-ide lyra-translations
+      BADGE_FLAGS: lyra-ui lyra-map lyra-3d lyra-docs lyra-flags lyra-ide lyra-translations lyra-cdn
     outputs:
       current: ${{ steps.head.outputs.current }}
     steps:

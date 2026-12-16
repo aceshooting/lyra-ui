@@ -27,7 +27,7 @@ const withoutPaths = (text) => text.replace(/^SF:[^\r\n]+/gmu, 'SF:<source>');
 test('all seven flags route colliding package-local source names to their own package', (context) => {
   const { root } = fixture(context);
   assert.deepEqual([...CODECOV_PACKAGES].sort(), [
-    'lyra-3d', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-map', 'lyra-translations', 'lyra-ui',
+    'lyra-3d', 'lyra-cdn', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-map', 'lyra-translations', 'lyra-ui',
   ]);
   for (const packageName of CODECOV_PACKAGES) {
     const input = record('scripts/check-package.mjs');

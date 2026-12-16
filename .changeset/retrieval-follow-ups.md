@@ -2,7 +2,7 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Follow-up fixes for the graph and retrieval components.
+Fix edge cases in the graph and retrieval components.
 
 - **`lr-graph` keyboard, sizing and source search:** Arrow, Home and End keys move between graph items again when the graph sits inside another component's shadow root, such as `lr-knowledge-graph-explorer`. A `width` or `height` in `em`, `rem` or viewport units is resolved again after the graph moves to another container or document, and after a theme change. After a reconnect, `updateComplete` waits for the restarted `layered` layout load. The source search field regains its full hit area, padding and corner radius, and native `input` events from the source toolbar no longer reach listeners outside the graph.
 - **`lr-graph` 3D:** `getNodeScreenPosition()` returns `undefined` while the 3D surface has no visible box. Clearing `camera` in the same update as new data fits the new data. `fit({ padding })` on `graphColumns` keeps its padding when called before the WebGL engine is ready. An engine that fails after losing its context is released, a glow request rejected by the context loss no longer discards the engine waiting to be restored, and a glow notice goes away with the engine that caused it. A custom-node batch superseded while its result is being inspected counts as aborted, not invalid.

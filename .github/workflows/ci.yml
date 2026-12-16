@@ -783,7 +783,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # lyra-flags, lyra-docs, lyra-gen, lyra-ide, lyra-translations, lyra-map and lyra-3d tarballs for the contract job (the docs and translations
+  # lyra-flags, lyra-docs, lyra-gen, lyra-ide, lyra-translations, lyra-map, lyra-3d and lyra-cdn tarballs for the contract job (the docs and translations
   # prepacks are this run's build plus their own; lyra-ide's is a copy of lyra-ui's committed editor data).
   packed_consumer_cdn_smoke:
     name: packed-consumer / cdn smoke
@@ -976,6 +976,7 @@ jobs:
           engine3d=(artifacts/packed-companions/aceshooting-lyra-3d-*.tgz)
           translations=(artifacts/packed-companions/aceshooting-lyra-translations-*.tgz)
           ide=(artifacts/packed-companions/aceshooting-lyra-ide-*.tgz)
+          cdn=(artifacts/packed-companions/aceshooting-lyra-cdn-*.tgz)
           test "${#ui[@]}" -eq 1
           test "${#flags[@]}" -eq 1
           test "${#docs[@]}" -eq 1
@@ -984,6 +985,7 @@ jobs:
           test "${#engine3d[@]}" -eq 1
           test "${#translations[@]}" -eq 1
           test "${#ide[@]}" -eq 1
+          test "${#cdn[@]}" -eq 1
           {
             echo "LYRA_PACKED_UI_TARBALL=$PWD/${ui[0]}"
             echo "LYRA_PACKED_FLAGS_TARBALL=$PWD/${flags[0]}"
@@ -993,6 +995,7 @@ jobs:
             echo "LYRA_PACKED_3D_TARBALL=$PWD/${engine3d[0]}"
             echo "LYRA_PACKED_TRANSLATIONS_TARBALL=$PWD/${translations[0]}"
             echo "LYRA_PACKED_IDE_TARBALL=$PWD/${ide[0]}"
+            echo "LYRA_PACKED_CDN_TARBALL=$PWD/${cdn[0]}"
           } >> "$GITHUB_ENV"
       # Includes a single-component (<lr-button>) gzip-size canary, gated far tighter than the
       # core-bundle budget, to catch a PR that silently drags something heavy into the eager
@@ -1548,16 +1551,16 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        package: [lyra-3d, lyra-map, lyra-flags, lyra-ide, lyra-translations]
-    # Only the Map and 3D reports drive a browser, so only they run in the Playwright image. The
+        package: [lyra-3d, lyra-map, lyra-flags, lyra-ide, lyra-translations, lyra-cdn]
+    # Only the Map, 3D and CDN reports drive a browser, so only they run in the Playwright image. The
     # flags, IDE and translations reports are Node-only: on the hosted VM they skip the image pull
     # and container create/teardown, which measured 20-30 s and occasionally over five minutes for
     # about a minute of work. An empty image means no job container, as in test-all-browsers.yml.
     container:
-      image: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && 'mcr.microsoft.com/playwright:v1.66.0-noble' || '' }}
+      image: ${{ contains(fromJSON('["lyra-3d","lyra-map","lyra-cdn"]'), matrix.package) && 'mcr.microsoft.com/playwright:v1.66.0-noble' || '' }}
       options: --shm-size=2g
     env:
-      HOME: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && '/root' || '/home/runner' }}
+      HOME: ${{ contains(fromJSON('["lyra-3d","lyra-map","lyra-cdn"]'), matrix.package) && '/root' || '/home/runner' }}
       COVERAGE_PACKAGE: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1573,6 +1576,19 @@ jobs:
         with:
           name: lyra-ui-dist
           path: packages/lyra-ui/dist
+      # The CDN bundle reads every companion's dist.
+      - if: ${{ matrix.package == 'lyra-cdn' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-map-dist
+          path: packages/lyra-map/dist
+      - if: ${{ matrix.package == 'lyra-cdn' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lyra-3d-dist
+          path: packages/lyra-3d/dist
+      - if: ${{ matrix.package == 'lyra-cdn' }}
+        run: pnpm --filter @aceshooting/lyra-translations --filter @aceshooting/lyra-gen --filter @aceshooting/lyra-docs build
       - name: Run complete companion coverage and its floors
         env:
           LYRA_MAP_COVERAGE_BROWSER: '1'

@@ -34,3 +34,8 @@ Bundles also keep every lazy loader the package marks as pure, so importing one 
 optional-peer loader no longer retains its siblings. `input-shared.js` is no longer listed in
 `sideEffects`, so the text input base tree-shakes when unused. The development-only table that
 quiets locale fallback warnings is about eight times smaller.
+
+**Breaking: the lean `prompt-input-register.js` entry no longer registers `lr-mention-popover`.**
+It was larger than the default `lr-prompt-input.js` entry, which loads the popover only once
+suggestions are set. An application that uses the lean entry with `mentionItems` or `commandItems`
+must also import `@aceshooting/lyra-ui/components/lr-mention-popover.js`.

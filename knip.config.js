@@ -18,6 +18,8 @@ export default {
       // workflow policy test runs the docs deploy's badge steps with the runner's preinstalled jq.
       // ci-local.mjs probes the host's fontconfig with fc-match, as CI's font step does.
       ignoreBinaries: ['wtr', 'jq', 'fc-match'],
+      // storybook-browser.test.js serves this virtual module from its own Vite plugin.
+      ignoreUnresolved: ['/@id/virtual:fixture-react'],
       ignoreDependencies: [
         // Spawned by name or referenced as string data in packed-consumer checks.
         'publint',
@@ -114,6 +116,7 @@ export default {
         '@aceshooting/lyra-flags',
         '@aceshooting/lyra-gen',
         '@aceshooting/lyra-map',
+        '@aceshooting/lyra-translations',
         '@aceshooting/lyra-ui',
         // esbuild resolves the phone adapter's bare import from lyra-ui, which declares it.
         'libphonenumber-js',
@@ -124,16 +127,19 @@ export default {
       ignoreDependencies: ['@aceshooting/lyra-ui'],
     },
   },
-  // These modules export block expanders and diagnostic-code tables only for their colocated tests;
-  // a JSDoc @internal tag would ship in lyra-gen's published files.
+  // These modules export block expanders, diagnostic-code tables and a schema-cache counter only for
+  // their colocated tests; a JSDoc @internal tag would ship in lyra-gen's published files.
   ignoreIssues: {
     'packages/lyra-gen/src/catalogs/blocks.ts': ['exports'],
     'packages/lyra-gen/src/isolation.ts': ['exports'],
+    'packages/lyra-gen/src/json-admission.ts': ['exports'],
     // lyra-3d's bounded graph presentation pipeline and its viewport transactions are qualified by
     // their own tests before the engine adopts them; until then production entries do not reach them.
     'packages/lyra-3d/src/graph/presentation-{roots,work}.ts': ['files', 'types'],
     'packages/lyra-3d/src/graph/{data-appearance-work,data-columns-work,data-preparation,decorations,engine,node-mesh,ordinary-batches,scene-facts-work,spatial-appearance,spatial-appearance-admission,spatial-composite,spatial-edges,spatial-node-meshes,spatial-nodes}.ts': ['exports', 'types'],
     'packages/lyra-3d/src/core/viewport-{resources,transaction,xr}.ts': ['exports', 'types'],
+    // The pixel-ratio cap is pure arithmetic with its own unit tests.
+    'packages/lyra-3d/src/core/viewport.ts': ['exports'],
     'packages/lyra-3d/src/points/xr-label-layout.ts': ['types'],
     'packages/lyra-3d/src/model/model-prepared-types.ts': ['types'],
     // Georeferenced model placement for map scenes has no public lyra-3d entry yet; its tests own it.

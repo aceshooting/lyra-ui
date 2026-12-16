@@ -11,6 +11,7 @@
         "chrome / Node 22 / shard 1/1",
         "chromium / Node 22 / shard 1/1",
         "companion coverage / lyra-3d",
+        "companion coverage / lyra-cdn",
         "companion coverage / lyra-flags",
         "companion coverage / lyra-ide",
         "companion coverage / lyra-map",

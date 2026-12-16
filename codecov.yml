@@ -80,6 +80,9 @@ flags:
   lyra-translations:
     paths:
       - packages/lyra-translations/**
+  lyra-cdn:
+    paths:
+      - packages/lyra-cdn/**
 
 # Separate product from the coverage config above. Two bundles are reported per commit:
 # `lyra-ui-dist` -- the published package's six representative entry points, esbuild-bundled by

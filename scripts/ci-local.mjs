@@ -300,6 +300,7 @@ const PACKED_ENV = [
   'export LYRA_PACKED_3D_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-3d)"',
   'export LYRA_PACKED_TRANSLATIONS_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-translations)"',
   'export LYRA_PACKED_IDE_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-ide)"',
+  'export LYRA_PACKED_CDN_TARBALL="$(pick "$COMPANION_TARBALLS" lyra-cdn)"',
 ].join('\n');
 
 function browserEnv(browser, pages, extra = {}) {
@@ -357,9 +358,11 @@ export async function ciJobs({
     command: `cd packages/lyra-ui && node scripts/coverage-shard-runner.mjs --merge && cd ../.. && ${UI} check:coverage-floors && node scripts/prepare-codecov-lcov.mjs lyra-ui` });
 
   // companion coverage (one package tree each: coverage/ and test-results/ are per package)
-  for (const name of ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations']) {
+  for (const name of ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']) {
     add({ id: `companion-coverage:${name}`, cost: name === 'lyra-3d' ? 220 : name === 'lyra-map' ? 100 : 40,
       cores: ['lyra-3d', 'lyra-map'].includes(name) ? 4 : 2, needs: built,
+      // The CDN smoke job rebuilds the same dist.
+      ...(name === 'lyra-cdn' ? { mutex: ['pkg:lyra-cdn'] } : {}),
       env: { LYRA_MAP_COVERAGE_BROWSER: '1', LYRA_3D_COVERAGE_BROWSER: '1' },
       command: `pnpm --filter @aceshooting/${name} test:coverage && node scripts/prepare-codecov-lcov.mjs ${name}` });
   }

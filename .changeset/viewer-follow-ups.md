@@ -2,7 +2,7 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Follow-up fixes for the document viewers:
+Fix state, search and loading edge cases in the document viewers:
 
 - `lr-pdf-viewer` returns focus to the signature field after Cancel, Place or Escape, and a dismissed signature dialog places nothing while it closes. A disconnected viewer, or one whose source was just replaced, no longer answers searches, search steps or outline reads from the old document. The page holding the active match keeps its search marks after a zoom and when many matches compete for them.
 - `lr-pptx-viewer` applies `fit` and `zoom` to a replacement presentation even when the previous renderer never finished a view change.
@@ -16,6 +16,6 @@ Follow-up fixes for the document viewers:
 - `lr-highlight-layer` re-measures crowded targets as soon as it moves to another container.
 - `lr-document-compare` reports no jump or search step that a disconnect interrupted, and tolerates calls before its diff view has loaded.
 - `lr-include` stops a superseded load as soon as its source changes, loads again after a swap back to the first source, and fetches once when `reload()` follows a reconnect.
-- Sanitized SVG counts every rendered paint reference, refuses reference cycles and over-deep chains that use no `<use>`, measures every element that shares a referenced id, and applies the SVG ceilings inside nested templates. A `<use>` that copies a gradient is charged in full. Definitions that nothing renders and page links beside an SVG icon are no longer counted, and a small gradient costs each shape it paints one element.
+- Sanitized SVG counts every rendered paint reference, refuses reference cycles and over-deep chains that use no `<use>`, measures every element that shares a referenced id, and applies the SVG ceilings inside nested templates. A `<use>` that copies a gradient is charged in full. Definitions that nothing renders and page links beside an SVG icon are no longer counted, and a small gradient costs each shape it paints one element. Both `href` and `xlink:href` are followed, a marker counts once per vertex it is drawn on, and `lr-include` checks the fragment it actually inserts, reporting an over-limit SVG as `resource-too-large` (previously `network`).
 - `revealSourceKey()` on the tree, file tree, JSON, XML, mind map, trace tree, span waterfall and task list components succeeds while the first render is still waiting for its token styles. On the JSON and XML viewers it also survives a source replacement or a cleared search pending in the same task.
 - A live region moved to another document in one task starts silent there.

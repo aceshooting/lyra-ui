@@ -699,7 +699,7 @@ test('companion coverage limits runner occupancy while retaining every complete 
   assert.match(producer, /^ {6}fail-fast: false$/mu);
   assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
   const packages = producer.match(/^ {8}package: \[([^\]]+)\]$/mu)?.[1].split(',').map(name => name.trim());
-  assert.deepEqual(packages, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations']);
+  assert.deepEqual(packages, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']);
   assert.match(producer, /name: Run complete companion coverage and its floors/u);
   assert.match(producer, /^ {8}run: pnpm --filter "@aceshooting\/\$COVERAGE_PACKAGE" test:coverage$/mu);
   assert.doesNotMatch(producer, /continue-on-error|allow-lower|COVERAGE_BROWSER: ['"]?0/u);
@@ -721,8 +721,8 @@ test('selectively skipped UI coverage retains its last complete report in Codeco
   assert.match(config, /^ {2}show_carryforward_flags: true$/mu, 'PR reports disclose reused coverage');
 });
 
-test('each of the seven coverage flags owns one complete package report and a scoped README badge', () => {
-  const packages = ['lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-translations'];
+test('each of the eight coverage flags owns one complete package report and a scoped README badge', () => {
+  const packages = ['lyra-ui', 'lyra-3d', 'lyra-map', 'lyra-docs', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn'];
   const config = read('codecov.yml');
   const flags = config.slice(config.indexOf('\nflags:\n'), config.indexOf('\n# Separate product'));
   const entries = [...flags.matchAll(/^ {2}([\w-]+):\n {4}paths:\n((?: {6}- [^\n]+\n)+)/gmu)];
@@ -748,13 +748,13 @@ test('each of the seven coverage flags owns one complete package report and a sc
   const workflow = read('.github/workflows/ci.yml');
   const producer = job(workflow, 'companion_coverage');
   const matrix = producer.match(/^ {8}package: \[([^\]]+)\]$/mu)?.[1].split(',').map((name) => name.trim());
-  assert.deepEqual(matrix, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations']);
+  assert.deepEqual(matrix, ['lyra-3d', 'lyra-map', 'lyra-flags', 'lyra-ide', 'lyra-translations', 'lyra-cdn']);
   assert.deepEqual(['lyra-ui', ...matrix, 'lyra-docs'].sort(), [...packages].sort(), 'one coverage producer per flag');
   assert.match(workflow, /# release-qualification: matrix\n {2}companion_coverage:/u);
   assert.match(producer, /^ {4}needs: build_and_coverage_build$/mu);
   assert.match(producer, /fail-fast: false/u);
   assert.match(producer, /node-version-file: \.nvmrc/u);
-  // The browser-driving Map and 3D reports run in the pinned Playwright image as root; the Node-only
+  // The browser-driving Map, 3D and CDN reports run in the pinned Playwright image as root; the Node-only
   // reports run on the hosted VM with its own home, so they pay no container pull or teardown.
   const expression = (pattern) => producer.match(pattern)?.[1];
   const image = expression(/^ {6}image: \$\{\{ (.+) \}\}$/mu);
@@ -762,7 +762,7 @@ test('each of the seven coverage flags owns one complete package report and a sc
   assert.ok(image && home, 'companion coverage selects its container and home per package');
   const functions = { contains: (list, value) => list.includes(value), fromJSON: JSON.parse };
   for (const name of matrix) {
-    const browser = ['lyra-3d', 'lyra-map'].includes(name);
+    const browser = ['lyra-3d', 'lyra-map', 'lyra-cdn'].includes(name);
     const context = { ...functions, matrix: { package: name } };
     const selected = runInNewContext(image, context);
     if (browser) assert.match(selected, /^mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble$/u, `${name} container`);
@@ -783,7 +783,7 @@ test('each of the seven coverage flags owns one complete package report and a sc
   }
 
   const local = read('scripts/ci.sh');
-  assert.match(local, /for coverage_package in lyra-3d lyra-map lyra-docs lyra-flags lyra-ide lyra-translations; do/u);
+  assert.match(local, /for coverage_package in lyra-3d lyra-map lyra-docs lyra-flags lyra-ide lyra-translations lyra-cdn; do/u);
   assert.match(local, /pnpm --filter "@aceshooting\/\$coverage_package" test:coverage/u);
   assert.match(local, /LYRA_MAP_COVERAGE_BROWSER=1 LYRA_3D_COVERAGE_BROWSER=1 pnpm/u);
   assert.match(local, /node scripts\/prepare-codecov-lcov\.mjs "\$coverage_package"/u);
@@ -797,7 +797,7 @@ test('Codecov uploads only the canonical report matching its one explicit flag',
   const allUploads = workflow.split(/\n(?= {6}- )/u).filter((step) => /uses: codecov\/codecov-action@/u.test(step));
   assert.equal(allUploads.length, 4, 'three coverage uploads and one separate JUnit upload');
   const uploads = allUploads.filter((step) => !/report_type: test_results/u.test(step));
-  assert.equal(uploads.length, 3, 'UI, five-leg companion matrix and Chromium DOCX');
+  assert.equal(uploads.length, 3, 'UI, six-leg companion matrix and Chromium DOCX');
   const actual = uploads.map((step) => {
     assert.match(step, /disable_search: true/u, 'do not discover other packages or duplicate reports');
     assert.match(step, /disable_file_fixes: true/u, 'keep the locally measured line counters');
@@ -1452,6 +1452,7 @@ test('the badge steps publish each flag\'s Codecov figure truncated to two decim
     'lyra-docs': [11202, 11223], // 99.8129
     'lyra-flags': [834, 834], // 100.00
     'lyra-translations': [9500, 10000], // 95.00: yellow
+    'lyra-cdn': [215, 215], // 100.00
   };
   const flags = deployFlags();
   assert.deepEqual(Object.keys(figures).sort(), [...flags].sort());
@@ -1468,6 +1469,7 @@ test('the badge steps publish each flag\'s Codecov figure truncated to two decim
     'lyra-docs': shield('99.81%', 'brightgreen'),
     'lyra-flags': shield('100.00%', 'brightgreen'),
     'lyra-translations': shield('95.00%', 'yellow'),
+    'lyra-cdn': shield('100.00%', 'brightgreen'),
   });
   assert.equal(run.raw['lyra-ui'], '{"schemaVersion":1,"label":"CodeCov","message":"99.18%","color":"green","namedLogo":"codecov"}\n');
   assert.deepEqual(run.published, flags.map((flag) => `coverage-${flag}.json`).sort(), 'exactly one file per flag, and nothing the artifact held under badges/');
@@ -1543,6 +1545,7 @@ test('a Codecov outage never fails the deploy: previous figures stay, "unknown" 
       'lyra-flags': unknown,
       'lyra-ide': unknown,
       'lyra-translations': unknown,
+      'lyra-cdn': unknown,
     });
   };
   const down = runBadgeSteps({ uploads: [{ status: 503, body: 'Service Unavailable' }], live });
@@ -1579,6 +1582,7 @@ test('totals that cannot be a percentage are never published as one', needsJq, (
     'lyra-flags': unknown,
     'lyra-ide': unknown,
     'lyra-translations': shield('100.00%', 'brightgreen'),
+    'lyra-cdn': unknown,
   });
   assert.match(run.wait.stdout, /::warning::Codecov returned no usable totals for lyra-ui \(HTTP 200\)\./u);
   assert.match(run.wait.stdout, /::warning::Codecov returned no usable totals for lyra-docs \(HTTP 500\)\./u);
@@ -1606,6 +1610,7 @@ test('a previously deployed figure is untrusted input: only a bare percentage su
     'lyra-flags': unknown,
     'lyra-ide': unknown,
     'lyra-translations': shield('100.00%', 'brightgreen'),
+    'lyra-cdn': unknown,
   });
   assert.equal(run.tree.some((entry) => entry.endsWith(marker)), false, 'nothing from the answer was executed');
 });

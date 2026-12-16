@@ -2,7 +2,7 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Follow-up fixes for `lr-table`, `lr-tree`, `lr-scheduler` and the data visualization components.
+Fix edge cases in `lr-table`, `lr-tree`, `lr-scheduler` and the data visualization components.
 
 - `lr-table`: Enter commits a localized numeric editor again after an arrow-key step, and an editor that a `lr-cell-edit` listener re-opened on the same cell stays open. That editor paints its hover, pressed and invalid states on its own frame. Focus moves to a row that can take it when an edited cell closes or the focused row leaves. Replacing `rows`, `rowKey` or `canExpand` from a `lr-row-expand-request` listener cancels the expansion. A column drag ends as soon as its column leaves or stops being resizable, no drag starts on a column that just stopped being resizable, and the separator's value stays inside the declared range. `stack="auto"` no longer hides priority columns on its way into cards. `rowsTruncated` is right for arrays with their own iterator, and no template whitespace renders under a preserving `white-space`.
 - `lr-tree`: selecting or toggling a row excluded with `inert`, `hidden` or `aria-hidden` no longer takes the tab stop, a data refresh never leaves the tab stop or focus on such a row even when no other row is reachable, and a focused selected row shows only its focus ring in forced colors.

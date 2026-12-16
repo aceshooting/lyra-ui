@@ -2,7 +2,7 @@
 '@aceshooting/lyra-ui': patch
 ---
 
-Fix follow-up defects in overlays, testing helpers, unit names, the simulation clock and utility styles:
+Fix defects in overlays, testing helpers, unit names, the simulation clock and utility styles:
 
 - `lr-popover`, `lr-dropdown`, `lr-tooltip`, `lr-popup` and `lr-context-menu` no longer render blank lines or stray spaces from their own templates inside `white-space: pre` or `pre-wrap` content. In normal text, the space they added beside an inline trigger is gone too.
 - `openPopover()` and `closePopover()` wait for the popover's own `lr-after-show` or `lr-after-hide`, not one that bubbles from an overlay nested in its content.
