@@ -24,6 +24,7 @@ import {
   partContainment,
   partsInSelector,
   pressedForm,
+  pressIgnoresHoverToken,
   readHoverRules,
   readStyleRules,
   repaintedParts,
@@ -656,6 +657,68 @@ test('a token-prefix interpolation does not hide the rule that carries it', () =
   const result = hoverContract(source);
   assert.deepEqual(result.findings.map((finding) => finding.part), ['trigger']);
   assert.match(result.findings[0].message, /nothing transitions it/);
+});
+
+test('a press mixes from the authored hover fill the hover rule exposes', () => {
+  const sheet = (active) => [
+    'export const styles = css`',
+    "  [part='x']:hover { background: var(--lr-x-hover-bg, var(--lr-color-brand-quiet)); }",
+    `  [part='x']:active { background: var(--lr-x-active-bg, \${activeFill('${active}')}); }`,
+    "  [part='x'][aria-current='page']:hover { background: var(--lr-x-current-hover-bg, var(--lr-x-current-bg)); }",
+    "  [part='x'][aria-current='page']:active { background: \${activeFill('var(--lr-x-current-bg)')}; }",
+    '`;',
+  ].join('\n');
+  const findings = pressIgnoresHoverToken(sheet('var(--lr-color-brand-quiet)'));
+  assert.deepEqual(findings.map((finding) => finding.line), [3], 'only the resting press; a current state mixes from its own fill');
+  assert.match(findings[0].message, /--lr-x-hover-bg/);
+  assert.deepEqual(pressIgnoresHoverToken(sheet('var(--lr-x-hover-bg, var(--lr-color-brand-quiet))')), []);
+  const marked = sheet('var(--lr-color-brand-quiet)').replace("  [part='x']:active", "  /* press-base-ok: the press deepens the resting fill on purpose. */\n  [part='x']:active");
+  assert.deepEqual(pressIgnoresHoverToken(marked), []);
+});
+
+test('the press rule judges each selector branch and ignores negated states', () => {
+  const sheet = (base) => [
+    'export const styles = css`',
+    "  :host(:hover) [part='a'],",
+    "  [part='menu-open'] { background: var(--lr-a-hover-bg, transparent); }",
+    `  :host(:active) [part='a'] { background: \${activeFill('${base}')}; }`,
+    "  [part='s']:hover:where(:not([aria-checked='true'])) { background: var(--lr-s-hover-bg, transparent); }",
+    `  [part='s']:active:where(:not([aria-checked='true'])) { background: \${activeFill('${base}')}; }`,
+    '`;',
+  ].join('\n');
+  assert.deepEqual(pressIgnoresHoverToken(sheet('transparent')).map((finding) => finding.line), [4, 6],
+    'a listed hover branch and a :not([aria-*]) guard are resting states');
+  const fixed = sheet('transparent').replace("activeFill('transparent')", "activeFill('var(--lr-a-hover-bg, transparent)')")
+    .replace("activeFill('transparent')", "activeFill('var(--lr-s-hover-bg, transparent)')");
+  assert.deepEqual(pressIgnoresHoverToken(fixed), []);
+});
+
+test('a hover branch without its own press is judged against the part press', () => {
+  const sheet = (extra) => [
+    'export const styles = css`',
+    "  :where([part='tab']:not([aria-selected='true'])):hover { background: var(--lr-tab-hover-bg, transparent); }",
+    "  :where([part='tab']):active { background: \${activeFill('var(--_rest)')}; }",
+    extra,
+    '`;',
+  ].join('\n');
+  assert.deepEqual(pressIgnoresHoverToken(sheet('')).map((finding) => finding.line), [3]);
+  assert.deepEqual(pressIgnoresHoverToken(sheet("  :where([part='tab']:not([aria-selected='true'])):active { background: \${activeFill('var(--lr-tab-hover-bg, var(--_rest))')}; }")), []);
+});
+
+test('the press rule reads outlinedActionStyles and iconActionStyles options', () => {
+  const sheet = (helper, base) => [
+    'export const styles = css`',
+    `  \${${helper}("[part='x']", {`,
+    "    padding: 'var(--lr-space-xs)',",
+    "    hoverBackground: `var(--lr-x-hover-bg, \${hoverFill('var(--lr-x-bg)').cssText})`,",
+    `    activeBackground: \`var(--lr-x-active-bg, \${activeFill('${base}').cssText})\`,`,
+    '  })}',
+    '`;',
+  ].join('\n');
+  for (const helper of ['outlinedActionStyles', 'iconActionStyles']) {
+    assert.deepEqual(pressIgnoresHoverToken(sheet(helper, 'var(--lr-x-bg)')).map((finding) => finding.line), [5], helper);
+    assert.deepEqual(pressIgnoresHoverToken(sheet(helper, 'var(--lr-x-hover-bg, var(--lr-x-bg))')), [], helper);
+  }
 });
 
 if (failures > 0) {

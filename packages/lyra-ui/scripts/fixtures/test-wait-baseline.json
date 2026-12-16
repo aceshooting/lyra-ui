@@ -16,7 +16,6 @@
   "src/components/viewers/highlight-layer/highlight-layer-remediation.test.ts\tkeeps a lasting non-opaque cue for a flash under reduced motion\tsetTimeout(150)": 1,
   "src/components/viewers/highlight-layer/highlight-layer.test.ts\tholds then clears the flash state for a zero-duration reduced-motion equivalent\tsetTimeout(100)": 1,
   "src/internal/anchor-target-base.test.ts\tcontinues a pending anchor retry in the new window after a detached adoption\tsetTimeout(1000)": 1,
-  "src/internal/anchored-overlay-runtime.test.ts\tsettles popup animations without waiting for a looping animation inside the popup\tsetTimeout(500)": 1,
   "src/internal/debounce-controller.test.ts\ta disposed controller ignores further push calls, guarding a post-teardown timer leak\taTimeout(NEVER_FIRES_WAIT_MS=150)": 1,
   "src/internal/debounce-controller.test.ts\tcancel() discards a pending push so it never fires\taTimeout(NEVER_FIRES_WAIT_MS=150)": 1,
   "src/internal/debounce-controller.test.ts\tcancelIfChanged() accepts a custom equality comparator for a non-primitive T\taTimeout(NEVER_FIRES_WAIT_MS=150)": 1,

@@ -25,7 +25,7 @@ export const GENERATED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
   './dist/theme/theme-color-bootstrap.js',
 ]);
 // Authored classic script the build copies into dist; a bare import runs it for its effect alone.
-export const AUTHORED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
+const AUTHORED_THEME_SIDE_EFFECT_ENTRIES = Object.freeze([
   {
     source: 'src/theme/optional-look-bootstrap.mjs',
     exportPath: './theme/optional-look-bootstrap.mjs',

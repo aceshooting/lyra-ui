@@ -291,6 +291,7 @@ export const PURE_STYLE_HELPERS = new Set([
   'highlightToneStyles',
   'hoverFill',
   'iconActionStyles',
+  'nativeSelectOption',
 ]);
 const PURE_ARRAY_METHODS = new Set(['filter', 'join', 'map']);
 

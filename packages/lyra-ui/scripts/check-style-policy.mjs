@@ -20,6 +20,8 @@ const internalTokenDefinitionFiles = new Set([
   join(internalRoot, 'tokens', 'palette.styles.ts'),
   // Container queries cannot consume CSS variables, so shared thresholds stay literal here.
   join(internalRoot, 'container-breakpoints.styles.ts'),
+  // lyra-docs: the fixed white-paper colours of a document page, which no theme may change.
+  join(packageDir, 'src', 'docx', 'docx-paper-tokens.styles.ts'),
 ]);
 
 // Web Awesome's public data-grid variables intentionally retain their unprefixed spelling so a
@@ -123,7 +125,11 @@ function styleFiles(directory) {
   });
 }
 
-const allStyleFiles = [...styleFiles(componentsRoot), ...styleFiles(internalRoot)];
+// A companion package (lyra-gen, lyra-docs) has no components/internal split: its whole src is
+// component styling and follows the same policy.
+const allStyleFiles = existsSync(componentsRoot)
+  ? [...styleFiles(componentsRoot), ...styleFiles(internalRoot)]
+  : styleFiles(join(packageDir, 'src'));
 const policyStyleFiles = allStyleFiles.filter((file) => !internalTokenDefinitionFiles.has(file));
 
 function stripComments(source) {
@@ -225,7 +231,66 @@ for (const file of policyStyleFiles) {
     }
   }
 
+  // A forced-colors hover or press outline that does not exclude :focus-visible replaces the keyboard
+  // focus ring whenever the pointer rests on a focused control, because it comes later at equal or
+  // higher specificity. Every such rule names :focus-visible (normally in a :not()).
+  for (const media of source.matchAll(/@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{/g)) {
+    let depth = 1;
+    let end = media.index + media[0].length;
+    while (depth > 0 && end < source.length) {
+      if (source[end] === '{') depth += 1;
+      else if (source[end] === '}') depth -= 1;
+      end += 1;
+    }
+    const block = source.slice(media.index + media[0].length, end - 1);
+    for (const rule of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = rule[1];
+      // `::part()` accepts no :not(); such rules keep the ring through a later rule of equal weight.
+      if (!/:(?:hover|active)\b/.test(selector) || /focus-visible|::part\(/.test(selector)) continue;
+      if (!/(?:^|[;\s])outline(?:-[a-z]+)?\s*:/.test(rule[2])) continue;
+      const offset = media.index + media[0].length + rule.index + rule[1].length - rule[1].trimStart().length;
+      const line = source.slice(0, offset).split('\n').length;
+      findings.push(`${file}:${line}: forced-colors pointer-state outline must exclude :focus-visible`);
+    }
+  }
+
   const declarations = maskQueryConditions(source);
+  // A --lr-transition-* token is a compound (duration and easing); inside a *-duration property it
+  // makes the declaration invalid at computed-value time, so the duration silently falls back to 0s.
+  // Read whole declarations, which often span lines. Durations read the --lr-duration-* tokens.
+  for (const duration of declarations.matchAll(/(?<![\w-])[a-z][\w-]*-duration\s*:([^;{}]*)/g)) {
+    if (/var\(\s*--lr-transition-/.test(duration[1])) {
+      const line = declarations.slice(0, duration.index).split('\n').length;
+      findings.push(`${file}:${line}: compound transition token in a duration property`);
+    }
+  }
+  // A --lr-transition-* token already carries its timing function; a second one in the same
+  // transition or animation item makes the whole declaration invalid at computed-value time.
+  for (const shorthand of declarations.matchAll(/(?<![\w-])(?:transition|animation)\s*:([^;{}]*)/g)) {
+    const items = [];
+    let depth = 0;
+    let start = 0;
+    const value = shorthand[1];
+    for (let index = 0; index <= value.length; index += 1) {
+      const char = value[index];
+      if (char === '(') depth += 1;
+      else if (char === ')') depth -= 1;
+      else if ((char === ',' && depth === 0) || index === value.length) {
+        items.push(value.slice(start, index));
+        start = index + 1;
+      }
+    }
+    for (const item of items) {
+      // A var() fallback is its own value, judged as written; only the item's own level counts here.
+      const own = item.replace(/var\(\s*--_[\w-]+\s*,([\s\S]*)\)\s*$/, '$1');
+      if (!/var\(--lr-transition-/.test(own)) continue;
+      const rest = own.replace(/var\(--lr-transition-[\w-]+\)/g, '');
+      if (/(?<![\w-])(?:ease(?:-in|-out|-in-out)?|linear|step-start|step-end)(?![\w-])|cubic-bezier\(|steps\(|var\(--lr-easing-/.test(rest)) {
+        const line = declarations.slice(0, shorthand.index).split('\n').length;
+        findings.push(`${file}:${line}: transition token paired with a second timing function`);
+      }
+    }
+  }
   const dimensionLines = maskTypedMathZeros(declarations).split('\n');
   declarations.split('\n').forEach((line, index) => {
     if (rawColor.test(line) || /\bblack\b/.test(line)) {

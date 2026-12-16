@@ -337,6 +337,12 @@ export const EXEMPTIONS = Object.freeze({
     'a gate, not a generator: `--stylesheets` checks shipped source stylesheets inside contract-policy, ' +
     'and the argument-free form checks the BUILT shadow sheets inside check:build-artifacts; neither ' +
     'writes a file.',
+  'check-interaction-states.mjs':
+    'a gate, not a generator: the argument names the companion package whose styles it checks; it ' +
+    'writes no file.',
+  'check-style-policy.mjs':
+    'a gate, not a generator: the argument names the companion package whose styles it checks; it ' +
+    'writes no file.',
   'generate-component-quality.mjs':
     'measures BUILT dist/ output (gzip size) and test quality, so it must run after `pnpm build`; ' +
     'documented as the one step run separately after `regen`, not inside it (docs/agents/ci-and-gates.md).',

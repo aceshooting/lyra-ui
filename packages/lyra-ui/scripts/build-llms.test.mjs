@@ -885,6 +885,13 @@ assert.doesNotMatch(
   migration,
   /wa-accordion[^\n]*legacy direct <lr-details>/u,
 );
+// Web Awesome 3.16 stopped documenting `wa-page` `visiblePixelsInViewport()`, so its reviewed
+// method-edge divergence no longer applies and the page migrates without that warning.
+assert.doesNotMatch(
+  migration,
+  /\| `<wa-page>` \| `<lr-page>` \| `warning-required` \| Manual: Lyra returns a finite 0 for null/u,
+  'the retired wa-page method-edge warning stays gone',
+);
 assert.match(
   migration,
   /\| `<wa-page>` \| `<lr-page>` \| `exact` \| Automatic: tag and supported side-effect registration import\./u,
@@ -1191,4 +1198,32 @@ for (const [open, close] of [['```md', '```'], ['~~~', '~~~'], ['````md\n```', '
   assert.deepEqual(splitSections(document).map((section) => section.title), ['First', 'Second'], open);
   assert.deepEqual([...splitSharedSections(document, 'fixture.md').keys()], ['First', 'Second'], open);
   assert.equal(relocateMarkdownLinks(document, 'llms/shared', 'llms'), document.replace('[b](./x.md)', '[b](./shared/x.md)'), open);
+}
+
+// A closing code fence takes nothing after its backticks. A line such as "``` More text" inside a
+// fence does not close it, so the rest of the document renders inside out.
+{
+  const llmsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'llms');
+  const authored = [
+    ...['agent-tools', 'charts', 'conversation', 'data', 'forms', 'layout', 'media', 'overlays', 'retrieval', 'utility', 'viewers']
+      .map((family) => `${family}.md`),
+  ];
+  const sharedDir = path.join(llmsDir, 'shared');
+  for (const file of (await import('node:fs')).readdirSync(sharedDir)) if (file.endsWith('.md')) authored.push(`shared/${file}`);
+  const unclosed = [];
+  for (const file of authored) {
+    const lines = readFileSync(path.join(llmsDir, file), 'utf8').split('\n');
+    let fence = null;
+    lines.forEach((line, index) => {
+      const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+      if (!marker) return;
+      if (fence === null) {
+        fence = marker[1];
+      } else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) {
+        if (marker[2].trim() === '') fence = null;
+        else unclosed.push(`${file}:${index + 1}`);
+      }
+    });
+  }
+  assert.deepEqual(unclosed, [], 'a closing code fence carries trailing text, so it never closes');
 }

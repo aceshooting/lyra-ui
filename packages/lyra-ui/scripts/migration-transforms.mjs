@@ -1153,7 +1153,8 @@ export function migrateText(original, contract, options = {}) {
   }
 
   // CSS changes are limited to rules whose selector names the mapped upstream component.
-  const cssRule = /(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/g;
+  // A selector starts at a rule boundary; trying every later character too would be quadratic.
+  const cssRule = /(?<=^|[{}])(?<selector>[^{}]+)\{(?<body>[^{}]*)\}/g;
   for (const match of original.matchAll(cssRule)) {
     if (insideRanges(match.index, ignoredRanges)) continue;
     const selectorStart = match.index;
@@ -1494,9 +1495,9 @@ export function migrateText(original, contract, options = {}) {
         });
         // Layer, supports and media conditions written after a CSS import apply to every stylesheet
         // that replaces it.
-        const conditions = imported.kind === 'css-import'
-          ? original.slice(imported.end + 1, imported.statementEnd).replace(imported.cssUrl ? /^\s*\)/ : /^/, '').replace(/;?\s*$/, '')
-          : '';
+        const tail = imported.kind === 'css-import' ? original.slice(imported.end + 1, imported.statementEnd) : '';
+        const trimmed = (imported.cssUrl ? tail.replace(/^\s*\)/, '') : tail).trimEnd();
+        const conditions = trimmed.endsWith(';') ? trimmed.slice(0, -1) : trimmed;
         for (const specifier of route.targets.slice(1).reverse()) {
           const quoted = `${imported.quote}${specifier}${imported.quote}`;
           edits.push({

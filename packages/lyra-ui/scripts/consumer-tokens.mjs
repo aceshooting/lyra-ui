@@ -129,6 +129,37 @@ function nearest(name, names) {
   return best;
 }
 
+/** Blanks each complete CSS or HTML comment in `text`; an unclosed one stays. Linear: a missing end is looked up once per kind. */
+function blankClosedComments(text, blank) {
+  let out = '';
+  let from = 0;
+  let cssOpen = text.indexOf('/*');
+  let htmlOpen = text.indexOf('<!--');
+  while (cssOpen >= 0 || htmlOpen >= 0) {
+    const css = cssOpen >= 0 && (htmlOpen < 0 || cssOpen < htmlOpen);
+    const start = css ? cssOpen : htmlOpen;
+    const finish = css ? text.indexOf('*/', start + 2) + 2 : htmlCommentClose(text, start);
+    if (finish < 2) {
+      if (css) cssOpen = -1; else htmlOpen = -1;
+      continue;
+    }
+    out += text.slice(from, start) + blank(text.slice(start, finish));
+    from = finish;
+    if (cssOpen >= 0 && cssOpen < from) cssOpen = text.indexOf('/*', from);
+    if (htmlOpen >= 0 && htmlOpen < from) htmlOpen = text.indexOf('<!--', from);
+  }
+  return out + text.slice(from);
+}
+
+/** Where the HTML comment at `start` ends (after `-->` or `--!>`, or the short forms `<!-->` and `<!--->`), or -1. */
+function htmlCommentClose(text, start) {
+  const close = /--!?>/g;
+  if (text.startsWith('>', start + 4)) return start + 5;
+  if (text.startsWith('->', start + 4)) return start + 6;
+  close.lastIndex = start + 4;
+  return close.exec(text) ? close.lastIndex : -1;
+}
+
 function sourceTokens(text, file) {
   // Retain original UTF-16 offsets and newlines for editor diagnostics.
   const blank = comment => comment.replace(/[^\r\n]/g, ' ');
@@ -136,8 +167,8 @@ function sourceTokens(text, file) {
   // complete comment inside one (a style attribute) is still blanked. A quote after a word character
   // is an apostrophe.
   let content = text.replace(
-    /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--[\s\S]*?(?:-->|$)/g,
-    part => (part[0] === '"' || part[0] === "'") ? part.replace(/\/\*.*?\*\/|<!--.*?-->/g, blank) : blank(part),
+    /(?<!\w)(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*')|\/\*[\s\S]*?(?:\*\/|$)|<!--(?:-?>|[\s\S]*?(?:--!?>|$))/g,
+    part => (part[0] === '"' || part[0] === "'") ? blankClosedComments(part, blank) : blank(part),
   );
   if (/\.tsx?$/i.test(file)) content = content.replace(/(^|\s)\/\/[^\n\r]*/gm, blank);
   const pattern = /(?<![\w-])var\(\s*(--lr-[\w-]+)(?=\s*[,)])|(?<![\w-])(--lr-[\w-]+)(?=\s*:)|(['"])(--lr-[\w-]+)\3(?=\s*:)|\b(?:setProperty|getPropertyValue|removeProperty)\(\s*(['"])(--lr-[\w-]+)\5/g;

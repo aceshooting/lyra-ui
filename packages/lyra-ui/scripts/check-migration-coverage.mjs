@@ -281,7 +281,13 @@ export function analyzeGlobalsSurface(renameLedger, surface) {
         if (patternMatches(surface.exports, from.subpath)) errors.push(`${label}: ${from.subpath} is still exported by ${from.packageName}`);
         const target = surface.packages[to.packageName];
         if (!target) errors.push(`${label}: ${to.packageName} is not a workspace package`);
-        else if (!patternMatches(target, to.subpath)) errors.push(`${label}: ${to.packageName} does not export ${to.subpath}`);
+        else if (entry.prefix) {
+          // A package may list every path under the prefix instead of publishing a wildcard.
+          const under = resolve(entry.to, '').subpath;
+          if (!Object.entries(target).some(([key, value]) => key.startsWith(under) && key !== under && value !== null)) {
+            errors.push(`${label}: ${to.packageName} exports nothing under ${under}`);
+          }
+        } else if (!patternMatches(target, to.subpath)) errors.push(`${label}: ${to.packageName} does not export ${to.subpath}`);
         for (const prefix of entry.except ?? []) {
           const kept = resolve(prefix, '');
           if (!Object.keys(surface.exports).some((key) => key.startsWith(kept.subpath))) errors.push(`${label}: excepted prefix ${prefix} is not exported by ${kept.packageName}`);

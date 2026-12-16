@@ -21,7 +21,7 @@ function regexCanFollow(code) {
  * Offset just past the regular expression literal starting at `start`, or -1 when the `/` there is
  * not one. `code` is the source up to `start` with its comments blanked.
  */
-export function regexLiteralEnd(source, start, code = source.slice(0, start)) {
+function regexLiteralEnd(source, start, code = source.slice(0, start)) {
   if (source[start] !== '/' || source[start + 1] === '/' || source[start + 1] === '*') return -1;
   if (!regexCanFollow(code)) return -1;
   let inClass = false;

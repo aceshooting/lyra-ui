@@ -237,3 +237,96 @@ test('reports a runtime declaration once, however many stylesheets sit beside th
     assert.equal(run(root).stderr.match(/component runtime code/gu).length, 1);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('forced-colors pointer outlines must exclude a keyboard-focused control', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const file = 'src/components/media/thing/thing.styles.ts';
+    const sheet = (rule) => `export const styles = css\`\n[part='x']:focus-visible { outline: var(--lr-focus-ring); }\n@media (forced-colors: active) {\n  ${rule}\n}\n\`;\n`;
+    write(root, file, sheet("[part='x']:hover { outline: var(--lr-border-width-thin) solid Highlight; }"));
+    const unguarded = run(root);
+    assert.equal(unguarded.status, 1);
+    assert.match(unguarded.stderr, /thing\.styles\.ts:4: forced-colors pointer-state outline/u);
+    for (const guarded of [
+      "[part='x']:hover:not(:focus-visible) { outline: var(--lr-border-width-thin) solid Highlight; }",
+      "[part='x']:where(:hover:not(:disabled, :focus-visible)) { outline-color: Highlight; }",
+      "[part='x']:hover { background: Highlight; }",
+    ]) {
+      write(root, file, sheet(guarded));
+      assert.equal(run(root).status, 0, guarded);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a compound transition token never lands in a duration property', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const file = 'src/components/media/thing/thing.styles.ts';
+    write(root, file, 'export const styles = css`\n[part="x"] { transition-duration: var(--lr-transition-fast); }\n`;\n');
+    const compound = run(root);
+    assert.equal(compound.status, 1);
+    assert.match(compound.stderr, /thing\.styles\.ts:2: .*duration/u);
+    write(root, file, 'export const styles = css`\n[part="x"] { transition-duration: var(--lr-duration-fast); transition: var(--lr-transition-fast); }\n`;\n');
+    assert.equal(run(root).status, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a companion package without src/components is checked from src', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    write(root, 'src/thing.styles.ts', 'export const styles = css`\n:host { color: #fff; }\n`;\n');
+    const raw = run(root);
+    assert.equal(raw.status, 1);
+    assert.match(raw.stderr, /thing\.styles\.ts:2: raw color literal/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a transition token is never paired with a second timing function in one shorthand item', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const file = 'src/components/media/thing/thing.styles.ts';
+    const sheet = (value) => `export const styles = css\`\n[part="x"] { ${value} }\n\`;\n`;
+    for (const bad of [
+      'animation: lr-spin var(--lr-transition-fast) infinite linear;',
+      'transition: opacity var(--lr-transition-fast) var(--lr-easing-standard);',
+    ]) {
+      write(root, file, sheet(bad));
+      const result = run(root);
+      assert.equal(result.status, 1, bad);
+      assert.match(result.stderr, /thing\.styles\.ts:2: .*timing function/u, bad);
+    }
+    for (const good of [
+      'animation: lr-spin var(--lr-duration-fast) linear infinite;',
+      'transition: opacity var(--lr-transition-fast), transform var(--lr-duration-base) ease-out;',
+      'animation: var(--_lr-motion-animation, lr-pulse var(--lr-transition-ambient) infinite);',
+    ]) {
+      write(root, file, sheet(good));
+      assert.equal(run(root).status, 0, good);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the duration rule reads a whole declaration and only flags compound transition tokens', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lyra-style-policy-'));
+  try {
+    const file = 'src/components/media/thing/thing.styles.ts';
+    write(root, file, 'export const styles = css`\n[part="x"] {\n  transition-duration: var(\n    --_lr-motion-duration,\n    var(--lr-transition-fast)\n  );\n}\n`;\n');
+    const multiLine = run(root);
+    assert.equal(multiLine.status, 1, 'a multi-line duration declaration is read whole');
+    assert.match(multiLine.stderr, /thing\.styles\.ts:3: compound transition token in a duration property/u);
+    write(root, file, 'export const styles = css`\n[part="x"] { animation-duration: var(--lr-animation-duration, 300ms); }\n`;\n');
+    assert.equal(run(root).status, 0, '--lr-animation-duration is a plain duration');
+    write(root, file, 'export const styles = css`\n:host {\n  --_lr-x-show-duration: var(\n    --show-duration,\n    var(--lr-transition-base)\n  );\n}\n`;\n');
+    assert.equal(run(root).status, 0, 'a custom property is judged where it is used, not by its name');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

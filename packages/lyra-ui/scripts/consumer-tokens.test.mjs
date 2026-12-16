@@ -158,13 +158,14 @@ test('scans a symlinked target and keeps reading after a comment opener inside a
   const run = (...args) => spawnSync(process.execPath, [cli, 'check-tokens', ...args], { cwd, encoding: 'utf8' });
   mkdirSync(join(cwd, 'real'));
   writeFileSync(join(cwd, 'real', 'a.css'), '.x { content: "/*"; color: var(--lr-typo); }\n/* don\'t: var(--lr-ignored) */\n');
-  writeFileSync(join(cwd, 'real', 'b.html'), '<p style="color: red; /* var(--lr-inline-note) */">Don\'t <!-- var(--lr-hidden) --> can\'t</p>');
+  writeFileSync(join(cwd, 'real', 'b.html'), '<p style="color: red; /* var(--lr-inline-note) */" title="<!-- var(--lr-bang-note) --!>">Don\'t <!-- var(--lr-hidden) --!> can\'t var(--lr-after-bang)</p><!--> var(--lr-after-empty) <!---> var(--lr-after-dash)' + '<!--'.repeat(200_000) + `<i title="${'/*'.repeat(200_000)}"></i>`);
   symlinkSync(join(cwd, 'real'), join(cwd, 'linked'), 'dir');
   symlinkSync(join(cwd, 'real', 'a.css'), join(cwd, 'linked.css'));
   for (const target of ['linked', 'linked.css']) {
     const result = run(target);
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /Unknown token --lr-typo/);
-    assert.doesNotMatch(result.stderr, /ignored|inline-note|hidden/);
+    if (target === 'linked') for (const live of ['after-bang', 'after-empty', 'after-dash']) assert.match(result.stderr, new RegExp(`Unknown token --lr-${live}`));
+    assert.doesNotMatch(result.stderr, /ignored|inline-note|bang-note|hidden/);
   }
 });

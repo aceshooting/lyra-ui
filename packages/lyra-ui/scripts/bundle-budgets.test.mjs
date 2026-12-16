@@ -484,9 +484,9 @@ test('combobox retains its reviewed initial-route ceiling', () => {
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 44_201, 44_224],
-  ['dist/components/lr-select.js', 97_001, 97_024],
-  ['dist/components/lr-input.js', 53_983, 54_016],
+  ['dist/components/lr-button.js', 44_455, 44_480],
+  ['dist/components/lr-select.js', 97_641, 97_664],
+  ['dist/components/lr-input.js', 54_178, 54_208],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);

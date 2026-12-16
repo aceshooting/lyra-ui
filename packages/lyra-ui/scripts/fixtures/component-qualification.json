@@ -245,7 +245,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 613,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -465,7 +465,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 613,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -10428,7 +10428,7 @@
           "evidence": [
             {
               "file": "src/components/charts/chart-3d/chart-3d-engine.ts",
-              "line": 125,
+              "line": 128,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19799,7 +19799,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 613,
+              "line": 614,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23583,7 +23583,7 @@
           "evidence": [
             {
               "file": "src/components/utility/element-picker/element-picker.test.ts",
-              "line": 69,
+              "line": 65,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -30323,7 +30323,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 1001,
+              "line": 1003,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34553,7 +34553,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 800,
+              "line": 802,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -39075,7 +39075,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 646,
+              "line": 644,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55465,7 +55465,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.test.ts",
-              "line": 1131,
+              "line": 1097,
               "kind": "320px allocation test signal"
             }
           ]
@@ -55840,7 +55840,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
-              "test": "mirrors directional toolbar SVGs under RTL, guards Alt+F10, and constrains long placeholders",
+              "test": "mirrors directional toolbar glyph parts under RTL, guards Alt+F10, and constrains long placeholders",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -55857,7 +55857,7 @@
           "evidence": [
             {
               "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
-              "test": "mirrors directional toolbar SVGs under RTL, guards Alt+F10, and constrains long placeholders",
+              "test": "mirrors directional toolbar glyph parts under RTL, guards Alt+F10, and constrains long placeholders",
               "kind": "320px allocation test signal"
             }
           ]
@@ -57823,6 +57823,7 @@
           "src/components/forms/select/select-interaction.test.ts",
           "src/components/forms/select/select-live-option-writes.test.ts",
           "src/components/forms/select/select-occurrence-cost.test.ts",
+          "src/components/forms/select/select-reduced-motion.test.ts",
           "src/components/forms/select/select-refresh.test.ts",
           "src/components/forms/select/select-remediation.test.ts",
           "src/components/forms/select/select-rendering-a11y.test.ts",
@@ -58801,7 +58802,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/skeleton/skeleton.class.ts",
-              "line": 108,
+              "line": 109,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63527,7 +63528,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 709,
+              "line": 714,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63581,6 +63582,7 @@
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
+          "src/components/layout/tab-group/tab-group-reveal.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
@@ -63827,7 +63829,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 709,
+              "line": 714,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63881,6 +63883,7 @@
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
+          "src/components/layout/tab-group/tab-group-reveal.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
@@ -64122,7 +64125,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 709,
+              "line": 714,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64176,6 +64179,7 @@
           "src/components/layout/tab-group/tab-group-projected-label.test.ts",
           "src/components/layout/tab-group/tab-group-reconcile-cost.test.ts",
           "src/components/layout/tab-group/tab-group-remediation.test.ts",
+          "src/components/layout/tab-group/tab-group-reveal.test.ts",
           "src/components/layout/tab-group/tab-group-select-request.test.ts",
           "src/components/layout/tab-group/tab-group-tab-tokens.test.ts",
           "src/components/layout/tab-group/tab-group.test.ts",
@@ -65604,7 +65608,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 737,
+              "line": 728,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -68758,7 +68762,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input.class.ts",
-              "line": 1413,
+              "line": 1414,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -69541,7 +69545,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-param-form/tool-param-form.class.ts",
-              "line": 789,
+              "line": 791,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -73677,7 +73681,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/voice-picker/voice-picker.class.ts",
-              "line": 591,
+              "line": 592,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

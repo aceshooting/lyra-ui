@@ -175,6 +175,25 @@ export function htmlCommentRanges(text, start = 0, end = text.length) {
 
 const MARKUP_EXTENSIONS = new Set(['html', 'htm', 'vue', 'svelte', 'astro']);
 
+/** The body of every closed `<script>` element. Each search moves forward only, so cost stays linear. */
+function scriptBodyRanges(text) {
+  const ranges = [];
+  const open = /<script(?=[\t\n\f\r />])/gi;
+  const close = /<\/script(?=[\t\n\f\r />])/gi;
+  for (let match = open.exec(text); match; match = open.exec(text)) {
+    const bodyStart = text.indexOf('>', open.lastIndex) + 1;
+    if (bodyStart === 0) break;
+    close.lastIndex = bodyStart;
+    const end = close.exec(text);
+    if (!end) break;
+    const closeEnd = text.indexOf('>', close.lastIndex);
+    if (closeEnd < 0) break;
+    ranges.push([bodyStart, end.index]);
+    open.lastIndex = closeEnd + 1;
+  }
+  return ranges;
+}
+
 /**
  * `text` with its comments blanked for a scan that only wants live code and markup: HTML comments
  * (also those in a template literal), and script comments where the file holds script.
@@ -184,9 +203,8 @@ export function blankComments(text, extension) {
   if (MARKUP_EXTENSIONS.has(extension)) {
     ranges.push(...htmlCommentRanges(text));
     const live = blankRanges(text, ranges);
-    for (const match of live.matchAll(/<script\b[^>]*>(?<body>[\s\S]*?)<\/script\s*>/gi)) {
-      const offset = match.index + match[0].indexOf('>') + 1;
-      for (const [start, end] of commentRanges(match.groups.body, { sameLineStrings: true })) ranges.push([offset + start, offset + end]);
+    for (const [bodyStart, bodyEnd] of scriptBodyRanges(live)) {
+      for (const [start, end] of commentRanges(live.slice(bodyStart, bodyEnd), { sameLineStrings: true })) ranges.push([bodyStart + start, bodyStart + end]);
     }
   } else {
     ranges.push(...commentRanges(text, { sameLineStrings: true }));

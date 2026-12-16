@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkTestHelperDefinitions, directMouseImports, localHelperDefinitions } from './check-test-helper-definitions.mjs';
+import { checkTestHelperDefinitions, directMouseImports, localHelperDefinitions, missingMouseReset } from './check-test-helper-definitions.mjs';
 
 test('identifies new local copies of shared test helpers', () => {
   const source = 'function sinkTexts() {}\nasync function nextFrame() {}\nfunction fixture() {}';
@@ -39,6 +39,14 @@ test('reports mouse commands imported straight from the test runner', () => {
     'src/a.test.ts:sendMouse from @web/test-runner-commands',
     'src/a.test.ts:resetMouse from @web/test-runner-commands',
   ]);
+});
+
+test('reports a file that moves the mouse without ever resetting it', () => {
+  assert.deepEqual(missingMouseReset("await hoverUntilMatched(el, 'x');", 'src/a.test.ts'), [
+    'src/a.test.ts: moves the mouse but never calls resetMouse()',
+  ]);
+  assert.deepEqual(missingMouseReset("await sendMouse({ type: 'down' });\nafterEach(() => resetMouse());", 'src/a.test.ts'), []);
+  assert.deepEqual(missingMouseReset("element.click();", 'src/a.test.ts'), []);
 });
 
 test('scans the shared helper tree but accepts each helper at its own definition', () => {

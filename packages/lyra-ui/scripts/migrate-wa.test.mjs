@@ -8,6 +8,7 @@ import path from 'node:path';
 import { isBuiltin } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { blankComments } from './migration-lexer.mjs';
 
 import {
   MIGRATION_REPORT_SCHEMA_VERSION,
@@ -1794,6 +1795,35 @@ test('comments, prose, class names, unrelated packages, and partial strings are 
   assert.deepEqual(result.warnings, []);
 });
 
+test('a longer tag name does not close a script, and unclosed markup stays linear', () => {
+  const text = '<script>a(); </script-card> /* <wa-a> */</script><wa-b></wa-b>';
+  const blanked = blankComments(text, 'html');
+  assert.equal(blanked.includes('<wa-a>'), false);
+  assert.equal(blanked.includes('<wa-b>'), true);
+  const card = '<script-card>/* <wa-c> */</script-card><wa-d></wa-d>';
+  assert.equal(blankComments(card, 'html'), card, 'a custom element named script-card holds no script');
+  const titled = '<script>x()</script title="<script>">/* <wa-e> */<wa-f></wa-f>';
+  const titledBlanked = blankComments(titled, 'html');
+  assert.equal(titledBlanked.includes('<wa-e>'), true, 'text after the closing tag is markup, not script');
+  assert.equal(titledBlanked.includes('<wa-f>'), true);
+  for (const unclosed of ['<script ', '<script>', '<script></script ']) {
+    const started = process.hrtime.bigint();
+    blankComments(unclosed.repeat(60_000), 'html');
+    assert.ok(Number(process.hrtime.bigint() - started) < 5e9, unclosed);
+  }
+});
+
+test('script comments are blanked whatever follows the closing tag name', () => {
+  for (const close of ['</script>', '</script >', '</script/>', '</script\t\n bar>']) {
+    const text = `<script>/* <wa-a> */ run()${close}<wa-b></wa-b>`;
+    const blanked = blankComments(text, 'html');
+    assert.equal(blanked.length, text.length, close);
+    assert.equal(blanked.includes('<wa-a>'), false, close);
+    assert.equal(blanked.includes('run()'), true, close);
+    assert.equal(blanked.includes('<wa-b>'), true, close);
+  }
+});
+
 test('HTML comment endings do not hide following live migration sites', () => {
   for (const comment of ['<!-- hidden -->', '<!-- hidden --!>', '<!-->', '<!--->']) {
     const input = comment + '<wa-widget></wa-widget>';
@@ -3429,6 +3459,20 @@ test('a bare CSS @import stays a CSS statement, keeps its conditions and never r
       '@import url("@aceshooting/lyra-ui/native.css") print;\n' +
       '@import url("@aceshooting/lyra-ui/utilities.css") print;\n',
   );
+  // The conditions lose surrounding space and one semicolon, whatever space they contain, and a long
+  // run of spaces costs no more than its length.
+  for (const [tail, conditions] of [[' screen ;', ' screen '], ['   ;', '   '], ['', ''], [' screen', ' screen']]) {
+    assert.equal(
+      css(`@import '@awesome.me/webawesome/dist/styles/webawesome.css'${tail}`).content,
+      `@import '@aceshooting/lyra-ui/theme.css'${tail}\n@import '@aceshooting/lyra-ui/native.css'${conditions};\n@import '@aceshooting/lyra-ui/utilities.css'${conditions};`,
+      JSON.stringify(tail),
+    );
+  }
+  const gap = ' '.repeat(200_000);
+  const started = performance.now();
+  const spaced = css(`@import '@awesome.me/webawesome/dist/styles/webawesome.css' layer(base)${gap}screen;\n`).content;
+  assert.ok(performance.now() - started < 5_000, 'a long run of spaces stays linear');
+  assert.ok(spaced.endsWith(`@import '@aceshooting/lyra-ui/utilities.css' layer(base)${gap}screen;\n`));
   const root = css("@import '@awesome.me/webawesome';\n");
   assert.equal(root.content, "@import '@awesome.me/webawesome';\n");
   assert.equal(root.warnings.length, 1);

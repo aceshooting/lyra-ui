@@ -20689,6 +20689,15 @@
             ]
           },
           {
+            "name": "formResetCallback",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "formStateRestoreCallback",
             "overloads": [
               {
@@ -56130,7 +56139,36 @@
             "default": 0
           }
         ],
-        "cssStates": [],
+        "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
+            "name": "invalid",
+            "deprecated": null
+          },
+          {
+            "name": "optional",
+            "deprecated": null
+          },
+          {
+            "name": "required",
+            "deprecated": null
+          },
+          {
+            "name": "user-invalid",
+            "deprecated": null
+          },
+          {
+            "name": "user-valid",
+            "deprecated": null
+          },
+          {
+            "name": "valid",
+            "deprecated": null
+          }
+        ],
         "methods": [
           {
             "name": "blur",
@@ -74398,6 +74436,10 @@
             "deprecated": null
           },
           {
+            "name": "disabled",
+            "deprecated": null
+          },
+          {
             "name": "dragging",
             "deprecated": null
           },
@@ -83209,6 +83251,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -110158,6 +110204,10 @@
           {
             "name": "toolbar-button",
             "deprecated": null
+          },
+          {
+            "name": "toolbar-icon",
+            "deprecated": null
           }
         ],
         "cssProperties": [
@@ -116644,6 +116694,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -155393,6 +155447,10 @@
           {
             "name": "toolbar-button",
             "deprecated": null
+          },
+          {
+            "name": "toolbar-icon",
+            "deprecated": null
           }
         ],
         "cssProperties": [
@@ -166402,7 +166460,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -166415,7 +166508,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -204475,6 +204572,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "disabled",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null

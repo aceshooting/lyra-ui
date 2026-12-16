@@ -220,6 +220,12 @@ const polarityErrors = (result) =>
   );
   finding(only('module', { to: '@aceshooting/lyra-ide/missing.json', prefix: undefined, except: undefined }), /does not export \.\/missing\.json/);
   finding((entry) => (entry.kind === 'module' && !entry.prefix ? { to: '@aceshooting/lyra-nope/data.json' } : {}), /is not a workspace package/);
+  const listed = (exportsMap) => analyzeGlobalsSurface(ledger([entries[0]]),
+    { ...surface, packages: { '@aceshooting/lyra-translations': exportsMap } });
+  assert.deepEqual(listed({ './fr.js': './dist/fr.js' }), [], 'explicitly listed paths satisfy a prefix move');
+  for (const exportsMap of [{}, { '.': './index.js' }, { './fr.js': null }]) {
+    assert.match(listed(exportsMap).join('; '), /lyra-translations exports nothing under \.\/$/);
+  }
   finding((entry) => (entry.except ? { except: ['@aceshooting/lyra-ui/translations/ghost/'] } : {}), /excepted prefix .* is not exported/);
   finding(only('export', { from: 'NewStatus' }), /is still exported by the package root/);
   finding(only('export', { to: 'MissingStatus' }), /MissingStatus is not exported by the package root/);

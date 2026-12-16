@@ -62,7 +62,8 @@
       "components/conversation/model-select/model-select.class.js",
       "components/conversation/voice-picker/voice-picker.class.js",
       "components/retrieval/source-picker/source-picker.class.js",
-      "components/conversation/prompt-queue/prompt-queue.class.js"
+      "components/conversation/prompt-queue/prompt-queue.class.js",
+      "components/utility/mention-popover/mention-popover.class.js"
     ]
   },
   "dist/components/lr-histogram-core.js": {

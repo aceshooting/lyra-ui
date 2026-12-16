@@ -96,10 +96,11 @@ import { isMainModule } from './is-main-module.mjs';
 // Run: node scripts/check-interaction-states.mjs
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
+// Usage: node check-interaction-states.mjs [packageDir] -- a companion package is checked from its src.
+const packageDir = process.argv[2] ? resolve(process.argv[2]) : dirname(dirname(fileURLToPath(import.meta.url)));
 const componentsRoot = join(packageDir, 'src', 'components');
 const internalRoot = join(packageDir, 'src', 'internal');
 
@@ -190,6 +191,7 @@ const OPT_OUT = /no-pressed-state:/;
 const HOVER_OPT_OUT = /no-hover-state:/;
 const TRANSITION_OPT_OUT = /no-transition-needed:/;
 const STATE_FALLBACK_OPT_OUT = /state-fallback-ok:/;
+const PRESS_BASE_OPT_OUT = /press-base-ok:/;
 
 /**
  * Every `transition`/`transition-property` declaration in a rule body, as `[property, value]` --
@@ -246,7 +248,7 @@ const namedProperty = (segment) =>
  * prescribing a declaration that does not animate what changed.
  */
 const INTERACTIVE_TRANSITION_FAMILIES = (() => {
-  const tokens = readFileSync(join(internalRoot, 'tokens.styles.ts'), 'utf8');
+  const tokens = readFileSync(join(dirname(dirname(fileURLToPath(import.meta.url))), 'src', 'internal', 'tokens.styles.ts'), 'utf8');
   const declaration = /--lr-transition-interactive\s*:([^;]*);/.exec(tokens);
   if (!declaration) {
     throw new Error(
@@ -890,6 +892,121 @@ function hostArguments(selector) {
  * deliberately absent, as are outcome part suffixes (`-success`, `-error`, `-loading`): a paint
  * that varies by outcome is not a state that a resting token may mask.
  */
+/**
+ * Rule 5: a pressed fill steps from the hover fill a consumer authored. When a hover rule paints
+ * from a public `--lr-*-hover-bg` token, the matching `:active` rule's activeFill() base must
+ * name that token too; otherwise a theme that only sets the hover colour sees the press
+ * snap back to the default. Selected, current and checked states mix from their own fill
+ * (convention), so they are skipped. A `press-base-ok: <reason>` comment records an exception.
+ */
+/** `expandInterpolations()` per interpolation, keeping each span's line count so lines still match. */
+function expandInPlace(source) {
+  let out = '';
+  let index = 0;
+  while (index < source.length) {
+    const start = source.indexOf('${', index);
+    if (start < 0) { out += source.slice(index); break; }
+    out += source.slice(index, start);
+    let depth = 0;
+    let end = source.length - 1;
+    for (let cursor = start + 1; cursor < source.length; cursor += 1) {
+      if (source[cursor] === '{') depth += 1;
+      else if (source[cursor] === '}') { depth -= 1; if (depth === 0) { end = cursor; break; } }
+    }
+    const span = source.slice(start, end + 1);
+    out += expandInterpolations(span).replace(/\n/g, ' ') + '\n'.repeat(span.split('\n').length - 1);
+    index = end + 1;
+  }
+  return out;
+}
+
+/** `selector` without its `:not(...)` arguments: a negated state names the resting branch. */
+function withoutNegations(selector) {
+  let out = '';
+  for (let index = 0; index < selector.length; index += 1) {
+    if (!selector.startsWith(':not(', index)) { out += selector[index]; continue; }
+    let depth = 0;
+    index += 4;
+    for (; index < selector.length; index += 1) {
+      if (selector[index] === '(') depth += 1;
+      else if (selector[index] === ')' && --depth === 0) break;
+    }
+  }
+  return out;
+}
+
+const HOVER_TOKEN = /var\(\s*(--lr-[\w-]*hover-bg)\b/;
+const PRESS_MIX = /var\(--lr-color-mix-partner\) var\(--lr-color-mix-active\)/;
+
+export function pressIgnoresHoverToken(source) {
+  const lines = source.split('\n');
+  const excused = (line) => PRESS_BASE_OPT_OUT.test(lines.slice(Math.max(0, line - 4), line).join('\n'));
+  const findings = [];
+  const report = (line, where, token) => {
+    if (excused(line)) return;
+    findings.push({
+      line,
+      message: `${where} presses from a default but its hover paints \`${token}\` -- mix the press from ` +
+        `\`var(${token}, ...)\`, or record a \`press-base-ok: <reason>\` comment`,
+    });
+  };
+
+  // Each branch of a selector list is a surface of its own; a branch whose positive selector names a
+  // selected, current or checked state paints from its own fill and is skipped.
+  const restingBranches = (rule, state) => selectorList(rule.selector)
+    .map(normaliseSelector)
+    .filter((branch) => state.test(branch) && !hasStateQualifier(withoutNegations(branch)));
+  const rules = readStyleRules(expandInPlace(source));
+  const hoverTokens = new Map();
+  for (const rule of rules) {
+    const token = /background(?:-color)?\s*:/.test(rule.body)
+      ? HOVER_TOKEN.exec(/background(?:-color)?\s*:([^;]*)/.exec(rule.body)?.[1] ?? '')?.[1]
+      : undefined;
+    if (!token) continue;
+    for (const branch of restingBranches(rule, /:hover\b/)) hoverTokens.set(branch.replace(/:hover\b/g, ':active'), token);
+  }
+  // A hover branch with no press of its own is pressed by the part's general rule, so that rule is
+  // judged against its token too (`[part='tab']:active` for an unselected-only hover).
+  const pressed = new Set(rules.filter((rule) => /background(?:-color)?\s*:/.test(rule.body))
+    .flatMap((rule) => restingBranches(rule, /:active\b/)));
+  const unpairedByPart = new Map();
+  for (const [branch, token] of hoverTokens) {
+    if (pressed.has(branch)) continue;
+    for (const part of styledParts(branch)) unpairedByPart.set(part, token);
+  }
+  for (const rule of rules) {
+    const background = /background(?:-color)?\s*:([^;]*)/.exec(rule.body)?.[1] ?? '';
+    // activeTint() is a translucent overlay whose hover token is already a tint, so only judge activeFill().
+    if (!PRESS_MIX.test(background)) continue;
+    for (const branch of restingBranches(rule, /:active\b/)) {
+      const token = hoverTokens.get(branch) ?? [...styledParts(branch)].map((part) => unpairedByPart.get(part)).find(Boolean);
+      if (token && !background.includes(token)) report(rule.line, `\`${branch}\``, token);
+    }
+  }
+
+  // The action helpers take the same pair as options instead of rules.
+  for (const call of source.matchAll(/\b(outlinedActionStyles|iconActionStyles)\(/g)) {
+    let depth = 0;
+    let end = call.index;
+    for (let index = call.index + call[0].length - 1; index < source.length; index += 1) {
+      if (source[index] === '(') depth += 1;
+      else if (source[index] === ')' && --depth === 0) { end = index; break; }
+    }
+    const args = source.slice(call.index, end);
+    const option = (name) => {
+      const match = new RegExp(`\\b${name}\\s*:\\s*([\\s\\S]*?)(?=,\\s*\\n\\s*\\w+\\s*:|,?\\s*\\n?\\s*\\}\\s*$)`).exec(args);
+      return match && { value: match[1], line: source.slice(0, call.index + match.index).split('\n').length };
+    };
+    const hover = option('hoverBackground');
+    const active = option('activeBackground');
+    const token = hover && HOVER_TOKEN.exec(hover.value)?.[1];
+    if (token && active && /activeFill\(/.test(active.value) && !active.value.includes(token)) {
+      report(active.line, `\`${call[1]}\` activeBackground`, token);
+    }
+  }
+  return findings;
+}
+
 export function hasStateQualifier(selector) {
   if (/:state\(/.test(selector)) return true;
   if (/:checked\b|:indeterminate\b/.test(selector)) return true;
@@ -969,7 +1086,9 @@ if (isMainModule(import.meta.url)) {
   let focusVisibleSheets = 0;
   let stateFallbackFindings = 0;
   const grandfatheredHits = new Set();
-  const files = [...styleFiles(componentsRoot), ...styleFiles(internalRoot)].sort();
+  const files = (existsSync(componentsRoot)
+    ? [...styleFiles(componentsRoot), ...styleFiles(internalRoot)]
+    : styleFiles(join(packageDir, 'src'))).sort();
 
   for (const file of files) {
     const raw = readFileSync(file, 'utf8');
@@ -986,6 +1105,11 @@ if (isMainModule(import.meta.url)) {
       for (const branch of unpressedHoverBranches(rule.selector, allSelectors)) {
         findings.push(`${where}:${rule.line}: \`${branch}\` has no :active counterpart`);
       }
+    }
+
+    // ----- press from the authored hover fill (rule 5) ---------------------
+    for (const finding of pressIgnoresHoverToken(raw)) {
+      findings.push(`${where}:${finding.line}: ${finding.message}`);
     }
 
     // ----- state-masked fallbacks (rule 4) ---------------------------------
@@ -1009,7 +1133,9 @@ if (isMainModule(import.meta.url)) {
     }
   }
 
-  for (const entry of PRE_TOKEN_TRANSITION_GAPS) {
+  // The grandfather list names lyra-ui stylesheets; a companion package has none on it.
+  const checksLibrary = existsSync(componentsRoot);
+  for (const entry of checksLibrary ? PRE_TOKEN_TRANSITION_GAPS : []) {
     if (grandfatheredHits.has(entry)) continue;
     findings.push(
       `${entry}: is recorded as a pre-token transition gap but no longer is one -- delete the ` +

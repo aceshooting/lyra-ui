@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { isMainModule } from './is-main-module.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SHARED = 'resolvedInShadow|resolveInShadow|nextFrame|twoFrames|glyphRect|sinkTexts|enterForcedColors|stubClipboard';
+const SHARED = 'resolvedInShadow|resolveInShadow|nextFrame|twoFrames|glyphRect|sinkTexts|enterForcedColors|stubClipboard|withClipboard|roundedCenterOf';
 // A declaration, or a `const`/`let` bound to a function, an arrow function, or a one-parameter arrow.
 const LOCAL_HELPER = new RegExp(
   `\\bfunction\\s+(${SHARED})\\s*\\(|\\b(?:const|let)\\s+(${SHARED})\\s*(?::[^=;]+)?=\\s*(?:async\\s*)?(?:\\(|function\\b|[A-Za-z_$][\\w$]*\\s*=>)`,
@@ -19,6 +19,8 @@ const specialized = new Set([
   'test/shadow-style.ts:resolvedInShadow',
   'test/wtr-media.ts:enterForcedColors',
   'test/clipboard.ts:stubClipboard',
+  'test/clipboard.ts:withClipboard',
+  'test/geometry.ts:roundedCenterOf',
   // Same-named helpers that do something else.
   'test/table.ts:sinkTexts', // re-exports the polite-region reader under the shared name
   'src/styles/tokens-root.test.ts:enterForcedColors', // checks the media query the style block keys on
@@ -45,6 +47,13 @@ export function directMouseImports(source, file) {
     .map((name) => `${file}:${name} from @web/test-runner-commands`);
 }
 
+/** A test file that moves or presses the mouse must reset it, or a failure leaks the pointer into later tests. */
+export function missingMouseReset(source, file) {
+  // Shared helpers leave the reset to the test file that calls them.
+  if (!file.endsWith('.test.ts') || !/\b(?:sendMouse|hoverUntilMatched)\(/u.test(source)) return [];
+  return /\bresetMouse\b/u.test(source) ? [] : [`${file}: moves the mouse but never calls resetMouse()`];
+}
+
 export function localHelperDefinitions(source, file) {
   return Array.from(source.matchAll(LOCAL_HELPER), match => `${file}:${match[1] ?? match[2]}`);
 }
@@ -63,7 +72,7 @@ export function checkTestHelperDefinitions(root = packageDir) {
   return [...testFiles(path.join(root, 'src'), '.test.ts', 'src'), ...testFiles(path.join(root, 'test'), '.ts', 'test')]
     .flatMap((file) => {
       const source = readFileSync(path.join(root, file), 'utf8');
-      return [...localHelperDefinitions(source, file), ...directMouseImports(source, file)];
+      return [...localHelperDefinitions(source, file), ...directMouseImports(source, file), ...missingMouseReset(source, file)];
     })
     .filter(definition => !specialized.has(definition));
 }
