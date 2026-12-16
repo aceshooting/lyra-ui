@@ -2700,7 +2700,7 @@
     "@types/react": "^19.3.4",
     "@web/dev-server-esbuild": "^2.0.1",
     "@web/test-runner": "^1.0.1",
-    "@web/test-runner-commands": "^1.1.0",
+    "@web/test-runner-commands": "^1.1.1",
     "@web/test-runner-junit-reporter": "^1.0.2",
     "@web/test-runner-playwright": "^1.0.2",
     "chart.js": "^4.6.3",
