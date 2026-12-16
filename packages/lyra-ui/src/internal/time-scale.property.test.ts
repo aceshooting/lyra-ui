@@ -76,11 +76,11 @@ describe('time scale properties', () => {
       const ticks = wallTicks(from, to, scale, first, 100_000);
       expect(ticks[0]!.start <= from).to.equal(true);
       expect(ticks[ticks.length - 1]!.end >= to).to.equal(true);
-      ticks.forEach((tick, index) => {
-        expect(Number.isNaN(new Date(tick.start).getTime()) || Number.isNaN(new Date(tick.end).getTime())).to.equal(false);
-        expect(tick.end > tick.start).to.equal(true);
-        if (index) expect(tick.start).to.equal(ticks[index - 1]!.end);
-      });
+      // One assertion per run: an hourly scale yields thousands of ticks, too many to assert one by one.
+      const broken = ticks.findIndex((tick, index) =>
+        Number.isNaN(new Date(tick.start).getTime()) || Number.isNaN(new Date(tick.end).getTime()) ||
+        tick.end <= tick.start || (index > 0 && tick.start !== ticks[index - 1]!.end));
+      expect(broken).to.equal(-1);
     }), propertyRuns());
     // The first month is cut short by the earliest date, the next one starts on its first day.
     expect(wallTicks(-max, -max + 20 * DAY_MS, 'month', 0)[0]!.end).to.equal(-max + 11 * DAY_MS);
