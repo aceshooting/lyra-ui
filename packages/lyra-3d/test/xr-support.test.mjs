@@ -67,6 +67,9 @@ test('support and the session system are read from the window that owns a canvas
     assert.equal(await isXrSupportedIn(null), false);
     assert.equal(xrSystemOf(null), undefined);
     assert.equal(xrSystemOf({ navigator: { xr: {} } }), undefined);
+    // A torn-down or cross-origin window may throw on access; that reads as no session system.
+    assert.equal(xrSystemOf({ get navigator() { throw new Error('blocked'); } }), undefined);
+    assert.equal(xrSystemOf({ navigator: { get xr() { throw new Error('blocked'); } } }), undefined);
     assert.equal(xrEnvironmentOf({ ownerDocument: {} }), globalThis);
   });
   assert.equal(queries, 1);

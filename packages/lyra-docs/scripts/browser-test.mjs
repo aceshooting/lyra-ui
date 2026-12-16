@@ -707,6 +707,16 @@ async function runEditorWorkflows(page, check) {
     await choose('accepted', 'recovered.docx');
     await page.waitForFunction(id => document.querySelector(`#${id}`)?.snapshot()?.status === 'ready', id);
     assert.equal(await editor.locator('[part="filename"]').textContent(), 'recovered.docx');
+    // A session whose open rejects settles as the same recoverable refusal and shows the error.
+    const rejectedOpen = await editor.evaluate(async element => {
+      const prototype = Object.getPrototypeOf(element.session);
+      const open = Object.getOwnPropertyDescriptor(prototype, 'open');
+      prototype.open = () => Promise.reject(new Error('Test session rejection'));
+      try { return await element.open(await window.__docxTest.fixture('accepted')); }
+      finally { Object.defineProperty(prototype, 'open', open); }
+    });
+    assert.deepEqual(rejectedOpen, { ok: false, code: 'open-failed' });
+    assert.equal(await editor.locator('p[part="error"]').isVisible(), true);
   });
   await check('New and Open discard confirmation support keyboard cancellation and explicit replacement', async () => {
     const id = 'workflow-discard';

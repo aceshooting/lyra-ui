@@ -505,6 +505,10 @@ pnpm --filter @aceshooting/lyra-ui check:scale-budgets
 step "workspace tests (non-lyra-ui)"
 pnpm --filter '!@aceshooting/lyra-ui' -r test
 
+step "flags and CDN companion package checks"
+pnpm --filter @aceshooting/lyra-flags lint
+pnpm --filter @aceshooting/lyra-cdn lint
+
 step "map and 3D companion type and package checks"
 pnpm --filter @aceshooting/lyra-map lint
 pnpm --filter @aceshooting/lyra-3d lint

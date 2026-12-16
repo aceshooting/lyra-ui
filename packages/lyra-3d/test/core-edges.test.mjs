@@ -4,6 +4,7 @@ import { DEFAULT_ORBIT_CAMERA, boundsOfPositions, interpolateOrbit, projectOrbit
 import { Lyra3dIdPicker } from '../dist/core/picking.js';
 import { parseCssColor } from '../dist/core/style.js';
 import { transferablesOf } from '../dist/core/worker.js';
+import { checkedTypedArrayLength } from '../dist/core/typed-arrays.js';
 
 test('bounds skip rows with missing or non-finite coordinates and report nothing for an empty set', () => {
   assert.equal(boundsOfPositions({ length: 6 }), null, 'a sparse array has no rows');
@@ -75,4 +76,18 @@ test('buffers are collected from raw ArrayBuffer outputs and from objects holdin
   const shared = new SharedArrayBuffer(8);
   assert.deepEqual(transferablesOf(new Uint8Array(shared)), [], 'shared memory is never transferred');
   assert.deepEqual(transferablesOf(null), []);
+});
+
+test('a checked view length answers only for a fixed, attached view of the named kind and never throws', () => {
+  assert.equal(checkedTypedArrayLength(new Float32Array(3), 'Float32Array'), 3);
+  assert.equal(checkedTypedArrayLength(new Float32Array(3), 'Float64Array'), undefined);
+  const revoked = Proxy.revocable(new Float32Array(2), {});
+  revoked.revoke();
+  const detached = new Float32Array(2);
+  structuredClone(detached.buffer, { transfer: [detached.buffer] });
+  const hostile = [undefined, null, 4, 'Float32Array', {}, new Proxy(new Float32Array(2), {}), revoked.proxy,
+    { [Symbol.toStringTag]: 'Float32Array', length: 2 }, detached,
+    new Float32Array(new ArrayBuffer(8, { maxByteLength: 16 })), new DataView(new ArrayBuffer(8))];
+  if (typeof SharedArrayBuffer === 'function') hostile.push(new Float32Array(new SharedArrayBuffer(8)));
+  for (const value of hostile) assert.equal(checkedTypedArrayLength(value, 'Float32Array'), undefined);
 });

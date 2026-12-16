@@ -219,11 +219,11 @@ jobs:
               @aceshooting/lyra-ui)
                 node packages/lyra-ui/scripts/check-package-size.mjs --tarball "${tarballs[0]}"
                 ;;
-              @aceshooting/lyra-translations | @aceshooting/lyra-ide | @aceshooting/lyra-map | @aceshooting/lyra-3d | @aceshooting/lyra-gen | @aceshooting/lyra-cdn)
+              @aceshooting/lyra-flags | @aceshooting/lyra-translations | @aceshooting/lyra-ide | @aceshooting/lyra-map | @aceshooting/lyra-3d | @aceshooting/lyra-gen | @aceshooting/lyra-cdn)
                 node packages/lyra-ui/scripts/check-package-size.mjs --package "$name" --tarball "${tarballs[0]}"
                 ;;
-              # These packages have no reviewed archive budget.
-              @aceshooting/lyra-flags | @aceshooting/lyra-docs) ;;
+              # This package has no reviewed archive budget.
+              @aceshooting/lyra-docs) ;;
               *)
                 echo "::error::$name has no archive size rule; add its budget or list it as unbudgeted."
                 exit 1

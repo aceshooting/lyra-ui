@@ -23,8 +23,11 @@ if [[ "$*" == --version ]]; then echo '${packageManager.replace(/^pnpm@/u, '')}'
 printf '%s\\n' "$*" >> '${join(root, 'calls')}'
 ${body}
 `, { mode: 0o755 });
+  // Sizing and skip switches a contributor may have exported must not reshape the fixture's lanes.
+  const inherited = Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !/^(?:TEST_SH_|TEST_ALL_BROWSERS_|WTR_LANE_)/u.test(name)));
   const env = {
-    ...process.env, PATH: `${join(root, 'bin')}:${dirname(process.execPath)}:${process.env.PATH}`, TMPDIR: join(root, 'logs'),
+    ...inherited, PATH: `${join(root, 'bin')}:${dirname(process.execPath)}:${process.env.PATH}`, TMPDIR: join(root, 'logs'),
     TEST_SH_SKIP_INSTALL: '1', TEST_ALL_BROWSERS_SKIP_INSTALL: '1',
   };
   return {

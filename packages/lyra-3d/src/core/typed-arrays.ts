@@ -98,13 +98,11 @@ export function inspectTypedArray<Name extends NumericTypedArrayName>(
  * or undefined. Reads only cached intrinsic getters, so it never invokes caller code or allocates.
  */
 export function checkedTypedArrayLength(value: unknown, kind: NumericTypedArrayName): number | undefined {
-  try {
-    if (typedTagGetter.call(value) !== kind) return undefined;
-    if (!isFixedArrayBuffer(typedBufferGetter.call(value))) return undefined;
-    return typedLengthGetter.call(value) as number;
-  } catch {
-    return undefined;
-  }
+  // The tag getter answers undefined (never throws) for any non-view receiver, so the buffer and
+  // length getters below only ever see a genuine view.
+  if (typedTagGetter.call(value) !== kind) return undefined;
+  if (!isFixedArrayBuffer(typedBufferGetter.call(value))) return undefined;
+  return typedLengthGetter.call(value) as number;
 }
 
 export function viewTypedArray<Name extends NumericTypedArrayName>(

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -321,6 +322,27 @@ test('a refused assembly keeps the previous output and leaves no staging directo
   assert.throws(() => buildTranslations({ source, target }), /emitted no locale catalogs/u);
   assert.equal(readFileSync(join(target, 'fr.js'), 'utf8'), 'export const locale = 1;\n');
   assert.deepEqual(readdirSync(join(source, '..')).sort(), [...kept, 'english.ts'].sort());
+});
+
+test('a swap that fails after the previous output moved aside puts that output back', context => {
+  const { source, target } = assemblyFixture(context, { 'fr.js': 'export const locale = 1;\n' });
+  buildTranslations({ source, target });
+  const kept = readdirSync(dirname(target)).sort();
+  writeFileSync(join(source, 'fr.js'), 'export const locale = 2;\n');
+  const rename = fs.renameSync;
+  const swap = context.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === target && !String(from).endsWith('.previous')) throw Object.assign(new Error('swap refused'), { code: 'EXDEV' });
+    return rename(from, to);
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.throws(() => buildTranslations({ source, target }), /swap refused/u);
+  } finally {
+    swap.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(readFileSync(join(target, 'fr.js'), 'utf8'), 'export const locale = 1;\n');
+  assert.deepEqual(readdirSync(dirname(target)).sort(), kept, 'neither the staging nor the moved-aside directory is left');
 });
 
 test('a top-level catalog follows the English-default list of the locale its file names', context => {
