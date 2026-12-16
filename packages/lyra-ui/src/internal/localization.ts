@@ -20,6 +20,8 @@ export type {
 
 const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   formatIecUnit: '{prefix}{symbol}',
+  // Two complete localized sentences read as one text, for languages that separate them differently.
+  sentencePair: '{first} {second}',
   connectorManagerLabel: 'Connectors',
   connectorManagerEmpty: 'No connectors are available.',
   connectorManagerLimit: 'Showing the first {count} connectors.',
@@ -43,7 +45,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   backgroundRunsCancelFor: 'Cancel {label}',
   researchProgressLabel: 'Research progress',
   researchProgressEmpty: 'No research steps are available.',
-  researchProgressLimit: 'Showing the first {count} research steps.',
+  researchProgressLimit: 'Some earlier research steps are not shown.',
   researchProgressStatusPending: 'Pending',
   researchProgressStatusRunning: 'In progress',
   researchProgressStatusCompleted: 'Completed',
@@ -964,6 +966,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   ragAnswerLabel: 'Grounded answer',
   ragAnswerCitations: 'Citations',
   ragAnswerSources: 'Sources',
+  ragAnswerSourcesLimit: 'Only the first {count} sources are shown.',
   ragAnswerRetry: 'Retry answer',
   evaluationDashboardLabel: 'Evaluation dashboard',
   evaluationDashboardRunsLabel: 'Evaluation runs',
@@ -1559,6 +1562,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   mindMapInputLimit: 'Some topics were omitted because an input limit was reached.',
   entityDegree: 'Connections',
   entityCommunity: 'Community',
+  entityCardPropertiesLimit: 'Only the first {count} properties are shown.',
   focusInGraph: 'Focus in graph',
   focusInGraphWithContext: 'Focus in graph: {label}',
   untitledEntity: 'Untitled entity',
@@ -1746,6 +1750,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   groundingSummaryWarningsHeading: 'Warnings',
   groundingSummaryEvidenceHeading: 'Evidence',
   groundingSummaryCitationsLimit: 'Only the first {count} citations are shown.',
+  groundingSummaryWarningsLimit: 'Only the first {count} warnings are shown.',
   claimEvidenceLabel: 'Claim evidence',
   claimEvidenceEmpty: 'No claim-level evidence available',
   claimEvidenceSupported: 'Supported',
@@ -1771,6 +1776,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   ragEvalDashboardInputLimit:
     'Only the newest {count} of {total} evaluation runs are retained.',
   ragEvalDashboardSlicesLimit: 'Showing {count} of {total} evaluation slices.',
+  ragEvalDashboardMetricsLimit: 'Only the first {count} metrics are shown.',
   ragEvalDashboardRuns: 'Evaluation runs',
   ragEvalDashboardSlices: 'Evaluation slices',
   ragEvalDashboardAllSlices: 'All',

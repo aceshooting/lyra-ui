@@ -494,8 +494,8 @@ describe('resolveLyraString dev-mode locale-fallback warning', () => {
   it('stays quiet for a message a published catalog omits as its English default, including from a regional child', async () => {
     const development = (await import('./dev-warning.development.js')) as Record<string, unknown>;
     const developmentWarn = development['warnLocaleFallback'] as (locale: string, key: string) => void;
-    const { LOCALE_ENGLISH_DEFAULT_KEYS } = await import('./locale-english-defaults.generated.js');
-    const omitted = LOCALE_ENGLISH_DEFAULT_KEYS['fr']!.split(' ');
+    const { localeEnglishDefaultKeys } = await import('./locale-english-defaults.generated.js');
+    const omitted = localeEnglishDefaultKeys('fr')!;
     expect(omitted.length).to.be.greaterThan(0);
     const messages = warningsWhile(true, () => {
       developmentWarn('fr', omitted[0]!);

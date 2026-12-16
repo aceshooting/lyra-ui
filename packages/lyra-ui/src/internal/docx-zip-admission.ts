@@ -42,6 +42,9 @@ export function inspectDocxZip(bytes: Uint8Array, signal?: AbortSignal, requireP
     if (u32(at) === 0x06054b50 && at + 22 + u16(at + 20) === bytes.length) { eocd = at; break; }
   }
   if (eocd < 0) fail();
+  // Peer readers open the last end-record signature, so a second one hidden in the comment would
+  // let them read an archive this inspection never saw.
+  for (let at = eocd + 1; at <= bytes.length - 4; at++) if (u32(at) === 0x06054b50) fail();
   const count = u16(eocd + 10), centralSize = u32(eocd + 12), central = u32(eocd + 16);
   if (u16(eocd + 4) || u16(eocd + 6) || u16(eocd + 8) !== count || count === 65535 || central === 0xffffffff || centralSize === 0xffffffff) fail();
   if (count > DOCX_ZIP_LIMITS.entries) fail('resource-limit');

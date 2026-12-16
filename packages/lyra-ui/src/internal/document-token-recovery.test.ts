@@ -169,8 +169,9 @@ it('reports a missing token layer once and recognizes adoption on the next check
     const missing = await captureDevWarnings(() => {
       warnThemeScopeUsage(host);
       warnThemeScopeUsage(host);
-    });
-    expect(missing.filter(message => message.includes('document token layer is not adopted'))).to.have.length(1);
+    }, ['lyra-theme-scope:layer-missing']);
+    expect(missing).to.have.length(1);
+    expect(missing[0]).to.include('document token layer is not adopted');
     adoptLyraTokens(doc);
     await lyraTokenLayerPending();
     const restored = await captureDevWarnings(() => warnThemeScopeUsage(host));

@@ -1,5 +1,5 @@
 import { finiteRange } from './numbers.js';
-import { safeMediaSrc } from './safe-url.js';
+import { safeMediaSrcFor, type UrlOwner } from './safe-url.js';
 
 export const MIN_NATIVE_PLAYBACK_RATE = 0.0625;
 export const MAX_NATIVE_PLAYBACK_RATE = 16;
@@ -123,9 +123,10 @@ function hasOwn(value: object, key: PropertyKey): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);
 }
 
-/** Returns a validated media URL without widening the shared media-source scheme allowlist. */
-export function safeNativeMediaSource(value: unknown): string | null {
-  return safeMediaSrc(value);
+/** Returns a validated media URL without widening the shared media-source scheme allowlist,
+ *  judged by the window of `owner` (the media element or its document). */
+export function safeNativeMediaSource(value: unknown, owner: UrlOwner = { ownerDocument: globalThis.document }): string | null {
+  return safeMediaSrcFor(owner, value);
 }
 
 /**
@@ -143,7 +144,7 @@ export function cloneSafeMediaNodes(
   for (const node of nodes) {
     if (node.nodeType !== 1) continue;
     const source = node as Element;
-    const url = safeMediaSrc(source.getAttribute('src'));
+    const url = safeMediaSrcFor(targetDocument, source.getAttribute('src'));
     if (!url) continue;
 
     if (source.localName === 'source') {
@@ -437,7 +438,7 @@ export class NativeMediaController {
     if (!media) return false;
     const rawSrc = typeof sourceSet.src === 'string' ? sourceSet.src.trim() : sourceSet.src;
     const hasDirectSrc = rawSrc !== undefined && rawSrc !== null && rawSrc !== '';
-    const directSrc = hasDirectSrc ? safeMediaSrc(rawSrc) : null;
+    const directSrc = hasDirectSrc ? safeMediaSrcFor(media, rawSrc) : null;
     if (hasDirectSrc && !directSrc) {
       if (media.hasAttribute('src') || directMediaChildren(media).length > 0) this.unload();
       return false;

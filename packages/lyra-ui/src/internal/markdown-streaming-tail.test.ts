@@ -56,7 +56,7 @@ describe('progressiveMarkdownBlocks', () => {
 
     const blocks = [{ html: '<p class="fresh">Block 0</p>' }];
     show(progressiveMarkdownBlocks(blocks, 1, 0));
-    expect(host.querySelector('.stale')).to.equal(null);
+    expect(host.querySelector('.stale') === null).to.equal(true);
     expect([...host.querySelectorAll('section p')].map((el) => el.textContent)).to.deep.equal(['Block 0']);
   });
 

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ڪا به ڄاڻ ناهي',
   legendTypeShown: '{label} ڏيکاريل',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'ان جي بدران هڪ فهرست ڏيکاري پئي وڃي.',
   largeDataInvalid: 'ڊيٽا ڏيکاري نٿي سگهجي ڇاڪاڻ ته {column} غلط آهي.',
   largeDataLimit: 'ڊيٽا ڏيکاري نٿي سگهجي ڇاڪاڻ ته اها {limit} جي حد کان وڌيڪ آهي.',
+  styleAccentEmerald: 'زمرد',
+  styleAccentPeridot: 'زبرجد',
+  styleAccentTopaz: 'پکراج',
+  styleAccentRuby: 'ياقوت',
+  styleAccentTourmaline: 'ٽورمالين',
+  styleAccentAmethyst: 'ايميٿسٽ',
+  styleAccentAquamarine: 'ايڪوامرين',
+  styleAccentSapphire: 'نيلم',
+  styleAccentHematite: 'هيماٽائيٽ',
 };
 
 registerLyraLocale('sd', strings, { dir: 'rtl', name: 'سنڌي' });

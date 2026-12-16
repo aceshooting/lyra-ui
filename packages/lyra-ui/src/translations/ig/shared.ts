@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Enweghị data',
   legendTypeShown: 'Egosila {label}',
@@ -200,6 +201,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'A na-egosi ndepụta kama nke ahụ.',
   largeDataInvalid: 'Enweghị ike igosi data n’ihi na {column} adịghị mma.',
   largeDataLimit: 'Enweghị ike igosi data n’ihi na ọ gafere oke nke {limit}.',
+  styleAccentEmerald: 'Emerald',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topaz',
+  styleAccentRuby: 'Ruby',
+  styleAccentTourmaline: 'Tourmaline',
+  styleAccentAmethyst: 'Amethyst',
+  styleAccentAquamarine: 'Aquamarine',
+  styleAccentSapphire: 'Sapphire',
+  styleAccentHematite: 'Hematite',
 };
 
 registerLyraLocale('ig', strings);

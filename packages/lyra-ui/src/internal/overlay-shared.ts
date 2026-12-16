@@ -14,6 +14,7 @@ import { resolveAccessibleTrigger } from './accessible-trigger.js';
 import { collectComposedFocusTargets } from './focus-navigation.js';
 import type { VirtualAnchor } from './positioner.js';
 import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
+import { isHtmlElement } from './dom-guards.js';
 
 /** One realm-bound delayed show/hide request, replaced or cancelled by the next interaction. */
 export class OverlayDelayTimer {
@@ -185,8 +186,8 @@ export function resolveOverlayTriggerById(host: Node, id: string): HTMLElement |
   if (!id) return undefined;
   const root = host.getRootNode() as Document | ShadowRoot;
   const target = root.getElementById?.(id) ?? null;
-  const HTMLElementCtor = target?.ownerDocument.defaultView?.HTMLElement;
-  return target && HTMLElementCtor && target instanceof HTMLElementCtor ? target : undefined;
+  // A brand check: a document without a window (an inert template document) has no constructor.
+  return isHtmlElement(target) ? target : undefined;
 }
 
 /** Watches host and external direct-anchor roots as one identity observation. */

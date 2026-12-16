@@ -5,7 +5,9 @@ import {
   safeFetchUrl,
   safeFrameSrc,
   safeLinkHref,
+  safeFetchUrlFor,
   safeMediaSrc,
+  safeMediaSrcFor,
   parseLinkSchemes,
   safeLinkHrefWithin,
   safeActionLinkHref,
@@ -346,4 +348,33 @@ describe('isFetchableProtocolUrl', () => {
     expect(isFetchableProtocolUrl(new URL('app://host/x'))).to.equal(false);
     expect(isFetchableProtocolUrl(new URL(`${location.origin}/x`))).to.equal(true);
   });
+});
+
+describe('owner-window resource URLs', () => {
+  const owner = (origin: string): HTMLElement => {
+    const { protocol, host } = new URL(origin);
+    return { ownerDocument: { defaultView: { URL, location: { protocol, host, origin } } } } as unknown as HTMLElement;
+  };
+
+  for (const [name, check] of [['safeMediaSrcFor', safeMediaSrcFor], ['safeFetchUrlFor', safeFetchUrlFor]] as const) {
+    it(`${name} admits a custom-scheme URL only on the owner window's own origin`, () => {
+      expect(check(owner('app://host'), ' app://host/a.png ')).to.equal('app://host/a.png');
+      expect(check(owner('app://other'), 'app://host/a.png')).to.equal(null);
+      expect(check(owner('https://web.test'), 'app://host/a.png')).to.equal(null);
+    });
+
+    it(`${name} applies only the fixed allowlist when the document has no window`, () => {
+      const inert = document.implementation.createHTMLDocument('');
+      for (const target of [inert, inert.body, {}, { ownerDocument: null }]) {
+        expect(check(target, 'https://web.test/a.png')).to.equal('https://web.test/a.png');
+        expect(check(target, 'app://host/a.png')).to.equal(null);
+        expect(check(target, 'javascript:alert(1)')).to.equal(null);
+      }
+    });
+
+    it(`${name} accepts a document and fails closed for non-strings`, () => {
+      expect(check(document, 'images/a.png')).to.equal('images/a.png');
+      for (const value of [undefined, null, 5, '']) expect(check(document, value)).to.equal(null);
+    });
+  }
 });

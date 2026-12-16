@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Andmed puuduvad',
   legendTypeShown: '{label} on nähtav',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Selle asemel kuvatakse loend.',
   largeDataInvalid: 'Andmeid ei saa kuvada, sest {column} on kehtetu.',
   largeDataLimit: 'Andmeid ei saa kuvada, sest need ületavad piirangu {limit}.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridoot',
+  styleAccentTopaz: 'Topaas',
+  styleAccentRuby: 'Rubiin',
+  styleAccentTourmaline: 'Turmaliin',
+  styleAccentAmethyst: 'Ametüst',
+  styleAccentAquamarine: 'Akvamariin',
+  styleAccentSapphire: 'Safiir',
+  styleAccentHematite: 'Hematiit',
 };
 
 registerLyraLocale('et', strings);

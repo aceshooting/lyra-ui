@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Babu bayanai',
   legendTypeShown: 'An nuna {label}',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Ana nuna jeri maimakon haka.',
   largeDataInvalid: 'Ba za a iya nuna bayanan ba saboda {column} ba shi da inganci.',
   largeDataLimit: 'Ba za a iya nuna bayanan ba saboda sun wuce iyakar {limit}.',
+  styleAccentEmerald: 'Zumurrudu',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topaz',
+  styleAccentRuby: 'Yakutu ja',
+  styleAccentTourmaline: 'Tourmaline',
+  styleAccentAmethyst: 'Amethyst',
+  styleAccentAquamarine: 'Aquamarine',
+  styleAccentSapphire: 'Yakutu shuɗi',
+  styleAccentHematite: 'Hematite',
 };
 
 registerLyraLocale('ha', strings);

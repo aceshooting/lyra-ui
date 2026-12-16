@@ -52,27 +52,27 @@ describe('RovingTreeFocus edges', () => {
   it('moves between rows preferring the same part, and clamps at the ends', () => {
     control('a2').focus();
     expect(press(control('a2'), 'ArrowDown').defaultPrevented).to.equal(true);
-    expect(host.ownerDocument.activeElement).to.equal(control('b2'));
+    expect(host.ownerDocument.activeElement === control('b2')).to.equal(true);
     press(control('b2'), 'ArrowDown');
-    expect(host.ownerDocument.activeElement).to.equal(control('c1'));
+    expect(host.ownerDocument.activeElement === control('c1')).to.equal(true);
     expect(press(control('c1'), 'ArrowDown').defaultPrevented).to.equal(true);
-    expect(host.ownerDocument.activeElement).to.equal(control('c1'));
+    expect(host.ownerDocument.activeElement === control('c1')).to.equal(true);
     press(control('c1'), 'ArrowUp');
-    expect(host.ownerDocument.activeElement).to.equal(control('b2'));
+    expect(host.ownerDocument.activeElement === control('b2')).to.equal(true);
     press(control('b2'), 'Home');
-    expect(host.ownerDocument.activeElement).to.equal(control('a1'));
+    expect(host.ownerDocument.activeElement === control('a1')).to.equal(true);
     press(control('a1'), 'End');
-    expect(host.ownerDocument.activeElement).to.equal(control('c1'));
+    expect(host.ownerDocument.activeElement === control('c1')).to.equal(true);
   });
 
   it('moves within a row, mirrored under RTL, and stops at the row edge', () => {
     control('a1').focus();
     press(control('a1'), 'ArrowRight');
-    expect(host.ownerDocument.activeElement).to.equal(control('a2'));
+    expect(host.ownerDocument.activeElement === control('a2')).to.equal(true);
     expect(press(control('a2'), 'ArrowRight').defaultPrevented).to.equal(false);
     dir = 'rtl';
     press(control('a2'), 'ArrowRight');
-    expect(host.ownerDocument.activeElement).to.equal(control('a1'));
+    expect(host.ownerDocument.activeElement === control('a1')).to.equal(true);
   });
 
   it('ignores handled events, outside targets and unavailable controls', () => {

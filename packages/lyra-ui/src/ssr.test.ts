@@ -615,7 +615,7 @@ describe('LyraSsrFallbackRenderer', () => {
     const first = new LyraSsrFallbackRenderer('lr-radio');
     const second = new LyraSsrFallbackRenderer('lr-radio');
     expect(typeof first.element.getRootNode).to.equal('function');
-    expect(first.element.getRootNode()).to.equal(undefined);
+    expect(first.element.getRootNode() === undefined).to.equal(true);
     expect(first.element === second.element).to.equal(false);
   });
 

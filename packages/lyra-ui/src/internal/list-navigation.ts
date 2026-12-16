@@ -116,6 +116,15 @@ export function isRovingTargetFocusable(element: HTMLElement | SVGElement, bound
   return !('hidden' in element && element.hidden);
 }
 
+/** Whether `element` or any ancestor in the flattened tree, across shadow boundaries and slot
+ *  assignment, is `inert`. `closest('[inert]')` stops at the element's own shadow root. */
+export function isInertInComposedTree(element: Element): boolean {
+  for (let node: Element | null = element; node; node = composedParentElement(node)) {
+    if (node.hasAttribute('inert')) return true;
+  }
+  return false;
+}
+
 /** Common availability baseline; callers may add widget-specific guards. Hidden and inert
  *  ancestors are checked across shadow boundaries. A widget that lives inside a container with
  *  its own transient hidden/inert phase (a popup still waiting to be positioned) passes itself as

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'कवनो डाटा नइखे',
   legendTypeShown: '{label} देखावल गइल',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'एकरा बदला में एगो सूची देखावल जा रहल बा।',
   largeDataInvalid: 'डेटा ना देखावल जा सकेला काहेकि {column} अमान्य बा।',
   largeDataLimit: 'डेटा ना देखावल जा सकेला काहेकि ई {limit} के सीमा से ज्यादा बा।',
+  styleAccentEmerald: 'पन्ना',
+  styleAccentPeridot: 'पेरिडॉट',
+  styleAccentTopaz: 'पुखराज',
+  styleAccentRuby: 'माणिक',
+  styleAccentTourmaline: 'टूमलाइन',
+  styleAccentAmethyst: 'कटैला',
+  styleAccentAquamarine: 'एक्वामरीन',
+  styleAccentSapphire: 'नीलम',
+  styleAccentHematite: 'हेमेटाइट',
 };
 
 registerLyraLocale('bho', strings);

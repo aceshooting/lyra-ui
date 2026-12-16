@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Nema podataka',
   legendTypeShown: '{label}: prikazano',
@@ -214,6 +215,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Umesto toga prikazuje se lista.',
   largeDataInvalid: 'Podaci ne mogu da se prikažu jer {column} nije ispravno.',
   largeDataLimit: 'Podaci ne mogu da se prikažu jer premašuju ograničenje od {limit}.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topaz',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalin',
+  styleAccentAmethyst: 'Ametist',
+  styleAccentAquamarine: 'Akvamarin',
+  styleAccentSapphire: 'Safir',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('sr-Latn', strings);

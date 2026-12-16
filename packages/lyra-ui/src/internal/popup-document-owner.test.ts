@@ -267,7 +267,7 @@ it('uses the current owner MutationObserver for date validators and rejects an a
       initialValidatorRecords.filter((record) => record !== initialActive[0]).every((record) => record.disconnects > 0),
     ).to.be.true;
     const stale = initialActive[0]!;
-    expect(stale.observed).to.deep.equal([element]);
+    expect(stale.observed.length === 1 && stale.observed[0] === element).to.equal(true);
 
     frameDocument.body.append(frameDocument.adoptNode(element));
     await element.updateComplete;
@@ -488,12 +488,12 @@ it('creates adopted voice previews in the owner document and resolves relative m
     const audio = (element as unknown as { audioEl?: HTMLAudioElement }).audioEl;
     expect(ambientAudioConstructions).to.equal(0);
     expect(destinationAudioCreations).to.equal(1);
-    expect(audio?.ownerDocument).to.equal(frameDocument);
+    expect(audio?.ownerDocument === frameDocument).to.equal(true);
     expect(audio?.src).to.equal('https://frame.example/voice/sample.mp3');
     audio?.dispatchEvent(new frameWindow.Event('error'));
     await element.updateComplete;
     expect(destinationPauseCalls).to.equal(1);
-    expect((element as unknown as { audioEl?: HTMLAudioElement }).audioEl).to.equal(undefined);
+    expect(((element as unknown as { audioEl?: HTMLAudioElement }).audioEl) === undefined).to.equal(true);
     expect(previewChanges).to.deep.equal(['owner-voice', null]);
   } finally {
     (element as unknown as { stopInternalPreview(): void }).stopInternalPreview();

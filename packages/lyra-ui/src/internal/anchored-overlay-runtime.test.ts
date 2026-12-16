@@ -407,16 +407,16 @@ it('loads the escape-aware placement and the explicit top-layer release by defau
   __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
   const loaded = await loadAnchoredOverlayRuntime();
   const positioner = await import('./positioner.js');
-  expect(loaded.place).to.equal(positioner.placeAnchoredSurface);
-  expect(loaded.place).to.not.equal(positioner.place);
-  expect(loaded.trackRect).to.equal(positioner.trackRect);
-  expect(loaded.releaseTopLayer).to.equal(positioner.releaseTopLayer);
+  expect(loaded.place === positioner.placeAnchoredSurface).to.equal(true);
+  expect(loaded.place !== positioner.place).to.equal(true);
+  expect(loaded.trackRect === positioner.trackRect).to.equal(true);
+  expect(loaded.releaseTopLayer === positioner.releaseTopLayer).to.equal(true);
 });
 
 it('honours an injected runtime without releaseTopLayer, where the optional release is a no-op', async () => {
   __setAnchoredOverlayRuntimeLoaderForTesting(() => Promise.resolve(runtime));
   const loaded = await loadAnchoredOverlayRuntime();
-  expect(loaded.releaseTopLayer).to.equal(undefined);
+  expect(loaded.releaseTopLayer === undefined).to.equal(true);
   const element = document.createElement('div');
   expect(() => loaded.releaseTopLayer?.(element)).to.not.throw();
 });

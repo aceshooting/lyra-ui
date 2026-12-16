@@ -145,6 +145,28 @@ export function safeFetchUrl(
   return safeResourceUrlOrNull(url, URLCtor, documentLocation);
 }
 
+/** What names the document a URL will load in: an element (its `ownerDocument`) or the document. */
+export type UrlOwner = Document | { readonly ownerDocument?: Document | null };
+
+function ownerWindow(owner: UrlOwner): (Window & typeof globalThis) | null {
+  return ('defaultView' in owner ? owner.defaultView : owner.ownerDocument?.defaultView) ?? null;
+}
+
+/** `safeMediaSrc()` judged by the document `owner` lives in, which is where the URL will load. Use
+ * this in components: after adoption into an iframe or popup the global `location` names another
+ * origin. A document with no window (server rendering, an inert document) has no location, so only
+ * the fixed scheme allowlist applies there. */
+export function safeMediaSrcFor(owner: UrlOwner, url: unknown): string | null {
+  const view = ownerWindow(owner);
+  return safeMediaSrc(url, view?.URL ?? URL, view?.location ?? null);
+}
+
+/** `safeFetchUrl()` judged by the document `owner` lives in; see `safeMediaSrcFor()`. */
+export function safeFetchUrlFor(owner: UrlOwner, url: unknown): string | null {
+  const view = ownerWindow(owner);
+  return safeFetchUrl(url, view?.URL ?? URL, view?.location ?? null);
+}
+
 /** Returns a trimmed URL safe for a *navigation* `<a href>`, or `null`.
  * `http:`, `https:`, `blob:`, `mailto:`, and relative URLs are allowed.
  * `data:` is intentionally excluded because following it can open an active

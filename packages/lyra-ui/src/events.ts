@@ -1767,8 +1767,8 @@ export type LyraHideEvent =
   | LyraExportButtonEventMap['lr-hide']
   | LyraLightboxEventMap['lr-hide']
   | LyraLocalePickerEventMap['lr-hide']
-  | LyraMenubarItemEventMap['lr-hide']
   | LyraMenuItemEventMap['lr-hide']
+  | LyraMenubarItemEventMap['lr-hide']
   | LyraModelSelectEventMap['lr-hide']
   | LyraPopoverEventMap['lr-hide']
   | LyraSelectEventMap['lr-hide']
@@ -3553,8 +3553,8 @@ export type LyraSelectEvent =
   | LyraContextMenuEventMap['lr-select']
   | LyraConversationItemEventMap['lr-select']
   | LyraDropdownEventMap['lr-select']
-  | LyraMenubarEventMap['lr-select']
   | LyraMenuEventMap['lr-select']
+  | LyraMenubarEventMap['lr-select']
   | LyraNodePaletteEventMap['lr-select']
   | LyraThreadListEventMap['lr-select'];
 
@@ -3648,8 +3648,8 @@ export type LyraShowEvent =
   | LyraExportButtonEventMap['lr-show']
   | LyraLightboxEventMap['lr-show']
   | LyraLocalePickerEventMap['lr-show']
-  | LyraMenubarItemEventMap['lr-show']
   | LyraMenuItemEventMap['lr-show']
+  | LyraMenubarItemEventMap['lr-show']
   | LyraModelSelectEventMap['lr-show']
   | LyraPopoverEventMap['lr-show']
   | LyraSelectEventMap['lr-show']
@@ -4003,12 +4003,12 @@ export type LyraTaskToggleEvent = LyraGanttEventMap['lr-task-toggle'];
 export type LyraTestSelectEvent = LyraTestResultsEventMap['lr-test-select'];
 
 /**
- * `lr-text-select` — dispatched by 19 components: `<lr-archive-viewer>`, `<lr-calendar-viewer>`,
- * `<lr-code-block-core>`, `<lr-code-block>`, `<lr-contact-viewer>`, `<lr-document-compare>`,
- * `<lr-document-viewer>`, `<lr-docx-viewer>`, `<lr-ebook-viewer>`, `<lr-email-viewer>`,
- * `<lr-geojson-viewer>`, `<lr-html-viewer>`, `<lr-include>`, `<lr-markdown-core>`,
- * `<lr-markdown>`, `<lr-message-parts>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-terminal>`;
- * detail union of 11, e.g. `LyraAnchorTargetEventMap['lr-text-select']`.
+ * `lr-text-select` — dispatched by 18 components: `<lr-archive-viewer>`, `<lr-calendar-viewer>`,
+ * `<lr-code-block-core>`, `<lr-code-block>`, `<lr-contact-viewer>`, `<lr-document-viewer>`,
+ * `<lr-docx-viewer>`, `<lr-ebook-viewer>`, `<lr-email-viewer>`, `<lr-geojson-viewer>`,
+ * `<lr-html-viewer>`, `<lr-include>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-parts>`,
+ * `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-terminal>`; detail union of 11, e.g.
+ * `LyraAnchorTargetEventMap['lr-text-select']`.
  */
 export type LyraTextSelectEvent =
   | LyraAnchorTargetEventMap['lr-text-select']

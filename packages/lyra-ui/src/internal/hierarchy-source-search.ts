@@ -66,6 +66,8 @@ export class HierarchySourceSearchController {
   private keys = new Set<string>();
   private intent = 0;
   private navigation = 0;
+  /** A provider search ran for the current intent, so invalidating it must cancel it. */
+  private searching = false;
 
   constructor(private readonly options: HierarchySourceSearchOptions) {}
 
@@ -79,8 +81,13 @@ export class HierarchySourceSearchController {
     return this.keys.size;
   }
 
-  /** Drops the retained hits and supersedes pending searches and steps. */
+  /** Drops the retained hits and supersedes pending searches and steps. A provider search that ran
+   *  is cancelled now, so a reveal requested afterwards in the same task is left alone. */
   invalidate(): void {
+    if (this.searching) {
+      this.searching = false;
+      this.options.control.cancelSearch();
+    }
     this.intent++;
     this.navigation++;
     this.hits = undefined;
@@ -117,10 +124,10 @@ export class HierarchySourceSearchController {
     const intent = this.intent;
     const provider = source();
     if (!query()) {
-      control.cancelSearch();
       if (host.hasUpdated) emitChange();
       return 0;
     }
+    this.searching = true;
     const result = await control.search();
     if (intent !== this.intent || provider !== source() || !host.isConnected) return 0;
     if (result.status === 'stale' || (result.status === 'ready' && !result.isCurrent())) return 0;

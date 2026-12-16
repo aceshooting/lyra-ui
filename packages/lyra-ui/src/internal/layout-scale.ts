@@ -7,16 +7,20 @@ function positive(value: number): number {
 /**
  * The accumulated ancestor transform scale (`transform: scale()`, CSS `zoom`) of an element:
  * its visual (`getBoundingClientRect`) size over its layout (`offset*`) size. Returns 1 for
- * unscaled, unlaid-out (zero-size), non-HTML or disconnected elements.
+ * unscaled, unlaid-out, non-HTML or disconnected elements, and for an axis without extent: a host
+ * that has a width but no content yet still reports its horizontal scale.
  */
 export function layoutScale(el: Element): { x: number; y: number } {
   try {
     const layout = el as Partial<HTMLElement>;
     const width = layout.offsetWidth ?? 0;
     const height = layout.offsetHeight ?? 0;
-    if (!el.isConnected || width <= 0 || height <= 0) return { ...IDENTITY };
+    if (!el.isConnected || (width <= 0 && height <= 0)) return { ...IDENTITY };
     const rect = el.getBoundingClientRect();
-    return { x: positive(rect.width / width), y: positive(rect.height / height) };
+    return {
+      x: width > 0 ? positive(rect.width / width) : 1,
+      y: height > 0 ? positive(rect.height / height) : 1,
+    };
   } catch {
     return { ...IDENTITY };
   }

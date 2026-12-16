@@ -400,9 +400,9 @@ it('preserves Lyra stack order and focus-return targets across an external modal
 
   expect(topHandle.isTopmost()).to.be.true;
   topHandle.deactivate();
-  expect(deepActiveElement(document)).to.equal(bottom.last);
+  expect(deepActiveElement(document) === bottom.last).to.equal(true);
   bottomHandle.deactivate();
-  expect(deepActiveElement(document)).to.equal(trigger);
+  expect(deepActiveElement(document) === trigger).to.equal(true);
   external.remove();
 });
 
@@ -681,19 +681,19 @@ it('pulls an escaped focus position back inside and wraps both Tab boundaries', 
   const escapedForward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
   document.dispatchEvent(escapedForward);
   expect(escapedForward.defaultPrevented).to.be.true;
-  expect(deepActiveElement(document)).to.equal(overlay.first);
+  expect(deepActiveElement(document) === overlay.first).to.equal(true);
 
   overlay.last.focus();
   const forward = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
   document.dispatchEvent(forward);
   expect(forward.defaultPrevented).to.be.true;
-  expect(deepActiveElement(document)).to.equal(overlay.first);
+  expect(deepActiveElement(document) === overlay.first).to.equal(true);
 
   overlay.first.focus();
   const backward = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
   document.dispatchEvent(backward);
   expect(backward.defaultPrevented).to.be.true;
-  expect(deepActiveElement(document)).to.equal(overlay.last);
+  expect(deepActiveElement(document) === overlay.last).to.equal(true);
   handle.deactivate({ restoreFocus: false });
 });
 
@@ -824,17 +824,17 @@ it('captures and restores focus in stack order, including direct deactivation', 
   const bottom = createOverlay(document, 'bottom');
   const bottomHandle = activateOverlay({ host: bottom.host, panel: () => bottom.panel, onEscape: () => undefined });
   bottomHandle.focusInitial();
-  expect(deepActiveElement(document)).to.equal(bottom.first);
+  expect(deepActiveElement(document) === bottom.first).to.equal(true);
 
   bottom.last.focus();
   const top = createOverlay(document, 'top');
   const topHandle = activateOverlay({ host: top.host, panel: () => top.panel, onEscape: () => undefined });
   topHandle.focusInitial();
   topHandle.deactivate();
-  expect(deepActiveElement(document)).to.equal(bottom.last);
+  expect(deepActiveElement(document) === bottom.last).to.equal(true);
 
   bottomHandle.deactivate();
-  expect(document.activeElement).to.equal(trigger);
+  expect(document.activeElement === trigger).to.equal(true);
 });
 
 it('preserves focus already inside a newly-modal panel and supports a preferred initial target', () => {
@@ -848,7 +848,7 @@ it('preserves focus already inside a newly-modal panel and supports a preferred 
   });
 
   handle.focusInitial();
-  expect(deepActiveElement(document)).to.equal(overlay.last);
+  expect(deepActiveElement(document) === overlay.last).to.equal(true);
 
   const outside = document.createElement('button');
   document.body.append(outside);
@@ -859,7 +859,7 @@ it('preserves focus already inside a newly-modal panel and supports a preferred 
   outside.focus();
   handle.resume();
   handle.focusInitial();
-  expect(deepActiveElement(document)).to.equal(overlay.first);
+  expect(deepActiveElement(document) === overlay.first).to.equal(true);
 
   handle.deactivate({ restoreFocus: false });
   outside.remove();
@@ -1687,7 +1687,8 @@ it('accepts a ShadowRoot directly when collecting focus targets', () => {
   shadow.append(input);
   document.body.append(host);
 
-  expect(collectFocusableElements(shadow)).to.deep.equal([input]);
+  const focusable = collectFocusableElements(shadow);
+  expect(focusable.length === 1 && focusable[0] === input).to.equal(true);
   host.remove();
 });
 

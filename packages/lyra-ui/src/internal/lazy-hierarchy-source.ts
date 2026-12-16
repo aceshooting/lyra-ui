@@ -88,15 +88,21 @@ export class HierarchySourceRuntimeGate {
     return done;
   }
 
-  /** Reveals `key` through `control()`, lazily loading the runtime first while `bound()` holds. */
+  /** Reveals `key` through `control()`, lazily loading the runtime first while `bound()` holds.
+   *  `bind` hands the host's source to the control: its first render, which would otherwise do so,
+   *  may still be held when the runtime arrives. */
   reveal(
     key: string,
     bound: () => boolean,
     control: () => { reveal(key: string): Promise<boolean> } | undefined,
+    bind: () => void = () => {},
   ): Promise<boolean> {
     if (!bound()) return Promise.resolve(false);
-    return control()?.reveal(key) ?? this.ensure(bound)
-      .then((runtime) => (runtime && bound() ? control()?.reveal(key) : undefined) ?? false);
+    const reveal = (): Promise<boolean> | undefined => {
+      if (this.loaded) bind();
+      return bound() ? control()?.reveal(key) : undefined;
+    };
+    return reveal() ?? this.ensure(bound).then((runtime) => (runtime && bound() ? reveal() : undefined) ?? false);
   }
 
   /** Resolves the runtime while `bound()` holds, e.g. before a pending reveal or the first source render. */

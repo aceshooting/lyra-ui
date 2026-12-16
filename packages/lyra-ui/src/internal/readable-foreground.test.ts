@@ -68,12 +68,15 @@ it('composites translucent foreground candidates over the background fill before
 it('bounds the per-fill resolution memo so unbounded dynamic fills cannot grow memory forever', () => {
   const scope = document.createElement('div');
   document.body.append(scope);
-  const origGetComputedStyle = window.getComputedStyle.bind(window);
-  let styleReads = 0;
-  window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
-    styleReads += 1;
-    return origGetComputedStyle(...args);
-  }) as typeof window.getComputedStyle;
+  // Every derivation paints the fill once to read it back (opaque literal fills skip the style
+  // probe), so pixel reads count the resolutions the memo did not answer.
+  const proto = CanvasRenderingContext2D.prototype;
+  const origGetImageData = proto.getImageData;
+  let pixelReads = 0;
+  proto.getImageData = function (this: CanvasRenderingContext2D, ...args: Parameters<CanvasRenderingContext2D['getImageData']>) {
+    pixelReads += 1;
+    return origGetImageData.apply(this, args);
+  } as CanvasRenderingContext2D['getImageData'];
   try {
     const resolver = new ReadableForegroundResolver(scope, ['#000000', '#ffffff']);
     for (let index = 0; index < 520; index += 1) {
@@ -81,17 +84,17 @@ it('bounds the per-fill resolution memo so unbounded dynamic fills cannot grow m
       const g = index & 0x0f;
       expect(resolver.resolve(`rgb(${r}, ${g}, 0)`)).to.equal('#ffffff');
     }
-    // The most recent entry is still cached (0 style reads).
-    styleReads = 0;
+    // The most recent entry is still cached (no read-back).
+    pixelReads = 0;
     expect(resolver.resolve('rgb(32, 7, 0)')).to.equal('#ffffff');
-    expect(styleReads).to.equal(0);
+    expect(pixelReads).to.equal(0);
 
     // The oldest entry was evicted once the 512-entry cap was exceeded, so resolving it recomputes.
-    styleReads = 0;
+    pixelReads = 0;
     expect(resolver.resolve('rgb(0, 0, 0)')).to.equal('#ffffff');
-    expect(styleReads).to.be.greaterThan(0);
+    expect(pixelReads).to.be.greaterThan(0);
   } finally {
-    window.getComputedStyle = origGetComputedStyle;
+    proto.getImageData = origGetImageData;
     scope.remove();
   }
 });

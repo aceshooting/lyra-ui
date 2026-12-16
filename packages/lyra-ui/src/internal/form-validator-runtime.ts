@@ -201,9 +201,9 @@ export class StructuredFormValidityController {
 
   /** The current effective validation errors, `base` for a whole-control error. */
   get errors(): Readonly<Record<string, string>> {
-    if (this.options.barred?.()) return Object.freeze({});
+    if (this.isBarred()) return Object.freeze({});
     const errors: Record<string, string> = { ...this.options.fieldErrors() };
-    if (!this.isBarred() && this.options.baseErrorMessage()) errors['base'] = this.host.validationMessage;
+    if (this.options.baseErrorMessage()) errors['base'] = this.host.validationMessage;
     return Object.freeze(errors);
   }
 

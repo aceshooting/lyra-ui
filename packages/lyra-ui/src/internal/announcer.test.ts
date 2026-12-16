@@ -21,7 +21,27 @@ it('keeps announcement channels silent on mount and releases them on disconnect'
     controller.transition('load', 'loading', 'Later loading');
     expect(sinkTexts('polite')).to.deep.equal(['Later loading']);
     controller.disconnect();
-    expect(sinkElement('polite')).to.equal(null);
+    expect(sinkElement('polite') === null).to.equal(true);
+  } finally {
+    controller.disconnect();
+    host.remove();
+  }
+});
+
+it('keeps the first observation after forget() silent', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const controller = new AnnouncementSinkController(host, { register: false, eager: ['polite'] });
+  try {
+    controller.connect();
+    controller.transition('summary', 'one', 'One', 'polite');
+    controller.transition('summary', 'two', 'Two', 'polite');
+    expect(sinkTexts('polite')).to.deep.equal(['Two']);
+    controller.forget('summary');
+    controller.transition('summary', 'three', 'Three', 'polite');
+    expect(sinkTexts('polite')).to.deep.equal(['Two']);
+    controller.transition('summary', 'four', 'Four', 'polite');
+    expect(sinkTexts('polite')).to.deep.equal(['Two', 'Four']);
   } finally {
     controller.disconnect();
     host.remove();
@@ -36,7 +56,7 @@ it('switches a dynamic channel without retaining the previous sink', () => {
     controller.setExclusiveChannel('polite');
     expect(controller.current('polite')?.politeness).to.equal('polite');
     controller.setExclusiveChannel('assertive');
-    expect(sinkElement('polite')).to.equal(null);
+    expect(sinkElement('polite') === null).to.equal(true);
     controller.announceAssertive('Changed urgency');
     expect(sinkTexts('assertive')).to.deep.equal(['Changed urgency']);
   } finally {
@@ -784,11 +804,11 @@ it('releases a lazily mounted channel on request and remounts it on the next ann
   const controller = new AnnouncementSinkController(host, { register: false });
   try {
     controller.connect();
-    expect(sinkElement('assertive')).to.equal(null);
+    expect(sinkElement('assertive') === null).to.equal(true);
     controller.announceAssertive('first');
     expect(sinkElement('assertive') === null).to.equal(false);
     controller.releaseChannel('assertive');
-    expect(sinkElement('assertive')).to.equal(null);
+    expect(sinkElement('assertive') === null).to.equal(true);
     controller.releaseChannel('assertive');
     controller.announceAssertive('second');
     expect(sinkElement('assertive') === null).to.equal(false);

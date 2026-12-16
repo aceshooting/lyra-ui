@@ -23,3 +23,20 @@ describe('DEFAULT_SCORE_THRESHOLDS', () => {
     expect(DEFAULT_SCORE_THRESHOLDS).to.deep.equal({ high: 0.75, medium: 0.5 });
   });
 });
+
+describe('resolveScoreTiers hostile input', () => {
+  const defaults = { high: 0.75, medium: 0.5 };
+
+  it('falls back instead of throwing for revoked proxies and throwing getters', () => {
+    const { proxy, revoke } = Proxy.revocable({ high: 0.9 }, {});
+    revoke();
+    expect(resolveScoreTiers(defaults, proxy)).to.deep.equal(defaults);
+    const throwing = Object.defineProperty({ medium: 0.2 }, 'high', {
+      enumerable: true,
+      get(): number {
+        throw new Error('hostile getter');
+      },
+    }) as { high: number; medium: number };
+    expect(resolveScoreTiers(defaults, throwing)).to.deep.equal({ high: 0.75, medium: 0.2 });
+  });
+});

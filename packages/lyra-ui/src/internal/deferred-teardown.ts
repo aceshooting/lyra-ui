@@ -4,6 +4,11 @@ export class DeferredTeardown {
 
   constructor(private readonly teardown: () => void) {}
 
+  /** A removed viewer still holds the document this is about to release; it must not answer from it. */
+  get scheduled(): boolean {
+    return this.pending;
+  }
+
   /** From `disconnectedCallback()`. */
   schedule(): void {
     this.pending = true;

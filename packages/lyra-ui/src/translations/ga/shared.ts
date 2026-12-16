@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Gan sonraí',
   legendTypeShown: '{label} taispeánta',
@@ -230,6 +231,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Liosta á thaispeáint ina ionad.',
   largeDataInvalid: 'Ní féidir na sonraí a thaispeáint mar go bhfuil {column} neamhbhailí.',
   largeDataLimit: 'Ní féidir na sonraí a thaispeáint mar go sáraíonn siad an teorainn ({limit}).',
+  styleAccentEmerald: 'Smaragaid',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Tópás',
+  styleAccentRuby: 'Rúibín',
+  styleAccentTourmaline: 'Tormailín',
+  styleAccentAmethyst: 'Aimitis',
+  styleAccentAquamarine: 'Acuamairín',
+  styleAccentSapphire: 'Saifír',
+  styleAccentHematite: 'Haemaitít',
 };
 
 registerLyraLocale('ga', strings);

@@ -1,6 +1,6 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import { css } from 'lit';
-import { setColorScheme, setForcedColors } from '../../test/wtr-media.js';
+import { enterForcedColors, setColorScheme, setForcedColors } from '../../test/wtr-media.js';
 import { forceCoarsePointer } from '../../test/coarse-pointer-media.js';
 import { tag } from './prefix.js';
 // The per-mode records: read as text only, to check the values they mirror.
@@ -591,7 +591,6 @@ const FORCED_COLOR_TOKEN_NAMES = FORCED_COLOR_TOKENS.map(([name]) => name);
 /** Every route into dark mode this token layer answers to, plus the no-signal light default. */
 type DarkRoute = 'none' | 'os-preference' | 'attribute' | 'ancestor';
 
-
 async function probeTokensUnder(names: readonly string[], route: DarkRoute): Promise<Map<string, string>> {
   const probe =
     route === 'attribute'
@@ -624,16 +623,6 @@ async function probeTokensUnder(names: readonly string[], route: DarkRoute): Pro
  * forced-colors either rejects the command or leaves the media query unmatched, and the assertion
  * has to skip there rather than redden for an unrelated reason.
  */
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 function expectSystemColors(values: Map<string, string>, route: DarkRoute): void {
   const failures = FORCED_COLOR_TOKENS.flatMap(([name, expected]) =>

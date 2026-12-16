@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { isLocalSvgFragment, isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement, isUnsafeSvgPresentationValue } from './safe-svg.js';
+import { cloneSafeSvg, MAX_SVG_CLONE_DEPTH, MAX_SVG_CLONE_NODES, isLocalSvgFragment, isUnsafeSvgCloneAttribute, isUnsafeSvgCloneElement, isUnsafeSvgPresentationValue } from './safe-svg.js';
 
 describe('isUnsafeSvgCloneAttribute', () => {
   it('rejects event-handler attributes regardless of case', () => {
@@ -88,5 +88,41 @@ describe('isUnsafeSvgPresentationValue network silence', () => {
     for (const value of ['url(#a)', ' url( "#grad" ) ', 'none', 'currentColor']) {
       expect(isUnsafeSvgPresentationValue('fill', value), value).to.equal(false);
     }
+  });
+});
+
+describe('cloneSafeSvg', () => {
+  const parse = (markup: string): Element => new DOMParser().parseFromString(markup, 'text/html').body.firstElementChild!;
+
+  it('clones geometry into the SVG namespace in order, dropping unsafe and interactive parts', () => {
+    const copy = cloneSafeSvg(parse('<g =bad="1" id="a" onload="x" tabindex="0"><!-- note --><text>One<tspan>Two</tspan>Three</text>'
+      + '<x-node></x-node><script>x</script><form><input name="nextSibling"></form><use xlink:href="#a"></use></g>'), document)!;
+    expect(copy.ownerDocument === document).to.equal(true);
+    expect([copy, ...copy.querySelectorAll('*')].every(node => node.namespaceURI === 'http://www.w3.org/2000/svg')).to.equal(true);
+    expect(copy.outerHTML).to.equal('<g id="a"><text>One<tspan>Two</tspan>Three</text><use href="#a"></use></g>');
+  });
+
+  it('refuses a custom element, an unsafe element and an uncreatable name as the root', () => {
+    for (const name of ['x-node', 'script', 'form']) expect(cloneSafeSvg(document.createElement(name)) === null, name).to.equal(true);
+    expect(cloneSafeSvg(parse('<a"b></a"b>'))).to.satisfy((copy: SVGElement | null) => copy === null || copy.localName === 'a"b');
+  });
+
+  it('bounds very deep nesting without overflowing the stack', () => {
+    const root = document.createElement('g');
+    let parent = root;
+    for (let level = 1; level < 20_000; level++) {
+      const child = document.createElement('g');
+      parent.append(child);
+      parent = child;
+    }
+    let depth = 0;
+    for (let node: Element | null = cloneSafeSvg(root); node; node = node.firstElementChild) depth++;
+    expect(depth).to.equal(MAX_SVG_CLONE_DEPTH);
+  });
+
+  it('bounds the number of cloned nodes', () => {
+    const root = document.createElement('g');
+    for (let index = 0; index < MAX_SVG_CLONE_NODES + 50; index++) root.append(document.createElement('path'));
+    expect(cloneSafeSvg(root)!.childNodes.length).to.equal(MAX_SVG_CLONE_NODES - 1);
   });
 });

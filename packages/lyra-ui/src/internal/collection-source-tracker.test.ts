@@ -16,6 +16,20 @@ it('tracks only the latest source per property without replacing it on snapshot 
   expect(tracker.isRebind('columns', first, snapshot)).to.equal(true);
 });
 
+it('checks a source without remembering it until it is recorded', () => {
+  const tracker = new CollectionSourceTracker();
+  const snapshot: unknown[] = [];
+  const source: unknown[] = [];
+  expect(tracker.matches('rows', source, snapshot)).to.equal(false);
+  expect(tracker.matches('rows', source, snapshot)).to.equal(false);
+  expect(tracker.matches('rows', snapshot, snapshot)).to.equal(true);
+  tracker.record('rows', source);
+  expect(tracker.matches('rows', source, snapshot)).to.equal(true);
+  tracker.record('rows', 7);
+  expect(tracker.matches('rows', source, snapshot)).to.equal(false);
+  expect(tracker.matches('rows', 7, snapshot)).to.equal(true);
+});
+
 it('preserves strict-equality rebinding for primitive invalid inputs and callable sources', () => {
   const tracker = new CollectionSourceTracker();
   const snapshot: unknown[] = [];

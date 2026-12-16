@@ -264,11 +264,26 @@ describe('NativeMediaController', () => {
     expect(safeNativeMediaSource('javascript:alert(1)')).to.equal(null);
   });
 
+  it('judges media URLs by the window of the owning document', () => {
+    const app = { protocol: 'app:', host: 'host', origin: 'app://host' };
+    const owned = {
+      defaultView: { URL, location: app },
+      createElement: (name: string) => document.createElement(name),
+    } as unknown as Document;
+    expect(safeNativeMediaSource('app://host/a.mp4', owned)).to.equal('app://host/a.mp4');
+    expect(safeNativeMediaSource('app://host/a.mp4')).to.equal(null);
+    const consumer = document.createElement('div');
+    consumer.innerHTML = '<source src="app://host/a.mp4" type="video/mp4"><track src="app://host/a.vtt" srclang="en">';
+    expect(cloneSafeMediaNodes(consumer.children, owned).map((node) => node.getAttribute('src')))
+      .to.deep.equal(['app://host/a.mp4', 'app://host/a.vtt']);
+    expect(cloneSafeMediaNodes(consumer.children, document).length).to.equal(0);
+  });
+
   it('exposes the attached native element through the element getter', () => {
     const target = document.createElement('div');
     const media = document.createElement('video');
     const controller = new NativeMediaController(target);
-    expect(controller.element).to.equal(undefined);
+    expect(controller.element === undefined).to.equal(true);
     controller.attach(media);
     expect(controller.element === media).to.be.true;
   });
@@ -366,7 +381,7 @@ describe('NativeMediaController', () => {
     try {
       controller.attach(media);
       controller.attach(null);
-      expect(controller.element).to.equal(undefined);
+      expect(controller.element === undefined).to.equal(true);
       expect(pauses).to.equal(1);
       expect(controller.currentTime).to.equal(0);
     } finally {
@@ -388,7 +403,7 @@ describe('NativeMediaController', () => {
     const controller = new NativeMediaController(target);
     controller.disconnect();
     controller.reconnect();
-    expect(controller.element).to.equal(undefined);
+    expect(controller.element === undefined).to.equal(true);
   });
 
   it('no-ops a second disconnect() call', () => {

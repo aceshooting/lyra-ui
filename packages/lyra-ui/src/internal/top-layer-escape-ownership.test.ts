@@ -96,7 +96,7 @@ describe('top-layer style ownership boundaries', () => {
     doc.documentElement.append(popup);
     expect(popup.isConnected).to.equal(true);
     expect(doc.defaultView).to.equal(null);
-    expect(doc.body).to.equal(null);
+    expect(doc.body === null).to.equal(true);
     expect(ancestorZoom(popup)).to.equal(1);
     expect(compensateAncestorZoom(popup, null)).to.equal(false);
     expect(popup.style.getPropertyValue('zoom')).to.equal('');

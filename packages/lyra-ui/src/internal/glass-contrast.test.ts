@@ -76,9 +76,9 @@ describe('rendered glass foreground qualification', () => {
     }
   });
 
-  it('resets the shared canvas before parsing an invalid color', () => {
+  it('rejects an invalid color instead of returning the previous paint or black', () => {
     expect(toRgba('rgb(17 93 211)')).to.deep.equal([17, 93, 211, 255]);
-    expect(toRgba('not-a-color')).to.deep.equal([0, 0, 0, 255]);
+    expect(() => toRgba('not-a-color')).to.throw('not-a-color');
   });
 
   for (const look of ['lyra', 'shadcn', 'material', 'data', 'terminal', 'high-contrast']) for (const mode of ['light', 'dark']) for (const treatment of ['solid', 'glass']) {

@@ -42,7 +42,10 @@ export interface WaitForLyraElementOptions<T extends Element> {
    * light DOM.
    */
   root?: Node & ParentNode | undefined;
-  /** Extra filter run against every element `selector` matches, e.g. by rendered text or a data attribute. */
+  /**
+   * Extra filter run against every element `selector` matches, e.g. by rendered text or a data
+   * attribute. An exception it throws, at any point of the wait, rejects the returned promise.
+   */
   match?: ((element: T) => boolean) | undefined;
   /** Bounded wait, in milliseconds, before rejecting. Default 2000. */
   timeoutMs?: number | undefined;
@@ -110,12 +113,18 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
       resolve(element);
     };
 
+    const fail = (error: unknown): void => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+
     // Runs on every observed mutation (and once up front): resolve immediately if a fully
     // connected-and-upgraded match already exists, otherwise give any connected-but-not-yet-defined
     // custom-element candidate a chance to finish upgrading via `whenDefined()` rather than waiting
     // for the next mutation to notice it.
-    const scan = (): void => {
-      if (settled) return;
+    const scanCandidates = (): void => {
       const found = findCandidate();
       if (found) {
         settle(found);
@@ -133,11 +142,17 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
         } catch {
           continue;
         }
-        void pending.then(() => {
-          if (settled) return;
-          const upgraded = findCandidate();
-          if (upgraded) settle(upgraded);
-        }).catch(() => {});
+        // Only a rejected whenDefined() is ignored; a failing scan settles the wait itself.
+        void pending.then(scan, () => {});
+      }
+    };
+    const scan = (): void => {
+      if (settled) return;
+      try {
+        scanCandidates();
+      } catch (error) {
+        // Neither the observer callback nor the whenDefined() continuation has a caller to throw to.
+        fail(error);
       }
     };
 
@@ -149,16 +164,13 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
 
     if (timeoutMs !== Infinity) {
       timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
         const candidateCount = root.querySelectorAll(selector).length;
         const detail =
           candidateCount > 0
             ? `found ${candidateCount} element(s) matching ${JSON.stringify(selector)}, but none ` +
               (match ? 'both finished upgrading and passed match()' : 'finished upgrading')
             : `no element ever matched ${JSON.stringify(selector)}`;
-        reject(
+        fail(
           new Error(
             `waitForLyraElement(): timed out after ${timeoutMs}ms waiting for a connected, upgraded ` +
               `element (${detail}).`,

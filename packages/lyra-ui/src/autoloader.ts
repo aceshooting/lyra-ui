@@ -1,5 +1,5 @@
 import { autoloaderIntegrationsFor } from './internal/autoloader-integrations.js';
-import { AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES, AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
+import { AUTOLOADER_MINIMUM_PEERS, AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
 import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
 import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
 import { registryForRoot } from './internal/definition-registry.js';
@@ -26,9 +26,11 @@ export type { LyraDefinitionRoot } from './utilities/defined.js';
 export const AUTOLOADER_PENDING_ATTRIBUTE = 'data-lr-autoload-pending';
 
 /**
- * Optional-peer components stay excluded unless every package they require is named, or the
- * caller deliberately opts into all of them. A component with interchangeable peers needs only one
- * whole group: `lr-spreadsheet-viewer` accepts `xlsx`, or `fflate` together with `saxes`.
+ * A component that cannot work without an optional peer stays excluded unless every package it
+ * requires is named, or the caller deliberately opts into all of them. A peer that only adds to a
+ * component never excludes it: `lr-icon` always loads, and `lr-line-chart` needs `chart.js` but none
+ * of its plugins. A component with interchangeable peers needs only one whole group:
+ * `lr-spreadsheet-viewer` accepts `xlsx`, or `fflate` together with `saxes`.
  */
 export type AutoloaderOptionalPeers = 'all' | readonly string[] | ReadonlySet<string>;
 
@@ -65,6 +67,8 @@ export interface AutoloaderEventMap {
 
 interface NormalizedOptions {
   readonly optionalPeers: 'all' | ReadonlySet<string>;
+  /** Whether the caller named a policy; one that did not leaves it to the document's integrations. */
+  readonly namesPeers: boolean;
   readonly events: boolean;
   readonly traversal: RenderedTreeTraversalLimits;
   readonly maxConcurrency: number;
@@ -126,6 +130,7 @@ function normalizeOptions(options: AutoloaderOptions | undefined): NormalizedOpt
   const traversal = renderedTreeTraversalLimits(options ?? {}, 'Autoloader');
   const maxConcurrency = normalizeConcurrency(options?.maxConcurrency);
   const common = {
+    namesPeers: options?.optionalPeers !== undefined,
     events: options?.events === true,
     traversal,
     maxConcurrency,
@@ -149,12 +154,12 @@ function optionalPeersFor(tag: AutoloadableTagName): readonly string[] {
   return AUTOLOADER_OPTIONAL_PEERS[tag] ?? NO_OPTIONAL_PEERS;
 }
 
-/** A tag with interchangeable peer groups is eligible once any one whole group is allowed. */
+/** A tag is eligible once one whole group of the peers it needs is allowed; an empty group needs none. */
 function isEligible(tag: AutoloadableTagName, options: NormalizedOptions): boolean {
   const peers = optionalPeersFor(tag);
   const allowedPeers = options.optionalPeers;
   if (peers.length === 0 || allowedPeers === 'all') return true;
-  const groups = AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES[tag] ?? [peers];
+  const groups = AUTOLOADER_MINIMUM_PEERS[tag] ?? [peers];
   return groups.some((group) => group.every((peer) => allowedPeers.has(peer)));
 }
 
@@ -607,13 +612,14 @@ function prepareDiscoveryBatch(
     return claim;
   };
   const document = ownerDocumentFor(context.root);
-  const integrations = document && autoloaderIntegrationsFor(document);
+  const integrationFor = document &&
+    autoloaderIntegrationsFor(document, context.options.namesPeers ? context.options.optionalPeers : undefined);
   const globalRegistry = document?.defaultView?.customElements;
   try {
     for (const element of elements) {
       const tag = nativeElementLocalName(element);
       if (!tag) continue;
-      const integration = integrations?.get(tag);
+      const integration = integrationFor?.(tag);
       if (!AUTOLOADER_TAG_SET.has(tag)) {
         if (integration && registryForRoot(element) === globalRegistry) {
           definedElements.push({
@@ -672,7 +678,7 @@ function prepareDiscoveryBatch(
   for (const [registry, tags] of grouped) {
     for (const [tag, matches] of tags) {
       const definition = { registry, tag } satisfies DefinitionWork;
-      const integration = registry === globalRegistry ? integrations?.get(tag) : undefined;
+      const integration = registry === globalRegistry ? integrationFor?.(tag) : undefined;
       definitions.push(definition);
       elementsToFinish.push(
         ...matches.map((element) => ({

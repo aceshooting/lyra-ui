@@ -12,6 +12,7 @@ import {
   isShadowRoot,
 } from './dom-guards.js';
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
+import { idReferenceRecordsMatter } from './id-reference-records.js';
 
 export { composedParentElement } from './active-element.js';
 export { isAriaTrue } from './aria-values.js';
@@ -287,33 +288,8 @@ export function releaseAccessibleTextReferences(references: AccessibleTextRefere
   for (const release of references.releases.splice(0)) release();
 }
 
-export function labelReferenceRecordsMatter(
-  records: readonly MutationRecord[],
-  ids: ReadonlySet<string>,
-  referenced: ReadonlySet<Element>,
-): boolean {
-  const affects = (node: Node): boolean => {
-    if (node.nodeType !== 1) return false;
-    const element = node as Element;
-    if (referenced.has(element) || ids.has(element.id)) return true;
-    for (const reference of referenced) if (element.contains(reference)) return true;
-    const pending: Element[] = [element];
-    let visited = 0;
-    while (pending.length) {
-      if (++visited > 4096) return true;
-      const descendant = pending.pop()!;
-      if (ids.has(descendant.id)) return true;
-      for (const child of descendant.children) {
-        if (pending.length > 4096) return true;
-        pending.push(child);
-      }
-    }
-    return false;
-  };
-  return records.some((record) => record.type === 'attributes'
-    ? referenced.has(record.target as Element) || ids.has((record.target as Element).id)
-    : [...record.addedNodes, ...record.removedNodes].some(affects));
-}
+/** `idReferenceRecordsMatter()` under the name the label projections use. */
+export const labelReferenceRecordsMatter = idReferenceRecordsMatter;
 
 /**
  * Observes a host's label content, assigned nodes, and composed ancestors for accessible text.
@@ -455,7 +431,7 @@ export function observeAccessibleTextReferences(
       attributes: ['id'],
       childList: true,
       changed: (records) => {
-        if (labelReferenceRecordsMatter(records, result.labelReferenceIds, result.referencedElements)) references.changed();
+        if (idReferenceRecordsMatter(records, result.labelReferenceIds, result.referencedElements, root)) references.changed();
       },
     });
     if (release) references.releases.push(release);

@@ -214,6 +214,7 @@ describe('style-src CSP without unsafe-inline', () => {
     let pending!: Promise<boolean>;
     const writes = await recordInlineStyleWrites(async () => {
       pending = confirm({ title: 'Proceed?', description: 'Are you sure?' });
+      await waitUntil(() => document.querySelector('lr-dialog'), 'the dialog did not mount');
       await document.querySelector<LyraDialog>('lr-dialog')!.updateComplete;
     });
     try {
@@ -233,6 +234,7 @@ describe('style-src CSP without unsafe-inline', () => {
     let pending!: Promise<string | null>;
     const writes = await recordInlineStyleWrites(async () => {
       pending = prompt({ title: 'Rename', label: 'Name', description: 'Pick a short name.' });
+      await waitUntil(() => document.querySelector('lr-dialog'), 'the dialog did not mount');
       await document.querySelector<LyraDialog>('lr-dialog')!.updateComplete;
     });
     try {

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Duomenų nėra',
   legendTypeShown: '{label} rodoma',
@@ -222,6 +223,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Vietoj to rodomas sąrašas.',
   largeDataInvalid: 'Duomenų negalima parodyti, nes {column} netinkamas.',
   largeDataLimit: 'Duomenų negalima parodyti, nes viršyta {limit} riba.',
+  styleAccentEmerald: 'Smaragdas',
+  styleAccentPeridot: 'Peridotas',
+  styleAccentTopaz: 'Topazas',
+  styleAccentRuby: 'Rubinas',
+  styleAccentTourmaline: 'Turmalinas',
+  styleAccentAmethyst: 'Ametistas',
+  styleAccentAquamarine: 'Akvamarinas',
+  styleAccentSapphire: 'Safyras',
+  styleAccentHematite: 'Hematitas',
 };
 
 registerLyraLocale('lt', strings);

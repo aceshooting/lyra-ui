@@ -566,7 +566,9 @@ export function repairUnavailableControlFocus(
       if (hasFocusExcludingAttributes(branch)) break;
       branch = composedParentElement(branch);
     }
-    if (branch || !rendersAsFocusTarget(candidate, ownerDocument.defaultView?.getComputedStyle(candidate).visibility)) continue;
+    // Content a `content-visibility: auto` ancestor currently skips (off-screen, or not yet laid out
+    // under load) still takes focus, so it stays a candidate; `focus()` below confirms it.
+    if (branch || !rendersAsFocusTarget(candidate, ownerDocument.defaultView?.getComputedStyle(candidate).visibility, false)) continue;
     // The browser also enforces CSS visibility and closed native disclosure boundaries.
     candidate.focus();
     const focused = deepActiveElementIn(ownerDocument);

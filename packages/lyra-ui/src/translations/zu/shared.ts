@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Ayikho idatha',
   legendTypeShown: '{label} kuyaboniswa',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Kubonisa uhlu esikhundleni.',
   largeDataInvalid: 'Idatha ayikwazi ukubonisa ngoba i-{column} ayivumelekile.',
   largeDataLimit: 'Idatha ayikwazi ukubonisa ngoba idlula umkhawulo we-{limit}.',
+  styleAccentEmerald: 'I-emerald',
+  styleAccentPeridot: 'I-peridot',
+  styleAccentTopaz: 'I-topaz',
+  styleAccentRuby: 'I-ruby',
+  styleAccentTourmaline: 'I-tourmaline',
+  styleAccentAmethyst: 'I-amethyst',
+  styleAccentAquamarine: 'I-aquamarine',
+  styleAccentSapphire: 'I-sapphire',
+  styleAccentHematite: 'I-hematite',
 };
 
 registerLyraLocale('zu', strings);

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Keng Donnéeën',
   legendTypeShown: '{label} ugewisen',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Amplaz gëtt eng Lëscht gewisen.',
   largeDataInvalid: 'D’Donnéeë kënnen net ugewise ginn, well {column} ongëlteg ass.',
   largeDataLimit: 'D’Donnéeë kënnen net ugewise ginn, well se d’Limit vun {limit} iwwerschreiden.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topas',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalin',
+  styleAccentAmethyst: 'Amethyst',
+  styleAccentAquamarine: 'Aquamarin',
+  styleAccentSapphire: 'Saphir',
+  styleAccentHematite: 'Hämatit',
 };
 
 registerLyraLocale('lb', strings);

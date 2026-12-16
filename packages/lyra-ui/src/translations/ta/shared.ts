@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'தரவு இல்லை',
   legendTypeShown: '{label} காட்டப்பட்டது',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'அதற்குப் பதிலாக பட்டியல் காட்டப்படுகிறது.',
   largeDataInvalid: '{column} தவறானது என்பதால் தரவைக் காட்ட முடியாது.',
   largeDataLimit: 'தரவு {limit} வரம்பை மீறுவதால் அதைக் காட்ட முடியாது.',
+  styleAccentEmerald: 'மரகதம்',
+  styleAccentPeridot: 'பெரிடாட்',
+  styleAccentTopaz: 'புஷ்பராகம்',
+  styleAccentRuby: 'மாணிக்கம்',
+  styleAccentTourmaline: 'டூர்மலைன்',
+  styleAccentAmethyst: 'செவ்வந்திக்கல்',
+  styleAccentAquamarine: 'அக்குவாமரின்',
+  styleAccentSapphire: 'நீலக்கல்',
+  styleAccentHematite: 'ஹேமடைட்',
 };
 
 registerLyraLocale('ta', strings);

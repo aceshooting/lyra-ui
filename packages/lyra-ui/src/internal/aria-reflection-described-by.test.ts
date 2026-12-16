@@ -28,7 +28,7 @@ describe('aria-reflection: stale idref retargeting (aria-describedby)', () => {
 
     expect(firstResolved).to.equal(true);
     expect(secondResolved).to.equal(false);
-    expect(target.ariaDescribedByElements).to.equal(null);
+    expect(target.ariaDescribedByElements === null).to.equal(true);
   });
 
   it('keeps ariaDescribedByElements cleared across a further unresolved idref update', async function () {
@@ -41,7 +41,7 @@ describe('aria-reflection: stale idref retargeting (aria-describedby)', () => {
     syncAriaDescribedByElements(root, target, 'desc-two');
     syncAriaDescribedByElements(root, target, 'gone-once');
     syncAriaDescribedByElements(root, target, 'gone-twice');
-    expect(target.ariaDescribedByElements).to.equal(null);
+    expect(target.ariaDescribedByElements === null).to.equal(true);
   });
 
   it('forwards deduplicated host ariaDescribedByElements when the host attribute is empty', async function () {
@@ -72,7 +72,7 @@ describe('aria-reflection: stale idref retargeting (aria-describedby)', () => {
     host.ariaDescribedByElements = [];
     const cleared = syncAriaDescribedByElements(host, control, host.getAttribute('aria-describedby'));
     expect(cleared).to.equal(false);
-    expect(control.ariaDescribedByElements).to.equal(null);
+    expect(control.ariaDescribedByElements === null).to.equal(true);
   });
 });
 

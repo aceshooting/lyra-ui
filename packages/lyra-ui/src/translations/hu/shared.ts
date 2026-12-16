@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Nincs adat',
   legendTypeShown: 'Megjelenítve: {label}',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Helyette egy lista látható.',
   largeDataInvalid: 'Az adatok nem jeleníthetők meg, mert a(z) {column} érvénytelen.',
   largeDataLimit: 'Az adatok nem jeleníthetők meg, mert meghaladják a(z) {limit} korlátot.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topáz',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalin',
+  styleAccentAmethyst: 'Ametiszt',
+  styleAccentAquamarine: 'Akvamarin',
+  styleAccentSapphire: 'Zafír',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('hu', strings);

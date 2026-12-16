@@ -72,9 +72,9 @@ describe('deepElementFromPoint', () => {
   });
 
   it('returns null for non-finite or off-viewport coordinates', () => {
-    expect(deepElementFromPoint(Number.NaN, 10)).to.equal(null);
-    expect(deepElementFromPoint(10, Number.POSITIVE_INFINITY)).to.equal(null);
-    expect(deepElementFromPoint(-50, -50)).to.equal(null);
+    expect(deepElementFromPoint(Number.NaN, 10) === null).to.equal(true);
+    expect(deepElementFromPoint(10, Number.POSITIVE_INFINITY) === null).to.equal(true);
+    expect(deepElementFromPoint(-50, -50) === null).to.equal(true);
   });
 
   it('confines a shadow-root start to that root', async () => {
@@ -113,6 +113,6 @@ describe('composedParentElement', () => {
     const inside = host.shadowRoot!.getElementById('inside')!;
     expect(composedParentElement(inside)?.id).to.equal('host');
     expect(composedParentElement(host)?.id).to.equal('wrap');
-    expect(composedParentElement(document.documentElement)).to.equal(null);
+    expect(composedParentElement(document.documentElement) === null).to.equal(true);
   });
 });

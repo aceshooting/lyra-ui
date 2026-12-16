@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ਕੋਈ ਡਾਟਾ ਨਹੀਂ',
   legendTypeShown: '{label} ਦਿਖਾਇਆ ਗਿਆ',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'ਇਸ ਦੀ ਬਜਾਏ ਸੂਚੀ ਦਿਖਾਈ ਜਾ ਰਹੀ ਹੈ।',
   largeDataInvalid: 'ਡਾਟਾ ਨਹੀਂ ਦਿਖਾਇਆ ਜਾ ਸਕਦਾ ਕਿਉਂਕਿ {column} ਅਵੈਧ ਹੈ।',
   largeDataLimit: 'ਡਾਟਾ ਨਹੀਂ ਦਿਖਾਇਆ ਜਾ ਸਕਦਾ ਕਿਉਂਕਿ ਇਹ {limit} ਦੀ ਸੀਮਾ ਤੋਂ ਵੱਧ ਹੈ।',
+  styleAccentEmerald: 'ਪੰਨਾ',
+  styleAccentPeridot: 'ਪੈਰੀਡੋਟ',
+  styleAccentTopaz: 'ਪੁਖਰਾਜ',
+  styleAccentRuby: 'ਮਾਣਕ',
+  styleAccentTourmaline: 'ਟੂਰਮਲੀਨ',
+  styleAccentAmethyst: 'ਐਮਿਥਿਸਟ',
+  styleAccentAquamarine: 'ਐਕੁਆਮਰੀਨ',
+  styleAccentSapphire: 'ਨੀਲਮ',
+  styleAccentHematite: 'ਹੈਮੇਟਾਈਟ',
 };
 
 registerLyraLocale('pa', strings);

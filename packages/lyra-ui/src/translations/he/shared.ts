@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'אין נתונים',
   legendTypeShown: '{label} מוצג',
@@ -214,6 +215,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'במקום זאת מוצגת רשימה.',
   largeDataInvalid: 'לא ניתן להציג את הנתונים מכיוון ש-{column} אינו תקין.',
   largeDataLimit: 'לא ניתן להציג את הנתונים מכיוון שהם חורגים מהמגבלה של {limit}.',
+  styleAccentEmerald: 'ברקת',
+  styleAccentPeridot: 'פרידוט',
+  styleAccentTopaz: 'טופז',
+  styleAccentRuby: 'אודם',
+  styleAccentTourmaline: 'טורמלין',
+  styleAccentAmethyst: 'אחלמה',
+  styleAccentAquamarine: 'אקוומרין',
+  styleAccentSapphire: 'ספיר',
+  styleAccentHematite: 'המטיט',
 };
 
 registerLyraLocale('he', strings, { dir: 'rtl', name: 'עברית' });

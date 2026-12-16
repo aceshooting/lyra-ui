@@ -1,7 +1,9 @@
 import { css } from 'lit';
 
 /**
- * Shared fieldset panel frame. Every paint value sits behind a `--lr-panel-frame-*` hook, so one
+ * Shared group panel frame, painted on a `div` with `role="group"`. A native `<fieldset>` is
+ * avoided because a panel may render form-associated controls, and Firefox can crash collecting a
+ * detached fieldset that holds one. Every paint value sits behind a `--lr-panel-frame-*` hook, so one
  * declaration on a transcript retunes every embedded panel, and every panel fills with the same
  * surface so a row of them reads as one family on a tinted background.
  */
@@ -31,11 +33,14 @@ export const panelFramePlain = css`
   }
 `;
 
-/** Shared `[part='legend']` styling for decision/fieldset panels using {@link panelFrame}. */
+/** Shared `[part='legend']` styling for the group label of panels using {@link panelFrame}: the
+ *  first line inside the frame, shrink-wrapped like a native legend. */
 export const panelFrameLegend = css`
   [part='legend'] {
+    display: block;
+    box-sizing: border-box;
+    inline-size: fit-content;
     max-inline-size: 100%;
-    padding-inline: var(--lr-space-2xs);
     font-size: var(--lr-decision-legend-font-size, var(--lr-font-size-lg));
     font-weight: var(--lr-font-weight-semibold);
     overflow-wrap: anywhere;

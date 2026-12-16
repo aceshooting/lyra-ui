@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Hakuna data',
   legendTypeShown: '{label} inaonyeshwa',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Orodha inaonyeshwa badala yake.',
   largeDataInvalid: 'Data haiwezi kuonyeshwa kwa sababu {column} si halali.',
   largeDataLimit: 'Data haiwezi kuonyeshwa kwa sababu inazidi kikomo cha {limit}.',
+  styleAccentEmerald: 'Zumaridi',
+  styleAccentPeridot: 'Peridoti',
+  styleAccentTopaz: 'Topazi',
+  styleAccentRuby: 'Yakuti nyekundu',
+  styleAccentTourmaline: 'Turmalini',
+  styleAccentAmethyst: 'Amethisti',
+  styleAccentAquamarine: 'Akwamarini',
+  styleAccentSapphire: 'Yakuti samawi',
+  styleAccentHematite: 'Hematiti',
 };
 
 registerLyraLocale('sw', strings);

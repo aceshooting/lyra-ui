@@ -59,7 +59,7 @@ it('returns null when the form has no submit control at all', async () => {
   const form = (await fixture(html`
     <form><input name="q" /><button type="button">Plain</button></form>
   `)) as HTMLFormElement;
-  expect(findDefaultButton(form)).to.equal(null);
+  expect(findDefaultButton(form) === null).to.equal(true);
 });
 
 it('recognizes foreign-created native submit controls after adoption', () => {
@@ -286,7 +286,7 @@ it('submits the platform form owner even when it is not an ancestor', async () =
   const field = container.querySelector('#field') as HTMLInputElement;
   const submits = countSubmits(form);
 
-  expect(field.closest('form')).to.equal(null);
+  expect(field.closest('form') === null).to.equal(true);
   expect(field.form?.id).to.equal('external-owner');
   expect(submitOnEnter(field, enterEvent())).to.be.true;
   expect(submits()).to.equal(1);
@@ -343,7 +343,7 @@ it('does not fall back to an ancestor when an explicit form owner is unresolved'
   const field = form.querySelector('#field') as HTMLInputElement;
   const submits = countSubmits(form);
 
-  expect(field.form).to.equal(null);
+  expect(field.form === null).to.equal(true);
   expect(submitOnEnter(field, enterEvent())).to.be.false;
   expect(submits()).to.equal(0);
 });

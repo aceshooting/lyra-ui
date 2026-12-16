@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Odeeffannoon hin jiru',
   legendTypeShown: '{label} agarsiifame',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Tarreen bakka isaa buʼee agarsiifameera.',
   largeDataInvalid: 'Daataan agarsiifamuu hin dandaʼu sababni {column} sirrii miti.',
   largeDataLimit: 'Daataan agarsiifamuu hin dandaʼu sababni daangaa {limit} caalu.',
+  styleAccentEmerald: 'Emeraaldii',
+  styleAccentPeridot: 'Peridootii',
+  styleAccentTopaz: 'Toopaazii',
+  styleAccentRuby: 'Ruubii',
+  styleAccentTourmaline: 'Turmaliinii',
+  styleAccentAmethyst: 'Ameetistii',
+  styleAccentAquamarine: 'Akuwaamariinii',
+  styleAccentSapphire: 'Saafayarii',
+  styleAccentHematite: 'Heemaatayitii',
 };
 
 registerLyraLocale('om', strings);

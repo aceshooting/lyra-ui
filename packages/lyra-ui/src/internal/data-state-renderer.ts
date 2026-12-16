@@ -304,8 +304,7 @@ function builtInState(
     heading=${config.errorHeading ?? api.localize('tableLoadFailed')}
     description=${config.errorDescription ?? ''}
   >
-    <button type="button" slot="actions" part="retry-button" @click=${onRetry}>
-      ${api.localize('retry')}
-    </button>
+    <button type="button" slot="actions" part="retry-button" @click=${onRetry}
+      >${api.localize('retry')}</button>
   </lr-empty>`;
 }

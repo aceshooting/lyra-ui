@@ -48,7 +48,7 @@ import type { PropertyDeclaration, ReactiveElement } from 'lit';
  * if (!this.hasUpdated) {
  *   const restored = isPersistedPropertyExplicitlySet(this, 'open')
  *     ? null
- *     : readPersistedState(this.storageFullKey, isOpenRecord);
+ *     : readPersistedState(this.storageFullKey, isOpenRecord, this);
  *   if (restored?.value !== undefined) this.open = restored.value;
  * }
  * ```

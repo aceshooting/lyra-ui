@@ -19,7 +19,7 @@ function countingScope(): { scope: HTMLElement; probes: () => number; dispose: (
 it('resolves a repeated color once per distinct string, preserving order', () => {
   const { scope, probes, dispose } = countingScope();
   try {
-    const authored = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? '#ff0000' : '#00ff00'));
+    const authored = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? 'red' : 'lime'));
     const resolved = resolveCanvasColors(scope, authored, 'transparent');
 
     expect(resolved).to.have.length(60);
@@ -28,6 +28,24 @@ it('resolves a repeated color once per distinct string, preserving order', () =>
     expect(resolved[0]).to.equal(resolved[2]);
     expect(resolved[0]).to.not.equal(resolved[1]);
   } finally {
+    dispose();
+  }
+});
+
+it('resolves opaque hex and integer rgb() literals without a probe, exactly as the probe would', () => {
+  const { scope, probes, dispose } = countingScope();
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  try {
+    for (const color of ['#0a0', '#00AA00', ' #123456 ', 'rgb(1, 2, 3)', 'RGB(10 20 30)', 'rgb( 255 ,0, 7 )']) {
+      probe.style.backgroundColor = color.trim();
+      expect(resolveCanvasColor(scope, color, 'fallback'), color).to.equal(getComputedStyle(probe).backgroundColor);
+    }
+    expect(probes()).to.equal(0);
+    for (const color of ['#0a08', 'rgb(256, 0, 0)', 'rgb(1.5, 2, 3)', 'rgb(1, 2, 3, 0.5)']) resolveCanvasColor(scope, color, 'fallback');
+    expect(probes()).to.equal(4);
+  } finally {
+    probe.remove();
     dispose();
   }
 });

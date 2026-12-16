@@ -1,23 +1,14 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { setForcedColors } from '../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../test/wtr-mouse.js';
+import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import {
   forcedColorsDataFill,
   forcedColorsDivider,
+  forcedColorsHoverOutline,
   forcedColorsPart,
   forcedColorsSelected,
 } from './forced-colors.styles.js';
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 async function mount() {
   return fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">
@@ -179,4 +170,41 @@ it('keeps :host(...), ::part(...) and pre-guarded :not(:focus-visible) selectors
   } finally {
     await setForcedColors('none');
   }
+});
+
+it('outlines a hovered part under forced colors but never replaces its focus ring', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">
+    <style>
+      .hov { padding: 12px; }
+      .hov:focus-visible { outline: 3px dashed CanvasText; outline-offset: 2px; }
+      ${forcedColorsHoverOutline('.hov:not(:disabled), .other').cssText}
+    </style>
+    <button class="hov" id="on">On</button>
+    <button class="hov" id="off" disabled>Off</button>
+  </div>`);
+  if (!(await enterForcedColors())) return;
+  try {
+    const on = root.querySelector<HTMLButtonElement>('#on')!;
+    const off = root.querySelector<HTMLButtonElement>('#off')!;
+    await hoverUntilMatched(on, 'the button did not match :hover');
+    expect(getComputedStyle(on).outlineStyle).to.equal('solid');
+    expect(getComputedStyle(on).outlineWidth).to.equal('1px');
+    expect(getComputedStyle(on).outlineOffset).to.equal('-1px');
+    await focusByKeyboard(on);
+    expect(getComputedStyle(on).outlineStyle).to.equal('dashed');
+    expect(getComputedStyle(on).outlineWidth).to.equal('3px');
+    await hoverUntilMatched(off, 'the button did not match :hover');
+    expect(getComputedStyle(off).outlineStyle).to.equal('none');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});
+
+it('builds host and selector-list hover outlines', () => {
+  const css = (selector: string, outset = false) => forcedColorsHoverOutline(selector, { outset }).cssText.replace(/\s+/g, ' ');
+  expect(css(':host')).to.include(':host(:hover:not(:focus-visible)) {');
+  expect(css(":host([clickable])")).to.include(':host([clickable]:hover:not(:focus-visible)) {');
+  expect(css('.a, :is(.b, .c)')).to.include('.a:hover:not(:focus-visible), :is(.b, .c):hover:not(:focus-visible) {');
+  expect(css('.a', true)).to.include('outline-offset: 0;');
 });

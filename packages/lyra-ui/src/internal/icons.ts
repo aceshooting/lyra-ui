@@ -25,8 +25,8 @@ const VIEW_BOX = '0 0 24 24';
  * from assistive technology. Wraps `paths`; an optional `part` names the svg element itself.
  */
 export function iconFrame(paths: SVGTemplateResult, part?: string): SVGTemplateResult {
-  return svg`
-    <svg
+  // Flush: icons sit in slots and buttons that can inherit a preserving `white-space`.
+  return svg`<svg
       part=${ifDefined(part)}
       width="1em"
       height="1em"
@@ -38,8 +38,7 @@ export function iconFrame(paths: SVGTemplateResult, part?: string): SVGTemplateR
       stroke-linejoin="round"
       aria-hidden="true"
       focusable="false"
-    >${paths}</svg>
-  `;
+    >${paths}</svg>`;
 }
 
 /** A single right-pointing chevron. Rotate the wrapping element for other directions. */

@@ -78,7 +78,7 @@ describe('owned observers', () => {
       expect(calls).to.equal(1);
       observer.resume();
       const second = fake.instances[1]!;
-      expect(second.observed[0]).to.equal(host);
+      expect(second.observed[0] === host).to.equal(true);
       first.cb([{}]);
       expect(calls).to.equal(1);
       second.cb([{}]);
@@ -259,6 +259,24 @@ describe('observer controllers', () => {
       expect(sizes).to.deep.equal([50]);
     } finally {
       target['ResizeObserver'] = original;
+    }
+  });
+
+  it('AllocationObserverController falls back to window resize when the observer cannot be constructed', () => {
+    const target = window as unknown as Fakeable;
+    const original = target['ResizeObserver'];
+    const host = document.createElement('lr-owned-observer-host') as HostElement;
+    host.style.cssText = 'display:block;width:50px;height:10px';
+    const sizes: number[] = [];
+    try {
+      target['ResizeObserver'] = class { constructor() { throw new Error('blocked'); } };
+      new AllocationObserverController(host, { onInlineSize: (px) => sizes.push(px) });
+      document.body.append(host);
+      window.dispatchEvent(new Event('resize'));
+      expect(sizes).to.deep.equal([50]);
+    } finally {
+      target['ResizeObserver'] = original;
+      host.remove();
     }
   });
 

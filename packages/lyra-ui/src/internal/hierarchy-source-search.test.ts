@@ -64,17 +64,25 @@ function searchFixture(overrides: Partial<HierarchySourceSearchOptions> = {}) {
 }
 
 describe('HierarchySourceSearchController', () => {
-  it('cancels the provider search for an empty query and reports it once the host has rendered', async () => {
+  it('cancels only a provider search that ran, when it is invalidated, and reports an empty query once rendered', async () => {
     const fixture = searchFixture();
     fixture.state.query = '';
     fixture.controller.schedule();
     expect(fixture.controller.dirty).to.equal(false);
     expect(await fixture.controller.task).to.equal(0);
-    fixture.state.updated = false;
+    // Nothing searched yet: an invalidation leaves pending provider work (a reveal) alone.
     fixture.controller.invalidate();
+    fixture.state.query = 'needle';
     fixture.controller.schedule();
     await fixture.controller.task;
-    expect(fixture.log).to.deep.equal(['cancel', 'emit', 'cancel']);
+    fixture.log.length = 0;
+    fixture.controller.invalidate();
+    fixture.controller.invalidate();
+    fixture.state.query = '';
+    fixture.state.updated = false;
+    fixture.controller.schedule();
+    await fixture.controller.task;
+    expect(fixture.log).to.deep.equal(['cancel']);
   });
 
   it('retains current hits, their exactness and the cursor match, and starts only when dirty', async () => {
@@ -115,7 +123,8 @@ describe('HierarchySourceSearchController', () => {
     fixture.controller.invalidate();
     fixture.controller.schedule();
     expect(await fixture.controller.task).to.equal(0);
-    expect(fixture.log).to.deep.equal(['search', 'cursor:-1', 'changed', 'emit']);
+    // Invalidating the finished search cancels its provider work before the next search starts.
+    expect(fixture.log).to.deep.equal(['cancel', 'search', 'cursor:-1', 'changed', 'emit']);
   });
 
   it('drops a search superseded by invalidation, a provider change, disconnection or a stale projection', async () => {
@@ -134,7 +143,7 @@ describe('HierarchySourceSearchController', () => {
       pending.resolve(settle(fixture));
       expect(await fixture.controller.task, label).to.equal(0);
       expect(fixture.controller.count, label).to.equal(0);
-      expect(fixture.log, label).to.deep.equal(['search']);
+      expect(fixture.log, label).to.deep.equal(label === 'invalidated' ? ['search', 'cancel'] : ['search']);
     }
   });
 
@@ -247,7 +256,7 @@ describe('HierarchySourceSearchController', () => {
       expect(await fixture.controller.step(1), action).to.equal(false);
       expect(fixture.state.cursor, action).to.equal(0);
       expect(fixture.revealCalls.length, action).to.equal(0);
-      expect(fixture.log, action).to.deep.equal([]);
+      expect(fixture.log, action).to.deep.equal(action === 'invalidate' ? ['cancel'] : []);
     }
   });
 });

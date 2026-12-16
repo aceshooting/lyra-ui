@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ไม่มีข้อมูล',
   legendTypeShown: 'แสดง {label} แล้ว',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'กำลังแสดงรายการแทน',
   largeDataInvalid: 'ไม่สามารถแสดงข้อมูลได้เนื่องจาก {column} ไม่ถูกต้อง',
   largeDataLimit: 'ไม่สามารถแสดงข้อมูลได้เนื่องจากเกินขีดจำกัด {limit}',
+  styleAccentEmerald: 'มรกต',
+  styleAccentPeridot: 'เพอริดอต',
+  styleAccentTopaz: 'บุษราคัม',
+  styleAccentRuby: 'ทับทิม',
+  styleAccentTourmaline: 'ทัวร์มาลีน',
+  styleAccentAmethyst: 'อเมทิสต์',
+  styleAccentAquamarine: 'อความารีน',
+  styleAccentSapphire: 'ไพลิน',
+  styleAccentHematite: 'เฮมาไทต์',
 };
 
 registerLyraLocale('th', strings);

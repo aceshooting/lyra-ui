@@ -176,3 +176,12 @@ describe('formatFileSize', () => {
     expect(formatFileSize(-0, 'en')).to.equal(formatFileSize(0, 'en'));
   });
 });
+
+describe('IEC unit label catalog lookup', () => {
+  it('reads the unit label from a catalog registered under a tag Intl cannot use', async () => {
+    const { registerLyraLocale } = await import('./localization-runtime.js');
+    registerLyraLocale('x-iec-label', { formatIecUnit: '[{prefix}{symbol}]' });
+    const result = byteFormat(1536, 'byte', 'short', 1024, 1, undefined, 'iec');
+    expect(formatByteAmount('x-iec-label', result.amount, result)).to.include('[Ki');
+  });
+});

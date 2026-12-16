@@ -467,7 +467,7 @@ it('performs no rendered or consumer work with a zero traversal budget', async (
   };
   try {
     const result = collectComposedFocusTargets(root, { maxNodes: 0 });
-    expect(result.elements).to.deep.equal([]);
+    expect(result.elements.length).to.equal(0);
     expect(result.visitedElements).to.equal(0);
     expect(result.truncationReasons).to.include('nodes');
     expect(styleReads).to.equal(0);
@@ -866,7 +866,7 @@ it('charges a closed-details summary search to the total focus budget', () => {
     skipRootAncestorValidation: true,
   });
 
-  expect(result.elements).to.deep.equal([]);
+  expect(result.elements.length).to.equal(0);
   expect(result.truncationReasons).to.include('nodes');
   expect(result.visitedElements).to.be.at.most(10);
 });
@@ -954,7 +954,7 @@ it('gates a directly-passed shadow root by its own host availability', async () 
       'shadow-button',
     ]);
     host.inert = true;
-    expect(collectComposedFocusTargets(shadow).elements).to.deep.equal([]);
+    expect(collectComposedFocusTargets(shadow).elements.length).to.equal(0);
   } finally {
     host.remove();
   }
@@ -969,7 +969,7 @@ it('treats a whitespace-only object data attribute as having no loaded content',
 it('clamps a negative maxDepth to zero rather than accepting an unbounded value', async () => {
   const root = await fixture<HTMLElement>(html`<div><button id="child">Child</button></div>`);
   const result = collectComposedFocusTargets(root, { maxDepth: -10, includeRoot: false });
-  expect(result.elements).to.deep.equal([]);
+  expect(result.elements.length).to.equal(0);
   expect(result.truncationReasons).to.include('depth');
 });
 
@@ -1014,7 +1014,7 @@ it('walks nested image-map ancestry and rejects a closed details branch with no 
   `);
   const button = details.querySelector<HTMLButtonElement>('#hidden-action')!;
   expect(isComposedFocusAvailable(button)).to.equal(false);
-  expect(collectComposedFocusTargets(details).elements).to.deep.equal([]);
+  expect(collectComposedFocusTargets(details).elements.length).to.equal(0);
 });
 
 it('collects fallback actions from a light-DOM slot and a closed details summary', async () => {
@@ -1048,7 +1048,7 @@ it('falls back to authored state while the owner realm cannot compute styles', a
 it('reports depth truncation before scheduling an included root', async () => {
   const button = await fixture<HTMLButtonElement>(html`<button>Action</button>`);
   const result = collectComposedFocusTargets(button, { maxDepth: -1 });
-  expect(result.elements).to.deep.equal([]);
+  expect(result.elements.length).to.equal(0);
   expect(result.truncationReasons).to.include('depth');
 });
 
@@ -1094,7 +1094,7 @@ it('fails closed for a negative authored tab stop in an ownerless document', () 
   ownerless.body.append(candidate);
 
   expect(ownerless.defaultView).to.equal(null);
-  expect(collectComposedFocusTargets(candidate).elements).to.deep.equal([]);
+  expect(collectComposedFocusTargets(candidate).elements.length).to.equal(0);
 });
 
 it('retains the first already-checked radio as its group tab stop', async () => {
@@ -1423,7 +1423,7 @@ describe('nearestExternalFocusTarget', () => {
     expect(nearestExternalFocusTarget(owner)?.id).to.equal('after');
     root.querySelector('#after')!.remove();
     expect(nearestExternalFocusTarget(owner)?.id).to.equal('before');
-    expect(nearestExternalFocusTarget(root.querySelector('#empty')!)).to.equal(null);
+    expect(nearestExternalFocusTarget(root.querySelector('#empty')!) === null).to.equal(true);
   });
 });
 

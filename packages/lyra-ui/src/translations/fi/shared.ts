@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Ei tietoja',
   legendTypeShown: '{label} näkyvissä',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Sen sijaan näytetään luettelo.',
   largeDataInvalid: 'Tietoja ei voi näyttää, koska {column} on virheellinen.',
   largeDataLimit: 'Tietoja ei voi näyttää, koska ne ylittävät rajan {limit}.',
+  styleAccentEmerald: 'Smaragdi',
+  styleAccentPeridot: 'Peridootti',
+  styleAccentTopaz: 'Topaasi',
+  styleAccentRuby: 'Rubiini',
+  styleAccentTourmaline: 'Turmaliini',
+  styleAccentAmethyst: 'Ametisti',
+  styleAccentAquamarine: 'Akvamariini',
+  styleAccentSapphire: 'Safiiri',
+  styleAccentHematite: 'Hematiitti',
 };
 
 registerLyraLocale('fi', strings);

@@ -131,7 +131,7 @@ export function createSimulationClock(options: SimulationClockOptions, capabilit
           finally { dispatching = false; }
           // Only registrations already waiting at this turn are installed. New reentrant
           // registrations remain deferred to another turn.
-          for (const registration of queued) { waiting.delete(registration); install(registration); }
+          for (const registration of queued) install(registration);
           ensureFrame(needsDelivery());
         } catch (error) { cancel(); report(error); }
       });
@@ -178,6 +178,9 @@ export function createSimulationClock(options: SimulationClockOptions, capabilit
   const install = (registration: Registration): void => {
     if (!registration.active || disposed || registration.signal?.aborted) { registration.release(); return; }
     ensureFrame(state.snapshot.playing || state.snapshot.mode === 'live');
+    // Until its frame is scheduled a deferred registration stays in `waiting`, where dispose() and a
+    // later turn still find it.
+    waiting.delete(registration);
     listeners.add(registration);
     const previous = dispatching; dispatching = true;
     try { registration.listener(state.snapshot); } catch (error) { report(error); } finally { dispatching = previous; }

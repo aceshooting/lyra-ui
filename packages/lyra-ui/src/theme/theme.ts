@@ -320,8 +320,9 @@ function normalizeTokens(raw: unknown): LyraThemeTokens | null {
 
 /**
  * @internal Structural equality for token maps: empty, `null` and `undefined` are equal, key sets
- * and values are compared, and a missing per-mode branch counts as `null`. Used by `presets.ts` to
- * decide whether the applied snapshot still matches a preset's requested map.
+ * and values are compared, and a missing per-mode branch counts as `null`. This module uses it to
+ * tell whether a style change altered the token map. It is left out of the type declarations, but
+ * the published module exports it, so it stays exported.
  */
 export function tokensEqual(
   left: LyraThemeTokens | null | undefined,
@@ -410,13 +411,9 @@ function accentValueEqual(left: LyraThemeAccentValue, right: LyraThemeAccentValu
 
 /**
  * @internal Structural equality for `LyraThemeAccent`, since the object form is rebuilt on every
- * apply. Exported (not published -- see the `@internal` tag) so `presets.ts` can tell a
- * genuinely-changed accent apart from a freshly reconstructed object with the same role/color
- * pairs when deciding whether a preset's snapshot still matches. This is package-internal wiring
- * between two of this module's own siblings, not a capability an application needs to compare its
- * own accent values -- so, like `menu-shared.ts`'s `menuItemOwner`/`submenuPanelController` and
- * `reorder-owner.ts`'s owner-state helpers, it stays out of the public source-contract census
- * instead of becoming permanent public API nobody asked for.
+ * apply. This module uses it to tell a changed accent from a rebuilt object with the same roles and
+ * colors. It is left out of the type declarations, but the published module exports it, so it stays
+ * exported.
  */
 export function accentsEqual(left: LyraThemeAccent, right: LyraThemeAccent): boolean {
   if (left === right) return true;

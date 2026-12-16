@@ -21,6 +21,11 @@ const MAX_ENTRIES_PER_KIND = 64;
 /** Longer author input still resolves, but is not retained as a cache key. */
 const MAX_CACHEABLE_LOCALE_LENGTH = 512;
 
+/** Whether a canonical locale is short enough to keep as (part of) a cache key. */
+export function isCacheableLocale(locale: string): boolean {
+  return locale.length <= MAX_CACHEABLE_LOCALE_LENGTH;
+}
+
 const numberFormatCache = new Map<string, Intl.NumberFormat>();
 const dateTimeFormatCache = new Map<string, Intl.DateTimeFormat>();
 const displayNamesCache = new Map<string, Intl.DisplayNames>();
@@ -56,7 +61,7 @@ export function resolveIntlLocale(locale: string | undefined): string {
     }
   }
 
-  if (raw.length > MAX_CACHEABLE_LOCALE_LENGTH) return resolved;
+  if (!isCacheableLocale(raw)) return resolved;
   if (resolvedLocaleCache.size >= MAX_ENTRIES_PER_KIND) resolvedLocaleCache.clear();
   resolvedLocaleCache.set(raw, resolved);
   return resolved;
@@ -87,6 +92,8 @@ function getCached<T>(cache: Map<string, T>, key: string, create: () => T): T {
     cache.set(key, existing);
     return existing;
   }
+  // Every key starts with its locale; only an unusually long key is worth splitting to measure it.
+  if (key.length > MAX_CACHEABLE_LOCALE_LENGTH && !isCacheableLocale(key.split('\u0000', 1)[0]!)) return create();
   if (cache.size >= MAX_ENTRIES_PER_KIND) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
@@ -96,8 +103,11 @@ function getCached<T>(cache: Map<string, T>, key: string, create: () => T): T {
   return created;
 }
 
-/** Per formatter kind: the previous lookup's `[locale, key, value, ...]` entries and its result. */
-const lastLookups = new Map<object, [readonly unknown[], unknown]>();
+/** Per formatter kind: the most recent lookups' `[locale, key, value, ...]` entries and results,
+ *  newest first. Several entries, so callers that alternate (a table formatting two columns) still
+ *  hit. */
+const recentLookups = new Map<object, Array<[readonly unknown[], unknown]>>();
+const RECENT_LOOKUPS_PER_KIND = 4;
 
 // Keep each family's full option vocabulary: native constructors read supported option names,
 // including inherited/non-enumerable properties, rather than enumerating the supplied object.
@@ -213,17 +223,17 @@ function getFormatter<T>(
   const entries = captured.entries;
   if (!entries) return create(safeLocale, captured.options);
   if (!shared) return create(safeLocale, materializeCapturedOptions(entries));
-  const last = lastLookups.get(cache);
-  if (
-    last &&
-    last[0].length === entries.length &&
-    last[0].every((entry, index) => Object.is(entry, entries[index]))
-  ) {
-    return last[1] as T;
+  let recent = recentLookups.get(cache);
+  if (!recent) recentLookups.set(cache, (recent = []));
+  for (const [previous, value] of recent) {
+    if (previous.length === entries.length && previous.every((entry, index) => Object.is(entry, entries[index]))) {
+      return value as T;
+    }
   }
   const capturedOptions = materializeCapturedOptions(entries);
   const value = getCached(cache, cacheKey(safeLocale, capturedOptions), () => create(safeLocale, capturedOptions));
-  lastLookups.set(cache, [entries, value]);
+  recent.unshift([entries, value]);
+  if (recent.length > RECENT_LOOKUPS_PER_KIND) recent.length = RECENT_LOOKUPS_PER_KIND;
   return value;
 }
 

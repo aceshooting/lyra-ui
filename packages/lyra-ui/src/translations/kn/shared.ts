@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ಡೇಟಾ ಇಲ್ಲ',
   legendTypeShown: '{label} ತೋರಿಸಲಾಗಿದೆ',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'ಬದಲಿಗೆ ಪಟ್ಟಿಯನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ.',
   largeDataInvalid: '{column} ಅಮಾನ್ಯವಾಗಿರುವುದರಿಂದ ಡೇಟಾವನ್ನು ಪ್ರದರ್ಶಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
   largeDataLimit: 'ಡೇಟಾ {limit} ಮಿತಿಯನ್ನು ಮೀರುವುದರಿಂದ ಅದನ್ನು ಪ್ರದರ್ಶಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
+  styleAccentEmerald: 'ಪಚ್ಚೆ',
+  styleAccentPeridot: 'ಪೆರಿಡಾಟ್',
+  styleAccentTopaz: 'ಪುಷ್ಯರಾಗ',
+  styleAccentRuby: 'ಮಾಣಿಕ್ಯ',
+  styleAccentTourmaline: 'ಟೂರ್ಮಲೈನ್',
+  styleAccentAmethyst: 'ಅಮೆಥಿಸ್ಟ್',
+  styleAccentAquamarine: 'ಅಕ್ವಾಮರೀನ್',
+  styleAccentSapphire: 'ನೀಲಮಣಿ',
+  styleAccentHematite: 'ಹೆಮಟೈಟ್',
 };
 
 registerLyraLocale('kn', strings);

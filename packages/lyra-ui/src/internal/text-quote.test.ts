@@ -523,9 +523,9 @@ describe('locale-aware search ranges', () => {
       const scope = scopeFromElement(root);
       expect(scope.text).to.equal('é');
       const range = resolveTextQuote(scope, { quote: 'é' });
-      expect(range?.startContainer).to.equal(base);
+      expect(range?.startContainer === base).to.equal(true);
       expect(range?.startOffset).to.equal(0);
-      expect(range?.endContainer).to.equal(mark);
+      expect(range?.endContainer === mark).to.equal(true);
       expect(range?.endOffset).to.equal(1);
     } finally {
       root.remove();

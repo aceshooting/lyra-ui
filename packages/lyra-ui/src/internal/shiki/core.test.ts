@@ -17,6 +17,10 @@ import {
   type ShikiLanguageRegistration,
 } from './core.js';
 
+// The two one-time diagnostics these failure paths may raise; any other warning still reaches the console.
+const LAZY_SOURCE_KEY = 'lyra-shiki-lazy-language-source-failed';
+const FINE_GRAINED_KEY = 'lyra-fine-grained-shiki-highlighter-unavailable';
+
 const LAZY_WARNING =
   'Lyra syntax highlighting could not load a lazy `languages` grammar loader. That language renders as plain text.';
 const CORE_WARNING =
@@ -89,7 +93,7 @@ describe('ensureShikiLanguageLoaded', () => {
       expect(await ensureShikiLanguageLoaded(core, 'demo', loader)).to.equal(true);
       expect(await ensureShikiLanguageLoaded(other, 'demo', loader)).to.equal(true);
       expect(await ensureShikiLanguageLoaded(core, 'alias', loader)).to.equal(true);
-    });
+    }, [LAZY_SOURCE_KEY, FINE_GRAINED_KEY]);
     expect(core.loads.length).to.equal(3);
     expect(other.loads.length).to.equal(1);
   });
@@ -164,7 +168,7 @@ describe('loadShikiHighlighterCore', () => {
       expect(pendingRepeat === pendingFirst).to.equal(true);
       expect(await pendingHit).to.equal(null);
       recovered = await loadShikiHighlighterCore(equalMap);
-    });
+    }, [LAZY_SOURCE_KEY, FINE_GRAINED_KEY]);
     try {
       expect(attempts).to.equal(2);
       expect(isShikiHighlighter(recovered)).to.equal(true);

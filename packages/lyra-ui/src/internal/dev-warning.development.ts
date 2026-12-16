@@ -1,4 +1,4 @@
-import { LOCALE_ENGLISH_DEFAULT_KEYS } from './locale-english-defaults.generated.js';
+import { localeEnglishDefaultKeys } from './locale-english-defaults.generated.js';
 
 type LitWarningGlobal = { litIssuedWarnings?: Set<string> };
 
@@ -42,15 +42,14 @@ const englishDefaultKeys = new Map<string, ReadonlySet<string>>();
 /** Whether a published catalog on `lower`'s truncation chain omits `key` as its English default. */
 function omitsEnglishDefault(lower: string, key: string): boolean {
   for (let tag = lower; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('-')))) {
-    // The runtime spells the shipped Tagalog and Western Punjabi catalogs `fil`/`lah`; their
-    // omission lists keep the authored `tl`/`pnb` names. Own keys only: a custom tag may be named
-    // like an Object.prototype member.
-    const listKey = tag === 'fil' ? 'tl' : tag === 'lah' ? 'pnb' : tag;
-    if (!Object.hasOwn(LOCALE_ENGLISH_DEFAULT_KEYS, listKey)) continue;
-    const list = LOCALE_ENGLISH_DEFAULT_KEYS[listKey]!;
-    if (typeof list !== 'string') continue;
     let keys = englishDefaultKeys.get(tag);
-    if (!keys) englishDefaultKeys.set(tag, keys = new Set(list.split(' ')));
+    if (!keys) {
+      // The runtime spells the shipped Tagalog and Western Punjabi catalogs `fil`/`lah`; their
+      // omission lists keep the authored `tl`/`pnb` names.
+      const list = localeEnglishDefaultKeys(tag === 'fil' ? 'tl' : tag === 'lah' ? 'pnb' : tag);
+      if (!list) continue;
+      englishDefaultKeys.set(tag, keys = new Set(list));
+    }
     if (keys.has(key)) return true;
   }
   return false;

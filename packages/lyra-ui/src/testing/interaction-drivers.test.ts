@@ -657,6 +657,53 @@ describe('openPopover / closePopover', () => {
     expect(String(error)).to.include('must be mounted');
   });
 
+  it('presses Escape with a KeyboardEvent from the popover document realm', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Popover realm"></iframe>`);
+    const frameDocument = frame.contentDocument!;
+    const FrameKeyboardEvent = (frame.contentWindow as Window & typeof globalThis).KeyboardEvent;
+    const el = document.createElement('lr-popover') as LyraPopover;
+    el.style.setProperty('--show-duration', '0ms');
+    el.style.setProperty('--hide-duration', '0ms');
+    const trigger = frameDocument.createElement('button');
+    trigger.slot = 'trigger';
+    trigger.textContent = 'Open';
+    el.append(trigger);
+    frameDocument.body.append(el);
+    try {
+      await openPopover(el);
+      const realms: boolean[] = [];
+      frameDocument.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') realms.push(event instanceof FrameKeyboardEvent);
+      }, { capture: true });
+      await closePopover(el);
+      expect(el.open).to.equal(false);
+      expect(realms).to.deep.equal([true]);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('waits for the popover itself when a nested overlay settles first', async () => {
+    const el = await fixture<LyraPopover>(html`
+      <lr-popover style="--show-duration: 120ms; --hide-duration: 120ms">
+        <button slot="trigger">Open</button>
+        <div id="nested">Nested</div>
+      </lr-popover>
+    `);
+    const nested = el.querySelector('#nested')!;
+    const own: string[] = [];
+    for (const [start, settled] of [['lr-show', 'lr-after-show'], ['lr-hide', 'lr-after-hide']] as const) {
+      el.addEventListener(start, () => {
+        queueMicrotask(() => nested.dispatchEvent(new CustomEvent(settled, { bubbles: true, composed: true })));
+      });
+      el.addEventListener(settled, (event) => { if (event.target === el) own.push(settled); });
+    }
+    await openPopover(el);
+    expect(own).to.deep.equal(['lr-after-show']);
+    await closePopover(el);
+    expect(own).to.deep.equal(['lr-after-show', 'lr-after-hide']);
+  });
+
   it('guards a missing Escape target in closePopover without throwing a TypeError', async () => {
     const emptyDoc = document.implementation.createDocument(null, null);
     const fakePopover = {

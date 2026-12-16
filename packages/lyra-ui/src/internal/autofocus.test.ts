@@ -34,7 +34,7 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = el.shadowRoot!.querySelector('[part="combobox-input"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => el.shadowRoot!.activeElement === expected);
-    expect(el.shadowRoot!.activeElement).to.equal(expected);
+    expect(el.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('focuses the internal control of an autofocus lr-checkbox after first render', async () => {
@@ -42,7 +42,7 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = el.shadowRoot!.querySelector('[part~="base"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => el.shadowRoot!.activeElement === expected);
-    expect(el.shadowRoot!.activeElement).to.equal(expected);
+    expect(el.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('never focuses a disabled autofocus lr-checkbox', async () => {
@@ -50,8 +50,8 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
       html`<lr-checkbox autofocus disabled>Accept</lr-checkbox>`
     );
     await aTimeout(0);
-    expect(el.shadowRoot!.activeElement).to.equal(null);
-    expect(document.activeElement).to.not.equal(el);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    expect(document.activeElement !== el).to.equal(true);
   });
 
   it('focuses the internal control of an autofocus lr-switch after first render', async () => {
@@ -59,7 +59,7 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = el.shadowRoot!.querySelector('[part~="base"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => el.shadowRoot!.activeElement === expected);
-    expect(el.shadowRoot!.activeElement).to.equal(expected);
+    expect(el.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('focuses the checked option of an autofocus lr-radio-group after first render', async () => {
@@ -74,7 +74,7 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = b.shadowRoot!.querySelector('[part~="base"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => b.shadowRoot!.activeElement === expected);
-    expect(b.shadowRoot!.activeElement).to.equal(expected);
+    expect(b.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('focuses the native control of an autofocus lr-button after first render', async () => {
@@ -82,13 +82,13 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = el.shadowRoot!.querySelector('[part~="base"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => el.shadowRoot!.activeElement === expected);
-    expect(el.shadowRoot!.activeElement).to.equal(expected);
+    expect(el.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('never focuses a disabled autofocus lr-button', async () => {
     const el = await fixture<LyraButton>(html`<lr-button autofocus disabled>Go</lr-button>`);
     await aTimeout(0);
-    expect(el.shadowRoot!.activeElement).to.equal(null);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
   });
 
   it('focuses the internal text field of an autofocus lr-date-input after first render', async () => {
@@ -96,13 +96,13 @@ describe('global autofocus (LyraElement.firstUpdated)', () => {
     const expected = el.shadowRoot!.querySelector('input[part="input"]');
     expect(expected).to.not.equal(null);
     await waitUntil(() => el.shadowRoot!.activeElement === expected);
-    expect(el.shadowRoot!.activeElement).to.equal(expected);
+    expect(el.shadowRoot!.activeElement === expected).to.equal(true);
   });
 
   it('never focuses a control with no autofocus attribute', async () => {
     const el = await fixture<LyraCheckbox>(html`<lr-checkbox>Accept</lr-checkbox>`);
     await aTimeout(0);
-    expect(el.shadowRoot!.activeElement).to.equal(null);
-    expect(document.activeElement).to.not.equal(el);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    expect(document.activeElement !== el).to.equal(true);
   });
 });

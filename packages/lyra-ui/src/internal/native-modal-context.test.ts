@@ -3,8 +3,8 @@ import { getActiveNativeModal } from './native-modal-context.js';
 
 describe('native modal discovery fallbacks', () => {
   it('has no active modal without a document', () => {
-    expect(getActiveNativeModal(null)).to.equal(null);
-    expect(getActiveNativeModal(undefined)).to.equal(null);
+    expect(getActiveNativeModal(null) === null).to.equal(true);
+    expect(getActiveNativeModal(undefined) === null).to.equal(true);
   });
 
   it('uses native focused-dialog ancestry when hit testing is unavailable', async () => {
@@ -83,7 +83,7 @@ describe('native modal discovery fallbacks', () => {
       return origRemove(type, listener, options);
     }) as typeof doc.removeEventListener;
 
-    expect(getActiveNativeModal(doc)).to.equal(null);
+    expect(getActiveNativeModal(doc) === null).to.equal(true);
     expect(attached).to.equal(2);
     await Promise.resolve();
     expect(attached).to.equal(0);
@@ -101,7 +101,7 @@ describe('native modal discovery fallbacks', () => {
     doc.addEventListener('focusout', countFocus, true);
     try {
       await new Promise<void>((resolve) => setTimeout(resolve));
-      expect(getActiveNativeModal(doc)).to.equal(null);
+      expect(getActiveNativeModal(doc) === null).to.equal(true);
 
       first.inert = true;
       first.showModal();
@@ -119,7 +119,7 @@ describe('native modal discovery fallbacks', () => {
       expect(getActiveNativeModal(doc)?.id).to.equal('first');
 
       first.close();
-      expect(getActiveNativeModal(doc)).to.equal(null);
+      expect(getActiveNativeModal(doc) === null).to.equal(true);
     } finally {
       doc.removeEventListener('focusin', countFocus, true);
       doc.removeEventListener('focusout', countFocus, true);
@@ -147,7 +147,7 @@ describe('native modal discovery fallbacks', () => {
     }
     Object.defineProperty(view, 'MutationObserver', { configurable: true, value: CountingObserver });
     try {
-      expect(getActiveNativeModal(doc)).to.equal(null);
+      expect(getActiveNativeModal(doc) === null).to.equal(true);
       expect(activeObservers).to.equal(1);
       await Promise.resolve();
       expect(activeObservers).to.equal(0);

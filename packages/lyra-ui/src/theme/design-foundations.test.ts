@@ -156,6 +156,7 @@ it('gives body-mounted confirmation actions the body scope shape and touch targe
   try {
     applyLyraStyleScope(body, { look: 'material', mode: 'dark', density: 'touch', overrides: LYRA_SHAPE_PRESETS.rounded });
     result = confirm({ title: 'Continue?', confirmLabel: 'Continue', cancelLabel: 'Cancel' });
+    await waitUntil(() => body.querySelector('lr-dialog'), 'the dialog did not mount');
     dialog = body.querySelector<LyraDialog>('lr-dialog')!;
     await dialog.updateComplete;
     // The actions are slotted lr-button elements; the shape and hit area belong to their base.

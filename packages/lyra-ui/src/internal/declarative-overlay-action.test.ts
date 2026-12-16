@@ -14,7 +14,7 @@ describe('declarative overlay actions', () => {
     const path = [leaf, root.querySelector('#inner')!, root, document.body, document, window];
     expect(findDeclarativeAction(path, 'data-thing')?.id).to.equal('inner');
     expect(findDeclarativeAction(path, 'data-thing', path.length, (value) => value === 'close')?.id).to.equal('outer');
-    expect(findDeclarativeAction(path, 'data-thing', 1)).to.equal(undefined);
+    expect(findDeclarativeAction(path, 'data-thing', 1) === undefined).to.equal(true);
   });
 
   it('treats disabled, aria-disabled and inert elements as inert', async () => {

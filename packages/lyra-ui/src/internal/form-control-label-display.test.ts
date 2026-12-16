@@ -117,8 +117,8 @@ for (const name of ['select', 'combobox', 'input', 'textarea', 'date-input', 'ph
       const label = labelPart(el) as HTMLLabelElement;
       // The label is still rendered and unhidden for assistive tech: associated with the role owner,
       // not display:none / visibility:hidden / aria-hidden.
-      expect(label.control).to.equal(owner);
-      expect(label.closest('[aria-hidden="true"]')).to.equal(null);
+      expect(label.control === owner).to.equal(true);
+      expect(label.closest('[aria-hidden="true"]') === null).to.equal(true);
       expect(getComputedStyle(label).display).to.not.equal('none');
       expect(getComputedStyle(label).visibility).to.equal('visible');
       expect(label.textContent).to.contain('Pick a thing');

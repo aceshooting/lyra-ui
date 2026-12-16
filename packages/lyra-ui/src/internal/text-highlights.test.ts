@@ -227,7 +227,7 @@ describe('acquireHighlightHandle', () => {
       handle.setRanges('accent', [range]);
       expect(root.querySelector('mark')).to.exist;
       handle.release();
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
       expect(root.textContent).to.equal('Revenue grew twelve percent year over year.');
       // normalize() during unwrap must leave no empty text nodes behind.
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -254,7 +254,7 @@ describe('acquireHighlightHandle', () => {
       } else {
         expect(root.querySelector('mark')).to.exist;
         await waitUntil(() => !root.querySelector('mark'), 'flash cleared');
-        expect(root.querySelector('mark')).to.not.exist;
+        expect(root.querySelector('mark') == null).to.equal(true);
       }
       handle.release();
     } finally {
@@ -336,7 +336,7 @@ describe('acquireHighlightHandle', () => {
         const registry = (globalThis as unknown as { CSS: { highlights: Map<string, { has(r: Range): boolean }> } }).CSS.highlights;
         expect(registry.get('lr-highlight-active')!.has(range)).to.be.false;
       } else {
-        expect(root.querySelector('mark')).to.not.exist;
+        expect(root.querySelector('mark') == null).to.equal(true);
       }
       handle.release();
     } finally {
@@ -410,7 +410,7 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       handle.setRanges('accent', [range]);
       expect(root.querySelector('mark[data-lr-highlight-tone="accent"]')).to.exist;
       handle.release();
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
     } finally {
       root.remove();
     }
@@ -425,13 +425,13 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       handle.flash(rangeOverText(root, 'world'), 10_000);
       expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-flash"]')?.textContent).to.equal('world');
       expect(handle.clearFlash()).to.equal(true);
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
       expect(root.querySelector('p')!.childNodes).to.have.length(1);
       expect(unwraps, 'an explicit clear is reported by its return value').to.equal(0);
 
       handle.flash(rangeOverText(root, 'Hello'), 0);
       await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
       expect(unwraps, 'the timer unwrap is reported once').to.equal(1);
     } finally {
       handle.release();
@@ -459,7 +459,7 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       expect(root.textContent).to.equal('Hello brave new world today');
 
       handle.release();
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
       expect(root.textContent).to.equal('Hello brave new world today');
     } finally {
       root.remove();
@@ -497,7 +497,7 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       range.selectNodeContents(root);
       const handle = acquireHighlightHandle({}, document);
       handle.setRanges('accent', [range]);
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
       expect(root.textContent).to.equal('x'.repeat(201));
       handle.release();
     } finally {
@@ -597,7 +597,7 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       collapsedRange.setEnd(soloNode, soloNode.data.length);
 
       handle.setRanges('accent', [collapsedRange]);
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
 
       handle.release();
     } finally {
@@ -631,13 +631,13 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       handle.flash(range, 20);
       expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-flash"]')).to.exist;
       await waitUntil(() => !root.querySelector('mark'), 'flash cleared');
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
 
       // second flash, released before its timer would naturally fire.
       handle.flash(range, 20_000);
       expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-flash"]')).to.exist;
       handle.release();
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
     } finally {
       root.remove();
     }
@@ -660,7 +660,7 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
       expect(root.querySelectorAll('mark[data-lr-highlight-name="lr-highlight-accent"]')).to.have.length(1);
 
       handle.release();
-      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('mark') == null).to.equal(true);
     } finally {
       root.remove();
     }

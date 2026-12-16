@@ -1,17 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { setForcedColors } from '../../test/wtr-media.js';
+import { enterForcedColors, setForcedColors } from '../../test/wtr-media.js';
 import { progressIndicatorPaint, progressTrackPaint } from './progress-track.styles.js';
-
-async function enterForcedColors(): Promise<boolean> {
-  try {
-    await setForcedColors('active');
-  } catch {
-    return false;
-  }
-  if (matchMedia('(forced-colors: active)').matches) return true;
-  await setForcedColors('none');
-  return false;
-}
 
 async function mount() {
   return fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">

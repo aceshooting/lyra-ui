@@ -266,7 +266,9 @@ function isStyleCarrier(node: Node): node is HTMLStyleElement | HTMLLinkElement 
 
 function containsStyleCarrier(node: Node): boolean {
   if (isStyleCarrier(node)) return true;
-  return node.nodeType === ELEMENT_NODE && Boolean((node as Element).querySelector('style, link'));
+  // A childless element (most added and removed nodes) cannot contain one: skip the query.
+  return node.nodeType === ELEMENT_NODE && (node as Element).firstElementChild !== null &&
+    Boolean((node as Element).querySelector('style, link'));
 }
 
 /**

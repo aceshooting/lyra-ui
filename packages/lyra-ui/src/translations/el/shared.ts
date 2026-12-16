@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Δεν υπάρχουν δεδομένα',
   legendTypeShown: 'Εμφανίζεται το {label}',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Εμφανίζεται αντ’ αυτού μια λίστα.',
   largeDataInvalid: 'Δεν είναι δυνατή η εμφάνιση των δεδομένων επειδή το {column} δεν είναι έγκυρο.',
   largeDataLimit: 'Δεν είναι δυνατή η εμφάνιση των δεδομένων επειδή υπερβαίνουν το όριο των {limit}.',
+  styleAccentEmerald: 'Σμαράγδι',
+  styleAccentPeridot: 'Περίδοτο',
+  styleAccentTopaz: 'Τοπάζι',
+  styleAccentRuby: 'Ρουμπίνι',
+  styleAccentTourmaline: 'Τουρμαλίνης',
+  styleAccentAmethyst: 'Αμέθυστος',
+  styleAccentAquamarine: 'Ακουαμαρίνα',
+  styleAccentSapphire: 'Ζαφείρι',
+  styleAccentHematite: 'Αιματίτης',
 };
 
 registerLyraLocale('el', strings);

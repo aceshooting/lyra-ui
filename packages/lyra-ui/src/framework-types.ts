@@ -552,8 +552,8 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'locale'
       | 'message'
-      | 'requester'
       | 'requestId'
+      | 'requester'
       | 'schema'
       | 'status'
       | 'strings'
@@ -620,8 +620,8 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'treeSource'
       | 'withCost'
-      | 'withoutBars'
-      | 'withTokens',
+      | 'withTokens'
+      | 'withoutBars',
       {}
     >;
     events: LyraAgentTraceEventMap;
@@ -827,15 +827,15 @@ export interface LyraComponentTypeMap {
       | 'endDelay'
       | 'fill'
       | 'ignoreReducedMotion'
-      | 'iterations'
       | 'iterationStart'
+      | 'iterations'
       | 'keyframes'
       | 'locale'
       | 'name'
       | 'play'
-      | 'playbackRate'
       | 'playOnVisible'
       | 'playOnVisibleRepeat'
+      | 'playbackRate'
       | 'root'
       | 'rootMargin'
       | 'strings'
@@ -1256,8 +1256,8 @@ export interface LyraComponentTypeMap {
       | 'heldFileCount'
       | 'heldTotalSize'
       | 'locale'
-      | 'maxFiles'
       | 'maxFileSize'
+      | 'maxFiles'
       | 'maxTotalSize'
       | 'multiple'
       | 'size'
@@ -1382,8 +1382,8 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'controlsSurface'
-      | 'cues'
       | 'cueSource'
+      | 'cues'
       | 'currentTime'
       | 'highlights'
       | 'kind'
@@ -1585,9 +1585,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -1613,9 +1613,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -1631,9 +1631,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -1759,8 +1759,8 @@ export interface LyraComponentTypeMap {
     element: LyraBoxPlot;
     properties: LyraElementProperties<
       LyraBoxPlot,
-      | 'datasets'
       | 'dataTableToggle'
+      | 'datasets'
       | 'description'
       | 'formatter'
       | 'height'
@@ -1949,9 +1949,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -1977,9 +1977,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -1995,9 +1995,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -2539,9 +2539,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -2567,9 +2567,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -2585,9 +2585,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -3493,13 +3493,13 @@ export interface LyraComponentTypeMap {
       | 'customError'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'form'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'label'
       | 'labelDisplay'
       | 'labelPlacement'
@@ -3714,8 +3714,8 @@ export interface LyraComponentTypeMap {
       | 'autocapitalize'
       | 'autocomplete'
       | 'autocorrect'
-      | 'clearable'
       | 'clearOnSelect'
+      | 'clearable'
       | 'commit'
       | 'currentOption'
       | 'customError'
@@ -3723,8 +3723,8 @@ export interface LyraComponentTypeMap {
       | 'defaultValue'
       | 'disabled'
       | 'emptyText'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filter'
       | 'filterDebounce'
@@ -3733,9 +3733,9 @@ export interface LyraComponentTypeMap {
       | 'getUnknownLabel'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
       | 'inputValue'
+      | 'inputmode'
       | 'label'
       | 'labelDisplay'
       | 'labelPlacement'
@@ -4655,8 +4655,8 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraDataGrid,
       | 'appearance'
-      | 'autocapitalize'
       | 'autoCorrect'
+      | 'autocapitalize'
       | 'cellRange'
       | 'cellSelection'
       | 'childRows'
@@ -4712,8 +4712,8 @@ export interface LyraComponentTypeMap {
       | 'unknownTotal'
       | 'withColumnMenu'
       | 'withColumnsMenu'
-      | 'withoutSortRemoval'
-      | 'withSearch',
+      | 'withSearch'
+      | 'withoutSortRemoval',
       {}
     >;
     events: LyraDataGridEventMap;
@@ -4905,28 +4905,28 @@ export interface LyraComponentTypeMap {
       | 'autocapitalize'
       | 'autocomplete'
       | 'autocorrect'
-      | 'clearable'
       | 'clearLabel'
+      | 'clearable'
       | 'customError'
       | 'dateFormat'
       | 'dayContent'
       | 'defaultValue'
       | 'dialogLabel'
+      | 'disableFuture'
+      | 'disablePast'
       | 'disabled'
       | 'disabledDates'
       | 'disabledDaysOfWeek'
-      | 'disableFuture'
-      | 'disablePast'
       | 'distance'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'firstDayOfWeek'
       | 'form'
       | 'granularity'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'isDateDisabled'
       | 'label'
       | 'labelDisplay'
@@ -5068,11 +5068,11 @@ export interface LyraComponentTypeMap {
       LyraDatePicker,
       | 'captionLayout'
       | 'dayContent'
+      | 'disableFuture'
+      | 'disablePast'
       | 'disabled'
       | 'disabledDates'
       | 'disabledDaysOfWeek'
-      | 'disableFuture'
-      | 'disablePast'
       | 'endTime'
       | 'firstDayOfWeek'
       | 'focusedDate'
@@ -5546,8 +5546,7 @@ export interface LyraComponentTypeMap {
       | 'lr-error'
       | 'lr-highlight-activate'
       | 'lr-render-error'
-      | 'lr-search-change'
-      | 'lr-text-select';
+      | 'lr-search-change';
     cssNames:       | '--lr-document-compare-pane-max-height';
     attributeAliases: {
       'active-highlight-id'?: LyraDocumentCompare['activeHighlightId'];
@@ -5753,9 +5752,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -5781,9 +5780,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -5799,9 +5798,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -6029,8 +6028,8 @@ export interface LyraComponentTypeMap {
       | 'heldFileCount'
       | 'heldTotalSize'
       | 'locale'
-      | 'maxFiles'
       | 'maxFileSize'
+      | 'maxFiles'
       | 'maxTotalSize'
       | 'multiple'
       | 'rejectedMessage'
@@ -6670,9 +6669,9 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraEvalDataset,
       | 'accept'
+      | 'autoCorrect'
       | 'autocapitalize'
       | 'autocomplete'
-      | 'autoCorrect'
       | 'dataSource'
       | 'disabled'
       | 'enterKeyHint'
@@ -6880,8 +6879,8 @@ export interface LyraComponentTypeMap {
       | 'label'
       | 'labelPlacement'
       | 'locale'
-      | 'maxFiles'
       | 'maxFileSize'
+      | 'maxFiles'
       | 'maxTotalSize'
       | 'multiple'
       | 'name'
@@ -7335,14 +7334,14 @@ export interface LyraComponentTypeMap {
       | 'currency'
       | 'currencyDisplay'
       | 'locale'
+      | 'maxPrefix'
       | 'maximumFractionDigits'
       | 'maximumSignificantDigits'
-      | 'maxPrefix'
+      | 'minPrefix'
       | 'minimumFractionDigits'
       | 'minimumIntegerDigits'
       | 'minimumSignificantDigits'
       | 'minorUnits'
-      | 'minPrefix'
       | 'noGrouping'
       | 'notation'
       | 'scale'
@@ -7598,8 +7597,8 @@ export interface LyraComponentTypeMap {
       | 'minZoom'
       | 'nodeLabels'
       | 'nodeRenderer'
-      | 'nodes'
       | 'nodeTypes'
+      | 'nodes'
       | 'renderer'
       | 'seed'
       | 'selectedEdgeIds'
@@ -7845,8 +7844,8 @@ export interface LyraComponentTypeMap {
       | 'matrixReducer'
       | 'matrixSource'
       | 'matrixViewport'
-      | 'maxCells'
       | 'maxCellSize'
+      | 'maxCells'
       | 'midpoint'
       | 'minCellSize'
       | 'multiple'
@@ -8008,8 +8007,8 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
-      | 'datasetKeys'
       | 'dataTableToggle'
+      | 'datasetKeys'
       | 'datumKeys'
       | 'description'
       | 'distribution'
@@ -8039,9 +8038,9 @@ export interface LyraComponentTypeMap {
       | 'selectedPointId'
       | 'seriesLabel'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -8060,9 +8059,9 @@ export interface LyraComponentTypeMap {
       | 'y2Label'
       | 'yLabel'
       | 'zones'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -8166,9 +8165,9 @@ export interface LyraComponentTypeMap {
       | 'binLabelFormatter'
       | 'bins'
       | 'categoryColors'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'description'
       | 'distribution'
       | 'formatter'
@@ -8608,15 +8607,15 @@ export interface LyraComponentTypeMap {
       | 'debounce'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filled'
       | 'form'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'keypad'
       | 'label'
       | 'labelDisplay'
@@ -8992,8 +8991,8 @@ export interface LyraComponentTypeMap {
       | 'locale'
       | 'nodeLabels'
       | 'nodeRenderer'
-      | 'nodes'
       | 'nodeTypes'
+      | 'nodes'
       | 'path'
       | 'pinnedNodeIds'
       | 'query'
@@ -9121,8 +9120,8 @@ export interface LyraComponentTypeMap {
       | 'accessibleLabel'
       | 'detailsPlacement'
       | 'fit'
-      | 'images'
       | 'imageSource'
+      | 'images'
       | 'index'
       | 'label'
       | 'lightDismiss'
@@ -9132,10 +9131,10 @@ export interface LyraComponentTypeMap {
       | 'minZoom'
       | 'open'
       | 'strings'
+      | 'withThumbnails'
       | 'withoutCounter'
       | 'withoutNavigation'
       | 'withoutZoom'
-      | 'withThumbnails'
       | 'zoomStep',
       {}
     >;
@@ -9217,9 +9216,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -9245,9 +9244,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -9263,9 +9262,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -9371,8 +9370,8 @@ export interface LyraComponentTypeMap {
       | 'categoryAlignment'
       | 'categoryBands'
       | 'categoryText'
-      | 'datasets'
       | 'dataTableToggle'
+      | 'datasets'
       | 'defaultWindow'
       | 'description'
       | 'followLatest'
@@ -9413,10 +9412,10 @@ export interface LyraComponentTypeMap {
       | 'valueAxisGutter'
       | 'withDataTable'
       | 'withLegend'
+      | 'withOverview'
       | 'withoutTooltip'
       | 'withoutValueAxis'
       | 'withoutZeroBaseline'
-      | 'withOverview'
       | 'xLabel'
       | 'xRange'
       | 'yLabel'
@@ -9660,11 +9659,11 @@ export interface LyraComponentTypeMap {
       | 'controlsAvoid'
       | 'coordinateMenu'
       | 'dataLayers'
+      | 'drawMode'
       | 'drawingCompleteBehavior'
       | 'drawingFinishBehavior'
       | 'drawingMeasurements'
       | 'drawingSticky'
-      | 'drawMode'
       | 'engine'
       | 'hash'
       | 'hashFormat'
@@ -10953,8 +10952,8 @@ export interface LyraComponentTypeMap {
       LyraMultiSplit,
       | 'collapse'
       | 'collapseBreakpointBasis'
-      | 'collapsedPanels'
       | 'collapseState'
+      | 'collapsedPanels'
       | 'defaultSizes'
       | 'disabled'
       | 'dividerLabel'
@@ -11016,8 +11015,8 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraMutationObserver,
       | 'attr'
-      | 'attributeFilter'
       | 'attrOldValue'
+      | 'attributeFilter'
       | 'charData'
       | 'charDataOldValue'
       | 'childList'
@@ -11053,15 +11052,15 @@ export interface LyraComponentTypeMap {
       | 'debounce'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filled'
       | 'form'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'label'
       | 'labelDisplay'
       | 'labelPlacement'
@@ -11405,16 +11404,16 @@ export interface LyraComponentTypeMap {
       | 'decimalSeparator'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filled'
       | 'form'
       | 'fractionDigits'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'keypad'
       | 'label'
       | 'labelDisplay'
@@ -11727,8 +11726,8 @@ export interface LyraComponentTypeMap {
       | 'disableSticky'
       | 'locale'
       | 'mobileBreakpoint'
-      | 'navigationPlacement'
       | 'navOpen'
+      | 'navigationPlacement'
       | 'nonce'
       | 'strings'
       | 'view',
@@ -11839,8 +11838,8 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'total'
       | 'withEdges'
-      | 'withoutNav'
-      | 'withSummary',
+      | 'withSummary'
+      | 'withoutNav',
       {}
     >;
     events: LyraPaginationEventMap;
@@ -11965,13 +11964,13 @@ export interface LyraComponentTypeMap {
       | 'activeHighlightId'
       | 'anchor'
       | 'annotate'
-      | 'annotations'
       | 'annotationTool'
+      | 'annotations'
       | 'data'
       | 'fill'
       | 'fit'
-      | 'forms'
       | 'formValues'
+      | 'forms'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -12043,8 +12042,8 @@ export interface LyraComponentTypeMap {
       | 'value'
       | 'valueAsDate'
       | 'valueAsRange'
-      | 'withoutSteps'
-      | 'withWeekNumbers',
+      | 'withWeekNumbers'
+      | 'withoutSteps',
       {}
     >;
     events: LyraPeriodPickerEventMap;
@@ -12144,15 +12143,15 @@ export interface LyraComponentTypeMap {
       | 'defaultCountry'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'flags'
       | 'form'
       | 'hint'
       | 'incompleteText'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'invalidText'
       | 'label'
       | 'labelDisplay'
@@ -12244,9 +12243,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -12272,9 +12271,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -12290,9 +12289,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -12441,9 +12440,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -12469,9 +12468,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -12487,9 +12486,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -12603,8 +12602,8 @@ export interface LyraComponentTypeMap {
       | 'active'
       | 'locale'
       | 'nextInMs'
-      | 'paused'
       | 'pauseWhenHidden'
+      | 'paused'
       | 'strings'
       | 'withRefresh',
       {}
@@ -12989,8 +12988,8 @@ export interface LyraComponentTypeMap {
     element: LyraPromptStudio;
     properties: LyraElementProperties<
       LyraPromptStudio,
-      | 'autocapitalize'
       | 'autoCorrect'
+      | 'autocapitalize'
       | 'disabled'
       | 'heading'
       | 'headingLevel'
@@ -13135,9 +13134,9 @@ export interface LyraComponentTypeMap {
       | 'chartArea'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -13163,9 +13162,9 @@ export interface LyraComponentTypeMap {
       | 'scaleType'
       | 'selectedPointId'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -13181,9 +13180,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -13707,15 +13706,15 @@ export interface LyraComponentTypeMap {
       | 'debounce'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filled'
       | 'form'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'keypad'
       | 'label'
       | 'labelDisplay'
@@ -13754,8 +13753,8 @@ export interface LyraComponentTypeMap {
       | 'withClear'
       | 'withHint'
       | 'withLabel'
-      | 'withoutSpinButtons'
-      | 'withPresets',
+      | 'withPresets'
+      | 'withoutSpinButtons',
       {
         form: HTMLFormElement | string | null;
       }
@@ -14051,9 +14050,9 @@ export interface LyraComponentTypeMap {
       | 'dataSource'
       | 'errorText'
       | 'groupBy'
-      | 'grouping'
       | 'groupLabel'
       | 'groupOrder'
+      | 'grouping'
       | 'hasMore'
       | 'label'
       | 'loading'
@@ -14357,9 +14356,9 @@ export interface LyraComponentTypeMap {
       | 'colorSteps'
       | 'config'
       | 'dataLabels'
+      | 'dataTableToggle'
       | 'datasetKeys'
       | 'datasets'
-      | 'dataTableToggle'
       | 'datumKeys'
       | 'description'
       | 'formatter'
@@ -14387,9 +14386,9 @@ export interface LyraComponentTypeMap {
       | 'selectedPointId'
       | 'selectedPoints'
       | 'size'
+      | 'stackTotals'
       | 'stacked'
       | 'stackedAxes'
-      | 'stackTotals'
       | 'strings'
       | 'syncGroup'
       | 'tooltipFooterFormatter'
@@ -14405,9 +14404,9 @@ export interface LyraComponentTypeMap {
       | 'xLabel'
       | 'y2Label'
       | 'yLabel'
-      | 'zoomable'
       | 'zoomAxis'
-      | 'zoomLimits',
+      | 'zoomLimits'
+      | 'zoomable',
       {}
     >;
     events: LyraChartEventMap;
@@ -14891,10 +14890,10 @@ export interface LyraComponentTypeMap {
       | 'seekStepMs'
       | 'strings'
       | 'valueFormatter'
-      | 'withoutLoop'
       | 'withRate'
       | 'withTransport'
-      | 'withValue',
+      | 'withValue'
+      | 'withoutLoop',
       {}
     >;
     events: LyraSequencePlaybackEventMap;
@@ -16157,8 +16156,8 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraTable,
       | 'announce'
-      | 'autocapitalize'
       | 'autoCorrect'
+      | 'autocapitalize'
       | 'canExpand'
       | 'caption'
       | 'captionDisplay'
@@ -16177,10 +16176,10 @@ export interface LyraComponentTypeMap {
       | 'expandedRowKeys'
       | 'expansionMode'
       | 'filter'
-      | 'filterable'
       | 'filterLabel'
       | 'filterPlaceholder'
       | 'filterText'
+      | 'filterable'
       | 'grandTotal'
       | 'groupBy'
       | 'groupFooter'
@@ -16212,8 +16211,8 @@ export interface LyraComponentTypeMap {
       | 'rowAttributes'
       | 'rowExpandLabel'
       | 'rowKey'
-      | 'rows'
       | 'rowTotal'
+      | 'rows'
       | 'scrollMode'
       | 'selectedRowKeys'
       | 'selectionMode'
@@ -16604,15 +16603,15 @@ export interface LyraComponentTypeMap {
       | 'debounce'
       | 'defaultValue'
       | 'disabled'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'filled'
       | 'form'
       | 'helpText'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
+      | 'inputmode'
       | 'label'
       | 'labelDisplay'
       | 'labelPlacement'
@@ -16749,8 +16748,8 @@ export interface LyraComponentTypeMap {
       | 'formatDate'
       | 'getGroupLabel'
       | 'groupBy'
-      | 'grouping'
       | 'groupOrder'
+      | 'grouping'
       | 'label'
       | 'locale'
       | 'renderActions'
@@ -17420,14 +17419,14 @@ export interface LyraComponentTypeMap {
       | 'delimiter'
       | 'disabled'
       | 'editable'
-      | 'enterkeyhint'
       | 'enterKeyHint'
+      | 'enterkeyhint'
       | 'errorText'
       | 'form'
       | 'hint'
-      | 'inputmode'
       | 'inputMode'
       | 'inputValue'
+      | 'inputmode'
       | 'label'
       | 'labelDisplay'
       | 'labelPlacement'
@@ -17534,9 +17533,9 @@ export interface LyraComponentTypeMap {
       LyraToolApprovalDialog,
       | 'accessibleLabel'
       | 'args'
+      | 'autoCorrect'
       | 'autocapitalize'
       | 'autocomplete'
-      | 'autoCorrect'
       | 'disabled'
       | 'enterKeyHint'
       | 'headingLevel'
@@ -17625,6 +17624,7 @@ export interface LyraComponentTypeMap {
     element: LyraToolCallChip;
     properties: LyraElementProperties<
       LyraToolCallChip,
+      | 'accessibleLabel'
       | 'callId'
       | 'category'
       | 'displayName'
@@ -17653,6 +17653,7 @@ export interface LyraComponentTypeMap {
       | '--lr-tool-call-chip-spin'
       | '--lr-transition-ambient';
     attributeAliases: {
+      'aria-label'?: LyraToolCallChip['accessibleLabel'];
       'call-id'?: LyraToolCallChip['callId'];
       'display-name'?: LyraToolCallChip['displayName'];
       'duration-ms'?: LyraToolCallChip['durationMs'];
@@ -17777,9 +17778,9 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraToolSelectDialog,
       | 'accessibleLabel'
+      | 'autoCorrect'
       | 'autocapitalize'
       | 'autocomplete'
-      | 'autoCorrect'
       | 'enterKeyHint'
       | 'filter'
       | 'headingLevel'
@@ -17846,8 +17847,8 @@ export interface LyraComponentTypeMap {
       | 'disabled'
       | 'entries'
       | 'formatTimestamp'
-      | 'grouped'
       | 'groupSummary'
+      | 'grouped'
       | 'locale'
       | 'strings',
       {}
@@ -18001,8 +18002,8 @@ export interface LyraComponentTypeMap {
       | 'strings'
       | 'treeSource'
       | 'withCost'
-      | 'withoutBars'
-      | 'withTokens',
+      | 'withTokens'
+      | 'withoutBars',
       {}
     >;
     events: LyraTraceTreeEventMap;
@@ -18824,9 +18825,9 @@ export interface LyraComponentTypeMap {
       | 'src'
       | 'srcdoc'
       | 'strings'
+      | 'withThemeSync'
       | 'withoutControls'
       | 'withoutInteraction'
-      | 'withThemeSync'
       | 'zoom'
       | 'zoomLevels',
       {}

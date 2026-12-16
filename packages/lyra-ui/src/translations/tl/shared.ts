@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Walang datos',
   legendTypeShown: 'Ipinapakita ang {label}',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Ipinapakita ang isang listahan bilang kapalit.',
   largeDataInvalid: 'Hindi maipapakita ang datos dahil di-wasto ang {column}.',
   largeDataLimit: 'Hindi maipapakita ang datos dahil lumalampas ito sa limitasyong {limit}.',
+  styleAccentEmerald: 'Esmeralda',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topasyo',
+  styleAccentRuby: 'Rubi',
+  styleAccentTourmaline: 'Turmalina',
+  styleAccentAmethyst: 'Amatista',
+  styleAccentAquamarine: 'Akwamarina',
+  styleAccentSapphire: 'Sapiro',
+  styleAccentHematite: 'Hematita',
 };
 
 registerLyraLocale('tl', strings);

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Няма данни',
   legendTypeShown: '{label} е показано',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Вместо това се показва списък.',
   largeDataInvalid: 'Данните не могат да се покажат, защото колоната {column} е невалидна.',
   largeDataLimit: 'Данните не могат да се покажат, защото надхвърлят лимита от {limit}.',
+  styleAccentEmerald: 'Изумруд',
+  styleAccentPeridot: 'Перидот',
+  styleAccentTopaz: 'Топаз',
+  styleAccentRuby: 'Рубин',
+  styleAccentTourmaline: 'Турмалин',
+  styleAccentAmethyst: 'Аметист',
+  styleAccentAquamarine: 'Аквамарин',
+  styleAccentSapphire: 'Сапфир',
+  styleAccentHematite: 'Хематит',
 };
 
 registerLyraLocale('bg', strings);

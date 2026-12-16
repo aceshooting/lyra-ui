@@ -18,7 +18,7 @@ describe('aria-reflection: stale idref retargeting (aria-controls)', () => {
     // The host's aria-controls attribute now names an id that resolves to nothing (removed,
     // renamed, or not yet rendered) -- the previously reflected element must not linger.
     syncAriaControlsElements(root, target, 'panel-missing');
-    expect(target.ariaControlsElements ?? []).to.deep.equal([]);
+    expect((target.ariaControlsElements ?? []).length).to.equal(0);
   });
 });
 
@@ -62,6 +62,6 @@ describe('aria-reflection: clearing aria-controls', () => {
     host.ariaControlsElements = [];
     syncAriaControlsElements(host, control, host.getAttribute('aria-controls'));
     expect(control.hasAttribute('aria-controls')).to.equal(false);
-    expect(control.ariaControlsElements).to.equal(null);
+    expect(control.ariaControlsElements === null).to.equal(true);
   });
 });

@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import { captureDeprecationWarnings } from '../../test/expected-deprecations.js';
 import * as development from './dev-warning.development.js';
 import * as production from './dev-warning.production.js';
-import { LOCALE_ENGLISH_DEFAULT_KEYS } from './locale-english-defaults.generated.js';
+import { localeEnglishDefaultKeys } from './locale-english-defaults.generated.js';
 import { warnThemeScopeUsage, warnUnknownAttributes } from './dev-mode-attribute-warning.production.js';
 
 describe('production diagnostics entry', () => {
@@ -86,8 +86,8 @@ describe('development locale-fallback diagnostic', () => {
   });
 
   it('stays quiet for a message the Tagalog and Western Punjabi catalogs omit as English', () => {
-    const tagalog = LOCALE_ENGLISH_DEFAULT_KEYS['tl']!.split(' ')[0]!;
-    const punjabi = LOCALE_ENGLISH_DEFAULT_KEYS['pnb']!.split(' ')[0]!;
+    const tagalog = localeEnglishDefaultKeys('tl')![0]!;
+    const punjabi = localeEnglishDefaultKeys('pnb')![0]!;
     const warnings = warningsWhile(() => {
       development.warnLocaleFallback('fil', tagalog);
       development.warnLocaleFallback('lah', punjabi);

@@ -24,6 +24,8 @@ const OBSERVE_OPTIONS: MutationObserverInit = {
 
 class RenderedStateMutationHub {
   private readonly subscriptions = new Map<RenderedStateMutationSubscription, Set<ShadowRoot>>();
+  /** How many subscriptions observe each root; a root is observed while its count is positive. */
+  private readonly rootCounts = new Map<ShadowRoot, number>();
   private readonly observer: MutationObserver;
 
   constructor(
@@ -68,27 +70,46 @@ class RenderedStateMutationHub {
     }
     this.drainFor(subscription);
     this.subscriptions.set(subscription, roots);
-    this.rebuild();
+    // Adding observation targets keeps the others; only a root nobody observes any more needs the
+    // observer rebuilt, since a MutationObserver cannot stop watching a single target.
+    const added = this.count(roots, 1);
+    const dropped = previous ? this.count(previous, -1) : [];
+    // The first subscription also starts the document observation.
+    if (dropped.length > 0 || this.subscriptions.size === 1) this.rebuild();
+    else for (const root of added) this.observer.observe(root, OBSERVE_OPTIONS);
+  }
+
+  /** Adjusts the observer counts of `roots`; returns the roots that started (+1) or stopped (-1). */
+  private count(roots: Iterable<ShadowRoot>, delta: 1 | -1): ShadowRoot[] {
+    const changed: ShadowRoot[] = [];
+    for (const root of roots) {
+      const next = (this.rootCounts.get(root) ?? 0) + delta;
+      if (next > 0) this.rootCounts.set(root, next);
+      else this.rootCounts.delete(root);
+      if ((delta === 1 && next === 1) || (delta === -1 && next === 0)) changed.push(root);
+    }
+    return changed;
   }
 
   delete(subscription: RenderedStateMutationSubscription): void {
-    if (!this.subscriptions.has(subscription)) return;
+    const roots = this.subscriptions.get(subscription);
+    if (!roots) return;
     this.drainFor(subscription);
     this.subscriptions.delete(subscription);
+    const dropped = this.count(roots, -1);
     if (this.subscriptions.size === 0) {
       this.observer.disconnect();
       mutationHubs.delete(this.document);
       return;
     }
-    this.rebuild();
+    if (dropped.length > 0) this.rebuild();
   }
 
   private rebuild(): void {
     // Re-observing discards queued records; the caller drained them for the other subscribers.
     this.observer.disconnect();
     if (this.document.documentElement) this.observer.observe(this.document.documentElement, OBSERVE_OPTIONS);
-    const roots = new Set([...this.subscriptions.values()].flatMap((entries) => [...entries]));
-    for (const root of roots) this.observer.observe(root, OBSERVE_OPTIONS);
+    for (const root of this.rootCounts.keys()) this.observer.observe(root, OBSERVE_OPTIONS);
   }
 }
 

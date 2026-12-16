@@ -1,12 +1,13 @@
 import { GEMSTONE_LABEL_KEYS } from './internal/gemstone-labels.js';
 import type { GemstoneKey } from './theme/gemstones-data.js';
-import { resolveLyraString } from './internal/localization.js';
 import {
   getLyraLocale,
   getLyraLocaleDirection,
   resolveLyraString as resolveRuntimeLyraString,
   subscribeLyraLocale,
+  trustedLyraDefaultStrings,
 } from './internal/localization-runtime.js';
+import { LYRA_DEFAULT_styleAccentAmethyst, LYRA_DEFAULT_styleAccentAquamarine, LYRA_DEFAULT_styleAccentEmerald, LYRA_DEFAULT_styleAccentHematite, LYRA_DEFAULT_styleAccentPeridot, LYRA_DEFAULT_styleAccentRuby, LYRA_DEFAULT_styleAccentSapphire, LYRA_DEFAULT_styleAccentTopaz, LYRA_DEFAULT_styleAccentTourmaline } from './internal/default-strings/shared.generated.js';
 import type { LyraLocaleStrings } from './internal/localization-types.js';
 export { createLocaleLoader, type LyraLocaleLoader, type LyraLocaleLoaderOptions } from './internal/locale-loader.js';
 
@@ -22,6 +23,9 @@ export { createLocaleLoader, type LyraLocaleLoader, type LyraLocaleLoaderOptions
  * bridge (`bridgeLyraLocale()`) and the scoped resolver (`resolveLyraScopedString()`). These are the
  * same bindings exposed by the retained root and utility barrels.
  */
+// The runtime functions come from the lean runtime module. Only the complete English catalog and
+// its resolver come from the catalog module, so an application that registers or selects a locale
+// never loads the full English table.
 export {
   getLyraLocale,
   getLyraLocaleDirection,
@@ -31,11 +35,10 @@ export {
   registerLyraLocaleDelta,
   resolveLyraDirection,
   resolveLyraLocale,
-  resolveLyraString,
   setLyraLocale,
   subscribeLyraLocaleRegistry,
-  LYRA_DEFAULT_STRINGS,
-} from './internal/localization.js';
+} from './internal/localization-runtime.js';
+export { resolveLyraString, LYRA_DEFAULT_STRINGS } from './internal/localization.js';
 export type {
   LyraLocaleDirection,
   LyraLocaleMeta,
@@ -237,5 +240,17 @@ export function bridgeLyraLocale(options: LyraLocaleBridgeOptions = {}): LyraLoc
 
 /** Resolve a built-in gemstone name using the host locale and optional message overrides. */
 export function localizedGemstoneName(host: Element, gemstone: GemstoneKey, overrides?: LyraLocaleStrings): string {
-  return resolveLyraString(host, GEMSTONE_LABEL_KEYS[gemstone], overrides);
+  return resolveRuntimeLyraString(host, GEMSTONE_LABEL_KEYS[gemstone], overrides, undefined, undefined, trustedLyraDefaultStrings(GEMSTONE_DEFAULT_STRINGS));
 }
+
+const GEMSTONE_DEFAULT_STRINGS: Readonly<LyraLocaleStrings> = {
+  styleAccentEmerald: LYRA_DEFAULT_styleAccentEmerald,
+  styleAccentPeridot: LYRA_DEFAULT_styleAccentPeridot,
+  styleAccentTopaz: LYRA_DEFAULT_styleAccentTopaz,
+  styleAccentRuby: LYRA_DEFAULT_styleAccentRuby,
+  styleAccentTourmaline: LYRA_DEFAULT_styleAccentTourmaline,
+  styleAccentAmethyst: LYRA_DEFAULT_styleAccentAmethyst,
+  styleAccentAquamarine: LYRA_DEFAULT_styleAccentAquamarine,
+  styleAccentSapphire: LYRA_DEFAULT_styleAccentSapphire,
+  styleAccentHematite: LYRA_DEFAULT_styleAccentHematite,
+};

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'No hi ha dades',
   legendTypeShown: '{label} visible',
@@ -214,6 +215,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Es mostra una llista.',
   largeDataInvalid: 'No es poden mostrar les dades perquè {column} no és vàlid.',
   largeDataLimit: 'No es poden mostrar les dades perquè superen el límit de {limit}.',
+  styleAccentEmerald: 'Maragda',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topazi',
+  styleAccentRuby: 'Robí',
+  styleAccentTourmaline: 'Turmalina',
+  styleAccentAmethyst: 'Ametista',
+  styleAccentAquamarine: 'Aiguamarina',
+  styleAccentSapphire: 'Safir',
+  styleAccentHematite: 'Hematites',
 };
 
 registerLyraLocale('ca', strings);

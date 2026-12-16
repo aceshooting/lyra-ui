@@ -12,7 +12,7 @@ import {
 it('returns flattened assigned elements and ignores text nodes', async () => {
   const host = await fixture(html`<div><span>A</span>text<button>B</button></div>`);
   const shadow = host.attachShadow({ mode: 'open' });
-  expect(slottedElementTargets(shadow)).to.deep.equal([]);
+  expect(slottedElementTargets(shadow).length).to.equal(0);
   shadow.innerHTML = '<slot></slot>';
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(slottedElementTargets(shadow).map((target) => target.localName)).to.deep.equal(['span', 'button']);

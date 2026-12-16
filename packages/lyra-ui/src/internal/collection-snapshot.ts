@@ -1188,6 +1188,23 @@ interface OwnedCollectionAssignment {
 /** Setters installed below, keyed by the boundary each one already applies. */
 const ownershipBoundarySetters = new WeakMap<object, OwnershipBoundarySetter>();
 
+/** Per-instance observers of every write that reaches an owned collection boundary. */
+const ownedCollectionWriteObservers = new WeakMap<object, Map<PropertyKey, () => void>>();
+
+/**
+ * Runs `observer` on every assignment to `host[name]` that reaches its owned-collection boundary,
+ * including a repeated source or snapshot the boundary otherwise treats as a no-op. A veto guard
+ * (`VetoWriteGuard`) records "a listener wrote this property" through it: a listener answering a
+ * cancelable request by writing back the collection it already assigned must still suppress the
+ * built-in commit, even though nothing about the value changed. The observer runs before the
+ * write and must not throw or write the property itself.
+ */
+export function observeOwnedCollectionWrites(host: object, name: PropertyKey, observer: () => void): void {
+  let observers = ownedCollectionWriteObservers.get(host);
+  if (!observers) ownedCollectionWriteObservers.set(host, (observers = new Map()));
+  observers.set(name, observer);
+}
+
 function samePolicy(
   a: CollectionPropertyPolicy,
   b: CollectionPropertyPolicy
@@ -1245,6 +1262,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
     const originalSet = installed?.originalSet ?? inheritedSet;
     const lastAssignments = new WeakMap<LyraElement, OwnedCollectionAssignment>();
     const set = function (this: LyraElement, value: unknown): void {
+      ownedCollectionWriteObservers.get(this)?.get(name)?.();
       const previous = lastAssignments.get(this);
       // Declarative renderers commonly rebind stable inputs on every parent render. Once the
       // boundary owns a source, repeating that exact source or round-tripping the getter's snapshot

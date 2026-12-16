@@ -1,9 +1,12 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { render } from 'lit';
 import { NativeModalCarrier } from './native-modal-carrier.js';
-import { sendMouse } from '../../test/wtr-mouse.js';
+import { resetMouse, sendMouse } from '../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { deepActiveElementIn } from './active-element.js';
+
+// A press that fails mid-test must not leave the pointer down or hovering for the next test.
+afterEach(() => resetMouse());
 
 it('releases deferred recovery resources after a rejected promotion and accepts a later activation', async () => {
   const wrapper = await fixture<HTMLElement>(html`<div>

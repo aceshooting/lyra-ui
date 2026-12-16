@@ -49,8 +49,8 @@ describe('slot-content', () => {
 
     try {
       expect(isSlotElement(forwarder)).to.equal(true);
-      expect(assignedConsumerNodes(forwarder)).to.deep.equal([]);
-      expect(slotConsumerNodes(inner, 'label')).to.deep.equal([]);
+      expect(assignedConsumerNodes(forwarder).length).to.equal(0);
+      expect(slotConsumerNodes(inner, 'label').length).to.equal(0);
       expect(slotContentKind(inner, 'label')).to.equal(0);
 
       const commentOnly = document.createComment('marker');

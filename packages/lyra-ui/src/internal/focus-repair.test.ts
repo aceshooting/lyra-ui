@@ -19,28 +19,28 @@ describe('focus repair', () => {
     const { host, a, b } = await toolbar();
     a.focus();
     preserveFocusAcross(host, () => { a.disabled = true; });
-    expect(document.activeElement).to.equal(b);
+    expect(document.activeElement === b).to.equal(true);
   });
 
   it('prefers the supplied fallback and survives removal of the focused control', async () => {
     const { host, a, b } = await toolbar();
     a.focus();
     preserveFocusAcross(host, () => a.remove(), () => b);
-    expect(document.activeElement).to.equal(b);
+    expect(document.activeElement === b).to.equal(true);
   });
 
   it('falls back to the host when nothing inside can take focus', async () => {
     const { host, a, b } = await toolbar();
     a.focus();
     preserveFocusAcross(host, () => { a.disabled = true; b.disabled = true; });
-    expect(document.activeElement).to.equal(host);
+    expect(document.activeElement === host).to.equal(true);
   });
 
   it('leaves unrelated focus untouched', async () => {
     const { host, a, outside } = await toolbar();
     outside.focus();
     preserveFocusAcross(host, () => { a.disabled = true; });
-    expect(document.activeElement).to.equal(outside);
+    expect(document.activeElement === outside).to.equal(true);
   });
 
   it('restores after a later render when told focus was inside', async () => {
@@ -48,9 +48,9 @@ describe('focus repair', () => {
     a.focus();
     a.remove();
     restoreComposedFocus(host, false);
-    expect(document.activeElement).to.equal(document.body);
+    expect(document.activeElement === document.body).to.equal(true);
     restoreComposedFocus(host, true);
-    expect(document.activeElement).to.equal(b);
+    expect(document.activeElement === b).to.equal(true);
   });
 
   it('focuses an available same-document fallback directly without scanning host descendants', async () => {

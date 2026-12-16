@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { OverlayTransitionGate } from './overlay-shared.js';
+import { OverlayTransitionGate, resolveOverlayTriggerById } from './overlay-shared.js';
 
 describe('OverlayTransitionGate', () => {
   it('keeps an outer direction coalesced after an inner opposite-direction call completes', async () => {
@@ -74,5 +74,16 @@ describe('OverlayTransitionGate', () => {
     await gate.request(true, () => { laterShow += 1; });
     await gate.request(false, () => { laterHide += 1; });
     expect([laterShow, laterHide]).to.deep.equal([1, 1]);
+  });
+});
+
+describe('resolveOverlayTriggerById', () => {
+  it('finds an HTML trigger in a document that has no window, and refuses an SVG one', () => {
+    const inert = document.implementation.createHTMLDocument('');
+    inert.body.innerHTML = '<button id="t">Open</button><svg><g id="g"></g></svg><div id="host"></div>';
+    const host = inert.getElementById('host')!;
+    expect(resolveOverlayTriggerById(host, 't') === inert.getElementById('t')).to.equal(true);
+    expect(resolveOverlayTriggerById(host, 'g') === undefined).to.equal(true);
+    expect(resolveOverlayTriggerById(host, '') === undefined).to.equal(true);
   });
 });

@@ -95,7 +95,7 @@ describe('shared form-owner contract', () => {
         control.form = null;
         expect(control.hasAttribute('form')).to.be.false;
         expect(control.form).to.equal(null);
-        expect(control.getForm()).to.equal(null);
+        expect(control.getForm() === null).to.equal(true);
       } finally {
         control.remove();
         owner.remove();

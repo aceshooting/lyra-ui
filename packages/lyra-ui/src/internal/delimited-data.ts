@@ -85,6 +85,9 @@ interface DelimitedPreflight {
 
 const DELIMITER_CANDIDATES = [',', '\t', '|', ';', '\x1e', '\x1f'] as const;
 const DELIMITER_SAMPLE_ROWS = 10;
+/** Code units after any leading BOM that delimiter detection examines, the same MiB window
+ * newline detection samples, so one oversized row cannot force a full-payload scan per candidate. */
+const DIALECT_SAMPLE_CODE_UNITS = 1024 * 1024;
 
 function positiveInteger(value: number | undefined, fallback: number): number {
   return value !== undefined && Number.isFinite(value) && value > 0
@@ -316,12 +319,14 @@ function detectedNewline(text: string): DelimitedNewline {
 
 function detectDialect(text: string): DelimitedDialect {
   const newline = detectedNewline(text);
+  const sampleEnd = (text.charCodeAt(0) === 0xfeff ? 1 : 0) + DIALECT_SAMPLE_CODE_UNITS;
+  const sample = text.length > sampleEnd ? text.slice(0, sampleEnd) : text;
   let bestDelimiter: string | undefined;
   let bestDelta = Number.POSITIVE_INFINITY;
   let bestAverage = 0;
 
   for (const delimiter of DELIMITER_CANDIDATES) {
-    const scan = scanDelimitedStructure(text, delimiter, newline, DELIMITER_SAMPLE_ROWS);
+    const scan = scanDelimitedStructure(sample, delimiter, newline, DELIMITER_SAMPLE_ROWS);
     const score = delimiterScore(scan.rows);
     if (
       score

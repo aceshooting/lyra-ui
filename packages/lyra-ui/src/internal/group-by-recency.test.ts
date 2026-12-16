@@ -123,3 +123,18 @@ it('counts whole local calendar days back from a day start, negative for later d
   expect(calendarDaysAgo(start, at(1, 23))).to.equal(1);
   expect(calendarDaysAgo(start, at(-1, 1))).to.equal(-1);
 });
+
+it('buckets a Date from another window by its time, and ignores a hostile valueOf', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const ForeignDate = (frame.contentWindow as unknown as { Date: DateConstructor }).Date;
+    const now = new Date(2026, 5, 15, 12);
+    const foreign = new ForeignDate(2026, 5, 15, 9);
+    Object.defineProperty(foreign, 'valueOf', { value: () => { throw new Error('hostile'); } });
+    const buckets = groupByRecency([foreign], { now });
+    expect(buckets.map((bucket) => [bucket.label, bucket.items.length])).to.deep.equal([['Today', 1]]);
+  } finally {
+    frame.remove();
+  }
+});

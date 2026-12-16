@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first}{second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: '無資料',
   legendTypeShown: '{label}已顯示',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: '已改為顯示清單。',
   largeDataInvalid: '無法顯示資料，因為 {column} 無效。',
   largeDataLimit: '無法顯示資料，因為資料超過了 {limit} 的上限。',
+  styleAccentEmerald: '祖母綠',
+  styleAccentPeridot: '橄欖石',
+  styleAccentTopaz: '黃玉',
+  styleAccentRuby: '紅寶石',
+  styleAccentTourmaline: '碧璽',
+  styleAccentAmethyst: '紫水晶',
+  styleAccentAquamarine: '海藍寶石',
+  styleAccentSapphire: '藍寶石',
+  styleAccentHematite: '赤鐵礦',
 };
 
 registerLyraLocale('zh-TW', strings);

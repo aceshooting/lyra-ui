@@ -923,7 +923,7 @@ describe('TextViewerTarget mixin', () => {
       el.noBody = true;
       await el.updateComplete;
 
-      expect(internals(el).selectionRoot).to.be.null;
+      expect(internals(el).selectionRoot === null).to.equal(true);
       expect(internals(el).selectionCleanup).to.be.undefined;
     });
   });
@@ -956,7 +956,7 @@ describe('TextViewerTarget mixin', () => {
 
       el.remove();
       expect(internals(el).searchHandle).to.be.undefined;
-      expect(internals(el).selectionRoot).to.be.null;
+      expect(internals(el).selectionRoot === null).to.equal(true);
 
       parent.append(el);
       await Promise.resolve();

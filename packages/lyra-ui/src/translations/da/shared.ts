@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Ingen data',
   legendTypeShown: '{label} vises',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'I stedet vises en liste.',
   largeDataInvalid: 'Dataene kan ikke vises, fordi {column} er ugyldig.',
   largeDataLimit: 'Dataene kan ikke vises, fordi de overskrider grænsen på {limit}.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topas',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalin',
+  styleAccentAmethyst: 'Ametyst',
+  styleAccentAquamarine: 'Akvamarin',
+  styleAccentSapphire: 'Safir',
+  styleAccentHematite: 'Hæmatit',
 };
 
 registerLyraLocale('da', strings);

@@ -135,7 +135,7 @@ it('preserves focus return and native Tab behavior for open catalog popups', () 
     openPicker(closed);
     dispatchEscape(document);
     expect(closed.controller.open).to.equal(false);
-    expect(closed.host.renderRoot.activeElement).to.equal(closed.control);
+    expect(closed.host.renderRoot.activeElement === closed.control).to.equal(true);
 
     free.control.focus();
     openPicker(free);

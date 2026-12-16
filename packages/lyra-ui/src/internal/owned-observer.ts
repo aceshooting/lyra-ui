@@ -317,15 +317,15 @@ export class AllocationObserverController implements ReactiveController {
     this.unlistenWindow();
     const view = this.host.ownerDocument.defaultView;
     this.observer.clear();
-    const supported = typeof view?.ResizeObserver === 'function';
-    if (!supported) {
+    if (typeof view?.ResizeObserver === 'function') this.observer.observe(this.host);
+    // Missing, or present but failing to construct: either way nothing would ever be delivered.
+    if (!this.observer.active) {
       if (view) {
         this.resizeView = view;
         view.addEventListener('resize', this.onWindowResize);
       }
       return;
     }
-    this.observer.observe(this.host);
     const extra = this.options.extra?.();
     if (extra) this.observer.observe(extra);
   }

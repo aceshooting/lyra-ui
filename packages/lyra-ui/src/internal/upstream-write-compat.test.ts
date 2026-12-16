@@ -150,14 +150,14 @@ describe('pinned upstream nullable string writes', () => {
       element.shadowRoot!.append(override);
 
       expect(defaultTarget?.localName, `${tagName} exposes its native input by default`).to.equal('input');
-      expect(resolveValidityAnchor(element), `${tagName} uses the default target as its anchor`).to.equal(defaultTarget);
+      expect(resolveValidityAnchor(element) === defaultTarget, `${tagName} uses the default target as its anchor`).to.equal(true);
       write(element, 'validationTarget', override);
-      expect(Reflect.get(element, 'validationTarget'), `${tagName} stores an override`).to.equal(override);
-      expect(resolveValidityAnchor(element), `${tagName} uses the override as its anchor`).to.equal(override);
+      expect(Reflect.get(element, 'validationTarget') === override, `${tagName} stores an override`).to.equal(true);
+      expect(resolveValidityAnchor(element) === override, `${tagName} uses the override as its anchor`).to.equal(true);
 
       write(element, 'validationTarget', undefined);
-      expect(Reflect.get(element, 'validationTarget'), `${tagName} restores its default`).to.equal(defaultTarget);
-      expect(resolveValidityAnchor(element), `${tagName} restores its default anchor`).to.equal(defaultTarget);
+      expect(Reflect.get(element, 'validationTarget') === defaultTarget, `${tagName} restores its default`).to.equal(true);
+      expect(resolveValidityAnchor(element) === defaultTarget, `${tagName} restores its default anchor`).to.equal(true);
     }
   });
 });

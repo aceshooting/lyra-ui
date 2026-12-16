@@ -47,4 +47,15 @@ describe('map overlay panel styles', () => {
       root.style.fontSize = previous;
     }
   });
+
+  it('mixes the pressed close-button fill from the authored hover fill', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div style="--lr-color-brand-quiet: rgb(200, 200, 255); --lr-color-mix-partner: rgb(0, 0, 0); --lr-color-mix-active: 20%;">
+      <style>.press { ${mapOverlayCloseButtonActive.cssText} }</style>
+      <button class="press" id="plain"></button>
+      <button class="press" id="themed" style="--lr-map-popup-close-button-hover-bg: rgb(0, 128, 0)"></button>
+    </div>`);
+    const fill = (id: string) => getComputedStyle(root.querySelector(`#${id}`)!).backgroundColor;
+    expect(fill('themed')).to.not.equal(fill('plain'));
+    expect(fill('themed')).to.not.equal('rgb(0, 128, 0)');
+  });
 });

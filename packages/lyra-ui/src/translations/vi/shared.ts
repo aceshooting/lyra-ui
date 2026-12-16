@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Chưa có dữ liệu',
   legendTypeShown: 'Đang hiển thị {label}',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Một danh sách được hiển thị thay thế.',
   largeDataInvalid: 'Không thể hiển thị dữ liệu vì {column} không hợp lệ.',
   largeDataLimit: 'Không thể hiển thị dữ liệu vì vượt quá giới hạn {limit}.',
+  styleAccentEmerald: 'Ngọc lục bảo',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Hoàng ngọc',
+  styleAccentRuby: 'Hồng ngọc',
+  styleAccentTourmaline: 'Tourmaline',
+  styleAccentAmethyst: 'Thạch anh tím',
+  styleAccentAquamarine: 'Ngọc xanh biển',
+  styleAccentSapphire: 'Lam ngọc',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('vi', strings);

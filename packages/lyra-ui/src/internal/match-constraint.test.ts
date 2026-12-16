@@ -47,14 +47,14 @@ describe('resolveMatchConstraintTarget', () => {
   it('returns null for a dangling id (no matching element in the tree)', async () => {
     const root = await fixture<HTMLElement>(html`<div><input id="confirm" /></div>`);
     const confirm = root.querySelector('#confirm')!;
-    expect(resolveMatchConstraintTarget(confirm, 'does-not-exist')).to.equal(null);
+    expect(resolveMatchConstraintTarget(confirm, 'does-not-exist') === null).to.equal(true);
   });
 
   it('returns null, undefined, and empty-string matches as null (no constraint)', async () => {
     const root = await fixture<HTMLElement>(html`<div><input id="confirm" /></div>`);
     const confirm = root.querySelector('#confirm')!;
-    expect(resolveMatchConstraintTarget(confirm, null)).to.equal(null);
-    expect(resolveMatchConstraintTarget(confirm, '')).to.equal(null);
+    expect(resolveMatchConstraintTarget(confirm, null) === null).to.equal(true);
+    expect(resolveMatchConstraintTarget(confirm, '') === null).to.equal(true);
   });
 
   it('returns a direct element reference as-is, even one outside the host document', () => {
@@ -80,7 +80,7 @@ describe('resolveMatchConstraintTarget', () => {
     sibling.id = 'password';
     const field = detachedHost.appendChild(document.createElement('input'));
     expect(field.getRootNode() === detachedHost, 'the root of a detached subtree is an element').to.equal(true);
-    expect(resolveMatchConstraintTarget(field, 'password')).to.equal(null);
+    expect(resolveMatchConstraintTarget(field, 'password') === null).to.equal(true);
     document.body.append(detachedHost);
     try {
       expect(resolveMatchConstraintTarget(field, 'password') === sibling).to.equal(true);
@@ -97,7 +97,7 @@ describe('resolveMatchConstraintTarget', () => {
     const hostField = outer.shadowRoot!.querySelector('#host-field') as HTMLElement;
     // "inner-field" only exists inside the nested component's own shadow root, one level below
     // `hostField`'s own root -- an id reference must not reach through that boundary.
-    expect(resolveMatchConstraintTarget(hostField, 'inner-field')).to.equal(null);
+    expect(resolveMatchConstraintTarget(hostField, 'inner-field') === null).to.equal(true);
   });
 
   it('resolves cross-realm HTML targets by direct reference and id lookup while rejecting SVG elements', async () => {
@@ -116,8 +116,8 @@ describe('resolveMatchConstraintTarget', () => {
 
       expect(resolveMatchConstraintTarget(confirm, 'foreign-password') === password).to.equal(true);
       expect(resolveMatchConstraintTarget(document.createElement('input'), password) === password).to.equal(true);
-      expect(resolveMatchConstraintTarget(confirm, 'foreign-svg')).to.equal(null);
-      expect(resolveMatchConstraintTarget(confirm, svg as unknown as HTMLElement)).to.equal(null);
+      expect(resolveMatchConstraintTarget(confirm, 'foreign-svg') === null).to.equal(true);
+      expect(resolveMatchConstraintTarget(confirm, svg as unknown as HTMLElement) === null).to.equal(true);
     } finally {
       iframe.remove();
     }

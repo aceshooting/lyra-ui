@@ -650,7 +650,13 @@ export function recordInheritedLocaleRead(
     subscription.state.activeLocale = locale;
     subscription.state.activeLocaleReadSequence =
       subscription.state.localeMutationSequence;
+  } else if (subscription.pendingLocaleMutationSequence === undefined) {
+    // A read outside an update is the newest baseline when no change awaits delivery; keeping the
+    // first one forever would let a later switch back to it go unnoticed.
+    subscription.state.lastLocale = locale;
+    subscription.state.lastLocaleReadSequence = subscription.state.localeMutationSequence;
   } else {
+    // A change is pending: this read may already see it, so it must not hide it from delivery.
     subscription.state.lastLocale ??= locale;
   }
 }
@@ -671,6 +677,9 @@ export function recordInheritedDirectionRead(
     subscription.state.activeDirection = direction;
     subscription.state.activeDirectionReadSequence =
       subscription.state.directionMutationSequence;
+  } else if (subscription.pendingDirectionMutationSequence === undefined) {
+    subscription.state.lastDirection = direction;
+    subscription.state.lastDirectionReadSequence = subscription.state.directionMutationSequence;
   } else {
     subscription.state.lastDirection ??= direction;
   }

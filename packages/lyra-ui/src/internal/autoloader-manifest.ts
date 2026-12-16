@@ -3,7 +3,7 @@
 
 import type { AutoloadableTagName } from './autoloader-tags.js';
 
-/** Optional-peer packages each autoloadable tag needs; a tag absent from this table needs none. */
+/** Every optional-peer package each autoloadable tag can load; a tag absent from this table loads none. */
 export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagName, readonly string[]>>> = {
   'lr-agent-workspace': ['dompurify', 'katex', 'marked', 'shiki'],
   'lr-bar-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
@@ -70,9 +70,54 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
 };
 
 /**
- * Interchangeable optional-peer groups: a tag listed here is satisfied by any one group, instead of
- * by every peer in `AUTOLOADER_OPTIONAL_PEERS`.
+ * Peers a tag works with: any one group is enough, and an empty group means the tag needs none. A
+ * tag absent from this table needs every peer in `AUTOLOADER_OPTIONAL_PEERS`.
  */
-export const AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES: Readonly<Partial<Record<AutoloadableTagName, readonly (readonly string[])[]>>> = {
+export const AUTOLOADER_MINIMUM_PEERS: Readonly<Partial<Record<AutoloadableTagName, readonly (readonly string[])[]>>> = {
+  'lr-agent-workspace': [['dompurify', 'marked']],
+  'lr-bar-chart': [['chart.js']],
+  'lr-bubble-chart': [['chart.js']],
+  'lr-change-review': [[]],
+  'lr-chart': [['chart.js']],
+  'lr-chart-3d': [[]],
+  'lr-code-block': [[]],
+  'lr-code-block-core': [[]],
+  'lr-code-editor': [[]],
+  'lr-combobox': [[]],
+  'lr-dashboard-grid': [[]],
+  'lr-data-view': [[]],
+  'lr-description-list': [[]],
+  'lr-diff-view': [[]],
+  'lr-document-compare': [[]],
+  'lr-doughnut-chart': [['chart.js']],
+  'lr-embedding-explorer': [[]],
+  'lr-eval-result': [[]],
+  'lr-eval-run': [['dompurify', 'marked']],
+  'lr-geojson-viewer': [['maplibre-gl']],
+  'lr-graph': [['d3-drag', 'd3-force', 'd3-selection', 'd3-zoom']],
+  'lr-help': [[]],
+  'lr-histogram': [['chart.js']],
+  'lr-icon': [[]],
+  'lr-icon-button': [[]],
+  'lr-image-viewer': [[]],
+  'lr-knowledge-graph-explorer': [['d3-drag', 'd3-force', 'd3-selection', 'd3-zoom']],
+  'lr-line-chart': [['chart.js']],
+  'lr-map': [['@aceshooting/lyra-map'], ['maplibre-gl']],
+  'lr-markdown': [['dompurify', 'marked']],
+  'lr-markdown-core': [['dompurify', 'marked']],
+  'lr-markdown-editor': [['dompurify', 'marked']],
+  'lr-message-parts': [['dompurify', 'marked']],
+  'lr-notebook-viewer': [['dompurify', 'marked']],
+  'lr-openapi-viewer': [[]],
+  'lr-pie-chart': [['chart.js']],
+  'lr-polar-area-chart': [['chart.js']],
+  'lr-radar-chart': [['chart.js']],
+  'lr-rag-answer': [['dompurify', 'marked']],
+  'lr-scatter-chart': [['chart.js']],
   'lr-spreadsheet-viewer': [['fflate', 'saxes'], ['xlsx']],
+  'lr-streaming-text': [['dompurify', 'marked']],
+  'lr-streaming-text-core': [['dompurify', 'marked']],
+  'lr-video': [[]],
+  'lr-video-playlist': [[]],
+  'lr-widget-renderer': [[]],
 };

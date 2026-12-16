@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse } from "../../test/wtr-mouse.js";
 import { setForcedColors } from '../../test/wtr-media.js';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 
 const loadedLinks: HTMLLinkElement[] = [];
 let fouceTagId = 0;
@@ -33,6 +34,18 @@ before(async () => {
 
 after(() => {
   for (const link of loadedLinks) link.remove();
+});
+
+it("paints native select options with the surface and text tokens", async () => {
+  const el = await fixture(html`
+    <div data-lr-theme-scope class="lr-native" style="--lr-color-surface: rgb(20, 20, 20); --lr-color-text: rgb(240, 240, 240)">
+      <select><optgroup label="Group"><option>One</option></optgroup></select>
+    </div>
+  `);
+  for (const node of el.querySelectorAll("optgroup, option")) {
+    const style = getComputedStyle(node);
+    expect([style.backgroundColor, style.color], node.localName).to.deep.equal(["rgb(20, 20, 20)", "rgb(240, 240, 240)"]);
+  }
 });
 
 it("keeps native normalization scoped to descendants of an explicit .lr-native container", async () => {
@@ -74,7 +87,7 @@ it('lets the composite --lr-focus-ring token style native controls', async () =>
     </div>
   `);
   const button = el.querySelector<HTMLButtonElement>('button')!;
-  button.focus();
+  await focusByKeyboard(button);
 
   expect(button.matches(':focus-visible')).to.be.true;
   const style = getComputedStyle(button);
@@ -299,7 +312,7 @@ it("keeps visually hidden content available and reveals the focusable variant on
   expect(hidden.getBoundingClientRect().width).to.be.at.most(1);
   expect(getComputedStyle(skip).position).to.equal("absolute");
   skip.focus();
-  expect(document.activeElement).to.equal(skip);
+  expect(document.activeElement === skip).to.equal(true);
   expect(getComputedStyle(skip).position).to.equal("static");
   expect(skip.getBoundingClientRect().width).to.be.greaterThan(1);
 });

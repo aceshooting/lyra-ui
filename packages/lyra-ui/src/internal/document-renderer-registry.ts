@@ -117,10 +117,13 @@ export function snapshotLyraDocumentRendererPayload(
   if (value === null || typeof value !== 'object') {
     throw new TypeError('A document renderer payload must be an object.');
   }
-  const candidate = value;
+  const candidate = value as Partial<Record<'kind' | 'file' | 'cues' | 'tracks' | 'format' | 'camera', unknown>>;
+  // Each field is read exactly once, so a getter cannot pass validation with one value and
+  // publish another.
+  const kind = candidate.kind;
   const file = snapshotDocumentFile(candidate.file);
-  if (candidate.kind === 'document') return Object.freeze({ kind: 'document', file });
-  if (candidate.kind === 'av') {
+  if (kind === 'document') return Object.freeze({ kind: 'document', file });
+  if (kind === 'av') {
     return Object.freeze({
       kind: 'av',
       file,
@@ -128,9 +131,16 @@ export function snapshotLyraDocumentRendererPayload(
       tracks: snapshotLyraAvTracks(candidate.tracks),
     });
   }
-  if (candidate.kind === 'model') {
-    if (candidate.format !== undefined && !MODEL_FORMATS.includes(candidate.format)) throw new TypeError('Unsupported model payload format');
-    return Object.freeze({ kind: 'model', file, ...(candidate.format === undefined ? {} : { format: candidate.format }), ...(candidate.camera === undefined ? {} : { camera: snapshotModelCamera(candidate.camera) }) });
+  if (kind === 'model') {
+    const format = candidate.format;
+    const camera = candidate.camera;
+    if (format !== undefined && !MODEL_FORMATS.includes(format as LyraModelFormat)) throw new TypeError('Unsupported model payload format');
+    return Object.freeze({
+      kind: 'model',
+      file,
+      ...(format === undefined ? {} : { format: format as LyraModelFormat }),
+      ...(camera === undefined ? {} : { camera: snapshotModelCamera(camera) }),
+    });
   }
   throw new TypeError('A document renderer payload has an unsupported kind.');
 }
@@ -547,7 +557,17 @@ export function findDocumentRenderer(
   file: LyraDocumentFile,
   registry: DocumentRendererRegistry = createDocumentRendererRegistry(),
 ): LyraDocumentRendererDefinition | undefined {
-  const exact = registry.get(lookupRegistryKey(file.mimeType));
+  const key = lookupRegistryKey(file.mimeType);
+  let exact = registry.get(key);
+  // A snapshotted native Map keeps its caller's raw keys; match them by the same normalization.
+  if (!exact && key) {
+    for (const [candidateKey, candidate] of registry) {
+      if (typeof candidateKey === 'string' && lookupRegistryKey(candidateKey) === key) {
+        exact = candidate;
+        break;
+      }
+    }
+  }
   if (exact) return validateDefinition(exact);
   for (const candidate of registry.values()) {
     const definition = validateDefinition(candidate);

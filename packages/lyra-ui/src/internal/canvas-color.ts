@@ -4,6 +4,24 @@ const IACVT_SENTINEL = 'rgb(1, 2, 3)';
 /** Concrete fallback shared by canvas consumers when a live accent token cannot be resolved. */
 export const DEFAULT_CANVAS_COLOR = '#0969da';
 
+const HEX_OPAQUE = /^#([\da-f]{3}|[\da-f]{6})$/i;
+const RGB_INTEGER = /^rgb\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})\s*\)$/i;
+
+/** The computed form of an opaque hex or integer `rgb()` literal, which needs no DOM probe:
+ *  neither the theme nor forced colors (the probe opts out of them) can change it. */
+function opaqueLiteralColor(color: string): string | undefined {
+  const hex = HEX_OPAQUE.exec(color);
+  if (hex) {
+    const digits = hex[1]!.length === 3 ? [...hex[1]!].map((digit) => digit + digit).join('') : hex[1]!;
+    const channel = (index: number): number => Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16);
+    return `rgb(${channel(0)}, ${channel(1)}, ${channel(2)})`;
+  }
+  const rgb = RGB_INTEGER.exec(color);
+  if (!rgb) return undefined;
+  const channels = [rgb[1], rgb[2], rgb[3]].map(Number);
+  return channels.every((value) => value <= 255) ? `rgb(${channels.join(', ')})` : undefined;
+}
+
 /**
  * Resolves a CSS color expression in an element's live theme scope. Canvas APIs silently retain
  * their previous paint when assigned an unresolved variable, `currentColor`, or an invalid value,
@@ -15,6 +33,8 @@ export function resolveCanvasColor(scope: Element, color: string, fallback: stri
   if (!view || typeof view.getComputedStyle !== 'function') return fallback;
 
   const normalized = color.trim().toLowerCase();
+  const literal = opaqueLiteralColor(normalized);
+  if (literal) return literal;
   if (normalized === 'currentcolor' || normalized === 'inherit' || normalized === 'unset') {
     return view.getComputedStyle(scope).color || fallback;
   }

@@ -423,7 +423,7 @@ it('keeps lr-icon custom-content slot outside the svg so it survives HTML parsin
   // the svg, matching the test's own title.
   expect(slot instanceof HTMLSlotElement).to.be.true;
   expect(slot?.parentElement?.localName).to.not.equal('svg');
-  expect(slot?.closest('svg')).to.equal(null);
+  expect(slot?.closest('svg') === null).to.equal(true);
   expect(slot?.assignedNodes({ flatten: true }).length).to.be.greaterThan(0);
   // The cloned copy -- not the slot -- is what actually paints, inside the component-owned svg.
   expect(el.shadowRoot?.querySelectorAll('svg [data-lr-custom-copy]').length).to.equal(1);

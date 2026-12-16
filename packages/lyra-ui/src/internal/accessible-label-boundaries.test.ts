@@ -242,3 +242,19 @@ describe('external label and relationship lifecycle boundaries', () => {
     }
   });
 });
+
+describe('ID reference records and the observed root', () => {
+  it('reports a referenced element that left the observed root only when the root is given', () => {
+    const reference = document.createElement('span');
+    const other = document.createElement('i');
+    const records = [{ type: 'childList', addedNodes: [] as unknown as NodeList, removedNodes: [other] as unknown as NodeList } as unknown as MutationRecord];
+    expect(labelReferenceRecordsMatter(records, new Set(['x']), new Set([reference]))).to.equal(false);
+    expect(labelReferenceRecordsMatter(records, new Set(['x']), new Set([reference]), document)).to.equal(true);
+    document.body.append(reference);
+    try {
+      expect(labelReferenceRecordsMatter(records, new Set(['x']), new Set([reference]), document)).to.equal(false);
+    } finally {
+      reference.remove();
+    }
+  });
+});

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'اطلاعاتی وجود ندارد',
   legendTypeShown: '{label} نمایش داده شد',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'به‌جای آن، یک فهرست نمایش داده می‌شود.',
   largeDataInvalid: 'داده‌ها نمایش داده نمی‌شوند زیرا {column} نامعتبر است.',
   largeDataLimit: 'داده‌ها نمایش داده نمی‌شوند زیرا از حد مجاز {limit} فراتر می‌روند.',
+  styleAccentEmerald: 'زمرد',
+  styleAccentPeridot: 'زبرجد',
+  styleAccentTopaz: 'توپاز',
+  styleAccentRuby: 'یاقوت سرخ',
+  styleAccentTourmaline: 'تورمالین',
+  styleAccentAmethyst: 'آمتیست',
+  styleAccentAquamarine: 'آکوامارین',
+  styleAccentSapphire: 'یاقوت کبود',
+  styleAccentHematite: 'هماتیت',
 };
 
 registerLyraLocale('fa-AF', strings, { dir: 'rtl', name: 'دری' });

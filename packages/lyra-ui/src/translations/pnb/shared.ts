@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'کوئی ڈیٹا نئیں',
   legendTypeShown: '{label} وکھایا گیا',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'اس دی تھاں اک فہرست وکھائی جا رہی اے۔',
   largeDataInvalid: 'ڈیٹا نئیں وکھایا جا سکدا کیوں جے {column} غلط اے۔',
   largeDataLimit: 'ڈیٹا نئیں وکھایا جا سکدا کیوں جے ایہ {limit} دی حد توں ودھ اے۔',
+  styleAccentEmerald: 'زمرد',
+  styleAccentPeridot: 'پیریڈوٹ',
+  styleAccentTopaz: 'پکھراج',
+  styleAccentRuby: 'یاقوت',
+  styleAccentTourmaline: 'ٹورمالین',
+  styleAccentAmethyst: 'جمست',
+  styleAccentAquamarine: 'ایکوامیرین',
+  styleAccentSapphire: 'نیلم',
+  styleAccentHematite: 'ہیمیٹائٹ',
 };
 
 registerLyraLocale('pnb', strings, { dir: 'rtl', name: 'پنجابی' });

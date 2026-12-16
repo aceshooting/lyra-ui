@@ -18,6 +18,8 @@ import '../components/lr-pagination.js';
 import '../components/lr-data-grid.js';
 import '../components/lr-table.js';
 import '../components/lr-command-palette.js';
+import '../components/lr-model-select.js';
+import '../components/lr-voice-picker.js';
 
 /** Each text-entry control and the native surface whose computed size mobile Safari reads. */
 const SURFACES = [
@@ -38,6 +40,8 @@ const SURFACES = [
   ['data-grid', '[part="page-size"]'],
   ['table', '[part="filter"]'],
   ['command-palette', '[part="input"]'],
+  ['model-select', '[part="combobox-input"]'],
+  ['voice-picker', '[part="combobox-input"]'],
 ] as const;
 
 /** Per-host setup that renders the surface (data views and the palette render it on demand). */
@@ -53,6 +57,8 @@ const SETUP: Partial<Record<string, (el: LitElement & Record<string, unknown>) =
     filterable: true, columns: [{ key: 'name', label: 'Name', cell: (r: { name: string }) => r.name }], rows: [{ name: 'A' }],
   }),
   'command-palette': (el) => Object.assign(el, { open: true }),
+  'model-select': (el) => Object.assign(el, { allowCustom: true, size: 's', catalog: ['one', 'two'] }),
+  'voice-picker': (el) => Object.assign(el, { allowCustom: true, size: 's', catalog: ['one', 'two'] }),
 };
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

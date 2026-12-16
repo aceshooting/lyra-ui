@@ -201,7 +201,7 @@ describe('document token layer: adoption', () => {
   it('has the layer in the document once a Lyra class is registered, before any of its elements connects', async () => {
     class PrimeProbe extends LyraElement {}
     customElements.define(tag('layer-prime-probe'), PrimeProbe);
-    expect(document.querySelector(tag('layer-prime-probe'))).to.equal(null);
+    expect(document.querySelector(tag('layer-prime-probe')) === null).to.equal(true);
     expect(hasLyraTokens(document)).to.equal(true);
   });
 
@@ -251,9 +251,10 @@ describe('document token layer: adoption', () => {
       const warnings = await captureDevWarnings(async () => {
         frameDocument.body.append(frameDocument.adoptNode(probe));
         await probe.updateComplete;
-      });
+      }, ['lyra-theme-scope:foreign-layer']);
       expect(layerSheet(frameDocument) !== undefined, 'the later copy appends its own layer').to.equal(true);
-      expect(warnings.some((message) => message.includes('A different Lyra token layer'))).to.equal(true);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include('A different Lyra token layer');
     } finally {
       frame.remove();
     }
@@ -269,8 +270,9 @@ describe('document token layer: adoption', () => {
       const warnings = await captureDevWarnings(async () => {
         frameDocument.body.append(frameDocument.adoptNode(probe));
         await probe.updateComplete;
-      });
-      expect(warnings.some((message) => message.includes('--lr-theme-surface-glass-dark-share'))).to.equal(true);
+      }, ['lyra-style:glass-dark-share']);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include('--lr-theme-surface-glass-dark-share');
     } finally {
       frame.remove();
     }
@@ -337,8 +339,9 @@ describe('document token layer: provider identity', () => {
       adoptLyraTokens(doc);
       expect(constructedCopies(doc), 'no duplicate layer').to.equal(0);
       expect(hasLyraTokens(doc)).to.equal(true);
-      const warnings = await captureDevWarnings(async () => { await connectProbe(doc); });
-      expect(warnings.some((message) => message.includes('applied after Lyra registered'))).to.equal(true);
+      const warnings = await captureDevWarnings(async () => { await connectProbe(doc); }, ['lyra-theme-scope:late-static-layer']);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include('applied after Lyra registered');
     } finally {
       frame.remove();
     }
@@ -452,8 +455,9 @@ describe('document token layer: provider identity', () => {
         const warnings = await captureDevWarnings(async () => {
           const restored = await connectProbe(doc);
           expect(frame.contentWindow!.getComputedStyle(restored).getPropertyValue('--lr-space-m').trim()).to.equal('0.75rem');
-        });
-        expect(warnings.some(message => message.includes('applied after Lyra registered'))).to.equal(true);
+        }, ['lyra-theme-scope:late-static-layer']);
+        expect(warnings).to.have.length(1);
+        expect(warnings[0]).to.include('applied after Lyra registered');
         adoptLyraTokens(doc);
         expect(constructedCopies(doc), 'removing the import restores the fallback').to.equal(1);
         expect(frame.contentWindow!.getComputedStyle(probe).getPropertyValue('--lr-space-m').trim()).to.equal('0.75rem');
@@ -586,8 +590,9 @@ describe('document token layer: provider identity', () => {
       styleWith(doc, inlinedTheme());
       adoptLyraTokens(doc);
       expect(constructedCopies(doc), 'no duplicate layer for the page lifetime').to.equal(0);
-      const warnings = await captureDevWarnings(async () => { await connectProbe(doc); });
-      expect(warnings.some((message) => message.includes('applied after Lyra registered'))).to.equal(true);
+      const warnings = await captureDevWarnings(async () => { await connectProbe(doc); }, ['lyra-theme-scope:late-static-layer']);
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.include('applied after Lyra registered');
     } finally {
       frame.remove();
     }
@@ -876,9 +881,10 @@ describe('document token layer: theme scopes and mode', () => {
     let probe!: LayerProbe;
     const warnings = await captureDevWarnings(async () => {
       probe = (await fixture(html`<lr-layer-probe data-lr-theme-scope="false" style="--lr-theme-space-m: 2rem"></lr-layer-probe>`)) as LayerProbe;
-    });
+    }, ['lyra-theme-scope:false-marker']);
     expect(read(probe, '--lr-space-m')).to.equal('2rem');
-    expect(warnings.some((message) => message.includes('data-lr-theme-scope="false"'))).to.equal(true);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('data-lr-theme-scope="false"');
   });
 
   it('warns once in development about an inline layer input on an element that is not a scope', async () => {
@@ -887,8 +893,9 @@ describe('document token layer: theme scopes and mode', () => {
       await fixture(html`<div data-lr-theme-scope style="--lr-theme-color-brand-fill-loud: red"><lr-layer-probe></lr-layer-probe></div>`);
       // Host-read inputs (the specialist palettes) work on any element and are not reported.
       await fixture(html`<div style="--lr-theme-color-chart-1: red"><lr-layer-probe></lr-layer-probe></div>`);
-    });
-    expect(warnings.filter((message) => message.includes('is not a theme scope')).length).to.equal(1);
+    }, ['lyra-theme-scope:unscoped-input']);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('is not a theme scope');
   });
 
   it('reports an inline layer input on a shadow wrapper around the slot a Lyra element is assigned to', async () => {
@@ -897,8 +904,9 @@ describe('document token layer: theme scopes and mode', () => {
       const probe = document.createElement(tag('layer-probe')) as LayerProbe;
       host.append(probe);
       await probe.updateComplete;
-    });
-    expect(warnings.filter((message) => message.includes('<div> sets --lr-theme-color-brand-fill-loud')).length).to.equal(1);
+    }, ['lyra-theme-scope:unscoped-input']);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.include('<div> sets --lr-theme-color-brand-fill-loud');
   });
 
   it('keeps a mode-neutral scope in its ancestor mode, and a light island light, without theme.css', async () => {

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'No data dey',
   legendTypeShown: 'Dem show {label}',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'We dey show list instead.',
   largeDataInvalid: 'Di data no fit show because {column} no correct.',
   largeDataLimit: 'Di data no fit show because e pass di limit of {limit}.',
+  styleAccentEmerald: 'Emerald',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topaz',
+  styleAccentRuby: 'Ruby',
+  styleAccentTourmaline: 'Tourmaline',
+  styleAccentAmethyst: 'Amethyst',
+  styleAccentAquamarine: 'Aquamarine',
+  styleAccentSapphire: 'Sapphire',
+  styleAccentHematite: 'Hematite',
 };
 
 registerLyraLocale('pcm', strings);

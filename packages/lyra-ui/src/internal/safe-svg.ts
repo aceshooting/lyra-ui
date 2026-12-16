@@ -17,6 +17,8 @@ const UNSAFE_SVG_CLONE_ELEMENTS = new Set([
   'iframe',
   'object',
   'embed',
+  // Draws nothing in SVG, and its named controls shadow the DOM properties a walker reads.
+  'form',
 ]);
 
 const SVG_URL_PRESENTATION_ATTRIBUTES = new Set([
@@ -79,4 +81,86 @@ export function isUnsafeSvgCloneAttribute(name: string, value = '', element = ''
 /** Whether a URL-bearing presentation attribute carries anything but same-document fragments. */
 export function isUnsafeSvgPresentationValue(name: string, value: string): boolean {
   return SVG_URL_PRESENTATION_ATTRIBUTES.has(name.toLowerCase()) && hasUnsafeCssResource(value);
+}
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+/** Nesting kept by {@link cloneSafeSvg}; deeper content is dropped. */
+export const MAX_SVG_CLONE_DEPTH = 256;
+/** Elements and text nodes kept by {@link cloneSafeSvg}; the remainder is dropped. */
+export const MAX_SVG_CLONE_NODES = 10_000;
+
+// The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
+// unreachable by name yet still take keyboard focus or editing state.
+const INTERACTIVE_ATTRIBUTES = new Set(['tabindex', 'autofocus', 'contenteditable']);
+
+// Read through the prototype getters: a `<form>` (or anything else with named properties) can shadow
+// `localName`, `attributes`, `firstChild` and `nextSibling` with its own controls. The getters check
+// their receiver natively, so they also read nodes from another window.
+// The getters are looked up on first use, so importing this module needs no DOM (server rendering).
+const getter = <T>(proto: () => object, name: string): ((node: Node) => T) => {
+  let get: (() => unknown) | undefined;
+  return (node) => (get ??= Object.getOwnPropertyDescriptor(proto(), name)!.get!).call(node) as T;
+};
+const localNameOf = getter<string>(() => Element.prototype, 'localName');
+const attributesOf = getter<NamedNodeMap>(() => Element.prototype, 'attributes');
+const firstChildOf = getter<ChildNode | null>(() => Node.prototype, 'firstChild');
+const nextSiblingOf = getter<ChildNode | null>(() => Node.prototype, 'nextSibling');
+const nodeTypeOf = getter<number>(() => Node.prototype, 'nodeType');
+
+function cloneSafeSvgElement(element: Element, ownerDocument: Document): SVGElement | null {
+  const localName = localNameOf(element);
+  // A hyphenated name is a custom element, not an SVG primitive. Creating it in the SVG namespace
+  // yields an inert node that can never upgrade.
+  if (localName.includes('-') || isUnsafeSvgCloneElement(localName)) return null;
+  let copy: SVGElement;
+  try {
+    copy = ownerDocument.createElementNS(SVG_NAMESPACE, localName);
+  } catch {
+    return null;
+  }
+  for (const attribute of attributesOf(element)) {
+    const name = attribute.name.toLowerCase();
+    if (INTERACTIVE_ATTRIBUTES.has(name) || isUnsafeSvgCloneAttribute(attribute.name, attribute.value, localName)) continue;
+    try {
+      copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
+    } catch {
+      // The HTML parser admits attribute names that setAttribute() refuses; the valid ones still clone.
+    }
+  }
+  return copy;
+}
+
+/**
+ * Deep-clones one slotted element into the SVG namespace, or returns `null` when the element
+ * itself is refused. Custom elements, unsafe elements and unsafe attributes are left out (see the
+ * predicates above), as are comments. The walk is iterative and bounded by
+ * `MAX_SVG_CLONE_DEPTH` and `MAX_SVG_CLONE_NODES`: content past either limit is dropped, so
+ * hostile nesting can neither overflow the stack nor throw out of a render.
+ */
+export function cloneSafeSvg(root: Element, ownerDocument: Document = root.ownerDocument): SVGElement | null {
+  const rootCopy = cloneSafeSvgElement(root, ownerDocument);
+  if (!rootCopy) return null;
+  let remaining = MAX_SVG_CLONE_NODES - 1;
+  const open: Array<{ next: ChildNode | null; copy: SVGElement }> = [{ next: firstChildOf(root), copy: rootCopy }];
+  while (open.length > 0 && remaining > 0) {
+    const frame = open[open.length - 1]!;
+    const node = frame.next;
+    if (!node) {
+      open.pop();
+      continue;
+    }
+    frame.next = nextSiblingOf(node);
+    const type = nodeTypeOf(node);
+    if (type === 3) {
+      frame.copy.append(ownerDocument.createTextNode((node as Text).data));
+      remaining--;
+    } else if (type === 1 && open.length < MAX_SVG_CLONE_DEPTH) {
+      const copy = cloneSafeSvgElement(node as Element, ownerDocument);
+      if (!copy) continue;
+      frame.copy.append(copy);
+      remaining--;
+      open.push({ next: firstChildOf(node), copy });
+    }
+  }
+  return rootCopy;
 }

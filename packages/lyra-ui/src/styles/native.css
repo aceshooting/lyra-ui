@@ -235,6 +235,15 @@
     color: var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText));
   }
 
+  /* The option list paints outside the select and does not inherit its themed colours. */
+  :where(.lr-native) :where(select) :where(option, optgroup) {
+    background: var(
+      --lr-color-surface,
+      var(--lr-theme-color-surface-default, Canvas)
+    );
+    color: var(--lr-color-text, var(--lr-theme-color-text-normal, CanvasText));
+  }
+
   :where(.lr-native) :where(button) {
     border-radius: var(
       --lr-theme-border-radius-button,

@@ -27,6 +27,21 @@ describe('layout scale', () => {
     svg.remove();
   });
 
+  it('measures each axis on its own when the other one is collapsed', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="transform: scale(0.5); transform-origin: 0 0">
+        <div id="flat" style="width: 300px; height: 0"></div>
+        <div id="thin" style="width: 0; height: 80px"></div>
+      </div>`);
+    const flat = wrap.querySelector('#flat') as HTMLElement;
+    expect(layoutScale(flat).x).to.be.closeTo(0.5, 0.01);
+    expect(layoutScale(flat).y).to.equal(1);
+    expect(toLayoutRect(flat, flat.getBoundingClientRect()).width).to.be.closeTo(300, 1);
+    const thin = layoutScale(wrap.querySelector('#thin')!);
+    expect(thin.x).to.equal(1);
+    expect(thin.y).to.be.closeTo(0.5, 0.01);
+  });
+
   it('reports a scaled element\'s layout extent and scale from one rect read', async () => {
     const wrap = await fixture<HTMLDivElement>(html`
       <div style="transform: scale(0.5); transform-origin: 0 0">

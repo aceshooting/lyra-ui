@@ -855,7 +855,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   handleComboMouseDown(event: MouseEvent): void {
-    if (this.host.effectiveDisabled) return;
+    if (isLiveDisabled(this.host)) return;
     // The shell owns focus redirection, but the editable input owns the browser's native caret
     // placement and Shift-selection defaults. A bubbled input mousedown must therefore remain
     // uncanceled; preventing it here leaves the caret at its previous position.
@@ -869,7 +869,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   handleListboxClick(event: MouseEvent): void {
-    if (this.host.effectiveDisabled) return;
+    if (isLiveDisabled(this.host)) return;
     const option = (event.target as HTMLElement).closest('[part="option"]') as HTMLElement | null;
     const value = option?.dataset['value'];
     if (value === undefined) return;
@@ -884,7 +884,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   click(): void {
-    if (this.host.effectiveDisabled) return;
+    if (isLiveDisabled(this.host)) return;
     const trigger = this.host.renderRoot?.querySelector<HTMLButtonElement>('[part="trigger"]');
     if (trigger) {
       trigger.click();
@@ -896,7 +896,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   focus(options?: FocusOptions): void {
-    if (this.host.effectiveDisabled) return;
+    if (isLiveDisabled(this.host)) return;
     const control = this.host.renderRoot?.querySelector<HTMLElement>(
       '[part="trigger"], [part="combobox-input"]',
     );

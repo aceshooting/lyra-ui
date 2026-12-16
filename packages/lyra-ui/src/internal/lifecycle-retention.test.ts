@@ -244,7 +244,7 @@ it('releases shared overlay, announcement, and resize resources after repeated l
       const firstSink = acquireAnnouncementSink('polite', { document: doc });
       const secondSink = acquireAnnouncementSink('polite', { document: doc });
       sinks.push(firstSink, secondSink);
-      expect(firstSink.element).to.equal(secondSink.element);
+      expect(firstSink.element === secondSink.element).to.equal(true);
       firstSink.announce(`Lifecycle cycle ${cycle}`);
       expect(firstSink.element.textContent).to.contain(`Lifecycle cycle ${cycle}`);
 

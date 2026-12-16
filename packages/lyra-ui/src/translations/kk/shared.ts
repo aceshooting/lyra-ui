@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Деректер жоқ',
   legendTypeShown: '{label}: көрсетілген',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Оның орнына тізім көрсетілуде.',
   largeDataInvalid: '{column} жарамсыз болғандықтан, деректерді көрсету мүмкін емес.',
   largeDataLimit: 'Деректер {limit} шегінен асатындықтан, оларды көрсету мүмкін емес.',
+  styleAccentEmerald: 'Зүмірет',
+  styleAccentPeridot: 'Перидот',
+  styleAccentTopaz: 'Топаз',
+  styleAccentRuby: 'Лағыл',
+  styleAccentTourmaline: 'Турмалин',
+  styleAccentAmethyst: 'Аметист',
+  styleAccentAquamarine: 'Аквамарин',
+  styleAccentSapphire: 'Сапфир',
+  styleAccentHematite: 'Гематит',
 };
 
 registerLyraLocale('kk', strings);

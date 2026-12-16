@@ -51,7 +51,7 @@ describe('getLyraEventTarget', () => {
     if (!customElements.get(name)) customElements.define(name, class extends LyraInput {});
     const input = document.createElement(name);
     const event = new Event('input');
-    expect(getLyraEventTarget(event, LyraInput)).to.equal(null);
+    expect(getLyraEventTarget(event, LyraInput) === null).to.equal(true);
     const matches: boolean[] = [];
     input.addEventListener('input', received => {
       matches.push(getLyraEventTarget(received, LyraInput) === input);

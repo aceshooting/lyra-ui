@@ -26,6 +26,27 @@ afterEach(() => {
 });
 
 describe('waitForLyraElement', () => {
+  it('rejects with the exception match() throws while waiting, without waiting for the deadline', async () => {
+    const boom = new Error('match failed');
+    const match = (): boolean => { throw boom; };
+    const outcome = (pending: Promise<unknown>): Promise<unknown> => Promise.race([
+      pending.then(() => 'resolved', (error: unknown) => (error === boom ? 'match error' : 'other error')),
+      new Promise((resolve) => setTimeout(() => resolve('still waiting'), 500)),
+    ]);
+
+    const connected = nextProbeTag();
+    customElements.define(connected, class extends HTMLElement {});
+    const onMutation = outcome(waitForLyraElement(connected, { match, timeoutMs: Infinity }));
+    mountProbe(connected);
+    expect(await onMutation).to.equal('match error');
+
+    const undefinedYet = nextProbeTag();
+    mountProbe(undefinedYet);
+    const onUpgrade = outcome(waitForLyraElement(undefinedYet, { match, timeoutMs: Infinity }));
+    customElements.define(undefinedYet, class extends HTMLElement {});
+    expect(await onUpgrade).to.equal('match error');
+  });
+
   it('resolves immediately when a connected, already-upgraded match already exists', async () => {
     const tagName = nextProbeTag();
     customElements.define(tagName, class extends HTMLElement {});
@@ -229,6 +250,33 @@ describe('waitForLyraElement', () => {
     } finally {
       delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
     }
+  });
+
+  it('observes and upgrades through the realm that owns the root', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    mountedProbes.push(frame);
+    const view = frame.contentWindow as Window & typeof globalThis;
+    const frameDocument = frame.contentDocument!;
+    const NativeObserver = view.MutationObserver;
+    let observers = 0;
+    view.MutationObserver = class extends NativeObserver {
+      constructor(callback: MutationCallback) {
+        super(callback);
+        observers += 1;
+      }
+    };
+    const tagName = nextProbeTag();
+    const pending = waitForLyraElement(tagName, { root: frameDocument });
+    const el = frameDocument.createElement(tagName);
+    el.textContent = 'in the frame';
+    frameDocument.body.append(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    view.customElements.define(tagName, class extends view.HTMLElement {});
+    const found = await pending;
+    expect(found.textContent).to.equal('in the frame');
+    expect(observers, 'observer built in the frame realm').to.equal(1);
+    expect(customElements.get(tagName), 'defined only in the frame').to.equal(undefined);
   });
 
   it('supports an infinite timeout without scheduling a deadline', async () => {

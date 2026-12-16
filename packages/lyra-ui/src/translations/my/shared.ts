@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ဒေတာမရှိပါ',
   legendTypeShown: '{label} ကို ပြထားသည်',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: '၎င်းအစား စာရင်းတစ်ခုကို ပြသနေသည်။',
   largeDataInvalid: '{column} သည် မမှန်ကန်သောကြောင့် ဒေတာကို ပြသ၍ မရပါ။',
   largeDataLimit: 'ဒေတာသည် {limit} ကန့်သတ်ချက်ကို ကျော်လွန်နေသောကြောင့် ပြသ၍ မရပါ။',
+  styleAccentEmerald: 'မြ',
+  styleAccentPeridot: 'ပယ်ရီဒေါ့',
+  styleAccentTopaz: 'ဥဿဖယား',
+  styleAccentRuby: 'ပတ္တမြား',
+  styleAccentTourmaline: 'တူမလင်း',
+  styleAccentAmethyst: 'အမီသစ်',
+  styleAccentAquamarine: 'အကွာမရင်း',
+  styleAccentSapphire: 'နီလာ',
+  styleAccentHematite: 'ဟီမာတိုက်',
 };
 
 registerLyraLocale('my', strings);

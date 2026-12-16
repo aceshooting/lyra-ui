@@ -543,7 +543,7 @@ describe('ThemeWatcher', () => {
     new ThemeWatcher(host, () => calls++);
     try {
       connect();
-      expect(host.assignedSlot).to.equal(slot);
+      expect(host.assignedSlot === slot).to.equal(true);
       slot.style.setProperty('--lr-theme-test', 'slotted');
       await aTimeout(0);
       expect(calls).to.equal(1);
@@ -888,7 +888,7 @@ describe('ThemeWatcher', () => {
     const frameDocument = iframe.contentDocument!;
     const frameWindow = iframe.contentWindow as Window & typeof globalThis;
     frameDocument.documentElement?.remove();
-    expect(frameDocument.documentElement).to.equal(null);
+    expect(frameDocument.documentElement === null).to.equal(true);
 
     const detachedHost = frameDocument.createElement('div');
     const controllers: ReactiveController[] = [];

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'لا توجد بيانات',
   legendTypeShown: '{label} معروض',
@@ -238,6 +239,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'يتم عرض قائمة بدلًا من ذلك.',
   largeDataInvalid: 'لا يمكن عرض البيانات لأن {column} غير صالح.',
   largeDataLimit: 'لا يمكن عرض البيانات لأنها تتجاوز الحد البالغ {limit}.',
+  styleAccentEmerald: 'زمرد',
+  styleAccentPeridot: 'زبرجد',
+  styleAccentTopaz: 'توباز',
+  styleAccentRuby: 'ياقوت أحمر',
+  styleAccentTourmaline: 'تورمالين',
+  styleAccentAmethyst: 'جمشت',
+  styleAccentAquamarine: 'أكوامارين',
+  styleAccentSapphire: 'ياقوت أزرق',
+  styleAccentHematite: 'هيماتيت',
 };
 
 registerLyraLocale('ar', strings, { dir: 'rtl', name: 'العربية' });

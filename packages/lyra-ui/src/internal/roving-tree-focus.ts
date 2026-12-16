@@ -1,4 +1,4 @@
-import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from './list-navigation.js';
+import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove, shouldIgnoreNavigationKey } from './list-navigation.js';
 
 const NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
@@ -40,6 +40,14 @@ export class RovingTreeFocus {
     if (!stop) {
       for (const control of controls) {
         if (this.available(control, tree)) { stop = control; break; }
+      }
+    }
+    // With every control unavailable (`aria-disabled`), the first one that can still take focus
+    // keeps the tree reachable by Tab, as a disabled item in a composite widget stays focusable.
+    // Hidden, inert and natively disabled controls are never chosen.
+    if (!stop) {
+      for (const control of controls) {
+        if (isRovingTargetFocusable(control, tree)) { stop = control; break; }
       }
     }
     this.stop = stop;

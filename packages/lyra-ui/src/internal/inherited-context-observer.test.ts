@@ -224,7 +224,7 @@ it('rebinds direction observation when an unassigned light child gains a slot', 
     root.append(document.createElement('slot'));
     await Promise.resolve();
     await Promise.resolve();
-    expect(host.assignedSlot).to.equal(root.querySelector('slot'));
+    expect(host.assignedSlot === root.querySelector('slot')).to.equal(true);
   } finally {
     stop();
     shell.remove();
@@ -445,4 +445,36 @@ it('retires a root observation and removes its slotchange listener before releas
     stopB?.();
     frame.remove();
   }
+});
+
+describe('reads outside an update', () => {
+  it('re-validates a control when an ancestor locale changes away and back', async () => {
+    await import('../components/lr-textarea.js');
+    const { registerLyraLocale } = await import('./localization-runtime.js');
+    registerLyraLocale('x-late-read-fr', { fieldRequired: 'Champ obligatoire' });
+    registerLyraLocale('x-late-read-en', { fieldRequired: 'Required field' });
+    const container = document.createElement('div');
+    container.lang = 'x-late-read-en';
+    const field = document.createElement('lr-textarea') as HTMLElement & { required: boolean; validationMessage: string; updateComplete: Promise<unknown> };
+    field.required = true;
+    field.setAttribute('label', 'Bio');
+    container.append(field);
+    document.body.append(container);
+    const settled = async (): Promise<void> => {
+      await flushObserverDelivery();
+      await field.updateComplete;
+      await flushObserverDelivery();
+    };
+    try {
+      await settled();
+      expect(field.validationMessage).to.equal('Required field');
+      for (const [lang, message] of [['x-late-read-fr', 'Champ obligatoire'], ['x-late-read-en', 'Required field'], ['x-late-read-fr', 'Champ obligatoire']]) {
+        container.lang = lang!;
+        await settled();
+        expect(field.validationMessage, lang).to.equal(message);
+      }
+    } finally {
+      container.remove();
+    }
+  });
 });

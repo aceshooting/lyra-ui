@@ -161,6 +161,7 @@ export function DocumentAnchorTargetBase(
     private anchorRetryOwner?: Window;
     private anchorRetryResolve?: () => void;
     private selectionCleanup?: () => void;
+    private selectionContentRoot?: Element;
     // Mounted at connect: the live region must already exist before the first anchor result arrives.
     private readonly anchorAnnouncementSink = new AnnouncementSinkController(this, { eager: ['polite'] });
 
@@ -188,6 +189,16 @@ export function DocumentAnchorTargetBase(
       this.cancelPendingAnchor();
       this.unbindTextSelection();
       super.disconnectedCallback();
+    }
+
+    /** Reached with live work only by a host adopted while detached: a connected one was released by
+     *  its disconnect. The work moves along instead of being dropped, because the selection binding
+     *  belongs to the viewer and a pending `scrollToAnchor()` still owes its caller a result. */
+    override adoptedCallback(): void {
+      super.adoptedCallback();
+      if (this.selectionCleanup && this.selectionContentRoot) this.bindTextSelection(this.selectionContentRoot);
+      // Ends the wait on the former window's timer; the loop retries and waits on the new window.
+      this.cancelAnchorRetry();
     }
 
     /** @internal Cancels pending document navigation before a source replacement or refresh. */
@@ -369,6 +380,7 @@ export function DocumentAnchorTargetBase(
 
     protected bindTextSelection(contentRoot: Element): void {
       this.unbindTextSelection();
+      this.selectionContentRoot = contentRoot;
       this.selectionCleanup = observeTextSelection(
         this,
         contentRoot,
@@ -384,6 +396,7 @@ export function DocumentAnchorTargetBase(
     protected unbindTextSelection(): void {
       this.selectionCleanup?.();
       this.selectionCleanup = undefined;
+      this.selectionContentRoot = undefined;
     }
   }
   return DocumentAnchorTargetBaseElement;

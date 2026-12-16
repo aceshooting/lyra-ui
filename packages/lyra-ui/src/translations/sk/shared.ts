@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Žiadne údaje',
   legendTypeShown: 'Zobrazené: {label}',
@@ -222,6 +223,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Namiesto toho sa zobrazuje zoznam.',
   largeDataInvalid: 'Údaje nemožno zobraziť, pretože {column} je neplatné.',
   largeDataLimit: 'Údaje nemožno zobraziť, pretože prekračujú limit {limit}.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topás',
+  styleAccentRuby: 'Rubín',
+  styleAccentTourmaline: 'Turmalín',
+  styleAccentAmethyst: 'Ametyst',
+  styleAccentAquamarine: 'Akvamarín',
+  styleAccentSapphire: 'Zafír',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('sk', strings);

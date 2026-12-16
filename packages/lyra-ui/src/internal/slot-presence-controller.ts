@@ -88,7 +88,19 @@ export class SlotPresenceController implements ReactiveController {
 
   hostUpdated(): void {
     this.#listen();
+    // A host with no children and no recorded content has nothing to reconcile; a later child
+    // fires `slotchange`, which queues the reconciliation itself.
+    if (this.#childless() && !this.#anyPresent()) return;
     this.#queueRenderedSlotReconciliation();
+  }
+
+  #childless(): boolean {
+    return typeof Node !== 'undefined' && 'firstChild' in this.host && this.host.firstChild === null;
+  }
+
+  #anyPresent(): boolean {
+    for (const kind of this.#presence.values()) if (kind !== 0) return true;
+    return false;
   }
 
   hostDisconnected(): void {
@@ -144,6 +156,10 @@ export class SlotPresenceController implements ReactiveController {
     // `Node` and even `childNodes` can be absent in server-only adapters. In that environment the
     // safe pre-hydration answer is false; a browser reconnect seeds the real light DOM later.
     if (typeof Node === 'undefined' || !('childNodes' in this.host)) return;
+    if (this.#childless()) {
+      for (const name of [...this.#presence.keys()]) this.#setPresence(name, 0, requestUpdate);
+      return;
+    }
 
     const groups = new Map<string, Node[]>();
     for (const node of Array.from(this.host.childNodes)) {

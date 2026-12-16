@@ -59,3 +59,16 @@ it('keeps the column when moving between rows of unnamed controls', async () => 
   await sendKeys({ press: 'ArrowDown' });
   expect(document.activeElement?.textContent).to.equal('b2');
 });
+
+it('keeps one tab stop when every control is aria-disabled, but never on an inert or hidden one', async () => {
+  const tree = await fixture<HTMLDivElement>(html`<div>
+    <div class="row" inert><button class="c" aria-disabled="true">inert</button></div>
+    <div class="row"><button class="c" aria-disabled="true" hidden>hidden</button></div>
+    <div class="row"><button class="c" aria-disabled="true">first</button></div>
+    <div class="row"><button class="c" aria-disabled="true">second</button></div>
+  </div>`);
+  const focus = new RovingTreeFocus({ tree: () => tree, row: '.row', control: '.c', direction: () => 'ltr' });
+  focus.sync();
+  const stops = [...tree.querySelectorAll<HTMLButtonElement>('.c')].filter((control) => control.tabIndex === 0);
+  expect(stops.map((control) => control.textContent)).to.deep.equal(['first']);
+});

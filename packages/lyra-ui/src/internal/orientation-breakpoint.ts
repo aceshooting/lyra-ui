@@ -110,10 +110,11 @@ export class OrientationBreakpointController implements ReactiveController {
   }
 
   /** Re-reads the host's authored configuration and (re-)arms. Idempotent —
-   *  call it whenever `orientationBreakpoint` or the basis changes. */
+   *  call it whenever `orientationBreakpoint` or the basis changes. A foreign basis from untyped
+   *  code is `'container'`, so the comparison and the host's observation agree on it. */
   configure(raw: number | string | undefined, basis: BreakpointBasis): void {
     this.raw = raw;
-    this.basis = basis;
+    this.basis = basis === 'viewport' ? 'viewport' : 'container';
     this.arm();
   }
 

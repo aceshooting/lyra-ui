@@ -7,7 +7,7 @@ it('calls the collector with the slot when a slot is given', () => {
   collectInitialSlotAssignment(slot, (s) => {
     received = s;
   });
-  expect(received).to.equal(slot);
+  expect(received === slot).to.equal(true);
 });
 
 it('is a no-op for a null or undefined slot', () => {

@@ -205,6 +205,9 @@ export class AnnouncementSinkController implements ReactiveController {
   private readonly sinks = new Map<AnnouncementPoliteness, AnnouncementSink>();
   private readonly states = new Map<string, string>();
   private exclusiveChannel?: AnnouncementPoliteness;
+  private forgetPending = false;
+  /** The document the host last connected in; states observed there mean nothing in another. */
+  private connectedDocument?: Document;
 
   constructor(
     private readonly host: HTMLElement,
@@ -218,18 +221,39 @@ export class AnnouncementSinkController implements ReactiveController {
   hostDisconnected(): void { this.disconnect(); }
 
   connect(): void {
-    this.states.clear();
+    // A same-task DOM move keeps the host's state, so it keeps the observed states as well: the
+    // next real transition still announces. A genuine (re)connection starts silent.
+    const { ownerDocument } = this.host;
+    const moved = this.forgetPending && ownerDocument === this.connectedDocument;
+    this.connectedDocument = ownerDocument;
+    this.forgetPending = false;
+    if (!moved) this.states.clear();
     this.syncSinks();
     for (const politeness of this.eagerChannels()) this.sink(politeness);
   }
 
   disconnect(): void {
     this.releaseSinks();
-    this.states.clear();
+    this.forgetPending = true;
+    queueMicrotask(() => {
+      if (!this.forgetPending) return;
+      this.forgetPending = false;
+      this.states.clear();
+    });
+  }
+
+  /** Forgets one channel's observed state, so its next observation is silent again. For a host
+   *  whose contract keeps every reconnection silent, a same-task move included. */
+  forget(channel: string): void {
+    this.states.delete(channel);
   }
 
   /** A host's adoptedCallback calls this when it moves to another document. */
-  adopted(): void { this.syncSinks(); }
+  adopted(): void {
+    this.forgetPending = false;
+    this.states.clear();
+    this.syncSinks();
+  }
 
   /** First observation is silent; later changed states produce one announcement. With `stateOnly`,
    *  a changed `message` under an unchanged `state` (a running count) does not re-announce. */

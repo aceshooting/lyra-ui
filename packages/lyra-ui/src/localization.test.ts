@@ -1,5 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { bridgeLyraLocale, resolveLyraScopedString, subscribeLyraLocale } from './localization.js';
+import * as localizationEntry from './localization.js';
+import * as localizationRuntime from './internal/localization-runtime.js';
+import * as localizationCatalog from './internal/localization.js';
+import { bridgeLyraLocale, localizedGemstoneName, resolveLyraScopedString, subscribeLyraLocale } from './localization.js';
 import { getLyraLocale, registerLyraLocale, setLyraLocale } from './internal/localization.js';
 import { LYRA_DEFAULT_fieldRequired } from './internal/default-strings/shared.generated.js';
 
@@ -494,5 +497,27 @@ it('does not leak subscriptions or refcounts when initial attribute reads or cle
     expect(cleanupTarget.getAttribute('lang')).to.equal('ja');
     replacement();
     expect(cleanupTarget.getAttribute('lang')).to.equal('es');
+  });
+});
+
+describe('localization entry bindings', () => {
+  it('takes runtime functions from the lean runtime and only the catalog bindings from the catalog module', () => {
+    for (const name of ['getLyraLocale', 'getLyraLocaleDirection', 'getRegisteredLyraLocaleKeys', 'getRegisteredLyraLocales',
+      'registerLyraLocale', 'registerLyraLocaleDelta', 'resolveLyraDirection', 'resolveLyraLocale', 'setLyraLocale',
+      'subscribeLyraLocaleRegistry', 'subscribeLyraLocale'] as const) {
+      expect(localizationEntry[name] === localizationRuntime[name], name).to.equal(true);
+    }
+    expect(localizationEntry.resolveLyraString === localizationCatalog.resolveLyraString).to.equal(true);
+    expect(localizationEntry.LYRA_DEFAULT_STRINGS === localizationCatalog.LYRA_DEFAULT_STRINGS).to.equal(true);
+  });
+
+  it('names gemstones in English by default, from a registered catalog and from an override', () => {
+    const host = document.createElement('div');
+    host.setAttribute('locale', 'en');
+    expect(localizedGemstoneName(host, 'emerald')).to.equal('Emerald');
+    expect(localizedGemstoneName(host, 'ruby', { styleAccentRuby: 'Rubis' })).to.equal('Rubis');
+    localizationEntry.registerLyraLocale('x-gemstone-entry-test', { styleAccentTopaz: 'Topaze' });
+    host.setAttribute('locale', 'x-gemstone-entry-test');
+    expect(localizedGemstoneName(host, 'topaz')).to.equal('Topaze');
   });
 });

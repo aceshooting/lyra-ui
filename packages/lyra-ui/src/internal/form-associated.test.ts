@@ -13,6 +13,7 @@ import {
 import { isEmptyFormValue } from '../utilities/form-associated.js';
 import { SET_ANCHORED_VALIDITY } from './anchored-validity.js';
 import { tag } from './prefix.js';
+import { registerLyraLocale } from './localization-runtime.js';
 import { LyraTextarea } from '../components/lr-textarea.js';
 import '../components/lr-checkbox.js';
 import '../components/lr-select.js';
@@ -475,7 +476,7 @@ it('accepts a string form-owner assignment while keeping reads element-valued', 
   ctl.form = null;
   expect((ctl as unknown as HTMLElement).hasAttribute('form')).to.be.false;
   expect(ctl.form).to.equal(null);
-  expect(ctl.getForm()).to.equal(null);
+  expect(ctl.getForm() === null).to.equal(true);
 });
 
 it('keeps live value dirty while the reflected default changes, then resets to the current default', async () => {
@@ -603,7 +604,7 @@ it('emits exactly one bubbling, composed, cancelable lr-invalid alias for a fail
   expect(ctl.checkValidity()).to.be.false;
 
   expect(aliases.length).to.equal(1);
-  expect(aliases[0]?.target).to.equal(ctl);
+  expect(aliases[0]?.target === ctl).to.equal(true);
   expect(aliases[0]?.bubbles).to.be.true;
   expect(aliases[0]?.composed).to.be.true;
   expect(aliases[0]?.cancelable).to.be.true;
@@ -1202,9 +1203,9 @@ describe('fallback ElementInternals when attachInternals() is unavailable', () =
       expect(el.internals.validationMessage).to.equal('');
 
       // Inert defaults documented on createFallbackInternals().
-      expect(el.internals.form).to.equal(null);
+      expect(el.internals.form === null).to.equal(true);
       expect(el.internals.labels.length).to.equal(0);
-      expect(el.form).to.equal(null);
+      expect(el.form === null).to.equal(true);
       expect(el.labels.length).to.equal(0);
       // `states` (the CustomStateSet substitute) is a real Set-backed store: it can't drive CSS
       // `:state()` matching in an environment with no ElementInternals, but every component that
@@ -1249,9 +1250,9 @@ describe('fallback ElementInternals when attachInternals() is unavailable', () =
       expect(el.validity.valueMissing).to.be.false;
       expect(el.checkValidity()).to.be.true;
 
-      expect(el.internals.form).to.equal(null);
+      expect(el.internals.form === null).to.equal(true);
       expect(el.internals.labels.length).to.equal(0);
-      expect(el.form).to.equal(null);
+      expect(el.form === null).to.equal(true);
       expect(el.labels.length).to.equal(0);
     } finally {
       proto.attachInternals = original;
@@ -1821,5 +1822,25 @@ describe('CheckedFormAssociated', () => {
 
     outsideBtn.focus();
     expect(ctl.internals.states.has('user-invalid'), 'leaving the control marks interaction').to.equal(true);
+  });
+});
+
+describe('required message localization', () => {
+  before(() => registerLyraLocale('x-form-required', { fieldRequired: 'Champ obligatoire' }));
+
+  it('follows an element locale set as a property', async () => {
+    for (const name of [tag('demo-ctl'), tag('textarea')]) {
+      const el = await fixture<HTMLElement & { required: boolean; value: string; locale: string; validationMessage: string }>(
+        `<${name} required${name === tag('textarea') ? ' label="Field"' : ''}></${name}>`);
+      el.locale = 'x-form-required';
+      (el as unknown as { updateValidity(): void }).updateValidity();
+      expect(el.validationMessage, name).to.equal('Champ obligatoire');
+    }
+  });
+
+  it('falls back to the English message, never the key, for a control without its own catalog entry', async () => {
+    const el = await fixture<Ctl & { required: boolean; value: string }>(`<${tag('demo-ctl')} required></${tag('demo-ctl')}>`);
+    el.value = '';
+    expect((el as unknown as { validationMessage: string }).validationMessage).to.equal('This field is required.');
   });
 });

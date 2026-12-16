@@ -7,6 +7,7 @@ export {
   installHappyDomShadowFocusShim,
   installHappyDomShims,
   installStubInternalsForTest,
+  type StubElementInternals,
 } from './happy-dom-shims.js';
 export {
   installJsdomAdoptedStyleSheetsShim,

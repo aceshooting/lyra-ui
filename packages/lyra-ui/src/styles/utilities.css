@@ -1428,7 +1428,12 @@
     text-decoration: none;
     cursor: pointer;
     box-shadow: var(--lr-button-shadow, none);
-    transition: background-color var(--lr-transition-fast, 150ms ease), color var(--lr-transition-fast, 150ms ease), transform var(--lr-transition-fast, 150ms ease);
+    transition: var(
+      --_lr-motion-transition,
+      background-color var(--lr-transition-fast, 150ms ease),
+      color var(--lr-transition-fast, 150ms ease),
+      transform var(--lr-transition-fast, 150ms ease)
+    );
   }
 
   :where(.lr-button.lr-filled, .lr-button.lr-filled-outlined) {
@@ -1504,10 +1509,13 @@
     border-color: var(--lr-card-border-color, var(--lr-color-border, var(--lr-theme-color-surface-border, GrayText)));
     cursor: pointer;
     transition: var(
-      --lr-card-transition,
-      border-color var(--lr-transition-fast, 150ms ease),
-      box-shadow var(--lr-transition-fast, 150ms ease),
-      transform var(--lr-transition-fast, 150ms ease)
+      --_lr-motion-transition,
+      var(
+        --lr-card-transition,
+        border-color var(--lr-transition-fast, 150ms ease),
+        box-shadow var(--lr-transition-fast, 150ms ease),
+        transform var(--lr-transition-fast, 150ms ease)
+      )
     );
   }
 

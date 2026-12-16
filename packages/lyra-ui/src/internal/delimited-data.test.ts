@@ -137,6 +137,21 @@ it('samples the full post-BOM MiB when matching PapaParse newline detection', ()
   expect(result.data[2]).to.deep.equal(['1', '2']);
 });
 
+it('detects the delimiter from the first MiB only, so one oversized row cannot force full-payload candidate scans', () => {
+  const mebibyte = 1024 * 1024;
+  const text = `a;b;${'x'.repeat(mebibyte)},c,d,e,f`;
+  let configured: unknown;
+  const parser: PapaParseApi = {
+    parse(input, options) {
+      configured = options?.['delimiter'];
+      return realParser.parse(input, options);
+    },
+  };
+  const result = parseDelimitedGrid(parser, text);
+  expect(configured).to.equal(';');
+  expect((result.data[0] as unknown[]).length).to.equal(3);
+});
+
 it('retains quote diagnostics from the header row consumed by PapaParse header mode', () => {
   const result = parseDelimitedRecords(realParser, '\ufeff\n"na"me",role\nAda,Math');
 

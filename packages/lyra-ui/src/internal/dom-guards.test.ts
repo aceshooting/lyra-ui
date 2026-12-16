@@ -80,11 +80,11 @@ it('resolves an image-map association inside the map tree instead of the light d
 
 it('fails closed for malformed or over-budget image maps and supports a detached map root', () => {
   const orphanArea = document.createElement('area');
-  expect(imageMapImageFor(orphanArea)).to.equal(null);
+  expect(imageMapImageFor(orphanArea) === null).to.equal(true);
 
   const unnamedMap = document.createElement('map');
   unnamedMap.append(orphanArea);
-  expect(imageMapImageFor(orphanArea)).to.equal(null);
+  expect(imageMapImageFor(orphanArea) === null).to.equal(true);
 
   const map = document.createElement('map');
   map.name = 'detached-map';
@@ -95,10 +95,10 @@ it('fails closed for malformed or over-budget image maps and supports a detached
 
   expect(map.getRootNode() === map).to.equal(true);
   expect(imageMapImageFor(area) === image).to.equal(true);
-  expect(imageMapImageFor(area, { maxNodes: 0 })).to.equal(null);
-  expect(imageMapImageFor(map, { consume: () => false })).to.equal(null);
+  expect(imageMapImageFor(area, { maxNodes: 0 }) === null).to.equal(true);
+  expect(imageMapImageFor(map, { consume: () => false }) === null).to.equal(true);
   let work = 0;
-  expect(imageMapImageFor(map, { consume: () => ++work === 1 })).to.equal(null);
+  expect(imageMapImageFor(map, { consume: () => ++work === 1 }) === null).to.equal(true);
   expect(work).to.equal(2);
 });
 
@@ -141,7 +141,7 @@ it('memoizes image-map lookups per traversal cache and charges work only on a mi
   expect(spent).to.be.greaterThan(0);
   expect(cachedImageMapImageFor(cache, area, consume) === image).to.equal(true);
   expect(work).to.equal(spent);
-  expect(cachedImageMapImageFor(new Map(), area, () => false)).to.equal(null);
+  expect(cachedImageMapImageFor(new Map(), area, () => false) === null).to.equal(true);
 });
 
 it('charges bounded node work until the ceiling, then records the nodes truncation', () => {
@@ -262,14 +262,14 @@ it('handles primitive, hostile, and non-matching inputs across element, date, an
 it('rejects non-map elements, non-HTML map ancestors, budget exhaustion during walk, and unmatched maps', async () => {
   const div = document.createElement('div');
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  expect(imageMapImageFor(div)).to.equal(null);
-  expect(imageMapImageFor(svg)).to.equal(null);
+  expect(imageMapImageFor(div) === null).to.equal(true);
+  expect(imageMapImageFor(svg) === null).to.equal(true);
 
   // HTML <area> nested inside an SVG <map> fails the HTML-map brand check.
   const svgMap = document.createElementNS('http://www.w3.org/2000/svg', 'map');
   const areaInSvgMap = document.createElement('area');
   svgMap.append(areaInSvgMap);
-  expect(imageMapImageFor(areaInSvgMap)).to.equal(null);
+  expect(imageMapImageFor(areaInSvgMap) === null).to.equal(true);
 
   // Deeply nested <area> exhausts a small finite budget while walking up to <map>.
   const container = await fixture<HTMLDivElement>(html`
@@ -281,10 +281,10 @@ it('rejects non-map elements, non-HTML map ancestors, budget exhaustion during w
     </div>
   `);
   const deepArea = container.querySelector('area')!;
-  expect(imageMapImageFor(deepArea, { maxNodes: 1 })).to.equal(null);
-  expect(imageMapImageFor(deepArea, { maxNodes: -5 })).to.equal(null);
+  expect(imageMapImageFor(deepArea, { maxNodes: 1 }) === null).to.equal(true);
+  expect(imageMapImageFor(deepArea, { maxNodes: -5 }) === null).to.equal(true);
   // Named map with only a non-matching image returns null after walking the root.
-  expect(imageMapImageFor(deepArea, { maxNodes: Number.NaN })).to.equal(null);
+  expect(imageMapImageFor(deepArea, { maxNodes: Number.NaN }) === null).to.equal(true);
 });
 
 it('treats a closed details element without a summary as closed for every child', async () => {
@@ -313,7 +313,7 @@ it('skips non-map elements without caching and scans once across multiple areas 
   let work = 0;
   const consume = (): boolean => { work += 1; return true; };
 
-  expect(cachedImageMapImageFor(cache, paragraph, consume)).to.equal(null);
+  expect(cachedImageMapImageFor(cache, paragraph, consume) === null).to.equal(true);
   expect(cache.size).to.equal(0);
   expect(work).to.equal(0);
 
@@ -345,7 +345,7 @@ it('skips non-map elements without caching and scans once across multiple areas 
     return originalGetAttribute.call(this, name);
   };
   try {
-    expect(imageMapImageFor(foreignDiv)).to.equal(null);
+    expect(imageMapImageFor(foreignDiv) === null).to.equal(true);
     expect(probes).to.equal(0);
   } finally {
     frameWin.Element.prototype.getAttribute = originalGetAttribute;

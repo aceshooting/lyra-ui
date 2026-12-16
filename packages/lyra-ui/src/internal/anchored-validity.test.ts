@@ -15,12 +15,12 @@ it("accepts only object/function providers with a callable anchor resolver", () 
   const anchor = document.createElement("input");
   const provider = { [VALIDITY_ANCHOR]: () => anchor };
 
-  expect(resolveValidityAnchor(null)).to.equal(undefined);
-  expect(resolveValidityAnchor("not a provider")).to.equal(undefined);
-  expect(resolveValidityAnchor({})).to.equal(undefined);
-  expect(resolveValidityAnchor({ [VALIDITY_ANCHOR]: "not a function" })).to.equal(undefined);
-  expect(resolveValidityAnchor({ [VALIDITY_ANCHOR]: () => null })).to.equal(undefined);
-  expect(resolveValidityAnchor(provider)).to.equal(anchor);
+  expect(resolveValidityAnchor(null) === undefined).to.equal(true);
+  expect(resolveValidityAnchor("not a provider") === undefined).to.equal(true);
+  expect(resolveValidityAnchor({}) === undefined).to.equal(true);
+  expect(resolveValidityAnchor({ [VALIDITY_ANCHOR]: "not a function" }) === undefined).to.equal(true);
+  expect(resolveValidityAnchor({ [VALIDITY_ANCHOR]: () => null }) === undefined).to.equal(true);
+  expect(resolveValidityAnchor(provider) === anchor).to.equal(true);
 });
 
 it("falls back to host validity when the connected anchor is not a legal descendant", () => {
@@ -135,7 +135,7 @@ it("uses a connected descendant anchor without a host fallback", () => {
   controller.setValidity({ valueMissing: true }, "Required");
 
   expect(calls).to.have.length(1);
-  expect(calls[0]?.[2]).to.equal(anchor);
+  expect(calls[0]?.[2] === anchor).to.equal(true);
   host.remove();
 });
 

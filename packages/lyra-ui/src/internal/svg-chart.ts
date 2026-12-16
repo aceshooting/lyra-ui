@@ -94,10 +94,13 @@ export class SvgChartInteraction implements ReactiveController {
   private focusedId?: string;
   private hoverId?: string;
   private keyboardId?: string;
-  private staleDetail = false;
+  /** Set when a rendered chart let go of its options on disconnect; a reconnect renders them again. */
+  private released = false;
   private overlay?: OverlayHandle;
   private expanded: boolean | null = null;
   private options?: SvgChartOptions;
+  /** The disclosure inputs `expanded` belongs to, kept apart from `options` so it survives a reconnect. */
+  private disclosure?: Pick<SvgChartOptions, 'withDataTable' | 'dataTableToggle'>;
   private projection?: SvgChartOptions;
   private indexedMarks?: readonly SvgChartMark[];
   private marksById = new Map<string, SvgChartMark>();
@@ -143,10 +146,7 @@ export class SvgChartInteraction implements ReactiveController {
   hostConnected(): void {
     trackInputModality(this.host.ownerDocument);
     this.observePlot();
-    if (this.staleDetail) {
-      this.staleDetail = false;
-      this.requestInteractionUpdate();
-    }
+    if (this.released) this.host.requestUpdate();
   }
 
   /** Follows the rendered plot, which is replaced when a status message takes its place. */
@@ -185,12 +185,14 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   hostDisconnected(): void {
-    this.projection = undefined;
+    // The options close over the chart's complete layout; a detached chart must not retain it.
+    this.released ||= this.options !== undefined;
+    this.projection = this.options = this.indexedMarks = undefined;
+    this.marksById = new Map();
     this.plotObserver.clear();
     this.observedPlot = undefined;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
-    if (this.detailId !== undefined) this.staleDetail = true;
     this.hoverId = this.keyboardId = undefined;
     this.restoreMarkFocus = undefined;
   }
@@ -279,10 +281,12 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   render(options: SvgChartOptions): TemplateResult {
-    this.staleDetail = false;
-    if (this.options?.withDataTable !== options.withDataTable || this.options?.dataTableToggle !== options.dataTableToggle) {
+    this.released = false;
+    const { withDataTable, dataTableToggle } = options;
+    if (this.disclosure?.withDataTable !== withDataTable || this.disclosure.dataTableToggle !== dataTableToggle) {
       this.expanded = null;
     }
+    this.disclosure = { withDataTable, dataTableToggle };
     this.options = options;
     this.errorText = options.status?.part === 'error' ? options.status.text : '';
     const marks = options.status ? [] : options.marks;

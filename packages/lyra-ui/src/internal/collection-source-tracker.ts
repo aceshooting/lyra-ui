@@ -4,17 +4,29 @@ type TrackedSource = { objects: WeakSet<object> } | { primitive: unknown };
 export class CollectionSourceTracker {
   private readonly sources = new Map<string, TrackedSource>();
 
+  /** {@link matches}, recording `value` as the source when it is new. */
   isRebind(name: string, value: unknown, current: unknown): boolean {
+    if (this.matches(name, value, current)) return true;
+    this.record(name, value);
+    return false;
+  }
+
+  /** Whether `value` is the current snapshot or the recorded source, without recording it. A
+   *  setter whose normalization can be re-entered checks with this, publishes, then records. */
+  matches(name: string, value: unknown, current: unknown): boolean {
     if (value === current) return true;
     const previous = this.sources.get(name);
-    if ((typeof value === 'object' && value !== null) || typeof value === 'function') {
-      if (previous && 'objects' in previous && previous.objects.has(value)) return true;
-      this.sources.set(name, { objects: new WeakSet([value]) });
-    } else {
-      if (previous && 'primitive' in previous && previous.primitive === value) return true;
-      this.sources.set(name, { primitive: value });
-    }
-    return false;
+    if (!previous) return false;
+    return (typeof value === 'object' && value !== null) || typeof value === 'function'
+      ? 'objects' in previous && previous.objects.has(value)
+      : 'primitive' in previous && previous.primitive === value;
+  }
+
+  /** Remembers `value` as the source of the snapshot just published for `name`. */
+  record(name: string, value: unknown): void {
+    this.sources.set(name, (typeof value === 'object' && value !== null) || typeof value === 'function'
+      ? { objects: new WeakSet([value]) }
+      : { primitive: value });
   }
 }
 

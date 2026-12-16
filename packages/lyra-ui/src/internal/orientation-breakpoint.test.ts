@@ -532,3 +532,11 @@ describe('CollapseBreakpointController', () => {
     }
   });
 });
+
+describe('OrientationBreakpointController with a foreign basis', () => {
+  it('treats it as container basis in both the comparison and the observation', async () => {
+    const orientation = new OrientationBreakpointController(await makeHost(), () => {});
+    orientation.configure(500, 'page' as never);
+    expect([orientation.containerObservationEnabled, orientation.isBelow(400), orientation.isBelow(600)]).to.deep.equal([true, true, false]);
+  });
+});

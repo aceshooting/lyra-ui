@@ -22,6 +22,34 @@ type NativeTextElement = HTMLInputElement | HTMLTextAreaElement;
 type NativeSelectionDirection = 'forward' | 'backward' | 'none';
 
 /**
+ * Writes a host value into its native text control before the render that would, once per new value.
+ * Text that differs without a newer host value stays: a password manager, an extension or a
+ * composition can put it there ahead of its `input` event.
+ */
+export class NativeTextSync {
+  private control: NativeTextElement | undefined;
+  private text = '';
+
+  /** Writes `text` unless `control` already received it, for a native read or edit in this task. */
+  write(control: NativeTextElement, text: string): void {
+    if (control === this.control && text === this.text) return;
+    this.rendered(control, text);
+    if (control.value !== text) control.value = text;
+  }
+
+  /** Records that a render wrote `text` into `control`. */
+  rendered(control: NativeTextElement | null | undefined, text: string): void {
+    this.control = control ?? undefined;
+    this.text = text;
+  }
+
+  /** Lets the next {@link write} through even for the same text, as a form reset restores it. */
+  invalidate(): void {
+    this.control = undefined;
+  }
+}
+
+/**
  * Property descriptors forwarding the native selection API (`selectionStart`, `selectionEnd`,
  * `selectionDirection`, and with `methods` also `setSelectionRange()` and `select()`) to the
  * control's inner field. Reads are `null` and writes are no-ops while no field is rendered. Install

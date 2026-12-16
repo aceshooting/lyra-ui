@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'કોઈ ડેટા નથી',
   legendTypeShown: '{label} દેખાડવામાં આવ્યું',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'તેના બદલે યાદી બતાવવામાં આવી રહી છે.',
   largeDataInvalid: '{column} અમાન્ય હોવાથી ડેટા બતાવી શકાતો નથી.',
   largeDataLimit: 'ડેટા {limit} ની મર્યાદા કરતાં વધી જતો હોવાથી બતાવી શકાતો નથી.',
+  styleAccentEmerald: 'પન્ના',
+  styleAccentPeridot: 'પેરિડોટ',
+  styleAccentTopaz: 'પોખરાજ',
+  styleAccentRuby: 'માણેક',
+  styleAccentTourmaline: 'ટુરમાલાઇન',
+  styleAccentAmethyst: 'એમેથિસ્ટ',
+  styleAccentAquamarine: 'એક્વામરીન',
+  styleAccentSapphire: 'નીલમ',
+  styleAccentHematite: 'હેમેટાઇટ',
 };
 
 registerLyraLocale('gu', strings);

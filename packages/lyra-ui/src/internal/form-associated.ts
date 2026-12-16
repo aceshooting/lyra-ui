@@ -394,6 +394,21 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
   class FormAssociatedElement extends Base {
     static formAssociated = true;
 
+    // Every subclass reaches `fieldRequired` through `requiredMessage()`, so the mixin adds it to the
+    // inherited English defaults that `localize()` reads (subclasses spread `super.defaultStrings`).
+    static {
+      const inherited = (this as { defaultStrings?: Readonly<LyraLocaleStrings> }).defaultStrings;
+      if (inherited && !Object.hasOwn(inherited, 'fieldRequired')) {
+        // Writable like an ordinary static field: subclasses assign their own `defaultStrings`.
+        Object.defineProperty(this, 'defaultStrings', {
+          configurable: true,
+          writable: true,
+          enumerable: true,
+          value: Object.freeze({ ...inherited, ...FORM_ASSOCIATED_DEFAULT_STRINGS }),
+        });
+      }
+    }
+
     static properties = {
       name: { reflect: true, noAccessor: true, converter: omittedEmptyStringConverter },
       value: { attribute: false, noAccessor: true },
@@ -598,6 +613,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
         hasInteracted: this._hasInteracted,
         barred: this.isBarredFromValidation(),
       });
+      setCustomState(this.internals, 'disabled', this.effectiveDisabled);
       this.publishCustomStates();
     }
 
@@ -645,6 +661,9 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
 
     /** The `valueMissing` message; a subclass with its own catalog key overrides it. */
     protected requiredMessage(): string {
+      // `localize()` honours an unreflected `.locale` and subscribes to catalog changes.
+      const localize = (this as unknown as { localize?: (key: string) => string }).localize;
+      if (typeof localize === 'function') return localize.call(this, 'fieldRequired');
       const overrides = (this as unknown as { strings?: LyraLocaleStrings }).strings;
       return resolveLyraString(
         this,

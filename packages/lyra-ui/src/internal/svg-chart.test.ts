@@ -9,6 +9,7 @@ class StubSvgChart extends LyraElement {
     measure: { width: 200, height: 100 },
   });
   updateRequests = 0;
+  readonly activations: number[] = [];
 
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     this.updateRequests += 1;
@@ -31,7 +32,7 @@ class StubSvgChart extends LyraElement {
       withDataTable: false,
       dataTableToggle: false,
       rtl: false,
-      activate: () => {},
+      activate: index => { this.activations.push(index); },
     });
   }
 }
@@ -62,15 +63,31 @@ describe('SvgChartInteraction disconnect guards', () => {
       plotObserver: { active: boolean };
     };
     el.interaction.hostUpdated();
-    expect(internals.observedPlot).to.equal(undefined);
+    expect(internals.observedPlot === undefined).to.equal(true);
     expect(internals.plotObserver.active).to.equal(false);
     expect(internals.overlay).to.equal(undefined);
 
     // Reconnecting clears the stale pre-disconnect tooltip and restores observation cleanly.
     parent.append(el);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[part="tooltip"]')).to.equal(null);
+    expect(el.shadowRoot!.querySelector('[part="tooltip"]') === null).to.equal(true);
     expect(internals.observedPlot !== undefined).to.equal(true);
+  });
+
+  it('releases its render options and marks on disconnect and renders them again on reconnect', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement(tag('svg-chart-interaction-test-stub')) as StubSvgChart;
+    parent.append(el);
+    await el.updateComplete;
+    const internals = el.interaction as unknown as { options?: unknown; projection?: unknown; indexedMarks?: unknown; marksById: ReadonlyMap<string, unknown> };
+    const held = () => [internals.options, internals.projection, internals.indexedMarks].filter(value => value !== undefined).length + internals.marksById.size;
+    expect(held()).to.be.greaterThan(0);
+    el.remove();
+    expect(held()).to.equal(0);
+    parent.append(el);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<SVGGElement>('g[data-index="1"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(el.activations).to.deep.equal([1]);
   });
 
   it('ignores touch pointerenter and guards pointerleave to the currently hovered mark', async () => {

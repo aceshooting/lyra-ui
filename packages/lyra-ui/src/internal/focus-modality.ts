@@ -107,6 +107,12 @@ export function isKeyboardFocusEvent(event: Event): boolean {
   if (!('activeElement' in root) || activeElementIn(root as unknown as DocumentOrShadowRoot) !== target) {
     return false;
   }
+  return isKeyboardFocusedElement(target);
+}
+
+/** Whether `target`, already focused, counts as focused from the keyboard: the last input in its
+ *  document was not a pointer and it matches `:focus-visible` (or it is a closed-shadow host). */
+export function isKeyboardFocusedElement(target: Element): boolean {
   if (lastInputModality(target.ownerDocument) === 'pointer') return false;
   let visible: boolean;
   try {

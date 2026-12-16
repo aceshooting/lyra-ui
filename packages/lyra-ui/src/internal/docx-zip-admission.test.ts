@@ -64,4 +64,15 @@ describe('DOCX ZIP admission', () => {
       expect(() => inspectDocxZip(archive(entry, undefined, invalid), undefined, false)).to.throw(DocxZipAdmissionError, 'invalid-document');
     }
   });
+
+  it('rejects an end-of-central-directory signature hidden in the archive comment', async () => {
+    const entry = await zipEntry('word/document.xml', '<document/>');
+    const valid = archive(entry);
+    // A second end record inside the comment is what last-signature readers open instead.
+    const hidden = concatBytes(endRecord({ records: 0, directoryOffset: 0, directorySize: 0 }), new Uint8Array([0]));
+    const polyglot = concatBytes(valid, hidden);
+    new DataView(polyglot.buffer).setUint16(valid.length - 2, hidden.length, true);
+    expect(inspectDocxZip(valid, undefined, false)).to.have.length(1);
+    expect(() => inspectDocxZip(polyglot, undefined, false)).to.throw(DocxZipAdmissionError, 'invalid-document');
+  });
 });

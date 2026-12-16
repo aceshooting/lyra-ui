@@ -1,4 +1,4 @@
-import { expect, fixture, oneEvent } from '@open-wc/testing';
+import { expect, fixture, oneEvent, waitUntil } from '@open-wc/testing';
 import { html } from 'lit';
 import { LyraElement } from './lyra-element.js';
 import * as anchorTarget from './anchor-target.js';
@@ -159,5 +159,43 @@ describe('DocumentAnchorTargetBase', () => {
     } finally {
       el.remove();
     }
+  });
+
+  it('continues a pending anchor retry in the new window after a detached adoption', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="First document"></iframe>`);
+    const el = await fixture<RegionTarget>(html`<lr-anchor-target-base-test-region></lr-anchor-target-base-test-region>`);
+    el.remove();
+    frame.contentDocument!.adoptNode(el);
+    el.setTiming(60_000, 120_000);
+    el.allowRegion = false;
+    const result = el.scrollToAnchor({ kind: 'region', page: 1, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } });
+    await waitUntil(() => el.applied.length === 1);
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    document.adoptNode(el);
+    // The first window's timers die with it.
+    frame.remove();
+    el.allowRegion = true;
+    const outcome = await Promise.race([result, new Promise<string>((resolve) => setTimeout(() => resolve('pending'), 1000))]);
+    expect([outcome, el.applied.length]).to.deep.equal([true, 2]);
+  });
+
+  it('observes selections in its new document after a detached adoption', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="First document"></iframe>`);
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-anchor-target-base-test-region></lr-anchor-target-base-test-region></div>`);
+    const el = wrapper.firstElementChild as RegionTarget;
+    el.remove();
+    frame.contentDocument!.adoptNode(el);
+    el.bind();
+    wrapper.append(el);
+    const restore = selectContent(el);
+    let selections = 0;
+    el.addEventListener('lr-text-select', () => { selections += 1; });
+    try {
+      document.dispatchEvent(new Event('selectionchange'));
+      await waitUntil(() => selections === 1, 'the new document reports the selection');
+    } finally {
+      restore();
+    }
+    el.remove();
   });
 });

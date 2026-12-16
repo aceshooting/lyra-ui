@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'M’hemmx data',
   legendTypeShown: '{label} muri',
@@ -230,6 +231,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Minflok qed tintwera lista.',
   largeDataInvalid: 'Id-data ma tistax tintwera għax {column} mhuwiex validu.',
   largeDataLimit: 'Id-data ma tistax tintwera għax taqbeż il-limitu ta’ {limit}.',
+  styleAccentEmerald: 'Żmeralda',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topazju',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalina',
+  styleAccentAmethyst: 'Ametista',
+  styleAccentAquamarine: 'Akwamarina',
+  styleAccentSapphire: 'Żaffir',
+  styleAccentHematite: 'Ematite',
 };
 
 registerLyraLocale('mt', strings);

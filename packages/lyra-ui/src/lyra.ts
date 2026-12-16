@@ -1512,18 +1512,14 @@ export type {
   LyraSwatchPickerChangeRequestDetail,
   SwatchPickerItem,
 } from './components/forms/swatch-picker/swatch-picker.class.js';
-export {
-  DEFAULT_GEMSTONE,
-  GEMSTONE_KEYS,
-  GEMSTONES,
-  gemstoneGlyph,
-} from './theme/gemstones.js';
+export { DEFAULT_GEMSTONE, GEMSTONE_KEYS, GEMSTONES } from './theme/gemstones-data.js';
+export { gemstoneGlyph } from './theme/gemstones.js';
 export type { LyraContrastPreference, LyraMotionPreference } from './theme/preferences.js';
 export type { LyraChartPaletteName } from './theme/options/charts.js';
 export type { LyraElevationPresetName } from './theme/options/elevation.js';
 export type { LyraShapePresetName } from './theme/options/shape.js';
 export type { LyraTypographyPresetName } from './theme/options/typography.js';
-export type { GemstoneAccent, GemstoneKey } from './theme/gemstones.js';
+export type { GemstoneAccent, GemstoneKey } from './theme/gemstones-data.js';
 export type {
   LyraAccent,
   LyraAccentBackground,
@@ -2604,6 +2600,7 @@ export type {
   LyraTextViewerTarget,
   LyraTextViewerTargetEventMap,
 } from './internal/text-viewer-target.js';
+export type { TextOffsetMapping, TextQuoteScope } from './internal/text-quote.js';
 export type { LyraViewerSource } from './components/viewers/viewer-source.js';
 export type { FocusReturnTarget } from './internal/deferred-focus-return.js';
 export type { OverlayDeactivateOptions } from './internal/overlay-manager.js';

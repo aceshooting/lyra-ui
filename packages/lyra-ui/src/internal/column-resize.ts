@@ -4,7 +4,9 @@ import { capturePointer, releasePointer, togglePointerGesture } from './pointer-
 /** Shared interaction math for vertical column separators. The component owns its width storage
  * and event detail, while this module keeps keyboard and pointer geometry consistent. */
 export function columnResizeWidth(width: number, minimum: number, maximum: number): number {
-  return Math.min(maximum, Math.max(minimum, width));
+  const bounded = Math.min(maximum, Math.max(minimum, width));
+  // Only NaN, or an infinite width on a column without a maximum, is still not a usable width here.
+  return Number.isFinite(bounded) ? bounded : minimum;
 }
 
 export function columnResizePointerWidth(
@@ -15,7 +17,9 @@ export function columnResizePointerWidth(
   minimum: number,
   maximum: number,
 ): number {
-  return columnResizeWidth(startWidth + (clientX - startX) * (rtl ? -1 : 1), minimum, maximum);
+  // Travel that cannot be measured leaves the width where the drag started.
+  const travel = Number.isFinite(clientX - startX) ? clientX - startX : 0;
+  return columnResizeWidth(startWidth + travel * (rtl ? -1 : 1), minimum, maximum);
 }
 
 /** Return undefined for keys that belong to navigation rather than the separator. */
@@ -84,6 +88,8 @@ export class ColumnResizePointerSession {
   private readonly handleMove = (event: PointerEvent): void => {
     if (event.pointerId !== this.active?.pointerId || this.seenMoves.has(event)) return;
     this.seenMoves.add(event);
+    // A position that cannot be measured is not a move, so it must not preview a width.
+    if (!Number.isFinite(event.clientX)) return;
     this.onMove(event);
   };
 

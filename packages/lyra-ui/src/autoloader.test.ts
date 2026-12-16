@@ -395,11 +395,11 @@ describe('autoloader', () => {
     const pending = new Promise<void>(resolve => { release = resolve; });
     const loaded: string[] = [];
     override('lr-kbd', async () => class extends win.HTMLElement {});
-    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', async () => {
+    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', { load: async () => {
       await pending;
       companion.attachShadow({ mode: 'open' }).append(doc.createElement('lr-kbd'));
       loaded.push('companion');
-    }]]));
+    } }]]));
     const scopedHost = doc.createElement('div');
     doc.body.append(scopedHost);
     const shadow = scopedHost.attachShadow({ mode: 'open' });
@@ -415,6 +415,25 @@ describe('autoloader', () => {
     expect(loaded).to.deep.equal(['companion']);
     expect(typeof win.customElements.get('lr-kbd')).to.equal('function');
     expect(companion.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(false);
+  });
+
+  it('applies each scan\'s own optional peers to the integrations of a document', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Integration peers"></iframe>`);
+    const doc = frame.contentDocument!;
+    const loaded: string[] = [];
+    const entry = (name: string, peer?: string) => [name, { peer, load: async () => void loaded.push(name) }] as const;
+    installAutoloaderIntegrations(doc, new Map([entry('lr-first', 'peer-a'), entry('lr-second', 'peer-b'), entry('lr-third')]), new Set(['peer-b']));
+    const container = doc.createElement('div');
+    container.append(doc.createElement('lr-first'), doc.createElement('lr-second'), doc.createElement('lr-third'));
+    const scan = async (options?: Parameters<typeof discover>[1]) => {
+      loaded.length = 0;
+      await discover(container, options);
+      return loaded.slice().sort();
+    };
+    expect(await scan(), 'a scan that names no peers uses the document default').to.deep.equal(['lr-second', 'lr-third']);
+    expect(await scan({ optionalPeers: ['peer-a'] })).to.deep.equal(['lr-first', 'lr-third']);
+    expect(await scan({ optionalPeers: [] })).to.deep.equal(['lr-third']);
+    expect(await scan({ optionalPeers: 'all' })).to.deep.equal(['lr-first', 'lr-second', 'lr-third']);
   });
 
   it('still defines the host when one composed child fails to import', async () => {
@@ -1103,6 +1122,41 @@ describe('autoloader', () => {
     expect(customElements.get(tag)).to.be.a('function');
   });
 
+  it('loads a tag whose optional peers only add to it, and needs just the minimum of the others', async () => {
+    const probe = async (tag: AutoloadableTagName, optionalPeers?: readonly string[]): Promise<boolean> => {
+      override(tag, async () => constructorForTag());
+      const host = await fixture<HTMLElement>(html`<section></section>`);
+      const shadow = host.attachShadow({ mode: 'open' });
+      const registry = createScopedRegistry();
+      Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
+      shadow.append(document.createElement(tag));
+      try {
+        await discover(host, optionalPeers === undefined ? undefined : { optionalPeers });
+        return typeof registry.get(tag) === 'function';
+      } finally {
+        delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+      }
+    };
+
+    for (const tag of [
+      'lr-icon', 'lr-icon-button', 'lr-combobox', 'lr-description-list', 'lr-help', 'lr-image-viewer',
+      'lr-video', 'lr-video-playlist', 'lr-data-view', 'lr-code-block', 'lr-dashboard-grid',
+    ] as const) {
+      expect(await probe(tag), `${tag} with the default policy`).to.equal(true);
+    }
+    for (const [tag, partial, minimum] of [
+      ['lr-map', ['dompurify'], ['@aceshooting/lyra-map']],
+      ['lr-map', [], ['maplibre-gl']],
+      ['lr-geojson-viewer', ['@aceshooting/lyra-map'], ['maplibre-gl']],
+      ['lr-line-chart', ['chartjs-plugin-zoom'], ['chart.js']],
+      ['lr-markdown-core', ['marked'], ['marked', 'dompurify']],
+    ] as const) {
+      expect(await probe(tag), `${tag} with the default policy`).to.equal(false);
+      expect(await probe(tag, partial), `${tag} with ${partial.join(', ')}`).to.equal(false);
+      expect(await probe(tag, minimum), `${tag} with ${minimum.join(', ')}`).to.equal(true);
+    }
+  });
+
   it('accepts any one whole interchangeable peer group for the spreadsheet viewer', async () => {
     const tag = 'lr-spreadsheet-viewer';
     let calls = 0;
@@ -1297,34 +1351,34 @@ describe('autoloader', () => {
   });
 
   it('accepts a structural ReadonlySet from outside the ambient Set realm', async () => {
-    const tag = 'lr-code-block';
+    const tag = 'lr-emoji-picker';
     let calls = 0;
     override(tag, async () => {
       calls += 1;
       return constructorForTag();
     });
-    const root = await fixture<HTMLElement>(html`<div><lr-code-block></lr-code-block></div>`);
+    const root = await fixture<HTMLElement>(html`<div><lr-emoji-picker></lr-emoji-picker></div>`);
     class StructuralPeers implements ReadonlySet<string> {
       readonly size = 1;
 
       has(peer: string): boolean {
-        return peer === 'shiki';
+        return peer === 'emoji-picker-element-data';
       }
 
       forEach(
         callback: (value: string, key: string, set: ReadonlySet<string>) => void,
         thisArg?: unknown,
       ): void {
-        callback.call(thisArg, 'shiki', 'shiki', this);
+        callback.call(thisArg, 'emoji-picker-element-data', 'emoji-picker-element-data', this);
       }
 
       *entries() {
-        yield ['shiki', 'shiki'] as [string, string];
+        yield ['emoji-picker-element-data', 'emoji-picker-element-data'] as [string, string];
         return undefined;
       }
 
       *keys() {
-        yield 'shiki';
+        yield 'emoji-picker-element-data';
         return undefined;
       }
 
@@ -1801,7 +1855,7 @@ describe('autoloader integration failures', () => {
     const failure = new Error('synthetic integration failure');
     override('lr-card', async () => class extends win.HTMLElement {});
     override('lr-badge', async () => class extends win.HTMLElement {});
-    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', async () => { throw failure; }]]));
+    installAutoloaderIntegrations(doc, new Map([['lr-gen-view', { load: async () => { throw failure; } }]]));
     const companion = doc.createElement('lr-gen-view');
     const valid = doc.createElement('lr-card');
     Object.defineProperty(valid, 'updateComplete', {
@@ -1833,9 +1887,9 @@ describe('autoloader integration failures', () => {
     installAutoloaderIntegrations(
       doc,
       new Map([
-        ['lr-gen-view', async () => { throw firstError; }],
-        ['lr-doc-view', async () => { throw secondError; }],
-        ['lr-card', async () => { globalCalls += 1; }],
+        ['lr-gen-view', { load: async () => { throw firstError; } }],
+        ['lr-doc-view', { load: async () => { throw secondError; } }],
+        ['lr-card', { load: async () => { globalCalls += 1; } }],
       ]),
     );
     // Scoped shadow root owns a separate registry so global integrations do not apply there.

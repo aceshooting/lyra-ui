@@ -43,7 +43,7 @@ describe('installHappyDomFormAssociatedShims', () => {
     expect(stub.validity.valid).to.be.true;
     expect(() => stub.checkValidity()).to.not.throw();
     expect(() => stub.reportValidity()).to.not.throw();
-    expect(stub.form).to.be.null;
+    expect(stub.form === null).to.equal(true);
     expect(stub.labels.length).to.equal(0);
     expect(stub.validationMessage).to.equal('');
     expect(stub.willValidate).to.be.true;
@@ -60,7 +60,7 @@ describe('installHappyDomFormAssociatedShims', () => {
     // position every time, the same way the platform's own ElementInternals.form getter does.
     const host = document.createElement('div');
     const stub = installStubInternalsForTest(host); // "attachInternals()", host not yet inserted
-    expect(stub.form, 'not yet inserted anywhere').to.be.null;
+    expect(stub.form === null, 'not yet inserted anywhere').to.equal(true);
 
     const form = document.createElement('form');
     form.appendChild(host);
@@ -74,7 +74,7 @@ describe('installHappyDomFormAssociatedShims', () => {
     }
 
     host.remove();
-    expect(stub.form, 'removed from the form again').to.be.null;
+    expect(stub.form === null, 'removed from the form again').to.equal(true);
   });
 
   it('installs a stub whose setValidity accepts every call shape AnchoredValidityController uses without throwing', () => {
@@ -473,7 +473,7 @@ describe('Happy DOM shims installed over missing native APIs', () => {
       const restore = installHappyDomShadowFocusShim();
       try {
         const detached = document.createElement('div').attachShadow({ mode: 'open' });
-        expect(detached.activeElement).to.equal(null);
+        expect(detached.activeElement === null).to.equal(true);
       } finally {
         restore();
       }
@@ -493,6 +493,21 @@ describe('Happy DOM shims installed over missing native APIs', () => {
         expect(root.styleSheets.length).to.equal(2);
         expect(root.styleSheets[1]).to.equal(root.styleSheets.item(1));
         expect([...root.styleSheets].length).to.equal(2);
+
+        root.innerHTML = '<style>a{color:red}</style><style>b{color:blue}</style><style>i{color:green}</style>';
+        const query = root.querySelectorAll.bind(root);
+        let queries = 0;
+        Object.defineProperty(root, 'querySelectorAll', {
+          configurable: true,
+          value: (selector: string) => { queries += 1; return query(selector); },
+        });
+        const selectors: string[] = [];
+        for (const sheet of root.styleSheets) {
+          if (selectors.length === 0) root.querySelector('style')!.remove();
+          selectors.push((sheet.cssRules[0] as CSSStyleRule | undefined)?.selectorText ?? 'detached');
+        }
+        expect(selectors.slice(1), 'removing a visited style skips no later sheet').to.deep.equal(['b', 'i']);
+        expect(queries, 'one query per iteration').to.equal(1);
       } finally {
         host.remove();
       }

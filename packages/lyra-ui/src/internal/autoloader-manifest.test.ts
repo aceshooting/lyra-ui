@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES, AUTOLOADER_OPTIONAL_PEERS } from './autoloader-manifest.js';
+import { AUTOLOADER_MINIMUM_PEERS, AUTOLOADER_OPTIONAL_PEERS } from './autoloader-manifest.js';
 import { AUTOLOADER_TAGS, type AutoloadableTagName } from './autoloader-tags.js';
 import { COMPONENT_LOADERS } from './component-loaders.generated.js';
 
@@ -76,15 +76,18 @@ describe('autoloader manifest', () => {
     expect(failures).to.deep.equal([]);
   });
 
-  it('lists interchangeable peer groups that cover exactly each tag\'s optional peers', () => {
+  it('lists minimum peer groups drawn from each tag\'s optional peers', () => {
     const failures: string[] = [];
-    for (const [tag, groups] of Object.entries(AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES)) {
+    for (const [tag, groups] of Object.entries(AUTOLOADER_MINIMUM_PEERS)) {
       const peers = AUTOLOADER_OPTIONAL_PEERS[tag as keyof typeof AUTOLOADER_OPTIONAL_PEERS] ?? [];
-      const union = [...new Set(groups!.flat())].sort();
-      if (groups!.length < 2 || groups!.some((group) => group.length === 0)) failures.push(`${tag}: needs two or more non-empty groups`);
-      if (union.join('\u0000') !== [...peers].join('\u0000')) failures.push(`${tag}: groups do not cover exactly its peers`);
+      if (groups!.length === 0) failures.push(`${tag}: needs at least one group`);
+      if (groups!.length > 1 && groups!.some((group) => group.length === 0)) failures.push(`${tag}: an empty group makes the others pointless`);
+      if (groups!.flat().some((peer) => !peers.includes(peer))) failures.push(`${tag}: names a peer it does not load`);
+      if (groups!.length === 1 && groups![0]!.length === peers.length) failures.push(`${tag}: repeats its whole peer list`);
     }
     expect(failures).to.deep.equal([]);
-    expect(AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES['lr-spreadsheet-viewer']).to.deep.equal([['fflate', 'saxes'], ['xlsx']]);
+    expect(AUTOLOADER_MINIMUM_PEERS['lr-spreadsheet-viewer']).to.deep.equal([['fflate', 'saxes'], ['xlsx']]);
+    expect(AUTOLOADER_MINIMUM_PEERS['lr-map']).to.deep.equal([['@aceshooting/lyra-map'], ['maplibre-gl']]);
+    expect(AUTOLOADER_MINIMUM_PEERS['lr-icon']).to.deep.equal([[]]);
   });
 });

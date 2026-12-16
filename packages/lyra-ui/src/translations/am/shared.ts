@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'ምንም ውሂብ የለም',
   legendTypeShown: '{label} ታይቷል',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'በምትኩ ዝርዝር እየታየ ነው።',
   largeDataInvalid: '{column} ልክ ስላልሆነ ውሂቡን ማሳየት አይቻልም።',
   largeDataLimit: 'ውሂቡ ከ{limit} ገደብ ስለሚበልጥ ማሳየት አይቻልም።',
+  styleAccentEmerald: 'ኤመራልድ',
+  styleAccentPeridot: 'ፔሪዶት',
+  styleAccentTopaz: 'ቶፓዝ',
+  styleAccentRuby: 'ሩቢ',
+  styleAccentTourmaline: 'ቱርማሊን',
+  styleAccentAmethyst: 'አሜቲስት',
+  styleAccentAquamarine: 'አኳማሪን',
+  styleAccentSapphire: 'ሰንፔር',
+  styleAccentHematite: 'ሄማታይት',
 };
 
 registerLyraLocale('am', strings);

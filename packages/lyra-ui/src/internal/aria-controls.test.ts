@@ -160,7 +160,8 @@ it('clears supported reflected lists for falsy controls and descriptions', async
 
   syncAriaControlsElements(root, target, 'clear-reference');
   syncAriaControlsElements(root, target, null);
-  expect([target.ariaControlsElements ?? null, target.hasAttribute('aria-controls')]).to.deep.equal([null, false]);
+  expect(target.ariaControlsElements == null).to.equal(true);
+  expect(target.hasAttribute('aria-controls')).to.equal(false);
   expect(syncAriaDescribedByElements(root, target, 'clear-reference')).to.equal(true);
   expect(syncAriaDescribedByElements(root, target, null)).to.equal(false);
   expect(target.ariaDescribedByElements === null).to.equal(true);
@@ -173,7 +174,7 @@ it('resolves no ID references when the host is its detached element root', () =>
   reference.id = 'detached-reference';
   host.append(target, reference);
 
-  expect(resolveIdReferencesIn(host, reference.id)).to.deep.equal([]);
+  expect(resolveIdReferencesIn(host, reference.id).length).to.equal(0);
   expect(syncAriaDescribedByElements(host, target, reference.id)).to.equal(false);
 });
 

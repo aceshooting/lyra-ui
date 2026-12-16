@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
+import { hostAriaLabel } from './a11y.js';
 import { resolveValidityAnchor } from './anchored-validity.js';
 import { isAriaTrue } from './aria-values.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
@@ -571,6 +572,10 @@ export class ExternalLabelController implements ReactiveController {
   private activating = false;
   /** Coalesces the post-update re-apply that runs after a component's own `updated()` hook. */
   private pendingPostUpdateApply = false;
+  /** Label text read by the last `refresh()`, reused by the post-update re-apply of the same
+   *  render. Every `refresh()` reads it again, so content no observer reports is still picked up
+   *  at the next render. */
+  private labelTextCache?: string;
 
   constructor(private readonly host: ExternalLabelHost & ReactiveControllerHost) {}
 
@@ -590,6 +595,7 @@ export class ExternalLabelController implements ReactiveController {
       queueMicrotask(() => {
         this.pendingPostUpdateApply = false;
         if (this.host.isConnected && this.labels.length > 0) this.apply();
+        this.labelTextCache = undefined;
       });
     }
   }
@@ -612,6 +618,7 @@ export class ExternalLabelController implements ReactiveController {
       this.labels = next;
       for (const label of this.labels) label.addEventListener('click', this.onLabelClick);
     }
+    this.labelTextCache = undefined;
     this.associationRootSubscription?.update(next);
     this.apply();
   }
@@ -771,12 +778,14 @@ export class ExternalLabelController implements ReactiveController {
       this.release();
       return;
     }
-    if (!hostOwner && this.host.hasAttribute('aria-label')) {
+    // A whitespace-only host `aria-label` names nothing, so it does not block the label; an empty
+    // one is the explicit opt-out and does.
+    const authored = hostOwner ? null : hostAriaLabel(this.host);
+    if (authored !== null) {
       // Host `aria-label` wins over any computed internal name; the component's own forwarding
       // already puts it on the target, so the bridge must not compete with it. When the target
       // already holds the host's authored label, as written or trimmed the way controls forward it,
       // forget the applied record instead of reverting it.
-      const authored = this.host.getAttribute('aria-label');
       const current = this.applied?.target.getAttribute('aria-label');
       if (this.applied && (current === authored || current === normalizeLabel(authored))) {
         this.applied = undefined;
@@ -785,7 +794,7 @@ export class ExternalLabelController implements ReactiveController {
       }
       return;
     }
-    const name = resolveExternalLabelText(this.labels, this.host);
+    const name = (this.labelTextCache ??= resolveExternalLabelText(this.labels, this.host));
     if (name === '') {
       this.release();
       return;

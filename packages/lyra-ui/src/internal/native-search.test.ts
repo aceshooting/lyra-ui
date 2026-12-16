@@ -33,7 +33,7 @@ describe('renderNativeSearch', () => {
       expect(field.hasAttribute(attribute), attribute).to.equal(false);
     }
     expect(field.disabled || field.readOnly).to.equal(false);
-    expect(container.querySelector('button')).to.equal(null);
+    expect(container.querySelector('button') === null).to.equal(true);
   });
 
   it('forwards every native passthrough option to the input', () => {
@@ -81,7 +81,7 @@ describe('renderNativeSearch', () => {
     expect(input().readOnly).to.equal(true);
     input().dispatchEvent(new Event('input', { bubbles: true }));
     expect(values).to.deep.equal([]);
-    expect(container.querySelector('button'), 'a read-only field has nothing to clear').to.equal(null);
+    expect(container.querySelector('button') === null, 'a read-only field has nothing to clear').to.equal(true);
   });
 
   it('clears the field, reports the empty value and returns focus to the input', () => {

@@ -34,15 +34,15 @@ describe('activeElementIn', () => {
       // The whole point: `root?.activeElement` would NOT survive this, because the throw happens
       // inside the getter, after optional chaining has already decided the receiver is non-nullish.
       expect(() => activeElementIn(root)).to.not.throw();
-      expect(activeElementIn(root)).to.equal(null);
+      expect(activeElementIn(root) === null).to.equal(true);
     } finally {
       restore();
     }
   });
 
   it('returns null for a nullish root, so it drops into optional-chained positions', () => {
-    expect(activeElementIn(null)).to.equal(null);
-    expect(activeElementIn(undefined)).to.equal(null);
+    expect(activeElementIn(null) === null).to.equal(true);
+    expect(activeElementIn(undefined) === null).to.equal(true);
   });
 });
 
@@ -105,9 +105,9 @@ describe('shadowFocusTarget', () => {
 
   it('returns null when nothing in the root is focused or there is no root', async () => {
     const host = (await fixture(html`<div></div>`)) as HTMLElement;
-    expect(shadowFocusTarget(host)).to.equal(null);
+    expect(shadowFocusTarget(host) === null).to.equal(true);
     host.attachShadow({ mode: 'open' }).append(document.createElement('button'));
-    expect(shadowFocusTarget(host)).to.equal(null);
+    expect(shadowFocusTarget(host) === null).to.equal(true);
   });
 
   it('returns null for a detached host without reading activeElement', () => {
@@ -122,7 +122,7 @@ describe('shadowFocusTarget', () => {
       },
     });
     try {
-      expect(shadowFocusTarget(host)).to.equal(null);
+      expect(shadowFocusTarget(host) === null).to.equal(true);
       expect(reads).to.equal(0);
     } finally {
       delete (root as unknown as Record<string, unknown>)['activeElement'];
@@ -143,7 +143,7 @@ it('safeDeepActiveElement descends nested shadow roots and stops at an unreadabl
   } finally {
     restore();
   }
-  expect(safeDeepActiveElement(null)).to.equal(null);
+  expect(safeDeepActiveElement(null) === null).to.equal(true);
 });
 
 it('accepts genuine elements from frame and inert documents while rejecting other native nodes', async () => {

@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'कोणताही डेटा नाही',
   legendTypeShown: '{label} दाखवले',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'त्याऐवजी यादी दाखवली जात आहे.',
   largeDataInvalid: '{column} अवैध असल्यामुळे डेटा दाखवता येत नाही.',
   largeDataLimit: 'डेटा {limit} च्या मर्यादेपेक्षा जास्त असल्यामुळे दाखवता येत नाही.',
+  styleAccentEmerald: 'पाचू',
+  styleAccentPeridot: 'पेरिडॉट',
+  styleAccentTopaz: 'पुष्कराज',
+  styleAccentRuby: 'माणिक',
+  styleAccentTourmaline: 'टूमलाइन',
+  styleAccentAmethyst: 'ॲमेथिस्ट',
+  styleAccentAquamarine: 'ॲक्वामरीन',
+  styleAccentSapphire: 'नीलम',
+  styleAccentHematite: 'हेमटाइट',
 };
 
 registerLyraLocale('mr', strings);

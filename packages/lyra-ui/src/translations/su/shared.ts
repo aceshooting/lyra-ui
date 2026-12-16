@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Teu aya data',
   legendTypeShown: '{label} dipintonkeun',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Daptar dipintonkeun gaganti.',
   largeDataInvalid: 'Data teu bisa dipintonkeun sabab {column} teu valid.',
   largeDataLimit: 'Data teu bisa dipintonkeun sabab ngaleuwihan wates {limit}.',
+  styleAccentEmerald: 'Zamrud',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topas',
+  styleAccentRuby: 'Mirah',
+  styleAccentTourmaline: 'Turmalin',
+  styleAccentAmethyst: 'Kecubung',
+  styleAccentAquamarine: 'Akuamarin',
+  styleAccentSapphire: 'Safir',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('su', strings);

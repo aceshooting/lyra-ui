@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing';
 import { attachInternalsSafely } from './element-internals.js';
 
 function expectFallbackInternals(internals: ElementInternals): void {
-  expect(internals.form).to.equal(null);
+  expect(internals.form === null).to.equal(true);
   expect(internals.willValidate).to.equal(false);
   expect(internals.checkValidity()).to.equal(true);
 }

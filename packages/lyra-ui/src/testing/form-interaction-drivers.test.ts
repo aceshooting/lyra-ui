@@ -165,6 +165,33 @@ describe('form interaction drivers', () => {
     expect(malformed).to.be.true;
   });
 
+  it('keeps a time a listener replaced without committing over it', async () => {
+    const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`<lr-date-time-input></lr-date-time-input>`);
+    const time = el.shadowRoot!.querySelector('lr-time-input')!;
+    let commits = 0;
+    time.addEventListener('lr-change', () => { commits++; });
+    time.addEventListener('lr-input', () => { time.value = '09:00'; }, { once: true });
+    await typeIntoControl(el, '2026-03-04T13:45');
+    expect(time.value).to.equal('09:00');
+    expect(commits).to.equal(0);
+    await typeIntoControl(el, '2026-03-04T13:45:30.5');
+    expect(time.value).to.equal('13:45:30.500');
+    expect(commits).to.equal(1);
+  });
+
+  it('leaves a search field alone once a beforeinput listener edits or removes it', async () => {
+    const list = await fixture<HTMLElementTagNameMap['lr-thread-list']>(html`<lr-thread-list searchable .threads=${[{ id: 't1', title: 'Budget', timestamp: new Date() }]}></lr-thread-list>`);
+    const field = list.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    let inputs = 0;
+    field.addEventListener('input', () => { inputs++; });
+    list.addEventListener('beforeinput', () => { field.value = 'mine'; }, { once: true });
+    await typeIntoSearch(list, 'budget');
+    expect(field.value).to.equal('mine');
+    list.addEventListener('beforeinput', () => { list.remove(); }, { once: true });
+    await typeIntoSearch(list, 'budget');
+    expect(inputs).to.equal(0);
+  });
+
   it('refuses a readonly or disabled date-time input', async () => {
     const el = await fixture<HTMLElementTagNameMap['lr-date-time-input']>(html`<lr-date-time-input></lr-date-time-input>`);
     for (const flag of ['readonly', 'disabled'] as const) {

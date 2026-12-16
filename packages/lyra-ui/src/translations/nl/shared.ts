@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Geen gegevens',
   legendTypeShown: '{label} weergegeven',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'In plaats daarvan wordt een lijst getoond.',
   largeDataInvalid: 'De gegevens kunnen niet worden weergegeven omdat {column} ongeldig is.',
   largeDataLimit: 'De gegevens kunnen niet worden weergegeven omdat ze de limiet van {limit} overschrijden.',
+  styleAccentEmerald: 'Smaragd',
+  styleAccentPeridot: 'Peridoot',
+  styleAccentTopaz: 'Topaas',
+  styleAccentRuby: 'Robijn',
+  styleAccentTourmaline: 'Toermalijn',
+  styleAccentAmethyst: 'Amethist',
+  styleAccentAquamarine: 'Aquamarijn',
+  styleAccentSapphire: 'Saffier',
+  styleAccentHematite: 'Hematiet',
 };
 
 registerLyraLocale('nl', strings);

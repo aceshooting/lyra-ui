@@ -113,7 +113,8 @@ function baseUnitSymbol(formatter: Intl.NumberFormat, unit: string): string {
 const IEC_PREFIXES = ['', 'Ki', 'Mi', 'Gi', 'Ti', 'Pi'] as const;
 type IecUnitLabel = (values: { prefix: string; symbol: string }) => string;
 
-function formatIecAmount(locale: string, amount: number | string, result: ByteFormatResult, formatUnitLabel?: IecUnitLabel): string {
+/** `locale` is the `Intl` locale; `messageLocale` is the unsanitized tag catalogs are keyed by. */
+function formatIecAmount(locale: string, messageLocale: string | undefined, amount: number | string, result: ByteFormatResult, formatUnitLabel?: IecUnitLabel): string {
   const { options, index } = result;
   const [numerator = 'byte', per] = (options.unit ?? 'byte').split('-per-');
   const bit = numerator.endsWith('bit');
@@ -122,7 +123,7 @@ function formatIecAmount(locale: string, amount: number | string, result: ByteFo
   const symbol = baseUnitSymbol(baseFormat, base) || (bit ? 'bit' : 'B');
   const values = { prefix: IEC_PREFIXES[index]!, symbol };
   const label = formatUnitLabel ? formatUnitLabel(values) : resolveLyraStringWithLocale(
-    () => locale, 'formatIecUnit', undefined, undefined, values, { formatIecUnit: '{prefix}{symbol}' },
+    () => messageLocale ?? locale, 'formatIecUnit', undefined, undefined, values, { formatIecUnit: '{prefix}{symbol}' },
   );
   const parts = (getNumberFormat(locale, options) as unknown as PartsFormat).formatToParts(amount);
   if (!per) return parts.map(part => part.type === 'unit' ? label : part.value).join('');
@@ -170,7 +171,7 @@ function formatIecAmount(locale: string, amount: number | string, result: ByteFo
  *  beside `1.5 kB`), keeping the short pattern's spacing and order. */
 export function formatByteAmount(locale: string | undefined, amount: number | string, result: ByteFormatResult, formatUnitLabel?: IecUnitLabel): string {
   const language = resolveActiveOrExplicitLocale(locale);
-  if (result.iec) return formatIecAmount(resolveIntlLocale(language), amount, result, formatUnitLabel);
+  if (result.iec) return formatIecAmount(resolveIntlLocale(language), language, amount, result, formatUnitLabel);
   const formatter = getNumberFormat(language, result.options);
   const [numerator = '', per] = String(result.options.unit).split('-per-');
   const symbol = result.index === 0 && result.options.unitDisplay === 'short' &&

@@ -56,7 +56,7 @@ describe('LyraElement without Lit hydrate support', () => {
     const warnings = await captureDevWarnings(async () => {
       defineDemo(name);
       await host.updateComplete;
-    });
+    }, ['lyra-hydration:']);
 
     const root = host.shadowRoot!;
     const children = [...root.children].map((node) => `${node.localName}${node.getAttribute('part') ? `[part=${node.getAttribute('part')}]` : ''}`);
@@ -69,7 +69,8 @@ describe('LyraElement without Lit hydrate support', () => {
     expect(root.querySelectorAll('button').length).to.equal(1);
     expect(root.querySelector('button')!.textContent).to.equal('Updated');
 
-    expect(warnings.filter((message) => message.includes('hydration.js'))).to.have.length(1);
+    expect(warnings).to.have.length(1);
+    expect(warnings[0]).to.contain('hydration.js');
     expect(warnings[0]).to.contain(`<${name}>`);
   });
 
@@ -89,7 +90,7 @@ describe('LyraElement without Lit hydrate support', () => {
     await captureDevWarnings(async () => {
       customElements.define(name, DemoSeeded);
       await host.updateComplete;
-    });
+    }, ['lyra-hydration:']);
     const buttons = [...host.shadowRoot!.querySelectorAll('button')].map((button) => button.textContent);
     expect(buttons).to.deep.equal(['Server']);
   });
@@ -101,7 +102,7 @@ describe('LyraElement without Lit hydrate support', () => {
       defineDemo(name);
       await Promise.all(hosts.map((host) => host.updateComplete));
       for (const host of hosts) expect(host.shadowRoot!.querySelectorAll('button').length).to.equal(1);
-    });
+    }, ['lyra-hydration:']);
     expect(warnings).to.have.length(1);
     expect(warnings[0]).to.contain('hydration.js');
   });
@@ -113,7 +114,7 @@ describe('LyraElement without Lit hydrate support', () => {
     await captureDevWarnings(async () => {
       defineDemo(name);
       await host.updateComplete;
-    });
+    }, ['lyra-hydration:']);
     expect(host.hasAttribute('aria-label')).to.equal(false);
     expect(host.hasAttribute('hydrate-internals-aria-label')).to.equal(false);
     expect(host.getAttribute('title')).to.equal('kept');

@@ -54,7 +54,7 @@ describe('observeTextSelection', () => {
     expect(textSelectionShadowRoots(host, content).length).to.equal(1);
     expect(textSelectionShadowRoots(host, content)[0] === root).to.equal(true);
     const page = await fixture<HTMLDivElement>(html`<div><span>light</span></div>`);
-    expect(textSelectionShadowRoots(page, page.firstElementChild!)).to.deep.equal([]);
+    expect(textSelectionShadowRoots(page, page.firstElementChild!).length).to.equal(0);
   });
 
   it('delivers a cancelled drag during capture and releases the document listeners', async () => {

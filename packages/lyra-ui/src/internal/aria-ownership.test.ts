@@ -21,7 +21,7 @@ it('filters non-aria-prefixed keys and null/undefined values out of the attribut
 
 it('accepts a null initial target and applies its contribution once retargeted', () => {
   const lease = acquireAriaOwnership(null, { attributes: { 'aria-label': 'Generated' } });
-  expect(lease.target).to.equal(null);
+  expect(lease.target === null).to.equal(true);
 
   const target = document.createElement('button');
   document.body.append(target);
@@ -499,7 +499,7 @@ it('uses serialized relationships in a defaultView-less document with hostile re
   lease.release();
   lease.release();
   lease.update(target, contribution);
-  expect(lease.target).to.equal(null);
+  expect(lease.target === null).to.equal(true);
   expect(target.hasAttribute('aria-expanded')).to.equal(false);
   expect(target.hasAttribute('aria-controls')).to.equal(false);
   expect(target.hasAttribute('aria-describedby')).to.equal(false);

@@ -164,6 +164,11 @@ async function replaceNativeText(control: NativeTextEditorHost, text: string): P
   await settleRender(control);
 }
 
+/** Whether two `HH:mm[:ss[.SSS]]` values name the same time; the time editor normalizes precision. */
+function isSameTime(a: string, b: string): boolean {
+  return a === b || Date.parse(`1970-01-01T${a}`) === Date.parse(`1970-01-01T${b}`);
+}
+
 const DATE_TIME_TEXT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/;
 
 async function replaceDateTime(control: LyraDateTimeInput, text: string): Promise<void> {
@@ -189,8 +194,12 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
     // The time editor accepts native entry through its form-autofill input; it commits `input`
     // then `change` exactly as the browser's own time field does.
     autofill.value = time;
+    const draft = autofill.value;
     autofill.dispatchEvent(new view.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data: time }));
+    await settleRender(control);
     await settleRender(timeField);
+    if (!control.isConnected || control.effectiveDisabled || control.readonly || !autofill.isConnected ||
+        timeField.effectiveDisabled || timeField.readonly || !isSameTime(timeField.value, draft)) return;
     autofill.dispatchEvent(new view.Event('change', { bubbles: true }));
   }
   await settleRender(control);
@@ -218,8 +227,9 @@ export async function typeIntoControl(
  * Types into the native `<input type="search">` of a host that renders one in its own shadow root
  * (`<lr-command-palette>` and the searchable lists such as `<lr-thread-list>`). Dispatches a
  * cancelable `beforeinput` and then the `input` the host listens for, so the host runs its own
- * filtering, query event and rendering. A canceled `beforeinput` leaves the field untouched. An
- * unchanged value stays silent. Search fields have no commit step, so no `change` is sent.
+ * filtering, query event and rendering. A canceled `beforeinput` leaves the field untouched, and so
+ * does a `beforeinput` listener that disables, replaces, removes or edits it. An unchanged value
+ * stays silent. Search fields have no commit step, so no `change` is sent.
  * @throws {Error} if the host is not mounted and enabled, or renders no search field (a closed
  *   command palette, for instance), or the field is disabled or read-only.
  */
@@ -233,9 +243,13 @@ export async function typeIntoSearch(
   if (!field || !view || !host.isConnected || host.effectiveDisabled || field.disabled || field.readOnly) {
     throw new Error('typeIntoSearch(): the host must be mounted and enabled and render a writable search field.');
   }
-  if (field.value === text) return;
+  const previous = field.value;
+  if (previous === text) return;
   const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
-  if (!field.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }))) return;
+  const accepted = field.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
+  await settleRender(host);
+  if (!accepted || !host.isConnected || !field.isConnected || host.effectiveDisabled || field.disabled ||
+      field.readOnly || field.value !== previous) return;
   field.value = text;
   field.dispatchEvent(new view.InputEvent('input', init));
   await settleRender(host);
@@ -537,14 +551,22 @@ function popoverTrigger(popover: LyraPopover): HTMLElement | undefined {
   return (root.getElementById?.(popover.for) as HTMLElement | null) ?? undefined;
 }
 
-/** Arms a one-shot listener before the interaction, so a synchronous settle is not missed. */
+/**
+ * Arms a one-shot wait before the interaction, so a synchronous settle is not missed. The events
+ * bubble, so one from an overlay nested in the popover's content is ignored.
+ */
 function settled(popover: LyraPopover, type: 'lr-after-show' | 'lr-after-hide', timeoutMs: number, caller: string): { promise: Promise<void>; cancel(): void } {
   let cancel = (): void => {};
   const promise = new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const onSettled = (): void => {
-      if (timer !== undefined) clearTimeout(timer);
+    const onSettled = (event: Event): void => {
+      if (event.target !== popover) return;
+      cancel();
       resolve();
+    };
+    cancel = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      popover.removeEventListener(type, onSettled);
     };
     if (timeoutMs !== Infinity) {
       timer = setTimeout(() => {
@@ -552,11 +574,7 @@ function settled(popover: LyraPopover, type: 'lr-after-show' | 'lr-after-hide', 
         reject(new Error(`${caller}: ${type} did not fire within ${timeoutMs}ms.`));
       }, timeoutMs);
     }
-    popover.addEventListener(type, onSettled, { once: true });
-    cancel = () => {
-      if (timer !== undefined) clearTimeout(timer);
-      popover.removeEventListener(type, onSettled);
-    };
+    popover.addEventListener(type, onSettled);
   });
   return { promise, cancel };
 }
@@ -608,7 +626,7 @@ export async function openPopover(popover: LyraPopover, options: PopoverDriverOp
 /**
  * Closes `<lr-popover>` the way a user does -- Escape on the focused element by default, or a
  * second click on its trigger with `{ via: 'trigger' }` -- and resolves after the component's own
- * `lr-hide` and `lr-after-hide`. Focus returns to the trigger as for a real dismissal. Resolves
+ * `lr-hide` and `lr-after-hide`, not those of an overlay nested in its content. Focus returns to the trigger as for a real dismissal. Resolves
  * immediately when it is already closed.
  *
  * @throws {Error} if the popover did not close: an `lr-hide` veto, Escape reaching a newer

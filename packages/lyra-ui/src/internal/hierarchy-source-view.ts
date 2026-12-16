@@ -32,6 +32,9 @@ export interface HierarchySourceViewOptions<T> {
 // still reach overlays and document listeners.
 const rowKeyEvents = new WeakSet<Event>();
 
+/** The composed list's window and scroll events are this view's internals, not the host's events. */
+const stopListEvent = (event: Event): void => { event.stopPropagation(); };
+
 const demandCallbacks = new WeakMap<object, (demand: Readonly<VirtualListRenderDemand>) => void>();
 function demandCallback<T>(control: HierarchySourceController<T>): (demand: Readonly<VirtualListRenderDemand>) => void {
   let callback = demandCallbacks.get(control);
@@ -131,6 +134,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
     ${control.projection && control.projection.rows.count === 0 ? html`<div part="source-status">${options.empty}</div>` : control.projection ? html`
         <lr-virtual-list part="source-list" row-projection="light" row-height="auto"
           .source=${control.adapter} .renderItem=${renderItem} .overscan=${5}
+          @lr-visible-range-change=${stopListEvent} @lr-virtual-scroll=${stopListEvent} @lr-load-more=${stopListEvent}
           ${ref(state.listRef)}></lr-virtual-list>` : nothing}
   </div>`;
 }

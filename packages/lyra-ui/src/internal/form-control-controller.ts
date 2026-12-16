@@ -1,6 +1,7 @@
 import type { LitElement } from 'lit';
 import { AnchoredValidityController, resolveValidityAnchor } from './anchored-validity.js';
 import { attachInternalsSafely } from './element-internals.js';
+import { setCustomState } from './custom-states.js';
 import { installCustomErrorProperty } from './direct-form-associated.js';
 import { installInteractionOnInvalid, installInvalidEventAlias, withStaticValidityCheck } from './invalid-event-alias.js';
 
@@ -45,6 +46,13 @@ export class FormControlController extends AnchoredValidityController {
   }
 
   get reflectingDisabled(): boolean { return this.disabledMutationDepth > 0; }
+
+  /** Publishes `:state(disabled)` from the effective disabled state (own, fieldset or owner) before
+   *  each render; every disabled change already requests one. */
+  hostUpdate(): void {
+    const host = this.host as unknown as { effectiveDisabled?: boolean; disabled?: boolean };
+    setCustomState(this.formInternals, 'disabled', Boolean(host.effectiveDisabled ?? host.disabled));
+  }
 
   /** Refresh the cascade after own disablement ends, including a fieldset's first legend. */
   fieldsetDisabled(previous: boolean): boolean {

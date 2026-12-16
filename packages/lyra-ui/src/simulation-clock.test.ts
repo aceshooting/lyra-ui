@@ -618,3 +618,55 @@ it('removes the abort listener when catch-up disposes the clock or listener setu
     expect(secondRemoved).to.equal(1);
   } finally { secondClock.dispose(); }
 });
+
+it('keeps a deferred subscriber owned when its frame cannot be scheduled', () => {
+  const start = () => {
+    const time = scheduler();
+    const state = { failing: false, added: 0, removed: 0, values: [] as number[], errors: 0 };
+    const clock = createSimulationClock({ range: [0, 1000], instant: 0 }, {
+      scheduler: { ...time.api, requestFrame: callback => {
+        if (state.failing) throw new Error('unavailable scheduler');
+        return time.api.requestFrame(callback);
+      } },
+      onSubscriberError: () => { state.errors += 1; },
+    });
+    const signal = new AbortController().signal;
+    const add = signal.addEventListener.bind(signal);
+    const remove = signal.removeEventListener.bind(signal);
+    Object.defineProperty(signal, 'addEventListener', {
+      value: (...args: Parameters<AbortSignal['addEventListener']>) => { state.added += 1; add(...args); },
+    });
+    Object.defineProperty(signal, 'removeEventListener', {
+      value: (...args: Parameters<AbortSignal['removeEventListener']>) => { state.removed += 1; remove(...args); },
+    });
+    let subscribed = false;
+    clock.subscribe(value => {
+      if (value.instant !== 500 || subscribed) return;
+      subscribed = true;
+      clock.subscribe(late => { state.values.push(late.instant); }, { signal });
+    });
+    clock.play();
+    clock.stepTo(500);
+    expect(state.added).to.equal(1);
+    state.failing = true;
+    time.advance(10);
+    time.frame();
+    expect(state.errors).to.equal(1);
+    expect(state.values).to.deep.equal([]);
+    return { time, clock, state };
+  };
+
+  const disposed = start();
+  disposed.clock.dispose();
+  expect(disposed.state.removed, 'dispose() detaches the abort listener').to.equal(1);
+
+  const recovered = start();
+  recovered.state.failing = false;
+  recovered.clock.pause();
+  recovered.time.frame();
+  expect(recovered.state.values, 'the next turn installs it once').to.deep.equal([510]);
+  recovered.clock.seek(600);
+  expect(recovered.state.values).to.deep.equal([510, 600]);
+  recovered.clock.dispose();
+  expect(recovered.state.removed).to.equal(1);
+});

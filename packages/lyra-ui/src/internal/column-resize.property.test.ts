@@ -35,6 +35,16 @@ describe('column separator interaction math', () => {
     ), propertyRuns());
   });
 
+  it('answers a non-finite width or pointer position with a width inside the bounds', () => {
+    expect(columnResizeWidth(Number.NaN, 40, 300)).to.equal(40);
+    expect(columnResizeWidth(Infinity, 40, 300)).to.equal(300);
+    for (const lost of [Number.NaN, Infinity, -Infinity]) expect(columnResizeWidth(lost, 40, Infinity)).to.equal(40);
+    for (const lost of [Number.NaN, Infinity, -Infinity]) {
+      expect(columnResizePointerWidth(120, 10, lost, false, 40, 300)).to.equal(120);
+      expect(columnResizePointerWidth(120, lost, 10, true, 40, 300)).to.equal(120);
+    }
+  });
+
   it('leaves Home and End to navigation when bounds handling is disabled, and refuses an infinite End target', () => {
     for (const key of ['Home', 'End', 'ArrowUp', 'ArrowDown', 'Enter', 'Tab']) {
       expect(columnResizeKeyboardWidth(new KeyboardEvent('keydown', { key }), 120, 40, 300, false, false)).to.equal(undefined);

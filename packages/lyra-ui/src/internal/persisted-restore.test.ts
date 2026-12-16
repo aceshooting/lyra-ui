@@ -80,7 +80,7 @@ class PersistedProbe extends LyraElement {
     // documented shape, and the pair of "late storage" cases contrasts them.
     const restored = isPersistedPropertyExplicitlySet(this, 'open')
       ? undefined
-      : readPersistedState(this.storageFullKey, isRestorableOpenRecord)?.value;
+      : readPersistedState(this.storageFullKey, isRestorableOpenRecord, this)?.value;
     if (restored !== undefined) {
       this.restoreCount += 1;
       this.open = restored;
@@ -90,7 +90,7 @@ class PersistedProbe extends LyraElement {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.persistReady && changed.has('open')) {
-      writePersistedState(this.storageFullKey, { value: this.open });
+      writePersistedState(this.storageFullKey, { value: this.open }, this);
     }
     this.persistReady = true;
   }
@@ -129,7 +129,7 @@ class GatedPersistedProbe extends LyraElement {
     if (!this.hasUpdated) {
       const restored = isPersistedPropertyExplicitlySet(this, 'open')
         ? undefined
-        : readPersistedState(this.storageFullKey, isRestorableOpenRecord)?.value;
+        : readPersistedState(this.storageFullKey, isRestorableOpenRecord, this)?.value;
       if (restored !== undefined) {
         this.restoreCount += 1;
         this.open = restored;
@@ -195,7 +195,7 @@ describe('persisted-restore', () => {
   });
 
   it('restores a stored value onto a property left at its declared default', async () => {
-    writePersistedState(storageKeyFor('restore'), { value: true });
+    writePersistedState(storageKeyFor('restore'), { value: true }, document);
     const el = await fixture<PersistedProbe>(
       `<${PROBE_TAG} storage-key="restore"></${PROBE_TAG}>`,
     );
@@ -210,7 +210,7 @@ describe('persisted-restore', () => {
   // write can, and a controlled binding of the default value is exactly as authoritative as any
   // other.
   it('leaves a stored value unapplied when a JS write already set the property', async () => {
-    writePersistedState(storageKeyFor('js-write'), { value: true });
+    writePersistedState(storageKeyFor('js-write'), { value: true }, document);
     const el = await mountConfigured((probe) => {
       probe.storageKey = 'js-write';
       probe.open = false;
@@ -221,7 +221,7 @@ describe('persisted-restore', () => {
   });
 
   it('leaves a stored value unapplied when an attribute already set the property', async () => {
-    writePersistedState(storageKeyFor('attr'), { value: false });
+    writePersistedState(storageKeyFor('attr'), { value: false }, document);
     const el = await fixture<PersistedProbe>(
       `<${PROBE_TAG} open storage-key="attr"></${PROBE_TAG}>`,
     );
@@ -233,7 +233,7 @@ describe('persisted-restore', () => {
   // is rewritten to the stale value between the two connections, so a restore that ran again
   // would visibly clobber the live choice.
   it('does not restore again after a disconnect and reconnect', async () => {
-    writePersistedState(storageKeyFor('reconnect'), { value: true });
+    writePersistedState(storageKeyFor('reconnect'), { value: true }, document);
     const el = await fixture<PersistedProbe>(
       `<${PROBE_TAG} storage-key="reconnect"></${PROBE_TAG}>`,
     );
@@ -241,7 +241,7 @@ describe('persisted-restore', () => {
 
     el.open = false;
     await el.updateComplete;
-    writePersistedState(storageKeyFor('reconnect'), { value: true });
+    writePersistedState(storageKeyFor('reconnect'), { value: true }, document);
 
     const host = el.parentNode;
     el.remove();
@@ -265,7 +265,7 @@ describe('persisted-restore', () => {
     expect(el.open).to.equal(false);
     expect(el.restoreCount).to.equal(0);
 
-    writePersistedState(storageKeyFor('late-gated'), { value: true });
+    writePersistedState(storageKeyFor('late-gated'), { value: true }, document);
     el.requestUpdate();
     await el.updateComplete;
 
@@ -283,7 +283,7 @@ describe('persisted-restore', () => {
     expect(el.open).to.equal(false);
     expect(el.restoreCount).to.equal(0);
 
-    writePersistedState(storageKeyFor('late-ungated'), { value: true });
+    writePersistedState(storageKeyFor('late-ungated'), { value: true }, document);
     el.requestUpdate();
     await el.updateComplete;
 

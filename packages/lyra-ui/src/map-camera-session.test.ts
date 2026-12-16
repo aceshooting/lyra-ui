@@ -52,7 +52,7 @@ describe('createMapCameraSession', () => {
   });
 
   it('is published from its granular entry and the root barrel', () => {
-    expect(root.createMapCameraSession).to.equal(createMapCameraSession);
+    expect(root.createMapCameraSession === createMapCameraSession).to.equal(true);
     expect(root.MapCameraSessionError).to.equal(MapCameraSessionError);
   });
 

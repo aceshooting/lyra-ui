@@ -171,3 +171,25 @@ export function forcedColorsDivider(rest: string, engaged = ''): CSSResult {
     }
   `;
 }
+
+/**
+ * Hover outline for a control whose hover is otherwise only a fill, which forced colors drop. A
+ * focused part is skipped so the keyboard focus ring always wins. `selector` names the hoverable
+ * parts without `:hover` (exclude disabled ones in it). The outline is drawn inside the edge, so
+ * an `overflow` ancestor never clips it; `outset` places it outside instead.
+ */
+export function forcedColorsHoverOutline(selector: string, options: { readonly outset?: boolean } = {}): CSSResult {
+  const hovered = splitTopLevelSelectors(selector)
+    .map((part) => appendNotFocusVisible(isStandaloneHostFunction(part) || /^:host$/i.test(part)
+      ? `:host(${/^:host$/i.test(part) ? '' : part.slice(6, -1).trim()}:hover)`
+      : `${part}:hover`))
+    .join(', ');
+  return css`
+    @media (forced-colors: active) {
+      ${unsafeCSS(hovered)} {
+        outline: var(--lr-border-width-thin) solid Highlight;
+        outline-offset: ${unsafeCSS(options.outset ? '0' : 'calc(-1 * var(--lr-border-width-thin))')};
+      }
+    }
+  `;
+}

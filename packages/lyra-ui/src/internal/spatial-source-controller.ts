@@ -243,7 +243,7 @@ export class SpatialSourceController {
       this.authority.setSource(source, revision);
       if (!guard()) return;
       this.binding = { chart, source, revision, count, bounds, query: query as Binding['query'], getPoint: getPoint as Binding['getPoint'] };
-      this.selectedId = selectedId;
+      this.selectedId = typeof selectedId === 'string' ? selectedId : '';
       this.configure(viewport, max);
     } catch { if (guard()) { this.error = true; this.changed(); } }
   }
@@ -268,14 +268,15 @@ export class SpatialSourceController {
     } catch { if (guard()) { this.error = true; this.loading = false; this.queryIntent = undefined; this.authority.invalidate('query'); this.changed(); } }
   }
   setSelected(id: string): void {
-    this.selectedId = id; this.selectedDone = ''; this.selected = undefined;
+    this.selectedId = typeof id === 'string' ? id : ''; this.selectedDone = ''; this.selected = undefined;
     this.lookupToken = {}; this.authority.invalidate('lookup'); this.changed(); this.pumpLookup();
   }
   reveal(id: string): Promise<SpatialPoint | null> {
     this.revealResolve?.(null); this.revealResolve = undefined;
-    this.revealId = id; this.revealDone = ''; this.revealed = undefined;
+    this.revealId = ''; this.revealDone = ''; this.revealed = undefined;
     const token = this.lookupToken = {}; this.authority.invalidate('lookup');
     if (this.lookupToken !== token || typeof id !== 'string' || !id || !this.binding || !this.host.isConnected || id.length > 256 || !id.trim()) return Promise.resolve(null);
+    this.revealId = id;
     return new Promise(resolve => { this.revealResolve = resolve; this.pumpLookup(); });
   }
   private pumpQuery(): void {

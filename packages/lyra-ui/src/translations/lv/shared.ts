@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Nav datu',
   legendTypeShown: '{label} redzams',
@@ -214,6 +215,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Tā vietā tiek rādīts saraksts.',
   largeDataInvalid: 'Datus nevar attēlot, jo {column} nav derīgs.',
   largeDataLimit: 'Datus nevar attēlot, jo tie pārsniedz ierobežojumu {limit}.',
+  styleAccentEmerald: 'Smaragds',
+  styleAccentPeridot: 'Peridots',
+  styleAccentTopaz: 'Topāzs',
+  styleAccentRuby: 'Rubīns',
+  styleAccentTourmaline: 'Turmalīns',
+  styleAccentAmethyst: 'Ametists',
+  styleAccentAquamarine: 'Akvamarīns',
+  styleAccentSapphire: 'Safīrs',
+  styleAccentHematite: 'Hematīts',
 };
 
 registerLyraLocale('lv', strings);

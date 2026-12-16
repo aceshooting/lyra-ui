@@ -20,7 +20,8 @@ const MAX_CACHED_MATCHES = 4 * TEXT_QUOTE_LIMITS.maxMatches;
 
 type FoldedText = TextOffsetMapping;
 
-function caseFold(value: string, locale?: string): string {
+/** The caseless form every index compares; a prefilter over raw names must fold the same way. */
+export function caseFold(value: string, locale?: string): string {
   let lowered: string;
   if (!locale) {
     lowered = value.toLowerCase();

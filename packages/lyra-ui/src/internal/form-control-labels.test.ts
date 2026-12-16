@@ -331,6 +331,22 @@ describe('external FACE label contract', () => {
     });
   }
 
+  it('lets an outside label name a control whose host aria-label is only whitespace', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      control.setAttribute('aria-label', '   ');
+      await settle(control);
+      const semantic = composedElements(control).find((element) => element !== control && element.localName === 'input');
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal(label.textContent);
+      control.setAttribute('aria-label', '');
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null).to.not.equal(label.textContent);
+    } finally {
+      container.remove();
+    }
+  });
+
   it('keeps host aria-label precedence while labels change and reassociate', async () => {
     const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
     const { container, control, label } = mountFace(testCase);

@@ -450,3 +450,40 @@ describe('.lr-card', () => {
     }
   });
 });
+
+describe('declarative reduced motion without theme.css', () => {
+  it('stops .lr-button and linked .lr-card transitions, including an author transition', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Standalone utilities"></iframe>`);
+    const doc = frame.contentDocument!;
+    const load = (path: string) => new Promise<void>((resolve, reject) => {
+      const link = doc.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = new URL(path, import.meta.url).href;
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => reject(new Error(`${path} failed to load`)), { once: true });
+      doc.head.append(link);
+    });
+    const durations = (id: string): number[] => frame.contentWindow!
+      .getComputedStyle(doc.getElementById(id)!).transitionDuration.split(',').map((value) => parseFloat(value));
+    doc.body.innerHTML = ['plain', 'reduce', 'system'].map((motion) => `
+      <div ${motion === 'plain' ? '' : `data-lr-motion="${motion}"`}>
+        <a class="lr-button" id="${motion}-button" href="#x">Go</a>
+        <a class="lr-card" id="${motion}-card" href="#x">Card</a>
+        <a class="lr-card" id="${motion}-custom" href="#x" style="--lr-card-transition: border-color 300ms ease">Card</a>
+      </div>`).join('');
+
+    await load('./utilities.css');
+    const own = { button: [0.15, 0.15, 0.15], card: [0.15, 0.15, 0.15], custom: [0.3] };
+    const read = (motion: string) => ({
+      button: durations(`${motion}-button`), card: durations(`${motion}-card`), custom: durations(`${motion}-custom`),
+    });
+    for (const motion of ['plain', 'reduce', 'system']) expect(read(motion), `${motion}, utilities.css alone`).to.deep.equal(own);
+
+    await load('../preferences.css');
+    expect(read('plain')).to.deep.equal(own);
+    expect(read('system')).to.deep.equal(own);
+    for (const [name, values] of Object.entries(read('reduce'))) {
+      expect(Math.max(...values), `${name} under reduce`).to.be.lessThan(0.001);
+    }
+  });
+});

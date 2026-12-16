@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Data ezali te',
   legendTypeShown: '{label} emonisami',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'Liste emonisami na esika na yango.',
   largeDataInvalid: 'Ekoki te komonisa ba données mpo {column} ezali malamu te.',
   largeDataLimit: 'Ekoki te komonisa ba données mpo eleki limite ya {limit}.',
+  styleAccentEmerald: 'Émeraude',
+  styleAccentPeridot: 'Péridot',
+  styleAccentTopaz: 'Topaze',
+  styleAccentRuby: 'Rubis',
+  styleAccentTourmaline: 'Tourmaline',
+  styleAccentAmethyst: 'Améthyste',
+  styleAccentAquamarine: 'Aigue-marine',
+  styleAccentSapphire: 'Saphir',
+  styleAccentHematite: 'Hématite',
 };
 
 registerLyraLocale('ln', strings);

@@ -140,6 +140,40 @@ describe('public selection catalogs', () => {
     }
   });
 
+  it('joins unit text that surrounds the number without keeping the gap the number left', () => {
+    const name = (code: string, locale: string) => resolveUnitNames([code], locale)[0]!;
+    // Chinese and Japanese put no space between the two halves.
+    expect(name('celsius', 'ja').label).to.equal('摂氏度');
+    expect(name('fahrenheit', 'ja').label).to.equal('華氏度');
+    expect(name('celsius', 'zh-TW').label).to.equal('攝氏度');
+    expect(name('fahrenheit', 'zh-TW').label).to.equal('華氏度');
+    expect(name('kilometer-per-hour', 'ja').label).to.equal('時速キロメートル');
+    expect(name('kilometer-per-hour', 'zh-TW').label).to.equal('每小時公里');
+    // A suffix written against the number joins the word before it; two words stay apart.
+    expect(name('celsius', 'ko').label).to.equal('섭씨도');
+    expect(name('kilometer-per-hour', 'ko').label).to.equal('시속 킬로미터');
+    expect(name('fluid-ounce', 'sw').label).to.equal('aunsi ya ujazo');
+    expect(name('mile-scandinavian', 'sw').label).to.equal('maili ya skandinavia');
+    expect(name('kilometer-per-hour', 'sw').label).to.equal('kilomita kwa saa');
+    expect(name('kilometer-per-hour', 'sw').symbol).to.equal('km/saa');
+    // The direction mark beside the number goes with it.
+    expect(name('megabyte-per-second', 'he').symbol).to.match(/^MB\/\S+$/u);
+    expect(name('megabyte-per-second', 'he').symbol).not.to.include('\u200f');
+  });
+
+  it('never leaves doubled spaces, edge spaces or edge direction marks in a unit name', () => {
+    const codes = [...UNIT_CODES, 'kilometer-per-hour', 'mile-per-hour', 'meter-per-second', 'megabyte-per-second', 'liter-per-kilogram'];
+    const bad: string[] = [];
+    for (const locale of ['ar', 'cy', 'de', 'en', 'fa', 'fr', 'he', 'hi', 'ja', 'km', 'ko', 'lo', 'my', 'pl', 'pt', 'ru', 'sd', 'si', 'sw', 'th', 'tr', 'ur', 'vi', 'zh', 'zh-HK', 'zh-TW']) {
+      for (const row of resolveUnitNames(codes, locale)) {
+        for (const text of [row.label, row.symbol ?? '']) {
+          if (text === '' || text.trim() !== text || /\s{2}|^[\u200e\u200f\u061c]|[\u200e\u200f\u061c]$/u.test(text)) bad.push(`${locale} ${row.code} ${JSON.stringify(text)}`);
+        }
+      }
+    }
+    expect(bad).to.deep.equal([]);
+  });
+
   it('returns UTC and runtime time zones without duplicates or current-zone inference', () => {
     const codes = getTimeZoneCodes();
     expect(codes[0]).to.equal('UTC');

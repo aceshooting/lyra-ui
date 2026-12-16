@@ -1,55 +1,12 @@
 import { hostDescriptionReferences, resolveIdReferencesIn, updateDescriptionBaseline } from './aria-reflection.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { idReferenceRecordsMatter } from './id-reference-records.js';
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 
 /** A component-owned description projection onto its current native semantic control. */
 export interface NativeControlDescriptionLease {
   update(target: HTMLElement | null): void;
   release(): void;
-}
-
-/** Nodes read per mutation batch before refreshing instead: re-resolving a few ids is cheaper. */
-const MAX_SCANNED_NODES = 512;
-
-function descriptionRecordsMatter(
-  records: readonly MutationRecord[],
-  ids: ReadonlySet<string>,
-  referenced: ReadonlySet<Element>,
-  root: Node | undefined,
-): boolean {
-  let visited = 0;
-  const affects = (node: Node): boolean => {
-    if (node.nodeType !== 1) return false;
-    if (++visited > MAX_SCANNED_NODES) return true;
-    const element = node as Element;
-    if (referenced.has(element) || ids.has(element.id)) return true;
-    for (const reference of referenced) if (element.contains(reference)) return true;
-    if (element.childElementCount === 0) return false;
-    const descendants = element.ownerDocument.createTreeWalker(element, 1);
-    while (descendants.nextNode()) {
-      if (++visited > MAX_SCANNED_NODES || ids.has((descendants.currentNode as Element).id)) return true;
-    }
-    return false;
-  };
-  return records.some((record) => {
-    if (record.type === 'attributes') {
-      const target = record.target as Element;
-      return referenced.has(target) || ids.has(target.id);
-    }
-    if (record.removedNodes.length > 0 && root !== undefined) {
-      for (const reference of referenced) {
-        if (reference.getRootNode() !== root) return true;
-      }
-    }
-    for (const node of record.addedNodes) if (affects(node)) return true;
-    for (const node of record.removedNodes) {
-      if (node.nodeType !== 1) continue;
-      const element = node as Element;
-      if (referenced.has(element)) return true;
-      for (const reference of referenced) if (element.contains(reference)) return true;
-    }
-    return false;
-  });
 }
 
 /**
@@ -201,7 +158,7 @@ export function acquireNativeControlDescription(
       childList: true,
       changed: (records) => {
         if (!active || stopRootObservation !== release) return;
-        if (descriptionRecordsMatter(records, observedIds, observedExternal, observedRoot)) refresh();
+        if (idReferenceRecordsMatter(records, observedIds, observedExternal, observedRoot)) refresh();
       },
     });
     if (!release) return;

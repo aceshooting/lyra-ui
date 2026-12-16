@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'డేటా లేదు',
   legendTypeShown: '{label} చూపబడింది',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'బదులుగా జాబితా చూపబడుతోంది.',
   largeDataInvalid: '{column} చెల్లనిది కావడంతో డేటాను ప్రదర్శించలేము.',
   largeDataLimit: 'డేటా {limit} పరిమితిని మించినందున దానిని ప్రదర్శించలేము.',
+  styleAccentEmerald: 'పచ్చ',
+  styleAccentPeridot: 'పెరిడాట్',
+  styleAccentTopaz: 'పుష్యరాగం',
+  styleAccentRuby: 'కెంపు',
+  styleAccentTourmaline: 'టూర్మలైన్',
+  styleAccentAmethyst: 'అమెథిస్ట్',
+  styleAccentAquamarine: 'ఆక్వామెరైన్',
+  styleAccentSapphire: 'నీలమణి',
+  styleAccentHematite: 'హెమటైట్',
 };
 
 registerLyraLocale('te', strings);

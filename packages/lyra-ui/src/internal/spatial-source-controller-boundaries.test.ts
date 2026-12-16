@@ -154,4 +154,36 @@ describe('spatial provider boundaries', () => {
       expect(test.control.view).to.deep.equal(fine);
     } finally { test.cleanup(); }
   });
+
+  it('reads a non-string controlled selection as none, at bind and later', async () => {
+    for (const id of [null, undefined, 7] as unknown as string[]) {
+      const test = setup();
+      try {
+        test.control.bind(source(), null, 20, id); await settled(test.control);
+        expect(test.control.error, 'bind').to.equal(false);
+        test.control.setSelected('one'); await waitUntil(() => test.control.selected?.id === 'one');
+        test.control.setSelected(id);
+        expect(test.control.error, 'setSelected').to.equal(false);
+        expect(test.control.selected === undefined).to.equal(true);
+        expect((await test.control.reveal('one'))?.id).to.equal('one');
+        test.control.configure(null, 10); await settled(test.control);
+        expect(test.control.error, 'next query').to.equal(false);
+      } finally { test.cleanup(); }
+    }
+  });
+
+  it('never retains a rejected reveal id', async () => {
+    for (const id of [null, 7, '', ' ', 'x'.repeat(257)] as unknown as string[]) {
+      const test = setup();
+      try {
+        test.control.bind(source(), null, 20, ''); await settled(test.control);
+        expect(await test.control.reveal(id)).to.equal(null);
+        test.control.setSelected('one'); await waitUntil(() => test.control.selected !== undefined || test.control.error);
+        await Promise.resolve();
+        test.control.configure(null, 10); await settled(test.control);
+        expect(test.control.error, String(id).slice(0, 5)).to.equal(false);
+        expect(test.control.selected?.id).to.equal('one');
+      } finally { test.cleanup(); }
+    }
+  });
 });

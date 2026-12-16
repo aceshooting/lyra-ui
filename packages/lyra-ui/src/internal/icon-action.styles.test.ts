@@ -1,9 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { setForcedColors } from '../../test/wtr-media.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../test/wtr-mouse.js';
 import { iconAction, iconActionActive, iconActionHover, iconActionStyles, outlinedActionStyles } from './icon-action.styles.js';
 
-const tokens = '--lr-color-surface: rgb(255, 255, 255); --lr-color-mix-partner: rgb(0, 0, 0); --lr-color-mix-hover: 10%; --lr-color-mix-active: 20%; --lr-transition-fast: 0s;';
+const tokens = '--lr-line-height-none: 1; --lr-color-surface: rgb(255, 255, 255); --lr-color-mix-partner: rgb(0, 0, 0); --lr-color-mix-hover: 10%; --lr-color-mix-active: 20%; --lr-transition-fast: 0s;';
 
 async function mount() {
   return fixture<HTMLDivElement>(html`<div style=${tokens}>
@@ -88,7 +89,7 @@ it('keeps a wrapped inline glyph inside the icon-button square under a tall inhe
   const previous = root.style.fontSize;
   root.style.fontSize = '200%';
   try {
-    const wrapper = await fixture<HTMLDivElement>(html`<div style="line-height: 1.6; --lr-icon-button-size: 44px">
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="line-height: 1.6; --lr-line-height-none: 1; --lr-icon-button-size: 44px">
       <style>.sq { ${iconAction.cssText} min-inline-size: var(--lr-icon-button-size); min-block-size: var(--lr-icon-button-size); }</style>
       <button class="sq"><span><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 2h8v8H2z"></path></svg></span></button>
     </div>`);
@@ -208,5 +209,42 @@ it('wraps iconActionStyles disabled exclusions in :where() so later hover/active
     await sendMouse({ type: 'up' });
   } finally {
     await resetMouse();
+  }
+});
+
+it('gives an outlined action system colours for hover, press and disabled under forced colors', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div data-lr-theme-scope style=${`${tokens} --lr-icon-button-size: 40px; --lr-border-width-thin: 1px; --lr-color-border: rgb(9, 9, 9); --lr-color-text: rgb(5, 5, 5); --lr-transition-interactive: none; --lr-focus-ring-width: 3px; --lr-focus-ring-color: rgb(1, 1, 1); --lr-focus-ring-offset: 2px;`}>
+    <style>${outlinedActionStyles('.act').cssText} .sys { background: Highlight; color: HighlightText; border: 1px solid GrayText; }</style>
+    <button class="act" id="on">On</button>
+    <button class="act" id="off" disabled>Off</button>
+    <span class="sys"></span>
+  </div>`);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const on = root.querySelector<HTMLElement>('#on')!;
+    const off = root.querySelector<HTMLElement>('#off')!;
+    const system = getComputedStyle(root.querySelector('.sys')!);
+    expect(getComputedStyle(off).borderTopColor).to.equal(system.borderTopColor);
+    await hoverUntilMatched(off, 'the button did not match :hover');
+    expect(getComputedStyle(off).backgroundColor).to.not.equal(system.backgroundColor);
+    await hoverUntilMatched(on, 'the button did not match :hover');
+    expect(getComputedStyle(on).backgroundColor).to.equal(system.backgroundColor);
+    expect(getComputedStyle(on).color).to.equal(system.color);
+    expect(getComputedStyle(on).borderTopColor).to.equal(system.backgroundColor);
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => on.matches(':active'));
+    expect(getComputedStyle(on).backgroundColor).to.equal(system.backgroundColor);
+    expect(getComputedStyle(on).borderTopColor).to.equal(system.color);
+    await sendMouse({ type: 'up' });
+    await focusByKeyboard(on);
+    expect(getComputedStyle(on).outlineWidth).to.equal('3px');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
   }
 });

@@ -123,6 +123,21 @@ class StructuredHost extends LitElement {
 }
 customElements.define('h3-structured-host', StructuredHost);
 
+const structuredWith = (willValidate: boolean, barred?: () => boolean): { controller: StructuredFormValidityController; snapshots: unknown[] } => {
+  const snapshots: unknown[] = [];
+  const controller = new StructuredFormValidityController({
+    willValidate, isConnected: true, validationMessage: 'Whole form', validity: { valid: false },
+  } as never, {
+    baseErrorMessage: () => 'Whole form',
+    fieldErrors: () => ({ name: 'Required' }),
+    validityController: () => { throw new Error('not used'); },
+    reveal: () => {},
+    emit: (snapshot) => { snapshots.push(snapshot); },
+    ...(barred ? { barred } : {}),
+  });
+  return { controller, snapshots };
+};
+
 describe('StructuredFormValidityController', () => {
   it('keys a whole-control error as base, publishes changes once, and reports through internals', async () => {
     const el = await fixture<StructuredHost>(html`<h3-structured-host></h3-structured-host>`);
@@ -144,5 +159,25 @@ describe('StructuredFormValidityController', () => {
     el.validityController.setValidity({});
     expect(el.structured.reportValidity()).to.equal(true);
     expect(el.structured.validity.valid).to.equal(true);
+  });
+
+  it('publishes no field or base error while validation is barred, however that is known', () => {
+    for (const [name, { controller, snapshots }] of Object.entries({
+      'willValidate alone': structuredWith(false),
+      'the callback over willValidate': structuredWith(true, () => true),
+    })) {
+      expect(controller.errors, name).to.deep.equal({});
+      expect(Object.isFrozen(controller.errors), name).to.equal(true);
+      controller.publish();
+      expect(snapshots, name).to.deep.equal([{ valid: true, errors: {} }]);
+    }
+  });
+
+  it('reports real errors when the callback says validation is not barred', () => {
+    const { controller, snapshots } = structuredWith(false, () => false);
+    const errors = { name: 'Required', base: 'Whole form' };
+    expect(controller.errors).to.deep.equal(errors);
+    controller.publish();
+    expect(snapshots).to.deep.equal([{ valid: false, errors }]);
   });
 });

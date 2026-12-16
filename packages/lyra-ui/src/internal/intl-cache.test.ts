@@ -346,3 +346,37 @@ it('returns an unshared default formatter on request and resolves over-long loca
   expect(resolveIntlLocale(longTag)).to.equal(resolveIntlLocale(longTag));
   expect(resolveIntlLocale(longTag)).to.equal('en');
 });
+
+it('formats with an oversized valid locale without keeping it as a cache key', () => {
+  const tail = Array.from({ length: 80 }, () => 'abcdefgh').join('-');
+  const long = `en-x-${tail}`;
+  expect(getNumberFormat(long).format(1234)).to.equal('1,234');
+  expect(getNumberFormat(long) === getNumberFormat(long)).to.equal(false);
+  const shared = getNumberFormat('en', { style: 'percent', maximumFractionDigits: 7 });
+  for (let index = 0; index < 70; index++) getNumberFormat(`en-x-n${index}-${tail}`);
+  getNumberFormat('en');
+  expect(getNumberFormat('en', { style: 'percent', maximumFractionDigits: 7 }) === shared, 'long locales evicted a shared entry').to.equal(true);
+});
+
+describe('recent formatter lookups', () => {
+  it('serves two alternating option shapes without rebuilding or re-keying either', () => {
+    const percent = { style: 'percent', maximumFractionDigits: 1 } as const;
+    const compact = { notation: 'compact', maximumFractionDigits: 2 } as const;
+    const first = [getNumberFormat('de', { ...percent }), getNumberFormat('de', { ...compact })];
+    const stringify = JSON.stringify;
+    let serialized = 0;
+    JSON.stringify = ((...args: Parameters<typeof JSON.stringify>) => {
+      serialized++;
+      return stringify(...args);
+    }) as typeof JSON.stringify;
+    try {
+      for (let round = 0; round < 3; round++) {
+        expect(getNumberFormat('de', { ...percent }) === first[0]).to.equal(true);
+        expect(getNumberFormat('de', { ...compact }) === first[1]).to.equal(true);
+      }
+    } finally {
+      JSON.stringify = stringify;
+    }
+    expect(serialized).to.equal(0);
+  });
+});

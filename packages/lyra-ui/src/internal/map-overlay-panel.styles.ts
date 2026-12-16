@@ -50,7 +50,7 @@ export const mapOverlayCloseButtonHover = css`
 
 /** Declarations for the pressed state of a panel close button. */
 export const mapOverlayCloseButtonActive = css`
-  background: var(--lr-map-popup-close-button-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
+  background: var(--lr-map-popup-close-button-active-bg, ${activeFill('var(--lr-map-popup-close-button-hover-bg, var(--lr-color-brand-quiet))')});
   color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
 `;
 

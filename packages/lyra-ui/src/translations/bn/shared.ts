@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'কোনো ডেটা নেই',
   legendTypeShown: '{label} দেখানো হয়েছে',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'এর পরিবর্তে একটি তালিকা দেখানো হচ্ছে।',
   largeDataInvalid: '{column} অবৈধ হওয়ায় ডেটা দেখানো যাচ্ছে না।',
   largeDataLimit: 'ডেটা {limit} সীমা ছাড়িয়ে যাওয়ায় দেখানো যাচ্ছে না।',
+  styleAccentEmerald: 'পান্না',
+  styleAccentPeridot: 'পেরিডট',
+  styleAccentTopaz: 'পোখরাজ',
+  styleAccentRuby: 'চুনি',
+  styleAccentTourmaline: 'ট্যুরমালিন',
+  styleAccentAmethyst: 'অ্যামেথিস্ট',
+  styleAccentAquamarine: 'অ্যাকোয়ামেরিন',
+  styleAccentSapphire: 'নীলকান্তমণি',
+  styleAccentHematite: 'হেমাটাইট',
 };
 
 registerLyraLocale('bn', strings);

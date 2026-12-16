@@ -20,13 +20,16 @@ describe('resource-entry module checks', () => {
       .to.contain('Control module /never-a-control.ts is absent');
   });
 
-  it('records more resources than the default 250-entry buffer allows', async () => {
+  it('records more resources than the default 250-entry buffer allows', async function () {
+    this.timeout(60_000);
     // The runner page enlarges the buffer before any module loads, so a large import graph keeps
     // every entry, including the modules fetched after the 250th.
-    await import('./lyra.js');
+    // The registration entry's graph stays well above 250 modules; the curated root barrel no
+    // longer does.
+    await import('./all.js');
     const paths = fetchedModulePaths();
     expect(paths.length).to.be.above(250);
     expect(paths.length).to.be.below(RESOURCE_TIMING_BUFFER_SIZE);
-    expect(fetchedModule('/src/lyra.ts')).to.equal(true);
+    expect(fetchedModule('/src/all.ts')).to.equal(true);
   });
 });

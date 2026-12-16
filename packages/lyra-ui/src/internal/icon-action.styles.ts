@@ -19,7 +19,7 @@ const activeBaseFill = `var(--lr-icon-button-hover-bg, var(--_lr-icon-button-bac
 // iconCentring after this fragment (iconActionStyles does so itself), which drops the line box so
 // no baseline gap moves the glyph off centre. The hit-area floor still pads a short glyph.
 export const iconAction = css`
-  font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
+  font: inherit; line-height: var(--lr-line-height-none); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)); border-radius: var(--lr-icon-button-radius, var(--_lr-icon-button-radius-default, var(--lr-radius))); background: var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, transparent)); color: var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit)); cursor: pointer; text-decoration: none;
   ${interactiveTransition}
 `;
 
@@ -106,7 +106,8 @@ export interface OutlinedActionOptions {
 /**
  * The bordered, surface-filled text or glyph action for `selector` (pagination, clear, navigator
  * and reset controls): shared hit area, thin border, surface fill, the shared hover/press mix,
- * focus ring and disabled state. Hover and press skip disabled controls. Unlike
+ * focus ring and disabled state, each with a system-colour equivalent under forced colors. Hover
+ * and press skip disabled controls. Unlike
  * {@link iconActionStyles} it does not follow the `--lr-icon-button-*` tokens, because these are
  * labelled text actions, not icon buttons. `selector` and the options are author-controlled CSS.
  */
@@ -123,5 +124,10 @@ export function outlinedActionStyles(selector: string, options: OutlinedActionOp
   ${enabled}:hover { background: ${hoverBackground}; }
   ${enabled}:active { background: ${activeBackground}; }
   ${selector}:focus-visible { ${focusRing.cssText} }
-  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }`);
+  ${selector}:disabled, ${selector}[aria-disabled='true'] { ${disabledControl.cssText} }
+  @media (forced-colors: active) {
+    ${enabled}:hover { background: Highlight; color: HighlightText; border-color: Highlight; }
+    ${enabled}:active { background: Highlight; color: HighlightText; border-color: HighlightText; }
+    ${selector}:disabled, ${selector}[aria-disabled='true'] { color: GrayText; border-color: GrayText; }
+  }`);
 }

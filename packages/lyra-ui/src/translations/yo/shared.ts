@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Kò sí dátà',
   legendTypeShown: 'A ti fi {label} hàn',
@@ -198,6 +199,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'A ń ṣàfihàn àtòjọ kan dípò rẹ̀.',
   largeDataInvalid: 'A kò lè ṣàfihàn data náà nítorí pé {column} kò tọ́.',
   largeDataLimit: 'A kò lè ṣàfihàn data náà nítorí pé ó kọjá ààlà {limit}.',
+  styleAccentEmerald: 'Ẹ́mẹ́rádì',
+  styleAccentPeridot: 'Pẹ́rídọ́ọ̀tì',
+  styleAccentTopaz: 'Tópásì',
+  styleAccentRuby: 'Rúbì',
+  styleAccentTourmaline: 'Túmálínì',
+  styleAccentAmethyst: 'Ámẹ́tísì',
+  styleAccentAquamarine: 'Akuamarínì',
+  styleAccentSapphire: 'Sàfáyà',
+  styleAccentHematite: 'Hẹ́mátáìtì',
 };
 
 registerLyraLocale('yo', strings);

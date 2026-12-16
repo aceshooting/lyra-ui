@@ -6,6 +6,7 @@ import {
   RegionHitTargetsController,
   type RegionRect,
 } from './region-hit-targets.js';
+import { nextFrame } from '../../test/frames.js';
 
 class RegionTargetsHost extends LitElement {
   rects: RegionRect[] = [];
@@ -26,8 +27,6 @@ class RegionTargetsHost extends LitElement {
 if (!customElements.get('test-region-hit-targets-host')) {
   customElements.define('test-region-hit-targets-host', RegionTargetsHost);
 }
-
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 const FAR_RECTS: RegionRect[] = [
   { x: 5, y: 5, width: 10, height: 10 },

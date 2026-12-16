@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'Fără date',
   legendTypeShown: '{label} afișat',
@@ -214,6 +215,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'În locul ei se afișează o listă.',
   largeDataInvalid: 'Datele nu pot fi afișate deoarece {column} nu este valid.',
   largeDataLimit: 'Datele nu pot fi afișate deoarece depășesc limita de {limit}.',
+  styleAccentEmerald: 'Smarald',
+  styleAccentPeridot: 'Peridot',
+  styleAccentTopaz: 'Topaz',
+  styleAccentRuby: 'Rubin',
+  styleAccentTourmaline: 'Turmalină',
+  styleAccentAmethyst: 'Ametist',
+  styleAccentAquamarine: 'Acvamarin',
+  styleAccentSapphire: 'Safir',
+  styleAccentHematite: 'Hematit',
 };
 
 registerLyraLocale('ro', strings);

@@ -29,15 +29,12 @@
 
 import { deepActiveElementIn } from '../internal/active-element.js';
 
-interface StubValidityState {
-  valid: boolean;
-}
-
-interface StubElementInternals {
+/** The `ElementInternals` stand-in that {@link installStubInternalsForTest} returns. */
+export interface StubElementInternals {
   form: HTMLFormElement | null;
   labels: NodeList;
   states: Set<string>;
-  validity: StubValidityState;
+  validity: { valid: boolean };
   validationMessage: string;
   willValidate: boolean;
   setFormValue(value: string | File | FormData | null, state?: string | FormData | null): void;

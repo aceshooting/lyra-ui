@@ -7,6 +7,7 @@ import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
   formatIecUnit: '{prefix}{symbol}',
+  sentencePair: '{first} {second}',
   connectorManagerStatusChanged: '{name}: {status}',
   noData: 'کوئی ڈیٹا نہیں',
   legendTypeShown: '{label} دکھایا گیا',
@@ -206,6 +207,15 @@ const strings: LyraLocaleStrings = {
   engine3dShowingList: 'اس کے بجائے ایک فہرست دکھائی جا رہی ہے۔',
   largeDataInvalid: 'ڈیٹا نہیں دکھایا جا سکتا کیونکہ {column} غلط ہے۔',
   largeDataLimit: 'ڈیٹا نہیں دکھایا جا سکتا کیونکہ یہ {limit} کی حد سے تجاوز کرتا ہے۔',
+  styleAccentEmerald: 'زمرد',
+  styleAccentPeridot: 'زبرجد',
+  styleAccentTopaz: 'پکھراج',
+  styleAccentRuby: 'یاقوت',
+  styleAccentTourmaline: 'ٹورمالین',
+  styleAccentAmethyst: 'ایمیتھسٹ',
+  styleAccentAquamarine: 'ایکوامیرین',
+  styleAccentSapphire: 'نیلم',
+  styleAccentHematite: 'ہیمیٹائٹ',
 };
 
 registerLyraLocale('ur', strings, { dir: 'rtl', name: 'اردو' });
