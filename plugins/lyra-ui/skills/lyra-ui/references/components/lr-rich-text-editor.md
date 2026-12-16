@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `prosemirror-commands`, `prosemirror-history`, `prosemirror-inputrules`, `prosemirror-keymap`, `prosemirror-model`, `prosemirror-schema-list`, `prosemirror-state`, `prosemirror-view` — see `llms/peers.md`
-- **Themeable via** 18 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -99,7 +99,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 **Slots:** `label`, `hint`, `error`, `toolbar-start`, `toolbar-end`.
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `body`,
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `toolbar-icon`
+(the glyph wrapper, mirrored under RTL for undo, redo, quote and bulleted list), `body`,
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 

@@ -29,9 +29,10 @@ state includes attachments, source scope, model, voice, and queued turns rather 
 string form entry. Observe `lr-input` for controlled text and handle `lr-submit` as the submission
 request. `label` names the prompt section; it is not generic field chrome.
 
-`components/conversation/prompt-input/prompt-input-register.js` registers the composer, attachments
-and mention popover. Import model-select, voice-picker, source-picker and prompt-queue entries when
-their corresponding data can be supplied. The default entry registers those four and the
+`components/conversation/prompt-input/prompt-input-register.js` registers the composer and
+attachments only. Import the model-select, voice-picker, source-picker, prompt-queue and
+mention-popover entries when their corresponding data can be supplied (`mentionItems` and
+`commandItems` need `components/lr-mention-popover.js`). The default entry registers those four and the
 mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue`, `mentionItems` or
 `commandItems` renders them; `updateComplete` waits for that
 registration.

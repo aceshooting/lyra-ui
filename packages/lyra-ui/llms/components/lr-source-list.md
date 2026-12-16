@@ -132,6 +132,9 @@ The excerpt toggle’s accessible name combines its visible localized text with 
   one control is worse than one. This is what lets a single-select citation list announce which
   source is the active one.
 
+**Methods:** `focus(options?)`, `blur()` and `click()` act on the title button; `click()` opens the
+source (`lr-open`). A disabled card takes no focus and ignores `click()`.
+
 **Events:**
 
 - `lr-toggle` (`detail: { expanded: boolean; itemId: string }`) — the per-card "Show

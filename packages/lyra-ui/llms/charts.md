@@ -1805,8 +1805,7 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the
-unavailable-prepared-data message, which also carries `description`), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the same prepared-data failure text, which carries both `description` and `error`), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,

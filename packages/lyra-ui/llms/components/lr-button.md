@@ -215,7 +215,8 @@ set), `spinner` (present only while `loading`).
 **CSS custom states:** `disabled` (including fieldset-disablement and loading), `icon-button`
 (one text-free default-slot element), `link` (safe anchor mode), `loading`, and the validity states
 `required`/`optional`, `valid`/`invalid` (both absent while disabled, loading or a link) and
-`user-valid`/`user-invalid` (after a click or `reportValidity()`).
+`user-valid`/`user-invalid` (after an enabled click, a failed form submission or `reportValidity()`;
+clearing on form reset).
 
 **Themeable custom properties.** Colour slots follow the active `variant`'s semantic colour row
 unless marked variant-independent:

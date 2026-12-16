@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `dompurify`, `marked`; `katex`, `shiki` only for extra features — see `llms/peers.md`
-- **Themeable via** 17 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 18 parts, 40 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -131,7 +131,8 @@ vetoes the edit.
 `lr-preview-error` (`{ error }`).
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `mode-switch`, `mode-button`
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `toolbar-icon` (the glyph wrapper,
+mirrored under RTL for undo, redo, quote and bulleted list), `mode-switch`, `mode-button`
 (+ `mode-button-<mode>`, `mode-button-current`), `body`, `textarea`, `preview`, `preview-fallback`,
 `preview-error`, `hint`, `error`.
 

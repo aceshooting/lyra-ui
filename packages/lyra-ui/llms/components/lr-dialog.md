@@ -489,7 +489,8 @@ with `className`:
   the same task as the call. A failed import rejects the promise; the next call retries.
 - `ownerDocument` mounts the dialog into another document (an iframe or popup). That window must
   have the Lyra dialog and button elements registered; otherwise the promise rejects with a
-  `TypeError`. Labels resolve their language from that document's body.
+  `TypeError`, before anything is loaded or registered in the calling window. Labels resolve their
+  language from that document's body.
 
 ### `prompt()`
 

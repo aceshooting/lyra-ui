@@ -3737,7 +3737,8 @@ registration. Delta catalogs do not become reverse fallbacks for another tag sha
 
 The full fallback chain (truncation, implied script, regional siblings and delta parents) is
 installed by the first registration. Until then every message is the built-in English default, so
-only the inherited tag itself is consulted, for plural selection and number formatting. Register
+only the inherited tag itself is consulted, for number formatting; the English text takes English
+plural forms. Register
 catalogs before the first render, as usual, to render localized text without a re-render.
 The existing complete built-in regional catalogs retain their original messages.
 
@@ -3803,8 +3804,10 @@ English resolves without import, and successful loads leave the active locale un
 An alias selects a catalog to import. It does not register a new locale or change which locale
 an application selects afterward.
 
-**Lookup order for a tag.** Every message resolves through one chain, and `Intl.PluralRules`
-category selection walks the same chain, so the two can never disagree:
+**Lookup order for a tag.** Every message resolves through one chain. Its plural form is chosen by
+the page's locale while the chain stays in the page's language (`pt-PT` over a `pt` catalog), and by
+the message's own language once it reaches another one (a registered `en` catalog, or the built-in
+English text):
 
 1. **The BCP-47 truncation walk, most specific first**, with any explicitly registered delta parent chain inserted immediately after its child — `zh-Hans-CN` → `zh-Hans` → `zh`.
    A tag without a script subtag whose CLDR likely script differs from its bare language's walks
@@ -3947,7 +3950,8 @@ writing direction: set `dir="rtl"` on the page or an ancestor yourself.
 `de-CH`, `en-GB`, `es-419`, `fr-CA`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-HK`, and `zh-TW` are regional catalogs: an exact tag always selects
 its own catalog, and a less specific tag reaches one through step 2 only when nothing on its
 truncation walk answers first (with `de` imported, `lang="de-AT"` resolves to `de`, never `de-CH`).
-The same routing drives plural selection and `getLyraLocaleDirection()`. They are listed under
+The same routing drives `getLyraLocaleDirection()`; plural forms follow the page's locale, or the
+catalog's language when the message comes from another one (see the lookup order above). They are listed under
 their real tags in `getRegisteredLyraLocales()`. `de-CH`, `en-GB`, `es-419`, `fr-CA` and `zh-HK` are difference catalogs:
 they register only the messages that differ and resolve every other message through their parent
 (`de`, the built-in English, `es`, `fr`, `zh-TW`), and importing one also imports its parent catalog (`en-GB` has none: English is built in).
@@ -4024,8 +4028,10 @@ registerLyraLocale("ru", {
   are optional. A missing intermediate category widens to a grammatical neighbour before falling
   back to `other`.
 - **Selection is driven by `values.count`**, run through `Intl.PluralRules` at the component's
-  effective locale — never at the locale the catalog was authored in, so an unregistered locale
-  still pluralizes correctly against whatever strings it does have.
+  effective locale, so a regional page (`pt-PT`) pluralizes its base catalog (`pt`) by its own
+  rules. A message found in another language is the exception: a registered `en` catalog or the
+  built-in English text follows English rules, so English text on a page whose catalog lacks the key
+  still reads "0 items" and "1 item", with the number formatted for the page.
 - **`pluralCount` is the escape hatch for a pre-formatted count.** When `{count}` must render as
   locale-grouped text (`Intl.NumberFormat` output is a string, and `'1,024'` cannot select a
   category), pass the display string as `count` and the raw number as `pluralCount`. A non-finite

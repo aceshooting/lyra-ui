@@ -321,14 +321,14 @@ Node 22 uses `package.json#packageManager` (`pnpm@12.29.0`).
 
 ### Package coverage reporting
 
-`companion_coverage` is a release-required five-leg matrix for lyra-3d, lyra-map, lyra-flags,
-lyra-ide and lyra-translations. Each runs its existing complete `test:coverage` command and its
-whole-source floors; the Map and 3D commands include their Chromium portions, so only those two legs
-run in the Playwright image; the Node-only flags, IDE and translations legs run on the hosted VM and
-pay no container pull or teardown. The Chromium DOCX platform leg owns the sixth companion report. Ordinary companion tests and package checks remain
+`companion_coverage` is a release-required six-leg matrix for lyra-3d, lyra-map, lyra-flags,
+lyra-ide, lyra-translations and lyra-cdn. Each runs its existing complete `test:coverage` command and its
+whole-source floors; the Map, 3D and CDN commands include their Chromium portions, so only those three
+legs run in the Playwright image; the Node-only flags, IDE and translations legs run on the hosted VM and
+pay no container pull or teardown. The Chromium DOCX platform leg owns the seventh companion report. Ordinary companion tests and package checks remain
 separate gates. Reports and metadata are retained per package, and missing report artifacts fail.
 
-Each of the seven packages has one explicit Codecov flag in `codecov.yml`. UI's flag covers its
+Each of the eight packages has one explicit Codecov flag in `codecov.yml`. UI's flag covers its
 `src/`; companion flags cover their own package trees, with their existing coverage censuses
 deciding which original runtime and tooling files are measured. Generated catalog, asset and
 renderer data do not become measured code merely because their package has a flag.
@@ -516,7 +516,7 @@ before they measure); re-rolling to get past a broken test or a benchmark interv
 
 `./scripts/ci.sh` consolidates the six primary jobs into one Node 22/Chromium run. It requires the exact Node patch recorded in `.nvmrc` and pnpm to match `package.json#packageManager`, so a green run under another patch is not mistaken for CI; run `nvm use` first. It reuses one install, one library build and one Storybook build, and omits the external Codecov and artifact-upload actions (the blocking local equivalents of bundle-size, coverage and visual regression still run; `codecov:bundle` is reporting only). It includes the networked, content-addressed pinned-upstream-manifest check (an unavailable registry or changed artifact fails the run rather than falling back to a clone-generated manifest), the checksum-pinned actionlint workflow gate and the [repository hygiene checks](#repository-hygiene-checks).
 
-The local aggregate also runs all six complete companion coverage commands and prepares all seven
+The local aggregate also runs all seven complete companion coverage commands and prepares all eight
 Codecov reports to check source ownership; it does not upload them.
 
 - `./scripts/ci.sh --platform` adds the unsharded `test:platform` browser sweep under the active

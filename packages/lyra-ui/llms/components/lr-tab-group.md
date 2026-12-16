@@ -22,8 +22,9 @@ Use `--lr-tab-group-tablist-justify` to align fitting horizontal tabs at `start`
 `end`. The default is normal flex alignment. Overflow aligns to inline-start in either
 direction so the first tab stays reachable.
 
-Whenever the active tab changes (keyboard, click or a write to `active`), the strip scrolls just
-enough to show it in full; the page does not scroll.
+The strip scrolls just enough to show the active tab in full, without animation: on the first
+render (a declarative `active`), whenever it changes (keyboard, click or a write to `active`), when
+tabs are added later and after the scroll controls appear. The page does not scroll.
 
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
 

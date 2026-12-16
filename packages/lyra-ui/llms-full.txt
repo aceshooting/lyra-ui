@@ -3792,7 +3792,8 @@ registration. Delta catalogs do not become reverse fallbacks for another tag sha
 
 The full fallback chain (truncation, implied script, regional siblings and delta parents) is
 installed by the first registration. Until then every message is the built-in English default, so
-only the inherited tag itself is consulted, for plural selection and number formatting. Register
+only the inherited tag itself is consulted, for number formatting; the English text takes English
+plural forms. Register
 catalogs before the first render, as usual, to render localized text without a re-render.
 The existing complete built-in regional catalogs retain their original messages.
 
@@ -3858,8 +3859,10 @@ English resolves without import, and successful loads leave the active locale un
 An alias selects a catalog to import. It does not register a new locale or change which locale
 an application selects afterward.
 
-**Lookup order for a tag.** Every message resolves through one chain, and `Intl.PluralRules`
-category selection walks the same chain, so the two can never disagree:
+**Lookup order for a tag.** Every message resolves through one chain. Its plural form is chosen by
+the page's locale while the chain stays in the page's language (`pt-PT` over a `pt` catalog), and by
+the message's own language once it reaches another one (a registered `en` catalog, or the built-in
+English text):
 
 1. **The BCP-47 truncation walk, most specific first**, with any explicitly registered delta parent chain inserted immediately after its child — `zh-Hans-CN` → `zh-Hans` → `zh`.
    A tag without a script subtag whose CLDR likely script differs from its bare language's walks
@@ -4002,7 +4005,8 @@ writing direction: set `dir="rtl"` on the page or an ancestor yourself.
 `de-CH`, `en-GB`, `es-419`, `fr-CA`, `pt-BR`, `pt-PT`, `zh-CN`, `zh-HK`, and `zh-TW` are regional catalogs: an exact tag always selects
 its own catalog, and a less specific tag reaches one through step 2 only when nothing on its
 truncation walk answers first (with `de` imported, `lang="de-AT"` resolves to `de`, never `de-CH`).
-The same routing drives plural selection and `getLyraLocaleDirection()`. They are listed under
+The same routing drives `getLyraLocaleDirection()`; plural forms follow the page's locale, or the
+catalog's language when the message comes from another one (see the lookup order above). They are listed under
 their real tags in `getRegisteredLyraLocales()`. `de-CH`, `en-GB`, `es-419`, `fr-CA` and `zh-HK` are difference catalogs:
 they register only the messages that differ and resolve every other message through their parent
 (`de`, the built-in English, `es`, `fr`, `zh-TW`), and importing one also imports its parent catalog (`en-GB` has none: English is built in).
@@ -4079,8 +4083,10 @@ registerLyraLocale("ru", {
   are optional. A missing intermediate category widens to a grammatical neighbour before falling
   back to `other`.
 - **Selection is driven by `values.count`**, run through `Intl.PluralRules` at the component's
-  effective locale — never at the locale the catalog was authored in, so an unregistered locale
-  still pluralizes correctly against whatever strings it does have.
+  effective locale, so a regional page (`pt-PT`) pluralizes its base catalog (`pt`) by its own
+  rules. A message found in another language is the exception: a registered `en` catalog or the
+  built-in English text follows English rules, so English text on a page whose catalog lacks the key
+  still reads "0 items" and "1 item", with the number formatted for the page.
 - **`pluralCount` is the escape hatch for a pre-formatted count.** When `{count}` must render as
   locale-grouped text (`Intl.NumberFormat` output is a string, and `'1,024'` cannot select a
   category), pass the display string as `count` and the raw number as `pluralCount`. A non-finite
@@ -9404,13 +9410,15 @@ case through `:state(disabled)`/`:disabled` and `:state(readonly)` instead.
 Every form-associated control matches `:state(disabled)` while it is disabled in effect: its own
 `disabled`, an ancestor `<fieldset disabled>`, or a disabled owning group. `disabled` itself stays
 `false` under a disabled fieldset, as on a native `<input>`. That includes `lr-input`,
-`lr-number-input`, `lr-textarea`, `lr-select`, `lr-radio-group`, `lr-rating`, `lr-color-picker` and
-`lr-token-input`:
+`lr-number-input`, `lr-textarea`, `lr-select`, `lr-radio-group`, `lr-rating`, `lr-color-picker`,
+`lr-token-input`, `lr-date-time-input`, `lr-file-input`, `lr-model-select`, `lr-voice-picker` and
+`lr-graph-query-builder`:
 
 ```css
 lr-textarea:state(disabled) { opacity: 0.6; }
-``` Full description in
-`llms/shared.md` → "CSS custom states".
+```
+
+Full description in `llms/shared.md` → "CSS custom states".
 
 `lr-select`, `lr-checkbox`, `lr-switch`, `lr-radio-group` and `lr-checkbox-group` deliberately
 have no `readonly`, matching their native counterparts, which have none either; `lr-combobox`,
@@ -12300,7 +12308,8 @@ set), `spinner` (present only while `loading`).
 **CSS custom states:** `disabled` (including fieldset-disablement and loading), `icon-button`
 (one text-free default-slot element), `link` (safe anchor mode), `loading`, and the validity states
 `required`/`optional`, `valid`/`invalid` (both absent while disabled, loading or a link) and
-`user-valid`/`user-invalid` (after a click or `reportValidity()`).
+`user-valid`/`user-invalid` (after an enabled click, a failed form submission or `reportValidity()`;
+clearing on form reset).
 
 **Themeable custom properties.** Colour slots follow the active `variant`'s semantic colour row
 unless marked variant-independent:
@@ -19763,7 +19772,8 @@ vetoes the edit.
 `lr-preview-error` (`{ error }`).
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `mode-switch`, `mode-button`
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `toolbar-icon` (the glyph wrapper,
+mirrored under RTL for undo, redo, quote and bulleted list), `mode-switch`, `mode-button`
 (+ `mode-button-<mode>`, `mode-button-current`), `body`, `textarea`, `preview`, `preview-fallback`,
 `preview-error`, `hint`, `error`.
 
@@ -19874,7 +19884,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 **Slots:** `label`, `hint`, `error`, `toolbar-start`, `toolbar-end`.
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `body`,
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `toolbar-icon`
+(the glyph wrapper, mirrored under RTL for undo, redo, quote and bulleted list), `body`,
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 
@@ -30263,8 +30274,9 @@ Use `--lr-tab-group-tablist-justify` to align fitting horizontal tabs at `start`
 `end`. The default is normal flex alignment. Overflow aligns to inline-start in either
 direction so the first tab stays reachable.
 
-Whenever the active tab changes (keyboard, click or a write to `active`), the strip scrolls just
-enough to show it in full; the page does not scroll.
+The strip scrolls just enough to show the active tab in full, without animation: on the first
+render (a declarative `active`), whenever it changes (keyboard, click or a write to `active`), when
+tabs are added later and after the scroll controls appear. The page does not scroll.
 
 Screen-reader users can activate the named close button for each closable tab after the tablist, including for an inactive tab. Keyboard users can press Delete on the focused tab.
 
@@ -38233,7 +38245,8 @@ with `className`:
   the same task as the call. A failed import rejects the promise; the next call retries.
 - `ownerDocument` mounts the dialog into another document (an iframe or popup). That window must
   have the Lyra dialog and button elements registered; otherwise the promise rejects with a
-  `TypeError`. Labels resolve their language from that document's body.
+  `TypeError`, before anything is loaded or registered in the calling window. Labels resolve their
+  language from that document's body.
 
 ### `prompt()`
 
@@ -48336,7 +48349,9 @@ metadata. The `File` objects and the form value are never modified:
 input.addEventListener('lr-files', (event) => {
   for (const file of event.detail.files) upload(file, input.relativePathOf(file));
 });
-``` Standard FACE methods are
+```
+
+Standard FACE methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`; reset clears only consumer custom validity and restores current intrinsic
 `required` validity.
@@ -54447,8 +54462,7 @@ must be represented.
 **Slots:** `data-table` supplies a complete, paginated, or virtualized accessible alternative.
 `center` places a label or value at the center of a pie or doughnut plot.
 
-**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the
-unavailable-prepared-data message, which also carries `description`), `overview` (the
+**CSS parts:** `base`, `loading` (the visible loading placeholder while `loading` is set), `description` (accessible summary and visible prepared loading/error text), `error` (the same prepared-data failure text, which carries both `description` and `error`), `overview` (the
 `with-overview` strip under the plot), `overview-track` (the decorative whole-range sparkline), `overview-line` (one
 series' sparkline path), `overview-window` (the shown x window, a slider that pans it), `overview-handle` (either
 window-edge slider; also `overview-handle-start` or `overview-handle-end`), `overview-handle-start`,
@@ -65712,9 +65726,10 @@ state includes attachments, source scope, model, voice, and queued turns rather 
 string form entry. Observe `lr-input` for controlled text and handle `lr-submit` as the submission
 request. `label` names the prompt section; it is not generic field chrome.
 
-`components/conversation/prompt-input/prompt-input-register.js` registers the composer, attachments
-and mention popover. Import model-select, voice-picker, source-picker and prompt-queue entries when
-their corresponding data can be supplied. The default entry registers those four and the
+`components/conversation/prompt-input/prompt-input-register.js` registers the composer and
+attachments only. Import the model-select, voice-picker, source-picker, prompt-queue and
+mention-popover entries when their corresponding data can be supplied (`mentionItems` and
+`commandItems` need `components/lr-mention-popover.js`). The default entry registers those four and the
 mention popover the first time `modelCatalog`, `voiceCatalog`, `sources`, `queue`, `mentionItems` or
 `commandItems` renders them; `updateComplete` waits for that
 registration.
@@ -74343,6 +74358,9 @@ The excerpt toggle’s accessible name combines its visible localized text with 
   already owns `aria-expanded` for its own disclosure state, and two conflicting state claims on
   one control is worse than one. This is what lets a single-select citation list announce which
   source is the active one.
+
+**Methods:** `focus(options?)`, `blur()` and `click()` act on the title button; `click()` opens the
+source (`lr-open`). A disabled card takes no focus and ignores `click()`.
 
 **Events:**
 

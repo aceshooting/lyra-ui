@@ -4079,7 +4079,9 @@ metadata. The `File` objects and the form value are never modified:
 input.addEventListener('lr-files', (event) => {
   for (const file of event.detail.files) upload(file, input.relativePathOf(file));
 });
-``` Standard FACE methods are
+```
+
+Standard FACE methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`; reset clears only consumer custom validity and restores current intrinsic
 `required` validity.

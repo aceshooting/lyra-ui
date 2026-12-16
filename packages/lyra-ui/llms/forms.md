@@ -185,13 +185,15 @@ case through `:state(disabled)`/`:disabled` and `:state(readonly)` instead.
 Every form-associated control matches `:state(disabled)` while it is disabled in effect: its own
 `disabled`, an ancestor `<fieldset disabled>`, or a disabled owning group. `disabled` itself stays
 `false` under a disabled fieldset, as on a native `<input>`. That includes `lr-input`,
-`lr-number-input`, `lr-textarea`, `lr-select`, `lr-radio-group`, `lr-rating`, `lr-color-picker` and
-`lr-token-input`:
+`lr-number-input`, `lr-textarea`, `lr-select`, `lr-radio-group`, `lr-rating`, `lr-color-picker`,
+`lr-token-input`, `lr-date-time-input`, `lr-file-input`, `lr-model-select`, `lr-voice-picker` and
+`lr-graph-query-builder`:
 
 ```css
 lr-textarea:state(disabled) { opacity: 0.6; }
-``` Full description in
-`llms/shared.md` → "CSS custom states".
+```
+
+Full description in `llms/shared.md` → "CSS custom states".
 
 `lr-select`, `lr-checkbox`, `lr-switch`, `lr-radio-group` and `lr-checkbox-group` deliberately
 have no `readonly`, matching their native counterparts, which have none either; `lr-combobox`,
@@ -3081,7 +3083,8 @@ set), `spinner` (present only while `loading`).
 **CSS custom states:** `disabled` (including fieldset-disablement and loading), `icon-button`
 (one text-free default-slot element), `link` (safe anchor mode), `loading`, and the validity states
 `required`/`optional`, `valid`/`invalid` (both absent while disabled, loading or a link) and
-`user-valid`/`user-invalid` (after a click or `reportValidity()`).
+`user-valid`/`user-invalid` (after an enabled click, a failed form submission or `reportValidity()`;
+clearing on form reset).
 
 **Themeable custom properties.** Colour slots follow the active `variant`'s semantic colour row
 unless marked variant-independent:
@@ -10545,7 +10548,8 @@ vetoes the edit.
 `lr-preview-error` (`{ error }`).
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `mode-switch`, `mode-button`
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `toolbar-icon` (the glyph wrapper,
+mirrored under RTL for undo, redo, quote and bulleted list), `mode-switch`, `mode-button`
 (+ `mode-button-<mode>`, `mode-button-current`), `body`, `textarea`, `preview`, `preview-fallback`,
 `preview-error`, `hint`, `error`.
 
@@ -10656,7 +10660,8 @@ that edit's `input`), `lr-editor-error` (`detail: { error }`),
 **Slots:** `label`, `hint`, `error`, `toolbar-start`, `toolbar-end`.
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
-`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `body`,
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `toolbar-icon`
+(the glyph wrapper, mirrored under RTL for undo, redo, quote and bulleted list), `body`,
 `content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
 `hint`, `error`.
 
