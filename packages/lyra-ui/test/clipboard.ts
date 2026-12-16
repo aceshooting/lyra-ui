@@ -7,3 +7,13 @@ export function stubClipboard(target: Navigator, value: unknown): () => void {
     else Reflect.deleteProperty(target, 'clipboard');
   };
 }
+
+/** Runs `run` with `navigator.clipboard` replaced by `value`, then restores it even if `run` throws. */
+export async function withClipboard(value: unknown, run: () => Promise<void>): Promise<void> {
+  const restore = stubClipboard(navigator, value);
+  try {
+    await run();
+  } finally {
+    restore();
+  }
+}

@@ -1,5 +1,6 @@
 import { html, ssrFixture, ssrStaticDocument } from '../wtr-ssr-fixture.js';
-import { expect } from '@open-wc/testing';
+import { expect, waitUntil } from '@open-wc/testing';
+import { setColorScheme } from '../wtr-media.js';
 import type { LyraStylePanel } from '../../src/components/lr-style-panel.js';
 import type { LyraSelect } from '../../src/components/lr-select.js';
 
@@ -58,4 +59,16 @@ it('hydrates a single-language launcher with only the application end control af
   const end = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="end"]')!;
   expect(end.assignedElements()[0]?.textContent).to.equal('Account');
   expect(end.parentElement?.inert).to.equal(true);
+});
+
+it('hydrates the mode launcher of an unset mode on a dark system without a mismatch, then follows the system', async () => {
+  await setColorScheme('dark');
+  try {
+    const panel = await ssrFixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode" without-reset without-language></lr-style-panel>`);
+    // After hydration the launcher offers the opposite of the dark system scheme.
+    await waitUntil(() => panel.shadowRoot!.querySelector('lr-icon-button')?.getAttribute('label') === 'Light',
+      'the mode launcher follows the dark system scheme after hydration');
+  } finally {
+    await setColorScheme('light');
+  }
 });

@@ -24,3 +24,9 @@ export function glyphRect(root: Node, needle: string): DOMRect {
   const range = textRange(root, needle);
   return range.getClientRects()[0] ?? range.getBoundingClientRect();
 }
+
+/** The center of an element's rendered box in whole pixels, the shape `sendMouse()` positions take. */
+export function roundedCenterOf(target: Element): [number, number] {
+  const [x, y] = centerOf(target);
+  return [Math.round(x), Math.round(y)];
+}
