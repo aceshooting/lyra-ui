@@ -74,10 +74,7 @@ snapshot limits, or when more than 500 stages would render evidence rows).
 `var(--lr-color-brand)`) — the border color of the `[part='evidence-row']` whose stage matches
 `activeStageId`, leaving every other row on the resting border token. It is an inline `var()`
 fallback at the point of use rather than a `:host` declaration, so it can be set on the element _or
-on any ancestor_: `::part(evidence-row)[data-active]` is invalid CSS — Shadow Parts forbids an
-attribute selector after `::part()` — so marking the active stage previously meant overriding the
-library-wide `--lr-color-brand` token and repainting every other brand surface with it. Unset, it
-falls back to that token, so rendering is unchanged. Plus shared tokens otherwise.
+on any ancestor_. Plus shared tokens otherwise.
 
 **Optional peer deps:** none.
 

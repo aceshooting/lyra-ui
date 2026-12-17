@@ -179,8 +179,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
 
   // Host-attribute forwarding onto the one native control that carries this card's action,
   // identical in shape to `<lr-button>`/`<lr-icon-button>`: a `role`-less host cannot express a
-  // toggle or current-item state itself, which is what left a single-select citation list unable
-  // to announce which source is the active one.
+  // toggle or current-item state itself.
   @property({ attribute: 'aria-pressed' }) private triggerPressed: string | null = null;
   @property({ attribute: 'aria-current' }) private triggerCurrent: string | null = null;
 
@@ -192,8 +191,7 @@ export class LyraSourceCard extends LyraSourceCardBase {
    *  underline, which never depended on the card chrome. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  // See `<lr-widget>`'s `hasActionsSlot` for the identical
-  // presence-tracking convention -- a `[part]` always contains a literal
+  // A `[part]` always contains a literal
   // `<slot>` child regardless of assigned content, so CSS `:empty` never
   // matches; real emptiness is tracked in JS instead.
   @state() private hasFullSlot = false;

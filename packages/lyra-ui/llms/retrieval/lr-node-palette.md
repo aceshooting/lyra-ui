@@ -66,7 +66,7 @@ below the list).
 **CSS parts:** `base`, `search-field` (wrapper around the search input and its clear button),
 `search`, `search-clear` (clears the query; rendered only while the field has text), `list` (the
 listbox), `group-header`, `item`, `item-icon`, `item-label`, `item-description`, `empty`
-(no-results message), `live-region` (result-count announcement).
+(no-results message), `live-region` (visually hidden mirror of the latest result-count or reorder announcement).
 
 **Themeable custom properties:** `--lr-node-palette-search-min-height` (default
 `var(--lr-icon-button-size)`), `--lr-node-palette-search-font-size` (default `inherit`),

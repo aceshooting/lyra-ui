@@ -209,7 +209,8 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 **Slots:** none.
 
 **CSS parts:** `base`, `error` (neutral visible message while `errorText` is non-empty), `spinner`
-(initial-load `lr-spinner`, while `loading` and `chunks` is still empty), `empty` (when `chunks` is
+(initial-load `lr-spinner`, while `loading` and `chunks` is still empty; also replaces the
+`load-more` button while `loading`), `empty` (when `chunks` is
 empty and neither `errorText` nor `loading` is set), `row` (a plain element in this shadow root below the
 virtualization threshold; exported from the internal `lr-virtual-list`'s own `row` part while
 virtualized — `::part(row)` reaches it either way), `group-header` (exported from the virtual list's
@@ -247,10 +248,7 @@ border rather than a fill by design: the row's own text (the nested chunk inspec
 score line in particular) is sized and colored for the page's default surface, and a tinted
 background can drop it below the required contrast ratio, while a border-only indicator carries no
 such risk — so recoloring this hook is contrast-safe. It is an inline `var()` fallback at the point
-of use rather than a `:host` declaration, so it can be set on the element _or on any ancestor_:
-`::part(row-body)[data-selected]` is invalid CSS — Shadow Parts forbids an attribute selector after
-`::part()` — which previously left re-pointing the library-wide `--lr-color-brand` token as the only
-lever, repainting every other brand surface with it. Plus shared tokens otherwise.
+of use rather than a `:host` declaration, so it can be set on the element _or on any ancestor_. Plus shared tokens otherwise.
 
 **Optional peer deps:** none.
 

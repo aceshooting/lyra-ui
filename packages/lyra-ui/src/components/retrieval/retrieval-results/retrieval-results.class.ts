@@ -212,7 +212,7 @@ function readRevision(source: RetrievalResultsSource): unknown {
  *   reconnect content is not replayed unless `announce` is set, which reads the state present at
  *   first mount once.
  * @csspart spinner - The initial-load `<lr-spinner>`, shown while `loading` is true and `chunks`
- * is still empty.
+ * is still empty; also replaces the non-virtualized `load-more` button while `loading` is true.
  * @csspart empty - The `<lr-empty>` wrapper, shown when `chunks` is empty and neither `errorText` nor
  * `loading` is set. A later transition into this settled state is announced through a shared
  * polite light-DOM region; initial and reconnect content is not replayed unless `announce` is set,
@@ -704,7 +704,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
 
   /** Chunk ids whose text is expanded, owned here so a row keeps it across scrolling and re-sorting. */
   @state() private expandedChunkIds: readonly string[] = [];
-  /** A chunk id, or the literal `'base'` for the results container itself. */
+  /** A chunk id, or `null` for the results container itself. */
   private pendingFocusTarget?: { id: string | null; retainsFocus: () => boolean };
   private previousProcessedChunkIds: string[] = [];
   private focusRestoreGeneration = 0;
@@ -716,9 +716,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
   private readonly retrievalChunkKey = (item: unknown): string => this.sourceRowKeys.get(item as RetrievalChunk) ?? (item as RetrievalChunk).id;
   private wasEmptyPresented = false;
   // Memoizes `computeProcessedChunks()` (identity + sort + group) for the current render cycle.
-  // `willUpdate()` refreshes it exactly once whenever an input it actually depends on (`chunks`,
-  // `withoutDedupe`, `sort`, `grouping`) changed, so `updated()` and `render()` each read the same
-  // already-computed result instead of independently repeating the full identity/sort/group work.
   private processedChunksCache?: {
     chunks: readonly RetrievalChunk[];
     groups: LyraVirtualListGroup[];
@@ -824,8 +821,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.grouping === 'source'
         ? `${this.effectiveLocale}\u0000${this.localize('untitledSource')}`
         : '';
-    // Only the identity/sort/group inputs actually affect the processed chunk pipeline --
-    // an unrelated update (e.g. `selectedChunkIds`, `presentation`) leaves the cache as-is.
     if (
       this.processedChunksCache === undefined ||
       refresh ||
@@ -1075,10 +1070,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
     );
   }
 
-  // Reads the memoized result `willUpdate()` refreshes -- always fresh by the time `updated()` or
-  // `render()` runs, since `willUpdate()` always runs first in the same update cycle. The
-  // `??=` fallback only matters before the component's first `willUpdate()` has ever run (e.g. a
-  // direct call from a test), so it can never observably return stale data.
   private get processedChunks(): {
     chunks: readonly RetrievalChunk[];
     groups: LyraVirtualListGroup[];
@@ -1104,8 +1095,6 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
           normalizeLabel(groupChunks[0]!.source.name) ?? this.localize('untitledSource')
       );
     }
-    // An unset groupBy degrades to the flat list rather than collapsing every row into one invented
-    // bucket, so switching grouping on before the callback is wired changes nothing visible.
     if (this.grouping === 'custom' && this.groupBy) {
       const groupBy = this.groupBy;
       return this.bucketed(

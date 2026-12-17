@@ -140,7 +140,7 @@ rules describe the legacy route unless a source qualification is stated.
   `{ description?: string; properties?: Record<string, string | number>; degree?: number }`, keyed by
   node id. Merged onto the matching `LyraGraphNode` to build the entity shown in the details popover and
   neighbor rows. A node with no entry still renders: `degree` falls back to a live count derived from
-  `edges` in the legacy route; source mode leaves unknown degree omitted.
+  `edges` in the legacy route; source mode leaves unknown degree omitted;
   `description`/`properties` are omitted
 - `path: LyraPathElement[] = []` (attribute: false) — host-supplied path-finding _result_, rendered
   via `lr-path-strip` (`{ kind: 'node'; node: LyraEntity } | { kind: 'edge'; relation: string;
@@ -190,7 +190,7 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 - `highlight: 'selection' | 'hover' | 'none' = 'selection'` — what drives the dimming forwarded to
   `lr-graph`'s `dimmedNodeIds`/`dimmedEdgeIds`, on top of the always-active search-match dimming:
   `'selection'` dims by the selected node's immediate neighborhood; `'hover'` additionally dims by
-  the pointer-hovered node (falling back to selection while nothing is hovered); `'none'` forwards
+  the pointer-hovered node while nothing is selected; `'none'` forwards
   empty arrays regardless of search/selection state, for a host driving dimming its own way
 - `label?: string` — fallback name for the root group; omission uses localized
   `graphExplorerLabel`. A non-empty host `aria-label` makes the host the sole overall owner; an

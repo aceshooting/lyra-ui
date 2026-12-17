@@ -67,8 +67,7 @@ const DEFAULT_TIERS: LyraScoreThresholds = { high: 0.8, medium: 0.5 };
 
 /** Caps how many evidence citations mount as `[part="evidence-item"]` rows. This is a rendering
  *  budget, distinct from and much smaller than `MAX_PROJECTED_GROUNDING_ROWS` (a DoS-safety
- *  descriptor-read ceiling on the raw input, not a UI cap) -- matches the 500-row ceiling used by
- *  every other bounded list in this library (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
+ *  descriptor-read ceiling on the raw input, not a UI cap). */
 const MAX_RENDERED_GROUNDING_CITATIONS = 500;
 
 /** Caps how many `assessment.warnings` mount as `[part="warning"]` items, matching the citation

@@ -216,10 +216,6 @@ const TABLE_EXPORT_PARTS = [
   'retry-button:retry-button',
 ].join(', ');
 
-// One-off glyphs kept local rather than added to the shared internal/icons.ts set -- same approach
-// lr-thread-list's local pinIcon()/archiveIcon()/trashIcon() take, for the identical reason (these
-// aren't part of the library's general-purpose icon vocabulary). trashIcon mirrors lr-thread-list's
-// own glyph verbatim so a destructive action reads identically everywhere it appears.
 const ICON_VIEW_BOX = '0 0 24 24';
 
 /** A vertical three-dot "more actions" trigger glyph -- filled dots rather than this set's usual
@@ -759,7 +755,6 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // A failed page is announced by the table that replaces the status line.
     const loading = this.sourceMode && !this.sourceResult && !this.sourcePages.state.error && !this.sourceFailure;
     this.statusAnnouncements.transition('source-status', loading ? 'loading' : 'idle', loading ? this.localize('loading') : '');
     for (const [dropdown, admission] of this.openActionMenus) {

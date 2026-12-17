@@ -20,7 +20,7 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
   rendered with a file badge for leaf rows only: a leaf without `name` uses its `label` as the
   filename fallback, while group rows pass no filename. Set `name: ''` on a leaf to suppress a
   label-derived badge token.
-  normalized once into a deterministic nonblank first-id-wins model with identity/cycle detection,
+  Input is normalized once into a deterministic nonblank first-id-wins model with identity/cycle detection,
   a depth ceiling of 64 and a 2,000-node ceiling; blank/whitespace ids, duplicate ids, and other
   rejected/truncated input fail closed with localized visible status rather than recursing or
   exposing ambiguous controls. A nonempty raw payload with no valid root entries renders a localized
@@ -95,10 +95,7 @@ checked _or_ mixed selection control. `--lr-source-picker-mixed-bg` (default
 `color-mix(in srgb, var(--lr-color-brand) 50%, var(--lr-color-surface))`) — the background of a
 partially-selected entry's `[part='checkbox']`, so a tri-state folder reads as distinct from a fully
 selected one. All three are inline `var()` fallbacks at the point of use rather than `:host`
-declarations, so each can be set on the element _or on any ancestor_:
-`::part(checkbox)[aria-checked='true']` is invalid CSS — Shadow Parts forbids an attribute selector
-after `::part()` — which previously left re-pointing the library-wide `--lr-color-brand` token as
-the only lever, repainting every other brand surface with it. `--lr-source-picker-indent-size`
+declarations, so each can be set on the element _or on any ancestor_. `--lr-source-picker-indent-size`
 (default `var(--lr-size-1-25rem)`) — the indent step added to `[part='item']`'s
 `padding-inline-start` per nesting level; the total indent is capped at `--lr-size-8rem` so a deeply
 nested tree cannot push its labels out of view. The component writes each row's own depth inline as

@@ -86,12 +86,12 @@ const STAGE_SPAN_KIND: Record<RetrievalStageKind, LyraSpan['kind']> = {
   filter: 'tool',
 };
 
-/** `this.localize()` key per stage kind. */
 /** Free-form evidence text is caller data; anything but nonempty text is omitted. */
 function evidenceText(evidence: RetrievalStageEvidence): string {
   return typeof evidence.text === 'string' ? evidence.text : '';
 }
 
+/** `this.localize()` key per stage kind. */
 const STAGE_LABEL: Record<RetrievalStageKind, { key: string }> = {
   'query-rewrite': { key: 'retrievalStageQueryRewrite' },
   embed: { key: 'retrievalStageEmbed' },

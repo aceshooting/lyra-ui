@@ -219,7 +219,7 @@ virtualization threshold.
 
 **Themeable custom properties:** `--lr-ingestion-queue-max-height` (default `none`) — non-virtualized
 mode only: caps how tall the list grows before it scrolls internally. No effect once virtualized —
-retheme the internal list via `lr-virtual-list { --lr-virtual-list-height: … }` instead.
+retheme the internal list via `lr-ingestion-queue::part(list) { --lr-virtual-list-height: … }` instead.
 
 **Optional peer deps:** none.
 

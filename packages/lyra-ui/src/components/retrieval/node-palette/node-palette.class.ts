@@ -232,7 +232,7 @@ export interface LyraNodePaletteEventMap {
  * @csspart item-description - An item's description text.
  * @csspart search-field - The wrapper around the search input and its clear button.
  * @csspart empty - The no-results message.
- * @csspart live-region - The result-count announcement.
+ * @csspart live-region - The visually hidden mirror of the latest result-count or reorder announcement.
  * Search geometry honors shared input and form-control tokens before its default values; the
  * component-specific search tokens take precedence. Clear actions honor icon-button paint tokens.
  *
@@ -325,18 +325,9 @@ export class LyraNodePalette extends LyraElement<LyraNodePaletteEventMap> {
     },
   });
   /** Gates the item-count announcement so a freshly-mounted palette (or one that receives its
-   *  initial `items` before/at connect) never announces its own starting count -- mirrors
-   *  `<lr-chat-message>`/`<lr-branch-picker>`'s identical `isMounting` gate. */
+   *  initial `items` before/at connect) never announces its own starting count. */
   private isMounting = true;
 
-  // `canonicalItems`/`filtered`/`categorized`/`rovingList` are each memoized off the inputs they
-  // actually read (`items` reference for `canonicalItems`; canonical items + folded query + locale
-  // for `filtered`; the `filtered` array reference
-  // itself for `categorized`/`rovingList`, which are always called with `this.filtered`). Within
-  // a single Lit update cycle those inputs never change between willUpdate()/render()/updated(),
-  // so the second and third call each cycle are cache hits instead of full re-scans -- see
-  // `lastRenderedRovingList` below for the keydown-handler side of this (no per-keystroke
-  // recomputation at all).
   private canonicalItemsCache: {
     items: unknown;
     result: readonly CanonicalPaletteItem[];

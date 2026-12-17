@@ -103,13 +103,14 @@ const NAV_KEYS = new Set([
  * @csspart link - A parent-child connector.
  * @csspart focus-ring - The keyboard focus ring, drawn from the moment the svg takes focus (the
  * first placed topic is seeded as the keyboard cursor) rather than only after the first arrow key.
- * @csspart live-region - The visually hidden announcement region.
+ * @csspart live-region - The visually hidden mirror of the latest announcement; it describes `svg`.
  * @csspart input-limit - A localized notice when the input safety boundary omits topics.
  * @csspart empty - The empty-state message, shown when `topics` is empty.
  * @csspart limit - The "showing N of M" notice, present only once the currently-visible topic
  *   count exceeds the render cap. The rendered subset is a deterministic, connectivity-preserving,
  *   subtree-size-weighted sample of the full visible set (never floating nodes with no path back
  *   to the root), so both the SVG and the parallel sr-only tree stay representative above the cap.
+ *   In source mode it always shows diagram nodes shown versus the visible-preorder row count.
  * @cssprop [--lr-mind-map-ring-gap=6rem] - Radius step per depth ring. A zero, negative or unresolvable
  *   length uses the default.
  * @cssprop [--lr-mind-map-link-color=var(--lr-color-border)] - Stroke color of the links between
@@ -705,8 +706,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     }
     if (e.key === 'ArrowDown') {
       if (!current.hasChildren) return;
-      // The destination topic status is the useful announcement for this single gesture. The old
-      // shadow live region batched the intermediate expansion text away in the same Lit update.
+      // The destination topic status is the useful announcement for this single gesture.
       const expanding = !this.isExpanded(current.id, current.depth);
       if (expanding) {
         this.toggle(current, false);

@@ -233,8 +233,7 @@ export interface LyraKnowledgeGraphExplorerEventMap {
  *
  * `highlight` controls what drives that dimming, on top of the always-active search-match
  * dimming: `'selection'` (the default) dims by the selected node's immediate neighborhood;
- * `'hover'` also dims by whichever node is currently pointer-hovered (falling back to the selected
- * node's neighborhood while nothing is hovered); `'none'` turns this component's own dimming off
+ * `'hover'` also dims by whichever node is currently pointer-hovered while nothing is selected; `'none'` turns this component's own dimming off
  * entirely, forwarding empty `dimmedNodeIds`/`dimmedEdgeIds` regardless of search/selection state
  * -- for a host that wants to drive `lr-graph`'s dimming through a different composition instead.
  *
@@ -1199,15 +1198,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     return rows;
   }
 
-  /** Every name a node can be known by, ordered to match `nodeLabel()`'s own precedence
-   *  (`label`, then `accessibleLabel`, then `id`) so `[0]` is the displayed name for any future
-   *  caller that wants one -- this caller only asks whether ANY of them matches, and the order is
-   *  irrelevant to that. `id` is included even when it is not what gets rendered (it has always
-   *  been searchable), and so is `accessibleLabel`: a node named only through it renders that name
-   *  in the search results, the pinned chips and the popover, so typing that same name has to find
-   *  it. A node carrying both matches either -- `accessibleLabel` is documented as the richer
-   *  spoken form of the very same node, not a different one, so matching it can never surface
-   *  something unrelated. */
   private searchableNamesOf(node: LyraGraphNode): string[] {
     return [node.label, node.accessibleLabel, node.id].filter(
       (name): name is string => typeof name === 'string' && name !== ''
@@ -1258,8 +1248,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     return ids;
   }
 
-  /** The same key derivation `lr-graph`'s own (private) `linkKey()` uses for `dimmedEdgeIds` --
-   *  an explicit `id` when the link has one, else `source->target`. */
   private linkKey(link: LyraGraphEdge): string {
     return graphLinkIdentity(link);
   }
@@ -1523,10 +1511,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   };
 
   /** Re-anchors the open details popover to `trackedNodeEl`'s current rect -- wired to the
-   *  composed `lr-graph`'s `lr-viewport-change` (see the class doc's anchoring note). A no-op
-   *  whenever there's nothing to track (`renderer="canvas"`, a non-direct-click selection, or the
-   *  popover isn't open), so this never schedules work of its own; it only reacts to `lr-graph`'s
-   *  already frame-coalesced signal. */
+   *  composed `lr-graph`'s `lr-viewport-change` (see the class doc's anchoring note). */
   private onGraphViewportChange = (): void => {
     const graph = this.graphEl;
     if (graph?.view === '3d' && this.selectedNodeId && this.popoverEl?.open) {

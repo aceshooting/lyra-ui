@@ -235,7 +235,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   set size(next: LyraSize | undefined) {
     writeOptionalSize(this, this._size, next, (size) => { this._size = size; });
   }
-  /** Visible/fallback accessible label for the source tree. Omitting it, or an empty or
+  /** Fallback accessible label for the source tree. Omitting it, or an empty or
    *  whitespace-only value, falls back to the localized default. */
   @property() label?: string;
   /** JS-only accessible-name override for the tree. A markup `aria-label` names the component

@@ -68,8 +68,7 @@ const MAX_PROJECTED_CLAIM_EVIDENCE_ROWS = 10_000;
 
 /** Caps how many claims mount as `[part="claim"]` rows. This is a rendering budget, distinct from
  *  and much smaller than `MAX_PROJECTED_CLAIM_EVIDENCE_ROWS` (a DoS-safety descriptor-read ceiling
- *  on the raw input, not a UI cap) -- matches the 500-row ceiling used by every other bounded list
- *  in this library (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
+ *  on the raw input, not a UI cap). */
 const MAX_RENDERED_CLAIM_EVIDENCE_CLAIMS = 500;
 
 /** The shared descriptor-safe claim projection; its `source` is retained only for the public
@@ -246,7 +245,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
 
   /** Grounded claims rendered as the selectable evidence index. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) claims: readonly GroundedClaim[] = [];
-  /** Citation records resolved by each claim's citation indexes. Assign a new array to update: mutating an array and assigning it again does not. */
+  /** Citation records resolved by each claim's `citationIds`. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) citations: readonly Citation[] = [];
   /** Controlled id of the selected claim, marked `aria-pressed` and `claim-selected`. */
   @property({ attribute: 'selected-claim-id' }) selectedClaimId = '';

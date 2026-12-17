@@ -114,7 +114,7 @@ keyboard descent).
 (parent-child connector), `focus-ring` (keyboard focus ring), `limit` (the "showing N of M"
 render-cap notice, present above 500 legacy visible nodes and always in source mode),
 `input-limit` (legacy input-admission notice), `live-region` (visually hidden
-announcement region), `empty` (shown when legacy `topics` is empty).
+mirror of the latest announcement, describing `svg`), `empty` (shown when legacy `topics` is empty).
 Source-mode parts: `source-diagram` (the bounded connected subtree), `source-list` (the global
 virtualized navigator), `source-row` (a hierarchy row with global position metadata),
 `source-toggle` (expand, collapse or retry action), `source-label` (topic label), `source-status`

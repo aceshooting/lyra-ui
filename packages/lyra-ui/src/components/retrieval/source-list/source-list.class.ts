@@ -40,8 +40,7 @@ function cardEventId(card: Element): string {
  * children, plain composition — no `.items` array prop, the same shape
  * `<lr-multi-split>`'s panels take) behind a single clickable header.
  *
- * This library has no built-in pluralization (see `<lr-empty>`'s plain
- * `description` prop for a similar stance), so anything beyond the final
+ * This component does not pluralize, so anything beyond the final
  * fallback is entirely consumer-supplied: `label-plural` (e.g. `"3 sources"`)
  * wins when set, falling back to `label`, falling back to a localized
  * `"Sources"` (via `this.localize()`) — see each property's own doc.

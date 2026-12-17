@@ -159,6 +159,7 @@ function isDenseSize(size: LyraSize): boolean {
  *   (`tabindex="-1"`) as the last focus-repair target.
  * @csspart chunk - One chunk row. Carries `role="listitem"` only in the non-virtualized path;
  * while virtualized the surrounding `<lr-virtual-list>` row supplies that role instead.
+ * Embedded rows (`ordinalIndex` set) carry no listitem role.
  * @csspart chunk-current - Additional part on the `chunk` row matching `activeChunkId`.
  * @csspart score - The visible percent-score text.
  * @csspart score-current - Additional part on the current row's `score` line.
@@ -232,7 +233,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
   @property({ converter: CHUNK_INSPECTOR_SORT }) sort: ChunkInspectorSort = 'score';
   /** Marks the chunk currently open in the viewer. */
   @property({ attribute: 'active-chunk-id' }) activeChunkId = '';
-  /** Row count at which rendering switches to the internal virtual list. */
+  /** Row count above which rendering switches to the internal virtual list. */
   @property({ converter: blankNumberConverter(50), attribute: 'virtualize-at' }) virtualizeAt = 50;
   /**
    * Row density on the shared size scale. `s` (and the smaller `xs`/`2xs`) renders dense rows:
@@ -291,8 +292,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
 
   // Memoizes the sorted view for as long as neither input actually changed. `<lr-virtual-list>`
   // keys its own O(n) offset/identity rebuild and its memoized activeIndex on the *reference*
-  // identity of the `items` array it is handed, so returning a freshly-allocated sort on every
-  // render made every unrelated update (a new `activeChunkId`, `size`) rebuild the whole list.
+  // identity of the `items` array it is handed.
   private sortedChunksCache?: {
     source: readonly LyraChunk[];
     sort: ChunkInspectorSort;
@@ -319,7 +319,7 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
 
   // A stable bound field, not an inline arrow recreated per render: `<lr-virtual-list>` compares
   // `keyFunction` by reference too, and a new closure invalidates the same caches a new items array
-  // would. Mirrors the sibling `renderVirtualChunk` field just below.
+  // would.
   private readonly chunkKey = (item: unknown): string => (item as LyraChunk).id;
 
   private safeScore(score: number): number {
@@ -449,13 +449,6 @@ export class LyraChunkInspector extends LyraElement<LyraChunkInspectorEventMap> 
     if (row) this.rememberChunkAction(row.id, 'open-button');
   }
 
-  // Row state is mirrored into a second part-name token (`chunk-current`, `score-fill-<tone>`,
-  // `text-clamped`) alongside the attribute that already carries it. Whenever this row is rendered
-  // through `<lr-virtual-list>` it lives in *that* component's shadow root, reachable only via
-  // `::part()`, and Shadow Parts forbids an attribute selector after `::part()` -- so the state has
-  // to be expressible as a part name or it cannot be styled at all in that path. The attributes
-  // stay put: they carry the semantics (`aria-current`) and remain the selector a consumer uses
-  // inside its own tree.
   private chunkTemplate(
     chunk: LyraChunk,
     index: number,

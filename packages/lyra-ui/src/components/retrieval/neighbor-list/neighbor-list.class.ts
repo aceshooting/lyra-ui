@@ -365,11 +365,6 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     return finiteCount(this.virtualizeAt, 100);
   }
 
-  // Memoized across renders that do not actually change the identity-deduped/sorted/grouped
-  // output, so the `.items`/`.groups` bindings on the composed `<lr-virtual-list>` keep the same
-  // array reference and it never has to clear its measured row heights / recompute offsets for an
-  // unrelated reactive update (e.g. `expandable`, `label`). `willUpdate()` refreshes the cache
-  // before `render()` ever reads it, mirroring `lr-retrieval-results`'s `processedChunksCache`.
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private sortedRowsCache: readonly LyraNeighborRow[] = [];
   private groupsCache: LyraVirtualListGroup[] | undefined;
@@ -733,8 +728,7 @@ export class LyraNeighborList extends LyraElement<LyraNeighborListEventMap> {
     if (sorted.length === 0) {
       // `heading` is passed as slotted light-DOM content (rather than the `heading` attribute)
       // so `[part="empty"]`'s `.textContent` -- a plain DOM accessor, which never pierces
-      // `lr-empty`'s own shadow root -- actually includes the message; see
-      // `<lr-chunk-inspector>`'s identical pattern/comment for the same reasoning.
+      // `lr-empty`'s own shadow root -- actually includes the message.
       return html`<div
         part="base"
         role=${role ?? nothing}

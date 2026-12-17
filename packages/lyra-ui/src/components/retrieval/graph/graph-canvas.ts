@@ -92,9 +92,6 @@ export interface CanvasScene {
   edgeLabels: CanvasEdgeLabel[];
   nodes: CanvasNode[];
   nodeLabels: CanvasNodeLabel[];
-  /** Optional -- absent/`undefined` (an older caller that predates the "+" badge, or any of this
-   *  module's own test-only scene literals) draws zero badges, the same backward-compatible
-   *  default `hullOpacity` already follows. */
   expandIndicators?: CanvasExpandIndicator[];
   focusHalo?: CanvasRing;
   keyboardFocusRing?: CanvasRing;
@@ -223,13 +220,6 @@ function drawKeyboardFocusCue(
     drawRing(ctx, scene.keyboardFocusRing, scene.haloColor, scene.borderWidths?.[1] ?? 2);
 }
 
-/**
- * Draws one full frame: hulls -> links (+arrowheads) -> edge labels (halo then fill) -> nodes
- * (+selection stroke) -> node labels -> focus halo -> keyboard focus ring. `ctx` is expected to
- * already have the caller's own DPR scale applied; this function applies `camera` (pan/zoom) on
- * top via `ctx.transform()`, scoped to a `save()`/`restore()` pair so it never leaks into the
- * caller's own transform state.
- */
 const labelWidths = new WeakMap<object, { text: string; font: string; width: number }>();
 function measuredLabelWidth(ctx: CanvasRenderingContext2D, label: { text: string }, font: string): number {
   const cached = labelWidths.get(label);
@@ -239,6 +229,13 @@ function measuredLabelWidth(ctx: CanvasRenderingContext2D, label: { text: string
   return width;
 }
 
+/**
+ * Draws one full frame: hulls -> links (+arrowheads) -> edge labels (halo then fill) -> nodes
+ * (+selection stroke) -> node labels -> expand badges -> focus halo -> keyboard focus ring. `ctx` is expected to
+ * already have the caller's own DPR scale applied; this function applies `camera` (pan/zoom) on
+ * top via `ctx.transform()`, scoped to a `save()`/`restore()` pair so it never leaks into the
+ * caller's own transform state.
+ */
 export function drawGraphScene(
   ctx: CanvasRenderingContext2D,
   camera: CanvasCamera,

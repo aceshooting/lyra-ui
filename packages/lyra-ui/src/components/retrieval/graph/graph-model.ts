@@ -142,7 +142,6 @@ export interface NormalizedGraphModel {
   readonly communities: readonly LyraGraphCommunity[];
 }
 
-/** The stable controlled identity used by selection/dimming and by the graph's keyed render. */
 const graphLinkIdentityOverrides = new WeakMap<object, string>();
 // The simulation swaps endpoint ids for node objects; an endpoint object without an id still
 // gets a key of its own, so distinct endpoints never share one link identity.
@@ -161,6 +160,7 @@ function linkEndpointIdentity(endpoint: unknown): string {
   return key;
 }
 
+/** The stable controlled identity used by selection/dimming and by the graph's keyed render. */
 export function graphLinkIdentity(link: {
   readonly id?: string;
   readonly source: unknown;

@@ -42,9 +42,6 @@ import type {
   RetryEventDetail,
 } from '../../../ai/types.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
-// The registering barrels (not the bare *.class.js modules) -- this side effect is what actually
-// defines <lr-badge>/<lr-progress-bar>/<lr-empty>/<lr-virtual-list> as custom elements by the
-// time this component's render() references them.
 import { styles } from './ingestion-queue.styles.js';
 import {
   retrievalSemanticLabel,
@@ -272,7 +269,7 @@ const DEFAULT_VIRTUALIZE_AT = 100;
  * @cssprop [--lr-ingestion-queue-max-height=none] - Non-virtualized mode only: caps how tall the
  *   list grows before it scrolls internally. Has no effect once virtualized -- the internal
  *   `<lr-virtual-list>`'s own viewport keeps its independent, fixed default height (retheme it
- *   directly via `<lr-ingestion-queue>`'s own `lr-virtual-list { --lr-virtual-list-height: ... }`
+ *   via `lr-ingestion-queue::part(list) { --lr-virtual-list-height: ... }`
  *   if needed).
  * @cssprop [--lr-ingestion-queue-action-hover-color=var(--lr-color-brand)] - Border and label color of a hovered or pressed retry/item action button.
  * @cssprop [--lr-ingestion-queue-action-active-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed background of the retry/item action buttons.
@@ -618,13 +615,11 @@ export class LyraIngestionQueue extends LyraElement<LyraIngestionQueueEventMap> 
     return isCurrent() ? rows : undefined;
   }
 
-  // Memoizes the normalized view for as long as neither input actually changed.
-  // `<lr-virtual-list>` keys its own O(n) offset/measurement-cache rebuild on the *reference*
-  // identity of the `items` array it is handed, so returning a freshly-allocated array on every
-  // render made every unrelated update (a locale-independent property, an internal @state
-  // change) rebuild the whole virtualized list and drop measured row heights.
   /** The normalized rows the previous update rendered; fresh failures are diffed against it. */
   private failureBaseline: readonly IngestionQueueItem[] = [];
+  // Memoizes the normalized view for as long as neither input actually changed.
+  // `<lr-virtual-list>` keys its own O(n) offset/measurement-cache rebuild on the *reference*
+  // identity of the `items` array it is handed.
   private normalizedItemsCache?: {
     source: unknown;
     locale: string;

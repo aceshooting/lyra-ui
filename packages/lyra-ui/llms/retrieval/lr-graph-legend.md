@@ -33,7 +33,7 @@ accepted assignment and announcement.
 **Slots:** none.
 
 **CSS parts:** `base`, `item` (a `<button>`, or a plain `<div>` while `without-interaction` is set), `swatch`,
-`label`, `count`, `live-region` (the visually hidden filter-toggle announcement), `limit` (a localized
+`label`, `count`, `live-region` (the visually hidden, `aria-hidden` mirror of the latest filter-toggle announcement), `limit` (a localized
 note when more than the first 200 valid types are supplied; only those 200 render as rows).
 
 **Themeable custom properties:** `--lr-graph-legend-hidden-color` (default

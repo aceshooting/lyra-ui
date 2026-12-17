@@ -43,7 +43,7 @@ import { LYRA_DEFAULT_chunkInspectorLabel, LYRA_DEFAULT_neighborListLabel, LYRA_
 import { LYRA_DEFAULT_details, LYRA_DEFAULT_noData } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-/** The three tab ids this component renders -- also `lr-tab-group`' own `slot`/`tabId` values, so a
+/** The three tab ids this component renders -- also `lr-tab-group`'s own `slot`/`tabId` values, so a
  *  `lr-tab-show` listener can switch on these literally. */
 export type LyraEntityDossierTab = 'relationships' | 'chunks' | 'provenance';
 
@@ -140,7 +140,7 @@ export type LyraEntityDossierDisclosureDetail =
  *   `detail: { communityId }`.
  * @event lr-relation-activate - Surfaced unchanged from a relationship path strip inside the
  *   embedded provenance panel. `detail: { relation, sourceNodeId?, targetNodeId?, occurrenceIndex }`.
- * @event lr-tab-show - Surfaced unchanged from the embedded tabs.
+ * @event lr-tab-show - Re-emitted from the embedded tabs with the tab-group `name` as `tabId`.
  *   `detail: { tabId }`.
  * @event lr-tab-hide - Surfaced unchanged from the embedded tabs for the outgoing tab.
  *   `detail: { name }`.

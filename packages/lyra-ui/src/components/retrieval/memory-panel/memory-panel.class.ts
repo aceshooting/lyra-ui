@@ -75,9 +75,7 @@ const MAX_PROJECTED_MEMORY_ITEMS = 10_000;
 
 /** Caps how many memory items mount as `[part="item"]` rows PER SECTION (short-term, long-term).
  *  This is a rendering budget, distinct from and much smaller than `MAX_PROJECTED_MEMORY_ITEMS` (a
- *  DoS-safety descriptor-read ceiling on the raw input, not a UI cap) -- matches the 500-row
- *  ceiling used by every other bounded list in this library (e.g. `lr-task-list`'s
- *  `MAX_RENDERED_TASKS`). */
+ *  DoS-safety descriptor-read ceiling on the raw input, not a UI cap). */
 const MAX_RENDERED_MEMORY_ITEMS = 500;
 
 interface CanonicalMemoryItem {
@@ -619,8 +617,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
 
     // Focus parked inside the forget-all confirmation. `shadowRoot.activeElement` reports the
     // <lr-confirm-bar> host, and that bar sits outside every [part="item"], so neither branch
-    // above can see it -- a controlled `longTerm` replacement unmounted the bar and dropped focus
-    // to <body>.
+    // above can see it.
     if (
       active.getAttribute('part') === 'forget-all-confirm' &&
       changed.has('longTerm')

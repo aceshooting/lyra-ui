@@ -63,8 +63,7 @@ export interface LyraRagEvalDashboardEventMap {
 /** Caps how many of the most recent evaluation runs mount as `[part="run"]` buttons (and feed the
  *  trend chart), so a
  *  host-supplied `runs` array from a large benchmark sweep can never mount an unbounded number of
- *  interactive rows. Matches the 500-row ceiling used by every other bounded list in this library
- *  (e.g. `lr-task-list`'s `MAX_RENDERED_TASKS`). */
+ *  interactive rows. */
 const MAX_RENDERED_RUNS = 500;
 const MAX_SLICE_CONTROLS = 500;
 /** Caps how many metric controls (each composing an `lr-stat`) mount at once. */
@@ -381,11 +380,6 @@ export class LyraRagEvalDashboard extends LyraElement<LyraRagEvalDashboardEventM
   private activeMetric(
     metrics: readonly LyraRagEvaluationMetric[]
   ): LyraRagEvaluationMetric | undefined {
-    // An explicitly controlled but unmatched metricId must never silently substitute metrics[0] --
-    // that would render a metric as selected/aria-pressed="true" while the host's own readback
-    // still reports the (rejected) requested id, with no signal anything was substituted. Only an
-    // EMPTY metricId (the documented "select first available metric" default) falls through to
-    // metrics[0].
     if (this.activeMetricCache?.metrics === metrics && this.activeMetricCache.id === this.metricId) return this.activeMetricCache.value;
     const value = this.metricId ? metrics.find((metric) => metric.id === this.metricId) : metrics[0];
     this.activeMetricCache = { metrics, id: this.metricId, value };

@@ -46,7 +46,7 @@ import { LYRA_DEFAULT_engine3dContextLost, LYRA_DEFAULT_engine3dError, LYRA_DEFA
 const WIDTH = 640;
 const HEIGHT = 360;
 const PAD = 24;
-/** Render-scale ceiling for `points`. Above this, `decimatePoints()` selects an evenly spaced
+/** Default `maxRenderedPoints`: the render-scale ceiling for `points`. Above it, `decimatePoints()` selects an evenly spaced
  *  subset spanning the whole input rather than rendering everything, keeping DOM node count and
  *  listener count bounded while spanning source order. Index sampling does not guarantee
  *  preservation of spatial extrema or every cluster. */
@@ -156,6 +156,7 @@ export interface LyraEmbeddingExplorerEventMap {
  *   cap. The rendered subset is a deterministic, evenly spaced sample of the full array (not the
  *   leading run). The sample spans source order; it does not guarantee spatial extrema or every
  *   cluster.
+ *   In source mode it carries the spatial loading text or summary instead.
  * @csspart empty - The empty state.
  * @cssprop [--lr-embedding-explorer-selected-stroke=var(--lr-color-brand)] - Stroke color of the selected point.
  * @cssprop [--lr-embedding-explorer-height=360px] - The plot's `block-size`. When unset, the

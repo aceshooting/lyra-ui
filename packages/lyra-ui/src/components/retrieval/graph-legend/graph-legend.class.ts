@@ -74,7 +74,7 @@ const MAX_RENDERED_TYPES = 200;
  * @csspart swatch - The type's shape glyph.
  * @csspart label - The type's label text.
  * @csspart count - The optional per-type count.
- * @csspart live-region - The visually hidden filter-toggle announcement.
+ * @csspart live-region - The visually hidden, `aria-hidden` mirror of the latest filter-toggle announcement.
  * @csspart limit - Localized note shown when more than the first 200 valid types are supplied.
  * @cssprop [--lr-graph-legend-hidden-color=var(--lr-color-text-quiet)] - Text color for a
  * filtered-out (hidden) legend row's label/count, independent of the shared quiet-text token.
