@@ -115,7 +115,7 @@ function periodFromBody(
     if (a === undefined || b === undefined) return null;
     return freeze('custom', isoDayFromNumber(Math.min(a, b)), isoDayFromNumber(Math.max(a, b)));
   }
-  // A coarser granularity reads the period containing a finer date; a range keeps its start.
+  // A coarser granularity reads the period containing a finer date; a week range keeps its start.
   if (second !== undefined && granularity !== 'week') return null;
   if (granularity === 'year') {
     const day = leadingDay(first);

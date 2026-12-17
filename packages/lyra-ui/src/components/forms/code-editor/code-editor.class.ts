@@ -613,7 +613,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   /** Reads or sets the editor frame's physical scroll offsets. The private native textarea is
    * deliberately sized to its matching text measurement layer, so it never owns a competing scroll
-   * range that could desynchronize the line-number gutter or a programmatic scroll. */
+   * range that could desynchronize the line-number gutter or a programmatic scroll, unless a consumer
+   * `max-block-size` on the `textarea` part caps `resize="auto"` growth: that range then scrolls
+   * inside the textarea and this method does not reach it. */
   scrollPosition(position?: {
     top?: number | undefined;
     left?: number | undefined;

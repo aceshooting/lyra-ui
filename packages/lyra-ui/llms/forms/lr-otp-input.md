@@ -165,8 +165,6 @@ and defaults to `--lr-color-text-quiet`. `--mask-char` (mapped mask-glyph alias,
 `size="m"`), which is the exact inline and block size of each non-shrinking cell. The segment row,
 rather than each cell, carries the shared minimum target floor and becomes horizontally scrollable
 when the allocated inline size is too small; label, hint, and error copy wrap within that allocation.
-The exact-320px RTL story covers an eight-cell row and an unbroken localized label while retaining
-horizontal reachability for every cell.
 The internal role token `--lr-otp-input-segment-size` supplies that `2.5em` default and can be
 retuned through `--lr-theme-otp-input-segment-size` when the `--segment-size` override is absent.
 Like `--lr-icon-button-size`, `--lr-otp-input-segment-size` is element-scoped: the shared token

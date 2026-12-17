@@ -140,7 +140,7 @@ export interface LyraTimeRangeEventMap {
  * @customElement lr-time-range
  * @event input - Native event fired continuously while a user moves either handle.
  * @event change - Native event fired when a handle interaction or preset commits.
- * @event lr-input - Fired continuously while dragging or on each arrow-key press. `detail: { value: { start, end }, start, end }`.
+ * @event lr-input - Fired continuously while dragging or on each arrow-key press, and once per track-click seek or preset pick. `detail: { value: { start, end }, start, end }`.
  * @event lr-change - Fired on pointer release, keyboard keyup or handle-blur commit, or when a
  *   preset button is clicked. `detail: { value: { start, end }, start, end }`. A preset's change
  *   reports the preset's range even when an `input` listener rewrites it, and is skipped when a
@@ -447,7 +447,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
 
   /** Whether the control currently satisfies its constraints — the silent query, so it
    *  deliberately does not count as interaction for the `user-*` custom states.
-   *  `withStaticValidityCheck()` tells the `installInteractionOnInvalid()` listener above that
+   *  `withStaticValidityCheck()` tells the `installInteractionOnInvalid()` listener that
    *  whatever `invalid` event fires synchronously inside this call is this call, not a
    *  submission attempt. */
   checkValidity(): boolean {
@@ -624,7 +624,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   override disconnectedCallback(): void {
     this.releaseHostRelationships();
     super.disconnectedCallback();
-    // Mirror lr-multi-split's cleanup: if the element is removed mid-drag (or a
+    // If the element is removed mid-drag (or a
     // pointercancel/alt-tab means `pointerup` never reaches `window`), these
     // window-level listeners — and the closure keeping this instance alive —
     // would otherwise leak indefinitely.
@@ -680,9 +680,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     // A caller-supplied min/max that fails Number attribute conversion (e.g.
     // `min="not-a-number"`) arrives here as NaN; Math.min/Math.max would
     // otherwise propagate that NaN into `lo`/`hi` and poison every
-    // percentOf()/clamp() caller. Mirror lr-gauge's `ratio` getter, which
-    // short-circuits on isNaN(...) instead, by falling back to this
-    // property's own default.
+    // percentOf()/clamp() caller.
     const min = finiteNumber(this.min, 0);
     const max = finiteNumber(this.max, 100);
     return { lo: Math.min(min, max), hi: Math.max(min, max) };
@@ -798,10 +796,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
 
   private onKeyDown = (handle: TimeRangeHandle, e: KeyboardEvent): void => {
     // A handle that already has focus when the component becomes disabled
-    // must not still respond to arrow keys (new pointerdowns are already
-    // blocked by the live disabled guard in
-    // onPointerDown, and disabled handles carry `tabindex="-1"`, but a
-    // pre-existing focus can bypass both of those).
+    // must not still respond to arrow keys.
     if (this.liveDisabled || shouldIgnoreNavigationKey(e)) return;
     // The same RTL left/right swap as onPointerMove: physical ArrowRight moves toward
     // inset-inline-start, i.e. a lower value.
@@ -913,9 +908,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     if (this.liveDisabled) {
       // These are window-level listeners driven by setPointerCapture, so
       // they keep firing for this pointerId regardless of any CSS on the
-      // host (this was already true even back when the host used
-      // `pointer-events: none`, since that never governed an
-      // already-captured window listener) — a drag already in progress
+      // host — a drag already in progress
       // would otherwise keep mutating start/end (and emitting lr-input)
       // after `disabled` (or an ancestor fieldset) flips true mid-drag.
       // Abort the drag instead of continuing to process it.
@@ -949,9 +942,6 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    // A future mixin layered under LyraTimeRange would otherwise silently never run its own
-    // willUpdate() -- mirrors this same file's disconnectedCallback(), which already calls
-    // super.disconnectedCallback() for the identical reason.
     super.willUpdate(changed);
     if (
       changed.has('start') ||

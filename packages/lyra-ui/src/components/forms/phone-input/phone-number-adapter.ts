@@ -70,8 +70,7 @@ function isLibphonenumberModule(candidate: unknown): candidate is Libphonenumber
  *
  * Accepts either the module namespace directly (named exports, as `libphonenumber-js`'s own type
  * declarations describe it) or a `{ default: {...} }`-wrapped namespace, since some bundler/CJS
- * interop configurations resolve it that way -- the same normalization `map-loader.ts` and
- * `spreadsheet-loader.ts` apply to their own optional peers. Rejects (with a descriptive `TypeError`
+ * interop configurations resolve it that way. Rejects (with a descriptive `TypeError`
  * naming the missing capability, not an incidental "not a function" deep inside this function) a
  * resolved value that has neither shape, or is missing a required method, rather than silently
  * calling into `undefined`.

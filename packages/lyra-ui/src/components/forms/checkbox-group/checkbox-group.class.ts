@@ -340,13 +340,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
    *  duplicate entries check that many same-valued children. Assignment is controlled input, so it
    *  emits no `lr-change`; only user interaction does. A value naming no child stays pending: a
    *  child that later arrives with, or is given, that value becomes checked, until a user toggle,
-   *  a direct child `checked` write, a newer assignment, a form reset or a restore supersedes it.
-   *
-   *  This used to be a getter with no setter. Reading it was fine, but `.value=${...}` -- the
-   *  binding every other form control in this library accepts -- compiles to a plain property
-   *  assignment that `readonly` cannot catch at the binding site, so it threw
-   *  "Cannot set property value ... which has only a getter" from inside lit-html during a *later*
-   *  render, pointing at framework internals rather than the offending line. */
+   * a direct child `checked` write, a newer assignment, a form reset or a restore supersedes it. */
   get value(): readonly string[] { return Object.freeze([...this._value]); }
 
   set value(next: readonly string[] | null | undefined) {
@@ -509,9 +503,7 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
       this.name ? data : null,
       createStringArrayFormDataState(this.name, next),
     );
-    // A barred group reports no violation at all, exactly like a native disabled control --
-    // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required groups,
-    // and with it the documented `:state(user-invalid)` error styling.
+    // A barred group reports no violation at all, exactly like a native disabled control.
     if (!this.barredFromValidation && this.required && next.length === 0) this.validityController.setValidity({ valueMissing: true }, () => this.localize('checkboxGroupRequired'));
     else this.validityController.setValidity({});
     this.reflectValidityStates();
@@ -729,8 +721,8 @@ export class LyraCheckboxGroup extends LyraFormControlElement<LyraCheckboxGroupE
   };
 
   /** Checks exactly the children named by `values`, matching duplicates one-for-one, then re-syncs
-   *  the owned value/validity. Shared by the `value` setter and by form restore. */
-  /** Returns whether every entry of `values` found a child. */
+   *  the owned value/validity. Shared by the `value` setter and by form restore. Returns whether
+   *  every entry of `values` found a child. */
   private applyValues(values: readonly string[]): boolean {
     const remaining = new Map<string, number>();
     for (const value of values) remaining.set(value, (remaining.get(value) ?? 0) + 1);

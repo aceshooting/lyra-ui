@@ -127,7 +127,9 @@ one-argument form), and `scrollPosition()` / `scrollPosition({top?,left?})`. The
 returns the owned native textarea after render. `selectionStart`, `selectionEnd`, and
 `selectionDirection` use native nullable sentinels before that surface exists.
 `scrollPosition()` reads or writes `[part="editor"]`'s top/left offsets: the gutter and caret share
-that single scroll owner rather than a private textarea scroll position.
+that single scroll owner rather than a private textarea scroll position. The one exception is a
+consumer `max-block-size` on the `textarea` part under `resize="auto"`: the capped textarea then
+scrolls its own overflow, which `scrollPosition()` does not read or write.
 The native textarea receives the actual `required` state. Its `aria-invalid` is true whenever
 visible property/slotted error chrome exists, or after interaction (an edit, a blur,
 `reportValidity()` or a submission attempt) while validity fails and the editor is neither disabled

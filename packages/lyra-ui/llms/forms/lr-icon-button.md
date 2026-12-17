@@ -87,8 +87,7 @@ For icon-only toggles (mute, favorite, pin), assign the non-reflected `pressed` 
 Host `aria-haspopup` and `aria-expanded` values are forwarded reactively to the shadow-internal
 native button. `aria-pressed` (`true`, `false`, `mixed`) supports icon-only toggle actions such as
 mute, favorite, or pin, and reaches the `<button>` rendering only — a link icon-button (`href` set)
-never receives it, since `role="link"` has no pressed state (that carve-out arrived in **16.0.0**;
-earlier versions forwarded it onto the anchor too); `aria-current` (`page`, `step`,
+never receives it, since `role="link"` has no pressed state; `aria-current` (`page`, `step`,
 `location`, `date`, `time`, `true`, `false`) is global and supports current-item icon buttons such
 as an active nav/pagination target in both renderings. Both follow attribute
 changes, removal, and button/link replacement without changing the native role of an enabled
@@ -157,7 +156,7 @@ inline element (a `<span>` around an `<svg>`) does not grow the box to the page'
 large root font size:
 
 ```html
-<lr-icon-button icon="info-circle" label="Details" style="--lr-icon-button-size: 2rem"></lr-icon-button>
+<lr-icon-button icon="search" label="Search" style="--lr-icon-button-size: 2rem"></lr-icon-button>
 ```
 
 Under a coarse pointer the ancestor levers still floor the box at the touch target; that is the
@@ -217,9 +216,7 @@ setting only one still behaves:
   `--lr-icon-button-hover-bg` (default `color-mix(in oklab, var(--lr-color-surface),
 var(--lr-color-mix-partner) var(--lr-color-mix-hover))`) and
   `--lr-icon-button-active-bg` (the same mix at the stronger `--lr-color-mix-active` share,
-  so a press reads as more than a hover) — the `[part='button']` background in each state. The
-  hover fallback used to be `--lr-color-surface` itself, i.e. the page background, so hovering an
-  icon button on a default page changed nothing at all.
+  so a press reads as more than a hover) — the `[part='button']` background in each state.
 - `--lr-icon-button-color` (default `inherit`), `--lr-icon-button-hover-color` (default
   `var(--lr-icon-button-color, inherit)`) and `--lr-icon-button-active-color` (default
   `var(--lr-icon-button-hover-color, var(--lr-icon-button-color, inherit))`) — the icon/text colour.

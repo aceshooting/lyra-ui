@@ -136,8 +136,8 @@ non-empty message raises `customError` and blocks submission; `setCustomValidity
 `resetValidity()` restore the group's computed validity, including `valueMissing` when a required
 group has no selected radio. `focus()` moves focus to the selected (or first enabled) radio;
 `blur()` releases whichever owned radio currently contains deep focus, and `click()` mirrors
-`focus()` by activating the selected/first enabled radio. All three are inert under direct or
-fieldset disablement, so the group behaves like one native control.
+`focus()` by activating the selected/first enabled radio. `focus()` and `click()` are inert under
+direct or fieldset disablement, so the group behaves like one native control.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 

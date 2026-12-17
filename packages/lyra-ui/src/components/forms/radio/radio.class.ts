@@ -139,8 +139,9 @@ let uncheckingStandalonePeers = false;
  * before the user has done anything is hostile.
  * @cssstate checked - Matches while this option is selected.
  * @cssstate disabled - Matches while disabled directly, by a group, or by an ancestor fieldset.
- * @csspart base - The interactive radio control.
- * @csspart circle - The circular radio indicator.
+ * @csspart base - The interactive radio control. Carries `disabled` (and, in `appearance="button"`,
+ * `checked`) in the part name while that state holds.
+ * @csspart circle - The circular radio indicator; also carries `checked` while selected.
  * @csspart control - WA/Shoelace name for the indicator, or the interactive button in
  * `appearance="button"`.
  * @csspart control--checked - Shoelace state alias on the selected indicator.
@@ -738,8 +739,6 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
   /** Actual contiguous button-run position. Standalone and non-adjacent controls stay rounded. */
   protected get buttonRunPosition(): RadioButtonRunPosition { return this._buttonRunPosition; }
 
-  // Protected rather than private so `<lr-radio-button>` can render different chrome around the
-  // identical activation contract instead of reimplementing (and drifting from) it.
   private isNestedInteractiveEvent(event: Event): boolean {
     const currentTarget = event.currentTarget;
     for (const entry of event.composedPath()) {
@@ -754,6 +753,8 @@ export class LyraRadio extends CheckedFormAssociated(LyraRadioBase) {
     return false;
   }
 
+  // Protected rather than private so `<lr-radio-button>` can render different chrome around the
+  // identical activation contract instead of reimplementing (and drifting from) it.
   protected onClick: () => void = (event?: MouseEvent): void => {
     if (event && this.isNestedInteractiveEvent(event)) {
       event.stopPropagation();

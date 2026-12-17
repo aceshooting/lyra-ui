@@ -125,7 +125,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   hydration.
 - `placeholder: string = ''` — forwarded to the native telephone input.
 - `spellcheck: boolean = true`, `autocapitalize: string = ''`, `autocorrect: boolean = true`
-  (attribute `autocorrect`, same shape as `<lr-input>`; the string `autoCorrect` is removed) — forwarded to the internal telephone input's own `spellcheck`/
+  (attribute `autocorrect`, same shape as `<lr-input>`) — forwarded to the internal telephone input's own `spellcheck`/
   `autocapitalize`/`autocorrect`; `spellcheck="false"` is parsed as `false` via a string-aware
   converter (Lit's default presence-based boolean converter would otherwise treat any attribute
   value, including the literal string `"false"`, as `true`).
@@ -189,7 +189,7 @@ but its canonical submitted `value` is blank. Native validation feedback is anch
 telephone input, not the adjacent country selector.
 
 **Methods:** `focus(options?)`, `blur()`, `select()`, `setSelectionRange()`, and `setRangeText()`
-forward to the native telephone input. Range-text edits reparse the number and synchronize the
+forward to the native telephone input (`blur()` also releases the country selector when it holds focus). Range-text edits reparse the number and synchronize the
 canonical value, form value, and validity.
 `getForm()`, `setFormValue(value)`, `checkValidity()`, and `reportValidity()` come from
 `FormAssociated`. `setCustomValidity(message)` sets or clears `customError` without discarding the

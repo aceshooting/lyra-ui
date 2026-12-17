@@ -116,6 +116,9 @@ const RADIO_GROUP_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['to
  * offers `disabled` alone (which also leaves form submission). A read-only form view renders the
  * committed value as text, with a hidden input when it must still submit.
  *
+ * In the `lr-change-request`, `lr-input`, `lr-change` and `lr-activate` details, `option`
+ * identifies the acted-on radio; `radio` remains an equal compatibility alias.
+ *
  * @customElement lr-radio-group
  * @slot - Radio controls.
  * @slot label - Visible group label.
@@ -125,8 +128,6 @@ const RADIO_GROUP_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['to
  * @slot error - Validation text.
  * @event {Event} input - Native event fired from the group when its selected value changes.
  * @event {Event} change - Native event fired after `input` for the same group selection.
- * `option` identifies the acted-on radio; `radio` remains an equal compatibility alias.
- *
  * @event lr-change-request - A user activation (click, Space or an arrow/Home/End
  * key) is about to select an unselected radio; `detail: { value, previousValue, option, radio }`
  * carries the proposed value while `value` still holds the current one. Cancelable: calling
@@ -954,8 +955,7 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   private updateValidity(): void {
     if (!this.validityController) return;
-    // A barred group reports no violation at all, exactly like a native disabled control --
-    // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required groups.
+    // A barred group reports no violation at all, exactly like a native disabled control.
     const missing = !this.barredFromValidation && this.required && this._value === null;
     this.validityController.setValidity(
       missing ? { valueMissing: true } : {},

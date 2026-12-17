@@ -116,7 +116,7 @@ The track retains its own size.
 
 **Themeable custom properties:** `--lr-switch-track-block-size` (default
 `calc(var(--lr-form-control-height) * 0.5)`), `--lr-switch-track-inline-size` (default
-`calc(var(--lr-switch-track-block-size) * 1.8)`, the 1.8:1 aspect ratio the control has always had)
+`calc(var(--lr-switch-track-block-size) * 1.8)`)
 and `--lr-switch-thumb-offset` (default `var(--lr-size-2px)`) — component-local geometry knobs set
 on `:host`, since a fully-rounded pill/thumb needs a radius well past the shared `--lr-radius`
 default. Both track dimensions ride the shared `size` ladder, so at the default `m` tier they

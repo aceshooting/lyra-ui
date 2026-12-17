@@ -179,9 +179,6 @@ function projectRubricOptions(value: unknown): readonly RubricKeyOption[] {
         : typeof description.value === 'string'
           ? description.value
           : undefined;
-      // `icon` is deliberately general Lit content (like `LyraFilterBarOption.icon`), so unlike
-      // `label`/`description` above it carries no type filter -- only the same
-      // accessor-rejecting own-data-descriptor guard the other fields use.
       const iconValue =
         icon === MISSING_OWN_DATA_DESCRIPTOR || icon === UNSAFE_OWN_DATA_DESCRIPTOR
           ? undefined

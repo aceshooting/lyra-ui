@@ -69,11 +69,12 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 
 **Methods:** `clear()` removes every stroke without firing events. `checkValidity()`,
 `reportValidity()` and `setCustomValidity(message)` follow the native contract: a pad barred from
-validation (disabled or inside a disabled fieldset) reports valid, and `reportValidity()` then does
+validation (disabled, readonly, or inside a disabled fieldset) reports valid, and `reportValidity()` then does
 not count as interaction. `getForm()` returns the resolved form owner. Drawing, clearing, focus and
 the keyboard pen refuse in the same task an ancestor fieldset is disabled, and disabling the pad
 mid-stroke discards the stroke and releases its pointer capture. `focus(options?)`
-and `click()` focus the drawing surface (both do nothing while disabled), and `blur()` blurs it.
+and `click()` focus the drawing surface (both do nothing while disabled), and `blur()` blurs whichever internal control (surface or Clear
+button) holds focus.
 When emptying the pad (the Clear button, `clear()`, a reset or restore, or assigning empty
 `strokes`) or `readonly` disables a
 focused Clear button, focus moves to the drawing surface instead of dropping to the page.

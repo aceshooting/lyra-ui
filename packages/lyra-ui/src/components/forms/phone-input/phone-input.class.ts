@@ -658,9 +658,7 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
    * Maps the parsed phone `status` onto the element's validity. A control barred from constraint
    * validation (own `disabled`, a `<fieldset disabled>` ancestor, any platform condition
    * `willValidate` folds in) reports no violation at all, exactly like the base mixin and every
-   * native control: without this guard a `<lr-phone-input required disabled>` kept `valueMissing`
-   * raised and published `:state(invalid)`/`:state(user-invalid)`, painting every disabled field
-   * with the documented `:state(user-invalid)` error styling.
+   * native control.
    */
   protected override updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {

@@ -31,12 +31,6 @@ import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/sh
 
 installFormControlLabelSupport();
 
-// Mirrors the shared icon set's viewBox/stroke conventions
-// (internal/icons.ts's chevronIcon()/closeIcon()/etc.) without importing
-// that module -- internal/icons.ts is kept a small, closed set of glyphs
-// reused across many components, and this checkmark is specific to this
-// control's own box -- so the glyph still reads as part of the same visual
-// language as the rest of the library's inline icons.
 function checkmarkGlyph(): SVGTemplateResult {
   return iconFrame(svg`<polyline points="5 12.5 10 17.5 19 6.5"></polyline>`, 'checkmark checked-icon');
 }
@@ -93,6 +87,10 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * Removing `error-text` safely omits the message while preserving native null property readback.
  * Explicit empty text stays empty; later supplied text renders normally.
  *
+ * A host `aria-describedby` attribute is resolved onto the internal `role="checkbox"` through
+ * `ariaDescribedByElements` so externally-owned descriptions remain valid across the shadow
+ * boundary.
+ *
  * @customElement lr-checkbox
  * @slot - Label text, rendered next to the box. Clicking it toggles the
  * checkbox, the same as clicking a native checkbox's associated `<label>`.
@@ -103,9 +101,6 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  * @slot hint - Web Awesome-compatible supporting text.
  * @slot help-text - Shoelace-compatible supporting text; the same surface as `hint`.
  * @slot error - Custom error content on the owned error surface.
- * A host `aria-describedby` attribute is resolved onto the internal `role="checkbox"` through
- * `ariaDescribedByElements` so externally-owned descriptions remain valid across the shadow
- * boundary.
  * @event input - The user toggled the checkbox; bubbling and composed like a native form event.
  * @event lr-input - Prefixed compatibility alias for `input`; `detail: { checked, value }`.
  * @event change - Fired immediately after `input` for the same user toggle.
@@ -153,6 +148,7 @@ class LyraCheckboxBase extends LyraElement<LyraCheckboxEventMap> {}
  *   as `base`, retains the shared `--lr-icon-button-size` minimum target at every size tier, and
  *   keeps the rich default label as a sibling so nested actions remain valid focus stops.
  * @csspart box - The small square that shows the checkmark/indeterminate dash and keyboard focus ring.
+ *   Also carries `checked` and `indeterminate` in the part name while those states hold.
  * @csspart control - WA/Shoelace name for `box`.
  * @csspart control--checked - Shoelace state alias on the control while checked.
  * @csspart control--indeterminate - Shoelace state alias on the control while indeterminate.

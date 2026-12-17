@@ -244,9 +244,7 @@ function childrenOf(node: Node, name: string): Iterator<Node> {
  *   floor; padding adds to the content, so a label grows the button and never shrinks the floor.
  * @cssprop [--lr-icon-button-bg=transparent] - Background fill of the native button.
  * @cssprop [--lr-icon-button-hover-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
- *   Background fill on hover. Before 8.0.0 this fell back to `var(--lr-color-surface)` — the page
- *   background — so on a default page a hovered icon button painted itself the colour it was
- *   already sitting on and showed no hover at all.
+ *   Background fill on hover.
  * @cssprop [--lr-icon-button-active-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Background fill while pressed: the same mix at the stronger `--lr-color-mix-active` share, so
  *   the pressed state is visibly more than the hover.
@@ -292,11 +290,6 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   set disabled(next: boolean) {
     const old = this._disabled;
     this._disabled = Boolean(next);
-    // Hand-written accessor (mirrors `<lr-button>`'s identical `disabled`, and the shared
-    // `FormAssociated` mixin's own `disabled` setter): reflection must happen synchronously,
-    // before any same-tick native form API (a `<fieldset>` toggle, `.checkValidity()`) runs --
-    // Lit's async `reflect: true` alone would leave a property-only assignment invisible until
-    // the next update cycle.
     this.toggleAttribute('disabled', this._disabled);
     this.requestUpdate('disabled', old);
   }
@@ -464,8 +457,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed); // no-op in LyraElement/ReactiveElement today, but a future
-    // mixin's firstUpdated() layered under this class must still run.
+    super.firstUpdated(changed);
     // happy-dom (through at least 20.14.5) never fires the default slot's INITIAL `slotchange` --
     // see `collectInitialSlotAssignment`'s own doc -- so an <lr-icon-button> whose slotted bare SVG
     // geometry already exists at connect (the ordinary "render once data is ready" Lit pattern)
@@ -524,8 +516,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
   }
 
   protected override updated(changed: PropertyValues): void {
-    super.updated(changed); // no-op in LyraElement/ReactiveElement today, but a future mixin's
-    // updated() layered under this class must still run.
+    super.updated(changed);
     this.syncFallbackGeometry();
     // `href`/`download` property writes swap the native `<button>` and `<a>` without any host
     // attribute mutation a toolbar could observe; carry its tab-order lease to the new control.

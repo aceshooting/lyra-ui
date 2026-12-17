@@ -92,7 +92,8 @@ export interface LyraButtonEventMap {
  *
  * A submit button that carries `name`/`value` or any of the `form*` submission overrides
  * (`formaction`/`formenctype`/`formmethod`/`formnovalidate`/`formtarget`) submits through a
- * transient native `<button type="submit">` inserted directly after the host, used as
+ * transient native `<button type="submit">` inserted directly after the host (or appended to an
+ * external `form` owner), used as
  * `requestSubmit()`'s submitter and removed again in the same synchronous step. That is what makes
  * the name/value pair reach the submitted `FormData` and the overrides reach the real submission:
  * `requestSubmit()` can only take a submitter the form actually owns, and a custom element is never
@@ -198,10 +199,7 @@ export interface LyraButtonEventMap {
  * chrome-less tiers (`outlined`, `plain`, `quiet`, `link`) paint nothing, so they mix from the page
  * surface. Set it alongside `--lr-button-outlined-fill` when you tint an outlined button.
  * @cssprop [--lr-button-hover-bg=color-mix(in oklab, var(--lr-button-hover-base), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
- * Background of a non-disabled button while hovered. Replaced the pre-8.0.0
- * `--lr-button-hover-brightness` multiplier: a `filter` multiplies every channel, so it moved a
- * mid-toned fill but did nothing at all to a pure white or pure black one, and it dimmed the label
- * and icons along with the box.
+ * Background of a non-disabled button while hovered.
  * @cssprop [--lr-button-active-bg=color-mix(in oklab, var(--lr-button-hover-base), var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  * Background while a non-disabled button is pressed — the same mix at the stronger
  * `--lr-color-mix-active` share, so the pressed state reads as more than the hover.
@@ -581,8 +579,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
     this.requestUpdate('type', old);
   }
   /** The value submitted alongside `name`. Meaningful only together with a `name`, matching a
-   *  native submit button. */
-  /**
+   *  native submit button.
    * @default ''
    */
   @property({ reflect: true })
@@ -1183,8 +1180,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
           : nothing;
     const current = ['page', 'step', 'location', 'date', 'time', 'true', 'false'].includes(this.triggerCurrent ?? '')
       ? this.triggerCurrent : nothing;
-    // Shared inner content, rendered identically in both roots so the extracted variable produces
-    // byte-identical DOM to the previous inline template in `<button>` mode.
     const content = html`
       <span
         part="start prefix"

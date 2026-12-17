@@ -1,6 +1,6 @@
 ## `lr-checkbox-group`
 
-`label-placement="start"` (default `top`) puts the legend in an inline-start column, shared with the other fields (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options. Wrapped options take separate gaps: `--lr-checkbox-group-option-row-gap` (between rows) and `--lr-checkbox-group-option-column-gap` (between options in a row), each defaulting to `--lr-checkbox-group-option-gap` (and `--gap`), so unset renders as before.
+`label-placement="start"` (default `top`) puts the legend in an inline-start column, shared with the other fields (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)); the toolbar slot then follows the options. Wrapped options take separate gaps: `--lr-checkbox-group-option-row-gap` (between rows) and `--lr-checkbox-group-option-column-gap` (between options in a row), each defaulting to `--lr-checkbox-group-option-gap` (and `--gap`).
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The default label size follows `--lr-form-control-font-size`.
@@ -10,7 +10,7 @@ The `toolbar` CSS part styles the wrapper. Toolbar controls are independent of o
 Set `labelDisplay` to `hidden` (or `label-display="hidden"`) to visually hide the group label while preserving its accessible name.
 
 Long group labels, hints, errors, and horizontal option labels wrap within the host in both logical
-directions. The `Narrow RTL long options (320px)` story is the adversarial baseline; checkbox
+directions. Checkbox
 targets keep their own fixed hit-area floor while the surrounding text wraps.
 
 A form-associated collection of `<lr-checkbox>` children. Its `value` is a settable, frozen,
@@ -62,7 +62,7 @@ even one owned by another form. The owned
 checkbox's own `lr-checkbox-toggle-request` is consumed at the group boundary and republished under
 this name, so an ancestor never receives two veto points for one interaction. The detail is a
 detached, frozen snapshot; `option` is kept by identity. `LyraCheckboxGroupToggleRequestDetail` is
-its exported interface — see **Exported TypeScript contracts** below for the full signature.
+its exported interface — see [Exported TypeScript contracts](../forms/consumer-notes-and-typescript-contracts.md#exported-typescript-contracts) for the full signature.
 **Methods:** `getForm()` returns the group's owning form, including an external owner selected by
 `form`. `setCustomValidity(message)` sets or clears a consumer-supplied error ("that
 combination of topics is not available"): a non-empty message raises `customError` and blocks
@@ -79,8 +79,8 @@ incorrectly mark every child checkbox required.
 The fieldset exposes explicit stateful `aria-invalid`: visible property/slotted error chrome makes
 it `"true"` immediately; otherwise only interacted intrinsic/custom invalidity does so, and the
 valid/pristine state is explicitly `"false"`.
-**CSS parts:** `form-control`, `form-control-label`, `toolbar`, `options` / `form-control-input`, `hint`,
-`error`.
+**CSS parts:** `form-control`, `form-control-label`, `toolbar`, `options` / `form-control-input`, `hint`
+/ `form-control-help-text` (an alias for the `hint` container), `error`.
 **Disabled chrome.** A disabled group — its own `disabled` or an ancestor `<fieldset disabled>` —
 dims `form-control-label`, `hint` and `error` to `--lr-opacity-disabled`. The dimming is keyed off
 the UA-computed `:disabled` state (so the fieldset cascade reaches it) and is deliberately applied
@@ -92,7 +92,7 @@ one `::after` rule described under [The required-field marker](../forms/forms-fo
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`. It
 marks the **group**, not the individual checkboxes: an owned `<lr-checkbox>` has no label box of
-its own and paints nothing. With no group label text the legend is hidden and no glyph is painted. Also `form-control-help-text` (an alias for the `hint` container).
+its own and paints nothing. With no group label text the legend is hidden and no glyph is painted.
 
 **Themeable custom properties:** `--lr-checkbox-group-row-gap` (default
 `calc(var(--lr-form-control-height) * 0.1)`), the vertical gap between the group's label, options
