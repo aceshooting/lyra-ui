@@ -65,8 +65,8 @@ digests and links.
   [a11y-responsive-motion](agents/a11y-responsive-motion.md),
   [peers-and-remote-content](agents/peers-and-remote-content.md),
   [upstream-parity](agents/upstream-parity.md)
-- [testing](agents/testing.md), [ci-and-gates](agents/ci-and-gates.md) (gates, release integrity,
-  first-publication bootstrap)
+- [testing](agents/testing.md), [ci-and-gates](agents/ci-and-gates.md),
+  [release integrity and first publication](agents/release-integrity.md)
 - Policy pages: [support-policy](support-policy.md), [accessibility](accessibility.md),
   [design-token-system](design-token-system.md)
 
