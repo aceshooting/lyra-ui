@@ -570,6 +570,12 @@ const PEER_CHROME_PARTS: ReadonlyArray<readonly [string, string]> = [
 ];
 const PEER_CHROME_SELECTOR = PEER_CHROME_PARTS.map(([selector]) => selector).join(', ');
 
+function addPartToken(element: Element, token: string): void {
+  const tokens = new Set((element.getAttribute('part') ?? '').split(/\s+/).filter(Boolean));
+  tokens.add(token);
+  element.setAttribute('part', [...tokens].join(' '));
+}
+
 /** Stops an asynchronous map update that a newer one replaced. */
 function requireCurrentUpdate(current: () => boolean): void {
   if (!current()) throw new DOMException('Map update superseded.', 'AbortError');
@@ -8787,7 +8793,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       const markerElement = (this._markerInstances.get(key) as { getElement?: () => HTMLElement } | undefined)
         ?.getElement?.();
       if (markerElement) {
-        markerElement.part.add('marker');
+        addPartToken(markerElement, 'marker');
         // The peer SVG inherits the marker's themed color unless its own paint was supplied.
         const paint = m.color === undefined ? '' : sanitizeCssColor(m.color) ?? MAPLIBRE_DEFAULT_MARKER_COLOR;
         markerElement.style.setProperty('--_marker-color', paint);
@@ -9086,7 +9092,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     for (const element of elements) {
       for (const [selector, part] of PEER_CHROME_PARTS) {
         if (!element.matches(selector)) continue;
-        element.part.add(part);
+        addPartToken(element, part);
         if (part.endsWith('-icon')) element.setAttribute('aria-hidden', 'true');
         if (part === 'geolocate') {
           for (const [state, statePart] of [
@@ -9224,8 +9230,8 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     markerElement.setAttribute('aria-expanded', popup?.isOpen?.() ? 'true' : 'false');
     const popupElement = popup?.getElement?.() as HTMLElement | undefined;
     if (!popupElement) return;
-    markerElement.part.add('marker');
-    popupElement.part.add('popup');
+    addPartToken(markerElement, 'marker');
+    addPartToken(popupElement, 'popup');
     popupElement.id = id;
     popupElement.setAttribute('role', 'dialog');
     popupElement.setAttribute('lang', this.effectiveLocale);
@@ -9234,9 +9240,9 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this._markerLabels.get(key) || this.effectiveMapLabel,
     );
     const popupContent = popupElement.querySelector('.maplibregl-popup-content');
-    if (popupContent) popupContent.part.add('popup-content');
+    if (popupContent) addPartToken(popupContent, 'popup-content');
     const closeButton = popupElement.querySelector('.maplibregl-popup-close-button');
-    if (closeButton) closeButton.part.add('popup-close-button');
+    if (closeButton) addPartToken(closeButton, 'popup-close-button');
     const markerLabel = this._markerLabels.get(key);
     closeButton?.setAttribute('aria-label', markerLabel
       ? this.localize('mapCloseWithLabel', undefined, { label: markerLabel })
@@ -9268,7 +9274,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     for (const [key, marker] of this._markerInstances) {
       const markerElement = marker.getElement?.() as HTMLElement | undefined;
       if (!markerElement) continue;
-      markerElement.part.add('marker');
+      addPartToken(markerElement, 'marker');
       markerElement.setAttribute('role', 'button');
       markerElement.tabIndex = 0;
       markerElement.setAttribute(
