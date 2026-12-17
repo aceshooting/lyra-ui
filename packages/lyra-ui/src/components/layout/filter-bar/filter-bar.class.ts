@@ -78,6 +78,15 @@ export type {
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_filterBarActiveFilters, LYRA_DEFAULT_filterBarReset } from '../../../internal/default-strings/layout.generated.js';
 import { LYRA_DEFAULT_fieldRequired } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+// Deliberately NOT a bare side-effect import of the composed controls' own `.class.js` modules
+// (select/combobox/dropdown/dropdown-item/option/date-input/input/chip/chip-group/button/
+// spinner): every composed element below is rendered by tag name in `html` templates with zero
+// compile-time coupling. This file is therefore a genuinely side-effect-free
+// class module (see coding-conventions.md's "Granular, tree-shakeable exports"), which is what makes
+// `filter-bar-register.ts` (the lean registration entry -- see its own header comment) actually
+// lean.
 
 export interface LyraFilterBarEventMap<
   Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[],

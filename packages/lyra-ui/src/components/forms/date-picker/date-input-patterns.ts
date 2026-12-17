@@ -5,8 +5,6 @@ import { dateTimeFormat, parseISO, localDate } from './calendar-core.js';
 
 // Compiles display and locale date patterns and matches typed text against them.
 
-// GENERATED DEFAULT-STRING SLICE IMPORT: END
-
 export type DateField = LocaleDateField;
 
 export type DateFields = Partial<Record<DateField, string>>;

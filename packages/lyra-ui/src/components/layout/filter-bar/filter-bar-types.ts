@@ -5,16 +5,6 @@ import type { TemplateResult } from 'lit';
 
 // Public filter definition, value and event types of `lr-filter-bar`.
 
-// GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-// Deliberately NOT a bare side-effect import of the composed controls' own `.class.js` modules
-// (select/combobox/dropdown/dropdown-item/option/date-input/input/chip/chip-group/button/
-// spinner): every composed element below is rendered by tag name in `html` templates with zero
-// compile-time coupling. This file is therefore a genuinely side-effect-free
-// class module (see coding-conventions.md's "Granular, tree-shakeable exports"), which is what makes
-// `filter-bar-register.ts` (the lean registration entry -- see its own header comment) actually
-// lean.
-
 /** Which existing Lyra input family renders a given filter -- this component composes these,
  *  it never invents a new filter-input type of its own. `'date'` and `'date-range'` both map
  *  to `<lr-date-input>` (single vs. `mode="range"`); `'select'`/`'combobox'` map to their
