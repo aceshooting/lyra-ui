@@ -172,19 +172,19 @@ Navigation buttons use independent `--lr-carousel-navigation-hover-bg`,
 `--lr-carousel-navigation-active-border-color` hooks. Pagination dots use the corresponding
 `--lr-carousel-pagination-hover-bg`, `--lr-carousel-pagination-hover-border-color`,
 `--lr-carousel-pagination-active-bg`, and `--lr-carousel-pagination-active-border-color` hooks.
-All are inline fallbacks at their state rules, inherit from ancestors, and retain the previous
-brand/active-mix rendering when unset. The pagination hooks paint resting dots; the current dot keeps
+All are inline fallbacks at their state rules and inherit from ancestors. The pagination hooks paint resting dots; the current dot keeps
 its `--lr-carousel-indicator-current-*` paint under hover and deepens from that fill while pressed,
 so it acknowledges a press without reading as deselected. The scroll-snap viewport's mouse-hover preview has its own
 four-longhand outline shape, matching `lr-scroller`'s viewport:
-`--lr-carousel-scroll-container-hover-outline-width` (default `var(--lr-border-width-thin)`),
+`--lr-carousel-scroll-container-hover-outline-width` (default
+`var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))`),
 `--lr-carousel-scroll-container-hover-outline-style` (default `solid`),
-`--lr-carousel-scroll-container-hover-outline-color` (default `var(--lr-color-border)`, set
+`--lr-carousel-scroll-container-hover-outline-color` (default
+`var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set
 to `transparent` to opt out entirely), and `--lr-carousel-scroll-container-hover-outline-offset`
 (default `var(--lr-focus-ring-offset)`). Unset, they paint the same preview as `lr-scroller`'s
 viewport and `lr-tab-group`'s panel, and a keyboard focus ring replaces it. The `scroll-container` part also honors the opt-in theme-level
-`--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter` hooks (defaults `none`/`auto`, matching
-its previous unconditional `scrollbar-width: none`) — set either on `:root` or any ancestor for one
+`--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter` hooks (defaults `none`/`auto`) — set either on `:root` or any ancestor for one
 declaration to retheme every internal scroll container in the library. Chromium and Safari ignore
 the standard `scrollbar-width` property for any element a page also styles through the legacy
 `::-webkit-scrollbar` pseudo-element, which this part's own stylesheet still does to hide its

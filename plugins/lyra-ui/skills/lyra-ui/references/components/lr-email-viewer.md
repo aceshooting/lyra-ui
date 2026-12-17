@@ -81,8 +81,7 @@ reports `found: false`; text-quote anchors use the rendered message body.
 - `lr-load` bubbles across shadow roots after a successfully parsed document renders. Its detail is `null`.
 - `lr-render-error` with `detail.error` when fetching or parsing fails.
 - `lr-attachment-open` — recursively frozen `detail: { attachment: { filename, mimeType,
-  content?: Blob } }`; call `content.arrayBuffer()` to read the immutable copied bytes. This
-  replaces the mutable `Uint8Array` event field.
+  content?: Blob } }`; call `content.arrayBuffer()` to read the immutable copied bytes.
 - `lr-search-change` — `detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }` — fired
   whenever message-body search state changes.
 - `lr-anchor-result` — `detail: { found: boolean }` — fired after an `anchor` assignment or

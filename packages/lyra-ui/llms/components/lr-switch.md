@@ -64,10 +64,7 @@ normally.
 programmatic `click()` activation path) emits
 `input`, then `lr-input`, then `change`, then `lr-change` (both aliases carry
 `detail: { checked: boolean, value: string }`, matching `lr-radio`'s shape) — in that order, matching
-the native checkbox/radio contract. The two native-style events are **new in 8.0.0**: a boolean
-control that emitted only the `lr-`-prefixed alias was invisible to every form library, validation
-helper, and `<form>`-level `change` listener that binds the native names, which is the ordinary way
-a consumer observes a control they didn't write. `input` and `change` are plain `Event`s, as on a
+the native checkbox/radio contract. `input` and `change` are plain `Event`s, as on a
 native checkbox. Both bubble and compose, and neither carries a detail — read `event.target.checked`.
 None of the four fires for a programmatic `.checked`
 assignment, `form.reset()`, or session-state restoration. The internal control's native
@@ -136,7 +133,7 @@ The track retains its own size.
 
 **Themeable custom properties:** `--lr-switch-track-block-size` (default
 `calc(var(--lr-form-control-height) * 0.5)`), `--lr-switch-track-inline-size` (default
-`calc(var(--lr-switch-track-block-size) * 1.8)`, the 1.8:1 aspect ratio the control has always had)
+`calc(var(--lr-switch-track-block-size) * 1.8)`)
 and `--lr-switch-thumb-offset` (default `var(--lr-size-2px)`) — component-local geometry knobs set
 on `:host`, since a fully-rounded pill/thumb needs a radius well past the shared `--lr-radius`
 default. Both track dimensions ride the shared `size` ladder, so at the default `m` tier they

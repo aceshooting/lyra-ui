@@ -189,8 +189,7 @@ composed events.
 **Breaking in 8.0.0:** both details widened from `{ value: number }` to
 `{ value: number; minValue: number; maxValue: number; handle: 'value' | 'min' | 'max' }`. `value` is
 the value of the handle that moved and `handle` says which one that was (`'value'` on a
-single-handle slider); `minValue`/`maxValue` always carry both range-handle positions. Existing
-`e.detail.value` readers keep working unchanged.
+single-handle slider); `minValue`/`maxValue` always carry both range-handle positions.
 
 **Methods:** `focus(options?)` and `click()` forward to the first/lower thumb; `blur()` releases the
 thumb that actually owns focus. `stepUp(steps = 1)` / `stepDown(steps = 1)` silently move the
@@ -230,12 +229,9 @@ visible label, and `mark-label-thinned` is added to a label hidden to prevent ov
 `required` is still useful as a styling hook but does not by itself make the control invalid;
 `setCustomValidity()` controls the invalid states.
 
-**Breaking in 8.0.0:** the `fill` part was **renamed to `indicator`**, matching `wa-slider`. A
-`::part(fill)` rule silently matches nothing now — rename it.
-
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-the `form-control-label` node — the one `::after` rule described under "The required-field marker"
-above, not a copy of it, so `--lr-form-control-required-content`,
+the `form-control-label` node — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker),
+not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. With no label text the node is hidden and no glyph is
 painted. It is purely a visual convention here, for the reason the custom states note above gives:
@@ -350,7 +346,6 @@ is present for upstream form-surface parity but adds no missing-value constraint
   every repeat while still only committing `lr-change` once, on the eventual keyup. A gesture that
   ends without a pointerup (`pointercancel`, lost pointer capture, the element being removed
   mid-drag) tears down cleanly and commits nothing.
-- **`::part(fill)` no longer matches** — the part is `indicator` as of 8.0.0.
 - A named `range` slider contributes two same-name entries. Use `FormData#getAll()`, not `get()`,
   when both values are required.
 - `min-value`/`max-value` are clamped against the domain, snapped to `step`, and re-sanitized once

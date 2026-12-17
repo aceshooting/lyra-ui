@@ -589,7 +589,7 @@ assert.match(
 );
 assert.match(
   layoutReference,
-  /`renderItem:[^\n]*[\s\S]*returned value\s+is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light DOM[\s\S]*document-level selectors cannot style arbitrary returned descendants/u,
+  /`renderItem:[^\n]*[\s\S]*returned value\s+is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light\s+DOM[\s\S]*document-level selectors cannot style arbitrary returned descendants/u,
   'virtual-list renderItem guidance must disclose its shadow-root styling boundary',
 );
 const passiveTransclusionContract =

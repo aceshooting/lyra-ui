@@ -171,8 +171,7 @@ units while retaining 10,000 matches; `searchNext()`/`searchPrevious()` advance/
 nodes, before scrolling. Other explicit collapse choices remain in effect, and later manual
 collapse still takes precedence over default expansion. All three resolve only after the newly
 active match's row has been scrolled into view (`block: 'center'`, `behavior: 'auto'` under
-`prefers-reduced-motion`) — before 9.0.0 they moved `data-active-match` without ever scrolling, so
-on a document taller than the viewport the reader never saw the match they had stepped to. Replacing
+`prefers-reduced-motion`). Replacing
 the XML source clears document-relative matches and emits the canonical empty `lr-search-change`;
 a `search()` started right after a synchronous `xml` assignment keeps its results, and writing
 `src` while `xml` has authority leaves search untouched. Changing the effective locale re-evaluates
@@ -242,7 +241,7 @@ than a `:host` declaration, so it can be set on the element _or on any ancestor_
 `::part(node)[data-active-match]` is invalid CSS — Shadow Parts forbids an attribute selector after
 `::part()` — so distinguishing the active match previously meant re-pointing the shared
 `--lr-color-warning` token, which recolored every other match (and every other warning surface)
-along with it. Unset, it falls back to that token, so rendering is unchanged.
+along with it.
 
 `--lr-xml-viewer-match-color` (default `var(--lr-color-warning)`) — outline color of a non-active
 `[part='node']` search match, and (via `color-mix`) the tint source for a matching `[part='text']`'s
@@ -261,7 +260,8 @@ backgrounds of a resolved `highlights` entry per tone. The neutral default is de
 `--lr-color-surface-raised` and not `--lr-color-surface`: the viewer paints its own surface with the
 latter, so a neutral highlight tinted with it would render as unhighlighted. `--lr-xml-viewer-highlight-active-outline` (default `var(--lr-color-brand)`) outlines the entry named
 by `activeHighlightId`, and `--lr-xml-viewer-active-attribute-color` (default `var(--lr-color-brand)`)
-outlines the `[part='attribute']` an attribute-addressing `node-path` anchor resolved to.
+outlines the `[part='attribute']` an attribute-addressing `node-path` anchor resolved to, and the
+`[part='node']` row any `node-path` anchor resolved to.
 `--lr-xml-viewer-tag-color` (default `var(--lr-color-brand)`) retints every rendered `[part='tag']`
 element name, independent of that outline.
 

@@ -253,7 +253,7 @@ and `localePickerEmpty` string keys.
 `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`) themes the resting border while the field matches `:state(user-invalid)`; a component-specific invalid border, where one exists, overrides it.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](../forms/forms-foundations.md#the-required-field-marker),
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker),
 not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. The part is hidden unless there is label text, so an

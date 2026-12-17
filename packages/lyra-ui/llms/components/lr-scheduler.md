@@ -120,7 +120,7 @@ ArrowLeft/ArrowRight nearest event on an earlier/later day (mirrored under RTL),
 Enter or Space selects. With `editable`, Space picks the focused event up: arrows move it by a slot
 or a day, Shift+ArrowUp/ArrowDown change a timed event's end, Space or Enter drop it, Escape
 cancels. The slot grid (`slots`, `role="grid"`, `editable` only) is a second tab stop: arrows move,
-Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request it, Escape collapses it (an
+Home/End go to the first/last day, Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request it, Escape collapses it (an
 Escape with nothing to collapse is left to the page).
 PageUp/PageDown show the previous/next period.
 

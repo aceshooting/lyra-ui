@@ -37,7 +37,6 @@ attributes are removed, and an `<a>` itself never remains. Images render only in
 JPEG, PNG, or WebP data; same-document SVG fragment references may remain.
 DOCX admission now shares the editor's ZIP checks: input and each expanded entry are capped at
 16 MiB, with at most 2,048 entries, 64 MiB total expansion, 250,000 XML nodes, and XML depth 128.
-The tighter entry and expansion ceilings can reject documents that this viewer previously opened.
 The shared `@aceshooting/lyra-ui/utils/docx-zip-admission.js` route exposes the ZIP metadata
 boundary to integrations that process DOCX bytes. `inspectDocxZip` checks archive structure,
 entry names, declared sizes, and the ZIP byte/count ceilings before expansion; by default it also

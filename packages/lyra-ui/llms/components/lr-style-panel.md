@@ -38,7 +38,7 @@ flag artwork (`@aceshooting/lyra-ui/components/media/flag/flag-peer.js`). Supply
 `slot="language"` to keep its locale list, loading callback, change listeners and persistence.
 For example, `<lr-locale-picker slot="language"></lr-locale-picker>` accepts the same properties
 and emits the same events as a standalone picker; the panel emits no `lr-locale-change` for it. Set `without-language` to omit the slot and
-fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
+fallback picker.
 Place application controls inside the same wrapping group with `slot="end"`, for example
 `<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
 Place application actions for the design dialog, such as preset export and import or a reset for an
@@ -72,7 +72,7 @@ the same way, so profile defaults that need a sheet load it first, and a failed 
 displayed axes as they were. The panel re-reads the style on every window `lr-style-change`, so another panel, an
 application call or an operating-system mode flip updates it too. The glass opacity slider runs
 from 0 to 1 in steps of 0.01, the same scale as `surfaceOpacity`, and shows the value as a
-percentage; it is disabled while the surface is `solid`. The reset button calls `resetLyraStyle()` with only the fields
+percentage; it is disabled while the surface is `solid`. The reset button restores only the fields
 of the axes the panel shows (both accent controls reset `accent` and `accentBackground`). A custom accent colour that is
 not a named gemstone leaves no swatch selected; a `mode` of `unset` leaves no mode segment selected.
 

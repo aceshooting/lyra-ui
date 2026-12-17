@@ -149,7 +149,7 @@ inside the synchronous handler.
   `table.addEventListener('lr-sort', …)` resolves through `LyraTableEventMap` first either way.
 - **`@aceshooting/lyra-ui/events` is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
   generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
-  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
+  the `lr-sort` entries for document-library, eval-dataset, eval-result, knowledge-base and table. These aliases have no runtime
   constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
   shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
   a compile-time concern, so it deliberately costs zero. The module also exports

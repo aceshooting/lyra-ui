@@ -225,8 +225,9 @@ and disables only the built-in Send button; editing and busy-state Stop behavior
   instead of `lr-submit`); the textarea keeps accepting input and Enter keeps inserting newlines
   rather than being blocked.
 - Auto-resize requires a concrete, unitless `line-height` on the textarea (the component sets
-  `line-height: 1.5` in its own styles) — the UA default of `normal` has no single resolved px
-  figure to measure rows against, so overriding `line-height` to a keyword breaks row sizing.
+  `line-height: var(--lr-line-height-normal)`, 1.5 by default) — the UA default of `normal` has no
+  single resolved px figure to measure rows against, so a keyword `line-height` falls back to an
+  estimate of 1.2 × the font size.
 - The `end` slot fully replaces the built-in action button rather than rendering alongside it —
   once it has assigned content, the library's send/stop icon, its `aria-label`, and its
   `status`-driven busy styling all disappear, so a custom end control needs its own send/stop

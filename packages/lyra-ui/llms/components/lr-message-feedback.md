@@ -134,9 +134,7 @@ border of its thumb only while that thumb is pressed. All six are declared as in
 fallbacks at the point of use and never on `:host`, so each can be set on the element _or on any
 ancestor_ — a whole transcript's feedback controls retint from one declaration. That shape is
 required because `::part(up-button)[aria-pressed='true']` is invalid CSS (Shadow Parts forbids an
-attribute selector after `::part()`), which previously left overriding the library-wide
-`--lr-color-success`/`--lr-color-danger` tokens as the only lever, repainting every other element
-reading them. Unset, each falls back to exactly the token its rule used before.
+attribute selector after `::part()`).
 The submit button takes `--lr-message-feedback-submit-bg` (default `var(--lr-color-brand)`),
 `--lr-message-feedback-submit-color` (default `var(--lr-color-on-brand)`),
 `--lr-message-feedback-submit-border-color` (default `var(--lr-color-border)`),

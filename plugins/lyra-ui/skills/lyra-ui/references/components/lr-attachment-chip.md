@@ -73,8 +73,7 @@ coalesce into one update.
 
 - `thumbnailOnly: boolean = false` (reflected, attribute `thumbnail-only`) — at the compact density,
   hides `[part='meta']` (the filename/size text) entirely for an image-mime attachment, leaving only
-  the thumbnail. Has no effect for a non-image chip, or at the default density. `false` (the
-  default) reproduces the chip's exact existing output. The upload status text stays available to
+  the thumbnail. Has no effect for a non-image chip, or at the default density. The upload status text stays available to
   assistive technology while the row is hidden. While it actually hides
   `[part='meta']`, `[part='base']` also switches to a reduced, symmetric padding sized for a lone
   thumbnail instead of the compact text row's padding — see
@@ -115,9 +114,7 @@ notification that the preview action was activated.
 
 **Slots:** none.
 
-**CSS parts:** `base`, `thumbnail`, `meta`, `name`, `size` (the formatted `bytes` count; the part
-keeps its pre-rename name — it is the rendered size _text_, and renaming a part would break shipped
-`::part()` rules for no gain), `status-text` (the visible text twin of
+**CSS parts:** `base`, `thumbnail`, `meta`, `name`, `size` (the formatted `bytes` count), `status-text` (the visible text twin of
 the status accent color, so the state is carried in words and not only in color; empty and hidden
 for `pending`/`success`), `progress`, `progress-fill`, `spinner` (decorative/`aria-hidden` while the
 adjacent `status-text` supplies the wording), `retry-button`, `preview-button`,
@@ -151,8 +148,7 @@ size, and internal gap at the compact density (`size="s"` and below);
 indeterminate rotation's duration and easing and stops under reduced motion.
 `--lr-attachment-chip-padding` (default `var(--lr-space-xs) var(--lr-space-s)`) and
 `--lr-attachment-chip-compact-padding` (default `var(--lr-size-0-125rem) var(--lr-space-xs)`) make
-`[part='base']`'s padding themeable at the default and compact densities respectively — both were
-previously hardcoded. `--lr-attachment-chip-compact-thumbnail-only-padding` (default
+`[part='base']`'s padding themeable at the default and compact densities respectively. `--lr-attachment-chip-compact-thumbnail-only-padding` (default
 `var(--lr-size-0-125rem)`, applied symmetrically to every side) governs `[part='base']`'s padding
 specifically while the compact density and `thumbnail-only` together actually hide `[part='meta']`
 for an image-mime attachment — reduced from the compact padding above, since the lone thumbnail no

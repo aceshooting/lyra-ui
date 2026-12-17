@@ -56,7 +56,7 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
   `aria-hidden="true"`, `inert` or `display: none` on it or a header ancestor), so a wrapper holding
   a heading and a close button is named by the heading alone — otherwise the header slot's combined
   text content is used (mirrors `lr-dialog`'s
-  `detectHeading()` fallback, via `aria-label` rather than `aria-labelledby` since the header
+  header fallback, via `aria-label` rather than `aria-labelledby` since the header
   content is light DOM while `[part="panel"]` is in shadow DOM). A panel opened with none of a host
   `aria-label`, `label`, or header content uses the localized `responsivePanel` fallback (`"Panel"`
   in the default locale), so its dialog is never unnamed. Unused in the inline presentation, which

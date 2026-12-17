@@ -97,13 +97,14 @@ element-only and visible `aria-hidden` decorations retain it. A host `aria-label
 internal radio by presence, including `aria-label=""`; whitespace-only is ignored.
 
 A standalone radio stays within its allocated inline size. Long or unbroken default labels wrap in
-LTR and RTL while the indicator retains its fixed geometry; an exact-320px story covers both.
+LTR and RTL while the indicator retains its fixed geometry.
 
 **CSS parts:** default appearance: `base`, `circle` / `control` (with Shoelace's
 `control--checked` state token), `dot` / `checked-icon`, and `label`. Button appearance: `base`,
 `button`, `control`, `button--checked` while selected, `start` / `prefix`, `label`, and `end` /
 `suffix`. Empty leading, label, and trailing wrappers are hidden independently, so only present
-content contributes `--lr-radio-button-gap` spacing.
+content contributes `--lr-radio-button-gap` spacing. `base` also carries `disabled` while disabled;
+`circle` (default appearance) and `base` (button appearance) carry `checked` while selected.
 Every `<lr-radio-button>` size tier keeps its interactive base at least 24px in both axes, including
 an empty-label control; the visible density can still grow with the shared size ladder.
 

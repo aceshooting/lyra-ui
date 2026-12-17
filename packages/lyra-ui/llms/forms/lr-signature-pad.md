@@ -114,7 +114,7 @@ the surface holds focus.
 button's hover and pressed backgrounds independently. The
 required marker takes the shared `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` (see
-[The required-field marker](../forms/forms-foundations.md#the-required-field-marker)).
+[The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker)).
 
 ```html
 <script type="module">

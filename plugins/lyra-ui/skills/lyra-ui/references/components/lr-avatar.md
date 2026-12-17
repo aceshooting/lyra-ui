@@ -73,8 +73,7 @@ fallback slot while it is the winning tier), `image` (the `<img>`, only while a 
 `--lr-avatar-size` (default `var(--lr-size-3rem)`, with a private default stepped across the ladder
 from `var(--lr-size-1-5rem)` at `2xs` to `var(--lr-size-5rem)` at `xl`), `--lr-avatar-bg` (default
 `var(--lr-color-neutral-fill-quiet)`, the same quiet fill tier the variants use, whose private default changes for a non-neutral `variant` to that
-variant's `-quiet` fill; there is no `--lr-color-surface-alt` token in this library, despite what
-older copies of this page claimed), `--lr-avatar-color` (default `var(--lr-color-text)`, whose
+variant's `-quiet` fill), `--lr-avatar-color` (default `var(--lr-color-text)`, whose
 private default changes for a non-neutral `variant` to that variant's loud color),
 `--lr-avatar-font-size` (default `var(--lr-font-size-m)`) — the font size of the initials fallback,
 and of any `em`-sized slotted glyph. Its private default follows `size` alongside the diameter

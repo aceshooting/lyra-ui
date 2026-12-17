@@ -182,7 +182,7 @@ dependencies of this package imported directly, not optional peers.
 ```
 
 `useDefaults` is a single top-level switch: while `true`, every per-tool checkbox renders disabled
-(still reflecting whatever `selected` holds — populate that with the actual default tool set whenever
+(still reflecting whatever `selectedToolIds` holds — populate that with the actual default tool set whenever
 `useDefaults` is true) alongside a hint explaining that turning the switch off is how to customize.
 Turning it off is the only control that both flips `useDefaults` to `false` _and_ unlocks the per-tool
 checkboxes for editing.

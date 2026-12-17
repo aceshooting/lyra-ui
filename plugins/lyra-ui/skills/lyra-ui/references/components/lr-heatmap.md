@@ -529,7 +529,7 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   keyboard roving-focus stop) without losing the layout/color-ramp machinery. Unset (the default)
   keeps every cell interactive, unchanged.
 - `data.columnX?: (index: number) => number` (calendar branch only) — overrides the
-  internal week-column x-coordinate formula (`CAL_PAD_LEFT + week * (CAL_CELL + CAL_GAP)`) used
+  internal week-column x-coordinate formula (`CAL_PAD_LEFT + week * (cellSize + CAL_GAP)`) used
   consistently across drawing, hit-testing, the focus ring, and month-label positioning, so a
   consumer can pixel-align this calendar's week columns with a sibling `<lr-lite-chart>`'s bars
   (see that component's own `barX`) by supplying the same coordinate function to both. Unset (the
@@ -667,9 +667,7 @@ calendar-mode draw whose resolved `calendarGeometry` differs from the previous d
 gradient/`legendStops` swatches, the trailing `valueLabel` caption, and any labeled `annotations`
 entries. Presentation-only, like `legendStops`: slotted content is never consulted by the color
 ramp, the bucket math, the tooltip, or the generated accessible name. Nothing is rendered, and the
-slot itself is absent from the shadow root, while `withoutLegend` is set. Available since 13.0.0;
-this doc previously said "Slots: none" for several releases after that, which was a documentation
-gap rather than a behavior change — the slot has worked, unannounced, the whole time.
+slot itself is absent from the shadow root, while `withoutLegend` is set. Available since 13.0.0.
 
 **CSS parts:** `base`, `canvas`, `grid` (the matrix scrollport for axis controls, frozen labels,
 `fill` or `fitBlock`), `row-labels`/`col-labels` (the frozen label bands,
@@ -849,19 +847,5 @@ is now literal.
   `lr-cell-activate`). `role="img"` would flatten that interactive subtree for some assistive tech.
   With `accessibleCells`, the canvas becomes `aria-hidden` and the native cell-button overlay owns
   the interactive semantics instead.
-- `NaN`/non-finite cell values in matrix mode are correctly treated as no-data now (alongside `-1`),
-  and repeated DPR crossings (moving the window across displays with different pixel ratios) no
-  longer leak a `MediaQueryList` listener per crossing — both previously-known issues are fixed.
-- calendar mode's date labels (used by the default `cellText` template and the tooltip/announcement
-  text) now format via `effectiveLocale` (`toLocaleString(effectiveLocale, ...)`) instead of a hardcoded
-  `'en'` — fixed. The canvas-drawn axis chrome is now locale-aware too: month labels use
-  `toLocaleString(effectiveLocale, ...)` (previously hardcoded `'en'`) and weekday labels are derived via
-  `Intl.DateTimeFormat(effectiveLocale, { weekday: 'short' })` (previously a literal English `['', 'Mon',
-'', 'Wed', '', 'Fri', '']` array) — same sparse every-other-day spacing, just locale-correct text.
-- this component's legend can show more than a label (a value caption, `legendStops` swatches,
-  annotation entries, a custom slot) and can now be turned off outright with `withoutLegend`.
-  `lr-sequence-strip`'s `withLegend` key is swatch+label only, the same "legend needs more than a
-  label" shape `lr-context-meter`'s `legendDisplay` addresses for that component; unaddressed here,
-  since fixing it belongs with whichever component actually has the gap.
 
 ---

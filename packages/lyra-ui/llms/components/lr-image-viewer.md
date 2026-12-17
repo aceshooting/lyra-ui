@@ -180,10 +180,6 @@ retint a whole tone through the matching `-bg` knob instead. `--lr-image-viewer-
 in-progress draft rectangle drawn while actively annotating, independent of the saved highlights'
 own tone colors. These properties are declared as inline
 `var()` fallbacks at the point of use rather than on `:host`, so each can be set on the element _or
-on any ancestor_:
-`::part(highlight)[data-active]` is invalid CSS — Shadow Parts forbids an attribute selector after
-`::part()` — which previously left overriding the library-wide
-`--lr-color-brand`/`--lr-color-brand-quiet` tokens as the only lever, repainting every other
-element that read them. Unset, each falls back to the token its rule used before.
+on any ancestor_.
 
 `--lr-image-viewer-control-hover-bg` sets the toolbar hover fill and supplies the base for its pressed fill.

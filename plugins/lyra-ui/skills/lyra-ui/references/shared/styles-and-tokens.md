@@ -1466,7 +1466,7 @@ accent for its axis. The saved choice remains available to retry: `getLyraStyleF
 `@aceshooting/lyra-ui/theme.js` lists each fallen-back axis as `{ axis, requested, applied, error }`
 (empty once everything loaded), `await retryLyraStyle(axis?)` tries those sheets again, repaints the ones
 that load (announced with `lr-style-change`) and resolves with the axes still on a fallback, and a window
-`lr-style-fallback` event (`detail: { axis, requested, applied }`) fires when the startup bootstrap or a
+`lr-style-fallback` event (`detail: { axis, requested, applied, error? }`) fires when the startup bootstrap or a
 retry falls back.
 
 Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from

@@ -155,8 +155,7 @@ palette.
 _Density and shape:_ `--lr-badge-font-size` (default `var(--lr-font-size-sm)`),
 `--lr-badge-font-family` (default `inherit`; shared by `lr-tag`, e.g. `var(--lr-font-mono)` for version tags) sets the label font family, `--lr-badge-font-weight` (default `var(--lr-font-weight-medium)`) and `--lr-badge-line-height` (default `var(--lr-line-height-compact)`) set the label's weight and line height; `--lr-badge-padding-block` (default `0`) adds space above and below wrapped labels on badges and tags. `--lr-badge-padding-inline` (default `var(--lr-space-s)`) and `--lr-badge-min-height` (default
 `var(--lr-size-1-25rem)`) — the trio each private effective-size rule rewrites to that step's font size,
-inline padding and minimum block size; the `m` defaults above exactly reproduce the pre-`size` fixed
-badge treatment. `--lr-badge-gap` (default `var(--lr-space-2xs)`) is the space between
+inline padding and minimum block size. `--lr-badge-gap` (default `var(--lr-space-2xs)`) is the space between
 the `start` slot, the label and the `end` slot — it collapses on its own when a wrapper is empty,
 because the empty wrapper is `display: none` rather than zero-width. `--lr-badge-radius` (default
 `var(--lr-radius)`; `pill` raises it to `var(--lr-radius-pill)`) is `[part='base']`'s corner radius,

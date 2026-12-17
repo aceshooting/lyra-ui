@@ -131,8 +131,9 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   active during collapse transitions, including when constraints are updated from an
   `lr-multi-split-collapse-change` handler.
 - `collapse: 'start'|'end'|'none' = 'none'` (reflected) — opt-in responsive collapse for one panel:
-  `'start'`/`'end'` is a _logical_ position (RTL-aware, matching CSS logical properties — the panel at
-  the document's visual leading/trailing edge, not a raw array index). `lr-multi-split` only owns the
+  `'start'`/`'end'` is a _logical_ position (RTL-aware, matching CSS logical properties — `'start'`
+  is the first panel and `'end'` the last, which render at the inline-start/inline-end edge under
+  both LTR and RTL). `lr-multi-split` only owns the
   width-collapse mechanics/state signaling below; it renders no icon-only UI itself — the collapsing
   panel's own slotted content is expected to adapt itself (e.g. via its own `@container` query reading
   the panel's clamped width or `data-collapse-state`, see below).

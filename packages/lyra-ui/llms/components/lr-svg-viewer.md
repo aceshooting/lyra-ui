@@ -57,8 +57,8 @@ declaratively jump to an anchor (a `LyraAnchor` object, or a `highlights` entry'
 new one calls `scrollToAnchor()` and fires `lr-anchor-result`; re-assigning the identical object or
 id (as a re-rendering parent template does) does nothing, so call `scrollToAnchor()` to jump to the
 same anchor again. `highlights: readonly LyraHighlight[] = []` (attribute: false) —
-display-only `region` highlights painted over the rendered SVG; unchanged behavior, now inherited
-from `DocumentAnchorTarget` rather than declared locally. A region rectangle renders/resolves only
+display-only `region` highlights painted over the rendered SVG.
+A region rectangle renders/resolves only
 when `x`/`y`/`width`/`height` are finite numbers and both dimensions are nonnegative.
 `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`) — the `highlights` entry, if any, currently treated as active
@@ -108,8 +108,8 @@ active region without touching the rest. It is an
 inline `var()` fallback at the point of use rather than a `:host` declaration, so it can be set on
 the element _or on any ancestor_: `::part(region-highlight)[data-active]` is invalid CSS — Shadow
 Parts forbids an attribute selector after `::part()` — so re-pointing a shared `--lr-color-*` token,
-and repainting everything else reading it, was previously the only way. Unset, it falls back to
-exactly the tokens the rule used before. The tone-specific resting border and hover tint use
+and repainting everything else reading it, was previously the only way.
+The tone-specific resting border and hover tint use
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching

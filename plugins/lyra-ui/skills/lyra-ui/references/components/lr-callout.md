@@ -72,7 +72,7 @@ at least `--lr-icon-button-size` in both the panel and `inline` treatments), `cl
 `close-icon` (the visible "×" glyph inside it — this is what shrinks under `inline`, so the hit
 target never does).
 
-As of 16.0.0 the close control is a composed `<lr-icon-button>`: `close-button` names that host —
+The close control is a composed `<lr-icon-button>`: `close-button` names that host —
 it still owns the grid placement, the accessible name and the click/focus API — while
 `close-button-control` is its own native `<button>`, where the background, radius, hover/press
 fill, focus ring and hit-area floor are painted. A rule that sets `background`, `border`,

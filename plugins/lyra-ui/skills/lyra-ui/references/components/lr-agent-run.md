@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 25 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 27 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-agent-run-bg`, `--lr-agent-run-compact-gap`, `--lr-agent-run-compact-padding`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -100,8 +100,9 @@ The fallback task list keeps its state across equivalent step updates and handle
 **Events and status:** `lr-run-cancel` (`detail: { runId }`) and `lr-run-retry` (`detail: { runId, attempt }`) carry the run id. A run whose `status` is missing or the compact string form renders through the same status normalizer as its steps.
 
 **CSS parts:** `base`, `header`, `status`, `status-badge`, `status-message`,
-`elapsed` (the live ticker), `elapsed-static` (a terminal run's frozen duration), `summary`, `model`,
-`usage`, `current-step`, `current-step-icon`, `current-step-label`, `body`, `tasks`, `tools`,
+`elapsed` (the live ticker), `elapsed-time` (forwarded from the ticker's own `elapsed` part),
+`elapsed-static` (a terminal run's frozen duration), `summary`, `model`,
+`usage`, `cost` (forwarded from `lr-usage-badge`'s own `cost` part), `current-step`, `current-step-icon`, `current-step-label`, `body`, `tasks`, `tools`,
 `reasoning`, `output`, `actions`, `cancel-button`, `retry-button`, `metric-label`, `metric-value`
 (carries `data-variant`), `metric` (one metric label/value pair), `empty`.
 

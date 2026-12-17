@@ -33,7 +33,7 @@ or free-text input while preserving the native validity of its value.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column sized by `--lr-form-control-label-inline-size` (default `30%`) and `--lr-form-control-label-gap` (default `var(--lr-space-m)`), returning above the field below `--lr-form-control-label-collapse-inline-size` (default `var(--lr-size-20rem)`); see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 
-Override `--lr-voice-picker-trigger-padding`, `--lr-voice-picker-font-size`, and `--lr-voice-picker-expand-size` for trigger spacing, text size, and the expand control’s minimum target cap.
+Override `--lr-voice-picker-trigger-padding`, `--lr-voice-picker-font-size`, and `--lr-voice-picker-expand-size` for trigger spacing, text size, and the decorative expand-icon box size.
 
 The voice list follows the [shared surface treatment](../shared/styles-and-tokens.md);
 its editing field retains an opaque fill.
@@ -48,7 +48,8 @@ URL leaves playback to the host's own TTS. Requesting the same voice while it's 
 internally stops it instead of re-requesting; requesting a different voice retires the old resource
 and publishes its terminal change before dispatching the new request. Internal playback becomes
 public only after the still-current `audio.play()` promise
-fulfills; a rejected pending play emits neither a false start nor a false stop. Committed-value,
+fulfills; a rejected pending play emits neither a false start nor a false stop. A native media
+error that arrives before playback starts emits both, the start immediately followed by the stop. Committed-value,
 active-option, and catalog changes likewise retire an internal preview before the visible preview
 control changes target; closing or filtering also retires a row-owned preview once no rendered
 control represents it. Does not synthesize speech, fetch catalogs, or persist selection; not a
@@ -100,7 +101,7 @@ string = ''`, `autocorrect: boolean = true`, `autocomplete: string = 'off'`,
 identically-named properties. `size: LyraSize = 'm'` (reflected) selects the shared
 `2xs`/`xs`/`s`/`m`/`l`/`xl` control ladder; `small`/`medium`/`large` render as aliases of
 `s`/`m`/`l`. It scales both closed and free-text field chrome through the shared
-`--lr-form-control-*` metrics. The separate preview button retains the library-wide 40px minimum
+`--lr-form-control-*` metrics. The separate preview button retains the library-wide `--lr-icon-button-size` minimum
 hit area at compact tiers and grows with `l`/`xl`.
 
 `readonly: boolean = false` (reflected) mirrors `lr-model-select`: it blocks user typing and catalog
@@ -210,8 +211,7 @@ trigger), `expand-icon`, `empty`, `hint`, `error`.
 
 **Additional API surface:**
 
-- `--lr-voice-picker-max-inline-size` — The host's own width ceiling, previously a hard-wired
-  literal. Set a length to retune it, or `none` to fill the container the way `lr-select` does.
+- `--lr-voice-picker-max-inline-size` — The host's own width ceiling. Set a length to retune it, or `none` to fill the container the way `lr-select` does.
   Default: `var(--lr-size-24rem)`.
 - `--lr-voice-picker-trigger-min-height` — Trigger/combobox block-size floor, reading the shared
   form-control height ladder so retuning `--lr-theme-form-control-height-*` moves this control and

@@ -113,8 +113,7 @@ part in its owning form's reset, and a reset undoes everything the _user_ did to
   normalized the same way a preset pick is (clamped into `[min, max]`, then ordered so
   `start <= end`), so an inverted or out-of-range declared range still restores to a legal one.
 - **The interaction flag** is cleared, which makes the control pristine again: `:state(user-valid)`
-  and `:state(user-invalid)` stop matching until the user touches it again. Without this, a range a
-  consumer had rejected kept rendering as the user's mistake on a form they had just reset.
+  and `:state(user-invalid)` stop matching until the user touches it again.
 - **An in-flight keyboard gesture** is dropped, so the next key-up cannot commit an `lr-change` for
   a step the reset already discarded. Every in-flight pointer drag is also retired synchronously,
   including its window listeners, so a later pointer release cannot commit the restored range as a
@@ -168,14 +167,13 @@ Pointer states and handle chrome are independently themeable too:
 Every hook falls through to the prior shared brand/surface token or color-mix expression, so old
 themes retain their rendering and can opt into only the state they need.
 
-One additional component-local property, `--lr-time-range-size-scale` (unitless multiplier,
-default 1, automatically set based on the `size` property), scales the handle, track, and preset
-button dimensions proportionally — unset, it defaults to 1 (size='m', no scaling).
+One additional component-local property, `--lr-time-range-size-scale` (unitless multiplier),
+scales the handle, track, and preset button dimensions proportionally — unset, the `size` tier's
+own multiplier applies (`1` at `m`).
 
-They exist because the active preset is marked with an attribute on a part, and
+The three selected-preset properties exist because the active preset is marked with an attribute on a part, and
 `::part(preset-button)[data-active]` is **invalid CSS** — an attribute selector cannot follow
-`::part()`. Without these, recoloring just the active preset meant hijacking the shared
-`--lr-color-brand`/`--lr-color-on-brand` tokens and repainting everything else that reads them.
+`::part()`.
 
 They are written as **inline `var()` fallbacks at the point of use, never declared on `:host`** —
 deliberately, because a `:host` declaration would shadow any value an ancestor set. Setting one on
@@ -199,7 +197,7 @@ any ancestor of the `<lr-time-range>` therefore reaches it. (The same technique 
 
 **Known gotchas:**
 
-- Keyboard support now matches the full WAI-ARIA APG slider pattern: ArrowUp/Right and ArrowDown/Left
+- Keyboard support matches the full WAI-ARIA APG slider pattern: ArrowUp/Right and ArrowDown/Left
   move by `step` (RTL-aware — under `direction: rtl` the forward/backward keys swap so they still
   track the visually-adjacent direction), PageUp/PageDown move by `step * 10`, and Home/End jump to
   that handle's actual _reachable_ bound — clamped by the sibling handle's current value, not the
@@ -213,9 +211,7 @@ rtl`).
   does, breaks a tie toward the handle that can actually travel toward the click, and does nothing
   while the control is disabled. This matches `lr-slider[range]`'s identical behavior; a pointerdown
   that starts on a handle is still a plain handle drag.
-- A disabled handle now gets `aria-disabled="true"` in addition to losing `tabindex` — a
-  screen-reader user exploring by virtual cursor no longer hears it announced as a live, adjustable
-  slider.
+- A disabled handle gets `aria-disabled="true"` in addition to losing `tabindex`.
 - `aria-valuemin`/`aria-valuemax` on each handle report that handle's reachable sub-range (bounded by
   its sibling), not the full domain — matching what Home/End actually jump to.
 - `valueFormatter` is presentation-only: `aria-valuenow`, geometry, emitted values, and preset
@@ -225,8 +221,7 @@ rtl`).
   disconnect-mid-drag correctly (tested) — safe to rely on those edge cases. Concurrent drags are
   tracked per `pointerId` (not a single scalar), so a two-finger touch — one finger per handle —
   moves both independently instead of the second pointer hijacking which handle the first pointer's
-  moves apply to; `pointercancel`/`lostpointercapture` (not just `pointerup`) both end a drag, same
-  fix as `lr-multi-split`.
+  moves apply to; `pointercancel`/`lostpointercapture` (not just `pointerup`) both end a drag.
 - Non-finite domain/handle values use finite fallback geometry, and non-finite or negative steps are
   treated as unstepped; invalid values never become `NaN`/`Infinity` CSS or ARIA strings.
 - `startLabel`/`endLabel` only override each handle's `aria-label`; they don't affect

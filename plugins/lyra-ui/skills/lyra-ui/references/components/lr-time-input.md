@@ -159,8 +159,8 @@ overwriting its existing hint/error relationship; removing `required` releases o
 **Custom states:** `blank`, `disabled`, and `open`, plus the shared validity states.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-the `form-control-label` node — the one `::after` rule described under "The required-field marker"
-above, not a copy of it, so `--lr-form-control-required-content`,
+the `form-control-label` node — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker),
+not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. With no label text the part is hidden and no glyph is
 painted.
@@ -195,7 +195,7 @@ undeclared on the host so ancestor themes work. The upstream-compatible `--colum
 Lyra `--lr-size-1em` token. `--show-duration` and `--hide-duration` similarly use Lyra
 duration-token fallbacks. Each `column` also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks
-(defaults `thin`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: thin`) — set any of them on `:root` or any ancestor for one
+(defaults `thin`/`auto`/`auto`) — set any of them on `:root` or any ancestor for one
 declaration to retheme every internal scroll container in the library.
 
 The shared field halo `--lr-form-control-focus-shadow` (default `none`) paints a `box-shadow` while
@@ -204,8 +204,8 @@ is configured once instead of per component. It is additive: the focus outline a
 `--lr-time-input-focus-border-color` edge are the accessibility answer to focus and are never
 replaced by it.
 
-The `popup` panel is a floating surface and paints from the **shared overlay-surface family**
-(16.0.0): `--lr-overlay-surface`, `--lr-overlay-border` (default `var(--lr-color-border)`),
+The `popup` panel is a floating surface and paints from the **shared overlay-surface family**:
+`--lr-overlay-surface`, `--lr-overlay-border` (default `var(--lr-color-border)`),
 `--lr-overlay-radius` (default `var(--lr-radius-container)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
 ancestor, to scope it — retints this panel together with every other floating surface in the
@@ -220,7 +220,7 @@ along with every other popup. The edge deliberately keeps the control tier, `var
 decorative `var(--lr-color-border-subtle)` floating panels default to: this panel belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 
-`--lr-positioning-strategy` (16.0.0) — the `popup` panel reads this same cascading
+`--lr-positioning-strategy` — the `popup` panel reads this same cascading
 `absolute`/`fixed` override documented on `<lr-popover>` when it is (re)positioned, falling back to
 its own `fixed` default when nothing is set. There is no per-instance `positioning-strategy`
 property on `<lr-time-input>`; set the custom property on `:root`, a theme, or one clipping

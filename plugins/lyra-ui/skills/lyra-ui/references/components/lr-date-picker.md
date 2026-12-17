@@ -151,11 +151,11 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `lr-change-request`, and its views keep the keyboard model below (Enter/Space commits a month or
   year instead of drilling down). For an editable field with the same day, week, month or year
   selection, set `granularity` on `lr-date-input`.
-- `presets: LyraDateRangePreset[] = []` (JS only, new in 11.0.0) —
+- `presets: LyraDateRangePreset[] = []` (JS only) —
   Each preset supplies a label, fixed bounds or a resolver, and an optional ID. Its
   `start` and `end` are ISO `YYYY-MM-DD` and `id` is an optional caller-owned
   correlation key, echoed verbatim on `appliedPreset` and never read by the picker itself.
-  **Either bound may be omitted (new in 11.1.0)** to mean an OPEN bound, resolving to
+  **Either bound may be omitted** to mean an OPEN bound, resolving to
   the picker's `min` / `max` respectively — that is how an "All time" preset is expressed. When the
   corresponding `min`/`max` is unset there is nothing to resolve to (a `value` of
   `YYYY-MM-DD/YYYY-MM-DD` has no unbounded spelling), so that preset's button renders **disabled**
@@ -193,7 +193,7 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   Choose a start date before editing either time. A same-day range requires chronological times.
   The date-only `value` keeps its ISO form. Both times are available to preset resolvers and
   typed picker events. Clearing the range also clears the times.
-- `appliedPreset: LyraDateRangePreset | undefined` (read-only, new in 11.1.0) — the preset whose
+- `appliedPreset: LyraDateRangePreset | undefined` (read-only) — the preset whose
   button produced the current `value`, or `undefined` when the range was picked by hand, cleared, or changed externally.
   `clear()` removes identity before synchronous `input`/`change` listeners run; an external value
   change removes identity silently. An accepted preset retains its exact caller-owned source
@@ -210,8 +210,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
 - `disabledDates: string | string[] | Date[] = ''` (attribute `disabled-dates`; the first 10,000
   entries count, and entries that are not days in years 0000–9999 are ignored)
 - `disabledDaysOfWeek: string = ''` (attribute `disabled-days-of-week`; names or digits `0`–`6`,
-  `0` = Sunday; from script a single integer also works, and any other non-string value disables
-  nothing)
+  `0` = Sunday; from script a single integer or an array of names or digits also works, and any
+  other non-string value disables nothing)
 - `disableFuture: boolean = false` and `disablePast: boolean = false` (reflected)
 - `firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto'` (`'auto'|'sun'|'mon'|'tue'|'wed'|
 'thu'|'fri'|'sat'`; attribute
@@ -357,7 +357,7 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   and date field shares this table.
   An unsupported value,
   including a raw attribute/property write outside this type, clamps to the `'outlined'` default
-- `appliedPreset: LyraDateRangePreset | undefined` (read-only, new in 12.0.0) — the `presets` entry
+- `appliedPreset: LyraDateRangePreset | undefined` (read-only) — the `presets` entry
   whose button produced the current `value`, or `undefined` when the value was picked on the
   calendar, typed into the field, cleared, or reset. Read it inside your own `change`/`input`
   handler; it is updated before those events are relayed, so a handler observes the preset that
@@ -412,7 +412,7 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
 - `pill: boolean = false` (reflected)
 - `placement: LyraDateInputPlacement = 'bottom-start'` (reflected; all 12 side/alignment
   placements are accepted; `left*`/`right*` are logical and swap under RTL, as in `lr-time-input`)
-- `presets: LyraDateRangePreset[] = []` (JS only, new in 11.1.0) — forwarded verbatim to the nested
+- `presets: LyraDateRangePreset[] = []` (JS only) — forwarded verbatim to the nested
   `lr-date-picker`, whose own `presets` documents the semantics (range mode only, open bounds
   resolving to `min`/`max`, unset renders nothing). Forwarded rather than reimplemented because the
   picker lives in this component's shadow root, so a consumer has no route to it. The row's parts
@@ -506,8 +506,8 @@ settle. A close forced by disabling `lr-date-input` (directly or through a `<fie
 it `readonly` still emits `lr-hide`, but non-cancelable, so a listener cannot hold the calendar open
 over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-invalid` **is**
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
-`reportValidity()`'s focus/scroll of this control, without making the control valid — see "The
-validity alias is cancelable in 8.0.0" above.
+`reportValidity()`'s focus/scroll of this control, without making the control valid — see [The
+validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
 
 An outside press closes the calendar through the overlay stack: a press inside a higher stacked
 surface (a dialog, a popover, another field's open popup) closes that surface first and leaves this
@@ -531,7 +531,7 @@ the attribute every Lyra field publishes next to `:state(user-invalid)`.
 
 **CSS parts (21):** `clear-button`, `date-input`, `date-picker`, `presets` and `preset-button`
 (forwarded from the nested `lr-date-picker` via `exportparts`, so the quick-range row is styleable
-from outside — new in 11.1.0), `end`, `expand-button`,
+from outside), `end`, `expand-button`,
 `expand-icon`, `form-control`, `form-control-input`, `form-control-label`, `hint`, `input`,
 `input-wrapper`, `popup`, `range-separator`, `segment`, `segment-literal`, `start`, permanent
 compatibility name `base` (a nested wrapper inside `date-input`), and permanent compatibility name
@@ -560,7 +560,7 @@ range length, `required`, and configured validators all feed FACE validity. Rese
 use the same normalization path as direct property writes.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described above, not a copy of it, so
+`[part="form-control-label"]` — the one `::after` rule described in [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.
@@ -600,7 +600,7 @@ The calendar popup uses the shared floating-surface hooks: `--lr-overlay-surface
 Set them on the control or an ancestor to retune the calendar popup without changing the input
 row. Its default border retains the form control's boundary contrast.
 
-`--lr-positioning-strategy` (16.0.0) — the calendar popup reads this same cascading
+`--lr-positioning-strategy` — the calendar popup reads this same cascading
 `absolute`/`fixed` override documented on `<lr-popover>` when it is (re)positioned, falling back to
 its own `fixed` default when nothing is set. There is no per-instance `positioning-strategy`
 property on `<lr-date-input>`; set the custom property on `:root`, a theme, or one clipping
@@ -719,8 +719,7 @@ and `dateTimeFormat(locale, options)`.
 - `--lr-date-input-gap` — Gap between input-row children. Default: `var(--lr-space-xs)`.
 - `--lr-date-input-radius` — Input-row corner radius. Default: `var(--lr-radius)`.
 - `--lr-date-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
-- `--lr-date-input-fill` — Resting input-row background, public since 16.0.0 (the radius beside it
-  always was). Default: `var(--lr-color-surface)`, or `var(--lr-color-surface-raised)` under the
+- `--lr-date-input-fill` — Resting input-row background. Default: `var(--lr-color-surface)`, or `var(--lr-color-surface-raised)` under the
   `filled`/`filled-outlined` treatments; a value set here wins over every treatment.
 - `--lr-date-input-border-color` — Resting input-row border color. Default:
   `var(--lr-color-border)`, or `transparent` under `filled`.

@@ -32,8 +32,7 @@ registry). A host `aria-label` wins over the computed localized file-type/size n
 changes the semantic owner to presentation and renders `aria-hidden="true"` explicitly.
 
 **CSS parts:** `base`, `icon`, `label`, `description` (consumer-authored registry metadata in label
-mode), and `size` (the part keeps its name — it is the rendered size _text_, and renaming a part
-would break shipped `::part()` rules for no gain).
+mode), and `size` (the rendered size _text_).
 
 In `mode="icon"`, the badge shows a short unlocalized format token such as `PDF`, `DOCX`, or a
 filename-derived extension. The first qualifying extension (1–4 ASCII letters/digits/`+`, with at

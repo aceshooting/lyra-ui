@@ -220,7 +220,7 @@ state better than a negative number would. An unparseable or blank `maxlength` (
 `maxlength=""`) is dropped rather than rendered as `NaN` or `0`, and the count counts up from zero instead.
 
 `required` with a non-empty `label` paints the library's shared marker on `form-control-label` —
-the one `::after` rule described under "The required-field marker" above, not a copy of it, so
+the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.
@@ -253,7 +253,7 @@ With no label text the part is hidden and no glyph is painted.
 - `--lr-form-control-focus-shadow` (default `none`) — the shared field halo, painted as a
   `box-shadow` while the field holds focus. One name for every field-shaped control in the library,
   so a halo is configured once instead of per component; additive to the brand border.
-- `--lr-form-control-transition` (default `none`) — opt-in `transition` for the field's border and halo
+- `--lr-form-control-transition` — opt-in `transition` for the field's border and halo
   (for example `border-color 150ms, box-shadow 150ms`), honoured by `lr-input`, `lr-textarea`,
   `lr-combobox` and `lr-select` (the textarea default stays its border-color ease); always off under `prefers-reduced-motion: reduce`.
 

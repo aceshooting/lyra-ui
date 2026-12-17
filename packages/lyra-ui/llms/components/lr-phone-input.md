@@ -141,7 +141,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   hydration.
 - `placeholder: string = ''` — forwarded to the native telephone input.
 - `spellcheck: boolean = true`, `autocapitalize: string = ''`, `autocorrect: boolean = true`
-  (attribute `autocorrect`, same shape as `<lr-input>`; the string `autoCorrect` is removed) — forwarded to the internal telephone input's own `spellcheck`/
+  (attribute `autocorrect`, same shape as `<lr-input>`) — forwarded to the internal telephone input's own `spellcheck`/
   `autocapitalize`/`autocorrect`; `spellcheck="false"` is parsed as `false` via a string-aware
   converter (Lit's default presence-based boolean converter would otherwise treat any attribute
   value, including the literal string `"false"`, as `true`).
@@ -205,7 +205,7 @@ but its canonical submitted `value` is blank. Native validation feedback is anch
 telephone input, not the adjacent country selector.
 
 **Methods:** `focus(options?)`, `blur()`, `select()`, `setSelectionRange()`, and `setRangeText()`
-forward to the native telephone input. Range-text edits reparse the number and synchronize the
+forward to the native telephone input (`blur()` also releases the country selector when it holds focus). Range-text edits reparse the number and synchronize the
 canonical value, form value, and validity.
 `getForm()`, `setFormValue(value)`, `checkValidity()`, and `reportValidity()` come from
 `FormAssociated`. `setCustomValidity(message)` sets or clears `customError` without discarding the
@@ -243,7 +243,7 @@ exactly like `lr-input`. Native invalid/focus feedback therefore has one
 description path instead of being duplicated by a second live-region announcement.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described above, not a copy of it, so
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.
@@ -326,7 +326,7 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 - `--lr-phone-input-gap` — Country-trigger child gap. Default: `var(--lr-space-xs)`.
 - `--lr-phone-input-radius` — Input-wrapper corner radius. Default: `var(--lr-form-control-radius)`.
 - `--lr-phone-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
-- `--lr-phone-input-fill` — Resting input-row background, public since 16.0.0. Default:
+- `--lr-phone-input-fill` — Resting input-row background. Default:
   `var(--lr-color-surface)`.
 - `--lr-phone-input-border-color` — Resting input-row border color. Default:
   `var(--lr-color-border)`. The invalid and focused states keep their own hooks and still win

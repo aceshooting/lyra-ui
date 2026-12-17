@@ -98,7 +98,7 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   to a non-negative integer for display and page-count calculations, except for the exact sentinel
   `-1`, which enters indeterminate mode (see below) instead of clamping to the ordinary empty state.
   Any other negative value — including one arrived at by a miscalculation — still clamps to `0` and
-  renders the empty state, unchanged
+  renders the empty state
 - `totalPages: number` (readonly getter) — `ceil(total / pageSize)` after the normalization above,
   or `0` when either normalized input is zero (always `0` in indeterminate mode too, since there is
   no total to derive a page count from)
@@ -145,8 +145,8 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   (`/products?page={page}`); a function receives the page number and returns the URL and can only be
   assigned from JavaScript
 - `appearance: 'accent'|'filled'|'outlined'|'filled-outlined'|'plain' = 'outlined'` (reflected) —
-  the resting fill and border of the first/previous/next/last buttons and the numbered pages (not the
-  compact page-jump input), applied through the two custom properties below. The applied page stays a
+  the resting fill and border of the first/previous/next/last buttons and the numbered pages and the
+  compact page-jump input, applied through the two custom properties below. The applied page stays a
   solid brand chip in all five, so the appearance never decides whether the current page is
   identifiable
 - `itemLabel?: string` (attribute `item-label`) — custom item noun used in the summary, shown as
@@ -222,7 +222,7 @@ resting paint under the pointer.
 
 **Methods:** `focus(options?)`, `blur()` and `click()` resolve the primary control for the active
 format at call time: the applied `[part="page-current"]` button/link in `standard`, or the
-`[part="page-input"]` page-jump input in `compact`. `click()` additionally does nothing while the
+`[part="page-input"]` page-jump input in `compact` and in indeterminate mode. `click()` additionally does nothing while the
 controls are disabled.
 
 **Slots:** `first-icon`, `previous-icon`, `next-icon`, and `last-icon` replace the corresponding
@@ -290,7 +290,7 @@ page has `--lr-pagination-current-bg`, `--lr-pagination-current-border-color`, a
 `--lr-pagination-active-border-color`; the applied page has independent
 `--lr-pagination-current-hover-bg`, `--lr-pagination-current-hover-border-color`,
 `--lr-pagination-current-active-bg`, and `--lr-pagination-current-active-border-color` hooks. Each
-defaults to the exact shared brand/quiet-brand/active-mix treatment used previously. Unset, the
+defaults to the exact shared brand/quiet-brand/active-mix treatment. Unset, the
 applied page's hover and press start from its own `--lr-pagination-current-bg` and
 `--lr-pagination-current-border-color`, so a themed current chip keeps its paint under the pointer. These state
 hooks and the resting background/border hooks are consumed through inline fallbacks, so they work

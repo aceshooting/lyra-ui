@@ -195,7 +195,7 @@ message is caller-supplied content, used verbatim and never localized.
 normalizedCatalog.length > 0 && !allowCustom` — a non-empty `catalog` with `allowCustom` and
 `searchable` left `false` renders the closed dropdown
 trigger-button UI (`[part="trigger"]`, `role="combobox"` on a `<button>`, no typing). Any other
-combination (`catalog` empty/unset, or `allowCustom` true) renders the free-text `<input>` UI
+combination (`catalog` empty/unset, `searchable` true, or `allowCustom` true) renders the free-text `<input>` UI
 (`[part="combobox"]`/`[part="combobox-input"]`) with live substring filtering against the catalog (id or
 label, case-insensitive). The mode is re-evaluated on every render, so toggling `allowCustom` or clearing
 `catalog` at runtime switches modes live, repositioning the shared `[part="listbox"]` popover against
@@ -205,8 +205,8 @@ actual mode switches still rebase the input to the committed value.
 
 A `value` that isn't present in `catalog` (e.g. a model id saved from a provider whose live catalog has
 since changed) is never silently dropped: it's appended to the rendered option list as a synthetic,
-visually-distinct row (dashed border, italic label, "not in catalog" badge) computed fresh from
-`catalog` + `value` on every access, without ever mutating the `catalog` property itself.
+visually-distinct row (dashed border, italic label, "not in catalog" badge) derived from
+`catalog` + `value` whenever either changes, without ever mutating the `catalog` property itself.
 
 **Events:**
 
@@ -314,8 +314,7 @@ use, not on `:host`, so it isn't tied to `size`. The selected row
 (`var(--lr-font-weight-semibold)`), all inline `var()` fallbacks so the selected row is rethemeable
 without hijacking `--lr-color-brand`. `--lr-model-select-option-disabled-opacity` (default `var(--lr-opacity-disabled)`)
 — opacity of an option row whose catalog entry sets `disabled`. `--lr-model-select-max-inline-size` (default
-`var(--lr-size-24rem)`) publishes the host's own width ceiling, which was previously a hard-wired
-literal: set a length to retune it, or `none` to let the control fill its container the way
+`var(--lr-size-24rem)`) publishes the host's own width ceiling: set a length to retune it, or `none` to let the control fill its container the way
 `lr-select` does. Like every other name here it is read as a `var()` fallback and never declared on
 `:host`, so a value set on `:root` or any ancestor still reaches it. Plus shared tokens —
 `--lr-space-xs/-s`, `--lr-color-border/-surface/-brand/-brand-quiet/-text-quiet`,

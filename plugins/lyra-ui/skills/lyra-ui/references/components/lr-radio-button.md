@@ -44,7 +44,6 @@ label and hint slots do not determine the segment endpoints.
 In a constrained button, unbroken labels wrap and text-bearing start/end adornments truncate.
 Graphic-only adornments keep their width up to the available row width. The same rules apply to
 the prefix/suffix aliases and to `lr-radio` with `appearance="button"`.
-The exact-320px story shows that behavior in LTR and RTL.
 
 **Properties and methods:** exactly the same functional surface as `lr-radio`. Its writable fields
 are `appearance`, `checked`, `defaultChecked`, `customError`, `disabled`, `name`, `required`, `value`,

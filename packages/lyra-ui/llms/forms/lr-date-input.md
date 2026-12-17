@@ -172,7 +172,7 @@ it `readonly` still emits `lr-hide`, but non-cancelable, so a listener cannot ho
 over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-invalid` **is**
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
 `reportValidity()`'s focus/scroll of this control, without making the control valid — see [The
-validity alias is cancelable in 8.0.0](../forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
+validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
 
 An outside press closes the calendar through the overlay stack: a press inside a higher stacked
 surface (a dialog, a popover, another field's open popup) closes that surface first and leaves this
@@ -225,7 +225,7 @@ range length, `required`, and configured validators all feed FACE validity. Rese
 use the same normalization path as direct property writes.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described in [The required-field marker](../forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
+`[part="form-control-label"]` — the one `::after` rule described in [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.

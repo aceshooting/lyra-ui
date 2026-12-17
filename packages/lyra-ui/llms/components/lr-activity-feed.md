@@ -127,8 +127,6 @@ hooks tune the card presentation rather than reinstating chrome you asked to dro
   `lr-activity-feed::part(variant-dot)[data-variant='success']` never matches. Target
   `lr-activity-feed::part(variant-dot-success)` instead. `data-variant` remains on both the entry
   and the dot for DOM queries.
-- `size`/`frame` render byte-identically to the pre-existing default when unset — neither
-  property changes anything about the plain-card presentation.
 - A `renderText`-returned anchor is the only descendant markup given a default styling hook
   (`--lr-activity-feed-entry-text-link-color`); other rich descendants (`<code>`, `<em>`, custom
   chips) stay reachable only through inheritance or an inline style on the callback's own return

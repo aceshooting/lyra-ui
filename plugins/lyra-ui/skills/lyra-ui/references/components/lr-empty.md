@@ -61,14 +61,14 @@ the icon or illustration; `--lr-empty-padding` (default `--lr-space-l` — paddi
 default density), `--lr-empty-gap` (default `--lr-space-s` — gap between the icon, heading, and
 description at the default density), `--lr-empty-icon-size` (default `--lr-font-size-3xl` — icon
 size at the default density), `--lr-empty-compact-icon-size` (default `--lr-font-size-m` — icon
-size at the compact density, so a dense empty state no longer keeps the full-size glyph),
+size at the compact density),
 `--lr-empty-compact-align` (compact density only; defaults preserve
 the existing `flex-start` cross-axis and `start` text alignment, and `center` centers both),
 `--lr-empty-compact-padding` (default `--lr-space-xs` — padding used at the compact density),
 `--lr-empty-compact-gap` (default `--lr-space-2xs` — gap between the icon, heading, and description
-at the compact density), `--lr-empty-compact-font-size` (compact density only; unset by default with
-**no fallback value** — the compact heading keeps its ordinary inherited font size until a
-consumer explicitly sets this token; it falls back to `--lr-empty-heading-font-size`),
+at the compact density), `--lr-empty-compact-font-size` (compact density only; unset by default —
+it falls back to `--lr-empty-heading-font-size`, and the compact heading keeps its ordinary
+inherited font size while both are unset),
 `--lr-empty-heading-font-size` (every density; unset with no fallback, so the heading inherits),
 `--lr-empty-heading-font-weight` (every density; unset, semibold at the default density and
 `var(--lr-font-weight-normal)` at the compact density), `--lr-empty-heading-color` (default
@@ -119,7 +119,6 @@ all applied at every `size` so a quieter empty state needs no `::part()` rule, p
 - Note: correctly works around the classic `:empty`-pseudo-class trap (a wrapper with a `<slot>`
   inside can never match `:empty`) by tracking real flattened slot content in JS, including a bare
   non-whitespace text node such as an emoji as default icon content —
-  `lr-table` reuses this component for its own empty-rows state, and `lr-stat` (below) now uses
-  the same JS-tracked-slot-state pattern for its own icon/caption wrappers.
+  `lr-table` reuses this component for its own empty-rows state.
 
 ---

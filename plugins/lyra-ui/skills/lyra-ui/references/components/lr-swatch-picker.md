@@ -81,10 +81,6 @@ gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; 
   this picker's own generic selected-icon glow instead (see `--lr-swatch-picker-gemstone-*` below).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — accessible name copied to the internal
   `role="radiogroup"`; attribute presence wins, including an explicitly empty name.
-- The 9.x compatibility aliases were removed in 10.0.0: `options` is `items`, the exported
-  `SwatchOption` type is `SwatchPickerItem`, and the former invisible `label` IDL is
-  `accessibleLabel`/`aria-label`. The canonical sibling radiogroup vocabulary is now the only
-  spelling.
 - `disabled: boolean = false` (reflected) — locks the whole picker. Every swatch renders as a real
   `disabled` `<button>`, so it leaves the tab sequence and cannot be activated; arrow/Home/End
   navigation and host `click()` become no-ops; and the swatches dim to `--lr-opacity-disabled` with
@@ -238,8 +234,7 @@ class AccentTrigger extends LitElement {
 **Additional API surface:**
 
 - `--lr-swatch-picker-gap` — Gap between swatches. Default: `var(--lr-space-xs)`.
-- `--lr-swatch-picker-wrap` — `flex-wrap` on the swatch row. Default: `wrap`, reproducing the
-  previously hardcoded wrapping row exactly. Set `nowrap` to confine every swatch to a single
+- `--lr-swatch-picker-wrap` — `flex-wrap` on the swatch row. Default: `wrap`. Set `nowrap` to confine every swatch to a single
   row — the case this exists for is a picker inside a fixed-width popover, where a second row
   changes the panel's height and moves the popover under its trigger. A custom property rather
   than an attribute, so it inherits through wrappers like the gap and hit-size hooks beside it;

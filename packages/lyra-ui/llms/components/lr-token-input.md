@@ -73,8 +73,7 @@ input, tokens and remove buttons focusable and the current value submitted with 
 and draft text input. Whitespace alone falls back to the visible label, placeholder, or localized name. `aria-label=""` remains an explicit empty
 override and suppresses visible-label linkage), `spellcheck: boolean = true`, `autocapitalize: string = ''`, and `autocorrect` (read: `boolean = true`; write: `boolean | string`, attribute values
 `on`/`off`) — all three native text-entry hints are forwarded to both the draft input and the inline
-token editor. The former camel-case `autoCorrect` property is removed; use the native-shaped
-lowercase IDL. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` (reflected —
+token editor. `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` (reflected —
 same scale as `lr-input`'s `size`, scaling the input-wrapper's row height and text size across six
 tiers, and both `2xs`/`xs`/`s`/`m`/`l`/`xl` and `small`/`medium`/`large` are accepted; the remove
 button retains the shared `--lr-icon-button-size` minimum hit area across all sizes), `pill`
@@ -115,7 +114,7 @@ each list mutation; native events have no detail and both aliases carry a frozen
 Native `FocusEvent` `focus`/`blur` are relayed once from the draft and inline editor, preserving
 `relatedTarget`. `lr-token-add-request`
 (`detail: { value, values }`, where `value` is the final added token and `values` is the frozen,
-readonly, complete ordered and deduplicated set of tokens added by that commit — cancelable;
+readonly, complete ordered set (deduplicated unless `allowDuplicates`) of tokens added by that commit — cancelable;
 `preventDefault()` keeps the tokens out of `value` and leaves the typed draft text in the input
 unchanged so the user can correct it, rather than clearing it),
 `lr-token-remove-request`
@@ -215,7 +214,7 @@ once at least one token exists (use `required` for the empty case). Messages are
 
 **`with-clear` / `clearable`** show a `clear-button` (icon via the `clear-icon` slot) while there are tokens
 and the control is neither disabled nor readonly. It proposes each removal through the cancelable
-`lr-token-remove-request` (a vetoed token stays), then emits `input`/`change`/`lr-input`/`lr-change` and
+`lr-token-remove-request` (a vetoed token stays), then emits `input`/`lr-input`/`change`/`lr-change` and
 `lr-clear`, and returns focus to the draft input.
 
 **`value` and `inputValue`.** Strings assigned to `value` or `defaultValue`, and plain text supplied
@@ -235,8 +234,8 @@ several names, match parts with `[part~="token"]` rather than `[part="token"]`. 
 while there are no tokens and `:state(readonly)` while `readonly` is set.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described under "The required-field marker"
-above, not a copy of it, so `--lr-form-control-required-content`,
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker),
+not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. It marks the control, not an individual token. With no label
 text the part is hidden and no glyph is painted.
@@ -275,7 +274,7 @@ floor that input keeps once tokens have consumed the row), and `--lr-token-input
 - `--lr-token-input-remove-hover-bg` / `--lr-token-input-remove-active-bg` — Remove-action hover
   and pressed backgrounds, with the same aggregate-hover and active-state fallbacks.
 - `--lr-token-input-focus-border-color` — Focused row border color. Default: `var(--lr-color-brand)`.
-- `--lr-token-input-fill` — Resting input-row background, public since 16.0.0. Default:
+- `--lr-token-input-fill` — Resting input-row background. Default:
   `var(--lr-color-surface)`.
 - `--lr-token-input-border-color` — Resting input-row border color. Default:
   `var(--lr-color-border)`. The invalid and focused states keep their own hooks and still win

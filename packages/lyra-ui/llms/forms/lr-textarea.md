@@ -204,7 +204,7 @@ state better than a negative number would. An unparseable or blank `maxlength` (
 `maxlength=""`) is dropped rather than rendered as `NaN` or `0`, and the count counts up from zero instead.
 
 `required` with a non-empty `label` paints the library's shared marker on `form-control-label` —
-the one `::after` rule described under [The required-field marker](../forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
+the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.

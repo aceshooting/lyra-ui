@@ -100,8 +100,7 @@ behavior. An active accordion-item `label` slot contributes its normalized
 accessibility-visible text as the trigger's explicit name; its rendered subtree is inert and hidden
 from assistive technology so the trigger remains the sole action.
 
-`size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (reflected, new
-in 8.0.0) is the library's shared size ladder, so a disclosure scales with the controls around it
+`size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (reflected) is the library's shared size ladder, so a disclosure scales with the controls around it
 instead of being the one fixed-density element in a compact panel. Both spellings of every tier are
 accepted — `s`/`small`, `m`/`medium`, `l`/`large` — so markup migrated from either upstream needs no
 attribute rewrite. `m` is the default. The tier drives two custom properties (below) rather than any `::part()` rule, so a tier
@@ -132,7 +131,7 @@ the ladder doesn't cover is a two-line override rather than a fork.
 - `lr-show`, `lr-hide`, `lr-toggle`, `lr-after-show`, `lr-after-hide` — Details lifecycle only.
 
 On the accordion, `lr-expand` and `lr-collapse` fire before a direct item changes, are cancelable,
-and carry `detail: { item }`. **New in 10.0.0:** a cancelable `lr-toggle-request`
+and carry `detail: { item }`. A cancelable `lr-toggle-request`
 (`detail: { expanded, collapsed, item }`, `expanded` being the proposed state, as in every other `lr-toggle-request`) fires alongside the matching directional event for every
 transition, including sibling auto-collapses in `single`/`single-collapsible` mode and
 `collapseAll()`. It carries the direction in the detail rather than the event name — `collapsed:
@@ -196,9 +195,8 @@ when the element disconnects.
 > slotted content, e.g. inside `header-actions` or the default panel) has its own
 > `lr-show`/`lr-hide`/`lr-toggle`/`lr-after-show`/`lr-after-hide` bubble straight through the outer
 > panel, so a listener bound directly on the outer `<lr-details>` also receives the inner one's
-> events — an inner disclosure opening or closing looks identical to the outer one doing the same,
-> the same failure mode `lr-dialog`'s `lr-close` carries and documents in its own section. Guard on
-> the target:
+> events — an inner disclosure opening or closing looks identical to the outer one doing the same.
+> Guard on the target:
 >
 > ```html
 > <lr-details id="outer" summary="Outer">
@@ -213,10 +211,6 @@ when the element disconnects.
 >   });
 > </script>
 > ```
->
-> This is deliberate, not a bug to fix: non-bubbling Details events would be a breaking change, and
-> `event.target`/`event.currentTarget` already give every listener exactly what it needs to tell the
-> two apart.
 
 **Keyboard:** each direct enabled accordion item contributes one heading button. Exactly one is in
 the tab order; ArrowDown/ArrowUp move cyclically, horizontal arrows provide the same next/previous
@@ -242,8 +236,7 @@ its content moves focus to the trigger or summary. Details has `summary`,
 `header-actions`, `expand-icon`, `collapse-icon`, plus default content. `header-actions` renders
 extra controls (e.g. a trailing "add" button) as a sibling of the private native `<details>` in the
 complete header row, so they stay rendered, visible, and hit-testable while the panel is collapsed
-or disabled. Activating one never toggles the panel: a click whose
-composed path crosses `[part~="header-actions"]` is exempted from disclosure activation. Its wrapper
+or disabled. Activating one never toggles the panel: its clicks never reach the native summary. Its wrapper
 is hidden and reclaims layout space whenever the slot is empty.
 
 **CSS parts:** accordion exposes `base`. Accordion item exposes `accordion-item` on its
@@ -262,11 +255,7 @@ parent, size the host explicitly, for example `<lr-details style="block-size: 10
 a container with a definite block size. A pixel-sized host or a host stretched into a grid/flex
 allocation also fills its allocation, with the content scrollport below the summary.
 
-This corrects the previous automatic percentage-height behavior, which could inflate unsized
-panels by their siblings' height. Applications relying on short disclosures filling an ordinary
-bounded parent should add the explicit host size. The private closed-state findability gate
-(`hidden="until-found"`) and the open/close lifecycle (`show()`/`hide()`,
-`lr-show`/`lr-toggle`/`lr-after-show`/`lr-hide`/`lr-after-hide`) are unaffected. When the
+When the
 `header-actions` slot is empty, its wrapper is hidden from layout and the summary spans the full
 header width; populated actions retain their independent responsive layout.
 
@@ -377,8 +366,8 @@ Details surface paint uses `--lr-details-outlined-bg` / `--lr-details-outlined-b
 `--lr-details-filled-outlined-bg` / `--lr-details-filled-outlined-border-color`; their defaults are
 respectively the existing surface/border, brand-quiet/transparent, and brand-quiet/border values.
 Summary interaction paint uses `--lr-details-summary-hover-bg` (default
-`var(--lr-color-brand-quiet)`) and `--lr-details-summary-active-bg` (default the existing active
-`color-mix(...)`); `--lr-details-summary-hover-color` (default `var(--lr-details-summary-color)`)
+`var(--lr-color-brand-quiet)`) and `--lr-details-summary-active-bg` (default
+`color-mix(in oklab, var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))`); `--lr-details-summary-hover-color` (default `var(--lr-details-summary-color)`)
 recolors the summary text while hovered or pressed. All eight are inheritable inline-fallback hooks, so they isolate one disclosure
 theme without requiring shared-token changes or shadow-part selectors.
 `lr-details` also takes `--lr-details-icon-color` (default `inherit`, so the icon follows the summary

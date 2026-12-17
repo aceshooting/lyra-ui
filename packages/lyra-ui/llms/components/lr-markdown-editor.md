@@ -132,7 +132,7 @@ vetoes the edit.
 
 **CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
 `formatting`, `toolbar-button` (+ `toolbar-button-<action>`), `toolbar-icon` (the glyph wrapper,
-mirrored under RTL for undo, redo, quote and bulleted list), `mode-switch`, `mode-button`
+mirrored under RTL for quote and bulleted list), `mode-switch`, `mode-button`
 (+ `mode-button-<mode>`, `mode-button-current`), `body`, `textarea`, `preview`, `preview-fallback`,
 `preview-error`, `hint`, `error`.
 

@@ -20,8 +20,6 @@ One tab descriptor for `<lr-tab-group>`. Mirrors `wa-tab` / `sl-tab`. The native
 attribute omits the button from the strip while leaving a paired panel reachable through the
 group's `show(name)` method.
 
-The close button of a closable tab is themed with `--lr-tab-close-hover-bg` and `--lr-tab-close-active-bg`.
-
 A **declarative descriptor, not the interactive control**: the group renders the real `role="tab"`
 button and projects this element's content into it, so the whole ARIA and roving-tabindex contract
 stays in one place. The host is `display: contents`, contributing no box of its own inside that

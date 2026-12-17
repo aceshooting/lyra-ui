@@ -113,7 +113,7 @@ settlement. Providers should honor the abort signal. The following sampling and 
 activation behavior describes the legacy route with `source` null.
 
 **Properties:** `points: EmbeddingPoint[] = []` (attribute: false), where each point is `{ id, x,
-y, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
+y, z?, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
 `selected-point-id`; a removed attribute or non-string selects nothing); `height: string = '360px'`
 (removing the attribute restores `360px`; any CSS length valid for `block-size`,
 including `auto` for `viewBox`-derived aspect-ratio sizing; it is the fallback behind
@@ -152,7 +152,7 @@ When a focused Previous or Next button becomes disabled at a page boundary, focu
 an available pager control.
 
 **CSS parts:** `base`, `plot`, `point`, `legend`, `legend-item`, `legend-swatch`, `legend-label`,
-`limit` (the "showing N of M" sampling notice), `empty`.
+`limit` (the "showing N of M" sampling notice; spatial loading text or summary in source mode), `empty`.
 Spatial-source parts: `bin` (a focusable density region, separate from representative point
 overlays) and `error` (invalid or unavailable spatial-source feedback).
 WebGL parts (with `engine="webgl"`): `engine` (the canvas container), `engine-notice` (localized

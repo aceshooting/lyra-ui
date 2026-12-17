@@ -275,13 +275,7 @@ its `row-wrapper`.
   `null` when it is not currently rendered: filtered out by `withArchived`/search, windowed out of
   the virtualized viewport, removed from `threads`, or never present
 
-`conversationId` is not a second identity scheme layered on top of the list — it is the same stable
-id every row already carries on its own public `conversation-id` attribute/property, which every
-row event (`lr-select`, `lr-thread-pin`, `lr-thread-archive`, `lr-thread-delete`,
-`lr-thread-rename`) already keys off. `itemElement()` documents an accessor for it instead of a
-consumer piercing this component's shadow root (and, in data mode, the nested internal
-`lr-virtual-list`'s own shadow root) to walk rendered rows the way this component's own internals
-do. It reads the DOM as it stands, so `await threadList.updateComplete` first and treat `null` as
+`itemElement()` reads the DOM as it stands, so `await threadList.updateComplete` first and treat `null` as
 "not rendered right now" — in particular, a data-mode row can exist in `threads` yet still return
 `null` while it is scrolled outside the virtualized window.
 
@@ -307,7 +301,7 @@ it happens, always precedes that listener in the same synchronous dispatch, so t
 assignment simply wins last. `searchable` only: `blur`/`focus` (no detail) — re-dispatched from
 the internal search `<input>`'s own `blur`/`focus`, bubbling and composed unlike the native events,
 which are neither. `lr-retry-request` (`detail: null`, cancelable) — the built-in `[part='retry-button']`
-was activated, only rendered while `error` is set; the default action clears `error`,
+was activated, only rendered while `error` is set or a `dataSource` page fails; the default action clears `error`,
 `preventDefault()` leaves it set instead. `dataSource` only: `lr-source-page-change-request`
 (`detail: { page }`, cancelable) and `lr-source-page-change` (`detail: { page }`), described under
 **Full-source paging**.
@@ -416,10 +410,11 @@ resolves them to that tier's shared form-control height and font size.
 `--lr-thread-list-search-padding-block` (default `var(--lr-space-xs)`) and
 `--lr-thread-list-search-radius` (default `var(--lr-radius)`) are replaced by the tier's shared
 form-control values when `size` is set. `--lr-thread-list-search-clear-size` (default
-`var(--lr-icon-button-size)`) is the clear button's box; `--lr-thread-list-search-bg` (default
+`var(--lr-icon-button-size)`) is the clear button's box; it never follows `size`, because that button is
+a tap target floored at `--lr-icon-button-size` rather than a text box, so only a larger value changes it.
+`--lr-thread-list-search-bg` (default
 `var(--lr-color-surface)`), `--lr-thread-list-search-border-color` (default `var(--lr-color-border)`)
-and `--lr-thread-list-search-color` (default `var(--lr-color-text)`) paint the search field; it never follows `size`, because that button is
-a tap target floored at `--lr-icon-button-size` rather than a text box, so only a larger value changes it. Every one of these wins over
+and `--lr-thread-list-search-color` (default `var(--lr-color-text)`) paint the search field. Every one of these wins over
 the tier, so a consumer can take a tier and then move one value.
 `--lr-thread-list-search-hover-border-color` (default `var(--lr-color-brand)`) is the hovered search
 field's edge.

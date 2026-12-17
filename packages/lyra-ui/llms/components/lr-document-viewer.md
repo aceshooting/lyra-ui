@@ -83,7 +83,7 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   The event is emitted after the viewer sets `open` to `false`. A registered renderer may compose
   its own descendant dialog; closing that inner dialog keeps its own `lr-close` path — the shell
   guards on `event.target !== event.currentTarget` — and does not close the document viewer.
-  (`<lr-dialog>`'s close event was spelled `lr-dialog-close` before 10.0.0.) The name itself is not
+  The name itself is not
   dialog-scoped in this library: nesting this viewer inside a consumer's own `<lr-dialog>` means
   that dialog's `lr-close` listener also observes this event — see `<lr-dialog>`'s own `lr-close`
   section (in `overlays.md`) for the full list of emitters and the guard pattern. This `lr-close`

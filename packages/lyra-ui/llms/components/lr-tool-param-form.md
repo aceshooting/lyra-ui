@@ -21,6 +21,8 @@ Set `.strings` on the host to override messages in its composed fields as well a
 
 Parameter inputs use the shared form-control sizing tokens. Validation messages update with the active locale or `.strings` override.
 
+JSON Schema numeric editors use the effective locale for digit and decimal entry and apply finite `minimum` and `maximum` to the edited field. Integer bounds are rounded inward to the nearest admissible integer.
+
 Its supported flat schema now additionally includes: `minLength`/`maxLength` (Unicode code points),
 `format: 'email' | 'uri' | 'date' | 'date-time'`, finite inclusive `minimum`/`maximum`, `enumNames`,
 string `oneOf: [{ const, title }]`, and `type:'array'` for multiple string-enum choices.
@@ -123,7 +125,7 @@ value-serialization failure.
 
 - `effectiveValue: ToolParamFormValue` — a detached, deeply frozen `value` snapshot with every
   property missing from it filled in
-  from `schema`'s own `const` (when present) or `default`; this is what actually renders and what
+  from `schema`'s own `const` (when present on a non-enum string, number or integer field) or `default`; this is what actually renders and what
   `lr-input`'s detail carries.
   A key the user has explicitly cleared (a real own property set to `undefined`) stays cleared rather
   than snapping back to its `const`/default — only a key genuinely absent from `value` falls back.
@@ -182,11 +184,6 @@ event's default validation UI.
 by native `change` and typed `lr-change` when an edit commits. Discrete choices publish both pairs.
 The typed events contain the complete effective `{ value }` snapshot, including schema defaults;
 child value events remain contained. Programmatic value changes and form reset remain silent.
-
-The dataset search field and other small internal editors intentionally use native controls to
-keep granular imports lean. They share native field surface, focus, sizing, editing, and accessible
-relationship helpers while retaining their existing parts and geometry tokens. Composing a full
-form control is appropriate when its public validation, selection, or form behavior is needed.
 
 **Slots:** none.
 

@@ -31,8 +31,7 @@ Closing returns focus to the element that held it when the palette opened, inclu
 Hotkeys share last-connected eligible ownership with `lr-app-rail` in the same window. Removing the
 `hotkey` attribute disables the chord, and key-less browser autofill events are ignored. Non-ASCII
 layout keys may match a single ASCII letter/digit chord through `event.code`; printed ASCII keys
-remain authoritative. Existing palette behavior in editable content and for already-prevented events
-is unchanged.
+remain authoritative.
 
 Valid string keywords still participate in search alongside the command's label, description, and
 group. Matching is case-, accent- and Unicode-normalization-insensitive in the effective locale
@@ -129,10 +128,7 @@ search text, never for programmatic `query` writes.
 A synchronous listener on `lr-select` can assign a new commands array to remove, replace or disable the command
 or replace its `onSelect` callback. Any of those changes stops the pending action.
 The host re-dispatches no-detail `focus`/`blur` events whenever the search input
-gains or loses focus. The `focus`/`blur` bridge is
-new in 10.0.0: native `focus`/`blur` neither
-bubble nor cross the shadow boundary, so a host-level `el.addEventListener('focus', …)` previously
-never fired at all. `lr-close` is not dialog-scoped: nesting this palette inside a consumer's own
+gains or loses focus. `lr-close` is not dialog-scoped: nesting this palette inside a consumer's own
 `<lr-dialog>` means that dialog's `lr-close` listener also observes this event — see
 `<lr-dialog>`'s `lr-close` section (in `overlays.md`) for the full list of emitters and the
 target-filtering guard.
@@ -163,15 +159,12 @@ the backdrop is padded by the other safe-area insets), `--lr-command-palette-max
 active, keyboard-highlighted command row). That last one is an inline `var()` fallback at the point
 of use rather than a `:host` declaration, so it can be set on the element _or on any ancestor_:
 `::part(command)[data-active='true']` is invalid CSS (Shadow Parts forbids an attribute selector
-after `::part()`), so highlighting the active row previously required hijacking the library-wide
-`--lr-color-brand-quiet` token and repainting everything else that read it. Unset, it falls back to
-that token, so rendering is unchanged. `--lr-command-palette-search-padding` (default
+after `::part()`). `--lr-command-palette-search-padding` (default
 `var(--lr-space-m)`) and `--lr-command-palette-search-gap` (default `var(--lr-space-s)`) size the
 query row; `--lr-command-palette-search-min-height` (default `auto`) and
 `--lr-command-palette-search-font-size` (default `inherit`) size the field itself. Point the height
 at `--lr-form-control-height-s` (or any tier of that ladder) to match the palette's query field to a
-themed search field elsewhere in the application. Unset, all four leave the row exactly as it
-shipped.
+themed search field elsewhere in the application.
 
 **Additional API surface:**
 

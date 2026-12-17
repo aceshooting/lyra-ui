@@ -152,7 +152,7 @@ so both show when both are supplied — the rule every sibling field follows. `w
 `control` (the real, transparent input), `segment`, `separator` / `segment-literal` (aliases on
 separators), `hint`, and `error`. A populated required label paints the shared required marker —
 the same `::after` rule and the same three properties every other labelled control uses (see
-[The required-field marker](../forms/forms-foundations.md#the-required-field-marker)), not a copy of it, so `--lr-form-control-required-content`,
+[The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker)), not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here too.
 `segment` carries `active`, `masked`, `placeholder-mask`, and `invalid` as additional part tokens.

@@ -36,7 +36,7 @@ label?: string; quote?: string }` (`quote` is forwarded to the composed claim ev
   renders as an `lr-citation-badge` whose `index` is its 1-based position and whose `source-id` is
   `citation.sourceId ?? ''`; the visible label and span are not repeated in the badge's preview. A
   `span` that is `null` or not a `{ start, end }` pair of finite numbers is treated as absent — the
-  citation stays in the list
+  citation stays in the list.
   Evidence badges share one Tab stop; ArrowUp/ArrowDown/Home/End move among them. A focused badge
   still activates and opens its preview with its existing keys. Assign a new array to update; mutating an array and assigning it again does not.
 - `thresholds: LyraScoreThresholds = { high: 0.8, medium: 0.5 }` (attribute: false) —

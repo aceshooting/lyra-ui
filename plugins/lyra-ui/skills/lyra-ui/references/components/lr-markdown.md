@@ -170,9 +170,8 @@ uses for its own `[part="body"]`.
   whenever they match the displayed code after expansion. Custom code renderers and pre-escaped
   code bypass it. Plain streaming defers headers until settle; progressive streaming adds them
   to committed blocks. The button has a localized accessible
-  name and native pointer title, with no custom tooltip on keyboard focus. In sanitize mode enabling
-  the header also removes authored style elements and their CSS text to prevent visual copy
-  deception. Trusted mode provides no such guarantee.
+  name and native pointer title, with no custom tooltip on keyboard focus. Sanitize mode always
+  removes authored style elements and their CSS text, which prevents visual copy deception. Trusted mode provides no such guarantee.
 - `withoutSyntaxHighlighting: boolean = false` (attribute `without-syntax-highlighting`) — turns off
   fenced-code syntax highlighting. Unset (the default), eligible fenced blocks are upgraded via the
   optional `shiki` peer once it is available; set it to keep plain output even when `shiki` is
@@ -389,7 +388,7 @@ width inside a rendered fenced or indented `code-block`), plus shared tokens
 `--lr-radius`.
 
 **Optional peer deps:** `marked`, `dompurify` (both lazy-loaded via `markdown-loader.ts`'s
-`loadMarkdownDeps()`, mirroring `chart-core-loader.ts`'s two-independent-optional-peers shape). Each half
+`loadMarkdownDeps()`). Each half
 is loaded and caught independently — a consumer who installs only `marked` and explicitly sets
 `html-mode="trusted"` (so `dompurify` is never needed) is a valid, supported combination. Also `shiki`,
 the same optional peer `<lr-code-block>` uses, for the fenced-block syntax

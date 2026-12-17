@@ -71,7 +71,7 @@ hint and error (see External descriptions in the forms guide). While the field m
 **Slots:** `label`, `hint`, and `error` supply field chrome.
 
 **CSS parts:** `form-control` groups the field and its chrome, `form-control-label` wraps its
-`label`, `base` holds the editors, and `date` and `time` expose the respective editor hosts.
+`label` part (the caption text), `base` holds the editors, and `date` and `time` expose the respective editor hosts.
 `hint` and `error` hold supporting text and validation feedback.
 
 **Methods:** `focus()` focuses the date editor, `blur()` blurs the editor holding focus, and

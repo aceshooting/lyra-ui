@@ -16,8 +16,8 @@
 
 ## `lr-popup`
 
-The low-level anchored-positioning primitive `lr-popover`, `lr-dropdown` and `lr-tooltip` are built
-on. Mirrors `wa-popup` / `sl-popup`.
+The low-level anchored-positioning primitive; `lr-popover`, `lr-dropdown` and `lr-tooltip` use the
+same positioner. Mirrors `wa-popup` / `sl-popup`.
 
 It positions its default slot against an anchor and keeps the two aligned through scroll, resize and
 layout change — and does nothing else. **No dismiss behaviour, no focus management, no ARIA

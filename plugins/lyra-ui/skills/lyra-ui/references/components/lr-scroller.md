@@ -82,9 +82,9 @@ its own four-longhand outline shape, matching `lr-virtual-list`'s: `--lr-scrolle
 `var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent` to
 opt out entirely), and `--lr-scroller-hover-outline-offset` (default `var(--lr-focus-ring-offset)`).
 The two `--lr-theme-scroll-region-hover-outline-*` inputs retheme every scroll region's hover
-preview at once; unset, all four resolve to the rule's previous literal paint. The `viewport` part also honors the
+preview at once. The `viewport` part also honors the
 opt-in theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
-hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set
+hooks (defaults `auto`/`auto`/`auto`) — set
 any of them on `:root` or any ancestor for one declaration to retheme every internal scroll container in the library,
 including `lr-table`, `lr-virtual-list`, `lr-code-block`, and `lr-code-editor`.
 

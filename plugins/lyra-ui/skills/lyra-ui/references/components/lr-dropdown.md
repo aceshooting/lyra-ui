@@ -128,7 +128,7 @@ consumer-supplied contained menu engine. `showAt()` remains available for Lyra's
 compatibility surface.
 
 While a consumer-supplied menu is contained, the dropdown snapshots every integration field it owns
-(`dropdownOpen`, owner/contained/role flags, stay-open policy, and size). Removing/swapping that menu or
+(`dropdownOpen`, owner/contained/role flags, stay-open policy, size, and label). Removing/swapping that menu or
 disconnecting the dropdown restores the exact author values, so reuse outside this dropdown does
 not retain hidden parent policy.
 

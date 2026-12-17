@@ -2440,7 +2440,7 @@
             "name": "--lr-accordion-item-button-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(...)"
+            "default": "color-mix(in oklab, var(--lr-accordion-item-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-accordion-item-button-hover-bg",
@@ -3995,6 +3995,10 @@
             "deprecated": null
           },
           {
+            "name": "cost",
+            "deprecated": null
+          },
+          {
             "name": "current-step",
             "deprecated": null
           },
@@ -4012,6 +4016,10 @@
           },
           {
             "name": "elapsed-static",
+            "deprecated": null
+          },
+          {
+            "name": "elapsed-time",
             "deprecated": null
           },
           {
@@ -17522,7 +17530,8 @@
           {
             "name": "--lr-breadcrumb-item-active-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-breadcrumb-item-color",
@@ -22848,7 +22857,8 @@
           {
             "name": "--lr-card-interactive-active-overlay",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-card-interactive-hover-border-color",
@@ -25695,17 +25705,6 @@
               {
                 "parameters": [
                   {
-                    "name": "id",
-                    "type": "string",
-                    "optional": false,
-                    "hasDefault": false
-                  }
-                ],
-                "returnType": "Promise<boolean>"
-              },
-              {
-                "parameters": [
-                  {
                     "name": "ref",
                     "type": "LyraSeriesPointRef",
                     "optional": false,
@@ -25719,6 +25718,17 @@
                   {
                     "name": "ref",
                     "type": "LyraSeriesPointRef | string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "Promise<boolean>"
+              },
+              {
+                "parameters": [
+                  {
+                    "name": "id",
+                    "type": "string",
                     "optional": false,
                     "hasDefault": false
                   }
@@ -57000,7 +57010,7 @@
             "name": "--lr-details-summary-active-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(...)"
+            "default": "color-mix(in oklab, var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
           },
           {
             "name": "--lr-details-summary-color",

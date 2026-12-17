@@ -75,8 +75,7 @@ single `lr-tabs-change` event is now the `lr-tab-hide` → `lr-tab-show` pair be
 `--lr-tab-group-selected-color`, and so on). Neither old spelling survives as an alias, and all
 three fail silently: `<lr-tabs>` is an unknown element that renders its children unstyled,
 `lr-tabs-change` never fires, and a `--lr-tabs-*` declaration is inert. Rename all three in the same
-change. The rename is what lets `<lr-tab>` and `<lr-tab-panel>` (below) exist as a family, which is
-what makes migrating from either upstream a pure tag rename.
+change.
 
 **Canonical child model:** direct `<lr-tab panel="x">` + `<lr-tab-panel name="x">` pairs. This is
 the single shape shared with both upstreams, so markup renames mechanically. The pre-9.0
@@ -196,7 +195,7 @@ group.focusTab("activity");
 **Overflow menu.** A horizontal group with `overflow="menu"` reserves room for the More trigger
 when its tabs exceed the available inline size. The trigger represents the active tab when that
 tab is inside the menu. Under either activation mode, Arrow keys and Home/End move among the
-visible tabs and the More trigger. Enter, Space or ArrowDown opens the menu. Within it, Up/Down and
+visible tabs and the More trigger. Enter, Space or ArrowDown opens the menu (ArrowUp opens it on the last choice). Within it, Up/Down and
 Home/End move through the choices, Enter or Space selects, and Escape returns to the trigger.
 A disabled or inert tab cannot be selected. Author-hidden descriptors stay out of both the
 strip and the menu. `show(name)` can still select a tab by name, and `focusTab(name)` can
@@ -323,10 +322,7 @@ to transparent. To make a contained track, use a tinted nav and rounded tabs wit
 tab, independent of the two selected-state hooks. All three are declared as inline `var()` fallbacks
 at the point of use rather than on `:host`, so each can be set on the element _or on any ancestor_ —
 the pattern exists because `::part(tab)[aria-selected='true']` is invalid CSS (Shadow Parts forbids
-an attribute selector after `::part()`), which previously left overriding the library-wide
-`--lr-color-brand`/`--lr-color-text` tokens as the only way to restyle a selected or hovered tab,
-repainting everything else that reads them. Unset, each falls back to the token its rule used
-before, so rendering is unchanged. The upstream hooks `--indicator-color` (selected indicator),
+an attribute selector after `::part()`). The upstream hooks `--indicator-color` (selected indicator),
 `--track-color` (resting strip rule), and `--track-width` (resting strip-rule thickness) are read
 first, with the Lyra/token values as fallbacks; `--lr-tab-group-track-width` (default
 `var(--lr-border-width-thin)`) is the Lyra-prefixed strip-rule thickness behind `--track-width`, on
@@ -366,7 +362,7 @@ has its own four-longhand outline shape: `--lr-tab-group-panel-hover-outline-wid
 `--lr-tab-group-panel-hover-outline-color` (default
 `var(--lr-theme-scroll-region-hover-outline-color, var(--lr-color-border))`, set to `transparent`
 to opt out entirely), and `--lr-tab-group-panel-hover-outline-offset` (default
-`var(--lr-focus-ring-offset)`). Unset, all four resolve to the rule's previous literal paint.
+`var(--lr-focus-ring-offset)`).
 
 Otherwise shared tokens — `--lr-space-xs/-s/-m`,
 `--lr-color-border/-border-subtle/-text-quiet/-text/-brand`, `--lr-transition-interactive`, `--lr-radius`,
@@ -406,7 +402,7 @@ Otherwise shared tokens — `--lr-space-xs/-s/-m`,
   never an ancestor's: a tab group inside a subtree an open modal has inerted is inert as a whole,
   and treating every tab as unreachable there would reset `active` to `''` and blank every panel for
   as long as the dialog is open.
-- Tabs are rebuilt from direct children via a `MutationObserver` — not `slotchange` — because a
+- Tabs are rebuilt from direct children via a `MutationObserver` because a
   brand-new tab's `slot` name has no matching `<slot>` to fire `slotchange` on until this component
   has already rendered one for it, and neither `slotchange` nor any Lit lifecycle hook observes a
   plain attribute edit on a light-DOM child at all. Text/content and relevant
@@ -415,7 +411,7 @@ Otherwise shared tokens — `--lr-space-xs/-s/-m`,
 - If two `<lr-tab>` descriptors share the same panel name, the first wins. A second matching panel
   is likewise ignored for projection, keeping selection, focus, events, and ARIA idrefs unambiguous.
 - The navigation keys follow `placement`, not the writing mode: a `top`/`bottom` strip uses
-  Left/Right (swapped under RTL via `internal/rtl.ts`'s `isRtl()`), and a `start`/`end` strip uses
+  Left/Right (swapped under RTL), and a `start`/`end` strip uses
   Up/Down with no RTL swap, because block flow does not reverse. Only one pair is live at a time —
   there is no set of keys that works for both placements.
 - The two overflow controls are `aria-hidden`, so an automated check that looks for a _focusable_

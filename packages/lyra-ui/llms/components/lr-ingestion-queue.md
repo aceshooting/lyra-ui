@@ -10,6 +10,7 @@
 - **Deprecations** none
 - **Optional peers** none
 - **Themeable via** 23 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Tokens by part** (prefer these over a `::part()` rule) `list`: `--lr-ingestion-queue-max-height`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -235,7 +236,7 @@ virtualization threshold.
 
 **Themeable custom properties:** `--lr-ingestion-queue-max-height` (default `none`) — non-virtualized
 mode only: caps how tall the list grows before it scrolls internally. No effect once virtualized —
-retheme the internal list via `lr-virtual-list { --lr-virtual-list-height: … }` instead.
+retheme the internal list via `lr-ingestion-queue::part(list) { --lr-virtual-list-height: … }` instead.
 
 **Optional peer deps:** none.
 

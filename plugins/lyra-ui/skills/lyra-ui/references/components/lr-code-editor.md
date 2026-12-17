@@ -144,7 +144,9 @@ one-argument form), and `scrollPosition()` / `scrollPosition({top?,left?})`. The
 returns the owned native textarea after render. `selectionStart`, `selectionEnd`, and
 `selectionDirection` use native nullable sentinels before that surface exists.
 `scrollPosition()` reads or writes `[part="editor"]`'s top/left offsets: the gutter and caret share
-that single scroll owner rather than a private textarea scroll position.
+that single scroll owner rather than a private textarea scroll position. The one exception is a
+consumer `max-block-size` on the `textarea` part under `resize="auto"`: the capped textarea then
+scrolls its own overflow, which `scrollPosition()` does not read or write.
 The native textarea receives the actual `required` state. Its `aria-invalid` is true whenever
 visible property/slotted error chrome exists, or after interaction (an edit, a blur,
 `reportValidity()` or a submission attempt) while validity fails and the editor is neither disabled
@@ -164,7 +166,7 @@ in this family uses), `editor` (the bordered frame and the single scroll viewpor
 numbers, `aria-hidden`, omitted while `withoutLineNumbers`), `textarea`, `hint`, `error`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-that label element — the one `::after` rule described under "The required-field marker" above, not
+that label element — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not
 a copy of it, so `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the element is hidden and no glyph is painted.
@@ -209,7 +211,7 @@ library, so a halo is configured once instead of per component. It is additive: 
 is the accessibility answer to focus and is never replaced by it.
 The `editor` scroll frame also honors the opt-in theme-level
 `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color` hooks
-(defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set any
+(defaults `auto`/`auto`/`auto`) — set any
 of them on `:root` or any ancestor for one declaration to retheme every internal scroll container in
 the library, including `lr-table`,
 `lr-virtual-list`, `lr-scroller`, `lr-carousel`, and `lr-code-block`.

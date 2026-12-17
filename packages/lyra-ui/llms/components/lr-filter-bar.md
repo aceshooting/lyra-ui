@@ -217,8 +217,7 @@ baked-in label text is visible or screen-reader-only).
 flex-basis is themeable via `--lr-filter-bar-field-basis` (default `var(--lr-size-12rem)`).
 `--lr-filter-bar-row-gap` (default `var(--lr-space-s)`) spaces the controls and active-filter rows.
 `--lr-filter-bar-gap` (default `var(--lr-space-s)`) themes the gap between filter fields, the
-`end` slot, the reset button, and the loading status in the `controls` row. Both are byte-identical
-to the previous hardcoded values when unset. `--lr-filter-bar-control-height` gives every filter
+`end` slot, the reset button, and the loading status in the `controls` row. `--lr-filter-bar-control-height` gives every filter
 type (select, combobox, date, text and checkbox-menu) and the reset button one control height at any
 `size`, and `--lr-filter-bar-control-font-size` one field font size; both are unset by default, so
 each control keeps its own tier and any value set on an ancestor through that control's own token. A
@@ -285,8 +284,7 @@ control's own same-named property — `icon` into its `start` slot exactly like 
 to its `empty-text`, the row its listbox shows when a query matches none of the declared options). A
 `'custom'` definition deliberately accepts none of them: its renderer owns the control's markup
 outright, so a field the bar could not forward anywhere would be inert API. Every one of these is
-optional and defaults to that composed control's own default, so an existing filter definition
-renders unchanged.
+optional and defaults to that composed control's own default.
 
 `labelVisibility: 'hidden'` routes the filter's `label` to the composed control's own `aria-label`
 instead of rendering it as a stacked visible label, and — when the definition declares no
@@ -413,11 +411,6 @@ bar.addEventListener("lr-input", (event) => {
 });
 ```
 
-Before this, the only way to give a filter-bar date range a quick-range row was `type: 'custom'`,
-which means hand-rendering an `lr-date-input` plus a full adapter (`clearValue`, `isEmpty`,
-`formatValue`) to set one property, and forfeits the built-in date-range chip localization described
-next.
-
 Date chips localize exactly one round-trip-valid ISO `YYYY-MM-DD` segment; date-range chips require
 exactly two slash-separated segments. Four-digit
 years `0000`–`0099` retain those literal years rather than inheriting JavaScript's 1900 offset;
@@ -462,16 +455,13 @@ one is pending, `context.value` carries that pending value rather than the last-
 renderer binding it as a fully controlled value never reverts mid-delay (including a pending
 `undefined` clear value); a pending commit is **flushed** by `context.onFocusout` and **cancelled
 outright** by `reset()`, removing that filter's chip, disconnect, and a direct `context.setValue()`,
-whose value supersedes it — identical to `'text'`/`'combobox'`. This is what closes the gap those two
-types' own debounce left: a custom free-text filter no longer hand-rolls the
-same timer, flush, and cancellation lifecycle itself just to match `'text'`.
+whose value supersedes it — identical to `'text'`/`'combobox'`.
 
 The adapter's required `clearValue` is used when the active chip is removed. Its optional
 `isEmpty(value)` defines domain emptiness; without one, the bar compares against `clearValue`
 (including shallow string-array equality). Its optional `formatValue(value, locale)` controls chip
 display; `locale` is the filter bar's `effectiveLocale`, the same value every built-in filter
-type's own chip formatting already receives, so an existing single-argument `formatValue`
-implementation keeps working unchanged — JS simply ignores a second parameter it never declared.
+type's own chip formatting already receives.
 Consequently `false` remains a meaningful active value unless the adapter explicitly declares it
 empty. Custom values may be strings, string arrays, booleans, or `undefined`, so controls such as
 `lr-time-range`, `lr-checkbox`, and an async-backed `lr-combobox` can participate in the same
@@ -548,7 +538,7 @@ as the empty string. Verbatim is exact: a chip-only value is never run through t
 localizes a `'date'`/`'date-range'` chip, so an ISO day is not silently reformatted and a value
 containing a slash is not mangled.
 
-`clearValue` is what a chip removal (and `clearFilter()`) writes, defaulting to the empty string —
+`clearValue` is what a chip removal writes, defaulting to the empty string —
 what every non-multi built-in type writes. Declare an empty array for an array-valued chip-only
 filter. `isEmpty` overrides the built-in emptiness rule (absent, `false`, the empty string and the
 empty array are empty; everything else is set). **A domain sentinel must pair the two**: declaring

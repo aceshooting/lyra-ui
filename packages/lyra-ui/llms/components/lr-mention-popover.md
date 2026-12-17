@@ -89,8 +89,8 @@ preserving null readback; an explicitly empty query remains empty.
   candidate search text; an explicit `requestUpdate()` refreshes a filter whose closure changed.
 - `emptyText?: string` (attribute `empty-text`) — `undefined` uses localized `noMatches`; every
   supplied string, including `''` and `'No matches'`, is caller-owned
-- `label?: string` — accessible name for the `role="listbox"` popup. `undefined` uses localized
-  `mentionSuggestions`; every supplied string, including `''` and `'Suggestions'`, is
+- `label?: string` — accessible name for the `role="listbox"` popup. `undefined` or a whitespace-only string uses localized
+  `mentionSuggestions`; every other supplied string, including `''` and `'Suggestions'`, is
   caller-owned. A host-level plain `aria-label` attribute on `<lr-mention-popover>` itself takes
   priority over this property when present (checked via a plain `getAttribute()` read, not a
   reactive property) — matches the same fallback on `<lr-combobox>`/`<lr-table>`.
@@ -273,17 +273,16 @@ fresh `query` is the proxy for "the caret may have moved").
 
 **Known gotchas:**
 
-- a host-level `aria-label` attribute on `<lr-mention-popover>` now takes priority over `label`
-  (and its localized default) when resolving `[part="listbox"]`'s accessible name — previously it
-  was silently ignored. Matches the same fallback on `<lr-combobox>`/`<lr-table>`.
+- a host-level `aria-label` attribute on `<lr-mention-popover>` takes priority over `label`
+  (and its localized default) when resolving `[part="listbox"]`'s accessible name. Matches the same fallback on `<lr-combobox>`/`<lr-table>`.
 - Never copy `activeDescendantId` or `listboxId` onto a document-owned control as a string ARIA
   IDREF; shadow-root IDs are outside that control's tree scope. Use `syncActiveDescendant()` and its
   `focusActiveOption()` fallback.
 - The popover opens pre-highlighted on the top match (index 0), unlike `<lr-combobox>`'s own
   listbox which opens with nothing highlighted (`-1`) — a bare Enter right after opening commits
   immediately.
-- Caret-precise positioning only applies to a plain `<textarea>` or single-line text
-  `<input type="text"|"search">`; any other `anchor` element, or a text control whose caret rect
+- Caret-precise positioning only applies to a plain `<textarea>`, a single-line text
+  `<input type="text"|"search">` or an element with a `caretRect()` method; any other `anchor` element, or a text control whose caret rect
   can't be measured (e.g. `display: none`), silently falls back to whole-element anchoring against
   `anchor` itself.
 - A caret that moves for a reason other than typing (e.g. a mouse click elsewhere in the text while

@@ -313,8 +313,8 @@ effective mode changed, whether from a breakpoint crossing, a `forceMode` assign
 persisted `preferred-mode` restored on mount (`storage-key` + `persist="preferred-mode"`) — the
 restored-on-mount case fires once, from the first `updated()` after that mount's render and
 attribute reflection have both landed, rather than synchronously during the mount itself; it is
-not fired for a redundant reassignment to the mode already in effect, nor when no preferred mode
-was persisted), `lr-toggle-request` (`detail: LyraAppRailToggleDetail` = `{ expanded: boolean }`;
+not fired for a redundant reassignment to the mode already in effect, nor when the first mount's
+settled mode never left the `'full'` default), `lr-toggle-request` (`detail: LyraAppRailToggleDetail` = `{ expanded: boolean }`;
 cancelable proposal before a user-triggered overlay change), and non-cancelable `lr-toggle` with
 the same detail after the accepted state change. Forced responsive closes emit only `lr-toggle`;
 direct property writes remain silent. Nested `lr-app-rail-group` and rail-item disclosures bubble
@@ -403,7 +403,8 @@ corners). Four direction-aware per-corner tokens each default to `--lr-app-rail-
 setting only the uniform token still rounds all four corners uniformly:
 `--lr-app-rail-panel-radius-start-start` and `--lr-app-rail-panel-radius-end-start` (logical
 `border-start-start-radius`/`border-end-start-radius` — the two corners at the panel's own flush
-inline-start edge, since the drawer always sits flush against `inset-inline-start: 0`) and
+inline-start edge, since under the default `placement` the drawer sits flush against
+`inset-inline-start: 0`; with `placement="end"` the flush corners are the other pair) and
 `--lr-app-rail-panel-radius-start-end`/`--lr-app-rail-panel-radius-end-end` (logical
 `border-start-end-radius`/`border-end-end-radius` — the two corners away from that flush edge, the
 pair a flush-against-one-edge drawer typically rounds). All four are logical, so which physical
@@ -881,11 +882,7 @@ alongside `toggle`; hidden — but present, so `aria-controls` keeps resolving �
 (`aria-current="page"`) item. All three are scoped to `[aria-current='page']` only and declared as
 inline `var()` fallbacks at the point of use, never on `:host`, so any can be set on the item itself
 _or on any ancestor_ — including on `<lr-app-rail>` or a wrapper above it, to retheme every item's
-current state at once. `::part(base)[aria-current='page']` is invalid CSS (Shadow Parts forbids an
-attribute selector after `::part()`), so before these hooks the only lever was overriding the
-library-wide `--lr-color-brand-quiet`/`--lr-color-brand`/`--lr-font-weight-semibold` tokens, which
-repainted every other element reading them. Unset, each falls back to the token its rule used
-before. `--lr-app-rail-item-current-font-weight` mirrors `<lr-stepper>`'s
+current state at once. `--lr-app-rail-item-current-font-weight` mirrors `<lr-stepper>`'s
 `--lr-stepper-current-font-weight` and `<lr-segmented>`'s `--lr-segmented-selected-font-weight`.
 The default current and hover treatments pair brand loud-fill text with brand quiet fill, which
 requires 4.5:1 contrast. Custom brand inputs and item foreground/background overrides must preserve
@@ -907,8 +904,7 @@ current state through the indicator bar and `--lr-app-rail-item-current-font-wei
 token explicitly applies the same value in both presentations.
 Ordinary interaction states are independently inheritable through
 `--lr-app-rail-item-hover-bg`, `--lr-app-rail-item-current-hover-bg` (the current row's hover fill; unset, one mix tier past the current fill), `--lr-app-rail-item-hover-color`,
-`--lr-app-rail-item-active-bg`, and `--lr-app-rail-item-active-color`, again retaining the former
-brand/active-mix values as fallbacks.
+`--lr-app-rail-item-active-bg`, and `--lr-app-rail-item-active-color`.
 `--lr-app-rail-item-color` (default `var(--lr-color-text)`) sets the resting text and icon color.
 `--lr-app-rail-item-radius` (default `var(--lr-radius)`) applies to labeled rows and icon-only
 tiles. `--lr-app-rail-item-min-block-size` defaults to `var(--lr-icon-button-size)`. To make
@@ -917,7 +913,7 @@ labeled rows more compact, set it to `2rem` and reduce block padding as needed. 
 shared icon-button floor. Other controls keep their own sizes.
 `--lr-app-rail-item-padding` (default `var(--lr-space-s)`),
 `--lr-app-rail-item-gap` (default `var(--lr-space-s)`, the gap between `[part="icon"]` and
-`[part="label"]`, and now also between the item's control and the `meta`/`end` adornments),
+`[part="label"]`, and also between the item's control and the `meta`/`end` adornments),
 `--lr-app-rail-item-meta-color` (default `var(--lr-color-text-quiet)`),
 `--lr-app-rail-item-meta-font-size` (default `var(--lr-font-size-sm)`),
 `--lr-app-rail-item-icon-size` (default `var(--lr-icon-button-size)`, not

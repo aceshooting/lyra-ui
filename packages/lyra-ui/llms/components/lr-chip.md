@@ -240,8 +240,8 @@ actively causing an overflow—a locally-styled pill, not an instantiated real `
 shared minimum hit area in both axes)
 
 **Themeable custom properties:** `--lr-chip-group-gap` (default `var(--lr-space-xs)`) — the gap
-between `[part='base']`'s wrapped children (chips and the overflow indicator alike); previously
-hardcoded. `--lr-chip-group-overflow-expanded-color` (default
+between `[part='base']`'s wrapped children (chips and the overflow indicator alike).
+`--lr-chip-group-overflow-expanded-color` (default
 `var(--lr-color-text)`) — text color of `[part="overflow-indicator"]` while expanded
 (`aria-expanded="true"`). `--lr-chip-group-overflow-expanded-border-style` (default `solid`) —
 that same expanded indicator's border style; its resting border deliberately remains dashed, so a

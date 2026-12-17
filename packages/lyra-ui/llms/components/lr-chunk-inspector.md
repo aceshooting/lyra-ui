@@ -45,7 +45,7 @@ number; sourceId: string; title?: string; page?: string | number; anchor?: LyraC
 - `expandedChunkIds: string[] = []` (attribute: false) — ids of the chunks whose text is expanded.
   The inspector updates its own copy on toggle _then_ emits `lr-toggle`; reassign to control
   (a composing list keeps expansion here across scrolling and re-sorting)
-- `virtualizeAt: number = 50` (attribute `virtualize-at`)
+- `virtualizeAt: number = 50` (attribute `virtualize-at`) — row count above which rendering switches to the internal `lr-virtual-list`
 - `size: LyraSize = 'm'` (reflected) — row density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) hides the text preview/toggle, rendering the title/score row only; `m` (the default)
   and larger render the full rows.
@@ -81,7 +81,7 @@ stays put.
 standalone, populated inspector, and carries neither role nor name in the empty state, when
 `ordinalIndex` is set, or when a non-empty host `aria-label` makes the host the owner), `chunk` (one chunk row; carries `role="listitem"` only
 below `virtualize-at` — while virtualized the surrounding `lr-virtual-list` row supplies that role
-instead), `chunk-current` (additional part on the row matching `activeChunkId`), `score` (visible
+instead, and an embedded row with `ordinalIndex` set carries none), `chunk-current` (additional part on the row matching `activeChunkId`), `score` (visible
 percent text), `score-current` (additional part on the current row's score line), `score-bar`
 (`aria-hidden` track), `score-fill` (tone-mapped fill), `score-fill-success` /
 `score-fill-warning` / `score-fill-danger` (additional part on the fill, one per scoring tier),
@@ -105,7 +105,7 @@ one that matches inside a tree.
 `--lr-chunk-inspector-current-color` (default `var(--lr-color-text)`) — the text color of that
 chunk's `score` line (`::part(score-current)`). Both are inline `var()` fallbacks at the point of
 use rather than `:host` declarations, so either can be set on the element _or on any ancestor_:
-`::part(chunk)[data-active]` is invalid CSS — Shadow Parts forbids an attribute selector after
+`::part(chunk)[aria-current='true']` is invalid CSS — Shadow Parts forbids an attribute selector after
 `::part()` — which is why the current-chunk state is also published as its own part name
 (`chunk-current`, `score-current`); either the custom properties or `::part(chunk-current)` will
 retint it.

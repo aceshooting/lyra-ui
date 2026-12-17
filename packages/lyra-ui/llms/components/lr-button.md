@@ -164,7 +164,7 @@ A prerendered link or native button can take this look without hydration: the `u
   from `target`, which is the anchor target used in link mode
 
 All five default to `undefined`/`false`. When one or `name`/`value` is set, the component inserts a
-transient native submit button after the host, passes it to `requestSubmit()`, and removes it in the
+transient native submit button after the host (or appends it to an external `form` owner), passes it to `requestSubmit()`, and removes it in the
 same synchronous step even if submission fails. Its `name`/`value` reaches `FormData`, its `form*`
 overrides apply, and **`SubmitEvent.submitter` is that native button, not the host**. With none
 set, `requestSubmit()` has a `null` submitter. Presence, including an explicitly empty string,
@@ -341,7 +341,7 @@ space, and an explicit value overrides the grow applied by `with-caret`/`end` ad
 action row wrap: set `--lr-button-label-wrap: normal` on the row. The per-button `wrap` attribute stays and
 wins.
 
-**Retuning one `size` tier's geometry, without a `::part(base)` rule.** Four more properties carry
+**Retuning one `size` tier's geometry, without a `::part(base)` rule.** Five more properties carry
 the active tier's geometry. Every `:host([size='…'])` rule changes only private defaults — no
 per-tier rule redeclares a public hook or styles `[part='base']` directly. An inherited or direct
 public value therefore retunes whatever tier is active (e.g. pinning a `size="s"` button into a compact toolbar row), the same

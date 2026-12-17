@@ -41,17 +41,6 @@ blocks opening, focus, clicks, drags, slider keys and eyedropper results. A type
 is discarded when a `value` write, a swatch, slider or eyedropper commit, a format change, or
 closing the panel supersedes it, so the first Escape after reopening closes the panel.
 
-**Rewritten in 8.0.0.** It used to wrap a bare native `<input type="color">`; it is now a real
-picker built from the pieces above. Two consequences for existing code:
-
-- **`::part(input)` now names the panel's text field, not the swatch.** The swatch is
-  `::part(trigger)`. A stylesheet that targeted `input` to size or tint the visible control has to
-  move to `trigger`.
-- In popup mode the visible control is a `<button>` (`[part="trigger"]`): `focus()` targets it and
-  `click()` activates it, toggling the popup. There is no native colour input in the shadow tree to
-  reach for. Inline mode has no trigger; `focus()` targets the grid handle and `click()` activates
-  the editable value field. In either mode `blur()` blurs whichever internal control is active.
-
 `value` is always serialized in the active `format` (`hex` by default), so reading it back after any
 interaction gives a canonical string in exactly one syntax; switching `format`, `opacity` or
 `uppercase` **re-serializes the same colour** rather than reinterpreting it. Input is far more
@@ -180,10 +169,10 @@ and:
   Popover API support the panel keeps its ordinary
   `var(--lr-overlay-stack-index, var(--lr-layer-popover))` stacking
 - `open: boolean = false` (reflected) — whether the popup panel is open. Assigning `true` while the
-  control is effectively disabled is ignored, and a `disabled` that flips on while the popup is
+  control is effectively disabled or `readonly` is ignored, and a `disabled` that flips on while the popup is
   already open closes it. Inline rendering remains visible at either value
 
-**Methods:** `show()` opens the popup (a no-op while effectively disabled), and `hide()` closes it
+**Methods:** `show()` opens the popup (a no-op while effectively disabled or `readonly`), and `hide()` closes it
 and returns focus to the trigger. In popup mode `click()` activates the trigger and therefore
 toggles the popup, while `focus(options?)` targets that trigger. Inline mode has no trigger:
 `click()` activates the editable value field and `focus(options?)` targets the grid handle.
@@ -200,8 +189,8 @@ The shared form methods are
 `getForm()`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)`, and
 `resetValidity()`. `resetValidity()` clears only consumer-supplied custom validity and recomputes
 the current intrinsic constraints; it leaves `value`/`defaultValue` and prior interaction state
-unchanged. The read-only `validationTarget: HTMLElement | null` is the value field the browser's
-validation message points at.
+unchanged. The read-only `validationTarget: HTMLElement | null` is the first focusable internal control (the trigger in
+popup mode), which the browser's validation message points at.
 
 **Slots:** `label`, `hint`, `error`. Slotted label text replaces the `label` property's visible text
 and names both the trigger and dialog; a host `aria-label` remains the strongest naming override.
@@ -228,8 +217,9 @@ the palette move focus with the selection it actually holds: a vetoed request le
 starting swatch.
 Also emitted are `lr-show` / `lr-after-show` and `lr-hide` / `lr-after-hide` (the panel opened
 or closed — never emitted for a declaratively-open picker's first render, nor for a close caused by
-disconnection; because this panel has no opening animation, each `lr-after-*` immediately follows
-its matching lifecycle event in the completed update), and `focus`/`blur`
+disconnection; this panel has no opening animation, so `lr-after-hide` follows `lr-hide` in the
+completed update and `lr-after-show` follows once the popup panel is placed, or in the same update
+when `inline`), and `focus`/`blur`
 (exactly one bubbling/composed native `FocusEvent` relay when focus
 enters or leaves the internal controls in either popup or inline mode), and `lr-invalid`
 (no detail) once when native validity fails. A change that
@@ -275,8 +265,8 @@ The eyedropper aliases are also addressable individually as `eyedropper-button__
 `eye-dropper-button__label`, `eye-dropper-button__suffix`, and `eye-dropper-button__caret`.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described under "The required-field marker"
-above, not a copy of it, so `--lr-form-control-required-content`,
+`[part="form-control-label"]` — the one `::after` rule described under [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker),
+not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. With no label text the part is hidden and no glyph is
 painted. Also `swatch-check` (the check-mark icon inside the selected swatch).
@@ -327,7 +317,7 @@ colour painted on the trigger, preview, slider handles and palette swatches),
 `--lr-color-picker-opacity-gradient` (the opacity ramp's transparent-to-opaque gradient, built from
 the current colour and text direction). Read them if you need the resolved colour; don't assign them.
 
-The popup panel is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
+The popup panel is a floating surface and paints from the **shared overlay-surface family**:
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
@@ -336,7 +326,7 @@ surface together with every other floating surface in the library. `--lr-overlay
 decorative `var(--lr-color-border-subtle)` floating panels default to: this panel belongs to the
 form control it opens from and keeps that control's boundary contrast (see `<lr-popover>`).
 
-`--lr-positioning-strategy` (16.0.0) is the same cascading `absolute`/`fixed` override
+`--lr-positioning-strategy` is the same cascading `absolute`/`fixed` override
 `<lr-popover>` (`llms/components/lr-popover.md`) documents, read from computed style each time the
 panel is (re)positioned. An explicit `positioning-strategy`/`hoist` on the instance always wins
 over it; otherwise it wins over this control's own mirrored `absolute` default. One declaration on
@@ -394,7 +384,7 @@ of authoring `positioning-strategy`/`hoist` on each instance.
 
 **Known gotchas:**
 
-- **The `input` CSS part moved.** It is the panel's text field as of 8.0.0; the swatch is `trigger`.
+- **The `input` CSS part moved.** It is the panel's text field; the swatch is `trigger`.
 - The eyedropper button is only in the DOM where `window.EyeDropper` exists (feature-detected once,
   at connect). Dismissing the eyedropper rejects the platform promise, which is treated as a
   cancellation, not an error — nothing is surfaced and nothing changes.

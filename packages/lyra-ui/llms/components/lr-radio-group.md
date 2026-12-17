@@ -131,8 +131,8 @@ child validity owner.
 `form-control-help-text`, and `error`.
 
 **The required marker.** `required` with a non-empty group `label` paints the library's shared
-marker on the `form-control-label` node — the one `::after` rule described under "The
-required-field marker" above, not a copy of it, so `--lr-form-control-required-content`,
+marker on the `form-control-label` node — the one `::after` rule described under
+[The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so `--lr-form-control-required-content`,
 `--lr-form-control-required-color` and `--lr-form-control-required-offset` retune or suppress it
 here exactly as they do on `lr-input`. It marks the **group**, not the individual radios: an owned
 `<lr-radio>` has no label box of its own and paints nothing. With no group label text the node is
@@ -152,8 +152,8 @@ non-empty message raises `customError` and blocks submission; `setCustomValidity
 `resetValidity()` restore the group's computed validity, including `valueMissing` when a required
 group has no selected radio. `focus()` moves focus to the selected (or first enabled) radio;
 `blur()` releases whichever owned radio currently contains deep focus, and `click()` mirrors
-`focus()` by activating the selected/first enabled radio. All three are inert under direct or
-fieldset disablement, so the group behaves like one native control.
+`focus()` by activating the selected/first enabled radio. `focus()` and `click()` are inert under
+direct or fieldset disablement, so the group behaves like one native control.
 
 `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) puts the label in an inline-start column, sized by `--lr-form-control-label-inline-size`, `--lr-form-control-label-gap` and `--lr-form-control-label-collapse-inline-size`; every form-control label also reads `--lr-form-control-label-line-height` (default `inherit`). See [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement).
 

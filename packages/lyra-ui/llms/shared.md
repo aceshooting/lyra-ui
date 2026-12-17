@@ -647,7 +647,7 @@ inside the synchronous handler.
   `table.addEventListener('lr-sort', …)` resolves through `LyraTableEventMap` first either way.
 - **`@aceshooting/lyra-ui/events` is per-event type aliases, not runtime event classes.** `LyraSortEvent` and its
   generated siblings are `type` aliases over component event-map entries. `LyraSortEvent` unions
-  the `lr-sort` entries for document-library, eval-dataset and table. These aliases have no runtime
+  the `lr-sort` entries for document-library, eval-dataset, eval-result, knowledge-base and table. These aliases have no runtime
   constructor and cannot be used with `new` or `instanceof`. The module compiles to `export {};`:
   shipping runtime event subclasses to type a listener would cost every consumer runtime bytes for
   a compile-time concern, so it deliberately costs zero. The module also exports
@@ -1135,7 +1135,7 @@ Six states, in three pairs:
 They also publish `disabled` while the control is disabled in effect: its own `disabled`, an
 ancestor `<fieldset disabled>`, or a disabled owning group.
 
-Exactly one of the first two pairs matches at any moment. The third is the one that differs:
+Exactly one of the first two pairs matches at any moment (except for a barred control, below). The third is the one that differs:
 **before the control has been interacted with, neither `user-valid` nor `user-invalid` matches** —
 and that is precisely what makes the pair worth having. A pristine required field is genuinely
 `invalid` from the moment it connects, so a rule on `:state(invalid)` paints an untouched form red
@@ -2761,7 +2761,7 @@ accent for its axis. The saved choice remains available to retry: `getLyraStyleF
 `@aceshooting/lyra-ui/theme.js` lists each fallen-back axis as `{ axis, requested, applied, error }`
 (empty once everything loaded), `await retryLyraStyle(axis?)` tries those sheets again, repaints the ones
 that load (announced with `lr-style-change`) and resolves with the axes still on a fallback, and a window
-`lr-style-fallback` event (`detail: { axis, requested, applied }`) fires when the startup bootstrap or a
+`lr-style-fallback` event (`detail: { axis, requested, applied, error? }`) fires when the startup bootstrap or a
 retry falls back.
 
 Use `await selectLyraStyle({ surface: 'glass', density: 'compact' })` from
@@ -4084,7 +4084,7 @@ and no component forces its own. Pair an RTL locale with `dir="rtl"` — ask
 applying it is `document.documentElement.dir = event.detail.direction`. Layout mirrors through CSS
 logical properties. Where physical math is unavoidable — drag ratios, arrow-key direction, anchored
 placement — components share one internal direction helper: `isRtl(el)` (used by `lr-multi-split`,
-`lr-time-range`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
+`lr-menubar`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
 `left`/`right` component of a placement under RTL and passes it through unchanged
 under LTR (`lr-menu` resolves its `placement` this way). These are implementation detail, not a
 published subpath — resolve direction in your own code with `getComputedStyle(el).direction`, which

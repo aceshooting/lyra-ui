@@ -132,7 +132,7 @@ rather than the row), `base` (compatibility name for the
 semantic owner; use `checkbox`), `checkbox` (the interactive `role="checkbox"` owner; it is the
 same node as `base`, while the rich default label is its sibling),
 `box` / `control` (the small square showing the checkmark/indeterminate dash; while active it also
-carries Shoelace's `control--checked` or `control--indeterminate` state token), `checkmark` plus
+carries `checked` and Shoelace's `control--checked`, or `indeterminate` and `control--indeterminate`), `checkmark` plus
 `checked-icon` or `indeterminate-icon` on the visible glyph, `label` (wrapper around the default
 slot), `error`, and `hint` / `form-control-help-text` on the supporting-text wrapper.
 

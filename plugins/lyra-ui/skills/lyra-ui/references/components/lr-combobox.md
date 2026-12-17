@@ -108,11 +108,7 @@ An `lr-option` row remains bounded by its owning listbox: the default label elli
 ellipsis. Unbroken metadata
 therefore cannot widen a 320px LTR or RTL picker.
 
-**Adornments in the popup (fixed in 11.0.0).** Before 11.0.0 this paragraph described behavior the
-code did not have: `lr-combobox` builds its popup from normalized row *data* rather than from the
-light-DOM nodes, so a slotted `start`/`end`/`prefix`/`suffix` adornment had nowhere to land and
-simply never rendered — the documented slots and their documented parts were both dead inside the
-one component `lr-option` exists to feed. They now render. The nodes are **cloned** into the row
+The adornment nodes are **cloned** into the row
 (`option-start` / `option-end` parts, inert and `aria-hidden`, so they never join the option's
 accessible name), which means the author's own `<lr-option>` subtree is left exactly where they put
 it rather than being moved into a shadow root as a side effect of opening a dropdown:
@@ -305,7 +301,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `maxOptionsVisible: number = 3` (attribute `max-options-visible` — caps how many selected **tags**
   show before collapsing to `+N`; nothing to do with the suggestion list, see the three-caps note
   below)
-- `visibleOptions?: number` (attribute `visible-options`, new in 11.0.0) — bounds the popup to about
+- `visibleOptions?: number` (attribute `visible-options`) — bounds the popup to about
   this many suggestion rows, leaving the rest reachable by scrolling. Purely presentational: every
   row is still rendered. Measured from where row N actually starts rather than computed from a
   token, because a row's height varies with `sub` lines, adornments and group labels; re-measured
@@ -459,7 +455,7 @@ forward to the internal input. `setRangeText()` synchronizes the filter query an
 announce a fresh `lr-options-request`. `refresh(): void` re-runs the current `source` query without changing
 the source's identity, its debounce controller, or its delay. Reassigning `source` is a provider
 change and clears the fetched rows and pending-selection cache; `refresh()` does not. It queues for
-the next open while the listbox is closed, and is a no-op without a `source`. `resetValidity()`
+the next open while the listbox is closed, and is a no-op without a `source` or `server` mode. `resetValidity()`
 clears consumer custom validity and restores the current intrinsic constraints. `getForm()` returns the owning form, including an external owner
 selected by the `form` attribute.
 `setCustomValidity(message)` carries a rejection no client-side constraint can express ("that option
@@ -475,7 +471,7 @@ alias. Set the boolean `autocorrect` IDL, or use `autocorrect="on"` / `autocorre
 `ComboboxSourceRow = { readonly value: string; readonly label: string; readonly sub?: string; readonly html?: string; readonly icon?: unknown; readonly start?: unknown;
 readonly end?: unknown; readonly badge?: string |
 number; readonly title?: string; accessibleLabel?: string; data?: unknown; dotColor?: string; group?: string; disabled?:
-boolean }` — the row shape used by the async `source` path. `start` and `end` (new in 11.0.0) are
+boolean }` — the row shape used by the async `source` path. `start` and `end` are
 the async counterparts of `<lr-option>`'s `start`/`end` adornment slots and render as the
 `option-start` / `option-end` parts, inert and aria-hidden exactly like `icon`. A string or number `start`/`end` truncates with an ellipsis when it outgrows the part; template content should render an element at its top level to do the same. `icon` renders as a decorative leading
 visual whose rendered subtree stays visible but is inert and hidden from assistive technology;
@@ -571,7 +567,7 @@ action so the host can normalize and commit its own option.
 The internal input's `focus` and `blur` are relayed exactly once from the host as owner-realm
 native `FocusEvent`s. Both bubble, cross the shadow boundary, and preserve `relatedTarget`.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed, **cancelable** alias when native
-validity fails — see "The validity alias is cancelable in 8.0.0" above.
+validity fails — see [The validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
 `lr-source-error` is non-cancelable, `detail: { error, query }` carrying the raw rejection from an
 async `source` call plus the exact query string that call was made with (the rejected call's own
 query, not necessarily the live `query`/`inputValue`, which may have moved on — or been cleared by
@@ -651,7 +647,7 @@ What that means in practice:
   Increasing `maxRender` can expose more rows only within the absolute 1,000-row ceiling;
   use filtering or `source` to narrow larger catalogs.
 
-**Slots:** default (`<lr-option>` children), `label`, `hint`, `error` (overrides the `errorText`
+**Slots:** default (`<lr-option>` children), `label`, `hint`, `help-text`, `error` (overrides the `errorText`
 attribute when provided), plus two adornment slots:
 
 - `start` — content at the inline-start of the trigger row, before the selected-value tags and the
@@ -723,7 +719,7 @@ runtime and the mirrored surface are unchanged, and an untyped `<lr-combobox>` k
 `lr-input` shares `lr-change`'s detail.
 
 **The required marker.** `required` with a non-empty `label` paints the library's shared marker on
-`[part="form-control-label"]` — the one `::after` rule described above, not a copy of it, so
+`[part="form-control-label"]` — the one `::after` rule described in [The required-field marker](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-required-field-marker), not a copy of it, so
 `--lr-form-control-required-content`, `--lr-form-control-required-color` and
 `--lr-form-control-required-offset` retune or suppress it here exactly as they do on `lr-input`.
 With no label text the part is hidden and no glyph is painted.
@@ -748,8 +744,7 @@ The trigger row's own surface became public in 16.0.0, having been a private pai
 `var(--lr-color-border)`). The `filled`/`filled-outlined` treatments default the fill to
 `var(--lr-color-surface-raised)` and `filled` defaults the border to `transparent`; a value set
 here wins over every treatment. `--lr-combobox-open-border-color` (default
-`var(--lr-color-brand)`) recolors the row's edge while it holds focus, which was a hardcoded brand
-border before. Read the name as the state the listbox opens in rather than as a synonym for `open`:
+`var(--lr-color-brand)`) recolors the row's edge while it holds focus. Read the name as the state the listbox opens in rather than as a synonym for `open`:
 it is bound to `:focus-within`, so it also paints on a focused row whose listbox is closed — after
 an Escape dismissal, say. It is named for symmetry with `lr-select`'s
 `--lr-select-open-border-color`, which really is gated on `open`. `--lr-combobox-color`
@@ -779,8 +774,8 @@ four-token indirection `lr-select`/`lr-model-select` already provide for their o
 Like the active-bg knob these are inline `var()` fallbacks, not declared on `:host`, so a consumer
 can retheme the selected row without hijacking `--lr-color-brand` library-wide.
 
-The listbox popup itself is a floating surface and paints from the **shared overlay-surface family**
-(16.0.0), not from the page surface every card and input reads: `--lr-overlay-surface` (default
+The listbox popup itself is a floating surface and paints from the **shared overlay-surface family**,
+not from the page surface every card and input reads: `--lr-overlay-surface` (default
 `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default `var(--lr-color-border)`),
 `--lr-overlay-radius` (default `var(--lr-radius-container)`) and `--lr-overlay-shadow-anchored` (default
 `var(--lr-shadow-m)`). None is declared on `:host`, so one declaration on `:root` — or on any
@@ -936,8 +931,7 @@ synchronous and fires no `input`/`change`/`lr-change` event.
 - `with-clear` and `clearable` are equivalent and both are supported indefinitely; prefer
   `clearable` in new code. `lr-input` and `lr-select` accept both spellings too.
 - a host-level `aria-label` attribute on `<lr-combobox>` now takes priority over `label`/
-  `placeholder`/`"Combobox"` when resolving the accessible name on `[part="combobox-input"]` —
-  previously it was silently ignored. Matches the same fallback on `<lr-select>`.
+  `placeholder`/`"Combobox"` when resolving the accessible name on `[part="combobox-input"]`. Matches the same fallback on `<lr-select>`.
 - `aria-required` reflects `required` immediately. Visible authored error content sets
   `aria-invalid="true"` immediately. Native constraint failures appear after interaction. Moving focus outside the combobox trigger (Tab away) closes an open listbox,
   the same as a native `<select>`'s popup. Moving from the input to its clear button retains the
@@ -952,9 +946,9 @@ synchronous and fires no `input`/`change`/`lr-change` event.
   `<lr-option>` property too (the light-DOM counterpart of the async row's own `data`): it is
   deliberately opaque, never rendered, and reachable through the read-only `selectedRows` getter
   (combobox), the read-only `selectedData` getter (select), and both controls' `lr-input`/
-  `lr-change`/`input`/`change` event details.
+  `lr-change` event details.
 - Full ARIA 1.2 combobox pattern (`role=combobox`, roving `aria-activedescendant`, real DOM focus
-  kept on the input) is implemented correctly — a genuine strength, safe to build on.
+  kept on the input) is implemented correctly.
   `<lr-option value="b" selected>` sets that option's `defaultSelected`, seeds the live selection,
   and supplies the `form.reset()` baseline, mirroring native `<select><option selected>`. A
   later-slotted option or post-mount `defaultSelected` change updates that baseline and updates the

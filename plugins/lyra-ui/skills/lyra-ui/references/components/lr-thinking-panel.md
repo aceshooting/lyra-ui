@@ -101,8 +101,7 @@ four-longhand outline shape: `--lr-thinking-panel-body-hover-outline-width` (def
 `var(--lr-focus-ring-width)`), `--lr-thinking-panel-body-hover-outline-style` (default `solid`),
 `--lr-thinking-panel-body-hover-outline-color` (default `var(--lr-color-border)`, set to
 `transparent` to opt out entirely), and `--lr-thinking-panel-body-hover-outline-offset` (default
-`calc(-1 * var(--lr-focus-ring-offset))`). Unset, all four resolve to the rule's previous literal
-paint. Plus shared
+`calc(-1 * var(--lr-focus-ring-offset))`). Plus shared
 `--lr-color-border`/`-border-subtle`/`-surface`/`-text`/`-text-quiet`/`-brand`/`-brand-quiet`,
 `--lr-space-xs`/`-s`/`-m`, `--lr-radius`, `--lr-focus-ring-width`/`-color`/`-offset`,
 `--lr-transition-interactive`, `--lr-transition-base`.

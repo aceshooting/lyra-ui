@@ -117,7 +117,7 @@ action so the host can normalize and commit its own option.
 The internal input's `focus` and `blur` are relayed exactly once from the host as owner-realm
 native `FocusEvent`s. Both bubble, cross the shadow boundary, and preserve `relatedTarget`.
 `lr-invalid` (no detail) is emitted once as a bubbling/composed, **cancelable** alias when native
-validity fails — see [The validity alias is cancelable in 8.0.0](../forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
+validity fails — see [The validity alias is cancelable in 8.0.0](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/forms/forms-foundations.md#the-validity-alias-is-cancelable-in-800).
 `lr-source-error` is non-cancelable, `detail: { error, query }` carrying the raw rejection from an
 async `source` call plus the exact query string that call was made with (the rejected call's own
 query, not necessarily the live `query`/`inputValue`, which may have moved on — or been cleared by

@@ -30,7 +30,7 @@ The host executes tools and persists decisions. The queue reports the outcome th
 **Properties:** `requests: ToolApprovalRequest[] = []` (attribute: false), where each request is
 `{ id, toolName, args, status?: 'pending' | 'approved' | 'denied' }`;
 `selectedInvocationId: string | null = null` (attribute `selected-invocation-id`);
-`open: boolean = false`; `readonly: boolean = false` withholds argument editing in the nested
+`open: boolean = false` (reflected); `readonly: boolean = false` withholds argument editing in the nested
 approval dialog; `label?: string` — omission localizes the
 heading while an explicit empty string hides the visible heading (the `<section>` keeps the localized
 accessible name unless host `aria-label=""` is set). Later duplicate request
