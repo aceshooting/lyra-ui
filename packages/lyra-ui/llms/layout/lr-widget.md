@@ -2,7 +2,7 @@
 
 Read `omittedViews` after assigning `views` for the number of input positions beyond the 256-position limit.
 
-Fullscreen paints the shared modal surface family (`--lr-overlay-surface`, `--lr-overlay-shadow-modal`, behind `--lr-widget-bg`), like `lr-dialog`. The fullscreen presentation remains interactive when opened outside an existing native `dialog.showModal()`. An internal native modal surface preserves the authored host and content; Escape, close vetoes, and focus return keep their usual behavior. Ordinary inline rendering is unchanged.
+Fullscreen paints the shared modal surface family (`--lr-overlay-surface`, `--lr-overlay-shadow-modal`, behind `--lr-widget-bg`), like `lr-dialog`. The fullscreen presentation remains interactive when opened outside an existing native `dialog.showModal()`. An internal native modal surface preserves the authored host and content; Escape, close vetoes, and focus return keep their usual behavior.
 
 A titled panel shell with an optional collapse toggle and an optional fullscreen-expand toggle.
 First-party invention (no `wa-*`/`sl-*` counterpart). Fullscreen promotes the same host element in
@@ -13,7 +13,7 @@ The header takes space only when it has title content, actions, views, or a buil
 A titled header without slotted `actions` or `views` stays one row: a long `label` truncates with an
 ellipsis (its full text is the label's tooltip and still the accessible name), and the collapse and
 fullscreen buttons keep their square size at the inline end. Slotted actions or view toggles let the
-header wrap as before. While fullscreen, the body hands its whole height to the visual it holds:
+header wrap. While fullscreen, the body hands its whole height to the visual it holds:
 charts, tables (rows scroll inside), heatmaps, treemaps, Sankey diagrams, funnels and gauges fill the
 panel's width and height, then return to their previous size on restore.
 
@@ -59,8 +59,7 @@ unknown; ariaLabel?: string }` (`icon` takes any decorative Lit content). Each e
 - `activeViewId: string = ''` (attribute: false) — the currently active view's `viewId`; defaults to the
   first entry of `views` (or `''` when `views` is empty). Settable directly to control the active
   view externally; also updated internally when a view toggle is clicked. `activeView`, a
-  deprecated alias that seeded this property, was removed in 16.0.0 (available since 11.2.0;
-  eligible for removal from 13.0.0) — use `activeViewId`.
+  deprecated alias that seeded this property, was removed in 16.0.0 — use `activeViewId`.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — overrides the label-derived
   fullscreen dialog name. An explicitly empty value is retained; property, slotted-label, and
   localized fallbacks apply only when it is absent or whitespace-only, and a whitespace-only `label`
@@ -180,10 +179,7 @@ Three properties style the pressed view toggle: `--lr-widget-view-toggle-active-
 are **state hooks**: declared as inline `var()` fallbacks at the point of use and never on `:host`,
 so setting any of them on the element _or on any ancestor_ reaches the toggle. That shape exists because
 `::part(view-toggle)[aria-pressed='true']` is not valid CSS — Shadow Parts forbids an attribute
-selector after `::part()` — so before these hooks the only way to recolor an active toggle was to
-override the library-wide `--lr-color-brand-quiet`/`--lr-color-brand` tokens, repainting every other
-element that reads them. Left unset, each falls back to exactly the token the rule used before, so
-rendering is unchanged.
+selector after `::part()`.
 
 `--lr-widget-view-toggle-hover-bg` (default `var(--lr-color-brand-quiet)`) and
 `--lr-widget-view-toggle-hover-color` (default `var(--lr-color-text)`) are the same shape for the
@@ -213,7 +209,7 @@ While `fullscreen`, `[part="base"]` (not the host itself) takes `role="dialog"` 
 (with `aria-label`, including an explicitly empty value, taking precedence; otherwise the `label`
 property, slotted label, then `"Fullscreen panel"` supply the name), document scroll is locked
 (ref-counted, safe with multiple simultaneously-fullscreen widgets), and Tab/Shift+Tab are bounded
-to the panel's own focusable content (`actions` slot → collapse/fullscreen buttons → body slot,
+to the panel's own focusable content (`actions` slot → view toggles → collapse/fullscreen buttons → body slot,
 matching visual tab order — resolved shadow-piercingly, so a slotted custom element's real
 focusable target inside its own shadow root is found too) so keyboard focus can't escape to page
 content hidden behind the backdrop. Escape or clicking the backdrop exits fullscreen and returns

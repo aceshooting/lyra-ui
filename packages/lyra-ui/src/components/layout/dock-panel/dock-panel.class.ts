@@ -216,8 +216,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
    *
    *  Spelled `extent`, not `size`: everywhere else in the library `size` names a tier on the
    *  shared six-step ladder (`internal/variants.ts`'s `LyraSize`), and this is an arbitrary CSS
-   *  length instead. A clean rename with no alias -- `size`/`min-size`/`max-size` on
-   *  `<lr-dock-panel>` are simply unknown attributes now. */
+   *  length instead. */
   @property({ converter: declaredDefaultConverter('280px') })
   get extent(): string { return this._extent; }
   set extent(value: string) {
@@ -279,9 +278,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   // derived from) live against a *passive* container resize -- window
   // resize, a sibling collapsing, a media query -- none of which touch any
   // reactive property here, so without this they'd otherwise only refresh
-  // on the next unrelated Lit re-render. Mirrors lr-multi-split's own
-  // collapseResizeObserver technique, just observing the containing element
-  // instead of the component's own base.
+  // on the next unrelated Lit re-render.
   private containerResizeObserver?: ResizeObserver;
 
   override connectedCallback(): void {
@@ -294,7 +291,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   constructor() {
     super();
-    // Reflect the default edge on first render, as the field-initialized property always did.
+    // Reflect the default edge on first render.
     this.requestUpdate('placement', undefined);
     // Prose in the content scrollport has no tab stop of its own; it takes one while it overflows.
     trackScrollRegions(this, () => {
@@ -452,8 +449,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   /** +1 or -1: which physical pointer-movement/keyboard direction *grows* the panel, folding in
    *  both which edge is pinned (the opposite edge is what's dragged) and, for the inline axis
-   *  only, the current RTL-ness -- mirrors lr-multi-split's own horizontal+RTL delta inversion, just
-   *  generalized to four possible pinned edges instead of split's always-LTR-authored pair order. */
+   *  only, the current RTL-ness. */
   private get growSign(): 1 | -1 {
     if (this.placement === 'top') return 1;
     if (this.placement === 'bottom') return -1;
@@ -594,7 +590,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   /** Proposes `extent` through the cancelable `lr-resize-request` veto point (mirroring
    *  `lr-toggle-request`'s propose-then-commit shape) and applies it only when not
-   *  `defaultPrevented`. Returns whether it was applied. */
+   *  `defaultPrevented`. Returns the committed extent, or `undefined` when it was not applied. */
   private requestResize(bounds: { minPx: number; maxPx: number }, extent: string): string | undefined {
     const requestSequence = ++this.resizeRequestSequence;
     const snapshot = {
@@ -819,11 +815,10 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   /** Rotation (deg) for the collapse-toggle's chevron on the `top`/`bottom` edges: it points
    *  toward the panel's pinned edge when expanded (the direction clicking it will shrink toward)
-   *  and away from it when collapsed (the direction clicking it will grow toward) -- mirrors
-   *  lr-widget's collapse-button rotate-the-wrapping-part technique. Direction-independent (the
+   *  and away from it when collapsed (the direction clicking it will grow toward). Direction-independent (the
    *  block axis is unaffected by `dir`), so it stays a plain JS-computed inline rotation.
    *  `start`/`end` mirroring, which DOES depend on `dir`, is a live `:dir(rtl)` CSS rule on
-   *  `[part="collapse-toggle"] span` instead (dock-panel.styles.ts) so an ancestor `dir` flip
+   *  `[part="collapse-toggle"] .chevron` instead (dock-panel.styles.ts) so an ancestor `dir` flip
    *  repaints it with no re-render needed -- returns `undefined` for those two edges so the
    *  template leaves no competing inline `transform` behind. */
   private get topBottomChevronDeg(): number | undefined {

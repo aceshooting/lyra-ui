@@ -121,8 +121,7 @@ export interface LyraResponsivePanelEventMap {
  * heading element (`h1`–`h6` or `[role="heading"]`) among the slotted header
  * content wins if present (a slotted header element itself, else the first
  * heading inside one), otherwise the header slot's full text content is
- * used, mirroring lr-dialog's `detectHeading()`/`headingText` fallback (see
- * dialog.class.ts's module doc for why this uses `aria-label`, a copied string,
+ * used, mirroring lr-dialog's `headingText` fallback (this uses `aria-label`, a copied string,
  * rather than `aria-labelledby`: the header content is light DOM while
  * `[part="panel"]` lives in this element's shadow tree, and an ID-reference
  * attribute can't resolve across that boundary). A panel opened without a
@@ -134,7 +133,7 @@ export interface LyraResponsivePanelEventMap {
  * @slot header - Optional header content, rendered above the body.
  * @slot footer - Optional footer content (e.g. action buttons), rendered below the body.
  * @event lr-close-request - Cancelable proposal before dismissal; detail is `{ reason }`.
- *   Fires for `close()` and overlay dismiss triggers in both presentations. Preventing default
+ *   Fires for `close()` in both presentations and for the overlay dismiss triggers. Preventing default
  *   keeps the panel open. A plain `open = false` assignment remains a state write.
  * @event lr-close - Non-cancelable notification after closing; detail is `{ reason }`.
  *   Descendant notifications bubble too; check `event.target === event.currentTarget` when
@@ -403,8 +402,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
 
   // Runs after render (not willUpdate) so [part="panel"] has already landed
-  // in the DOM before the fallback .focus() call below can rely on it --
-  // mirrors lr-dialog's identical ordering rationale.
+  // in the DOM before focusInitial() below can rely on it.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.showOverlaySurface();
@@ -613,7 +611,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    * should call this directly with its own reason string. `lr-close-request` is a
    * cancelable, pre-mutation veto point: a listener calling
    * `preventDefault()` leaves the panel and any active overlay chrome open.
-   * It fires in both presentations (see the class doc's `lr-close` note) but
+   * It fires in both presentations (see the class doc's `lr-close-request` note) but
    * only returns focus to the trigger that opened it when the overlay
    * presentation is active, since the inline presentation never took focus
    * away from anything to begin with.

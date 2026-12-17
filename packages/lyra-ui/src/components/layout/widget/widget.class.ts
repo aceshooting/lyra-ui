@@ -141,24 +141,6 @@ function snapshotWidgetViews(value: unknown): readonly Readonly<LyraWidgetView>[
   return snapshot;
 }
 
-/**
- * Puts back, over `definePersistedProperty()`'s accessor for `collapsed`, the synchronous
- * attribute write the hand-written setter it replaced performed on every assignment.
- *
- * Lit's own `reflect: true` writes the attribute during `update()`, not during the assignment.
- * That timing is right for every other reflected property here -- but `requestCollapse()` assigns
- * `collapsed` and emits `lr-toggle` in the same synchronous turn, so a listener reading
- * the reflected `[collapsed]` attribute (the ordinary way to observe a reflecting boolean) would
- * read the pre-toggle value and leave whatever it syncs one state behind until some unrelated
- * render happened to catch it up. That is not how this component shipped, and moving `collapsed`
- * onto the shared persisted accessor is a refactor -- it does not get to change it.
- *
- * Wraps the installed setter instead of replacing it, so the explicitly-set tracking the
- * `storage-key` restore depends on stays exactly as `definePersistedProperty()` installed it. The
- * manual `toggleAttribute()` re-enters `attributeChangedCallback` precisely as the old setter's
- * did, and converges immediately: the re-entrant write is value-identical, so it mutates no
- * attribute and fires no second callback.
- */
 const collapseWriteGuards = new WeakMap<LyraWidget, VetoWriteGuard>();
 function collapseWriteGuardFor(widget: LyraWidget): VetoWriteGuard {
   let guard = collapseWriteGuards.get(widget);
@@ -169,6 +151,23 @@ function collapseWriteGuardFor(widget: LyraWidget): VetoWriteGuard {
   return guard;
 }
 
+/**
+ * Puts back, over `definePersistedProperty()`'s accessor for `collapsed`, the synchronous
+ * attribute write the hand-written setter it replaced performed on every assignment.
+ *
+ * Lit's own `reflect: true` writes the attribute during `update()`, not during the assignment.
+ * That timing is right for every other reflected property here -- but `requestCollapse()` assigns
+ * `collapsed` and emits `lr-toggle` in the same synchronous turn, so a listener reading
+ * the reflected `[collapsed]` attribute (the ordinary way to observe a reflecting boolean) would
+ * read the pre-toggle value and leave whatever it syncs one state behind until some unrelated
+ * render happened to catch it up.
+ *
+ * Wraps the installed setter instead of replacing it, so the explicitly-set tracking the
+ * `storage-key` restore depends on stays exactly as `definePersistedProperty()` installed it. The
+ * manual `toggleAttribute()` re-enters `attributeChangedCallback` precisely as the old setter's
+ * did, and converges immediately: the re-entrant write is value-identical, so it mutates no
+ * attribute and fires no second callback.
+ */
 function installSynchronousCollapsedReflection(prototype: LyraWidget): void {
   // Non-null: the only caller is the static block below, immediately after
   // `definePersistedProperty()` installed this exact accessor pair. A `TypeError` at class
@@ -260,7 +259,7 @@ type ScrollSnapshot = { doc: [number, number]; elements: Array<[Element, number,
  *   consumer sets `activeViewId` directly.
  * @csspart base - The panel root (dialog role + backdrop when fullscreen).
  * @csspart header - The header row containing the title, actions, and toggle buttons.
- * @csspart title - The wrapper around the label/sublabel.
+ * @csspart title - The wrapper around the `start` icon and the label/sublabel.
  * @csspart icon - Wrapper around the `start` slot. Hidden entirely when empty.
  * @csspart label-group - Wrapper around the label and sublabel.
  * @csspart label-row - Row holding the label and the `label-end` slot.
@@ -389,9 +388,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   }
 
   // Two independent observers: either header row can overflow on its own, and each one gates its
-  // own edge fade -- the same measurement-gated affordance lr-segmented/lr-stepper/lr-tab-group
-  // already use for their scrolling control rows. Without it a narrow widget clips the row with
-  // no visual hint that more actions or view toggles exist off-screen. Stored (rather than a bare
+  // own edge fade. Stored (rather than a bare
   // statement-expression call) so `updated()` can register each row's own content on the
   // controller's own `ResizeObserver` via `observeExtra()` -- a slotted action's label growing (or
   // a view toggle's label growing) can grow scrollWidth without the row's own border box changing
@@ -553,8 +550,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   /** Skips the very first `updated()` pass so mounting never writes to storage -- `willUpdate()`
    *  restored `collapsed` on that first pass, and Lit has already flipped `hasUpdated` to true by
-   *  the time `updated()` runs, so a dedicated flag is needed. Mirrors `lr-table`'s/`lr-app-rail`'s
-   *  `persistReady`. */
+   *  the time `updated()` runs, so a dedicated flag is needed. */
   private persistReady = false;
 
   /** Reads the slotted label text and restores a persisted `collapsed` preference, once: before the
@@ -567,16 +563,11 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     this.labelSlotHasHeading = labelChildren.some(hasHeadingSemantics);
     // Restore a persisted `collapsed` preference once, before the first render, so the restored
     // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
-    // (after the first render) would schedule a second update and trip Lit's dev warning. Mirrors
-    // lr-table's/lr-app-rail's restore in their own willUpdate(). The `persistReady` gate in
+    // (after the first render) would schedule a second update and trip Lit's dev warning. The `persistReady` gate in
     // updated() keeps this restored value from being written straight back.
-    // Never overwrites `collapsed` when the consumer already assigned it before this point --
-    // a controlled `.collapsed=${false}` binding stays authoritative over stale `localStorage`
-    // state instead of being silently clobbered by it, with no `lr-toggle` firing for
-    // a change the consumer never asked for. The guard reports whether the property's setter
+    // The guard reports whether the property's setter
     // ever ran, which `changed.has('collapsed')` cannot: a declared default lands in the same
-    // first-update batch as a consumer's binding. Mirrors `lr-app-rail`'s and `lr-table`'s
-    // identical restores, which share this mechanism.
+    // first-update batch as a consumer's binding.
     const parsed = readPersistedState(
       this.storageFullKey,
       (v): v is { collapsed?: unknown } => typeof v === 'object' && v !== null,
@@ -643,10 +634,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   // Runs after render (not willUpdate) so `[part="base"]`'s fullscreen-only
   // tabindex has already landed in the DOM before the fallback .focus() call
   // below can rely on it. WAI-ARIA APG's dialog pattern requires opening a
-  // modal to move focus inside it; without this it only happened to work
-  // because a mouse click natively focuses the button that triggered it --
-  // not true for a directly-set `fullscreen` property, and not guaranteed
-  // for every input method/browser even in the click case.
+  // modal to move focus inside it.
   //
   // The `collapsed` branch covers the same modal-focus-trap requirement for
   // a second case: collapsing the body while fullscreen hides (display:none)
@@ -906,10 +894,10 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     this.emit('lr-activate', { value: viewId });
   };
 
+  private dispatchingCollapse = false;
   /** Emits the cancelable interaction proposal before touching the persisted
    *  property, while emitting lr-toggle as the post-commit
    *  notification. */
-  private dispatchingCollapse = false;
   private requestCollapse(next: boolean): void {
     if (this.dispatchingCollapse) return;
     const previous = this.collapsed;
@@ -1115,10 +1103,6 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                 aria-label=${this.localize('widgetViewGroup')}
               >
                 ${repeat(views, (view) => view.viewId, (view) => {
-                  // `label` supplies the accessible name via its own visible text, same as
-                  // before -- aria-label is only ever added for an icon-only toggle (`label`
-                  // omitted), where `ariaLabel` is the intended name and `viewId` is the last-resort
-                  // fallback if even that's missing (see LyraWidgetView's doc).
                   const visibleLabel = normalizeLabel(view.label);
                   return html`<button
                     part="view-toggle"

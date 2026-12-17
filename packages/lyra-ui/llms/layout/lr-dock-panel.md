@@ -41,9 +41,7 @@ renders at the `280px` default, and `event.detail.size` reads `undefined`.
 **Exported types:** `LyraDockPanelEdge = 'start' | 'end' | 'top' | 'bottom'`, readonly
 `LyraDockPanelResizeDetail = { extent: string }`, readonly
 `LyraDockPanelCollapseChangeDetail = { expanded: boolean }`, and `LyraDockPanelEventMap`.
-The former dock-specific `parseLengthPx()` export is removed; dock length resolution is now a
-private adapter over the library's canonical CSS-length resolver, with container/viewport units
-resolved in the host's owner realm.
+The former dock-specific `parseLengthPx()` export is removed.
 
 **Events:**
 
@@ -101,11 +99,7 @@ accessible name), `handle` (the draggable resize edge; rendered when resizing is
 **Themeable custom properties:** `--lr-dock-panel-collapsed-size` (default
 `var(--lr-icon-button-size)`) — the persistent "rail" width/height the panel holds at while
 `collapsed`, rather than collapsing to zero (a zero-size collapsed panel would have nowhere to host
-the re-expand toggle); component-specific since collapse never zeroes the box. The `collapse-toggle`
-button and the resize `handle` used to share the bare `--lr-color-brand`/`--lr-color-brand-quiet`
-tokens for their hover/pressed feedback even though they're unrelated visual purposes (button
-affordance vs. drag affordance); each now has its own scoped override, all still defaulting to the
-exact same colors as before: `--lr-dock-panel-collapse-toggle-hover-bg` (default
+the re-expand toggle); component-specific since collapse never zeroes the box. `--lr-dock-panel-collapse-toggle-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-dock-panel-collapse-toggle-hover-color` (default
 `var(--lr-color-brand)`) theme the toggle's hover state and are reused verbatim (color) or through
 `color-mix()` (background) for its pressed state; `--lr-dock-panel-handle-hover-color` (default

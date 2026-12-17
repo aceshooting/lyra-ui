@@ -131,7 +131,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   constructor() {
     super();
-    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    // The accessor-backed defaults still reflect.
     this.requestUpdate('size', undefined);
     this.requestUpdate('frame', undefined);
     this.addEventListener('keydown', this.onKeyDown);

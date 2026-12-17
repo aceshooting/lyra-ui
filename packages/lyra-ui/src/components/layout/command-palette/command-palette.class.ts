@@ -614,8 +614,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       nextIndex >= 0 ? rows[nextIndex]!.commandId : undefined;
   }
 
-  // Runs after render so the manager can resolve the rendered [part="dialog"] panel -- mirrors
-  // lr-dialog's/lr-tool-select-dialog's identical ordering rationale.
+  // Runs after render so the manager can resolve the rendered [part="dialog"] panel.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('open') && this.open) {
@@ -637,7 +636,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     }
     // The list is a fixed-height, scrollable box -- without this, arrowing past its visible rows
     // moves activeIndex/aria-activedescendant correctly but leaves the highlighted row scrolled
-    // out of view. Mirrors lr-combobox's identical fix for the same shape of listbox.
+    // out of view.
     if (changed.has('activeIndex')) this.scrollActiveIntoView();
     if (this.open && (this.remotePending || this.query.trim() !== '')) {
       const count = this.filtered.length;
@@ -666,8 +665,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         this.listResizeObserver.observe(list);
         // Measure up front as a fast path for browsers that delay the first ResizeObserver
         // callback. Queued, not synchronous: this runs inside Lit's updated() lifecycle, and a
-        // reactive write from there logs "scheduled an update after an update completed" (the
-        // same reason <lr-virtual-list> defers its own initial container measurement). The
+        // reactive write from there logs "scheduled an update after an update completed". The
         // observer stays responsible for every later measurement.
         queueMicrotask(() => {
           if (this.isConnected && this.observedList === list)
@@ -690,9 +688,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   }
 
   /** Resolves the two row pitches from their custom properties so the absolutely-positioned rows
-   *  stay aligned with their painted heights. Hardcoding 48/32 matched only at a 16px root font;
-   *  at a browser "large text" setting the rows grew but the pitch did not, overlapping every row
-   *  and putting keyboard scrolling in the wrong coordinate space. */
+   *  stay aligned with their painted heights. */
   private measureRowPitch(): void {
     const style = this.ownerDocument.defaultView?.getComputedStyle(this);
     if (!style) return;
@@ -1032,9 +1028,6 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     this.renderRoot.querySelector<HTMLInputElement>('[part="input"]')?.focus();
   };
 
-  // Native focus/blur neither bubble nor cross the shadow boundary, so a host listener on
-  // <lr-command-palette> itself never hears them without this -- mirrors
-  // <lr-tool-param-form>'s identical native-input focus/blur bridge.
   private onSearchFocus = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };

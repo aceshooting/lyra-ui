@@ -690,7 +690,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.liveRegion?.announce(
       this.movedAnnouncement(toIndex, settled.length),
       // A discrete, user-initiated action: never coalesce it behind the announcer's throttle
-      // window the way streaming status text is -- matches <lr-tree>'s identical reorder announcement.
+      // window the way streaming status text is.
       { force: true }
     );
   }
@@ -838,8 +838,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  at its prior order -- e.g. once the host's own async work (e.g. persisting the new order)
    *  fails, or a host that is deferring the decision to a flow of its own (a confirmation dialog,
    *  say) and will communicate the outcome itself. Pass `{ silent: true }` to suppress the built-in
-   *  `reorderMoveCancelled` announcement for that second case; the default announces exactly as
-   *  before. No-op if nothing is pending. */
+   *  `reorderMoveCancelled` announcement for that second case. No-op if nothing is pending. */
   revertPendingMove(options?: { silent?: boolean | undefined }): void {
     if (!this.pendingMove) return;
     if (this.pendingMove.phase === 'dispatching') {

@@ -14,8 +14,7 @@ import { styles } from './control-group.styles.js';
  *
  * The group fills a host that has been given a definite inline size, unconditionally. A percentage
  * inline size resolves as `auto` against a shrink-to-fit containing block, so that is a no-op for
- * the ordinary toolbar-in-a-flex-row case and only takes effect once an ancestor sizes the host --
- * the same unconditional-chain pattern `<lr-file-input>` uses.
+ * the ordinary toolbar-in-a-flex-row case and only takes effect once an ancestor sizes the host.
  *
  * `container-type: inline-size` stays opt-in via `responsive`, because size containment computes the
  * host's content-based width as if it were empty: in an ordinary `flex-basis: auto` toolbar row it

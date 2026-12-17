@@ -116,8 +116,7 @@ export interface LyraDetailsEventMap {
  *   `header-actions` — sends its own `lr-show`, `lr-hide`, `lr-toggle`, `lr-after-show` and
  *   `lr-after-hide` straight through the outer panel, so a listener bound directly on the outer
  *   `<lr-details>` also receives the inner one's, and an inner disclosure opening or closing looks
- *   identical to the outer one doing the same. It is the failure mode `<lr-dialog>`'s `lr-close`
- *   carries and documents too. This is deliberate rather than a bug to fix: non-bubbling
+ *   identical to the outer one doing the same. This is deliberate rather than a bug to fix: non-bubbling
  *   disclosure events would be a breaking change, and `event.target`/`event.currentTarget`
  *   already give every listener what it needs to tell the two apart. Guard on the target:
  *
@@ -186,7 +185,7 @@ export interface LyraDetailsEventMap {
  *   Summary minimum block size. The 24px pointer-target minimum still applies, so a smaller value
  *   is clamped to it.
  * @cssprop [--lr-details-summary-hover-bg=var(--lr-color-brand-quiet)] - Summary hover background.
- * @cssprop [--lr-details-summary-active-bg=color-mix(...)] - Summary pressed background.
+ * @cssprop [--lr-details-summary-active-bg=color-mix(in oklab, var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Summary pressed background.
  * @cssprop [--lr-details-summary-hover-color=var(--lr-details-summary-color)] - Summary text colour
  *   while hovered or pressed.
  * @cssprop --spacing - Upstream-compatible spacing override for the summary and content.

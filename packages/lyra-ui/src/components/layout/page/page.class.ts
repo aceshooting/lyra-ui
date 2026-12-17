@@ -241,7 +241,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   constructor() {
     super();
-    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    // The accessor-backed defaults still reflect.
     this.requestUpdate('view', undefined);
     this.requestUpdate('navigationPlacement', undefined);
   }

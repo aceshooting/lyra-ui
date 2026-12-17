@@ -12,9 +12,7 @@ and, like a blank or whitespace-only value, falls back to the localized `"Breadc
 `accessibleLabel: string | null = null` (attribute **`aria-label`**) overrides both; unlike `label`,
 an explicitly empty value stays empty, unless a non-empty host `aria-label` attribute is present. The
 shadow-root `<nav>` landmark never inherits a host attribute on its own, so the value is copied onto
-it. **Fixed in 9.0.0:** the property used to be declared but never read — only the literal host
-`aria-label` attribute reached the landmark, so `el.accessibleLabel = 'Docs trail'` type-checked and
-did nothing. Both spellings now work, with an authored host attribute still winning (including an
+it. Both spellings work, with an authored host attribute still winning (including an
 explicitly empty `aria-label=""`, which stays empty rather than falling back). A host
 `aria-describedby` is projected onto the same `<nav>`.
 
@@ -63,11 +61,9 @@ the inert current-page label remains content-sized.
 It is an inline `var()` fallback at the point of use rather than a `:host` declaration, so it can be
 set on the item, on `<lr-breadcrumb>`, or on any ancestor above the trail:
 `::part(base)[aria-current='page']` is invalid CSS (Shadow Parts forbids an attribute selector after
-`::part()`), so tinting the current item previously meant overriding the library-wide
-`--lr-color-text-quiet` token and repainting everything else that read it. Unset, it falls back to
-that token.
-`--lr-breadcrumb-item-active-bg` independently themes a non-current link/button's pressed fill;
-unset, it retains the former transparent active mix. `--lr-breadcrumb-item-color` (default
+`::part()`).
+`--lr-breadcrumb-item-active-bg` independently themes a non-current link/button's pressed fill
+(default `color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`). `--lr-breadcrumb-item-color` (default
 `var(--lr-color-text)`) colours a non-current link or button; an item keeps an authored `role` and
 gets `role="listitem"` only when none is set.
 

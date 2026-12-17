@@ -79,9 +79,7 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   `lr-input`/`lr-select`/`lr-combobox`/`lr-button` resolve, so a row of mixed controls set to one
   `size` lines up at a matching height. Both spellings of every tier are accepted (`s`/`small`,
   `m`/`medium`, `l`/`large`), so migrating from either upstream is a tag rename with no attribute
-  rewrite. Before 8.0.0 this component carried its own six-tier scale that had drifted from that
-  one; `m` is still the default, but the tiers now resolve to the shared control heights, paddings
-  and font sizes rather than to this component's former private values. Unsupported values, and
+  rewrite. Unsupported values, and
   removing the attribute, normalize to `'m'`, and an unsupported attribute is rewritten.
 - `layout: 'scroll' | 'wrap' | 'grid' = 'scroll'` (reflected; type `LyraSegmentedLayout`; an unsupported value normalizes to `scroll`) — `scroll`
   keeps one horizontally scrolling row with edge fades, each label on a single line. `wrap` breaks segments onto as many rows as
@@ -186,11 +184,9 @@ bleeds onto hover. `--lr-segmented-hover-bg` (default `transparent`) and `--lr-s
 (default `none`) style that same hovered segment's background and box shadow; both are undeclared by
 default, so they fall back to the segment's own resting values and leave the hover paint unchanged until set. These seven state hooks are inline `var()` fallbacks at the
 point of use rather than `:host` declarations, so each can be set on the element _or on any
-ancestor_; unset, each falls back to the token its rule used before. They exist because
+ancestor_. They exist because
 `::part(segment)[aria-checked='true']` is invalid CSS — Shadow Parts forbids an attribute selector
-after `::part()` — which previously left hijacking the library-wide
-`--lr-color-surface`/`--lr-color-text` tokens as the only way to restyle a selected segment,
-repainting every other element that read them.
+after `::part()`.
 
 `--lr-segmented-active-bg` (default `color-mix(in oklab, var(--lr-segmented-hover-bg, transparent),
 var(--lr-color-mix-partner) var(--lr-color-mix-active))`) and
@@ -254,8 +250,7 @@ resolves.
 - `--lr-segmented-track-padding` — Track inset padding. Default: `var(--lr-size-0-125rem)`.
 - `--lr-segmented-track-bg` — Background of the `base` track. Undeclared by default (transparent),
   matching its own current absence of a background.
-- `--lr-segmented-track-border-color` — Border color of the `base` track, which previously read
-  `--lr-color-border` as a literal with no override hook. Default: `var(--lr-color-border)`.
+- `--lr-segmented-track-border-color` — Border color of the `base` track. Default: `var(--lr-color-border)`.
 
 Further custom properties:
 

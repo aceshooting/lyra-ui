@@ -114,17 +114,15 @@ const CARD_NAME_SLOTS = [
  * @cssprop [--border-width=var(--lr-border-width-thin)] - Shoelace-compatible border width.
  * @cssprop [--lr-card-outlined-bg=var(--lr-color-surface-container-low)] - Background of the DEFAULT
  *   (`outlined`) appearance, and of `accent`, which adds a stripe without restating a surface.
- *   The filled tiers below already had their own hook; this one closes the gap for the tier most
- *   cards actually render, so retinting one themed card no longer needs a `::part(base)` rule or
- *   an app-wide `--lr-color-surface` change. Mirrors `<lr-details>`'s `--lr-details-outlined-bg`.
+ *   Mirrors `<lr-details>`'s `--lr-details-outlined-bg`.
  * @cssprop [--lr-card-filled-bg=var(--lr-color-brand-quiet)] - Filled appearance background.
  * @cssprop [--lr-card-filled-outlined-bg=var(--lr-color-brand-quiet)] - Filled-outlined background.
  * @cssprop [--lr-card-filled-quiet-text-mix=40%] - How far `--lr-color-text-quiet` is mixed toward the body text colour inside `filled` and `filled-outlined` cards, so quiet text keeps AA on the tinted ground.
  * @cssprop [--lr-card-accent-border-color=var(--lr-color-brand)] - Accent stripe color.
  * @cssprop [--lr-card-interactive-hover-border-color=var(--lr-color-brand)] - Interactive hover border.
  * @cssprop [--lr-card-interactive-active-border-color=var(--lr-color-brand)] - Interactive pressed border.
- * @cssprop --lr-card-interactive-active-overlay - Interactive pressed overlay; defaults to the
- *   former transparent active mix.
+ * @cssprop [--lr-card-interactive-active-overlay=color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ *   Interactive pressed overlay.
  * @cssprop --lr-card-shadow - Box shadow of the card surface. **Undeclared by default**, so
  *   `box-shadow` falls back to `none`. Set it
  *   (e.g. a raised card in a flat layout) without a `::part(base)` rule.
@@ -312,6 +310,15 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     }, 'card-owner-focus');
   }
 
+  /** True when the user drag-selected text inside this card: that mouseup also fires a click. */
+  private hasSelectionInside(): boolean {
+    const root = this.getRootNode() as Partial<Document>;
+    // The owner document's selection, not the script realm's: a card adopted into another frame
+    // must read that frame's selection when its shadow root has no getSelection() of its own.
+    const selection = root.getSelection?.() ?? this.ownerDocument.getSelection?.();
+    return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
+  }
+
   /**
    * A card is a *container*, so it cannot forbid focusable children the way `<lr-chip>`'s
    * `toggleable` mode does -- which is exactly why `[part='base']` deliberately carries no
@@ -324,15 +331,6 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
    * click on `<lr-button>` retargets to the host, but its composed path still contains the
    * internal native `<button>`.
    */
-  /** True when the user drag-selected text inside this card: that mouseup also fires a click. */
-  private hasSelectionInside(): boolean {
-    const root = this.getRootNode() as Partial<Document>;
-    // The owner document's selection, not the script realm's: a card adopted into another frame
-    // must read that frame's selection when its shadow root has no getSelection() of its own.
-    const selection = root.getSelection?.() ?? this.ownerDocument.getSelection?.();
-    return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
-  }
-
   private onBaseClick = (e: Event): void => {
     // The activation button is `pointer-events: none`, so a pointer press lands on the card
     // content and reaches this listener instead -- native `disabled` alone therefore closes only
@@ -495,8 +493,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     const hasFooter = this.withFooter || has('footer') || hasFooterActions;
     const href = safeLinkHref(this.href);
     const activatable = this.actionable && !href;
-    // Only an activation owner can be disabled; a passive card has nothing to turn off, so the
-    // no-opt-in default renders exactly as it did before this property existed.
+    // Only an activation owner can be disabled; a passive card has nothing to turn off.
     const disabled = this.disabled && (activatable || Boolean(href));
     // Same closed vocabularies `<lr-button>` validates against, for the same reason: an
     // unrecognized token on a real control is worse than no token at all.
@@ -536,9 +533,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
           ><slot name="footer-actions"></slot></span
       ></div>`;
     // With `href`, the `<a>` is already focusable and Enter-activated natively -- layering the
-    // synthetic activation on top would double-fire. Everything below binds to `nothing` when the
-    // card has not opted in, so the passive default renders byte-identically to before (mirrors
-    // `<lr-chip>`'s `toggleable` gating).
+    // synthetic activation on top would double-fire.
     // Two deliberate departures from a literal copy of `<lr-button>`'s forwarding, both because an
     // anchor is not a button:
     //   1. `aria-pressed` reaches the activation BUTTON only. `link` does not support it (only a

@@ -80,14 +80,13 @@ const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
  *   Filled-outlined item background.
  * @cssprop [--lr-accordion-item-button-hover-bg=var(--lr-color-brand-quiet)] - Trigger hover
  *   background.
- * @cssprop [--lr-accordion-item-button-active-bg=color-mix(...)] - Trigger pressed background;
+ * @cssprop [--lr-accordion-item-button-active-bg=color-mix(in oklab, var(--lr-accordion-item-button-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Trigger pressed background;
  *   unset, it mixes from `--lr-accordion-item-button-hover-bg`.
  * @cssprop [--lr-accordion-item-spacing=var(--lr-form-control-padding-inline)] - Header/content
  *   spacing.
  * @cssprop [--lr-accordion-item-summary-padding-block=var(--lr-accordion-item-spacing)] - Trigger
  *   button block padding (top/bottom), independently tunable from the panel content's own padding.
- *   Falls through to `--lr-accordion-item-spacing` (and its private default) when unset, so an
- *   un-set item renders unchanged, mirroring `lr-details`'s equivalent hook.
+ *   Falls through to `--lr-accordion-item-spacing` (and its private default) when unset.
  * @cssprop [--lr-accordion-item-summary-padding-inline=var(--lr-accordion-item-spacing)] - Trigger
  *   button inline padding (start/end), independently tunable from the panel content's own padding.
  *   Same fallback chain as `--lr-accordion-item-summary-padding-block`.

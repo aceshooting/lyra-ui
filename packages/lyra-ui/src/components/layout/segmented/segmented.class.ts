@@ -267,7 +267,7 @@ function snapshotSegmentedItems(
  * @cssprop [--lr-segmented-track-bg=transparent] - Background of the `base` track. Undeclared by
  *   default, matching its own current absence of a background.
  * @cssprop [--lr-segmented-track-border-color=var(--lr-color-border)] - Border color of the `base`
- *   track, which previously read that token as a literal with no override hook.
+ *   track.
  * @status stable
  * @since 4.0.0
  */
@@ -464,7 +464,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   constructor() {
     super();
-    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    // The accessor-backed defaults still reflect.
     this.requestUpdate('layout', undefined);
     this.requestUpdate('labelBreak', undefined);
     this.requestUpdate('labelDisplay', undefined);
@@ -636,7 +636,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   }
 
   /** Resolves the physical occurrence that originated keyboard input before consulting controlled
-   * selection. Duplicate values and an unselected group both make value-derived origin ambiguous,
+   * selection. An unselected group makes value-derived origin ambiguous,
    * while the event path and real shadow focus retain the exact rendered index. */
   private keyboardOriginIndex(event: KeyboardEvent): number {
     const fromEvent = event

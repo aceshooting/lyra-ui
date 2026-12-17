@@ -61,8 +61,7 @@ import { LYRA_DEFAULT_flowItemAnnouncement, LYRA_DEFAULT_noData } from '../../..
 
 /** A light-DOM-adopted default cell (`<lr-widget>` wrapping an `<lr-widget-renderer>`) -- a
  *  structural type, not an import of `LyraWidget`/`LyraWidgetRenderer`, so this module never
- *  depends on the `widget`/`widget-renderer` components' own class module load order. Mirrors
- *  `lr-flow-canvas`'s own `FlowNodeCardEl` structural-type convention. */
+ *  depends on the `widget`/`widget-renderer` components' own class module load order. */
 interface DefaultCellEl extends HTMLElement {
   label: string;
 }
@@ -475,7 +474,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed); // no-op today, but keeps any future LyraElement/mixin willUpdate logic wired in
+    super.willUpdate(changed);
     if (changed.has('columns')) {
       this.effectiveLayout = projectDashboardLayout(
         this.authoredLayout,
@@ -540,7 +539,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
   }
 
   // ---------------------------------------------------------------------
-  // Default cell adoption (light-DOM, by cell-id -- mirrors lr-flow-canvas's node-id adoption)
+  // Default cell adoption (light-DOM, by cell-id)
   // ---------------------------------------------------------------------
 
   private cellLabel(cell: LyraDashboardCell): string {
@@ -960,8 +959,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     };
   }
 
-  /** Column/row pixel pitch, measured once per gesture (not re-measured on every pointermove --
-   *  matches `lr-flow-canvas`'s own once-per-gesture rect-measurement convention). */
+  /** Column/row pixel pitch, measured once per gesture (not re-measured on every pointermove). */
   private measurePitch(): { colPitch: number; rowPitch: number } | null {
     const baseEl = this.renderRoot.querySelector(
       '[part="base"]'

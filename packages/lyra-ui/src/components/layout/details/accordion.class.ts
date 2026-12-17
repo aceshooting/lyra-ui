@@ -168,9 +168,6 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.#onAvailabilityMutation(records)
   );
   #panelsInitialized = false;
-  // happy-dom never fires the default slot's INITIAL `slotchange` (only a later mutation), so the
-  // slot's current assignment is also collected once from `firstUpdated()` -- see
-  // `collectInitialSlotAssignment`'s doc.
   @query('slot:not([name])') private itemsSlot?: HTMLSlotElement;
 
   /**
@@ -264,17 +261,13 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   protected override firstUpdated(changed: PropertyValues<this>): void {
     super.firstUpdated(changed);
     // happy-dom (through at least 20.14.5) never fires the default slot's INITIAL `slotchange` --
-    // see `collectInitialSlotAssignment`'s own doc -- so an accordion whose `<lr-accordion-item>`
-    // children already exist at connect (the ordinary "render once data is ready" Lit pattern)
-    // would otherwise never populate `panels` at all: `#bindPanels()` runs exclusively from
-    // `#handleSlotChange` at first connect, and `connectedCallback()`'s own reconnect refresh only
-    // re-runs it once `hasUpdated` is already true. Collect once here too, from the slot's current
+    // see `collectInitialSlotAssignment`'s own doc. Collect once here too, from the slot's current
     // assignment. `#bindPanels()` is already written to be called repeatedly -- the same reconnect
     // path above calls it directly -- diffing the previous panel set by identity for ownership
     // release, and its `#reconcileExpandedPanels()` single-panel-mode enforcement is a converge-to-
     // invariant pass that finds nothing left to do on a second call over an unchanged panel set. So
     // a real browser also firing the initial event contributes no duplicate side effect. Deferred a
-    // microtask for the same reason `select.class.ts`'s own `firstUpdated()` defers: `#bindPanels()`
+    // microtask: `#bindPanels()`
     // can expand/collapse a panel (a reactive `expanded` property), and doing so synchronously here
     // -- after this same update has already been marked complete -- would trip Lit's "scheduled an
     // update after an update completed" dev warning.
@@ -584,9 +577,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   // N owned items toggling `disabled` in the same synchronous tick each notify independently, so
   // an un-deduplicated `queueMicrotask()` per notification would queue N reconciliation passes,
   // each re-scanning and re-writing every panel's `isTabbable`. Collapse same-tick notifications
-  // into exactly one pass, mirroring the coalesced select/combobox option-metadata pattern -- and
-  // this file's own `#armAvailabilityObserver()` MutationObserver sibling, which already delivers
-  // one native batch per mutation-record set and reconciles with the same no-argument call below.
+  // into exactly one pass.
   #itemStateChangeReconciliationPending = false;
   /** Set when an item bound before it upgraded has upgraded since the last pass. */
   #itemUpgradeReconciliationPending = false;
