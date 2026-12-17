@@ -51,7 +51,10 @@ import {
   type CalendarDay,
 } from './calendar-grid.js';
 import { heatmapCsv } from './heatmap-export.js';
+import { renderHeatmapAxisTargets, type AxisSelectionCounts, type AxisTargetTemplates } from './heatmap-axis-targets.js';
+import { renderHeatmapLegendScale } from './heatmap-legend.js';
 import { projectHeatmapMatrix } from './heatmap-matrix-projection.js';
+import { heatmapTooltipAnchor, scrollRectIntoView } from './heatmap-scrollport.js';
 import {
   accessibleMatrixCellRect,
   calendarCellAt as readCalendarCell,
@@ -90,7 +93,6 @@ import { LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_sentencePair } 
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 export type { CalendarCellPos, HeatmapAnnotation, HeatmapCalendarData, HeatmapData, HeatmapLegendStop, HeatmapMatrixData, HeatmapMode, HeatmapScale, HeatmapSelectedCell, HeatmapSelectionChangeDetail, HeatmapSelectionSource, LyraHeatmapCalendarGeometry, LyraHeatmapCellClickDetail, LyraHeatmapEventMap, LyraHeatmapExportFormat, LyraHeatmapMatrixGeometryChangeDetail, LyraHeatmapAxisSelection, LyraHeatmapLegendPlacement, LyraHeatmapStickyLabels, MatrixCellPos } from './heatmap-model.js';
 
-type AxisTargetTemplates = { readonly rows: TemplateResult | typeof nothing; readonly cols: TemplateResult | typeof nothing };
 /** 2024-01-07, a Sunday: weekday `n` is named from this date plus `n` days. */
 const WEEKDAY_NAME_ANCHOR = Date.UTC(2024, 0, 7);
 /** Transient pointer/keyboard state that neither re-renders the accessible cell overlay nor
@@ -4629,90 +4631,21 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     this.requestUpdate('tooltipSize');
   }
 
-  /**
-   * Inline `style` for `[part="tooltip"]` — centered on the given cell — plus whether it had to be
-   * flipped below that cell.
-   *
-   * Coordinates are the canvas-local ones `cellRect()` returns. With no `stickyLabels` scrollport
-   * the tooltip is a `[part="base"]` child sharing the canvas origin, and is kept inside the base's
-   * box the same way as below, so an ancestor's `overflow: hidden` or the page edge never cuts off
-   * an edge cell's tooltip. With a scrollport, the tooltip renders *inside* it, which is what keeps it pinned to the cell it describes through a
-   * scroll — and there `overflow: auto` clips whatever leaves the scrollport, while an opaque
-   * frozen band hides whatever is drawn under it. So the placement is additionally kept inside the
-   * band-free part of the visible window: still centered on the cell but clamped to that window,
-   * and flipped to below the cell when there is no room above it and there is room below. Flipping
-   * is conditional on both, deliberately: an unconditional flip at the block end would push the
-   * tooltip past the content box and grow the scrollable area under the pointer.
-   */
-  private tooltipAnchor(pos: CellPos): {
-    style: Record<string, string>;
-    below: boolean;
-  } {
-    const rect = this.cellRect(pos);
-    const center = rect.x + rect.w / 2;
-    const port = this.gridScrollport;
-    const frame = port ?? this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
-    if (!frame)
-      return {
-        style: { left: `${center}px`, top: `${rect.y}px` },
-        below: false,
-      };
-    const { inline, block } = this.tooltipSize;
-    const scrollLeft = port?.scrollLeft ?? 0;
-    const scrollTop = port?.scrollTop ?? 0;
-    const windowStart =
-      scrollLeft + (port && this.freezesRowLabels ? this.matrixPadLeft : 0);
-    const windowEnd = scrollLeft + frame.clientWidth;
-    const windowTop =
-      scrollTop + (port && this.freezesColLabels ? this.matrixPadTop : 0);
-    const windowBottom = scrollTop + frame.clientHeight;
-    const below =
-      rect.y - block < windowTop && rect.y + rect.h + block <= windowBottom;
-    // Math.max last, so a tooltip wider than the band-free window keeps its start edge visible
-    // instead of its end edge -- text is read from the start.
-    const clamped = Math.max(
-      windowStart + inline / 2,
-      Math.min(center, windowEnd - inline / 2)
-    );
-    return {
-      style: {
-        left: `${clamped}px`,
-        top: `${below ? rect.y + rect.h : rect.y}px`,
-      },
-      below,
-    };
+  private tooltipAnchor(pos: CellPos): { style: Record<string, string>; below: boolean } {
+    return heatmapTooltipAnchor(this.cellRect(pos), this.gridScrollport,
+      this.shadowRoot?.querySelector<HTMLElement>('[part="base"]'), this.tooltipSize, this.frozenBands());
   }
 
-  /**
-   * Keeps the keyboard-focused cell inside the `stickyLabels` scrollport, clear of the frozen
-   * bands' own boxes.
-   *
-   * Without this the feature is an accessibility regression: the default (unset `accessibleCells`)
-   * roving stop is the canvas itself, its focus ring is painted into the canvas bitmap rather than
-   * carried by a focusable element the browser would scroll to, and `onMatrixKeyDown()` calls
-   * `preventDefault()` on every arrow — so the browser's own scrolling never happens either, and
-   * arrowing far enough leaves the focus indicator off-screen with no keyboard way to reveal it.
-   * A minimal scroll (never re-centering a cell that is already fully visible) keeps the scroll
-   * position stable while arrowing around inside the visible window.
-   */
   private scrollCellIntoView(pos: CellPos): void {
     const port = this.gridScrollport;
-    if (!port) return;
-    const rect = this.cellRect(pos);
-    const bandInline = this.freezesRowLabels ? this.matrixPadLeft : 0;
-    const bandBlock = this.freezesColLabels ? this.matrixPadTop : 0;
-    // Pull towards the end first, then towards the start: a cell taller or wider than the
-    // band-free window then lands with its start corner visible rather than under a frozen band.
-    const left = Math.min(
-      Math.max(port.scrollLeft, rect.x + rect.w - port.clientWidth),
-      rect.x - bandInline
-    );
-    const top = Math.min(
-      Math.max(port.scrollTop, rect.y + rect.h - port.clientHeight),
-      rect.y - bandBlock
-    );
-    if (left !== port.scrollLeft) port.scrollLeft = left;
-    if (top !== port.scrollTop) port.scrollTop = top;
+    if (port) scrollRectIntoView(port, this.cellRect(pos), this.frozenBands());
+  }
+
+  private frozenBands(): { inline: number; block: number } {
+    return {
+      inline: this.freezesRowLabels ? this.matrixPadLeft : 0,
+      block: this.freezesColLabels ? this.matrixPadTop : 0,
+    };
   }
 
   /**
@@ -5094,48 +5027,8 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     `;
   }
 
-  /**
-   * The legend's color description: the discrete `legendStops` key when one is supplied, the
-   * original `--lr-heatmap-scale-lo`/`-hi` gradient bar and its endpoint labels otherwise. An
-   * unset (or empty) `legendStops` therefore reproduces the pre-`legendStops` markup exactly.
-   */
   private renderLegendScale(range: [number, number] | null): TemplateResult {
-    const stops = this.cachedLegendStops;
-    if (stops.length > 0) {
-      return html`${stops.map((stop) => {
-        const color = sanitizeCssColor(stop.color);
-        const swatchOnly = color !== undefined && stop.label === '';
-        return html`
-          <span part="legend-stop">
-            ${
-              // A template guard, deliberately not just `styleMap({ background: stop.color })` with
-              // an optional `color`: styleMap skips a nullish value silently, which is a legal
-              // no-op that would still leave the swatch's own 0.6rem box sitting in the row. A
-              // caption-only stop has to omit the element itself.
-              color
-                ? html`<span
-                    part="legend-swatch"
-                    role=${swatchOnly ? 'img' : nothing}
-                    aria-label=${swatchOnly ? this.formatNumericValue(stop.value) : nothing}
-                    style=${styleMap({ background: color })}
-                  ></span>`
-                : nothing
-            }
-            ${swatchOnly ? nothing : html`<span part="legend-stop-label">${stop.label ?? this.formatNumericValue(stop.value)}</span>`}
-          </span>
-        `;
-      })}`;
-    }
-    // The indentation here, and the `<div part="legend">`-hugging interpolation in render(),
-    // are deliberate: together they reproduce this branch's markup — whitespace included —
-    // exactly as it was emitted inline before `legendStops` introduced the branch.
-    return html`<span part="legend-lo"
-        >${range ? this.formatNumericValue(range[0]) : ''}</span
-      >
-          <span class="bar"></span>
-          <span part="legend-hi"
-        >${range ? this.formatNumericValue(range[1]) : ''}</span
-      >`;
+    return renderHeatmapLegendScale(this.cachedLegendStops, range, value => this.formatNumericValue(value));
   }
 
   /**
@@ -5234,7 +5127,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
   }
 
   /** Selected and interactive cell counts per row and column, for the label buttons' pressed state. */
-  private axisSelectionCounts(): { rowTotal: number[]; rowSelected: number[]; colTotal: number[]; colSelected: number[] } {
+  private axisSelectionCounts(): AxisSelectionCounts {
     const counts = { rowTotal: [] as number[], rowSelected: [] as number[], colTotal: [] as number[], colSelected: [] as number[] };
     const selected = this.currentSelectedPositions;
     for (const pos of this.accessibleCellPositions()) {
@@ -5261,65 +5154,23 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return value;
   }
 
-  /** The `axisSelection` label buttons, placed over the labels the last draw painted. */
   private renderAxisTargets(): AxisTargetTemplates {
     const mode = this.effectiveAxisSelection;
     const geometry = this.lastPaintedMatrixGeometry;
     if (mode === 'none' || !geometry) return { rows: nothing, cols: nothing };
-    const { padLeft, padTop, cellSize } = geometry;
-    const rowHeight = geometry.rowHeight ?? cellSize;
-    const rowCount = Math.min(this.matrixRowLabels.length, MAX_ACCESSIBLE_HEATMAP_CELLS);
-    const colCount = Math.min(this.matrixColLabels.length, MAX_ACCESSIBLE_HEATMAP_CELLS);
-    const counts = this.axisSelectionCounts();
-    // The roving tab stop: the last focused label while it is still enabled, else the first enabled
-    // label, so a disabled leading label or a data shrink never leaves an axis with no tab stop.
-    const tabStop = (axis: 'row' | 'col', count: number): number => {
-      const totals = axis === 'row' ? counts.rowTotal : counts.colTotal;
-      const focused = this.axisFocus[axis];
-      if (focused < count && (totals[focused] ?? 0) > 0) return focused;
-      return Array.from({ length: count }, (_v, index) => index).find((index) => (totals[index] ?? 0) > 0) ?? -1;
-    };
-    const stops = { row: tabStop('row', rowCount), col: tabStop('col', colCount) };
-    const button = (axis: 'row' | 'col', index: number, style: Record<string, string>) => {
-      const total = (axis === 'row' ? counts.rowTotal : counts.colTotal)[index] ?? 0;
-      const pressed = total > 0 && (axis === 'row' ? counts.rowSelected : counts.colSelected)[index] === total;
-      const label = (axis === 'row' ? this.matrixRowLabels : this.matrixColLabels)[index] ||
-        this.localize(axis === 'row' ? 'heatmapDefaultRowLabel' : 'heatmapDefaultColLabel', undefined, { n: this.formatLocaleNumber(index + 1) });
-      return html`<button
-        part=${axis === 'row'
-          ? (pressed ? 'row-label row-label-pressed' : 'row-label')
-          : (pressed ? 'col-label col-label-pressed' : 'col-label')}
-        class="axis-target"
-        type="button"
-        data-axis=${axis}
-        data-axis-index=${index}
-        aria-label=${label}
-        aria-pressed=${pressed ? 'true' : 'false'}
-        ?disabled=${total === 0}
-        tabindex=${stops[axis] === index ? '0' : '-1'}
-        style=${styleMap(style)}
-        @click=${this.onAxisTargetClick}
-        @keydown=${this.onAxisTargetKeyDown}
-      ></button>`;
-    };
-    const rows = mode === 'rows' || mode === 'both';
-    const cols = mode === 'cols' || mode === 'both';
-    return {
-      rows: rows
-      ? html`<div class="axis-targets" ?data-frozen-rows=${this.freezesRowLabels}
-          style=${styleMap({ inlineSize: `${padLeft}px`, blockSize: `${padTop + rowCount * rowHeight}px` })}
-          >${Array.from({ length: rowCount }, (_v, i) => button('row', i, {
-            insetInlineStart: '0px', insetBlockStart: `${padTop + i * rowHeight}px`, inlineSize: `${padLeft}px`, blockSize: `${rowHeight}px`,
-          }))}</div>`
-      : nothing,
-      cols: cols
-      ? html`<div class="axis-targets" ?data-frozen-cols=${this.freezesColLabels}
-          style=${styleMap({ inlineSize: `${padLeft + colCount * cellSize}px`, blockSize: `${padTop}px` })}
-          >${Array.from({ length: colCount }, (_v, i) => button('col', i, {
-            insetInlineStart: `${padLeft + i * cellSize}px`, insetBlockStart: '0px', inlineSize: `${cellSize}px`, blockSize: `${padTop}px`,
-          }))}</div>`
-      : nothing,
-    };
+    return renderHeatmapAxisTargets({
+      mode, geometry,
+      rowCount: Math.min(this.matrixRowLabels.length, MAX_ACCESSIBLE_HEATMAP_CELLS),
+      colCount: Math.min(this.matrixColLabels.length, MAX_ACCESSIBLE_HEATMAP_CELLS),
+      counts: this.axisSelectionCounts(),
+      focus: this.axisFocus,
+      frozenRows: this.freezesRowLabels,
+      frozenCols: this.freezesColLabels,
+      label: (axis, index) => (axis === 'row' ? this.matrixRowLabels : this.matrixColLabels)[index] ||
+        this.localize(axis === 'row' ? 'heatmapDefaultRowLabel' : 'heatmapDefaultColLabel', undefined, { n: this.formatLocaleNumber(index + 1) }),
+      onClick: this.onAxisTargetClick,
+      onKeyDown: this.onAxisTargetKeyDown,
+    });
   }
 
   /** The axis label button that held focus when the current update began. */
