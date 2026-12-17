@@ -5,6 +5,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { retainValidationAnchor } from '../../../../test/validation-anchor.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-voice-picker.js';
 import type { LyraVoicePicker } from '../../lr-voice-picker.js';
@@ -3792,6 +3793,7 @@ it('applies interactive transitions and paints the user-invalid resting border o
   el.open = false;
   await el.updateComplete;
 
+  retainValidationAnchor(trigger(el));
   el.allowCustom = true;
   await el.updateComplete;
   const combobox = el.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;

@@ -4,6 +4,7 @@ import { fixture, expect, oneEvent, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
+import { retainValidationAnchor } from '../../../../test/validation-anchor.js';
 import "../../lr-model-select.js";
 import type { LyraModelSelect } from "../../lr-model-select.js";
 
@@ -1794,6 +1795,7 @@ it("rebinds the validity focus anchor when switching from trigger to free-text m
     "trigger"
   );
 
+  retainValidationAnchor(trigger(el));
   el.allowCustom = true;
   await el.updateComplete;
   sentinel.focus();
@@ -4104,6 +4106,7 @@ describe('catalog picker reflection, mode focus, and RTL alignment', () => {
     el.open = false;
     await el.updateComplete;
 
+    retainValidationAnchor(trigger(el));
     el.allowCustom = true;
     await el.updateComplete;
     const combobox = el.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
