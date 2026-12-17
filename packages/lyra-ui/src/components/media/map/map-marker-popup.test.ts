@@ -445,7 +445,7 @@ it('keeps one keyboard popup toggle while marker activation prevents Space scrol
       );
     }
   });
-  (el as unknown as {
+  (el['session'].markers as unknown as {
     configureMarkerInteraction: (
       element: HTMLElement,
       activation: { id?: string; lngLat: readonly [number, number]; marker: unknown },
@@ -697,12 +697,12 @@ it('does not throw or leave a dangling marker when the element disconnects while
   // disconnect the element immediately after, in the same synchronous tick.
   // Before the fix, this routine re-awaited `loadMaplibre()` internally, which
   // always yields at least one microtask even once the module is cached;
-  // resuming from that await after a disconnect had cleared `this._map`
+  // resuming from that await after a disconnect had cleared `this.map`
   // threw (`marker.addTo(undefined)` dereferences the map), rejecting the
   // promise this call returned. Now the routine is fully synchronous, so no
   // such window -- or rejection -- exists; awaiting its (non-)result here
   // must not throw.
-  const pending = (el as unknown as { applyMarkers(): Promise<void> | void }).applyMarkers();
+  const pending = el['session'].markers.apply();
   el.remove();
 
   await pending;
@@ -779,9 +779,9 @@ function stubMarkerConstruction(el: LyraMap): Array<{ color?: string } | undefin
 
     remove(): void {}
   }
-  const privateMap = el as unknown as { _map: unknown; _maplibreModule: unknown };
-  privateMap._map = {};
-  privateMap._maplibreModule = { Marker: FakeMarker, Popup: class {} };
+  const privateMap = el['session'] as unknown as { map: unknown; library: unknown };
+  privateMap.map = {};
+  privateMap.library = { Marker: FakeMarker, Popup: class {} };
   return constructedOptions;
 }
 
@@ -834,7 +834,7 @@ it('does not collide two id-less markers placed at the same coordinates', async 
     { lngLat: [1, 1], label: 'second' },
   ];
   await el.updateComplete;
-  const instances = (el as unknown as { _markerInstances: Map<string, unknown> })._markerInstances;
+  const instances = (el['session'].markers as unknown as { instances: Map<string, unknown> }).instances;
   expect(instances.size).to.equal(2);
 });
 

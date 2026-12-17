@@ -32,38 +32,44 @@ async function mountMap() {
 }
 it('skips peer semantics and marker writes on unrelated changes', async () => {
   const el = await mountMap(); let scans = 0; let writes = 0;
-  const seam = el as unknown as { syncPeerChromeParts(): void; _markerInstances: Map<string, unknown>; semanticsStale: boolean };
-  seam.syncPeerChromeParts = () => scans++;
+  const seam = el['session'] as unknown as {
+    chrome: { syncPeerChromeParts(): void; semanticsStale: boolean };
+    markers: { instances: Map<string, unknown>; };
+  };
+  seam.chrome.syncPeerChromeParts = () => scans++;
   for (let i=0;i<1000;i++) {
     const element = document.createElement('div'); const set = element.setAttribute.bind(element);
     element.setAttribute = (...args) => { writes++; set(...args); };
-    seam._markerInstances.set(String(i), { getElement: () => element, remove() {} });
+    seam.markers.instances.set(String(i), { getElement: () => element, remove() {} });
   }
-  seam.semanticsStale = false; el.legendCollapsible = true; await el.updateComplete;
+  seam.chrome.semanticsStale = false; el.legendCollapsible = true; await el.updateComplete;
   expect(scans).equal(0); expect(writes).equal(0);
   recordScaleMeasurement('lr-map', 'n=1000 markers unrelated update', { scans, writes });
 });
 it('does not repaint unchanged layer styles for a data-only update', async () => {
   const el = await mountMap(); let paints = 0;
   const sources = new Map(); const layers = new Set();
-  const seam = el as unknown as { _map: unknown; applyDataLayers(): void };
-  seam._map = { getSource: (id:string) => sources.get(id), addSource:(id:string) => sources.set(id,{setData(){},updateData(){}}), getLayer:(id:string) => layers.has(id), addLayer:(layer:{id:string}) => layers.add(layer.id), setPaintProperty:() => paints++, remove(){} };
+  const seam = el['session'] as unknown as { map: unknown; layers: { applyDataLayers(): void }; };
+  seam.map = { getSource: (id:string) => sources.get(id), addSource:(id:string) => sources.set(id,{setData(){},updateData(){}}), getLayer:(id:string) => layers.has(id), addLayer:(layer:{id:string}) => layers.add(layer.id), setPaintProperty:() => paints++, remove(){} };
   const geojson = (value:number) => ({type:'FeatureCollection' as const, features:[{ type:'Feature' as const,id:0,geometry:{type:'Point' as const,coordinates:[0,0]},properties:{value} }]});
-  el.dataLayers = [{sourceId:'zones',geojson:geojson(0),color:'red'}]; seam.applyDataLayers(); paints=0;
-  el.dataLayers = [{sourceId:'zones',geojson:geojson(1),color:'red'}]; seam.applyDataLayers();
+  el.dataLayers = [{sourceId:'zones',geojson:geojson(0),color:'red'}]; seam.layers.applyDataLayers(); paints=0;
+  el.dataLayers = [{sourceId:'zones',geojson:geojson(1),color:'red'}]; seam.layers.applyDataLayers();
   expect(paints).equal(0); recordScaleMeasurement('lr-map','n=1 data-only layer update',{paints});
 });
 it('forwards consumer diffs by public source id and invalidates automatic diff history', async () => {
   const el = await mountMap(); let forwarded: unknown; let receiver: unknown;
   const source = { updateData(diff: unknown) { forwarded=diff; receiver=this; } };
-  const seam = el as unknown as { _map: unknown; _styleLoaded: boolean; _appliedDataLayerIds: Map<string,string>; _appliedGeoJson: Map<string,unknown> };
-  seam._map = { getSource:(id:string) => id==='private-source' ? source : undefined, remove(){} }; seam._styleLoaded=true;
-  seam._appliedDataLayerIds.set('public-source','private-source'); seam._appliedGeoJson.set('private-source',{});
+  const seam = el['session'] as unknown as {
+    map: unknown; styleLoaded: boolean;
+    layers: { sourceIds: Map<string,string>; appliedGeoJson: Map<string,unknown> };
+  };
+  seam.map = { getSource:(id:string) => id==='private-source' ? source : undefined, remove(){} }; seam.styleLoaded=true;
+  seam.layers.sourceIds.set('public-source','private-source'); seam.layers.appliedGeoJson.set('private-source',{});
   const diff = { update:[{id:0,newGeometry:{type:'Point',coordinates:[1,2]}}] };
   const update = (el as unknown as { updateSourceData(id:string,diff:unknown): boolean }).updateSourceData;
   expect(typeof update).equal('function');
   expect(update.call(el,'public-source',diff)).equal(true); expect(forwarded===diff).equal(true); expect(receiver===source).equal(true);
-  expect(seam._appliedGeoJson.has('private-source')).equal(false);
+  expect(seam.layers.appliedGeoJson.has('private-source')).equal(false);
   expect(update.call(el,'private-source',diff)).equal(false);
 });
 it('reports marker truncation without allocating all authored markers', async () => {
@@ -74,8 +80,8 @@ it('reports marker truncation without allocating all authored markers', async ()
 it('ignores unrelated ancestor style changes without repainting layers or rebuilding markers', async () => {
   const el = await mountMap(); el.markers = Array.from({length:1000}, (_, id) => ({id:String(id),lngLat:[0,0] as const}));
   await el.updateComplete; let paints = 0; let markerPasses = 0;
-  const seam = el as unknown as { refreshThemePaint(): void; applyMarkers(): void };
-  seam.refreshThemePaint = () => paints++; seam.applyMarkers = () => markerPasses++;
+  const seam = el['session'] as unknown as { paint: { refreshThemePaint(): void; }; markers: { apply(): void }; };
+  seam.paint.refreshThemePaint = () => paints++; seam.markers.apply = () => markerPasses++;
   el.parentElement!.style.padding = '1px'; await nextFrame(); await nextFrame();
   paints=0; markerPasses=0;
   el.parentElement!.style.padding = '2px'; await nextFrame(); await nextFrame();
@@ -96,34 +102,40 @@ it('keeps default marker and popup identities through a brand-color change', asy
     setText(text:string) { this.element.textContent=text; return this; }
     getElement() { return this.element; } isOpen() { return true; }
   }
-  const seam = el as unknown as { _map:unknown; _maplibreModule:unknown; applyMarkers():void; _markerInstances:Map<string,Marker> };
-  seam._map={remove(){}}; seam._maplibreModule={Marker,Popup}; el.markers=[{id:'a',lngLat:[0,0],label:'Open popup'}];
-  el.style.setProperty('--lr-color-brand','rgb(1, 2, 3)'); seam.applyMarkers();
-  const before=seam._markerInstances.get('id:a'); const popup=before!.getPopup();
-  el.style.setProperty('--lr-color-brand','rgb(4, 5, 6)'); seam.applyMarkers();
-  expect(seam._markerInstances.get('id:a')===before).equal(true); expect(creations).equal(1);
-  expect(seam._markerInstances.get('id:a')!.getPopup()===popup).equal(true);
+  const seam = el['session'] as unknown as {
+    map:unknown; library:unknown;
+    markers: { apply():void; instances:Map<string,Marker> };
+  };
+  seam.map={remove(){}}; seam.library={Marker,Popup}; el.markers=[{id:'a',lngLat:[0,0],label:'Open popup'}];
+  el.style.setProperty('--lr-color-brand','rgb(1, 2, 3)'); seam.markers.apply();
+  const before=seam.markers.instances.get('id:a'); const popup=before!.getPopup();
+  el.style.setProperty('--lr-color-brand','rgb(4, 5, 6)'); seam.markers.apply();
+  expect(seam.markers.instances.get('id:a')===before).equal(true); expect(creations).equal(1);
+  expect(seam.markers.instances.get('id:a')!.getPopup()===popup).equal(true);
   expect((popup as Popup).isOpen()).equal(true);
 });
 it('skips text-only peer chrome observer batches', async () => {
   const el=await mountMap();
-  const seam=el as unknown as { observePeerChrome():void; measurePeerControlInsets(container:HTMLElement):void; containerEl:HTMLElement };
+  const seam=el['session'] as unknown as {
+    chrome: { observePeerChrome():void; measurePeerControlInsets(container:HTMLElement):void; };
+    view: { containerEl:HTMLElement };
+  };
   const container=document.createElement('div');
   el.shadowRoot!.append(container); Object.defineProperty(el, 'containerEl', { configurable:true, value:container });
-  seam.observePeerChrome(); await nextFrame();
-  let measurements=0; const original=seam.measurePeerControlInsets;
-  seam.measurePeerControlInsets=()=>measurements++;
+  seam.chrome.observePeerChrome(); await nextFrame();
+  let measurements=0; const original=seam.chrome.measurePeerControlInsets;
+  seam.chrome.measurePeerControlInsets=()=>measurements++;
   try {
-    seam.containerEl.append(document.createTextNode('scale'));
+    seam.view.containerEl.append(document.createTextNode('scale'));
     await nextFrame(); await nextFrame(); expect(measurements).equal(0);
-  } finally { seam.measurePeerControlInsets=original; }
+  } finally { seam.chrome.measurePeerControlInsets=original; }
 });
 it('leaves explicit source updates unavailable until an incremental source exists', async () => {
   const el=await mountMap(); const diff={removeAll:true};
   expect(el.updateSourceData('missing',diff)).equal(false);
-  const seam=el as unknown as { _map:unknown; _styleLoaded:boolean; _appliedDataLayerIds:Map<string,string> };
-  seam._map={getSource:()=>({setData(){}}),remove(){}}; seam._styleLoaded=true;
-  seam._appliedDataLayerIds.set('public','resolved');
+  const seam=el['session'] as unknown as { map:unknown; styleLoaded:boolean; layers: { sourceIds:Map<string,string> }; };
+  seam.map={getSource:()=>({setData(){}}),remove(){}}; seam.styleLoaded=true;
+  seam.layers.sourceIds.set('public','resolved');
   expect(el.updateSourceData('public',diff)).equal(false);
   el.remove(); expect(el.updateSourceData('public',diff)).equal(false);
 });
@@ -142,10 +154,14 @@ it('refreshes canvas, marker and popup semantics for a coalesced public locale u
   const close = document.createElement('button'); close.className = 'maplibregl-popup-close-button'; popup.append(close);
   const zoom = document.createElement('button'); zoom.className = 'maplibregl-ctrl-zoom-in';
   el.shadowRoot!.append(canvas, marker, popup, zoom);
-  const seam = el as unknown as { _map: unknown; _markerInstances: Map<string, unknown>; syncMapSemantics(): void };
-  seam._map = { getCanvas: () => canvas, remove() {} };
-  seam._markerInstances.set('a', { getElement: () => marker, getPopup: () => ({ getElement: () => popup, isOpen: () => true }), remove() {} });
-  seam.syncMapSemantics(); await el.updateComplete;
+  const seam = el['session'] as unknown as {
+    map: unknown;
+    markers: { instances: Map<string, unknown>; };
+    chrome: { syncMapSemantics(): void };
+  };
+  seam.map = { getCanvas: () => canvas, remove() {} };
+  seam.markers.instances.set('a', { getElement: () => marker, getPopup: () => ({ getElement: () => popup, isOpen: () => true }), remove() {} });
+  seam.chrome.syncMapSemantics(); await el.updateComplete;
   expect(canvas.getAttribute('lang')).not.equal('fr-XA');
   el.legendCollapsible = true; el.locale = 'fr-XA'; await el.updateComplete;
   expect(canvas.getAttribute('lang')).equal('fr-XA');
@@ -161,14 +177,14 @@ it('repaints a step base color when its ancestor custom token changes', async ()
   const el = await mountMap(); const parent = el.parentElement!;
   parent.style.setProperty('--custom-base', 'rgb(1, 2, 3)');
   let expression: unknown[] = []; let exists = false;
-  const seam = el as unknown as { _map: unknown; applyChoropleth(): void };
-  seam._map = { getSource: () => exists ? { setData() {} } : undefined, addSource() {}, getLayer: () => exists,
+  const seam = el['session'] as unknown as { map: unknown; fill: { applyChoropleth(): void }; };
+  seam.map = { getSource: () => exists ? { setData() {} } : undefined, addSource() {}, getLayer: () => exists,
     addLayer(spec: { paint: Record<string, unknown> }) { expression = spec.paint['fill-color'] as unknown[]; exists = true; },
     setPaintProperty(_id: string, key: string, value: unknown) { if (key === 'fill-color') expression = value as unknown[]; }, remove() {} };
   el.choropleth = { sourceId: 'regions', geojson: { type: 'FeatureCollection', features: [] }, field: 'value',
     stops: [[10, 'red'], [20, 'blue']], interpolation: 'step', stepBaseColor: 'var(--custom-base)' };
-  (el as unknown as { _styleLoaded: boolean })._styleLoaded = true;
-  seam.applyChoropleth(); await el.updateComplete; await nextFrame(); await nextFrame();
+  el['session'].styleLoaded = true;
+  seam.fill.applyChoropleth(); await el.updateComplete; await nextFrame(); await nextFrame();
   expect(expression[2]).equal('rgb(1, 2, 3)');
   parent.style.setProperty('--custom-base', 'rgb(4, 5, 6)'); await nextFrame(); await nextFrame();
   expect(expression[2]).equal('rgb(4, 5, 6)');

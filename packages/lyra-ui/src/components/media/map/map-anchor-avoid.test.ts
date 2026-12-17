@@ -68,13 +68,13 @@ describe('lr-map anchorAvoid', () => {
     expect(map.anchorAvoidGap).to.equal(24);
     map.anchorAvoid = [document.querySelector<HTMLElement>('lr-map + div')!];
     await waitUntil(() => top(map) >= 80 + 24, 'the anchor keeps the gap below the header');
-    const area = (map as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area;
+    const area = (map['session'].anchors as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area;
     expect(area, 'free edges stay zero').to.deep.equal({ blockStart: 104, blockEnd: 0, inlineStart: 0, inlineEnd: 0 });
     map.anchorAvoidGap = 0;
-    await waitUntil(() => (map as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area?.['blockStart'] === 80, 'a gap change re-measures');
+    await waitUntil(() => (map['session'].anchors as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area?.['blockStart'] === 80, 'a gap change re-measures');
     map.anchorAvoidGap = -5;
     await map.updateComplete; await new Promise(resolve => requestAnimationFrame(resolve));
-    expect((map as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area?.['blockStart'], 'a negative gap is none').to.equal(80);
+    expect((map['session'].anchors as unknown as { anchorAvoidance: { area?: Record<string, number> } }).anchorAvoidance.area?.['blockStart'], 'a negative gap is none').to.equal(80);
   });
 
   it('applies the avoided area to child anchors without their own safe area and stops observing on disconnect', async () => {
@@ -86,7 +86,7 @@ describe('lr-map anchorAvoid', () => {
     await waitUntil(() => base() !== null && !base()!.hidden && base()!.style.left !== '', 'child placed', { timeout: 4000 });
     map.anchorAvoid = [header];
     await waitUntil(() => base()!.getBoundingClientRect().top - map.getBoundingClientRect().top >= 80, 'the child clears the header');
-    const avoidance = (map as unknown as { anchorAvoidance: { observer?: ResizeObserver; area?: unknown } }).anchorAvoidance;
+    const avoidance = (map['session'].anchors as unknown as { anchorAvoidance: { observer?: ResizeObserver; area?: unknown } }).anchorAvoidance;
     expect(avoidance.observer === undefined).to.equal(false);
     map.remove(); await new Promise(resolve => setTimeout(resolve, 0));
     expect(avoidance.observer === undefined, 'disconnect releases the observers').to.equal(true);
@@ -100,7 +100,7 @@ describe('lr-map anchorAvoid', () => {
 });
 
 type AvoidArea = Record<'blockStart' | 'blockEnd' | 'inlineStart' | 'inlineEnd', number> | undefined;
-const avoidArea = (map: LyraMap): AvoidArea => (map as unknown as { anchorAvoidance?: { area?: AvoidArea } }).anchorAvoidance?.area;
+const avoidArea = (map: LyraMap): AvoidArea => (map['session'].anchors as unknown as { anchorAvoidance?: { area?: AvoidArea } }).anchorAvoidance?.area;
 const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => { resolve(); }));
 
 /** A 320x600 viewport whose map starts at y=56, under a floating search bar with its results open
@@ -226,12 +226,12 @@ describe('lr-map anchorAvoidSides and hidden obstacles', () => {
     const parent = bar.parentElement!;
     parent.style.visibility = 'hidden';
     map.style.visibility = 'visible';
-    (map as unknown as { anchorAvoidance: { refresh(): void } }).anchorAvoidance.refresh();
+    (map['session'].anchors as unknown as { anchorAvoidance: { refresh(): void } }).anchorAvoidance.refresh();
     await frame(); await frame();
     expect(avoidArea(map), 'an inherited visibility:hidden is ignored').to.equal(undefined);
     parent.style.visibility = '';
     bar.remove();
-    (map as unknown as { anchorAvoidance: { refresh(): void } }).anchorAvoidance.refresh();
+    (map['session'].anchors as unknown as { anchorAvoidance: { refresh(): void } }).anchorAvoidance.refresh();
     await frame(); await frame();
     expect(avoidArea(map), 'a detached obstacle is ignored').to.equal(undefined);
   });

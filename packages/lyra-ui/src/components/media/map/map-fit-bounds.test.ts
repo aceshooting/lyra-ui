@@ -558,8 +558,8 @@ describe('fitBounds and lr-map-view-change', () => {
       preferReducedMotion(false);
       const { el, engine } = await liveScriptedMap();
       await viewChanges(el, () => undefined);
-      const privateMap = el as unknown as { syncMapSemantics(): void };
-      const sync = privateMap.syncMapSemantics.bind(el);
+      const privateMap = el['session'].chrome;
+      const sync = privateMap.syncMapSemantics.bind(privateMap);
       let syncs = 0;
       privateMap.syncMapSemantics = () => {
         syncs += 1;

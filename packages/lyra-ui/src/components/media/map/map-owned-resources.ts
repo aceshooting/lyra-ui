@@ -2,7 +2,7 @@ import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 import type { LyraMapFeatureRequirements } from './map-loader.js';
 import type { PreparedMapImage } from './map-images.js';
 import { isIdentityGeoJsonData, type LyraMapOverlayLayer, type LyraMapOverlaySource, type MapOwnedOverlaySnapshot } from './map-overlay-admission.js';
-import { planMapLayerOrder } from './map-layer-order.js';
+import { planMapLayerOrder, type MapLayerOrderGroup } from './map-layer-order.js';
 import { MAP_IMAGE_LIMITS } from './map-image-admission.js';
 
 export { admitMapOverlays } from './map-overlay-admission.js';
@@ -107,6 +107,10 @@ function planLayerUpdate(peer: MapOwnedResourcePeer, previous: LyraMapOverlayLay
   return mutations.length && typeof peer.triggerRepaint !== 'function' ? undefined : mutations;
 }
 
+function layerGroup(entry: LyraMapOverlayLayer): MapLayerOrderGroup {
+  return { id: entry.layer.id, layerIds: [entry.layer.id], ...(entry.before === undefined ? {} : { before: entry.before }) };
+}
+
 interface Transaction {
   readonly abort: AbortController;
   readonly images: ReadonlySet<PreparedMapImage>;
@@ -120,24 +124,24 @@ interface Transaction {
  * Direct external replacement/removal of registered IDs is outside this ownership contract.
  */
 export class MapOwnedResources {
-  private peer?: MapOwnedResourcePeer;
-  private style?: unknown;
-  private applied = state();
-  private readonly retained = new Set<PreparedMapImage>();
-  private readonly transactions = new Set<Transaction>();
-  private active?: Transaction;
-  private mutating = false;
-  private uncertain = false;
-  private disposing = false;
-  private readonly interruptedSourceUpdates = new Set<string>();
-  private readonly interruptedLayerUpdates = new Set<string>();
+  #peer?: MapOwnedResourcePeer;
+  #style?: unknown;
+  #applied = state();
+  readonly #retained = new Set<PreparedMapImage>();
+  readonly #transactions = new Set<Transaction>();
+  #active?: Transaction;
+  #mutating = false;
+  #uncertain = false;
+  #disposing = false;
+  readonly #interruptedSourceUpdates = new Set<string>();
+  readonly #interruptedLayerUpdates = new Set<string>();
   /** Image IDs owned under an earlier style of the same peer. A diffed style swap keeps the
    *  engine's runtime images, so these may still be installed; they are replaced, not collisions. */
-  private carriedImages = new Set<string>();
+  #carriedImages = new Set<string>();
 
-  ownsLayer(id: string): boolean { return this.applied.layers.has(id); }
+  ownsLayer(id: string): boolean { return this.#applied.layers.has(id); }
   /** Whether `id` is an applied GeoJSON source of this registry. */
-  ownsGeoJsonSource(id: string): boolean { return this.applied.sources.get(id)?.source['type'] === 'geojson'; }
+  ownsGeoJsonSource(id: string): boolean { return this.#applied.sources.get(id)?.source['type'] === 'geojson'; }
 
   async reconcile(
     peer: MapOwnedResourcePeer,
@@ -146,22 +150,22 @@ export class MapOwnedResources {
     images: readonly PreparedMapImage[],
     context: MapOwnedResourceContext,
   ): Promise<MapOwnedResourceResult> {
-    if (this.mutating || this.disposing) {
-      for (const image of images) if (!this.retained.has(image)) image.dispose();
-      return failure(this.disposing ? 'aborted' : 'reentrant');
+    if (this.#mutating || this.#disposing) {
+      for (const image of images) if (!this.#retained.has(image)) image.dispose();
+      return failure(this.#disposing ? 'aborted' : 'reentrant');
     }
     const transaction: Transaction = { abort: new AbortController(), images: new Set(images) };
-    for (const image of images) this.retained.add(image);
-    this.transactions.add(transaction);
-    const previous = this.active;
-    this.active = transaction;
+    for (const image of images) this.#retained.add(image);
+    this.#transactions.add(transaction);
+    const previous = this.#active;
+    this.#active = transaction;
     previous?.abort.abort();
     const current = (): boolean => {
       try {
-        return this.active === transaction && !transaction.abort.signal.aborted &&
-          this.peer === peer && Object.is(this.style, style) && context.isCurrent() &&
-          this.active === transaction && !transaction.abort.signal.aborted &&
-          this.peer === peer && Object.is(this.style, style);
+        return this.#active === transaction && !transaction.abort.signal.aborted &&
+          this.#peer === peer && Object.is(this.#style, style) && context.isCurrent() &&
+          this.#active === transaction && !transaction.abort.signal.aborted &&
+          this.#peer === peer && Object.is(this.#style, style);
       } catch { return false; }
     };
     const guard = (): void => { if (!current()) throw new ResourceFailure('aborted'); };
@@ -174,14 +178,14 @@ export class MapOwnedResources {
     try {
       // Aborting an older request can synchronously start a newer one. Do not replace that
       // newer request's peer/style ownership while the interrupted outer call resumes.
-      if (this.active !== transaction || transaction.abort.signal.aborted) throw new ResourceFailure('aborted');
-      if (this.peer !== peer || !Object.is(this.style, style)) {
-        this.carriedImages = this.peer === peer ? new Set([...this.carriedImages, ...this.applied.images.keys()]) : new Set();
-        this.peer = peer; this.style = style; this.applied = state(); this.uncertain = false;
-        this.interruptedSourceUpdates.clear(); this.interruptedLayerUpdates.clear();
+      if (this.#active !== transaction || transaction.abort.signal.aborted) throw new ResourceFailure('aborted');
+      if (this.#peer !== peer || !Object.is(this.#style, style)) {
+        this.#carriedImages = this.#peer === peer ? new Set([...this.#carriedImages, ...this.#applied.images.keys()]) : new Set();
+        this.#peer = peer; this.#style = style; this.#applied = state(); this.#uncertain = false;
+        this.#clearInterruptedUpdates();
       }
       guard();
-      if (this.uncertain) return failure('peer', true);
+      if (this.#uncertain) return failure('peer', true);
       const desired = state();
       for (const source of overlays.sources) desired.sources.set(source.id, source);
       for (const layer of overlays.layers) desired.layers.set(layer.layer.id, layer);
@@ -209,7 +213,7 @@ export class MapOwnedResources {
         throw new ResourceFailure('preparation');
       } finally { removeAbort(); }
       guard();
-      original = copy(this.applied);
+      original = copy(this.#applied);
       for (const [id] of desired.sources) {
         if (!original.sources.has(id) && peer.getSource(id)) throw new ResourceFailure('collision');
         guard();
@@ -219,15 +223,15 @@ export class MapOwnedResources {
         guard();
       }
       for (const [id] of desired.images) {
-        if (!original.images.has(id) && !this.carriedImages.has(id) && peer.hasImage(id)) throw new ResourceFailure('collision');
+        if (!original.images.has(id) && !this.#carriedImages.has(id) && peer.hasImage(id)) throw new ResourceFailure('collision');
         guard();
       }
       const changedSources = new Set([...original.sources].filter(([id, entry]) =>
-        this.interruptedSourceUpdates.has(id) || !equal(entry.source, desired.sources.get(id)?.source)).map(([id]) => id));
+        this.#interruptedSourceUpdates.has(id) || !equal(entry.source, desired.sources.get(id)?.source)).map(([id]) => id));
       const sourceUpdates = new Map<string, () => void>();
       for (const id of changedSources) {
         const next = desired.sources.get(id);
-        if (!next || this.interruptedSourceUpdates.has(id)) continue;
+        if (!next || this.#interruptedSourceUpdates.has(id)) continue;
         guard();
         const apply = peer.planSourceUpdate?.(id, original.sources.get(id)!.source, next.source, guard);
         guard();
@@ -239,7 +243,7 @@ export class MapOwnedResources {
       for (const [id, entry] of original.layers) {
         const next = desired.layers.get(id);
         // Changed images retain every dependent layer; changed source structure cannot.
-        if (!next || this.interruptedLayerUpdates.has(id) ||
+        if (!next || this.#interruptedLayerUpdates.has(id) ||
           typeof entry.layer['source'] === 'string' && changedSources.has(entry.layer['source'])) {
           removedLayers.add(id); continue;
         }
@@ -254,11 +258,9 @@ export class MapOwnedResources {
         guard();
       }
       const existing = peer.layerIds(); guard();
-      const order = planMapLayerOrder(existing.filter(id => !removedLayers.has(id)), overlays.layers.map(entry => ({
-        id: entry.layer.id, layerIds: [entry.layer.id], ...(entry.before === undefined ? {} : { before: entry.before }),
-      })));
+      const order = planMapLayerOrder(existing.filter(id => !removedLayers.has(id)), overlays.layers.map(layerGroup));
       if (!order.valid) throw new ResourceFailure('order');
-      this.mutating = true; locked = true;
+      this.#mutating = true; locked = true;
       // Notify the complete admitted change set before retiring any layer. A callback can stop
       // ownership, but cannot recursively mutate this registry while the notification runs.
       for (const id of changedSources) notify({ id, reason: desired.sources.has(id) ? 'replace' : 'remove',
@@ -266,35 +268,35 @@ export class MapOwnedResources {
       for (const id of sourceUpdates.keys()) notify({ id, reason: 'update',
         previous: original.sources.get(id)!.source, next: desired.sources.get(id)!.source });
       guard(); context.beforeMutation?.(); guard(); started = true;
-      this.applied = copy(original);
+      this.#applied = copy(original);
       for (const id of [...existing].reverse()) if (removedLayers.has(id)) {
-        guard(); this.applied.layers.delete(id); fullRollback = true; peer.removeLayer(id); guard();
+        guard(); this.#applied.layers.delete(id); fullRollback = true; peer.removeLayer(id); guard();
       }
       for (const id of changedSources) {
         guard(); const exists = peer.getSource(id); guard();
-        this.applied.sources.delete(id); if (exists) { fullRollback = true; peer.removeSource(id); } guard();
+        this.#applied.sources.delete(id); if (exists) { fullRollback = true; peer.removeSource(id); } guard();
       }
       for (const id of changedImages) {
         guard(); const exists = peer.hasImage(id); guard();
-        this.applied.images.delete(id); if (exists) { fullRollback = true; peer.removeImage(id); } guard();
+        this.#applied.images.delete(id); if (exists) { fullRollback = true; peer.removeImage(id); } guard();
       }
-      for (const [id, image] of desired.images) if (!this.applied.images.has(id)) {
-        if (this.carriedImages.has(id)) { guard(); const carried = peer.hasImage(id); guard(); if (carried) { fullRollback = true; peer.removeImage(id); } guard(); }
-        guard(); this.applied.images.set(id, image);
+      for (const [id, image] of desired.images) if (!this.#applied.images.has(id)) {
+        if (this.#carriedImages.has(id)) { guard(); const carried = peer.hasImage(id); guard(); if (carried) { fullRollback = true; peer.removeImage(id); } guard(); }
+        guard(); this.#applied.images.set(id, image);
         fullRollback = true; peer.addImage(id, image.image!, imageOptions(image)); guard();
       }
-      for (const [id, source] of desired.sources) if (!this.applied.sources.has(id)) {
-        guard(); this.applied.sources.set(id, source); fullRollback = true; peer.addSource(id, source.source); guard();
+      for (const [id, source] of desired.sources) if (!this.#applied.sources.has(id)) {
+        guard(); this.#applied.sources.set(id, source); fullRollback = true; peer.addSource(id, source.source); guard();
       }
       for (const [id, apply] of sourceUpdates) {
         // Journal the next descriptor first: cancellation may leave a partially updated native
         // source that a later request must replace, while a current failure can restore original.
-        guard(); this.applied.sources.set(id, desired.sources.get(id)!);
-        this.interruptedSourceUpdates.add(id); fullRollback = true; apply(); guard(); this.interruptedSourceUpdates.delete(id);
+        guard(); this.#applied.sources.set(id, desired.sources.get(id)!);
+        this.#interruptedSourceUpdates.add(id); fullRollback = true; apply(); guard(); this.#interruptedSourceUpdates.delete(id);
       }
       for (const [id, mutations] of layerUpdates) {
-        guard(); this.applied.layers.set(id, desired.layers.get(id)!);
-        if (mutations.length) this.interruptedLayerUpdates.add(id);
+        guard(); this.#applied.layers.set(id, desired.layers.get(id)!);
+        if (mutations.length) this.#interruptedLayerUpdates.add(id);
         for (const mutation of mutations) {
           // Native setters can mutate and then throw. Record restoration before the call.
           guard(); layerJournal.push(mutation.restore); mutableStarted = true; mutation.apply(); guard();
@@ -304,7 +306,7 @@ export class MapOwnedResources {
       for (const operation of order.operations) {
         guard();
         const entry = desired.layers.get(operation.id)!;
-        this.applied.layers.set(operation.id, entry);
+        this.#applied.layers.set(operation.id, entry);
         if (operation.kind === 'add') { fullRollback = true; peer.addLayer(entry.layer, operation.before); }
         else {
           const position = workingOrder.indexOf(operation.id), oldBefore = workingOrder[position + 1];
@@ -317,14 +319,14 @@ export class MapOwnedResources {
         workingOrder.splice(operation.before === undefined ? workingOrder.length : workingOrder.indexOf(operation.before), 0, operation.id);
       }
       if (mutableStarted) { guard(); peer.triggerRepaint!(); guard(); }
-      this.applied = desired;
-      this.interruptedSourceUpdates.clear(); this.interruptedLayerUpdates.clear();
+      this.#applied = desired;
+      this.#clearInterruptedUpdates();
       // Retired carried images that the engine still holds stay ours to remove later.
-      for (const id of [...this.carriedImages]) {
-        if (desired.images.has(id)) { this.carriedImages.delete(id); continue; }
+      for (const id of [...this.#carriedImages]) {
+        if (desired.images.has(id)) { this.#carriedImages.delete(id); continue; }
         guard(); const held = peer.hasImage(id); guard();
         if (held) { fullRollback = true; peer.removeImage(id); }
-        this.carriedImages.delete(id); guard();
+        this.#carriedImages.delete(id); guard();
       }
       safeToRestore = true; committed = true;
       return Object.freeze({ ok: true });
@@ -334,73 +336,78 @@ export class MapOwnedResources {
       if (started && original && current()) {
         try {
           for (const restore of [...layerJournal].reverse()) { guard(); restore(); guard(); }
-          if (fullRollback) this.rollback(peer, original, guard, notify);
+          if (fullRollback) this.#rollback(peer, original, guard, notify);
           else {
             if (mutableStarted) { guard(); peer.triggerRepaint!(); guard(); }
-            this.applied = original; this.interruptedLayerUpdates.clear();
+            this.#applied = original; this.#interruptedLayerUpdates.clear();
           }
         }
         catch {
           rollbackFailed = true;
-          if (this.peer === peer && Object.is(this.style, style)) this.uncertain = true;
+          if (this.#peer === peer && Object.is(this.#style, style)) this.#uncertain = true;
         }
       }
       // An engine callback may cancel and throw before or after mutating its resource. No
       // current transaction can safely probe/repair that engine; retain pixels until a fresh
       // style or peer disposal instead of releasing a potentially installed image.
       if (started && !(error instanceof ResourceFailure) && !current() &&
-        this.peer === peer && Object.is(this.style, style)) {
-        rollbackFailed = true; this.uncertain = true;
+        this.#peer === peer && Object.is(this.#style, style)) {
+        rollbackFailed = true; this.#uncertain = true;
       }
       safeToRestore = !rollbackFailed && code !== 'aborted';
       return failure(code, rollbackFailed);
     } finally {
-      if (locked) this.mutating = false;
-      this.transactions.delete(transaction);
-      if (this.active === transaction) this.active = undefined;
-      try { this.sweep(); } finally { context.afterMutation?.(safeToRestore, committed); }
+      if (locked) this.#mutating = false;
+      this.#transactions.delete(transaction);
+      if (this.#active === transaction) this.#active = undefined;
+      try { this.#sweep(); } finally { context.afterMutation?.(safeToRestore, committed); }
     }
   }
 
   /** Cancel pending preparation before the owner replaces a style or disconnects. */
   cancel(): void {
-    const active = this.active;
-    this.active = undefined;
+    const active = this.#active;
+    this.#active = undefined;
     active?.abort.abort();
   }
 
   /** Called after the peer is removed; releases cached pixels and obsolete preparation. */
   dispose(): void {
-    if (this.disposing) return;
-    this.disposing = true;
+    if (this.#disposing) return;
+    this.#disposing = true;
     try {
-      this.cancel(); this.peer = undefined; this.style = undefined; this.applied = state(); this.uncertain = false;
-      this.carriedImages = new Set();
-      this.interruptedSourceUpdates.clear(); this.interruptedLayerUpdates.clear();
-      for (const transaction of [...this.transactions]) transaction.abort.abort();
-      this.transactions.clear();
-      for (const image of this.retained) image.dispose();
-      this.retained.clear();
-    } finally { this.disposing = false; }
+      this.cancel(); this.#peer = undefined; this.#style = undefined; this.#applied = state(); this.#uncertain = false;
+      this.#carriedImages = new Set();
+      this.#clearInterruptedUpdates();
+      for (const transaction of [...this.#transactions]) transaction.abort.abort();
+      this.#transactions.clear();
+      for (const image of this.#retained) image.dispose();
+      this.#retained.clear();
+    } finally { this.#disposing = false; }
   }
 
-  private sweep(): void {
-    if (this.uncertain) return;
-    const needed = new Set(this.applied.images.values());
-    for (const transaction of this.transactions) for (const image of transaction.images) needed.add(image);
-    for (const image of this.retained) if (!needed.has(image)) {
-      this.retained.delete(image); image.dispose();
+  #clearInterruptedUpdates(): void {
+    this.#interruptedSourceUpdates.clear();
+    this.#interruptedLayerUpdates.clear();
+  }
+
+  #sweep(): void {
+    if (this.#uncertain) return;
+    const needed = new Set(this.#applied.images.values());
+    for (const transaction of this.#transactions) for (const image of transaction.images) needed.add(image);
+    for (const image of this.#retained) if (!needed.has(image)) {
+      this.#retained.delete(image); image.dispose();
     }
   }
 
-  private rollback(peer: MapOwnedResourcePeer, original: State, guard: () => void,
+  #rollback(peer: MapOwnedResourcePeer, original: State, guard: () => void,
     notify: (change: MapOwnedSourceChange) => void): void {
-    const ownedLayers = new Set([...original.layers.keys(), ...this.applied.layers.keys()]);
-    const ownedSources = new Set([...original.sources.keys(), ...this.applied.sources.keys()]);
-    const ownedImages = new Set([...original.images.keys(), ...this.applied.images.keys()]);
+    const ownedLayers = new Set([...original.layers.keys(), ...this.#applied.layers.keys()]);
+    const ownedSources = new Set([...original.sources.keys(), ...this.#applied.sources.keys()]);
+    const ownedImages = new Set([...original.images.keys(), ...this.#applied.images.keys()]);
     const existing = peer.layerIds(); guard();
     for (const id of ownedSources) notify({ id, reason: 'rollback',
-      previous: this.applied.sources.get(id)?.source, next: original.sources.get(id)?.source });
+      previous: this.#applied.sources.get(id)?.source, next: original.sources.get(id)?.source });
     for (const id of [...existing].reverse()) if (ownedLayers.has(id)) {
       guard(); peer.removeLayer(id); guard();
     }
@@ -415,14 +422,12 @@ export class MapOwnedResources {
     }
     for (const [id, source] of original.sources) { guard(); peer.addSource(id, source.source); guard(); }
     const remaining = peer.layerIds(); guard();
-    const order = planMapLayerOrder(remaining, [...original.layers.values()].map(entry => ({
-      id: entry.layer.id, layerIds: [entry.layer.id], ...(entry.before === undefined ? {} : { before: entry.before }),
-    })));
+    const order = planMapLayerOrder(remaining, [...original.layers.values()].map(layerGroup));
     if (!order.valid) throw new ResourceFailure('order');
     for (const operation of order.operations) {
       guard(); peer.addLayer(original.layers.get(operation.id)!.layer, operation.before); guard();
     }
-    this.applied = original;
-    this.interruptedSourceUpdates.clear(); this.interruptedLayerUpdates.clear();
+    this.#applied = original;
+    this.#clearInterruptedUpdates();
   }
 }

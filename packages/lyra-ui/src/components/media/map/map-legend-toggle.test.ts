@@ -541,7 +541,7 @@ it('projects stable parts onto every supported peer-chrome class without erasing
     node.setAttribute('part', 'peer-token');
     root.append(node);
   }
-  (el as unknown as { syncPeerChromeParts(root: ParentNode): void }).syncPeerChromeParts(root);
+  el['session'].chrome.syncPeerChromeParts(root);
   for (const [className, part] of cases) {
     const tokens = root.querySelector(`.${className}`)!.getAttribute('part')!.split(/\s+/);
     expect(tokens.includes('peer-token')).to.be.true;
@@ -557,7 +557,7 @@ it('uses the localized map-specific fallback name for unlabeled markers', async 
     <lr-map engine="maplibre" .strings=${{ mapMarker: 'Repère cartographique' }}></lr-map>
   `)) as LyraMap;
   const marker = document.createElement('div');
-  const privateMap = el as unknown as {
+  const privateMap = el['session'].markers as unknown as {
     configureMarkerInteraction(
       element: HTMLElement,
       activation: { id?: string; lngLat: readonly [number, number]; marker: LyraMapMarker },
@@ -573,14 +573,11 @@ it('uses the localized map-specific fallback name for unlabeled markers', async 
 
 it('projects parts onto peer chrome added after map construction', async () => {
   const { el } = await connectedMapWithoutMaplibre();
-  const internals = el as unknown as {
-    loading: boolean;
-    observePeerChrome(): void;
-  };
-  internals.loading = false;
+  const internals = el['session'];
+  internals.view.loading = false;
   el.requestUpdate();
   await el.updateComplete;
-  internals.observePeerChrome();
+  internals.chrome.observePeerChrome();
   const container = el.shadowRoot!.querySelector('[part="container"]')!;
   const attribution = document.createElement('div');
   attribution.className = 'maplibregl-ctrl-attrib';
@@ -602,11 +599,11 @@ it('lets public CSS offset the geolocation control group without enlarging its b
   const style = document.createElement('style');
   style.textContent = 'lr-map.offset-geolocation::part(geolocate-control) { margin-block-end: 56px; }';
   wrapper.append(style);
-  const internals = el as unknown as { loading: boolean; observePeerChrome(): void };
-  internals.loading = false;
+  const internals = el['session'];
+  internals.view.loading = false;
   el.requestUpdate();
   await el.updateComplete;
-  internals.observePeerChrome();
+  internals.chrome.observePeerChrome();
   const group = document.createElement('div');
   group.className = 'maplibregl-ctrl maplibregl-ctrl-group';
   group.setAttribute('part', 'peer-group');
@@ -634,11 +631,11 @@ for (const direction of ['ltr', 'rtl'] as const) {
       inline-size: 200px; max-block-size: 64px; overflow: auto;
     }`;
     wrapper.append(style);
-    const internals = el as unknown as { loading: boolean; observePeerChrome(): void };
-    internals.loading = false;
+    const internals = el['session'];
+    internals.view.loading = false;
     el.requestUpdate();
     await el.updateComplete;
-    internals.observePeerChrome();
+    internals.chrome.observePeerChrome();
     const attribution = document.createElement('details');
     attribution.className = 'maplibregl-ctrl maplibregl-ctrl-attrib maplibregl-compact';
     const toggle = document.createElement('summary');
@@ -845,19 +842,15 @@ it('updates fill opacity when existing choropleth and data layers are reused', a
       },
       remove(): void {},
     };
-    const privateMap = el as unknown as {
-      _map?: unknown;
-      _styleLoaded: boolean;
-      _appliedDataLayerIds: Map<string, string>;
-      _appliedChoroplethSourceId?: string;
-      _appliedFillLayerId?: string;
-      applyChoropleth(): void;
-      applyDataLayers(): void;
+    const privateMap = el['session'] as unknown as {
+      map?: unknown; styleLoaded: boolean;
+      layers: { sourceIds: Map<string, string>; applyDataLayers(): void; };
+      fill: { sourceId?: string; fillLayerId?: string; applyChoropleth(): void; };
     };
-    privateMap._map = fakeMap;
-    privateMap._appliedChoroplethSourceId = 'regions';
-    privateMap._appliedFillLayerId = 'regions-fill';
-    privateMap._appliedDataLayerIds = new Map([['zones', 'lr-data-layer-0']]);
+    privateMap.map = fakeMap;
+    privateMap.fill.sourceId = 'regions';
+    privateMap.fill.fillLayerId = 'regions-fill';
+    privateMap.layers.sourceIds = new Map([['zones', 'lr-data-layer-0']]);
     el.choropleth = choropleth('regions', [[0, '#000000'], [10, '#ffffff']]);
     el.dataLayers = [{
       sourceId: 'zones',
@@ -865,9 +858,9 @@ it('updates fill opacity when existing choropleth and data layers are reused', a
     }];
     await el.updateComplete;
 
-    privateMap._styleLoaded = true;
-    privateMap.applyChoropleth();
-    privateMap.applyDataLayers();
+    privateMap.styleLoaded = true;
+    privateMap.fill.applyChoropleth();
+    privateMap.layers.applyDataLayers();
 
     expect(
       paintCalls.find((call) => call.layerId === 'regions-fill' && call.name === 'fill-opacity')?.value,
@@ -876,7 +869,7 @@ it('updates fill opacity when existing choropleth and data layers are reused', a
       paintCalls.find((call) => call.layerId === 'lr-data-layer-0-fill' && call.name === 'fill-opacity')
         ?.value,
     ).to.equal(0.42);
-    expect(privateMap._map === fakeMap).to.equal(true);
+    expect(privateMap.map === fakeMap).to.equal(true);
     expect(sources.get('regions') === fakeSource).to.equal(true);
     expect(sources.get('lr-data-layer-0') === fakeSource).to.equal(true);
     expect(layers.size).to.equal(4);

@@ -2,7 +2,6 @@ import { expect, fixture, html, waitUntil, nextFrame } from '@open-wc/testing';
 import { recordScaleMeasurement } from '../../../../test/scale-budgets.js';
 import '../../lr-geojson-viewer.js';
 import type { LyraGeoJsonViewer } from './geojson-viewer.class.js';
-import type { LyraMap } from '../../media/map/map.class.js';
 const data = { type: 'FeatureCollection', features: Array.from({ length: 1000 }, (_, id) => ({ type: 'Feature', id, geometry: { type: 'Point', coordinates: [0, 0] }, properties: {} })) };
 async function viewer() {
   const el = await fixture<LyraGeoJsonViewer>(html`<lr-geojson-viewer></lr-geojson-viewer>`);
@@ -39,17 +38,6 @@ it('retains a loaded thousand-feature document across disconnect and reconnect',
     expect(fetches).equal(1);
     recordScaleMeasurement('lr-geojson-viewer', 'n=1000 reconnect', { fetches });
   } finally { window.fetch = fetch; }
-});
-it('keeps the child data-layer identity stable on an unrelated viewer render', async () => {
-  await import('../../lr-map.js');
-  const el = await viewer();
-  (el as unknown as { loadState: unknown }).loadState = { kind: 'loaded', value: data, metadata: '{}', featureCount:1000, center:[0,0], zoom:1, peerAvailable:true };
-  await el.updateComplete;
-  const child = el.shadowRoot!.querySelector('lr-map') as LyraMap;
-  await child.updateComplete;
-  const before = child.dataLayers;
-  el.name = 'Updated name'; await el.updateComplete;
-  expect(child.dataLayers === before).equal(true);
 });
 it('rejects oversized pretty metadata before serializing the parsed document', async () => {
   let nested: unknown = Array.from({ length: 40000 }, () => 0);

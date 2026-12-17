@@ -300,7 +300,7 @@ describe('lr-map interaction and retained state integration', () => {
         expect((clicks[0] as { hit: { source: string } }).hit.source).to.equal(target === 'overlay' ? 'extra' : target === 'external' ? 'roads' : 'points');
         expect(peer.layers.has(layer)).to.equal(true);
         release();
-        await (element as unknown as { featureWork: Promise<void> }).featureWork;
+        await element['session'].resources.featureWork;
         await restore(element);
         fire(peer);
         expect(clicks.length).to.equal(2);
@@ -333,7 +333,7 @@ describe('lr-map interaction and retained state integration', () => {
         fire(peer);
         expect(clicks.length, 'changed resources must not publish a hit through old routes').to.equal(0);
         release();
-        await (element as unknown as { featureWork: Promise<void> }).featureWork;
+        await element['session'].resources.featureWork;
         await restore(element);
         fire(peer);
         expect(clicks.length, 'interaction resumes after reconciliation').to.equal(1);
@@ -364,7 +364,7 @@ describe('lr-map interaction and retained state integration', () => {
         fire(peer);
         expect(clicks.length).to.equal(1);
         release();
-        await (element as unknown as { featureWork: Promise<void> }).featureWork;
+        await element['session'].resources.featureWork;
         await restore(element);
       } finally { release?.(); }
     });
@@ -391,7 +391,7 @@ describe('lr-map interaction and retained state integration', () => {
       fire(peer);
       expect(clicks.length, 'neither the pending update nor the uncommitted style can reuse old click routes').to.equal(1);
       release();
-      await (element as unknown as { featureWork: Promise<void> }).featureWork;
+      await element['session'].resources.featureWork;
       await restore(element);
       fire(peer);
       expect(clicks.length).to.equal(2);
@@ -416,7 +416,7 @@ describe('lr-map interaction and retained state integration', () => {
         expect(clicks.length, `refresh ${update} preserves clicks on the last committed feature`).to.equal(update);
       }
       release();
-      await (element as unknown as { featureWork: Promise<void> }).featureWork;
+      await element['session'].resources.featureWork;
       await restore(element);
       fire(peer);
       expect(clicks.length).to.equal(4);

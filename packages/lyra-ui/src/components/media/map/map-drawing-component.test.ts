@@ -792,9 +792,9 @@ describe('lr-map drawing integration', () => {
     const { element } = await drawing('polygon', el => { el.strings = {
       mapDrawingTooFewVertices: 'Choose {count} points', mapDrawingInvalidCoordinate: 'Choose a coordinate',
     }; });
-    const feedback = element as unknown as { showDrawingError(code: string): void };
+    const feedback = element['session'].drawing as unknown as { showError(code: string): void };
     for (const [code, message] of [['empty', 'Choose 3 points'], ['invalid-coordinate', 'Choose a coordinate']] as const) {
-      feedback.showDrawingError(code);
+      feedback.showError(code);
       await element.updateComplete;
       expect(element.shadowRoot!.querySelector('[part="configuration-error"]')!.textContent).to.equal(message);
     }

@@ -317,14 +317,11 @@ it('resizes only the current connected map when its allocated container changes'
   let secondResizes = 0;
   const firstMap = { resize: () => { firstResizes += 1; }, remove(): void {} };
   const secondMap = { resize: () => { secondResizes += 1; }, remove(): void {} };
-  const privateMap = el as unknown as {
-    _map?: unknown;
-    observeMapAllocation(map: unknown, container: HTMLElement): void;
-  };
+  const privateMap = el['session'] as unknown as { map?: unknown; engine: { observeMapAllocation(map: unknown, container: HTMLElement): void; }; };
 
   try {
-    privateMap._map = firstMap;
-    privateMap.observeMapAllocation(firstMap, container);
+    privateMap.map = firstMap;
+    privateMap.engine.observeMapAllocation(firstMap, container);
     expect(observed[0] === container).to.be.true;
     callbacks[0]!([], {} as ResizeObserver);
     expect(firstResizes).to.equal(1);
@@ -337,14 +334,14 @@ it('resizes only the current connected map when its allocated container changes'
 
     document.body.append(el);
     await el.updateComplete;
-    privateMap._map = secondMap;
-    privateMap.observeMapAllocation(secondMap, container);
+    privateMap.map = secondMap;
+    privateMap.engine.observeMapAllocation(secondMap, container);
     callbacks[1]!([], {} as ResizeObserver);
     expect(secondResizes).to.equal(1);
     callbacks[0]!([], {} as ResizeObserver);
     expect(firstResizes, 'the replaced observer remains inert after reconnect').to.equal(1);
   } finally {
-    privateMap._map = undefined;
+    privateMap.map = undefined;
     el.remove();
     Object.defineProperty(window, 'ResizeObserver', {
       configurable: true,
@@ -473,7 +470,7 @@ it('coalesces peer-control size deliveries and cancels stale work across disconn
   corner.className = 'maplibregl-ctrl-bottom-right';
   corner.style.height = '40px';
   container.append(corner); base.append(container); el.shadowRoot!.append(base);
-  const privateMap = el as unknown as { observePeerChrome(): void; stopObservingPeerChrome(): void };
+  const privateMap = el['session'].chrome;
   const originalObserver = window.ResizeObserver;
   const originalRequest = window.requestAnimationFrame;
   const originalCancel = window.cancelAnimationFrame;
@@ -560,7 +557,7 @@ it('reserves peer-control height in layout pixels when an ancestor scales the ma
   controls.append(corner); container.append(controls);
   base.append(container, legend);
   el.shadowRoot!.append(base);
-  const privateMap = el as unknown as {
+  const privateMap = el['session'].chrome as unknown as {
     measurePeerControlInsets(container: HTMLElement): void;
     observePeerChrome(): void;
   };
@@ -726,16 +723,13 @@ it('uses the adopted owner realm for intersection observation, token reads, and 
       },
     });
     try {
-      const privateMap = el as unknown as {
-        _map?: typeof fakeMap;
-        applyChoropleth(): void;
-      };
-      privateMap._map = fakeMap;
+      const privateMap = el['session'] as unknown as { map?: typeof fakeMap; fill: { applyChoropleth(): void; }; };
+      privateMap.map = fakeMap;
       el.choropleth = choropleth('owner-realm', [[0, '#000000']]);
-      privateMap.applyChoropleth();
+      privateMap.fill.applyChoropleth();
       expect(ownerStyleReads).to.be.greaterThan(0);
       expect(addedLayer?.paint?.['fill-opacity']).to.equal(0.42);
-      privateMap._map = undefined;
+      privateMap.map = undefined;
     } finally {
       if (originalGetComputedStyleDescriptor) {
         Object.defineProperty(frameWindow, 'getComputedStyle', originalGetComputedStyleDescriptor);

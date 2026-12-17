@@ -17,8 +17,12 @@ async function mountWithRecordingSource() {
   const writes: { kind: 'add' | 'set' | 'update'; value: unknown }[] = [];
   const sources = new Map<string, { setData(data: unknown): void; updateData(diff: unknown): void }>();
   const layers = new Set<string>();
-  const seam = el as unknown as { _map: unknown; _styleLoaded: boolean; applyDataLayers(): void; reconcileGeneratedLayers(): void };
-  seam._map = {
+  const seam = el['session'] as unknown as {
+    map: unknown; styleLoaded: boolean;
+    layers: { applyDataLayers(): void; };
+    resources: { reconcileGeneratedLayers(): void };
+  };
+  seam.map = {
     getSource: (id: string) => sources.get(id),
     addSource(id: string, spec: { data: unknown }) {
       writes.push({ kind: 'add', value: spec.data });
@@ -30,8 +34,8 @@ async function mountWithRecordingSource() {
     getLayer: (id: string) => layers.has(id), addLayer(layer: { id: string }) { layers.add(layer.id); },
     setPaintProperty() {}, remove() {},
   };
-  seam._styleLoaded = true;
-  seam.reconcileGeneratedLayers = () => seam.applyDataLayers();
+  seam.styleLoaded = true;
+  seam.resources.reconcileGeneratedLayers = () => seam.layers.applyDataLayers();
   return { el, writes };
 }
 

@@ -314,12 +314,12 @@ assert.equal(
   `const meta = {\n  title: 'Charts/LiteChart',\n};`,
 );
 
-function storyFiles(directory) {
+function storyFiles(directory, suffix) {
   const files = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...storyFiles(path));
-    else if (entry.name.endsWith('.stories.ts')) files.push(path);
+    if (entry.isDirectory()) files.push(...storyFiles(path, suffix));
+    else if (entry.name.endsWith(suffix)) files.push(path);
   }
   return files;
 }
@@ -345,7 +345,11 @@ assert.deepEqual(rawStoryColors('PR #950 and #1999'), []);
 // A reference and a real colour in the same file: dropping references must not swallow the colour.
 assert.deepEqual(rawStoryColors('&#10003; then color: #abc'), ['#abc']);
 
-const stories = storyFiles(join(root, 'packages/lyra-ui/src/components'));
+// A component's CSF entry can also import renderers from the package's Storybook directory.
+const stories = [
+  ...storyFiles(join(root, 'packages/lyra-ui/src/components'), '.stories.ts'),
+  ...storyFiles(join(root, 'packages/lyra-ui/.storybook'), '.ts'),
+];
 const managerThemeImports = stories.filter((path) =>
   readFileSync(path, 'utf8').includes('.storybook/story-theme.js'),
 );

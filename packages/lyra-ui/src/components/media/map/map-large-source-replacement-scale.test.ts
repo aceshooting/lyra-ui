@@ -9,7 +9,7 @@ for (const count of [1, 1_000_000]) {
     const payload = (x: number) => count === 1 ? feature(x) : { type: 'FeatureCollection', features: new Array(count).fill(feature(x)) };
     const first = payload(0); const next = payload(1);
     const el = document.createElement('lr-map');
-    const seam = el as unknown as { pushGeoJson(source: unknown, id: string, data: unknown, projection: unknown): void };
+    const seam = el['session'].layers;
     let current: unknown; let writes = 0;
     const source = { setData(data: unknown) { current = data; writes++; } };
     seam.pushGeoJson(source, 'points', first, projectAdmittedGeoJson(first));
@@ -30,16 +30,20 @@ it('reconciles explicit mutable-source refresh once even when coalesced with a n
   let writes = 0; let currentX = -1;
   const sources = new Map<string, { setData(data: unknown): void }>(); const layers = new Set<string>();
   const feature = { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [0, 0] }, properties: {} };
-  const seam = el as unknown as { _map: unknown; _styleLoaded: boolean; applyDataLayers(): void; reconcileGeneratedLayers(): void };
+  const seam = el['session'] as unknown as {
+    map: unknown; styleLoaded: boolean;
+    layers: { applyDataLayers(): void; };
+    resources: { reconcileGeneratedLayers(): void };
+  };
   const apply = (data: unknown) => { writes++; currentX = (data as typeof feature).geometry.coordinates[0]!; };
-  seam._map = {
+  seam.map = {
     getSource: (id: string) => sources.get(id),
     addSource(id: string, spec: { data: unknown }) { apply(spec.data); sources.set(id, { setData: apply }); },
     getLayer: (id: string) => layers.has(id), addLayer(layer: { id: string }) { layers.add(layer.id); },
     setPaintProperty() {}, remove() {},
   };
-  seam._styleLoaded = true;
-  seam.reconcileGeneratedLayers = () => seam.applyDataLayers();
+  seam.styleLoaded = true;
+  seam.resources.reconcileGeneratedLayers = () => seam.layers.applyDataLayers();
   try {
     el.dataLayers = [{ sourceId: 'points', geojson: feature }]; await el.updateComplete;
     expect(currentX).to.equal(0);
@@ -48,7 +52,7 @@ it('reconciles explicit mutable-source refresh once even when coalesced with a n
     el.requestUpdate(); el.label = 'Updated map'; await el.updateComplete;
     expect(currentX).to.equal(7);
     expect(writes - before).to.equal(1);
-    seam.applyDataLayers(); expect(writes - before).to.equal(1);
+    seam.layers.applyDataLayers(); expect(writes - before).to.equal(1);
   } finally { el.remove(); }
 });
 
@@ -66,14 +70,18 @@ for (const field of ['geometry', 'bbox'] as const) {
       const point = (data as typeof collection).features[0]!;
       current = field === 'geometry' ? point.geometry.coordinates[0]! : point.bbox[2]!;
     };
-    const seam = el as unknown as { _map: unknown; _styleLoaded: boolean; applyDataLayers(): void; reconcileGeneratedLayers(): void };
-    seam._map = {
+    const seam = el['session'] as unknown as {
+      map: unknown; styleLoaded: boolean;
+      layers: { applyDataLayers(): void; };
+      resources: { reconcileGeneratedLayers(): void };
+    };
+    seam.map = {
       getSource: (id: string) => sources.get(id),
       addSource(id: string, spec: { data: unknown }) { apply(spec.data); sources.set(id, { setData: apply, updateData() { diffs++; } }); },
       getLayer: (id: string) => layers.has(id), addLayer(layer: { id: string }) { layers.add(layer.id); },
       setPaintProperty() {}, remove() {},
     };
-    seam._styleLoaded = true; seam.reconcileGeneratedLayers = () => seam.applyDataLayers();
+    seam.styleLoaded = true; seam.resources.reconcileGeneratedLayers = () => seam.layers.applyDataLayers();
     try {
       el.dataLayers = [{ sourceId: 'points', geojson: collection }]; await el.updateComplete;
       expect(writes).to.equal(1);

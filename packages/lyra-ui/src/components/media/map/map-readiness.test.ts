@@ -339,11 +339,11 @@ describe('lr-map public readiness', () => {
     element.overlays = { sources: [{ id: 'invalid', source: { type: 'geojson', data: () => undefined } }] };
     element.strings = { mapInitializationFailed: 'Map restoration unavailable' };
     let observations = 0; let peer: ReadinessMap | undefined;
-    const seam = element as unknown as { loadLibrary: () => Promise<unknown>; observeMapAllocation: () => void };
+    const seam = element as unknown as { loadLibrary: () => Promise<unknown> };
     seam.loadLibrary = async () => ({ Map: class extends ReadinessMap {
       constructor(options: Record<string, unknown>) { super(options); this.idle = true; peer = this; }
     } });
-    seam.observeMapAllocation = () => { observations++; };
+    element['session'].engine['observeMapAllocation'] = () => { observations++; };
     wrapper.append(element);
     await waitUntil(() => element.shadowRoot?.querySelector('[part="error"]') !== null && element.shadowRoot?.querySelector('[part="error"]') !== undefined);
     await element.updateComplete;

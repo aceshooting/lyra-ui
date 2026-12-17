@@ -161,7 +161,7 @@ describe('lr-map controls readiness', () => {
     const { element, peer } = await mount(el => { el.controls = { attribution: false }; });
     await element.whenControlsReady();
     const releases: ((constructor: typeof Control) => void)[] = [];
-    (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle =
+    element['session'].controls.controlLifecycle =
       new MapControlsLifecycle(() => new Promise(resolve => { releases.push(resolve); }));
     element.controls = { navigation: true, attribution: false };
     const first = element.whenControlsReady().then(() => 'resolved', (error: Error) => error.name);
@@ -185,7 +185,7 @@ describe('lr-map controls readiness', () => {
     const { element, peer, wrapper } = await mount(el => { el.controls = { attribution: false }; });
     await element.whenControlsReady();
     let release!: (constructor: typeof Control) => void;
-    (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle =
+    element['session'].controls.controlLifecycle =
       new MapControlsLifecycle(() => new Promise(resolve => { release = resolve; }));
     element.controls = { navigation: true, attribution: false };
     const pending = element.whenControlsReady().then(() => 'resolved', (error: Error) => error.name);
@@ -206,7 +206,7 @@ describe('lr-map controls readiness', () => {
       'mapControlUnavailable']);
     const { element, peer } = await mount(el => { el.controls = { attribution: false }; el.locale = 'zz'; });
     await element.whenControlsReady();
-    (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle = new MapControlsLifecycle(async kind => {
+    element['session'].controls.controlLifecycle = new MapControlsLifecycle(async kind => {
       if (kind === 'navigation') throw new Error('Sensitive peer detail');
       return Control;
     });
@@ -235,7 +235,7 @@ describe('lr-map controls readiness', () => {
   it('rejects unavailable default attribution and initialization failures', async () => {
     const { element } = await mount(el => { el.controls = { attribution: false }; });
     await element.whenControlsReady();
-    (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle = new MapControlsLifecycle(async () => undefined);
+    element['session'].controls.controlLifecycle = new MapControlsLifecycle(async () => undefined);
     element.controls = undefined;
     expect(await element.whenControlsReady().then(() => 'resolved', (error: Error) => error.name)).to.equal('MapReadinessError');
     const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);

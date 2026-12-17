@@ -32,7 +32,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | [Test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Following minors** | minor | [Test health](roadmap/test-health.md), [georeferenced models](roadmap/geospatial-scenes.md#p1) subject to GPU qualification, and demand-gated looks and locales. |
 | **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
 ### Open library work (prioritized)
@@ -49,9 +49,8 @@ Work below is sequenced for the 37.x minors.
    run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
    Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
    A2UI v1.0 once upstream stabilizes.
-3. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2):**
-   ship the reusable generic network-monitoring showcase. The [map adoption guide](roadmap/map-adoption.md)
-   covers moving from the raw engine to `lr-map`.
+3. **[Georeferenced models](roadmap/geospatial-scenes.md#p1)** need an on-demand renderer
+   for `lr-map.scene`, a fallback when rendering is unavailable and real-GPU qualification.
 4. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
@@ -74,7 +73,7 @@ Work below is sequenced for the 37.x minors.
 |---|---|
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
-| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance; open: [georeferenced models](roadmap/geospatial-scenes.md#p1) and the geospatial showcase. |
+| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and [georeferenced models](roadmap/geospatial-scenes.md#p1). |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-2x) | 100k-node progressive graph layout behind a real-GPU performance gate, and broader WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and

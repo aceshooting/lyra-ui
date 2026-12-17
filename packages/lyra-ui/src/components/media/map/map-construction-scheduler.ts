@@ -20,14 +20,14 @@ export interface MapConstructionPort {
 
 /** One construction attempt per connection, after both admission and caller readiness. */
 export class MapConstructionScheduler {
-  private active = false;
-  private ready = false;
-  private admitted = false;
-  private consumed = false;
-  private generation = 0;
-  private cancel?: Cancel;
-  private checkingConnection = false;
-  private waiting = false;
+  #active = false;
+  #ready = false;
+  #admitted = false;
+  #consumed = false;
+  #generation = 0;
+  #cancel?: Cancel;
+  #checkingConnection = false;
+  #waiting = false;
 
   /** `onDeferredChange` runs whenever {@link deferred} changes. */
   constructor(
@@ -37,59 +37,59 @@ export class MapConstructionScheduler {
   ) {}
 
   connect(mode: LyraMapInitialization = 'visible', delay?: number): void {
-    const generation = this.generation + 1;
+    const generation = this.#generation + 1;
     this.disconnect();
-    if (generation !== this.generation) return;
-    this.active = true;
-    this.ready = false;
-    this.consumed = false;
+    if (generation !== this.#generation) return;
+    this.#active = true;
+    this.#ready = false;
+    this.#consumed = false;
     this.reconfigure(mode, delay);
   }
 
   disconnect(): void {
-    this.active = false;
-    this.generation += 1;
-    this.setWaiting(false);
-    const cancel = this.cancel;
-    this.cancel = undefined;
-    cancel?.();
+    this.#active = false;
+    this.#generation += 1;
+    this.#setWaiting(false);
+    this.#cancelTrigger();
   }
 
   /** Whether construction already happened for this connection. */
-  get constructed(): boolean { return this.consumed; }
+  get constructed(): boolean { return this.#consumed; }
 
   /** Whether construction is waiting on an open-ended trigger: the host was observed outside the
    *  viewport (`visible`), or no input has arrived yet (`interaction`). Bounded waits (`idle`,
    *  `eager`) and a visibility check that has not reported yet are not deferred. */
-  get deferred(): boolean { return this.waiting; }
+  get deferred(): boolean { return this.#waiting; }
 
-  private setWaiting(waiting: boolean): void {
-    if (this.waiting === waiting) return;
-    this.waiting = waiting;
+  #cancelTrigger(): void {
+    const cancel = this.#cancel;
+    this.#cancel = undefined;
+    cancel?.();
+  }
+
+  #setWaiting(waiting: boolean): void {
+    if (this.#waiting === waiting) return;
+    this.#waiting = waiting;
     this.onDeferredChange?.();
   }
 
   reconfigure(mode: LyraMapInitialization, delay?: number): void {
-    const generation = ++this.generation;
-    const previous = this.cancel;
-    this.cancel = undefined;
-    previous?.();
-    if (generation !== this.generation || !this.active) return;
-    this.admitted = false;
-    this.setWaiting(false);
-    if (generation !== this.generation || !this.active || this.consumed || !this.port) return;
+    const generation = ++this.#generation;
+    this.#cancelTrigger();
+    if (generation !== this.#generation || !this.#active) return;
+    this.#admitted = false;
+    this.#setWaiting(false);
+    if (generation !== this.#generation || !this.#active || this.#consumed || !this.port) return;
     const admit = (): void => {
-      if (!this.active || generation !== this.generation || this.consumed) return;
-      this.admitted = true;
-      this.setWaiting(false);
-      if (!this.active || generation !== this.generation || this.consumed) return;
-      const cancel = this.cancel;
-      this.cancel = undefined;
-      cancel?.();
-      if (generation === this.generation) this.flush();
+      if (!this.#active || generation !== this.#generation || this.#consumed) return;
+      this.#admitted = true;
+      this.#setWaiting(false);
+      if (!this.#active || generation !== this.#generation || this.#consumed) return;
+      this.#cancelTrigger();
+      if (generation === this.#generation) this.#flush();
     };
     const defer = (): void => {
-      if (this.active && generation === this.generation && !this.admitted && !this.consumed) this.setWaiting(true);
+      if (this.#active && generation === this.#generation && !this.#admitted && !this.#consumed) this.#setWaiting(true);
     };
     if (mode === 'eager') admit();
     else {
@@ -97,36 +97,36 @@ export class MapConstructionScheduler {
       const cancel = mode === 'idle' ? this.port.idle(admit) : interaction ? interaction(admit, delay)
         : this.port.visible(admit, defer);
       // A scheduler may admit synchronously (for example absent IntersectionObserver).
-      if (generation !== this.generation || this.admitted || !this.active) cancel();
+      if (generation !== this.#generation || this.#admitted || !this.#active) cancel();
       else {
-        this.cancel = cancel;
+        this.#cancel = cancel;
         if (interaction) defer();
       }
     }
   }
 
   setReady(ready: boolean): void {
-    this.ready = ready;
-    this.flush();
+    this.#ready = ready;
+    this.#flush();
   }
 
-  private flush(followLatest = true): void {
-    if (!this.active || !this.ready || !this.admitted || this.consumed || !this.port || this.checkingConnection) return;
-    const generation = this.generation;
+  #flush(followLatest = true): void {
+    if (!this.#active || !this.#ready || !this.#admitted || this.#consumed || !this.port || this.#checkingConnection) return;
+    const generation = this.#generation;
     let connected: boolean;
-    this.checkingConnection = true;
+    this.#checkingConnection = true;
     try {
       connected = this.port.connected();
     } finally {
-      this.checkingConnection = false;
+      this.#checkingConnection = false;
     }
-    if (generation !== this.generation) {
+    if (generation !== this.#generation) {
       // Drain one newer synchronous admission without allowing a hostile predicate to loop forever.
-      if (followLatest) this.flush(false);
+      if (followLatest) this.#flush(false);
       return;
     }
-    if (!connected || !this.active || !this.ready || !this.admitted || this.consumed) return;
-    this.consumed = true;
+    if (!connected || !this.#active || !this.#ready || !this.#admitted || this.#consumed) return;
+    this.#consumed = true;
     this.construct();
   }
 }

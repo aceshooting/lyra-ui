@@ -161,7 +161,7 @@ describe('lr-map external data layers and labels', () => {
     const row = { kind: 'vector' as const, sourceId: 'roads', source: { url: 'https://example.test/vector.json' }, sourceLayer: 'roads', render: 'line' as const };
     const { element, peer } = await mount(el => { el.dataLayers = [row, { sourceId: 'geo', geojson: POINTS }]; });
     await load(element, peer); await element.whenIdle();
-    const internal = element as unknown as { externalSourceIds: Map<string, string> };
+    const internal = element['session'].layers;
     const id = internal.externalSourceIds.get('roads')!, source = peer.getSource(id);
     const target = { origin: 'data-layer' as const, source: 'roads', sourceLayer: 'roads', id: 7 };
     expect(element.setFeatureState(target, { selected: true })).to.equal(true);

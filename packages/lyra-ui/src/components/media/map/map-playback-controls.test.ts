@@ -250,7 +250,7 @@ describe('lr-map route transport', () => {
       el.playbackTrack = track;
     });
     const { position } = controls(map);
-    const instance = map as unknown as { syncMapSemantics(...args: unknown[]): void };
+    const instance = map['session'].chrome as unknown as { syncMapSemantics(...args: unknown[]): void };
     const original = instance.syncMapSemantics;
     let syncs = 0;
     instance.syncMapSemantics = function (this: unknown, ...args: unknown[]) { syncs++; return original.apply(this, args); };

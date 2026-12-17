@@ -37,8 +37,8 @@ it('paints a data layer fill and stroke from separate colors when both are given
       setPaintProperty(): void {},
       remove(): void {},
     };
-    const privateMap = el as unknown as { _map?: unknown; applyDataLayers(): void };
-    privateMap._map = fakeMap;
+    const privateMap = el['session'] as unknown as { map?: unknown; layers: { applyDataLayers(): void }; };
+    privateMap.map = fakeMap;
     el.dataLayers = [{
       sourceId: 'zones',
       geojson: { type: 'FeatureCollection', features: [] },
@@ -46,7 +46,7 @@ it('paints a data layer fill and stroke from separate colors when both are given
       strokeColor: 'rgb(9, 8, 7)',
     }] as never;
     await el.updateComplete;
-    privateMap.applyDataLayers();
+    privateMap.layers.applyDataLayers();
 
     const fill = added.find((layer) => layer.id.endsWith('-fill'));
     const line = added.find((layer) => layer.id.endsWith('-line'));
@@ -73,15 +73,15 @@ it('falls back through strokeColor to color to tone', async () => {
       setPaintProperty(): void {},
       remove(): void {},
     };
-    const privateMap = el as unknown as { _map?: unknown; applyDataLayers(): void };
-    privateMap._map = fakeMap;
+    const privateMap = el['session'] as unknown as { map?: unknown; layers: { applyDataLayers(): void }; };
+    privateMap.map = fakeMap;
     el.dataLayers = [{
       sourceId: 'zones',
       geojson: { type: 'FeatureCollection', features: [] },
       color: 'rgb(1, 2, 3)',
     }] as never;
     await el.updateComplete;
-    privateMap.applyDataLayers();
+    privateMap.layers.applyDataLayers();
 
     const line = added.find((layer) => layer.id.endsWith('-line'));
     expect(line?.paint['line-color'], 'an unset strokeColor follows color').to.equal('rgb(1, 2, 3)');
@@ -104,15 +104,15 @@ it('leaves a tone-only data layer painting exactly as before', async () => {
       setPaintProperty(): void {},
       remove(): void {},
     };
-    const privateMap = el as unknown as { _map?: unknown; applyDataLayers(): void };
-    privateMap._map = fakeMap;
+    const privateMap = el['session'] as unknown as { map?: unknown; layers: { applyDataLayers(): void }; };
+    privateMap.map = fakeMap;
     el.dataLayers = [{
       sourceId: 'zones',
       tone: 'success',
       geojson: { type: 'FeatureCollection', features: [] },
     }];
     await el.updateComplete;
-    privateMap.applyDataLayers();
+    privateMap.layers.applyDataLayers();
 
     const fill = added.find((layer) => layer.id.endsWith('-fill'));
     const line = added.find((layer) => layer.id.endsWith('-line'));
@@ -163,11 +163,10 @@ it('repaints applied layers once after an ancestor theme mutation without touchi
       },
       remove(): void {},
     };
-    const privateMap = el as unknown as {
-      _map?: unknown;
-      _styleLoaded: boolean;
-      _appliedFillLayerId?: string;
-      _appliedDataLayerIds: Map<string, string>;
+    const privateMap = el['session'] as unknown as {
+      map?: unknown; styleLoaded: boolean;
+      fill: { fillLayerId?: string; };
+      layers: { sourceIds: Map<string, string>; };
     };
     el.dataLayers = [{
       sourceId: 'zones',
@@ -175,10 +174,10 @@ it('repaints applied layers once after an ancestor theme mutation without touchi
       geojson: { type: 'FeatureCollection', features: [] },
     }];
     await el.updateComplete;
-    privateMap._map = fakeMap;
-    privateMap._styleLoaded = true;
-    privateMap._appliedFillLayerId = 'regions-fill';
-    privateMap._appliedDataLayerIds = new Map([['zones', 'lr-data-layer-0']]);
+    privateMap.map = fakeMap;
+    privateMap.styleLoaded = true;
+    privateMap.fill.fillLayerId = 'regions-fill';
+    privateMap.layers.sourceIds = new Map([['zones', 'lr-data-layer-0']]);
 
     wrapper.setAttribute('data-theme', 'dark');
     wrapper.style.setProperty('--lr-map-choropleth-fill-opacity', '0.42');
@@ -359,7 +358,7 @@ it('does not query the choropleth fill layer on click before it has been added t
   await waitUntil(() => el.map!.getLayer('vanishing-choropleth-fill') != null, 'layer never added', {
     timeout: 2000,
   });
-  // Deterministically reproduces "the click handler's own _appliedFillLayerId bookkeeping still
+  // Deterministically reproduces "the click handler's own fillLayerId bookkeeping still
   // names a layer, but that id no longer exists in the live style" -- previously this test tried
   // to observe that same state by reading el.map before its real async 'load' event (and
   // therefore applyChoropleth()) had fired, racing real browser/GL timing. That race was the
@@ -613,7 +612,7 @@ it('exposes every declarative marker as a named button and emits one immutable a
     events.push(event);
     details.push(event.detail);
   });
-  const privateMap = el as unknown as {
+  const privateMap = el['session'].markers as unknown as {
     configureMarkerInteraction(
       element: HTMLElement,
       activation: { id?: string; lngLat: readonly [number, number]; marker: LyraMapMarker },
@@ -724,7 +723,7 @@ it('provides shadow-local layout for MapLibre canvas, markers, and popups withou
   });
   setMapCanvasReadyCallback(el, resolveCanvas);
   document.body.append(el);
-  (el as unknown as { visible: boolean }).visible = true;
+  (el['session'].engine as unknown as { visible: boolean }).visible = true;
 
   try {
     const canvas = await canvasReady;

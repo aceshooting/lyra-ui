@@ -69,18 +69,18 @@ interface Entry {
  * No location trigger is called: native user activation alone starts geolocation.
  */
 export class MapControlsLifecycle {
-  private generation = 0;
-  private readonly entries = new Map<MapOwnedControlKind, Entry>();
+  #generation = 0;
+  readonly #entries = new Map<MapOwnedControlKind, Entry>();
 
   constructor(private readonly load: (kind: MapOwnedControlKind) => Promise<MapManagedControlConstructor | null | undefined>) {}
 
   async sync(map: MapControlLifecyclePeer, desired: ReadonlyMap<MapOwnedControlKind, NormalizedMapControlOptions>,
     context: MapControlLifecycleContext): Promise<void> {
-    const generation = ++this.generation;
+    const generation = ++this.#generation;
     const retired: Entry[] = [];
     // Clear ownership before any callback-capable native teardown. Pending imports are retried
     // rather than stranded when the same desired configuration is synchronized again.
-    for (const [kind, entry] of this.entries) {
+    for (const [kind, entry] of this.#entries) {
       const next = desired.get(kind);
       if (entry.map === map && entry.installed && next && (next.key === entry.options.key ||
         (entry.root && map.controlContainer && next.initialExpanded === entry.options.initialExpanded &&
@@ -88,58 +88,58 @@ export class MapControlsLifecycle {
         entry.context = context; entry.options = next;
         if (context.scene) entry.control?.setSceneContext?.(context.scene);
       }
-      else { this.entries.delete(kind); retired.push(entry); }
+      else { this.#entries.delete(kind); retired.push(entry); }
     }
-    for (const entry of retired) this.retire(entry);
-    if (generation !== this.generation || !this.validContext(context) || generation !== this.generation) return;
+    for (const entry of retired) this.#retire(entry);
+    if (generation !== this.#generation || !this.#validContext(context) || generation !== this.#generation) return;
     const pending: Entry[] = [];
     // Start every import together, but never let completion order determine native insertion.
     for (const [kind, options] of desired) {
-      if (generation !== this.generation) break;
-      if (this.entries.has(kind)) continue;
+      if (generation !== this.#generation) break;
+      if (this.#entries.has(kind)) continue;
       const entry: Entry = { map, options, context, installed: false, attempted: false, adding: false, subscribing: false,
         removed: false, retired: false, subscriptions: [] };
-      this.entries.set(kind, entry); pending.push(entry);
+      this.#entries.set(kind, entry); pending.push(entry);
     }
     const loaded = await Promise.all(pending.map(async entry => {
       try { return await this.load(entry.options.kind); } catch { return undefined; }
     }));
-    if (generation !== this.generation || !this.validContext(context)) return;
+    if (generation !== this.#generation || !this.#validContext(context)) return;
     const constructors = new Map(pending.map((entry, index) => [entry, loaded[index]]));
     const priority: readonly MapOwnedControlKind[] = ['navigation', 'scale', 'geolocate', 'globe', 'terrain', 'attribution'];
     for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
-      const ordered = priority.map(kind => this.entries.get(kind)).filter((entry): entry is Entry =>
+      const ordered = priority.map(kind => this.#entries.get(kind)).filter((entry): entry is Entry =>
         entry !== undefined && entry.options.position === corner).sort((a, b) => a.options.order - b.options.order);
       const order = corner.startsWith('bottom') ? ordered.reverse() : ordered;
       for (const entry of order) {
-        if (generation !== this.generation || !this.validContext(context)) return;
-        if (constructors.has(entry)) this.install(entry, constructors.get(entry));
+        if (generation !== this.#generation || !this.#validContext(context)) return;
+        if (constructors.has(entry)) this.#install(entry, constructors.get(entry));
       }
     }
     // Native bottom corners prepend; the resulting DOM and keyboard order is always top-to-bottom.
     for (const corner of ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const) {
-      if (generation !== this.generation || !this.validContext(context)) return;
-      const entries = priority.map(kind => this.entries.get(kind)).filter((entry): entry is Entry =>
+      if (generation !== this.#generation || !this.#validContext(context)) return;
+      const entries = priority.map(kind => this.#entries.get(kind)).filter((entry): entry is Entry =>
         entry !== undefined && entry.installed && entry.options.position === corner).sort((a, b) => a.options.order - b.options.order);
       for (let index = entries.length - 1; index >= 0; index--) {
         const entry = entries[index]!;
-        if (generation !== this.generation || !this.current(entry)) return;
+        if (generation !== this.#generation || !this.#current(entry)) return;
         try {
           const parent = map.controlContainer?.(corner);
-          if (generation !== this.generation || !this.current(entry)) return;
+          if (generation !== this.#generation || !this.#current(entry)) return;
           if (!parent || !entry.root) continue;
           const before = entries.slice(index + 1).find(next => next.root?.parentNode === parent)?.root ?? null;
           const root = entry.root;
           if (root.parentNode === parent && (before ? root.nextSibling === before : root.nextSibling === null)) continue;
-          if (generation !== this.generation || !this.current(entry)) return;
+          if (generation !== this.#generation || !this.#current(entry)) return;
           const restore = moveKeepingFocus(root, () => {
-            if (generation === this.generation && this.current(entry)) parent.insertBefore(root, before);
+            if (generation === this.#generation && this.#current(entry)) parent.insertBefore(root, before);
           });
-          if (generation !== this.generation || !this.current(entry)) return;
+          if (generation !== this.#generation || !this.#current(entry)) return;
           restore();
-          if (generation !== this.generation || !this.current(entry)) return;
+          if (generation !== this.#generation || !this.#current(entry)) return;
         } catch {
-          if (generation === this.generation && this.current(entry)) {
+          if (generation === this.#generation && this.#current(entry)) {
             try { entry.context.onFailure({ kind: entry.options.kind, code: 'control-failed' }); } catch { /* Caller owns feedback. */ }
           }
         }
@@ -149,22 +149,22 @@ export class MapControlsLifecycle {
 
   /** Kinds whose installation the latest synchronization still awaits; retained installed controls are excluded. */
   pendingKinds(): ReadonlySet<MapOwnedControlKind> {
-    return new Set([...this.entries].filter(([, entry]) => !entry.installed && !entry.retired).map(([kind]) => kind));
+    return new Set([...this.#entries].filter(([, entry]) => !entry.installed && !entry.retired).map(([kind]) => kind));
   }
 
   /** The exact root an installed owned control returned from its public `onAdd` hook. */
   ownedRoot(kind: MapOwnedControlKind): HTMLElement | undefined {
-    const entry = this.entries.get(kind);
+    const entry = this.#entries.get(kind);
     return entry?.installed && !entry.retired ? entry.root : undefined;
   }
 
   /** Applies the installation's preference on its first compact layout, including after credits load. */
   applyAttributionSeed(): boolean {
-    const entry = this.entries.get('attribution');
+    const entry = this.#entries.get('attribution');
     const seed = entry?.options.initialExpanded;
     const root = entry?.root;
     if (!entry?.installed || seed === undefined || entry.attributionSeedApplied ||
-      !root?.classList.contains('maplibregl-compact') || !this.current(entry)) return false;
+      !root?.classList.contains('maplibregl-compact') || !this.#current(entry)) return false;
     entry.attributionSeedApplied = true;
     // The peer uses both flags to display credits and to handle the next native activation.
     root.classList.toggle('maplibregl-compact-show', seed);
@@ -173,70 +173,70 @@ export class MapControlsLifecycle {
   }
 
   refreshSceneControls(): void {
-    for (const entry of this.entries.values()) if (this.current(entry)) entry.control?.refreshSceneControl?.();
+    for (const entry of this.#entries.values()) if (this.#current(entry)) entry.control?.refreshSceneControl?.();
   }
 
   /** Retire subscriptions before the caller removes the native map. Reusable after reconnect. */
   dispose(): void {
-    this.generation += 1;
-    const retired = [...this.entries.values()]; this.entries.clear();
-    for (const entry of retired) this.retire(entry);
+    this.#generation += 1;
+    const retired = [...this.#entries.values()]; this.#entries.clear();
+    for (const entry of retired) this.#retire(entry);
   }
 
-  private validContext(context: MapControlLifecycleContext): boolean {
+  #validContext(context: MapControlLifecycleContext): boolean {
     try { return context.isCurrent(); } catch { return false; }
   }
 
-  private current(entry: Entry): boolean {
-    const owned = (): boolean => !entry.retired && this.entries.get(entry.options.kind) === entry;
-    return owned() && this.validContext(entry.context) && owned();
+  #current(entry: Entry): boolean {
+    const owned = (): boolean => !entry.retired && this.#entries.get(entry.options.kind) === entry;
+    return owned() && this.#validContext(entry.context) && owned();
   }
 
-  private install(entry: Entry, Constructor: MapManagedControlConstructor | null | undefined): void {
+  #install(entry: Entry, Constructor: MapManagedControlConstructor | null | undefined): void {
     try {
-      if (!this.current(entry)) { this.release(entry); return; }
+      if (!this.#current(entry)) { this.#release(entry); return; }
       if (typeof Constructor !== 'function') throw new Error('Map control is unavailable.');
       const control: unknown = new Constructor(entry.options.kind === 'attribution' && entry.options.attributionOrder === 'declared'
-        ? this.declaredAttributionOptions(entry) : entry.options.options);
+        ? this.#declaredAttributionOptions(entry) : entry.options.options);
       if (control === null || (typeof control !== 'object' && typeof control !== 'function')) throw new Error('Map control is unavailable.');
       entry.control = control as MapManagedControl;
-      if (!this.current(entry)) { this.release(entry); return; }
+      if (!this.#current(entry)) { this.#release(entry); return; }
       if (entry.options.kind === 'globe' || entry.options.kind === 'terrain') {
         if (!entry.context.scene || typeof entry.control.setSceneContext !== 'function' || typeof entry.control.on !== 'function' || typeof entry.control.off !== 'function') throw new Error('Scene control is unavailable');
         entry.control.setSceneContext(entry.context.scene);
-        this.subscribe(entry, 'activate', action => { if (this.current(entry)) entry.context.onEvent({ kind: 'scene-action', action: action as MapSceneControlActivation }); });
-        if (!this.current(entry)) { this.release(entry); return; }
+        this.#subscribe(entry, 'activate', action => { if (this.#current(entry)) entry.context.onEvent({ kind: 'scene-action', action: action as MapSceneControlActivation }); });
+        if (!this.#current(entry)) { this.#release(entry); return; }
       }
       if (entry.options.kind === 'geolocate') {
         if (typeof entry.control.on !== 'function' || typeof entry.control.off !== 'function') throw new Error('Map control events are unavailable.');
-        this.subscribe(entry, 'error', event => {
-          if (!this.current(entry)) return;
+        this.#subscribe(entry, 'error', event => {
+          if (!this.#current(entry)) return;
           let code: unknown;
           try { if (event !== null && typeof event === 'object') code = (event as { readonly code?: unknown }).code; } catch { /* Native code unavailable. */ }
-          if (this.current(entry)) entry.context.onEvent({ kind: 'geolocate-error', code: mapGeolocationErrorCode(code) });
+          if (this.#current(entry)) entry.context.onEvent({ kind: 'geolocate-error', code: mapGeolocationErrorCode(code) });
         });
-        if (!this.current(entry)) { this.release(entry); return; }
-        this.subscribe(entry, 'outofmaxbounds', () => {
-          if (this.current(entry)) entry.context.onEvent({ kind: 'geolocate-out-of-bounds', code: 'out-of-bounds' });
+        if (!this.#current(entry)) { this.#release(entry); return; }
+        this.#subscribe(entry, 'outofmaxbounds', () => {
+          if (this.#current(entry)) entry.context.onEvent({ kind: 'geolocate-out-of-bounds', code: 'out-of-bounds' });
         });
-        if (!this.current(entry)) { this.release(entry); return; }
-        this.subscribe(entry, 'geolocate', event => {
-          if (!this.current(entry)) return;
+        if (!this.#current(entry)) { this.#release(entry); return; }
+        this.#subscribe(entry, 'geolocate', event => {
+          if (!this.#current(entry)) return;
           const position = geolocatedPosition(event);
-          if (this.current(entry)) entry.context.onEvent(Object.freeze({ kind: 'geolocate-success', ...position }));
+          if (this.#current(entry)) entry.context.onEvent(Object.freeze({ kind: 'geolocate-success', ...position }));
         });
-        if (!this.current(entry)) { this.release(entry); return; }
+        if (!this.#current(entry)) { this.#release(entry); return; }
       }
       const onAdd = entry.control.onAdd;
-      if (!this.current(entry)) { this.release(entry); return; }
+      if (!this.#current(entry)) { this.#release(entry); return; }
       const descriptor = Object.getOwnPropertyDescriptor(entry.control, 'onAdd');
-      if (!this.current(entry)) { this.release(entry); return; }
+      if (!this.#current(entry)) { this.#release(entry); return; }
       try {
         // Public native lifecycle hook yields the exact owned root; no private peer fields are read.
         if (onAdd) entry.control.onAdd = function (...args: unknown[]): HTMLElement {
           const root = onAdd.apply(this, args); entry.root = root; return root;
         };
-        if (!this.current(entry)) { this.release(entry); return; }
+        if (!this.#current(entry)) { this.#release(entry); return; }
         entry.attempted = true; entry.adding = true;
         entry.map.addControl(entry.control, entry.options.position);
       } finally {
@@ -248,18 +248,18 @@ export class MapControlsLifecycle {
         } finally {
           entry.adding = false;
           // Reentrant teardown during addControl cannot assume native installation has finished.
-          if (entry.retired) this.retire(entry);
+          if (entry.retired) this.#retire(entry);
         }
       }
-      if (!this.current(entry)) { this.release(entry); return; }
+      if (!this.#current(entry)) { this.#release(entry); return; }
       entry.installed = true;
       if (entry.options.kind === 'attribution') this.applyAttributionSeed();
-      if (!this.current(entry)) this.release(entry);
+      if (!this.#current(entry)) this.#release(entry);
     } catch {
-      const report = this.current(entry);
-      const generation = this.generation;
-      this.release(entry);
-      if (report && generation === this.generation && this.validContext(entry.context) && generation === this.generation) {
+      const report = this.#current(entry);
+      const generation = this.#generation;
+      this.#release(entry);
+      if (report && generation === this.#generation && this.#validContext(entry.context) && generation === this.#generation) {
         try { entry.context.onFailure({ kind: entry.options.kind, code: 'control-failed' }); } catch { /* Caller owns feedback. */ }
       }
     }
@@ -270,7 +270,7 @@ export class MapControlsLifecycle {
    * entry with every credit in declared order, composed from the current style each time. When
    * composition is unavailable or fails, the admitted custom credits keep the renderer's order.
    */
-  private declaredAttributionOptions(entry: Entry): Record<string, unknown> {
+  #declaredAttributionOptions(entry: Entry): Record<string, unknown> {
     const options = entry.options.options, admitted = options['customAttribution'];
     const custom = customAttributionList(admitted);
     return Object.defineProperty({ ...options }, 'customAttribution', { enumerable: true, get: (): unknown => {
@@ -280,20 +280,20 @@ export class MapControlsLifecycle {
     } });
   }
 
-  private subscribe(entry: Entry, type: string, callback: (event: unknown) => void): void {
+  #subscribe(entry: Entry, type: string, callback: (event: unknown) => void): void {
     // Journal before on(): it can register then throw or synchronously reenter teardown.
     entry.subscriptions.push({ type, callback });
     entry.subscribing = true;
     try { entry.control!.on!(type, callback); }
-    finally { entry.subscribing = false; if (entry.retired) this.retire(entry); }
+    finally { entry.subscribing = false; if (entry.retired) this.#retire(entry); }
   }
 
-  private release(entry: Entry): void {
-    if (this.entries.get(entry.options.kind) === entry) this.entries.delete(entry.options.kind);
-    this.retire(entry);
+  #release(entry: Entry): void {
+    if (this.#entries.get(entry.options.kind) === entry) this.#entries.delete(entry.options.kind);
+    this.#retire(entry);
   }
 
-  private retire(entry: Entry): void {
+  #retire(entry: Entry): void {
     entry.retired = true;
     if (entry.subscribing) return;
     const subscriptions = entry.subscriptions.splice(0);

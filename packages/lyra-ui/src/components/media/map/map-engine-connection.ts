@@ -1,0 +1,762 @@
+import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { finiteRange } from '../../../internal/numbers.js';
+import { registerMapCameraSession } from '../../../internal/map-camera-session.js';
+import { registerMapCustomLayers } from '../../../internal/map-custom-layer-attachment.js';
+import { notifyMapCanvasReady } from '../../../internal/map-canvas-ready.js';
+import { loadMaplibre, type MapLibreMapCapability } from './map-loader.js';
+import { flattenedParentElement } from '../../../internal/composed-tree.js';
+import { mapCoordinates, mapOwnValue, renderedSizeKey } from './map-readers.js';
+import type { MapHashCamera } from './map-hash.js';
+import {
+  createMapConstructionScheduler,
+  type MapConstructionScheduler,
+  type LyraMapInitialization,
+} from './map-construction-scheduler.js';
+import type { LyraMapStyleSpecification } from './map-empty-style.js';
+import { activeElementIn } from '../../../internal/active-element.js';
+import { readPeerCamera } from './map-fit.js';
+import { ownerWindow } from './map-paint-color.js';
+import type { LyraMapReadinessDetail, LyraMapViewChangeSource } from './map-types.js';
+import type { MapHost, MapServices } from './map-session-context.js';
+import { FIT_EVENT_KEY, COMMAND_EVENT_KEY, ZERO_CAMERA_PADDING } from './map-camera-controller.js';
+import { SESSION_COMMAND_EVENT_KEY } from './map-camera-ownership.js';
+import { EMPTY_STYLE_LAYERS, EMPTY_STYLE_SOURCES } from './map-feature-bindings.js';
+
+/** Probes for a real WebGL2 context without ever touching maplibre-gl's own (unreliable) failure
+ *  path -- see the call site in `tryConstructMap()`. */
+export function supportsWebGL2(host: Element): boolean {
+  try {
+    const context = host.ownerDocument.createElement('canvas').getContext('webgl2');
+    if (!context) return false;
+    try {
+      context.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Capability detection succeeded; explicit release is best-effort on partial implementations.
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type MapFailureReason =
+  | 'missing-peer'
+  | 'style-required'
+  | 'webgl-unavailable'
+  | 'initialization-failed';
+
+export function hasMapStyle(style: LyraMapStyleSpecification | string | undefined): boolean {
+  return typeof style === 'string' ? style.trim().length > 0 : style !== undefined;
+}
+
+declare module './map-session-context.js' {
+  interface MapServices { readonly engine: MapEngineConnection; }
+}
+
+type Session = Pick<MapServices, 'connection' | 'map' | 'library' | 'styleGeneration'
+  | 'styleLoaded' | 'anchors' | 'camera' | 'chrome' | 'controls' | 'controlsReadiness' | 'drawing'
+  | 'featureLoads' | 'image' | 'layers' | 'lease' | 'updating' | 'markers' | 'model'
+  | 'paint' | 'peerEvents' | 'playback' | 'pointer' | 'readiness' | 'resources' | 'scene' | 'state'
+  | 'symbols' | 'view'>;
+
+export class MapEngineConnection {
+  constructor(private readonly session: Session, private readonly host: MapHost) {}
+
+  get initializationMode(): LyraMapInitialization {
+    const mode = this.host.initialization;
+    return mode === 'idle' || mode === 'eager' || mode === 'interaction' ? mode : 'visible';
+  }
+  /** Whether the base and mirrored host report `aria-busy="true"`: from connection until the map
+   * is built or fails, except while construction waits on an open-ended trigger (off-screen
+   * `visible`, `interaction` before input). Deferral is not loading, even while the peer prefetches. */
+  get constructionBusy(): boolean {
+    const { view } = this.session;
+    if (this.constructionScheduler?.deferred === true && !this.session.map) return false;
+    return view.loading || (!this.session.map && !view.failure && !this.awaitingActivation);
+  }
+  /** An `interaction` map waiting for its first input, with its activation button rendered. */
+  get awaitingActivation(): boolean {
+    const { view } = this.session;
+    return this.initializationMode === 'interaction' && !this.session.map && !view.failure && !view.loading &&
+      this.constructionScheduler?.constructed !== true;
+  }
+
+  private usesDarkBasemap(): boolean {
+    const view = ownerWindow(this.host);
+    const schemes = view?.getComputedStyle(this.host).colorScheme.split(/\s+/) ?? [];
+    const light = schemes.includes('light'), dark = schemes.includes('dark');
+    if (light !== dark) return dark;
+    // Without the theme stylesheet the style API still publishes its resolved mode on the scope.
+    for (let scope: Element | null = this.host; scope; scope = flattenedParentElement(scope)) {
+      const mode = scope.getAttribute('data-lr-theme') ?? scope.getAttribute('data-lr-mode');
+      if (mode === 'light' || mode === 'dark') return mode === 'dark';
+      if (mode === 'system') break;
+    }
+    return !!view?.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  }
+
+  selectBasemap(): void {
+    const { view } = this.session;
+    const selected = this.host.mapStyleDark !== undefined && this.host.isConnected && this.usesDarkBasemap()
+      ? this.host.mapStyleDark : this.host.mapStyle;
+    if (selected !== view.activeMapStyle) view.activeMapStyle = selected;
+  }
+
+  // Scheduler admission is connection-owned and does not construct while detached.
+  private visible = false;
+  constructionScheduler?: MapConstructionScheduler;
+  constructionMode: LyraMapInitialization = 'visible';
+  constructionDelay?: number;
+  /** True only after WebGL2 has been proved in the current owner-document realm. */
+  webglReady = false;
+  #mapResizeObserver?: ResizeObserver;
+  #observedMapContainer?: HTMLElement;
+  pendingMapLoad = false;
+  mapLoadEmitted = false;
+
+  connect(): void {
+    const { host, session } = this;
+    const { playback, anchors, lease, scene, view, camera } = session;
+    this.selectBasemap();
+    if (!playback.player && playback.points.length) playback.resetPlayback();
+    // A same-task DOM move keeps the native map, its camera, markers and custom layers.
+    if (this.detached.cancel()) { this.resumeAfterMove(); return; }
+    const ownerWindow = host.ownerDocument.defaultView;
+    if (ownerWindow) for (const announcer of session.drawing.announcers) announcer.setTimerHost(ownerWindow);
+    const generation = ++session.connection;
+    // A reconnect retries an anchor runtime whose import failed.
+    if (anchors.load === 'failed') anchors.load = undefined;
+    session.pointer.observeState();
+    anchors.syncAnchorAvoidance();
+    anchors.syncControlsAvoidance();
+    lease.unregister?.();
+    lease.unregister = registerMapCameraSession(host, { acquire: callbacks => lease.acquire(callbacks) });
+    scene.unregisterCustomLayers?.();
+    scene.unregisterCustomLayers = registerMapCustomLayers(host, { acquire: callbacks => scene.acquireCustomLayer(callbacks) });
+    // A reconnect is a new, owner-realm initialization transaction: the scene it connects next
+    // must not report the previous connection's failure.
+    view.failure = undefined;
+    view.loading = true;
+    this.webglReady = false;
+    scene.connect();
+    session.readiness.reset();
+    session.controlsReadiness.reset();
+    this.initializationFailedControls = false;
+    camera.hashRuntimeFailed = false;
+    session.model.loadFailed = false;
+    camera.syncHash();
+    this.visible = false;
+    this.constructionScheduler?.disconnect();
+    const scheduler = createMapConstructionScheduler(host, () => {
+      if (!host.isConnected || session.connection !== generation || this.constructionScheduler !== scheduler) return;
+      this.visible = true;
+      const activator = activeElementIn(host.shadowRoot)?.matches?.('[part="initialization-activate"]') === true;
+      this.tryConstructMap();
+      // The activation button is about to disappear; hand its focus to the map region it started.
+      if (activator && session.map) { try { session.map.getCanvas()?.focus?.({ preventScroll: true }); } catch { /* Focus stays put. */ } }
+      view.scheduleAfterUpdate(() => {
+        if (host.isConnected && session.connection === generation && this.constructionScheduler === scheduler) host.requestUpdate('constructionRevision', null);
+      }, `map-construction-${generation}`);
+    }, () => {
+      // Deferral only changes the busy state; the next render reports it. A reconfiguration from
+      // updated() reports it after that update rather than scheduling one inside it.
+      const refresh = (): void => {
+        if (host.isConnected && session.connection === generation && this.constructionScheduler === scheduler) host.requestUpdate('constructionRevision', null);
+      };
+      if (session.updating) view.scheduleAfterUpdate(refresh, `map-construction-deferral-${generation}`);
+      else refresh();
+    });
+    this.constructionScheduler = scheduler;
+    this.constructionMode = this.initializationMode;
+    this.constructionDelay = view.safeInitializationDelay;
+    scheduler.connect(this.constructionMode, this.constructionDelay);
+    void (async () => {
+      let mod: Awaited<ReturnType<typeof loadMaplibre>>;
+      try {
+        mod = await view.loadLibrary(host.engine);
+      } catch {
+        if (generation === session.connection && host.isConnected) {
+          this.failInitialization('missing-peer');
+        }
+        return;
+      }
+      if (generation !== session.connection || !host.isConnected) return;
+      view.loading = false;
+      // Check WebGL2 alongside the library load so failure and loading settle in one render, even when
+      // construction is deferred.
+      if (!mod) {
+        this.failInitialization('missing-peer');
+        return;
+      }
+      // Retain the successfully-loaded peer even when configuration is not ready yet, so assigning
+      // `mapStyle` later can retry without a second import or reconnect.
+      session.library = mod;
+      if (!hasMapStyle(view.activeMapStyle)) {
+        this.failInitialization('style-required');
+        return;
+      }
+      if (!supportsWebGL2(host)) {
+        this.failInitialization('webgl-unavailable');
+        return;
+      }
+      this.webglReady = true;
+      // `[part="container"]` only exists once `loading` flips to `false` and
+      // Lit re-renders — wait for that render to land before querying it.
+      await host.updateComplete;
+      if (generation !== session.connection || !view.containerEl || !host.isConnected) return;
+      this.constructionScheduler?.setReady(true);
+    })();
+  }
+
+  readonly detached = new DeferredTeardown(() => this.#releaseConnection());
+
+  /** A same-task move keeps the connection; only state derived from the new ancestry is re-read. */
+  private resumeAfterMove(): void {
+    const { view, pointer, camera, anchors } = this.session;
+    const blocked = view.interactionBlocked;
+    pointer.observeState();
+    const observer = pointer.observer;
+    if (view.interactionBlocked !== blocked) pointer.applyState(() => this.host.isConnected && pointer.observer === observer);
+    if (camera.canvasAllocationController) { camera.releaseCanvasAllocation(); camera.syncCanvasAllocation(); }
+    anchors.anchorAvoidance?.refresh();
+    anchors.controlsAvoidance?.refresh();
+  }
+
+  /** A genuine disconnect's teardown; a same-task DOM move cancels it. */
+  #releaseConnection(): void {
+    const { camera, playback, anchors, drawing, lease, scene } = this.session;
+    camera.deferredEpoch += 1;
+    camera.deferredWork = [];
+    playback.player?.dispose();
+    playback.player = undefined;
+    anchors.anchorAvoidance?.disconnect();
+    anchors.controlsAvoidance?.disconnect();
+    for (const announcer of drawing.announcers) announcer.cancel();
+    drawing.progressState = [undefined, undefined];
+    camera.releaseCanvasAllocation();
+    this.session.pointer.stopObservingState();
+    lease.release('disconnect');
+    lease.unregister?.(); lease.unregister = undefined;
+    scene.unregisterCustomLayers?.(); scene.unregisterCustomLayers = undefined;
+    // Disconnection removes custom layers permanently, before the native map is disposed.
+    scene.notifyCustomLayers(callbacks => callbacks.released());
+    scene.customLayerCallbacks.clear();
+    scene.close();
+    camera.hashOwner?.dispose();
+    this.disposeMap();
+    this.constructionScheduler?.disconnect();
+    this.constructionScheduler = undefined;
+    // A reconnect loads the engine for the then-current `engine` again; a module retained from
+    // this connection must not construct a map before that load settles.
+    this.session.library = undefined;
+    this.initializationFailedControls = false;
+  }
+
+  failureMessage(reason: MapFailureReason = this.session.view.failure ?? 'initialization-failed'): string {
+    switch (reason) {
+      case 'missing-peer': return this.session.view.localize('mapMissingLibrary', undefined, {
+        package: this.host.engine === 'maplibre' ? 'maplibre-gl' : '@aceshooting/lyra-map',
+      });
+      case 'style-required': return this.session.view.localize('mapStyleRequired');
+      case 'webgl-unavailable': return this.session.view.localize('mapWebglUnavailable');
+      case 'initialization-failed': return this.session.view.localize('mapInitializationFailed');
+    }
+  }
+
+  /** Whether the controls barrier was failed by initialization rather than by a control itself. */
+  initializationFailedControls = false;
+
+  failInitialization(reason: MapFailureReason, partialMap?: MapLibreMapCapability): void {
+    const session = this.session;
+    const { view } = session;
+    const connection = session.connection, generation = session.styleGeneration, style = view.activeMapStyle;
+    session.readiness.fail();
+    session.controlsReadiness.fail();
+    this.initializationFailedControls = true;
+    try {
+      if (partialMap) session.peerEvents.clear(partialMap);
+      partialMap?.remove();
+    } catch {
+      // A partially-created peer instance may not have completed enough setup to remove cleanly.
+    }
+    this.disposeMap(false);
+    const publish = (): void => {
+      if (!this.host.isConnected || session.connection !== connection || session.styleGeneration !== generation || view.activeMapStyle !== style || session.map) return;
+      view.loading = false;
+      view.failure = reason;
+      view.announcements.announceAssertive(this.failureMessage(reason));
+    };
+    if (session.updating) view.scheduleAfterUpdate(publish, `map-initialization-failure-${connection}-${generation}`);
+    else publish();
+  }
+
+  scheduleStyleRequiredFailure(): void {
+    const session = this.session;
+    const { view } = session;
+    const generation = session.connection;
+    const module = session.library;
+    view.scheduleAfterUpdate(() => {
+      if (!this.host.isConnected || generation !== session.connection || module !== session.library || hasMapStyle(view.activeMapStyle)) return;
+      this.failInitialization('style-required');
+    }, 'map-style-required');
+  }
+
+  private disposeMap(cancelReadiness = true): void {
+    const { scene, lease, controls, image, view, drawing, resources, pointer, state, chrome,
+      symbols, layers, anchors, camera } = this.session;
+    scene.stopRender();
+    scene.notifyCustomLayers(callbacks => callbacks.mapRemoved());
+    lease.release('engine');
+    controls.sceneConfiguration?.cancel();
+    controls.sceneControlsRequestPending = false;
+    controls.setSceneControlIssue(false);
+    image.cancelImageExport();
+    image.pendingExportIssue = false;
+    if (!this.host.isConnected) view.exportIssue = false;
+    else image.publishExportIssue(false);
+    drawing.cancel('disconnect');
+    drawing.controller?.cancelResources();
+    if (cancelReadiness) { this.session.readiness.cancel(); this.session.controlsReadiness.cancel(); }
+    resources.cancelPreparation();
+    pointer.cleanup?.(); pointer.cleanup = undefined;
+    resources.committedInputs = undefined;
+    pointer.cursor.clear(); pointer.hovered = undefined; pointer.endPointerReports(false);
+    state.routes?.dispose(); state.routes = undefined; state.router.configure([]);
+    if (state.load === 'failed') state.load = undefined;
+    state.requested = false; state.stateRoutes = []; pointer.interactions = []; state.sourceIdentities.clear(); view.featureStateIssue = false;
+    resources.preparedSignature = undefined;
+    this.pendingMapLoad = false;
+    this.mapLoadEmitted = false;
+    resources.rebuildLayers = false;
+    this.#stopObservingMapAllocation();
+    chrome.stopObservingPeerChrome();
+    resources.optionalStarted = false;
+    controls.controlLifecycle?.dispose();
+    controls.removeLayersControl();
+    controls.layersConfig = undefined;
+    controls.controlPeer = undefined;
+    chrome.attributionState = undefined;
+    controls.setControlOutlines([]);
+    symbols.pointImages?.clear();
+    symbols.pointImages = undefined;
+    if (this.session.map) this.session.peerEvents.clear(this.session.map);
+    try {
+      this.session.map?.remove();
+    } catch {
+      // Teardown is best-effort for a peer instance that failed partway through initialization.
+    }
+    this.session.map = undefined;
+    this.session.markers.clear();
+    view.drawingIssue = undefined;
+    drawing.controller?.disposeResources();
+    resources.ownedFeatures?.dispose();
+    resources.externalFeatures?.dispose();
+    resources.externalSourceEffects?.dispose(); resources.externalSourceEffects = undefined;
+    resources.externalStarted = false;
+    layers.externalSourceIds.clear();
+    layers.plannedDataLayerIds.clear(); layers.appliedRowRanges.clear(); view.dataLayerIssue = false; this.session.model.pendingDataLayerIssue = false; view.styleIssue = false; layers.groupOrderActive = false; layers.basemapOrder?.reset(); this.session.paint.drawingThemePending = false;
+    controls.setControlIssue(undefined);
+    anchors.controller?.dispose(); anchors.childAnchors?.dispose();
+    camera.cancelMoveReport();
+    camera.appliedPadding = ZERO_CAMERA_PADDING;
+    this.session.styleLoaded = false;
+    state.styleLayers = EMPTY_STYLE_LAYERS; state.styleSources = EMPTY_STYLE_SOURCES;
+    camera.boxZoomSettling = false;
+    camera.reflected = undefined;
+    symbols.appliedPointIcons.clear();
+    layers.forgetApplied();
+  }
+
+  adopted(): void {
+    const host = this.host;
+    const { camera, scene, lease, view } = this.session;
+    camera.releaseCanvasAllocation();
+    if (host.isConnected) camera.syncCanvasAllocation();
+    this.session.pointer.observeState();
+    if (scene.document && scene.document !== host.ownerDocument) {
+      lease.release('disconnect');
+      scene.close();
+      if (host.isConnected) scene.connect();
+    }
+    view.hostDescription.adopted();
+    this.#stopObservingMapAllocation();
+    this.session.chrome.stopObservingPeerChrome();
+    view.announcements.adopted();
+    const ownerWindow = host.ownerDocument.defaultView;
+    if (ownerWindow) for (const announcer of this.session.drawing.announcers) announcer.setTimerHost(ownerWindow);
+    if (this.session.map && view.containerEl && host.isConnected) {
+      this.observeMapAllocation(this.session.map, view.containerEl);
+    }
+  }
+
+  /** Construct once when both the library and the configured initialization trigger are ready. */
+  tryConstructMap(): void {
+    const host = this.host;
+    const { view, camera, controls, peerEvents, pointer, drawing, lease, anchors, chrome } = this.session;
+    if (this.session.updating) {
+      const connection = this.session.connection;
+      view.scheduleAfterUpdate(() => {
+        if (host.isConnected && this.session.connection === connection) this.tryConstructMap();
+      }, `map-construct-${connection}`);
+      return;
+    }
+    if (
+      this.session.map ||
+      !this.session.library ||
+      !this.webglReady ||
+      !view.containerEl ||
+      !this.visible ||
+      !host.isConnected
+    ) return;
+    if (!hasMapStyle(view.activeMapStyle)) {
+      this.scheduleStyleRequiredFailure();
+      return;
+    }
+    // Require WebGL2 before construction. MapLibre can emit a GPU error and return a map without a
+    // painter, which then crashes on removal.
+    camera.syncCanvasAllocation();
+    const mod = this.session.library;
+    const authoredCenter = host.center, authoredZoom = host.zoom, option = camera.hashOption;
+    camera.syncHash();
+    // A requested URL field is read before construction, so wait for its ownership runtime.
+    if (!camera.hashOwner && camera.hashRequested() && !camera.hashRuntimeFailed) return;
+    // Rows and the choropleth project before construction, so the first style load and the
+    // initial fit see them; their runtime's arrival retries construction.
+    if (this.session.model.runtimePending()) return;
+    const initialHash = camera.hashOwner?.read() ?? { status: 'disabled' as const };
+    const hashCamera: MapHashCamera | undefined = initialHash.status === 'camera' ? initialHash.camera : undefined;
+    let candidate: MapLibreMapCapability | undefined;
+    try {
+      candidate = new mod.Map({
+        container: view.containerEl,
+        style: view.activeMapStyle as never,
+        center: hashCamera ? [...hashCamera.center] : camera.safeCenter,
+        zoom: hashCamera ? finiteRange(hashCamera.zoom, view.safeZoom, ...view.zoomLimits) : view.safeZoom,
+        ...(view.zoomLimitsRequested ? { minZoom: view.zoomLimits[0], maxZoom: view.zoomLimits[1] } : {}),
+        ...(hashCamera ? { bearing: hashCamera.bearing, pitch: hashCamera.pitch } : {}),
+        attributionControl: false,
+        ...(typeof host.renderWorldCopies === 'boolean'
+          ? { renderWorldCopies: host.renderWorldCopies }
+          : {}),
+        ...(host.refreshExpiredTiles === false ? { refreshExpiredTiles: false } : {}),
+        locale: {
+          'Map.Title': this.session.markers.effectiveMapLabel,
+          'Marker.Title': view.localize('mapMarker'),
+          'Popup.Close': view.localize('close'),
+          'AttributionControl.ToggleAttribution': view.localize('mapToggleAttribution'),
+          'AttributionControl.MapFeedback': view.localize('mapFeedback'),
+          'NavigationControl.ZoomIn': view.localize('zoomIn'),
+          'NavigationControl.ZoomOut': view.localize('zoomOut'),
+          'NavigationControl.ResetBearing': view.localize('mapResetNorth'),
+          ...controls.controlLocale(),
+        },
+      });
+      // Install every component-owned handler before publishing the instance. A constructor or
+      // setup failure therefore leaves no half-live map reachable through the public getter.
+      peerEvents.subscribe(candidate, 'error', event => {
+        if (this.session.map !== candidate) return;
+        // Only an engine that never loaded a style fails initialization. Once this instance has
+        // loaded, a style, sprite, glyph or tile failure during a basemap swap keeps the map.
+        if (!this.session.styleLoaded && !this.mapLoadEmitted) { this.failInitialization('initialization-failed'); return; }
+        console.error('lr-map:', event?.error ?? event);
+      });
+      peerEvents.subscribe(candidate, 'load', () => {
+        if (this.session.map !== candidate || this.mapLoadEmitted) return;
+        this.pendingMapLoad = true;
+        this.flushMapLoad(candidate);
+        void this.session.readiness.whenStyleReady().then(() => {
+          this.flushMapLoad(candidate);
+        }, () => undefined);
+      });
+      peerEvents.subscribe(candidate, 'click', event => { if (this.session.map === candidate) pointer.handleMapInteraction('click', event); });
+      peerEvents.subscribe(candidate, 'contextmenu', event => { if (this.session.map === candidate) pointer.handleMapInteraction('contextmenu', event); });
+      peerEvents.subscribe(candidate, 'mousemove', event => {
+        if (this.session.map !== candidate) return;
+        pointer.keyboardReadoutCanvas = undefined;
+        pointer.schedulePointerReport(candidate!, event);
+        drawing.controller?.preview(mapCoordinates(mapOwnValue(event, 'lngLat')));
+        pointer.handleMapInteraction('mousemove', event);
+      });
+      peerEvents.subscribe(candidate, 'mouseout', () => {
+        if (this.session.map === candidate) { pointer.clearMapHover(); pointer.endPointerReports(); drawing.controller?.preview(undefined); }
+      });
+      peerEvents.subscribe(candidate, 'movestart', (event: Readonly<Record<string, unknown>> | undefined) => {
+        if (this.session.map !== candidate) return;
+        pointer.dismissCoordinateMenu(); view.hoverReadout.clear();
+        if (event?.['originalEvent']) camera.clusterZoomToken += 1;
+        lease.movement(event);
+      });
+      peerEvents.subscribe(candidate, 'boxzoomstart', event => {
+        if (this.session.map !== candidate) return;
+        camera.clusterZoomToken += 1; lease.movement(event);
+      });
+      for (const eventName of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
+        peerEvents.subscribe(candidate, eventName, event => { if (this.session.map === candidate) { pointer.dismissCoordinateMenu(); lease.movement(event); } });
+      }
+      peerEvents.subscribe(candidate, 'boxzoomend', () => {
+        if (this.session.map === candidate) camera.boxZoomSettling = true;
+      });
+      peerEvents.subscribe(candidate, 'move', () => {
+        if (this.session.map === candidate) { pointer.dismissCoordinateMenu(); anchors.controller?.invalidate(); anchors.childAnchors?.invalidate(); camera.scheduleMoveReport(candidate!); drawing.controller?.scheduleHandles(); }
+      });
+      peerEvents.subscribe(candidate, 'moveend', (event) => {
+        if (this.session.map !== candidate) return;
+        camera.flushMoveReport(candidate!);
+        camera.writeHash(candidate!);
+        if (this.session.map !== candidate) return;
+        if (pointer.keyboardReadoutCanvas) pointer.refreshKeyboardReadout(candidate!);
+        // Report tagged fits and gestures. Box zoom tags only boxzoomend, so its next untagged moveend
+        // settles the animation. Ignore host writes, resizes and direct peer moves.
+        const fit = event?.[FIT_EVENT_KEY] === camera.fitToken;
+        const session = lease.owner;
+        const sessionMarker = event?.[SESSION_COMMAND_EVENT_KEY];
+        const sessionAction = session?.active && session.active.marker === sessionMarker ? session.active : undefined;
+        const sessionStopping = sessionMarker !== undefined && session?.stopping === sessionMarker;
+        const command = event?.[COMMAND_EVENT_KEY] === camera.commandToken || sessionAction !== undefined || sessionStopping;
+        const afterBoxZoom = !fit && !command && camera.boxZoomSettling;
+        if (!fit && !command) camera.boxZoomSettling = false;
+        if (camera.writing) return;
+        const source: LyraMapViewChangeSource | undefined =
+          fit ? 'fit' : command ? 'command' : event?.['originalEvent'] || afterBoxZoom ? 'user' : undefined;
+        if (source) camera.reflectCamera(candidate!, source);
+        if (session && sessionAction && lease.owner === session && session.active === sessionAction && !session.released) {
+          if (sessionAction.invoking) sessionAction.completionPending = true;
+          else { session.active = undefined; session.callbacks.complete(sessionAction.action); }
+        }
+      });
+      const canvas = candidate.getCanvas?.() as HTMLCanvasElement | undefined;
+      if (canvas) notifyMapCanvasReady(host, canvas);
+      this.session.map = candidate;
+      if (canvas) pointer.observeMapInteractions(canvas);
+      this.beginStyleReadiness(candidate, true);
+      if (!host.isConnected || this.session.map !== candidate) return;
+      chrome.syncMapSemantics();
+      this.observeMapAllocation(candidate, view.containerEl);
+      this.session.scene.syncRender();
+      if (!host.isConnected || this.session.map !== candidate) return;
+      chrome.observePeerChrome();
+      view.failure = undefined;
+    } catch {
+      this.failInitialization('initialization-failed', candidate);
+      return;
+    }
+    // Apply the initially bound maxBounds here. Its first update may precede asynchronous
+    // construction, and later updates only handle reassignment.
+    camera.applyMaxBounds();
+    if (!host.isConnected || this.session.map !== candidate) return;
+    if (hashCamera) {
+      camera.pendingFit = undefined;
+      camera.pendingCommand = undefined;
+      // Retain the constrained initial camera immediately, then publish after the current update.
+      // A newer authored camera wins; construction does not synthesize a view-change event.
+      const connection = this.session.connection;
+      const shown = readPeerCamera(this.session.map!);
+      if (!host.isConnected || this.session.map !== candidate || this.session.connection !== connection) return;
+      if (shown && camera.hashOption === option && host.center === authoredCenter && host.zoom === authoredZoom) {
+        camera.reflected = { center: shown.center, zoom: shown.zoom };
+        view.scheduleAfterUpdate(() => {
+          if (!host.isConnected || this.session.map !== candidate || this.session.connection !== connection ||
+            camera.hashOption !== option || host.center !== authoredCenter || host.zoom !== authoredZoom) return;
+          // Past the collection boundary, like any reflected camera: the hash position is the
+          // engine's state, not a host assignment, so re-committing the authored array stays a no-op.
+          const previousCenter = camera._center;
+          camera.reflecting = true;
+          try { camera._center = Object.freeze(shown.center); host.requestUpdate('center', previousCenter); host.zoom = shown.zoom; }
+          finally { camera.reflecting = false; }
+        }, `map-initial-hash-${connection}`);
+      }
+    }
+    camera.applyPadding();
+    controls.syncControls();
+    anchors.sync();
+    this.session.resources.syncImageProvider();
+    // Deferred rather than applied here: this can run inside `updated()`, and the fit settles
+    // synchronously, writing `center`/`zoom` -- a property write the update cycle must not see.
+    const initialized = this.session.map;
+    if (camera.pendingFit) view.scheduleAfterUpdate(() => {
+      if (this.session.map !== initialized) return;
+      camera.applyPendingFit(); if (initialized) camera.writeHash(initialized);
+    }, 'map-pending-fit');
+    else if (camera.pendingCommand) view.scheduleAfterUpdate(() => {
+      if (this.session.map !== initialized) return;
+      camera.applyPendingCommand(); if (initialized) camera.writeHash(initialized);
+    }, 'map-pending-command');
+    else if (initialized) camera.writeHash(initialized);
+  }
+
+  flushMapLoad(map: MapLibreMapCapability | undefined = this.session.map): void {
+    if (!map || this.session.map !== map || !this.host.isConnected || !this.pendingMapLoad ||
+      !this.session.styleLoaded || this.session.resources.preparingFeatures || this.session.controls.sceneConfiguration?.pending || this.host.isUpdatePending) return;
+    this.pendingMapLoad = false;
+    this.mapLoadEmitted = true;
+    this.session.view.emit('lr-map-load');
+  }
+
+  /** Bind readiness to this exact style before its mutation can synchronously emit events. */
+  beginStyleReadiness(map: MapLibreMapCapability, initial: boolean, mutate?: () => void, waitForStyleLoad = false): void {
+    const session = this.session;
+    const { view, scene, controls, layers, symbols, resources, readiness, peerEvents, model,
+      drawing } = session;
+    const connection = session.connection;
+    const styleGeneration = session.styleGeneration;
+    const style = view.activeMapStyle;
+    const current = (): boolean => this.host.isConnected && session.map === map &&
+      connection === session.connection && styleGeneration === session.styleGeneration && style === view.activeMapStyle;
+    let started = false, published = false, swapFailed = false;
+    const startRestoration = (): void => {
+      if (started || !current()) return;
+      started = true;
+      session.styleLoaded = true;
+      view.followTrackHead();
+      if (!current()) return;
+      session.state.captureStyleCatalog(map);
+      scene.renderer?.styleReady();
+      if (!current()) return;
+      scene.notifyCustomLayers(callbacks => callbacks.styleReady(map));
+      if (!current()) return;
+      controls.syncSceneConfiguration();
+      controls.controlLifecycle?.refreshSceneControls();
+      if (!current()) return;
+      layers.plannedDataLayerIds.clear();
+      layers.appliedRowRanges.clear();
+      layers.forgetApplied();
+      resources.rebuildLayers = true;
+      if (initial) session.markers.apply();
+      void resources.reconcileGeneratedLayers();
+      // An anchor requested before the style loaded is placed once its point can be projected.
+      session.anchors.scheduleSync();
+    };
+    readiness.bind({
+      subscribe: (event, listener) => {
+        const types = event === 'style-ready' ? ['load', 'style.load'] as const
+          : event === 'busy' ? ['movestart', 'move', 'dataloading'] as const : [event] as const;
+        let active = true;
+        const removers: (() => void)[] = [];
+        const dispose = (): void => {
+          active = false;
+          for (const remove of removers) { try { remove(); } catch { /* Release remaining listeners. */ } }
+        };
+        try {
+          for (const type of types) removers.push(peerEvents.subscribe(map, type, (payload: unknown) => {
+            if (!active || !current()) return;
+            // A replacement on an engine that has already loaded never retires it. A style that
+            // fails before it loads rejects this style's readiness and keeps the engine for the
+            // next assignment; a sprite, glyph or tile failure lets the style load and restore.
+            // Errors after publication reject idle waits as before.
+            if (event === 'error' && !initial && !published && this.mapLoadEmitted) {
+              model.setStyleIssue(true);
+              if (started || mapOwnValue(payload, 'sourceId') !== undefined) return;
+              swapFailed = true;
+            }
+            try {
+              if (event === 'style-ready') startRestoration();
+              // Thumbnails are decorative: a peer failure while scanning keeps the fallback circles
+              // instead of failing the map's readiness.
+              if (event === 'idle') {
+                try { symbols.pointImages?.refresh(); } catch { /* Keep the current markers. */ }
+              }
+              if (active && current()) listener();
+            } catch { if (current()) readiness.fail(); }
+          }));
+        } catch (error) { dispose(); throw error; }
+        return dispose;
+      },
+      mutate: initial ? mutate : () => { peerEvents.rotate(map); if (current()) mutate?.(); },
+      isStyleReady: () => {
+        // Asynchronous replacements retain the old ready style while fetching or preparing.
+        // Their full-replacement style.load event is the actual commit boundary.
+        if (waitForStyleLoad) return false;
+        const ready = typeof map.isStyleLoaded === 'function' ? map.isStyleLoaded() === true
+          : typeof map.loaded === 'function' && map.loaded() === true;
+        if (ready) startRestoration();
+        return ready;
+      },
+      isIdle: () => {
+        if (typeof map.isMoving === 'function' && map.isMoving()) return false;
+        return typeof map.loaded === 'function' ? map.loaded() === true : undefined;
+      },
+      ownerPending: () => this.host.isUpdatePending || resources.preparingFeatures || drawing.pending || controls.sceneConfiguration?.pending === true || session.featureLoads > 0 || !current(),
+      restore: async signal => {
+        if (!current() || signal.aborted) return;
+        startRestoration();
+        let work = resources.featureWork, pendingWork = drawing.pendingWork, sceneWork = controls.sceneConfiguration?.work;
+        // A same-style property update may supersede preparation while the old peer promise is
+        // pending. Cancellation releases that wait, and restoration follows the newest work.
+        for (;;) {
+          await Promise.all([work, pendingWork, sceneWork]);
+          if (!current() || signal.aborted) return;
+          if (this.host.isUpdatePending) {
+            await this.host.updateComplete;
+            if (!current() || signal.aborted) return;
+          }
+          if (work === resources.featureWork && pendingWork === drawing.pendingWork && sceneWork === controls.sceneConfiguration?.work) return;
+          work = resources.featureWork; pendingWork = drawing.pendingWork; sceneWork = controls.sceneConfiguration?.work;
+        }
+      },
+      onStyleReady: generation => {
+        published = true;
+        model.setStyleIssue(false);
+        view.emit('lr-map-style-load', { generation } satisfies LyraMapReadinessDetail);
+      },
+      onIdle: generation => { view.emit('lr-map-idle', { generation } satisfies LyraMapReadinessDetail); },
+      onError: styleWasReady => {
+        // A late tile/network failure rejects idle waits without destroying an already rendered
+        // map. A new style or reconnect starts a fresh readiness transaction.
+        if (styleWasReady || swapFailed || (session.styleLoaded && !resources.preparingFeatures && this.mapLoadEmitted)) return;
+        view.scheduleAfterUpdate(() => {
+          if (current()) this.failInitialization('initialization-failed');
+        }, `map-readiness-failure-${styleGeneration}`);
+      },
+    });
+  }
+
+  #stopObservingMapAllocation(): void {
+    this.#mapResizeObserver?.disconnect();
+    this.#mapResizeObserver = undefined;
+    this.#observedMapContainer = undefined;
+  }
+
+  /** Keeps MapLibre's canvas allocation synchronized with this component's live container. */
+  private observeMapAllocation(
+    map: MapLibreMapCapability,
+    container: HTMLElement,
+  ): void {
+    const session = this.session;
+    this.#stopObservingMapAllocation();
+    const ResizeObserverCtor = container.ownerDocument.defaultView?.ResizeObserver;
+    if (!ResizeObserverCtor) return;
+    let observer: ResizeObserver;
+    // The first delivery reports the allocation the map and anchor were just laid out with.
+    let size = renderedSizeKey(container);
+    observer = new ResizeObserverCtor(() => {
+      if (
+        this.#mapResizeObserver !== observer ||
+        this.#observedMapContainer !== container ||
+        session.view.containerEl !== container ||
+        session.map !== map ||
+        !this.host.isConnected
+      ) return;
+      try {
+        if (session.lease.owner) session.camera.writeCamera(() => map.resize());
+        else map.resize();
+        session.drawing.controller?.scheduleHandles();
+      } catch {
+        // A peer can be disposing in the same delivery turn; the next live allocation retries.
+      }
+      session.scene.renderer?.refreshAllocation();
+      const next = renderedSizeKey(container);
+      if (next === size) return;
+      size = next;
+      // Never placed inside this delivery: placing observes the anchor's own size, and starting a
+      // new observation while another is being delivered trips the browser's loop error.
+      session.anchors.scheduleSync();
+    });
+    this.#mapResizeObserver = observer;
+    this.#observedMapContainer = container;
+    try {
+      observer.observe(container);
+    } catch {
+      this.#stopObservingMapAllocation();
+    }
+  }
+}

@@ -133,7 +133,7 @@ describe('lr-map controls and named URL ownership', () => {
     const pending = new Promise<typeof Control>(resolve => { release = resolve; });
     let requested = false;
     // Delay only this instance's native constructor load, leaving readiness and lifecycle real.
-    (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle =
+    element['session'].controls.controlLifecycle =
       new MapControlsLifecycle(() => { requested = true; return pending; });
     element.controls = { navigation: true, attribution: false };
     await element.updateComplete;

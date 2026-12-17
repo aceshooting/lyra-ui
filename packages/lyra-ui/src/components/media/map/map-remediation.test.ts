@@ -65,10 +65,10 @@ for (const interpolation of ['linear', 'logarithmic', 'step'] as const) {
         },
         remove() {},
       };
-      const internal = el as unknown as { _map: unknown; _styleLoaded: boolean; applyChoropleth(): void };
-      internal._map = peer;
-      internal._styleLoaded = true;
-      internal.applyChoropleth();
+      const internal = el['session'] as unknown as { map: unknown; styleLoaded: boolean; fill: { applyChoropleth(): void }; };
+      internal.map = peer;
+      internal.styleLoaded = true;
+      internal.fill.applyChoropleth();
       const initial = addedLayer!.paint['fill-color'];
       const before = JSON.stringify(initial);
       expect(before).to.include('rgb(1, 2, 3)');
@@ -87,7 +87,7 @@ for (const interpolation of ['linear', 'logarithmic', 'step'] as const) {
         : ['interpolate', (initial as unknown[])[1], ['get', 'value'], ...expectedStops]);
       expect(opacity[opacity.length - 1]).to.equal(0.42);
       expect(nonPaint).to.deep.equal([]);
-      expect(internal._map === peer).to.equal(true);
+      expect(internal.map === peer).to.equal(true);
       wrapper.remove();
     });
   }

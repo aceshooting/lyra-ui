@@ -122,159 +122,157 @@ interface MapAnchorPlacement {
  * opens; the elements keep their slots, localized close actions and public entry points.
  */
 export class MapAnchorController {
-  private epoch = 0;
-  private placed = false;
-  private placedCoordinates?: readonly [number, number] | null;
-  private closingState = false;
+  #epoch = 0;
+  #placed = false;
+  #placedCoordinates?: readonly [number, number] | null;
+  #closingState = false;
   private overlay?: OverlayHandle;
-  private returnTarget?: HTMLElement;
-  private boundaryObserver?: ResizeObserver;
-  private observedBoundaries: readonly Element[] = [];
-  private placement?: MapAnchorPlacement;
-  private readonly frame = new OwnedFrame(this.host.element);
+  #returnTarget?: HTMLElement;
+  #boundaryObserver?: ResizeObserver;
+  #observedBoundaries: readonly Element[] = [];
+  #placement?: MapAnchorPlacement;
+  readonly #frame = new OwnedFrame(this.host.element);
   /** When this anchor was last raised; the most recently raised one is painted in front. */
-  // oxlint-disable-next-line no-unused-private-class-members -- read on every ranked member by the static rank().
-  private raisedAt = 0;
+  #raisedAt = 0;
   /** The shared stack order of the current Escape entry. */
-  // oxlint-disable-next-line no-unused-private-class-members -- read on the focused sibling anchor by activate().
-  private order = 0;
+  #order = 0;
   /** The next placement starts a session: it raises the anchor and honours a child's `[autofocus]`. */
-  private fresh = true;
+  #fresh = true;
   private listening = false;
-  private listenedWrapper?: HTMLElement;
-  private measuredArrow?: { readonly element: HTMLElement; readonly document: Document; readonly height: number };
-  private readonly onWrapperPointerDown = (): void => { this.raise(); };
-  private readonly onWrapperFocusOut = (): void => { queueMicrotask(() => { this.focusOut(); }); };
+  #listenedWrapper?: HTMLElement;
+  #measuredArrow?: { readonly element: HTMLElement; readonly document: Document; readonly height: number };
+  readonly #onWrapperPointerDown = (): void => { this.raise(); };
+  readonly #onWrapperFocusOut = (): void => { queueMicrotask(() => { this.focusOut(); }); };
 
   constructor(private readonly host: MapAnchorHost) {}
 
-  private unlistenWrapper(): void {
-    if (this.listenedWrapper) {
-      this.listenedWrapper.removeEventListener('pointerdown', this.onWrapperPointerDown);
-      this.listenedWrapper.removeEventListener('focusout', this.onWrapperFocusOut);
-      this.listenedWrapper = undefined;
+  #unlistenWrapper(): void {
+    if (this.#listenedWrapper) {
+      this.#listenedWrapper.removeEventListener('pointerdown', this.#onWrapperPointerDown);
+      this.#listenedWrapper.removeEventListener('focusout', this.#onWrapperFocusOut);
+      this.#listenedWrapper = undefined;
     }
     this.listening = false;
   }
 
   /** True while `close()` clears `anchorLngLat`, which then must not hide the anchor a second time. */
-  get closing(): boolean { return this.closingState; }
+  get closing(): boolean { return this.#closingState; }
 
-  private view(): (Window & typeof globalThis) | null {
+  #view(): (Window & typeof globalThis) | null {
     return (this.host.element.ownerDocument as Document | undefined)?.defaultView ?? null;
   }
 
   /** Rejects stale geometry immediately while retaining the placement subscriptions. */
   invalidate(): void {
-    this.epoch += 1;
-    this.placed = false; this.placedCoordinates = undefined;
-    this.placement?.handle?.invalidate();
+    this.#epoch += 1;
+    this.#placed = false; this.#placedCoordinates = undefined;
+    this.#placement?.handle?.invalidate();
     this.overlay?.suspend();
   }
 
   stop(): void {
     this.invalidate();
-    this.measuredArrow = undefined;
-    const placement = this.placement; this.placement = undefined;
+    this.#measuredArrow = undefined;
+    const placement = this.#placement; this.#placement = undefined;
     placement?.handle?.();
   }
 
   /** Runs `sync()` on the next animation frame, once however many callers ask. */
   schedule(): void {
     this.invalidate();
-    if (this.frame.pending) return;
-    const view = this.view();
+    if (this.#frame.pending) return;
+    const view = this.#view();
     if (!view || typeof view.requestAnimationFrame !== 'function') {
       this.sync();
       return;
     }
-    this.frame.schedule(() => {
+    this.#frame.schedule(() => {
       this.sync();
     });
   }
 
-  private cancelFrame(): void {
-    if (!this.frame.pending) return;
-    this.frame.cancel();
+  #cancelFrame(): void {
+    if (!this.#frame.pending) return;
+    this.#frame.cancel();
   }
 
   focus(): boolean {
     const wrapper = this.host.wrapper();
-    if (!wrapper || !this.isOpen()) return false;
-    const epoch = this.epoch;
+    if (!wrapper || !this.#isOpen()) return false;
+    const epoch = this.#epoch;
     const targets = collectFocusableElements(wrapper);
-    if (epoch !== this.epoch || !this.isOpen() || targets.length === 0) return false;
-    this.captureReturnTarget(wrapper);
-    if (epoch !== this.epoch || !this.isOpen()) return false;
+    if (epoch !== this.#epoch || !this.#isOpen() || targets.length === 0) return false;
+    this.#captureReturnTarget(wrapper);
+    if (epoch !== this.#epoch || !this.#isOpen()) return false;
     // The scroll body's own tab stop, kept only while it overflows, yields to the controls inside
     // it and to the close button.
     const body = wrapper.querySelector(':scope > [part~="body"]');
     const focused = focusFirstAvailable(body ? [...targets.filter(target => target !== body), ...targets.filter(target => target === body)] : targets);
-    return focused && epoch === this.epoch && this.isOpen();
+    return focused && epoch === this.#epoch && this.#isOpen();
   }
 
-  private isOpen(): boolean {
+  #isOpen(): boolean {
     const host = this.host, wrapper = host.wrapper();
-    return host.element.isConnected && !!host.map() && host.styleLoaded() && this.placed &&
-      !host.pending() && this.placedCoordinates === host.request() &&
-      !!wrapper && !wrapper.hidden && !host.interactionBlocked() && this.hasContent();
+    return host.element.isConnected && !!host.map() && host.styleLoaded() && this.#placed &&
+      !host.pending() && this.#placedCoordinates === host.request() &&
+      !!wrapper && !wrapper.hidden && !host.interactionBlocked() && this.#hasContent();
   }
 
-  private captureReturnTarget(wrapper: HTMLElement): void {
+  #captureReturnTarget(wrapper: HTMLElement): void {
     const active = deepActiveElement(this.host.element.ownerDocument);
     if (!active || composedContains(wrapper, active)) return;
     try {
       const descriptor = getInheritedPropertyDescriptor(active, 'focus');
       if (descriptor && Object.hasOwn(descriptor, 'value') && typeof descriptor.value === 'function') {
-        this.returnTarget = active as HTMLElement;
-        this.overlay?.updateRestoreFocusTo(this.returnTarget);
+        this.#returnTarget = active as HTMLElement;
+        this.overlay?.updateRestoreFocusTo(this.#returnTarget);
       }
     } catch { /* A missing focus capability does not create a return target. */ }
   }
 
-  private requestingClose = false;
+  #requestingClose = false;
   close(reason: LyraMapAnchorCloseReason): boolean {
     const host = this.host, wrapper = host.wrapper();
-    if (this.requestingClose || !wrapper || !this.isOpen()) return false;
-    const requestEpoch = this.epoch, map = host.map(), coordinates = host.request();
+    if (this.#requestingClose || !wrapper || !this.#isOpen()) return false;
+    const requestEpoch = this.#epoch, map = host.map(), coordinates = host.request();
     const detail = Object.freeze({ reason } satisfies LyraMapAnchorCloseDetail);
-    const repair = captureComposedFocusRepair(wrapper, this.returnTarget ?? null);
-    if (requestEpoch !== this.epoch || !this.isOpen()) return false;
-    this.requestingClose = true;
+    const repair = captureComposedFocusRepair(wrapper, this.#returnTarget ?? null);
+    if (requestEpoch !== this.#epoch || !this.#isOpen()) return false;
+    this.#requestingClose = true;
     try { if (host.requestClose?.(detail) === false) return false; }
-    finally { this.requestingClose = false; }
-    if (requestEpoch !== this.epoch || map !== host.map() || coordinates !== host.request() || !this.isOpen()) return false;
-    this.closingState = true;
-    try { host.retire(); } finally { this.closingState = false; }
+    finally { this.#requestingClose = false; }
+    if (requestEpoch !== this.#epoch || map !== host.map() || coordinates !== host.request() || !this.#isOpen()) return false;
+    this.#closingState = true;
+    try { host.retire(); } finally { this.#closingState = false; }
     this.hide(false, true);
-    const epoch = this.epoch;
+    const epoch = this.#epoch;
     host.emitClose(detail);
-    if (repair && epoch === this.epoch && host.request() === null) applyComposedFocusRepair(repair);
+    if (repair && epoch === this.#epoch && host.request() === null) applyComposedFocusRepair(repair);
     return true;
   }
 
   hide(restore = true, retire = false): void {
     const host = this.host, wrapper = host.wrapper();
-    const requestEpoch = this.epoch, map = host.map(), coordinates = host.request();
-    const repair = restore && wrapper ? this.repairFrom(wrapper) : null;
-    if (requestEpoch !== this.epoch || map !== host.map() || coordinates !== host.request()) return;
+    const requestEpoch = this.#epoch, map = host.map(), coordinates = host.request();
+    const repair = restore && wrapper ? this.#repairFrom(wrapper) : null;
+    if (requestEpoch !== this.#epoch || map !== host.map() || coordinates !== host.request()) return;
     this.stop();
     if (wrapper) wrapper.hidden = true;
-    if (rankings.get(host.element)?.delete(this)) { wrapper?.style.removeProperty(RANK); MapAnchorController.rank(host.element); }
+    if (rankings.get(host.element)?.delete(this)) { wrapper?.style.removeProperty(RANK); MapAnchorController.#rank(host.element); }
     host.placed?.(false);
-    const epoch = this.epoch;
+    const epoch = this.#epoch;
     if (retire) {
-      const overlay = this.overlay; this.overlay = undefined; this.returnTarget = undefined; this.fresh = true;
+      const overlay = this.overlay; this.overlay = undefined; this.#returnTarget = undefined; this.#fresh = true;
       escapeOwners.delete(this);
       overlay?.deactivate({ restoreFocus: false });
     } else this.overlay?.suspend();
-    if (repair && epoch === this.epoch && !this.placed) this.repair(repair);
+    if (repair && epoch === this.#epoch && !this.#placed) this.repair(repair);
   }
 
   /** Focus inside the anchor, captured before an accepted close hides it. */
   capture(): ComposedFocusRepairSnapshot | null {
     const wrapper = this.host.wrapper();
-    return wrapper ? this.repairFrom(wrapper) : null;
+    return wrapper ? this.#repairFrom(wrapper) : null;
   }
 
   /** Returns captured focus to the return target, else the fallback, unless focus has since moved on. */
@@ -285,9 +283,9 @@ export class MapAnchorController {
   }
 
   /** Focus inside `wrapper` now, or focus a removed child anchor already dropped to the body. */
-  private repairFrom(wrapper: HTMLElement): ComposedFocusRepairSnapshot | null {
+  #repairFrom(wrapper: HTMLElement): ComposedFocusRepairSnapshot | null {
     const host = this.host, document = wrapper.ownerDocument, lost = host.lost?.(), active = deepActiveElement(document);
-    const candidate = (): HTMLElement | null => this.returnTarget ?? host.fallback?.() ?? null;
+    const candidate = (): HTMLElement | null => this.#returnTarget ?? host.fallback?.() ?? null;
     const target = lost && (!active || active === document.body || active === document.documentElement) ? candidate() : null;
     return captureComposedFocusRepair(wrapper, candidate) ??
       (lost && target ? { activeElement: lost, candidate: target, document, owner: wrapper } : null);
@@ -295,33 +293,33 @@ export class MapAnchorController {
 
   /** Brings a placed anchor to the front of its map's paint order and, for focus or a press, of the anchors' Escape order. */
   raise(escape = true): void {
-    if (!rankings.get(this.host.element)?.has(this) || !this.ranked()) return;
-    this.raisedAt = ++raises;
-    MapAnchorController.rank(this.host.element);
-    if (escape) this.reRegister();
+    if (!rankings.get(this.host.element)?.has(this) || !this.#ranked()) return;
+    this.#raisedAt = ++raises;
+    MapAnchorController.#rank(this.host.element);
+    if (escape) this.#reRegister();
   }
 
   /** Child anchors rank; the slot anchor joins only while its map places at least one child. */
-  private ranked(): boolean {
+  #ranked(): boolean {
     return !!this.host.child || [...rankings.get(this.host.element) ?? []].some(member => member.host.child);
   }
 
   /** Joins the map's ranking once placed; the first placement of a session raises and autofocuses. */
-  private enter(wrapper: HTMLElement): void {
+  #enter(wrapper: HTMLElement): void {
     const host = this.host, members = rankings.get(host.element) ?? new Set<MapAnchorController>();
     rankings.set(host.element, members);
     const joined = !members.has(this);
     members.add(this);
     host.placed?.(true);
-    if (!host.child && (!this.listening || this.listenedWrapper !== wrapper)) {
-      this.unlistenWrapper();
+    if (!host.child && (!this.listening || this.#listenedWrapper !== wrapper)) {
+      this.#unlistenWrapper();
       this.listening = true;
-      this.listenedWrapper = wrapper;
-      wrapper.addEventListener('pointerdown', this.onWrapperPointerDown);
-      wrapper.addEventListener('focusout', this.onWrapperFocusOut);
+      this.#listenedWrapper = wrapper;
+      wrapper.addEventListener('pointerdown', this.#onWrapperPointerDown);
+      wrapper.addEventListener('focusout', this.#onWrapperFocusOut);
     }
-    if (!this.fresh) { if (joined) MapAnchorController.rank(host.element); return; }
-    this.fresh = false;
+    if (!this.#fresh) { if (joined) MapAnchorController.#rank(host.element); return; }
+    this.#fresh = false;
     // The new Escape entry is already ordered; opening only brings the panel to the front.
     this.raise(false);
     if (!host.autofocus?.() || composedContains(wrapper, deepActiveElement(wrapper.ownerDocument))) return;
@@ -331,12 +329,12 @@ export class MapAnchorController {
   }
 
   /** Writes each placed anchor's paint rank: raise order, the anchor containing focus in front. */
-  private static rank(map: HTMLElement): readonly MapAnchorController[] {
+  static #rank(map: HTMLElement): readonly MapAnchorController[] {
     const members = [...rankings.get(map) ?? []], ranked = members.some(member => member.host.child);
     const active = deepActiveElement(map.ownerDocument), keys = new Map<MapAnchorController, number>();
     for (const member of members) {
       const wrapper = member.host.wrapper();
-      keys.set(member, wrapper && composedContains(wrapper, active) ? raises + 1 : member.raisedAt);
+      keys.set(member, wrapper && composedContains(wrapper, active) ? raises + 1 : member.#raisedAt);
     }
     members.sort((a, b) => keys.get(a)! - keys.get(b)!);
     members.forEach((member, index) => {
@@ -349,13 +347,16 @@ export class MapAnchorController {
 
   /** Focus has settled outside the old control; restore recency if no anchor still holds it. */
   focusOut(): void {
-    if (!this.ranked()) return;
-    const members = MapAnchorController.rank(this.host.element);
-    [...members].reverse().find(member => member.host.closable() && member.isOpen())?.reRegister();
+    if (!this.#ranked()) return;
+    const members = MapAnchorController.#rank(this.host.element);
+    for (let index = members.length - 1; index >= 0; index--) {
+      const member = members[index]!;
+      if (member.host.closable() && member.#isOpen()) { member.#reRegister(); break; }
+    }
   }
 
   /** Moves this Escape entry on top, but only past other anchors' entries and the overlays nested in them. */
-  private reRegister(): void {
+  #reRegister(): void {
     const host = this.host, overlay = this.overlay, wrapper = host.wrapper();
     if (!overlay || overlay.isTopmost() || !wrapper) return;
     let entries: readonly OverlayStackEntrySnapshot[] = [];
@@ -366,7 +367,7 @@ export class MapAnchorController {
       return owner !== this && (owner.host.overlayHost === other || !!panel && composedContains(panel, other));
     });
     if (index < 0 || entries.slice(index + 1).some(entry => composedContains(wrapper, entry.host) || !anchored(entry.host))) return;
-    this.overlay = this.activate();
+    this.overlay = this.#activate();
   }
 
   /**
@@ -374,86 +375,92 @@ export class MapAnchorController {
    * just below that anchor's entry, so Escape keeps closing the anchor the user is in (and the
    * overlays nested in it) before one opened meanwhile.
    */
-  private activate(below = false): OverlayHandle {
+  #activate(below = false): OverlayHandle {
     const host = this.host, document = host.element.ownerDocument;
     const focused = below ? [...escapeOwners].find(owner => {
       const wrapper = owner.host.wrapper();
-      return owner !== this && owner.ranked() && !!wrapper && composedContains(wrapper, deepActiveElement(document));
+      return owner !== this && owner.#ranked() && !!wrapper && composedContains(wrapper, deepActiveElement(document));
     }) : undefined;
-    const order = this.order = focused ? focused.order - 1 / (++insertions + 1) : reserveOverlayOrder(document)(document)!;
+    const order = this.#order = focused ? focused.#order - 1 / (++insertions + 1) : reserveOverlayOrder(document)(document)!;
     return activateNonmodalOverlay({ host: host.overlayHost, panel: () => host.wrapper() ?? null,
       onEscape: () => { if (host.escape) host.escape(); else this.close('escape'); }, beforeInitialFocus: () => false,
-      restoreFocusTo: () => this.returnTarget ?? null, orderReservation: destination => destination === document ? order : undefined });
+      restoreFocusTo: () => this.#returnTarget ?? null, orderReservation: destination => destination === document ? order : undefined });
   }
 
   /** Retires placement, Escape ownership and boundary observation before the engine is removed. */
   dispose(): void {
-    this.cancelFrame();
+    this.#cancelFrame();
     this.hide(true, true);
-    this.unlistenWrapper();
-    this.boundaryObserver?.disconnect(); this.boundaryObserver = undefined; this.observedBoundaries = [];
+    this.#unlistenWrapper();
+    this.#stopObservingBoundaries();
   }
 
   /** Overflow retains its open request and autofocus history, but owns no placement observers. */
   suspendAdmission(): void {
-    this.cancelFrame();
+    this.#cancelFrame();
     this.hide();
-    if (this.placement || this.placed) return;
-    this.boundaryObserver?.disconnect(); this.boundaryObserver = undefined; this.observedBoundaries = [];
+    if (this.#placement || this.#placed) return;
+    this.#stopObservingBoundaries();
   }
 
-  private syncOverlay(wrapper: HTMLElement): void {
+  #syncOverlay(wrapper: HTMLElement): void {
     const host = this.host, element = host.element;
     if (!host.closable()) {
       const overlay = this.overlay; this.overlay = undefined; escapeOwners.delete(this);
       overlay?.deactivate({ restoreFocus: false }); return;
     }
     if (!this.overlay) {
-      const epoch = this.epoch;
-      this.captureReturnTarget(wrapper);
-      if (epoch !== this.epoch || !this.placed || !element.isConnected) return;
-      const overlay = this.activate(this.ranked());
-      if (epoch === this.epoch && this.placed && element.isConnected && host.closable() && !this.overlay) {
+      const epoch = this.#epoch;
+      this.#captureReturnTarget(wrapper);
+      if (epoch !== this.#epoch || !this.#placed || !element.isConnected) return;
+      const overlay = this.#activate(this.#ranked());
+      if (epoch === this.#epoch && this.#placed && element.isConnected && host.closable() && !this.overlay) {
         this.overlay = overlay; escapeOwners.add(this);
       } else overlay.deactivate({ restoreFocus: false });
     } else this.overlay.resume();
   }
 
-  private hasContent(): boolean {
+  #hasContent(): boolean {
     return this.host.content()?.assignedNodes({ flatten: true }).some(node => node.nodeType === 1 || node.nodeType === 3 && !!node.textContent?.trim()) ?? false;
   }
 
-  private observeBoundaries(boundaries: readonly Element[]): void {
-    if (boundaries.length === this.observedBoundaries.length && boundaries.every((value, index) => value === this.observedBoundaries[index])) return;
-    this.boundaryObserver?.disconnect(); this.boundaryObserver = undefined;
-    this.observedBoundaries = [...boundaries];
-    const ResizeObserverClass = this.view()?.ResizeObserver;
+  #stopObservingBoundaries(): void {
+    this.#boundaryObserver?.disconnect();
+    this.#boundaryObserver = undefined;
+    this.#observedBoundaries = [];
+  }
+
+  #observeBoundaries(boundaries: readonly Element[]): void {
+    if (boundaries.length === this.#observedBoundaries.length && boundaries.every((value, index) => value === this.#observedBoundaries[index])) return;
+    this.#boundaryObserver?.disconnect(); this.#boundaryObserver = undefined;
+    this.#observedBoundaries = [...boundaries];
+    const ResizeObserverClass = this.#view()?.ResizeObserver;
     if (!ResizeObserverClass || boundaries.length === 0) return;
     let sizes = boundaries.map(renderedSizeKey);
-    this.boundaryObserver = new ResizeObserverClass(() => {
+    this.#boundaryObserver = new ResizeObserverClass(() => {
       const next = boundaries.map(renderedSizeKey);
       if (next.every((value, index) => value === sizes[index])) return;
       sizes = next;
       if (this.host.element.isConnected) this.schedule();
     });
-    for (const boundary of boundaries) this.boundaryObserver.observe(boundary);
+    for (const boundary of boundaries) this.#boundaryObserver.observe(boundary);
   }
 
   /** Raises the anchor when focus enters it from outside and retains where focus came from as the return target. */
   focusIn(event: FocusEvent): void {
-    const wrapper = this.host.wrapper(), previous = event.relatedTarget, view = this.view();
+    const wrapper = this.host.wrapper(), previous = event.relatedTarget, view = this.#view();
     if (wrapper && view && !(isElementNode(previous) && composedContains(wrapper, previous))) this.raise();
     if (!wrapper || !view || !isElementNode(previous) || previous.ownerDocument !== this.host.element.ownerDocument || composedContains(wrapper, previous)) return;
     try {
       const descriptor = getInheritedPropertyDescriptor(previous, 'focus');
       if (descriptor && Object.hasOwn(descriptor, 'value') && typeof descriptor.value === 'function') {
-        this.returnTarget = previous as HTMLElement; this.overlay?.updateRestoreFocusTo(this.returnTarget);
+        this.#returnTarget = previous as HTMLElement; this.overlay?.updateRestoreFocusTo(this.#returnTarget);
       }
     } catch { /* An unavailable previous focus target is not retained. */ }
   }
 
   /** The anchor's container-relative pixel position while its safe own coordinates are on screen. */
-  private point(): readonly [number, number] | undefined {
+  #point(): readonly [number, number] | undefined {
     const host = this.host, position = host.request();
     if (!isRuntimeArray(position)) return undefined;
     const lng = mapOwnValue(position, '0'), lat = mapOwnValue(position, '1');
@@ -475,7 +482,7 @@ export class MapAnchorController {
     }
     const wrapper = host.wrapper(), container = host.container(), fence = host.fence();
     if (!wrapper || !container || !fence || !element.isConnected || !host.map() || !host.styleLoaded() ||
-      host.interactionBlocked() || !this.hasContent()) { this.hide(); return; }
+      host.interactionBlocked() || !this.#hasContent()) { this.hide(); return; }
     const arrow = host.child && wrapper.hasAttribute('data-arrow')
       ? wrapper.querySelector<HTMLElement>('[part~="arrow"]') : null;
     const arrowPadding = Math.max(0, finiteNumber(host.arrowPadding?.() ?? 8, 8));
@@ -486,29 +493,29 @@ export class MapAnchorController {
     let offset = ANCHOR_OFFSET;
     if (arrow) {
       let arrowHeight: number;
-      if (this.measuredArrow?.element === arrow && this.measuredArrow.document === document) {
-        arrowHeight = this.measuredArrow.height;
+      if (this.#measuredArrow?.element === arrow && this.#measuredArrow.document === document) {
+        arrowHeight = this.#measuredArrow.height;
       } else {
-        const view = this.view();
+        const view = this.#view();
         arrowHeight = Math.max(0, finiteNumber(view ? Number.parseFloat(view.getComputedStyle(arrow).height) : Number.NaN, 6));
-        this.measuredArrow = { element: arrow, document, height: arrowHeight };
+        this.#measuredArrow = { element: arrow, document, height: arrowHeight };
       }
       offset = ANCHOR_ARROW_GAP + arrowHeight;
     } else {
-      this.measuredArrow = undefined;
+      this.#measuredArrow = undefined;
     }
-    const epoch = this.epoch, map = host.map(), coordinates = host.request();
+    const epoch = this.#epoch, map = host.map(), coordinates = host.request();
     const boundary = host.boundary(), safeArea = host.safeArea(), direction = host.direction();
     const current = (): boolean => element.isConnected && element.ownerDocument === document &&
       host.map() === map && host.styleLoaded() && host.generations()[0] === style && host.generations()[1] === connection &&
       host.wrapper() === wrapper && host.container() === container && host.fence() === fence &&
-      epoch === this.epoch && host.request() === coordinates && host.boundary() === boundary &&
+      epoch === this.#epoch && host.request() === coordinates && host.boundary() === boundary &&
       host.safeArea() === safeArea && host.direction() === direction && !host.interactionBlocked();
     try {
       const admitted = admitMapAnchorOptions({ boundary, safeArea }, element.ownerDocument, { current });
-      if (!admitted.ok || !current()) { if (epoch === this.epoch) this.hide(); return; }
-      this.observeBoundaries(admitted.boundaries);
-      const point = this.point();
+      if (!admitted.ok || !current()) { if (epoch === this.#epoch) this.hide(); return; }
+      this.#observeBoundaries(admitted.boundaries);
+      const point = this.#point();
       if (!current()) return;
       const width = finiteRange(container.clientWidth, 0, 0), height = finiteRange(container.clientHeight, 0, 0);
       if (!current()) return;
@@ -537,15 +544,15 @@ export class MapAnchorController {
       const pointRect = virtualAnchorFromRect({ x: rect.left + point[0] * rect.width / width,
         y: rect.top + point[1] * rect.height / height }).getBoundingClientRect();
       const publish = (): void => {
-        if (!current() || !this.hasContent()) return;
-        const first = !this.placed;
-        if (first) this.captureReturnTarget(wrapper);
+        if (!current() || !this.#hasContent()) return;
+        const first = !this.#placed;
+        if (first) this.#captureReturnTarget(wrapper);
         if (!current()) return;
-        this.placed = true; this.placedCoordinates = coordinates;
-        this.syncOverlay(wrapper);
-        if (first && current()) this.enter(wrapper);
+        this.#placed = true; this.#placedCoordinates = coordinates;
+        this.#syncOverlay(wrapper);
+        if (first && current()) this.#enter(wrapper);
       };
-      const previous = this.placement;
+      const previous = this.#placement;
       if (previous?.handle?.isActive() && previous.document === document && previous.map === map && previous.wrapper === wrapper &&
         previous.arrow === arrow && previous.arrowPadding === arrowPadding && previous.offset === offset && previous.container === container && previous.fence === fence && previous.direction === direction &&
         previous.style === style && previous.connection === connection &&
@@ -557,18 +564,18 @@ export class MapAnchorController {
         previous.handle?.update();
         return;
       }
-      this.placement = undefined;
+      this.#placement = undefined;
       previous?.handle?.();
       if (!current()) return;
       const placement: MapAnchorPlacement = { document, map, wrapper, arrow, arrowPadding, offset, container, fence, direction, style, connection,
         boundaries: admitted.boundaries, safeArea: edges, rect: pointRect, current, publish };
-      this.placement = placement;
+      this.#placement = placement;
       const handle = place({ contextElement: container, getBoundingClientRect: () => placement.rect }, wrapper, {
         placement: 'top', strategy: 'absolute', offset, boundary: [fence, ...admitted.boundaries], padding: 8, shiftCrossAxis: true,
         arrow: arrow ?? undefined,
         arrowPadding,
         onPlaced: ({ placement: resolved, arrow: coords }) => {
-          if (this.placement !== placement || !placement.current()) return;
+          if (this.#placement !== placement || !placement.current()) return;
           if (arrow && coords?.x !== undefined) {
             // The positioner reports a physical offset, and the map flips between top and bottom.
             arrow.style.left = `${coords.x}px`;
@@ -577,12 +584,12 @@ export class MapAnchorController {
           placement.publish();
         },
       });
-      if (!current() || this.placement !== placement) {
-        if (this.placement === placement) this.placement = undefined;
+      if (!current() || this.#placement !== placement) {
+        if (this.#placement === placement) this.#placement = undefined;
         handle(); return;
       }
       placement.handle = handle;
-      void handle.ready.then(ready => { if (!ready && this.placement === placement && placement.current()) this.hide(); });
+      void handle.ready.then(ready => { if (!ready && this.#placement === placement && placement.current()) this.hide(); });
     } catch { if (current()) this.hide(); }
   }
 }
@@ -611,38 +618,38 @@ const CHILD_EVENTS = ['focusin', 'focusout', 'pointerdown'] as const;
 /** Placement of one map's `lr-map-anchor` children, created once one of them opens. */
 export class MapAnchorChildren {
   private readonly entries = new Map<MapAnchorChild, MapAnchorChildEntry>();
-  private readonly admittedControllers = new Set<MapAnchorController>();
-  private serial = 0;
-  private syncQueued = false;
+  readonly #admittedControllers = new Set<MapAnchorController>();
+  #serial = 0;
+  #syncQueued = false;
 
-  private readonly dirty = new Set<MapAnchorChild>();
+  readonly #dirty = new Set<MapAnchorChild>();
 
-  private queueSync(anchor?: MapAnchorChild): void {
-    if (anchor) this.dirty.add(anchor);
-    if (this.syncQueued) return;
-    this.syncQueued = true;
+  #queueSync(anchor?: MapAnchorChild): void {
+    if (anchor) this.#dirty.add(anchor);
+    if (this.#syncQueued) return;
+    this.#syncQueued = true;
     queueMicrotask(() => {
-      if (!this.syncQueued) return;
-      this.syncQueued = false;
-      const pending = new Set(this.dirty);
-      this.dirty.clear();
-      if (this.host.element.isConnected) this.each(controller => { controller.sync(); }, pending);
+      if (!this.#syncQueued) return;
+      this.#syncQueued = false;
+      const pending = new Set(this.#dirty);
+      this.#dirty.clear();
+      if (this.host.element.isConnected) this.#each(controller => { controller.sync(); }, pending);
     });
   }
 
   constructor(private readonly host: MapAnchorChildrenHost, anchors: Iterable<MapAnchorChild>) {
-    for (const anchor of anchors) this.attach(anchor);
+    for (const anchor of anchors) this.#attach(anchor);
   }
 
   /** Applies one child's request; `capture` returns a focus snapshot and `focus` whether it moved focus. */
   run(anchor: MapAnchorChild, operation: MapAnchorOwnerOperation, value?: unknown): unknown {
     const entry = this.entries.get(anchor);
     switch (operation) {
-      case 'attach': this.attach(anchor); this.queueSync(anchor); return undefined;
+      case 'attach': this.#attach(anchor); this.#queueSync(anchor); return undefined;
       case 'detach':
         if (entry) {
           for (const type of CHILD_EVENTS) anchor.removeEventListener(type, entry.listener);
-          this.entries.delete(anchor); entry.controller.dispose(); this.queueSync();
+          this.entries.delete(anchor); entry.controller.dispose(); this.#queueSync();
         }
         return undefined;
       case 'capture': return entry?.controller.capture();
@@ -659,16 +666,16 @@ export class MapAnchorChildren {
         }
         return undefined;
       case 'focus': return entry?.controller.focus() ?? false;
-      default: if (entry) this.queueSync(anchor); return undefined;
+      default: if (entry) this.#queueSync(anchor); return undefined;
     }
   }
 
   /** Re-places every admitted child after a map or document-order change. */
-  sync(): void { this.syncQueued = false; this.dirty.clear(); this.each(controller => { controller.sync(); }); }
+  sync(): void { this.#syncQueued = false; this.#dirty.clear(); this.#each(controller => { controller.sync(); }); }
 
-  schedule(): void { this.each(controller => { controller.schedule(); }); }
+  schedule(): void { this.#each(controller => { controller.schedule(); }); }
 
-  invalidate(): void { for (const controller of this.admittedControllers) controller.invalidate(); }
+  invalidate(): void { for (const controller of this.#admittedControllers) controller.invalidate(); }
 
   stop(): void { for (const { controller } of this.entries.values()) controller.stop(); }
 
@@ -676,10 +683,10 @@ export class MapAnchorChildren {
   hide(): void { for (const { controller, open } of this.entries.values()) if (open) controller.hide(); }
 
   /** Retires every child's placement before the engine is removed; their `open` requests remain. */
-  dispose(): void { this.syncQueued = false; this.dirty.clear(); for (const { controller } of this.entries.values()) controller.dispose(); }
+  dispose(): void { this.#syncQueued = false; this.#dirty.clear(); for (const { controller } of this.entries.values()) controller.dispose(); }
 
-  private each(place: (controller: MapAnchorController) => void, dirty?: ReadonlySet<MapAnchorChild>): void {
-    const changed = this.admit();
+  #each(place: (controller: MapAnchorController) => void, dirty?: ReadonlySet<MapAnchorChild>): void {
+    const changed = this.#admit();
     for (const [anchor, entry] of this.entries) {
       if (anchor.open) {
         entry.open = true;
@@ -693,7 +700,7 @@ export class MapAnchorChildren {
   }
 
   /** Admits the first open children in document order; returns those whose admission changed. */
-  private admit(): Set<MapAnchorChildEntry> {
+  #admit(): Set<MapAnchorChildEntry> {
     // Only the first LIMIT candidates matter. Keeping that bounded list ordered avoids sorting
     // every overflow child and still sees document reordering without a persistent order cache.
     const first: MapAnchorChild[] = [];
@@ -714,22 +721,22 @@ export class MapAnchorChildren {
     if (DEV_DIAGNOSTICS && overflow) devWarnOnce('lyra-map-anchor-limit', `<${this.host.element.localName}>: only the first ${LIMIT} open <${overflow.localName}> children are placed; later ones stay hidden until one closes.`);
     const selected = new Set(first);
     const changed = new Set<MapAnchorChildEntry>();
-    this.admittedControllers.clear();
+    this.#admittedControllers.clear();
     for (const [anchor, entry] of this.entries) {
       const admitted = selected.has(anchor);
       if (admitted !== entry.admitted) { entry.admitted = admitted; changed.add(entry); }
-      if (admitted) this.admittedControllers.add(entry.controller);
+      if (admitted) this.#admittedControllers.add(entry.controller);
     }
     return changed;
   }
 
-  private attach(anchor: MapAnchorChild): MapAnchorChildEntry {
+  #attach(anchor: MapAnchorChild): MapAnchorChildEntry {
     const existing = this.entries.get(anchor);
     if (existing) return existing;
     const host = this.host, shadow = (selector: string): HTMLElement | undefined => anchor.shadowRoot?.querySelector<HTMLElement>(selector) ?? undefined;
     const controller = new MapAnchorController({
       ...host,
-      key: `map-anchor-child-${++this.serial}`,
+      key: `map-anchor-child-${++this.#serial}`,
       overlayHost: anchor,
       child: true,
       wrapper: () => shadow('[part~="base"]'),

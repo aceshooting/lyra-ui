@@ -4,7 +4,7 @@ Status: core geospatial scene primitives (typed globe and terrain configuration,
 paths/arcs, shared simulation clock and irregular time binding, custom 3D
 layer integration through `addMapCustomLayer`, and camera tours, object tracking and saved
 viewpoints) have shipped across `lyra-ui` 30.x–35.x, `@aceshooting/lyra-map`, and
-`@aceshooting/lyra-3d`. Drawing georeferenced models and the reusable showcase remain open.
+`@aceshooting/lyra-3d`. Drawing georeferenced models remains open.
 
 Related plans: [map adoption](map-adoption.md) and [WebGL 3D views](lyra-3d.md).
 
@@ -16,7 +16,8 @@ Related plans: [map adoption](map-adoption.md) and [WebGL 3D views](lyra-3d.md).
   - `map/admission.ts`, `map/types.ts`: admitted scene models;
   - `map/model-placement.ts`, `map/camera-lighting.ts`: geographic placement, camera and lights;
   - `map/model-geometry-channels.ts`, `map/model-material-adapter.ts`: map-ready geometry and materials;
-  - `map/owned-gl-context.ts`, `map/borrowed-renderer.ts`, `map/resource-ledger.ts`: rendering inside the
+  - `map/owned-gl-context.ts`, `map/owned-gl-policy.ts`, `map/borrowed-renderer.ts` and
+    `map/resource-ledger.ts` support rendering inside the
     map's WebGL context without disturbing its state, within a resource budget;
   - `model/model-asset.ts`: a shared, leased model asset.
 
@@ -24,15 +25,24 @@ Related plans: [map adoption](map-adoption.md) and [WebGL 3D views](lyra-3d.md).
   `interpolateGeographic` (`geographic.mjs`), `createSceneCompletionDiagnostics` (`completion.mjs`) and
   `mapSceneAnchorPixel` (`completion-observation.mjs`). Use them in this work or delete them with it.
 
-  Next: add a `lyra-3d` map entry over these modules, load it on demand from `lr-map` through
-  `addMapCustomLayer`, and qualify it on a real GPU. Split `map/owned-gl-context.ts` as part of that work.
+  Run `node packages/lyra-3d/scripts/map-gpu-test.mjs` to check the map and renderer boundary
+  in Chromium. Set `LYRA_3D_GPU` to `vulkan` or `egl` to require a hardware renderer. The check
+  constructs and retires a borrowed Three renderer and separately draws a triangle using
+  the guarded model context. It checks pixels, host state and resource cleanup across
+  context loss and restoration. The hardware path passed on NVIDIA Vulkan.
+
+  Next, implement a `lyra-3d` map entry, load it on demand through `addMapCustomLayer` and
+  qualify actual georeferenced models, projection changes and fallback behavior on hardware.
 
 ## P2
 
-- [ ] **A generic network-monitoring showcase.** Build a reusable example with synthetic stations,
-  moving objects, links, environmental overlays, availability history and detail panels. Show
-  synchronized playback, responsive layout, themes, localization, keyboard operation and loading,
-  empty and failure states. Keep example data and domain-specific calculations outside core UI.
+- [x] **Network monitoring.** Open **Map → Network Monitoring Showcase** in Storybook.
+  The [example](../../packages/lyra-ui/.storybook/map/monitoring.ts) synchronizes moving relays,
+  links, environmental overlays, availability history and station details with a playback slider.
+  Switch to Arabic to check the right-to-left layout, or try the loading, empty and failure states.
+  The [synthetic observations](../../packages/lyra-ui/test/network-monitoring-fixture.ts) stay
+  outside the component. [Browser tests](../../packages/lyra-ui/src/components/media/map/map-network-showcase.test.ts)
+  cover keyboard use, themes, narrow layouts, reduced motion and text alternatives without WebGL2.
 
 ## Boundaries and qualification
 

@@ -1,6 +1,7 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-geojson-viewer.js';
+import '../../lr-map.js';
 import type { LyraMap } from '../../media/map/map.class.js';
 import type { LyraGeoJsonViewer } from './geojson-viewer.class.js';
 
@@ -74,6 +75,24 @@ describe('lr-geojson-viewer plain data', () => {
     await aTimeout(30);
     expect(fetches).to.equal(1);
     expect(part(el, 'metadata')!.textContent).to.include('Depot');
+  });
+
+  it('keeps the child data-layer identity stable on an unrelated viewer render', async () => {
+    const features = Array.from({ length: 1000 }, (_, id) => ({
+      type: 'Feature', id, geometry: { type: 'Point', coordinates: [0, 0] }, properties: {},
+    }));
+    const el = await withData({ type: 'FeatureCollection', features });
+    expect(part(el, 'status') !== null).to.equal(true);
+    const child = el.shadowRoot!.querySelector<LyraMap>('lr-map')!;
+    await child.updateComplete;
+    const before = child.dataLayers;
+    expect(before[0]?.sourceId).to.equal('lr-geojson');
+    el.name = 'Updated name';
+    await el.updateComplete;
+    expect(child.label).to.equal('Updated name');
+    expect(el.shadowRoot!.querySelector('lr-map') === child).to.equal(true);
+    expect(child.dataLayers === before).to.equal(true);
+    expect(fetches).to.equal(0);
   });
 
   it('accepts a bare Feature and a bare geometry', async () => {

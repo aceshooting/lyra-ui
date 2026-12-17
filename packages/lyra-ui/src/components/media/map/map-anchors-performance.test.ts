@@ -196,14 +196,14 @@ describe('map anchor placement subscription lifetime', () => {
     });
     const slotPanel = map.shadowRoot!.querySelector<HTMLElement>('[part="anchor"]')!;
     await waitUntil(() => !slotPanel.hidden && slotPanel.style.left !== '' && getComputedStyle(slotPanel).visibility !== 'hidden');
-    const slotController = (map as unknown as { anchorController?: { listening: boolean; dispose(): void } }).anchorController!;
+    const slotController = (map['session'].anchors as unknown as { controller?: { listening: boolean; dispose(): void } }).controller!;
     expect(slotController.listening).to.equal(true);
 
     const anchor = addAnchor(map);
     anchor.arrow = true;
     await placed(anchor); await settle();
     const arrow = base(anchor).querySelector<HTMLElement>('[part~="arrow"]')!;
-    const childEntry = (map as unknown as {
+    const childEntry = (map['session'].anchors as unknown as {
       childAnchors: { entries: Map<Element, { controller: { sync(): void } }> };
     }).childAnchors.entries.get(anchor)!;
     const origSync = childEntry.controller.sync.bind(childEntry.controller);

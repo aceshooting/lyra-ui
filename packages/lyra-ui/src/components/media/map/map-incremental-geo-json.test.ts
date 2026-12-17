@@ -204,9 +204,7 @@ describe('incremental GeoJSON updates', () => {
         diffs.push(diff);
       },
     };
-    const push = (el as unknown as {
-      pushGeoJson: (source: PushGeoJsonSource, id: string, value: unknown, projection: unknown) => void;
-    }).pushGeoJson.bind(el);
+    const push = el['session'].layers.pushGeoJson.bind(el['session'].layers);
     const pushValue = (value: unknown): void => push(source, 'source', value, projectGeoJson(value));
 
     pushValue(collection(1));
@@ -293,16 +291,15 @@ describe('incremental GeoJSON updates', () => {
         getStyle: () => ({ layers: [] }),
         getCanvas: () => document.createElement('canvas'),
       };
-      const privateMap = el as unknown as {
-        _map: unknown;
-        _styleLoaded: boolean;
-        applyChoropleth(): void;
-        applyDataLayers(): void;
+      const privateMap = el['session'] as unknown as {
+        map: unknown; styleLoaded: boolean;
+        fill: { applyChoropleth(): void; };
+        layers: { applyDataLayers(): void; };
       };
-      privateMap._map = map;
-      privateMap._styleLoaded = true;
-      privateMap.applyDataLayers();
-      privateMap.applyChoropleth();
+      privateMap.map = map;
+      privateMap.styleLoaded = true;
+      privateMap.layers.applyDataLayers();
+      privateMap.fill.applyChoropleth();
 
       choropleth = { ...choropleth, geojson: collection(2) };
       dataLayers = [{ ...dataLayers[0]!, geojson: collection(2) }];
@@ -370,16 +367,15 @@ describe('incremental GeoJSON updates', () => {
         getStyle: () => ({ layers: [] }),
         getCanvas: () => document.createElement('canvas'),
       };
-      const privateMap = el as unknown as {
-        _map: unknown;
-        _styleLoaded: boolean;
-        applyChoropleth(): void;
-        applyDataLayers(): void;
+      const privateMap = el['session'] as unknown as {
+        map: unknown; styleLoaded: boolean;
+        fill: { applyChoropleth(): void; };
+        layers: { applyDataLayers(): void; };
       };
-      privateMap._map = map;
-      privateMap._styleLoaded = true;
-      privateMap.applyDataLayers();
-      privateMap.applyChoropleth();
+      privateMap.map = map;
+      privateMap.styleLoaded = true;
+      privateMap.layers.applyDataLayers();
+      privateMap.fill.applyChoropleth();
       calls.setData = 0;
       calls.updateData = 0;
       calls.setPaintProperty = 0;
@@ -471,9 +467,9 @@ describe('descriptor-safe map data projections', () => {
       },
       getStyle: () => ({ glyphs: 'https://example.invalid/{range}.pbf', layers: [] }),
     };
-    const privateMap = el as unknown as { _map: unknown; _styleLoaded: boolean };
-    privateMap._map = map;
-    privateMap._styleLoaded = true;
+    const privateMap = el['session'] as unknown as { map: unknown; styleLoaded: boolean };
+    privateMap.map = map;
+    privateMap.styleLoaded = true;
     return { sources, layers };
   }
 
@@ -772,12 +768,12 @@ describe('descriptor-safe map data projections', () => {
 
       remove(): void {}
     }
-    const privateMap = el as unknown as {
-      _map: unknown;
-      _maplibreModule: unknown;
+    const privateMap = el['session'] as unknown as {
+      map: unknown;
+      library: unknown;
     };
-    privateMap._map = {};
-    privateMap._maplibreModule = { Marker: FakeMarker, Popup: FakePopup };
+    privateMap.map = {};
+    privateMap.library = { Marker: FakeMarker, Popup: FakePopup };
     const invalid = {
       id: 'station',
       lngLat: [0, 0],
@@ -806,7 +802,7 @@ describe('descriptor-safe map data projections', () => {
     el.markers = [invalid, marker] as unknown as typeof el.markers;
     await el.updateComplete;
 
-    const instances = (el as unknown as { _markerInstances: Map<string, unknown> })._markerInstances;
+    const instances = (el['session'].markers as unknown as { instances: Map<string, unknown> }).instances;
     expect(instances.size).to.equal(1);
     expect(htmlValues.length).to.equal(1);
     expect(htmlValues[0]).to.equal(unsafeHtml);

@@ -583,7 +583,7 @@ type GeoJsonViewerState =
       center: [number, number];
       zoom: number;
       peerAvailable: boolean;
-      dataLayers?: readonly LyraMapGeoJsonDataLayer[];
+      dataLayers: readonly LyraMapGeoJsonDataLayer[];
       /** Data bounds, kept to frame a map that was rebuilt after a genuine reconnect. */
       bounds?: GeoBounds | null;
     }
@@ -1020,7 +1020,7 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
   private renderBody(): TemplateResult {
     switch (this.loadState.kind) {
       case 'loaded': {
-        const { value, metadata, featureCount, center, zoom, peerAvailable } =
+        const { value, metadata, featureCount, center, zoom, peerAvailable, dataLayers } =
           this.loadState;
         const statusText = this.featureCountStatus(featureCount);
         if (!peerAvailable) {
@@ -1040,9 +1040,6 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
             ></lr-json-viewer>
           `;
         }
-        const dataLayers = this.loadState.dataLayers ??= Object.freeze([
-          { sourceId: 'lr-geojson', geojson: value as never },
-        ]);
         return html`
           <div part="status">${statusText}</div>
           <pre part="metadata">${metadata}</pre>

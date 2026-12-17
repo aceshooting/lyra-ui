@@ -343,7 +343,7 @@ describe('lr-map declarative owned resources', () => {
       const draft = basemap ? new MapBasemapOrder().stage(peer.order, [{ source: 'base', before: null }],
         ids.map(id => ({ id, type: 'line', source: 'base' })), () => false) : undefined;
       // Isolate the final move phase from resource preparation to measure native serialization.
-      const mover = element as unknown as { applyDataLayerOrder(groups: readonly MapLayerOrderGroup[], current: () => boolean, draft?: MapBasemapOrderDraft): void };
+      const mover = element['session'].layers as unknown as { applyDataLayerOrder(groups: readonly MapLayerOrderGroup[], current: () => boolean, draft?: MapBasemapOrderDraft): void };
       mover.applyDataLayerOrder(basemap ? [] : ids.map(id => ({ id: `owned-${id}`, layerIds: [id] })), () => element.isConnected, draft);
       expect(moves).to.equal(count);
       expect(reads).to.equal(basemap ? 2 : 1);

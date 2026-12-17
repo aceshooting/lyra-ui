@@ -317,7 +317,7 @@ describe('lr-map coverage backfill', () => {
     ctrlWrap.append(topLeft);
     container.append(ctrlWrap);
     try {
-      const seam = element as unknown as {
+      const seam = element['session'].chrome as unknown as {
         observePeerChrome(): void;
         measurePeerControlInsets(c: HTMLElement): void;
       };
@@ -384,7 +384,7 @@ describe('lr-map coverage backfill', () => {
     // Release while animated action is still active -> retires and calls map.stop().
     lease.release();
 
-    // Acquire a new session whose interrupt callback disconnects the map -> fitBounds sees !interruptCameraSession (line 5262).
+    // Acquire a new session whose interrupt callback disconnects the map -> fitBounds sees !interrupt (line 5262).
     const lease2 = camAttachment.acquire({
       complete: () => undefined,
       interrupt: () => { element.remove(); return true; },
@@ -485,7 +485,7 @@ describe('lr-map coverage backfill', () => {
     element.pickMode = true;
     element.keyboardActivation = true;
     await element.updateComplete;
-    const seam = element as unknown as { suppressDrawingClick: boolean };
+    const seam = element['session'].drawing;
     seam.suppressDrawingClick = true;
     const clickEvt = new MouseEvent('click', { bubbles: true, cancelable: true });
     canvas.dispatchEvent(clickEvt);
@@ -549,7 +549,7 @@ describe('lr-map coverage backfill', () => {
       element.interactiveBasemapLayers = [{ layerId: 'base-places' }];
       await element.updateComplete;
       await waitUntil(() => peer.prepareCalls > beforePrepare && peer.getLayer('ov-line') !== undefined, 'layers applied');
-      await waitUntil(() => !(element as unknown as { preparingFeatures: boolean }).preparingFeatures, 'features settled');
+      await waitUntil(() => !element['session'].resources.preparingFeatures, 'features settled');
       peer.idle = true;
       peer.fire('idle');
       await element.whenIdle();
@@ -578,40 +578,27 @@ describe('lr-map coverage backfill', () => {
       },
     ];
     await element.updateComplete;
-    await waitUntil(() => !(element as unknown as { preparingFeatures: boolean }).preparingFeatures, 'label update settled');
+    await waitUntil(() => !element['session'].resources.preparingFeatures, 'label update settled');
     peer.idle = true;
     peer.fire('idle');
     await element.whenIdle();
 
     // Trigger zoomIntoCluster edge guards (non-number cluster_id, non-Point geometry, missing source).
-    const seam = element as unknown as {
-      zoomIntoCluster(id: string, hit: unknown): void;
-      removeDataLayer(id: string): void;
-      refreshKeyboardReadout(map: unknown): void;
-      refreshThemePaintBatch(): void;
-      flushFeatureState(): void;
-      applyChoropleth(): void;
-      syncNoDataOutline(ch: unknown, id: string): void;
-      applyDataLayers(): void;
-      applyClusterLayers(id: string, layer: unknown, cluster: unknown): void;
-      paintClusterLayers(id: string, layer: unknown, cluster: unknown): void;
-      applyHeatmapLayer(id: string, layer: unknown): void;
-      paintHeatmapLayer(id: string, layer: unknown): void;
-      applyMarkers(): void;
-      syncSceneConfiguration(): void;
-      syncImageProvider(): void;
-      syncControls(): void;
-      syncHash(): void;
-      applyPendingCommand(): void;
-      applyPendingFit(): void;
-      pickMapCenter(): void;
-      activateMapCenter(): void;
-      mapStateDefinitions(owned: unknown): unknown[];
-      applyDataLayerOrder(groups: unknown, current: () => boolean): void;
+    const seam = element['session'] as unknown as {
+      camera: { zoomIntoCluster(id: string, hit: unknown): void; syncHash(): void; applyPendingCommand(): void; applyPendingFit(): void; };
+      layers: { removeDataLayer(id: string): void; applyDataLayers(): void; applyDataLayerOrder(groups: unknown, current: () => boolean): void; };
+      pointer: { refreshKeyboardReadout(map: unknown): void; pickMapCenter(): void; activateMapCenter(): void; };
+      paint: { refreshThemePaintBatch(): void; };
+      state: { flushFeatureState(): void; mapStateDefinitions(owned: unknown): unknown[]; };
+      fill: { applyChoropleth(): void; syncNoDataOutline(ch: unknown, id: string): void; };
+      symbols: { applyClusterLayers(id: string, layer: unknown, cluster: unknown): void; paintClusterLayers(id: string, layer: unknown, cluster: unknown): void; applyHeatmapLayer(id: string, layer: unknown): void; paintHeatmapLayer(id: string, layer: unknown): void; };
+      markers: { apply(): void; };
+      controls: { syncSceneConfiguration(): void; syncControls(): void; };
+      resources: { syncImageProvider(): void; };
     };
-    seam.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 'bad' }, geometry: { type: 'Point', coordinates: [0, 0] } });
-    seam.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 1 }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } });
-    seam.removeDataLayer('unknown-source-id');
+    seam.camera.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 'bad' }, geometry: { type: 'Point', coordinates: [0, 0] } });
+    seam.camera.zoomIntoCluster('clustered', { type: 'Feature', properties: { cluster_id: 1 }, geometry: { type: 'LineString', coordinates: [[0, 0], [1, 1]] } });
+    seam.layers.removeDataLayer('unknown-source-id');
 
     // 2. Choropleth with invalid noData strokeColor, feature state, then sourceId swap (lines 8750-8751, 8859, 8914).
     element.choropleth = {
@@ -622,7 +609,7 @@ describe('lr-map coverage backfill', () => {
       noData: { strokeColor: 'not-a-valid-color' },
     };
     await element.updateComplete;
-    await waitUntil(() => !(element as unknown as { preparingFeatures: boolean }).preparingFeatures, 'ch-1 settled');
+    await waitUntil(() => !element['session'].resources.preparingFeatures, 'ch-1 settled');
     peer.idle = true;
     peer.fire('idle');
     await element.whenIdle();
@@ -638,7 +625,7 @@ describe('lr-map coverage backfill', () => {
       stops: [[0, '#ffffff'], [100, '#0000ff']],
     };
     await element.updateComplete;
-    await waitUntil(() => !(element as unknown as { preparingFeatures: boolean }).preparingFeatures, 'ch-2 settled');
+    await waitUntil(() => !element['session'].resources.preparingFeatures, 'ch-2 settled');
     peer.idle = true;
     peer.fire('idle');
     await element.whenIdle();
@@ -662,37 +649,37 @@ describe('lr-map coverage backfill', () => {
     darkMap.mapStyleDark = GLYPH_STYLE;
     darkFrame.contentDocument!.body.append(darkMap);
     darkFrame.remove();
-    (darkMap as unknown as { usesDarkBasemap(): boolean }).usesDarkBasemap();
+    (darkMap['session'].engine as unknown as { usesDarkBasemap(): boolean }).usesDarkBasemap();
     const revokedLayers = Proxy.revocable([], {});
     revokedLayers.revoke();
     darkMap.dataLayers = revokedLayers.proxy as unknown as LyraMap['dataLayers'];
     darkMap.remove();
 
-    // 5. Unmounted <lr-map> private `!this._map` / `!this.isConnected` guards.
+    // 5. Unmounted <lr-map> private `!this.map` / `!this.isConnected` guards.
     const bare = document.createElement('lr-map') as LyraMap;
-    const bareSeam = bare as unknown as typeof seam;
-    bareSeam.syncSceneConfiguration();
-    bareSeam.syncImageProvider();
-    bareSeam.syncControls();
-    bareSeam.syncHash();
-    bareSeam.applyPendingCommand();
-    bareSeam.applyPendingFit();
-    bareSeam.refreshThemePaintBatch();
-    bareSeam.flushFeatureState();
-    bareSeam.applyChoropleth();
-    bareSeam.syncNoDataOutline({}, 'x');
-    bareSeam.applyDataLayers();
-    bareSeam.applyClusterLayers('x', {}, {});
-    bareSeam.paintClusterLayers('x', {}, {});
-    bareSeam.applyHeatmapLayer('x', {});
-    bareSeam.paintHeatmapLayer('x', {});
-    bareSeam.removeDataLayer('x');
-    bareSeam.applyMarkers();
-    bareSeam.pickMapCenter();
-    bareSeam.activateMapCenter();
-    bareSeam.refreshKeyboardReadout(peer);
-    bareSeam.applyDataLayerOrder([], () => true);
-    expect(bareSeam.mapStateDefinitions({ sources: [], layers: [] })).to.deep.equal([]);
+    const bareSeam = bare['session'] as unknown as typeof seam;
+    bareSeam.controls.syncSceneConfiguration();
+    bareSeam.resources.syncImageProvider();
+    bareSeam.controls.syncControls();
+    bareSeam.camera.syncHash();
+    bareSeam.camera.applyPendingCommand();
+    bareSeam.camera.applyPendingFit();
+    bareSeam.paint.refreshThemePaintBatch();
+    bareSeam.state.flushFeatureState();
+    bareSeam.fill.applyChoropleth();
+    bareSeam.fill.syncNoDataOutline({}, 'x');
+    bareSeam.layers.applyDataLayers();
+    bareSeam.symbols.applyClusterLayers('x', {}, {});
+    bareSeam.symbols.paintClusterLayers('x', {}, {});
+    bareSeam.symbols.applyHeatmapLayer('x', {});
+    bareSeam.symbols.paintHeatmapLayer('x', {});
+    bareSeam.layers.removeDataLayer('x');
+    bareSeam.markers.apply();
+    bareSeam.pointer.pickMapCenter();
+    bareSeam.pointer.activateMapCenter();
+    bareSeam.pointer.refreshKeyboardReadout(peer);
+    bareSeam.layers.applyDataLayerOrder([], () => true);
+    expect(bareSeam.state.mapStateDefinitions({ sources: [], layers: [] })).to.deep.equal([]);
   });
 
   it('covers basemap order rollback, external canvas redrawRevision, overlay ID collision, style swap pointImages cleanup, and zoom-limit guards', async () => {
@@ -719,20 +706,20 @@ describe('lr-map coverage backfill', () => {
       },
     ];
     await element.updateComplete;
-    await waitUntil(() => !(element as unknown as { preparingFeatures: boolean }).preparingFeatures);
+    await waitUntil(() => !element['session'].resources.preparingFeatures);
     peer.idle = true;
     peer.fire('idle');
     await element.whenIdle();
 
     // Theme paint batch while preparingFeatures is true clears appliedLayerPaintKeys (lines 7434-7436).
-    const seam = element as unknown as {
-      preparingFeatures: boolean;
-      refreshThemePaintBatch(): void;
-      applyZoomLimits(): void;
+    const seam = element['session'] as unknown as {
+      resources: { preparingFeatures: boolean; };
+      paint: { refreshThemePaintBatch(): void; };
+      camera: { applyZoomLimits(): void; };
     };
-    seam.preparingFeatures = true;
-    seam.refreshThemePaintBatch();
-    seam.preparingFeatures = false;
+    seam.resources.preparingFeatures = true;
+    seam.paint.refreshThemePaintBatch();
+    seam.resources.preparingFeatures = false;
 
     // Style swap clears pointImages (line 7192) and clears old layers cleanly.
     element.mapStyle = { ...GLYPH_STYLE, name: 'Swapped' };

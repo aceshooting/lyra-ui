@@ -213,7 +213,7 @@ describe('lr-map drawing native recovery', () => {
     const { element, peer } = await mount();
     await arm(element);
     await vertex(element, peer, 0);
-    const drawing = (element as unknown as { drawingController: { preview(point: readonly [number, number]): void } }).drawingController;
+    const drawing = (element['session'].drawing as unknown as { controller: { preview(point: readonly [number, number]): void } }).controller;
     const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame;
     let pending: number | undefined;
     const cancelled: number[] = [];

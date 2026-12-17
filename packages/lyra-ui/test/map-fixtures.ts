@@ -51,19 +51,17 @@ export const LOCAL_STYLE = {
 } satisfies LyraMapStyleSpecification;
 
 export function dataLayerResourceId(el: LyraMap, publicSourceId: string): string {
-  return (
-    el as unknown as { _appliedDataLayerIds: Map<string, string> }
-  )._appliedDataLayerIds.get(publicSourceId) ?? '';
+  return el['session'].layers.sourceIds.get(publicSourceId) ?? '';
 }
 
 export function choroplethResourceId(el: LyraMap): string {
-  return (el as unknown as { _appliedChoroplethSourceId?: string })._appliedChoroplethSourceId ?? '';
+  return el['session'].fill.sourceId ?? '';
 }
 
 export async function waitUntilMapLoaded(el: LyraMap): Promise<void> {
-  const internal = el as unknown as { _styleLoaded: boolean };
-  if (!internal._styleLoaded) await oneEvent(el, 'lr-map-load');
-  if (!el.map || !internal._styleLoaded) {
+  const internal = el['session'] as unknown as { styleLoaded: boolean };
+  if (!internal.styleLoaded) await oneEvent(el, 'lr-map-load');
+  if (!el.map || !internal.styleLoaded) {
     throw new Error('map load handshake completed without a map');
   }
 }

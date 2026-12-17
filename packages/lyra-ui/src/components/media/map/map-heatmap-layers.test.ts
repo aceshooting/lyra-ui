@@ -78,8 +78,8 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
       },
       getStyle: () => ({ layers: [], ...(options.glyphs ? { glyphs: options.glyphs } : {}) }),
     };
-    (el as unknown as { _map: unknown })._map = map;
-    (el as unknown as { _styleLoaded: boolean })._styleLoaded = true;
+    (el['session'] as unknown as { map: unknown }).map = map;
+    el['session'].styleLoaded = true;
     return { sources, layers, images };
   }
 
@@ -398,7 +398,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
 
     // The stub throws on a paint write to a layer that was never added, which is what the peer's
     // own error event reports; a repaint that assumed fill/line/circle would hit it here.
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
 
     const clusterId = dataLayerResourceId(el, 'pins');
     const densityId = dataLayerResourceId(el, 'density');
@@ -497,7 +497,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
    */
   function captureAddedLayerPaint(el: LyraMap): Map<string, Record<string, unknown>> {
     const added = new Map<string, Record<string, unknown>>();
-    const map = (el as unknown as { _map: { addLayer: (layer: StubLayer) => void } })._map;
+    const map = (el['session'] as unknown as { map: { addLayer: (layer: StubLayer) => void } }).map;
     const addLayer = map.addLayer.bind(map);
     map.addLayer = (layer: StubLayer) => {
       added.set(layer.id, { ...(layer.paint ?? {}) });
@@ -540,7 +540,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
 
     el.setAttribute('data-lr-theme-scope', '');
     el.style.setProperty('--lr-color-brand', 'rgb(7, 8, 9)');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(
       (layers.get(`${sourceId}-cluster`)!.paint!['circle-color'] as unknown[])[2],
       'a retheme moves the cluster breaks with everything else',
@@ -564,7 +564,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
     expect(pinPaint()['circle-color']).to.equal('#102030');
 
     el.style.setProperty('--lr-test-cluster-ring', 'color(srgb 0.5 0.25 0.75)');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(clusterPaint()['circle-stroke-color']).to.equal('rgb(128, 64, 191)');
     expect(pinPaint()['circle-color']).to.equal('#102030');
 
@@ -619,7 +619,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
     const aggregate = () => layers.get(`${sourceId}-cluster`)!.paint!['circle-stroke-color'];
     expect(aggregate()).to.equal('#123456');
     cluster.strokeColor = '#abcdef';
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(aggregate()).to.equal('#123456');
     el.dataLayers = entry({ cluster });
     await el.updateComplete;
@@ -656,7 +656,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
     expect(clusterColor[6]).to.equal('rgba(1, 2, 3, 0.5)');
 
     el.style.setProperty('--lr-test-map-paint', 'color(srgb 0.5 0.25 0.75)');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(layers.get(`${sourceId}-circle`)!.paint!['circle-stroke-color']).to.equal('rgb(128, 64, 191)');
   });
 
@@ -808,7 +808,7 @@ describe('dataLayers clustering and heatmap: heatmap, cluster', () => {
     await el.updateComplete;
     const circleId = `${dataLayerResourceId(el, 'pins')}-circle`;
 
-    const map = (el as unknown as { _map: { setPaintProperty: (a: string, b: string, c: unknown) => void } })._map;
+    const map = (el['session'] as unknown as { map: { setPaintProperty: (a: string, b: string, c: unknown) => void } }).map;
     const original = map.setPaintProperty.bind(map);
     const written: string[] = [];
     map.setPaintProperty = (layerId: string, name: string, value: unknown): void => {

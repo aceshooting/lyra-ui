@@ -2,6 +2,8 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { sendKeys } from '@web/test-runner-commands';
 import { getWorkerUrl, setWorkerUrl } from '@aceshooting/lyra-map';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setCanvasGetContext } from '../../../../test/map-fixtures.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { NetworkMonitoringShowcase } from './map.stories.js';
 import type { LyraMap } from './map.class.js';
@@ -21,6 +23,37 @@ const button = (root: HTMLElement, selector: string): HTMLButtonElement => {
   return value;
 };
 
+async function loadStory() {
+  // Storybook's theme defines these tokens; the bare test page supplies the two link colors.
+  const wrapper = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-theme-color-success-fill-loud: rgb(20, 120, 60); --lr-theme-color-danger-fill-loud: rgb(180, 30, 30)">${NetworkMonitoringShowcase.render!({}, null as never)}</div>`);
+  const root = wrapper.querySelector<HTMLElement>('section')!;
+  const map = root.querySelector<LyraMap>('lr-map')!;
+  const playback = root.querySelector<LyraSequencePlayback>('lr-sequence-playback')!;
+  await waitUntil(() => playback.itemCount === 9 && (map.markers?.length ?? 0) > 0, 'synthetic data loaded', { timeout: 5000 });
+  return { root, map, playback };
+}
+
+it('keeps network observations and playback usable without WebGL2', async () => {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  setCanvasGetContext(HTMLCanvasElement.prototype, function (contextId, ...rest) {
+    if (contextId === 'webgl2') return null;
+    return getContext.call(this, contextId as never, ...(rest as []));
+  });
+  try {
+    const { root, map, playback } = await loadStory();
+    await waitUntil(() => !!map.shadowRoot?.querySelector('[part="error"]'));
+    expect(text(root, '[data-camera-status]')).to.equal('Camera control is unavailable.');
+    expect(button(root, '[data-camera="tour"]').disabled).to.equal(true);
+    playback.goTo(3);
+    await waitUntil(() => text(root, '[data-network]').includes('Region 1 · Advisory'));
+    expect(text(root, '[data-detail-position]')).to.include('1200 m');
+    expect(root.querySelectorAll('[data-history] li')[3]!.getAttribute('aria-current')).to.equal('time');
+  } finally {
+    HTMLCanvasElement.prototype.getContext = getContext;
+    fixtureCleanup();
+  }
+});
+
 describe('network monitoring showcase story', function () {
   this.timeout(30000);
   let workerUrl: string;
@@ -29,12 +62,7 @@ describe('network monitoring showcase story', function () {
   afterEach(() => { fixtureCleanup(); setWorkerUrl(workerUrl); });
 
   async function mount() {
-    // Storybook's theme defines these tokens; the bare test page supplies the two link colors.
-    const wrapper = await fixture<HTMLElement>(html`<div data-lr-theme-scope style="--lr-theme-color-success-fill-loud: rgb(20, 120, 60); --lr-theme-color-danger-fill-loud: rgb(180, 30, 30)">${NetworkMonitoringShowcase.render!({}, null as never)}</div>`);
-    const root = wrapper.querySelector<HTMLElement>('section')!;
-    const map = root.querySelector<LyraMap>('lr-map')!;
-    const playback = root.querySelector<LyraSequencePlayback>('lr-sequence-playback')!;
-    await waitUntil(() => playback.itemCount === 9 && (map.markers?.length ?? 0) > 0, 'synthetic data loaded', { timeout: 5000 });
+    const { root, map, playback } = await loadStory();
     await map.whenStyleReady();
     await waitUntil(() => !button(root, '[data-camera="save"]').disabled, 'camera session acquired', { timeout: 5000 });
     return { root, map, playback };
@@ -82,6 +110,70 @@ describe('network monitoring showcase story', function () {
     }, 'keyboard reaches and settles at the final history observation');
   });
 
+  it('keeps link and region descriptions in sync when a relay drops out', async () => {
+    const { root, map, playback } = await mount();
+    const advisoryCount = () => {
+      const layer = map.dataLayers.find(layer => layer.sourceId === 'regions-advisory');
+      return layer && 'geojson' in layer && layer.geojson.type === 'FeatureCollection' ? layer.geojson.features.length : undefined;
+    };
+    const details = root.querySelector('details')!;
+    await focusByKeyboard(details.querySelector('summary')!);
+    await sendKeys({ press: 'Enter' });
+    expect(details.open).to.equal(true);
+    const select = root.querySelector<HTMLSelectElement>('[data-node]')!;
+    select.value = 'relay-2'; select.dispatchEvent(new Event('change'));
+    playback.goTo(3);
+    await waitUntil(() => text(root, '[data-time]').includes('4/9'));
+    expect(text(root, '[data-network]')).to.include('Region 1 · Advisory');
+    expect(advisoryCount()).to.equal(1);
+    expect(text(root, '[data-network]')).to.include('Scheduled link 2 · Unavailable');
+    expect(map.scene?.objects.some(object => object.id === 'link-5')).to.equal(true);
+    playback.goTo(5);
+    await waitUntil(() => text(root, '[data-time]').includes('6/9'));
+    expect(text(root, '[data-network]')).to.include('Region 1 · Clear');
+    expect(advisoryCount()).to.equal(0);
+    expect(text(root, '[data-network]')).to.include('Scheduled link 5 · No endpoint position');
+    expect(text(root, '[data-detail-status]')).to.equal('No position');
+    expect(map.scene?.objects.some(object => ['relay-2', 'link-5', 'link-6'].includes(object.id))).to.equal(false);
+  });
+
+  it('holds the last relay observation when reduced motion changes mid-interval', async () => {
+    const { root, map, playback } = await mount();
+    const longitude = () => map.markers?.find(marker => marker.id === 'relay-1')?.lngLat[0];
+    try {
+      await setReducedMotion('no-preference');
+      // Enable time seeks for a deterministic midpoint between the first two observations.
+      playback.durationMs = 600_000;
+      playback.seek(15_000);
+      await waitUntil(() => text(root, '[data-detail-source]') === 'Interpolated');
+      expect(longitude()).to.be.closeTo(-2.9, 1e-6);
+      await setReducedMotion('reduce');
+      await waitUntil(() => text(root, '[data-detail-source]') === 'Last observation');
+      expect(longitude()).to.equal(-3);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('lets the keyboard start, pause, seek and release the camera tour', async () => {
+    const { root, map, playback } = await mount();
+    await focusByKeyboard(button(root, '[data-camera="tour"]'));
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => playback.playing && text(root, '[data-camera-status]').includes('Camera tour'));
+    await focusByKeyboard(playback.shadowRoot!.querySelector<HTMLButtonElement>('[part="play-button"]')!);
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => !playback.playing);
+    playback.goTo(2);
+    await waitUntil(() => Math.abs(map.center[0]! + 3.5) < 1e-3, 'camera reached the third observation');
+    await focusByKeyboard(button(root, '[data-camera="stop"]'));
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => text(root, '[data-camera-status]').includes('Camera is free.'));
+    await focusByKeyboard(playback.shadowRoot!.querySelector<HTMLInputElement>('input[type="range"]')!);
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => text(root, '[data-time]').includes('9/9'));
+    expect(map.center[0]).to.be.closeTo(-3.5, 1e-3);
+  });
+
   it('operates saved views and following from the keyboard', async () => {
     const { root, map } = await mount();
     await focusByKeyboard(button(root, '[data-camera="save"]'));
@@ -93,32 +185,62 @@ describe('network monitoring showcase story', function () {
     await waitUntil(() => Math.abs(map.center[0]! - -0.5) < 1e-3, 'restored view', { timeout: 5000 });
     const select = root.querySelector<HTMLSelectElement>('[data-node]')!;
     select.value = 'station-c'; select.dispatchEvent(new Event('change'));
-    button(root, '[data-camera="follow"]').click();
+    await focusByKeyboard(button(root, '[data-camera="follow"]'));
+    await sendKeys({ press: 'Enter' });
     await waitUntil(() => text(root, '[data-camera-status]').includes('station-c'));
     expect(text(root, '[data-detail-status]')).to.equal('Available');
   });
 
   it('presents loading, empty and failure states with a retry path', async () => {
-    const { root } = await mount();
+    const { root, map } = await mount();
     const layout = root.querySelector<HTMLElement>('[data-layout]')!;
+    button(root, '[data-state="loading"]').click();
+    expect(layout.getAttribute('aria-busy')).to.equal('true');
+    expect(map.markers).to.have.length(0);
+    expect(map.dataLayers).to.have.length(0);
+    expect(map.scene === undefined).to.equal(true);
     button(root, '[data-state="empty"]').click();
     expect(layout.hidden).to.equal(true);
     expect(text(root, '[data-state-text]')).to.equal('No observations in the selected range.');
     button(root, '[data-state="failure"]').click();
     expect(text(root, '[data-state-text]')).to.equal('Observations could not be loaded.');
     expect(button(root, '[data-retry]').hidden).to.equal(false);
-    button(root, '[data-retry]').click();
+    await focusByKeyboard(button(root, '[data-retry]'));
+    await sendKeys({ press: 'Enter' });
     expect(text(root, '[data-state-text]')).to.equal('Loading synthetic observations…');
     expect(layout.getAttribute('aria-busy')).to.equal('true');
     await waitUntil(() => !layout.hidden, 'ready again', { timeout: 5000 });
+    expect(layout.getAttribute('aria-busy')).to.equal('false');
+    expect(document.activeElement === button(root, '[data-state="ready"]')).to.equal(true);
     expect(button(root, '[data-state="ready"]').getAttribute('aria-pressed')).to.equal('true');
   });
 
   it('localizes its own copy and mirrors direction', async () => {
-    const { root } = await mount();
+    const { root, map } = await mount();
+    const panel = root.querySelector('aside')!;
+    root.style.inlineSize = '60rem';
+    expect(panel.getBoundingClientRect().left).to.be.at.least(map.getBoundingClientRect().right);
     const language = root.querySelector<HTMLSelectElement>('[data-language]')!;
     language.value = 'ar'; language.dispatchEvent(new Event('change'));
     expect(root.dir).to.equal('rtl');
     expect(text(root, '[data-copy="save"]')).to.equal('حفظ العرض');
+    expect(text(root, '[data-detail-source]')).to.equal('مرصود');
+    expect(text(root, '[data-network]')).to.include('Region 1 · صافٍ');
+    expect(panel.getBoundingClientRect().right).to.be.at.most(map.getBoundingClientRect().left);
+    root.style.inlineSize = '320px';
+    expect(panel.getBoundingClientRect().top).to.be.at.least(map.getBoundingClientRect().bottom);
+    expect(root.scrollWidth).to.be.at.most(root.clientWidth + 1);
+  });
+
+  it('updates the detail panel theme without losing the observation', async () => {
+    const { root, playback } = await mount();
+    playback.goTo(3);
+    await waitUntil(() => text(root, '[data-time]').includes('4/9'));
+    const panel = root.querySelector('aside')!;
+    root.setAttribute('data-lr-mode', 'light');
+    const light = getComputedStyle(panel).backgroundColor;
+    root.setAttribute('data-lr-mode', 'dark');
+    expect(getComputedStyle(panel).backgroundColor).not.to.equal(light);
+    expect(text(root, '[data-time]')).to.include('4/9');
   });
 });

@@ -431,7 +431,7 @@ describe('lr-map external data layers and labels: footprint, source', () => {
         if (!interrupted && key === 'fill-color') {
           interrupted = true;
           if (reentrant) {
-            const internal = element as unknown as { reconcileGeneratedLayers(): Promise<void> };
+            const internal = element['session'].resources;
             void internal.reconcileGeneratedLayers();
             void internal.reconcileGeneratedLayers();
           } else element.dataLayers = [];

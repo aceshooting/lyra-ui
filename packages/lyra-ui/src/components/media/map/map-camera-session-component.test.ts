@@ -2,6 +2,7 @@ import { expect, fixture, fixtureCleanup, html, waitUntil } from '@open-wc/testi
 import { mapCameraSessionAttachment, type MapCameraSessionCallbacks } from '../../../internal/map-camera-session.js';
 import { admitMapViewpoint } from '../../../internal/map-camera-session-data.js';
 import { createMapCameraSessionController } from '../../../internal/map-camera-session-controller.js';
+import { createMapCameraSession } from '../../../map-camera-session.js';
 import { createSimulationClock } from '../../../simulation-clock.js';
 import { LyraMap, LYRA_MAP_EMPTY_STYLE } from '../../lr-map.js';
 import { loadMapOwnedFeatureRuntime, loadMapControlRuntime } from './map-feature-loader.js';
@@ -399,6 +400,35 @@ describe('map camera session component attachment', () => {
     expect(controller.snapshot).to.include({ active: false, reason: 'external' });
     element.scene = { objects: [sceneMarker('target', 35)] }; await element.updateComplete;
     expect(peer.center).to.deep.equal([40, 20]); expect(peer.zoom).to.equal(7);
+  });
+
+  it('retires follow once when a map moves into an iframe and back in the same task', async () => {
+    const { wrapper, element, peer } = await mount();
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Temporary map owner"></iframe>`);
+    const session = createMapCameraSession(element);
+    element.scene = { objects: [sceneMarker('target', 5)] };
+    session.follow({ objectId: 'target', mode: 'ground' });
+    expect(session.snapshot.active).to.equal(true);
+    const notices: string[] = [];
+    session.subscribe(snapshot => { if (!snapshot.active) notices.push(snapshot.reason); });
+    element.addEventListener('lr-map-camera-interrupt', event => notices.push(event.detail.reason));
+
+    frame.contentDocument!.body.append(element);
+    expect(peer.removed).to.equal(true);
+    wrapper.append(element);
+    expect(notices).to.deep.equal(['disconnect']);
+    await waitUntil(() => element.map !== undefined, 'replacement camera peer');
+    const next = element.map as unknown as CameraPeer;
+    next.ready = true; next.fire('load'); await element.whenStyleReady(); await element.updateComplete;
+    expect(() => session.capture()).to.throw('disposed');
+    const fresh = createMapCameraSession(element);
+    try {
+      fresh.follow({ objectId: 'target', mode: 'ground' });
+      element.scene = { objects: [sceneMarker('target', 25)] };
+      expect(fresh.capture().center).to.deep.equal([25, 0]);
+      expect(peer.center).to.deep.equal([5, 0]);
+      expect(notices).to.deep.equal(['disconnect']);
+    } finally { fresh.dispose(); }
   });
 
   it('disposes the camera and scene connection together when a following map is adopted', async () => {

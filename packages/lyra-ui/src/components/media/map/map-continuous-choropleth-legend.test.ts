@@ -155,7 +155,7 @@ describe('dataLayers', () => {
     await el.updateComplete;
 
     expect(updates).to.deep.equal([firstGeojson]);
-    const applied = (el as unknown as { _appliedDataLayerIds: Map<string, string> })._appliedDataLayerIds;
+    const applied = el['session'].layers.sourceIds;
     expect([...applied.keys()]).to.deep.equal(['zones']);
   });
 
@@ -305,7 +305,7 @@ describe('dataLayers', () => {
       { timeout: 5000 },
     );
 
-    const applied = (el as unknown as { _appliedDataLayerIds: Map<string, string> })._appliedDataLayerIds;
+    const applied = el['session'].layers.sourceIds;
     expect(applied.size).to.equal(CAP);
     expect(dataLayerResourceId(el, `zone-${CAP}`)).to.equal('');
   });
@@ -529,7 +529,7 @@ describe('choropleth interpolation', () => {
     const applied: unknown[] = [];
     // Stand in for the maplibre instance: applyChoropleth() only needs the handful of methods it
     // calls, and this keeps the assertion on the emitted expression rather than on a real GL context.
-    (el as unknown as { _map: unknown })._map = {
+    (el['session'] as unknown as { map: unknown }).map = {
       getSource: () => undefined,
       addSource: () => {},
       getLayer: () => undefined,
@@ -547,7 +547,7 @@ describe('choropleth interpolation', () => {
       ...(options.stepBaseColor ? { stepBaseColor: options.stepBaseColor } : {}),
       ...(interpolation ? { interpolation } : {}),
     } as never;
-    (el as unknown as { applyChoropleth: () => void }).applyChoropleth();
+    el['session'].fill.applyChoropleth();
     return applied[0] as unknown[];
   };
 
@@ -660,7 +660,7 @@ describe('lr-map-click across choropleth and dataLayers', () => {
   /** Data layers get generated internal ids (`lr-data-layer-N`), so a test must resolve the
    *  authored `sourceId` through the component rather than assuming the public name. */
   const resolvedSourceId = (el: LyraMap, publicSourceId: string): string =>
-    (el as unknown as { _appliedDataLayerIds: Map<string, string> })._appliedDataLayerIds.get(
+    el['session'].layers.sourceIds.get(
       publicSourceId
     ) ?? '';
 

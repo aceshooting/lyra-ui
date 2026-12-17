@@ -76,35 +76,35 @@ const result = (code?: MapFeatureStateIssue): MapFeatureStateResult => Object.fr
  * replacing a dataset. Removal touches only owned keys, preserving unrelated peer state.
  */
 export class MapFeatureStateStore {
-  private sources = new Map<string, unknown>();
-  private entries = new Map<string, Entry>();
+  #sources = new Map<string, unknown>();
+  #entries = new Map<string, Entry>();
   // Running totals over `entries`, so a write is checked in O(1) instead of rescanning every entry.
-  private totalNodes = 0;
-  private totalText = 0;
-  private put(key: string, entry: Entry): void {
+  #totalNodes = 0;
+  #totalText = 0;
+  #put(key: string, entry: Entry): void {
     // Replaced in place, never re-inserted, so a loop over `entries` keeps its order and visits once.
-    const old = this.entries.get(key);
-    if (old) { this.totalNodes -= old.nodes; this.totalText -= entryText(key, old); }
-    this.entries.set(key, entry); this.totalNodes += entry.nodes; this.totalText += entryText(key, entry);
+    const old = this.#entries.get(key);
+    if (old) { this.#totalNodes -= old.nodes; this.#totalText -= entryText(key, old); }
+    this.#entries.set(key, entry); this.#totalNodes += entry.nodes; this.#totalText += entryText(key, entry);
   }
-  private drop(key: string): void {
-    const old = this.entries.get(key); if (!old) return;
-    this.entries.delete(key); this.totalNodes -= old.nodes; this.totalText -= entryText(key, old);
+  #drop(key: string): void {
+    const old = this.#entries.get(key); if (!old) return;
+    this.#entries.delete(key); this.#totalNodes -= old.nodes; this.#totalText -= entryText(key, old);
   }
-  private clearEntries(): void { this.entries.clear(); this.totalNodes = 0; this.totalText = 0; }
-  private epoch = 0;
-  private busy = false;
-  private disposed = false;
-  private peer?: MapFeatureStatePeer;
-  private generation: unknown;
-  private run(action: (current: () => boolean) => MapFeatureStateResult): MapFeatureStateResult {
-    if (this.disposed) return result('disposed'); if (this.busy) return result('reentrant');
-    this.busy = true; const epoch = this.epoch; const current = () => !this.disposed && epoch === this.epoch;
-    try { return action(current); } catch { return result(current() ? 'invalid-input' : 'cancelled'); } finally { this.busy = false; }
+  #clearEntries(): void { this.#entries.clear(); this.#totalNodes = 0; this.#totalText = 0; }
+  #epoch = 0;
+  #busy = false;
+  #disposed = false;
+  #peer?: MapFeatureStatePeer;
+  #generation: unknown;
+  #run(action: (current: () => boolean) => MapFeatureStateResult): MapFeatureStateResult {
+    if (this.#disposed) return result('disposed'); if (this.#busy) return result('reentrant');
+    this.#busy = true; const epoch = this.#epoch; const current = () => !this.#disposed && epoch === this.#epoch;
+    try { return action(current); } catch { return result(current() ? 'invalid-input' : 'cancelled'); } finally { this.#busy = false; }
   }
   /** Atomically replace logical sources. Removed or changed identities discard their state. */
   setSources(input: unknown): MapFeatureStateResult {
-    return this.run((current) => {
+    return this.#run((current) => {
       if (!Array.isArray(input)) return result('invalid-input');
       const length = own(input, 'length'); if (typeof length !== 'number' || length > 256 || !Number.isSafeInteger(length) || length < 0) return result('limit');
       const next = new Map<string, unknown>();
@@ -115,82 +115,82 @@ export class MapFeatureStateStore {
         if (!name(source) || identity === undefined || next.has(source)) return result('invalid-input'); next.set(source, identity);
       }
       if (!current()) return result('cancelled');
-      for (const [key, entry] of this.entries) if (!next.has(entry.target.source) || !Object.is(next.get(entry.target.source), this.sources.get(entry.target.source))) this.drop(key);
-      this.sources = next; return result();
+      for (const [key, entry] of this.#entries) if (!next.has(entry.target.source) || !Object.is(next.get(entry.target.source), this.#sources.get(entry.target.source))) this.#drop(key);
+      this.#sources = next; return result();
     });
   }
-  private retain(target: LyraMapFeatureIdentifier, state: LyraMapFeatureState, removed: ReadonlySet<string>,
+  #retain(target: LyraMapFeatureIdentifier, state: LyraMapFeatureState, removed: ReadonlySet<string>,
     validated?: ReturnType<typeof stateOf>): MapFeatureStateResult {
     const key = keyOf(target), snapshot = validated ?? stateOf(state);
     if (new Set([...Object.keys(state), ...removed]).size > 64) return result('limit');
     const entry: Entry = { target, ...snapshot, removed, dirty: true };
-    const old = this.entries.get(key);
-    const nodes = this.totalNodes - (old?.nodes ?? 0) + entry.nodes;
-    const text = this.totalText - (old ? entryText(key, old) : 0) + entryText(key, entry);
-    if ((!old && this.entries.size >= 1024) || nodes > 65536 || text > 1024 * 1024) return result('limit');
-    this.put(key, entry); return result();
+    const old = this.#entries.get(key);
+    const nodes = this.#totalNodes - (old?.nodes ?? 0) + entry.nodes;
+    const text = this.#totalText - (old ? entryText(key, old) : 0) + entryText(key, entry);
+    if ((!old && this.#entries.size >= 1024) || nodes > 65536 || text > 1024 * 1024) return result('limit');
+    this.#put(key, entry); return result();
   }
   set(input: unknown, patch: unknown): MapFeatureStateResult {
-    return this.run((current) => {
+    return this.#run((current) => {
       const target = targetOf(input), snapshot = stateOf(patch);
-      if (!current()) return result('cancelled'); if (!this.sources.has(target.source)) return result('unknown-source');
-      const old = this.entries.get(keyOf(target)), state = { ...old?.state, ...snapshot.state }, removed = new Set(old?.removed);
+      if (!current()) return result('cancelled'); if (!this.#sources.has(target.source)) return result('unknown-source');
+      const old = this.#entries.get(keyOf(target)), state = { ...old?.state, ...snapshot.state }, removed = new Set(old?.removed);
       for (const key of Object.keys(snapshot.state)) removed.delete(key);
       if (!Object.keys(state).length && !removed.size) return result();
       // A first write retains the patch as validated; a merge revalidates the combined state.
-      return this.retain(target, state, removed, old ? undefined : snapshot);
+      return this.#retain(target, state, removed, old ? undefined : snapshot);
     });
   }
   get(input: unknown): LyraMapFeatureState | undefined {
     let value: LyraMapFeatureState | undefined;
-    this.run((current) => { const target = targetOf(input); if (!current()) return result('cancelled'); const state = this.entries.get(keyOf(target))?.state; if (state && Object.keys(state).length) value = state; return result(); });
+    this.#run((current) => { const target = targetOf(input); if (!current()) return result('cancelled'); const state = this.#entries.get(keyOf(target))?.state; if (state && Object.keys(state).length) value = state; return result(); });
     return value;
   }
   remove(input: unknown, property?: string): MapFeatureStateResult {
-    return this.run((current) => {
+    return this.#run((current) => {
       const target = targetOf(input); if (property !== undefined && (typeof property !== 'string' || !property.length || property.length > 256 || badKey(property))) return result('invalid-input');
-      if (!current()) return result('cancelled'); const old = this.entries.get(keyOf(target)); if (!old) return result();
+      if (!current()) return result('cancelled'); const old = this.#entries.get(keyOf(target)); if (!old) return result();
       const state = { ...old.state }, removed = new Set(old.removed);
       for (const key of property === undefined ? Object.keys(state) : [property]) if (Object.hasOwn(state, key)) { delete state[key]; removed.add(key); }
-      return this.retain(target, state, removed);
+      return this.#retain(target, state, removed);
     });
   }
   /** Snapshot owned keys and pending removals before retiring a logical source. */
   sourceRetirements(source: string): readonly MapFeatureStateRetirement[] {
     const retired: MapFeatureStateRetirement[] = [];
-    for (const entry of this.entries.values()) if (entry.target.source === source) {
+    for (const entry of this.#entries.values()) if (entry.target.source === source) {
       retired.push(Object.freeze({ target: entry.target, keys: Object.freeze([...new Set([...Object.keys(entry.state), ...entry.removed])]) }));
     }
     return Object.freeze(retired);
   }
   /** Call before the peer removes or replaces a source, including replacement under the same ID. */
-  invalidateSource(source: string): void { this.epoch++; this.sources.delete(source); for (const [key, entry] of this.entries) if (entry.target.source === source) this.drop(key); }
+  invalidateSource(source: string): void { this.#epoch++; this.#sources.delete(source); for (const [key, entry] of this.#entries) if (entry.target.source === source) this.#drop(key); }
   /** Cancel current replay on style/disconnection changes while retaining logical desired state. */
-  cancel(): void { this.epoch++; }
-  dispose(): void { this.cancel(); this.disposed = true; this.peer = undefined; this.generation = undefined; this.clearEntries(); this.sources.clear(); }
+  cancel(): void { this.#epoch++; }
+  dispose(): void { this.cancel(); this.#disposed = true; this.#peer = undefined; this.#generation = undefined; this.#clearEntries(); this.#sources.clear(); }
   replay(peer: MapFeatureStatePeer, generation: unknown, signal?: AbortSignal): MapFeatureStateReplayResult {
     let applied = 0; const diagnostics: { code: MapFeatureStateIssue; target?: LyraMapFeatureIdentifier }[] = [];
-    const outcome = this.run((valid) => {
+    const outcome = this.#run((valid) => {
       const current = () => valid() && !signal?.aborted;
       if (!current()) return result('cancelled');
       const getSource = own(peer, 'getSource'), setState = own(peer, 'setFeatureState'), removeState = own(peer, 'removeFeatureState');
       if (!current()) return result('cancelled');
       if (typeof getSource !== 'function' || typeof setState !== 'function' || typeof removeState !== 'function') return result('invalid-input');
-      if (this.peer !== peer || !Object.is(this.generation, generation)) {
-        this.peer = peer; this.generation = generation;
-        for (const [key, entry] of this.entries) {
-          if (!Object.keys(entry.state).length) this.drop(key);
-          else this.put(key, { ...entry, removed: new Set(), dirty: true });
+      if (this.#peer !== peer || !Object.is(this.#generation, generation)) {
+        this.#peer = peer; this.#generation = generation;
+        for (const [key, entry] of this.#entries) {
+          if (!Object.keys(entry.state).length) this.#drop(key);
+          else this.#put(key, { ...entry, removed: new Set(), dirty: true });
         }
       }
-      for (const [key, entry] of this.entries) {
+      for (const [key, entry] of this.#entries) {
         if (!current()) return result('cancelled'); if (!entry.dirty) continue;
         try {
           const exists = getSource.call(peer, entry.target.source); if (!current()) return result('cancelled');
           if (!exists) { diagnostics.push({ code: 'missing-source', target: entry.target }); continue; }
           for (const property of entry.removed) { removeState.call(peer, entry.target, property); if (!current()) return result('cancelled'); }
           if (Object.keys(entry.state).length) { setState.call(peer, entry.target, entry.state); if (!current()) return result('cancelled'); }
-          if (!Object.keys(entry.state).length) this.drop(key); else this.put(key, { ...entry, removed: new Set(), dirty: false });
+          if (!Object.keys(entry.state).length) this.#drop(key); else this.#put(key, { ...entry, removed: new Set(), dirty: false });
           applied++;
         } catch { if (!current()) return result('cancelled'); diagnostics.push({ code: 'peer-error', target: entry.target }); }
       }

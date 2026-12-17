@@ -88,20 +88,19 @@ describe('map controls, overlays and locale updates', () => {
   it('names an unlabeled marker with the marker string, not the map name, after every semantics sync', async () => {
     const { element } = await mount(el => { el.strings = { mapMarker: 'Repere cartographique' }; });
     const markerElement = document.createElement('div');
-    const internals = element as unknown as {
-      _markerInstances: Map<string, unknown>; _markerLabels: Map<string, string | undefined>;
-      configureMarkerInteraction(node: HTMLElement, activation: { lngLat: readonly [number, number]; marker: { lngLat: readonly [number, number]; label?: string } }): void;
-      syncMapSemantics(markers?: boolean): void;
+    const internals = element['session'] as unknown as {
+      markers: { instances: Map<string, unknown>; labels: Map<string, string | undefined>; configureMarkerInteraction(node: HTMLElement, activation: { lngLat: readonly [number, number]; marker: { lngLat: readonly [number, number]; label?: string } }): void; };
+      chrome: { syncMapSemantics(markers?: boolean): void; };
     };
     for (const label of [undefined, '   ']) {
-      internals.configureMarkerInteraction(markerElement, { lngLat: [0, 0], marker: { lngLat: [0, 0], label } });
+      internals.markers.configureMarkerInteraction(markerElement, { lngLat: [0, 0], marker: { lngLat: [0, 0], label } });
       expect(markerElement.getAttribute('aria-label')).to.equal('Repere cartographique');
     }
-    internals._markerInstances.set('k', { getElement: () => markerElement, remove: () => undefined, getPopup: () => undefined });
-    internals._markerLabels.set('k', undefined);
-    internals.syncMapSemantics(true);
+    internals.markers.instances.set('k', { getElement: () => markerElement, remove: () => undefined, getPopup: () => undefined });
+    internals.markers.labels.set('k', undefined);
+    internals.chrome.syncMapSemantics(true);
     try { expect(markerElement.getAttribute('aria-label')).to.equal('Repere cartographique'); }
-    finally { internals._markerInstances.clear(); internals._markerLabels.clear(); }
+    finally { internals.markers.instances.clear(); internals.markers.labels.clear(); }
   });
 
   it('keeps the popup tip on the marker side of the popup in every anchor under dir=rtl', async () => {
@@ -203,8 +202,8 @@ describe('map controls, overlays and locale updates', () => {
       el.legendInteractive = true; el.legendCollapsible = true;
       el.legend = [{ color: '#ff0000', label: 'Row', pattern: 'solid', value: 'row' }];
     });
-    const internals = element as unknown as {
-      _markerInstances: Map<string, unknown>;
+    const internals = element['session'].markers as unknown as {
+      instances: Map<string, unknown>;
       configureMarkerInteraction(node: HTMLElement, activation: { lngLat: readonly [number, number]; marker: { lngLat: readonly [number, number] } }): void;
     };
     const markerElement = document.createElement('div'); let activations = 0;
@@ -377,7 +376,7 @@ describe('map controls, overlays and locale updates', () => {
 
   it('escapes translated scale units as text in the native control locale', async () => {
     const { element } = await mount(el => { el.strings = { mapScaleFeet: 'ft <‘" & m>' }; });
-    const units = (element as unknown as { controlLocale(): Record<string, string> }).controlLocale();
+    const units = element['session'].controls.controlLocale();
     const output = document.createElement('span');
     output.innerHTML = units['ScaleControl.Feet']!;
     expect(output.childElementCount).to.equal(0);
@@ -410,9 +409,9 @@ describe('map controls, overlays and locale updates', () => {
     const { element, peer } = await mount();
     const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
     const other = frame.contentWindow!;
-    const state = element as unknown as {
-      scheduleMoveReport(peer: ControlMap): void;
-      schedulePointerReport(peer: ControlMap, event: unknown): void;
+    const state = element['session'] as unknown as {
+      camera: { scheduleMoveReport(peer: ControlMap): void; };
+      pointer: { schedulePointerReport(peer: ControlMap, event: unknown): void; };
     };
     const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame, otherCancel = other.cancelAnimationFrame;
     const issued: number[] = [], cancelled: number[] = [], foreign: number[] = [];
@@ -420,8 +419,8 @@ describe('map controls, overlays and locale updates', () => {
       window.requestAnimationFrame = () => { const id = 900000 + issued.length; issued.push(id); return id; };
       window.cancelAnimationFrame = id => { if (issued.includes(id)) cancelled.push(id); else cancel.call(window, id); };
       other.cancelAnimationFrame = id => { foreign.push(id); };
-      state.scheduleMoveReport(peer);
-      state.schedulePointerReport(peer, { lngLat: { lng: 1, lat: 2 }, point: { x: 10, y: 20 } });
+      state.camera.scheduleMoveReport(peer);
+      state.pointer.schedulePointerReport(peer, { lngLat: { lng: 1, lat: 2 }, point: { x: 10, y: 20 } });
       expect(issued.length).to.equal(2);
       frame.contentDocument!.adoptNode(element);
       expect(cancelled.sort()).to.deep.equal(issued);
@@ -435,7 +434,7 @@ describe('map controls, overlays and locale updates', () => {
 
   it('samples choropleth opacity once for multiple paint reconciliations within a theme pass', async () => {
     const { element } = await mount();
-    const state = element as unknown as { syncPaintTheme(): boolean; refreshThemePaint(): boolean };
+    const state = element['session'].paint;
     const property = '--lr-map-choropleth-fill-opacity';
     element.style.setProperty(property, '0.47');
     const read = CSSStyleDeclaration.prototype.getPropertyValue;
@@ -499,7 +498,7 @@ describe('map controls, overlays and locale updates', () => {
       for (const markers of [false, true]) {
         zoom.setAttribute('aria-label', 'Peer zoom');
         scans = 0;
-        (element as unknown as { syncMapSemantics(markers: boolean): void }).syncMapSemantics(markers);
+        element['session'].chrome.syncMapSemantics(markers);
         expect(zoom.getAttribute('aria-label')).to.equal('Enlarge map');
         expect(scans).to.equal(1);
       }
@@ -514,7 +513,7 @@ describe('map controls, overlays and locale updates', () => {
 
   it('constructs scene state only when a scene is first supplied on the connection', async () => {
     const { element } = await mount();
-    const state = element as unknown as { geographicSceneOwner?: object };
+    const state = element['session'].scene;
     expect(state.geographicSceneOwner === undefined).to.equal(true);
     element.scene = { objects: [] };
     expect(state.geographicSceneOwner !== undefined).to.equal(true);
@@ -537,7 +536,7 @@ describe('map controls, overlays and locale updates', () => {
       el.choroplethLegend = true;
       el.choropleth = { geojson: { type: 'FeatureCollection', features: [] }, sourceId: 'districts', field: 'value', stops: [[0, 'red'], [1, 'blue']] };
     });
-    const state = element as unknown as { derivedLegend: object };
+    const state = element['session'].legend;
     const previous = state.derivedLegend;
     element.pickMode = true; await element.updateComplete;
     expect(state.derivedLegend === previous).to.equal(true);
@@ -578,7 +577,7 @@ describe('map controls, overlays and locale updates', () => {
     element.anchorAvoid = [obstacle];
     element.controlsAvoid = [obstacle];
     await element.updateComplete;
-    const state = element as unknown as {
+    const state = element['session'].anchors as unknown as {
       anchorAvoidance?: { refresh(): void };
       controlsAvoidance?: { refresh(): void };
     };
@@ -595,18 +594,17 @@ describe('map controls, overlays and locale updates', () => {
 
   it('uses active polygon snapshot mode for too-few-vertices error text and avoids bare requestUpdate on scene status updates', async () => {
     const { element } = await mount();
-    const state = element as unknown as {
-      drawingIssue?: string;
-      drawingController?: { snapshot?: { mode: 'line' | 'polygon' } };
-      drawingErrorMessage(): string;
+    const state = element['session'] as unknown as {
+      view: { drawingIssue?: string; };
+      drawing: { controller?: { snapshot?: { mode: 'line' | 'polygon' } }; errorMessage(): string; };
     };
     element.drawMode = 'none';
-    state.drawingIssue = 'too-few-vertices';
-    state.drawingController = { snapshot: { mode: 'polygon' } };
-    expect(state.drawingErrorMessage()).to.contain('3');
-    state.drawingController = { snapshot: { mode: 'line' } };
-    expect(state.drawingErrorMessage()).to.contain('2');
-    state.drawingController = undefined;
+    state.view.drawingIssue = 'too-few-vertices';
+    state.drawing.controller = { snapshot: { mode: 'polygon' } };
+    expect(state.drawing.errorMessage()).to.contain('3');
+    state.drawing.controller = { snapshot: { mode: 'line' } };
+    expect(state.drawing.errorMessage()).to.contain('2');
+    state.drawing.controller = undefined;
 
     const bareRequests: Array<unknown> = [];
     const origRequestUpdate = element.requestUpdate.bind(element);

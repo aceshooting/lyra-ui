@@ -19,8 +19,8 @@ afterEach(() => fixtureCleanup());
 //
 // 1. `maxBounds` is `attribute: false`, so a property binding is the only way to set it -- which
 //    means its one and only appearance in `changed` is the FIRST update. <lr-map engine="maplibre"> builds its peer
-//    asynchronously (a lazy `import('maplibre-gl')` plus WebGL init), so `this._map` is still
-//    undefined then. `updated()`'s `&& this._map` guard short-circuited, the property never
+//    asynchronously (a lazy `import('maplibre-gl')` plus WebGL init), so `this.map` is still
+//    undefined then. `updated()`'s `&& this.map` guard short-circuited, the property never
 //    changed again, and it was never retried: a documented property that read back as set and did
 //    nothing, permanently, with no warning.
 // 2. The guard reads the camera back AFTER `setMaxBounds()` to catch a non-finite zoom. At the
@@ -115,7 +115,7 @@ it('restores the saved camera even when dropping rejected maxBounds also throws'
     setCenter: (center: unknown) => { centers.push(center); },
     remove(): void {},
   };
-  (el as unknown as { _map: unknown })._map = map;
+  (el['session'] as unknown as { map: unknown }).map = map;
   const warnings = await captureMaxBoundsWarnings(async () => {
     el.maxBounds = [[-10, -10], [10, 10]];
     await el.updateComplete;
@@ -153,10 +153,10 @@ it('contains failures from both defensive camera snapshot reads', async () => {
         setZoom: () => {},
         setCenter: () => {},
       };
-      const privateMap = el as unknown as { _map: unknown; applyMaxBounds(): void };
-      privateMap._map = stub;
+      const privateMap = el['session'] as unknown as { map: unknown; camera: { applyMaxBounds(): void }; };
+      privateMap.map = stub;
       try {
-        privateMap.applyMaxBounds();
+        privateMap.camera.applyMaxBounds();
       } catch (error) {
         failures.push(`${throwingRead}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -235,8 +235,8 @@ describe('dataLayers clustering and heatmap', () => {
       },
       getStyle: () => ({ layers: [], ...(options.glyphs ? { glyphs: options.glyphs } : {}) }),
     };
-    (el as unknown as { _map: unknown })._map = map;
-    (el as unknown as { _styleLoaded: boolean })._styleLoaded = true;
+    (el['session'] as unknown as { map: unknown }).map = map;
+    el['session'].styleLoaded = true;
     return { sources, layers, images };
   }
 
@@ -275,14 +275,11 @@ describe('dataLayers clustering and heatmap', () => {
     ] as unknown as LyraMap['dataLayers'];
     await el.updateComplete;
 
-    const paint = el as unknown as {
-      canonicalDataLayers: readonly { sourceId: string; cluster?: unknown }[];
-      lineColor(layer: unknown): string | unknown[];
-      paintPoints(sourceId: string, layer: unknown): void;
-      clusterColorExpression(layer: unknown, cluster: unknown): string | unknown[];
-      heatmapColorExpression(layer: unknown): unknown[];
+    const paint = el['session'] as unknown as {
+      model: { canonicalDataLayers: readonly { sourceId: string; cluster?: unknown }[]; };
+      symbols: { lineColor(layer: unknown): string | unknown[]; paintPoints(sourceId: string, layer: unknown): void; clusterColorExpression(layer: unknown, cluster: unknown): string | unknown[]; heatmapColorExpression(layer: unknown): unknown[]; };
     };
-    const byId = (id: string) => paint.canonicalDataLayers.find((layer) => layer.sourceId === id)!;
+    const byId = (id: string) => paint.model.canonicalDataLayers.find((layer) => layer.sourceId === id)!;
     const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'getComputedStyle');
     const originalGetComputedStyle = window.getComputedStyle.bind(window);
     let colorResolutions = 0;
@@ -295,22 +292,22 @@ describe('dataLayers clustering and heatmap', () => {
     });
     try {
       const plain = byId('plain');
-      expect(paint.lineColor(plain)).to.equal('red');
-      paint.paintPoints(dataLayerResourceId(el, 'plain'), plain);
+      expect(paint.symbols.lineColor(plain)).to.equal('red');
+      paint.symbols.paintPoints(dataLayerResourceId(el, 'plain'), plain);
       expect(colorResolutions, 'absent fields leave line and point stops unresolved').to.equal(0);
 
       const cluster = byId('cluster');
-      expect(paint.clusterColorExpression(cluster, cluster.cluster)).to.deep.equal([
+      expect(paint.symbols.clusterColorExpression(cluster, cluster.cluster)).to.deep.equal([
         'step', ['get', 'point_count'], 'red', 0, 'red',
       ]);
       expect(colorResolutions, 'cluster steps do not read the unused fallback').to.equal(0);
 
-      expect(paint.heatmapColorExpression(byId('heatmap'))).to.deep.equal([
+      expect(paint.symbols.heatmapColorExpression(byId('heatmap'))).to.deep.equal([
         'interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0, 0, 0, 0)', 1, 'red',
       ]);
       expect(colorResolutions, 'a usable authored heatmap ramp skips default tokens').to.equal(0);
 
-      expect(paint.heatmapColorExpression(byId('default-ramp')).length).to.be.greaterThan(6);
+      expect(paint.symbols.heatmapColorExpression(byId('default-ramp')).length).to.be.greaterThan(6);
       expect(colorResolutions, 'the previously resolved default ramp reuses its cached colors').to.equal(0);
     } finally {
       if (originalDescriptor) Object.defineProperty(window, 'getComputedStyle', originalDescriptor);
@@ -825,7 +822,7 @@ describe('dataLayers clustering and heatmap', () => {
     el.setAttribute('data-lr-theme-scope', '');
     el.style.setProperty('--lr-color-danger', 'rgb(7, 8, 9)');
     el.style.setProperty('--lr-color-brand', 'rgb(10, 11, 12)');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(layers.get(id)!.paint!['text-color']).to.equal('rgb(7, 8, 9)');
     expect(layers.get(id)!.paint!['text-halo-color']).to.equal('rgb(10, 11, 12)');
   });
@@ -846,7 +843,7 @@ describe('dataLayers clustering and heatmap', () => {
 
     el.style.setProperty('--lr-test-count', 'url(https://example.invalid/paint)');
     el.style.setProperty('--lr-test-halo', 'not-a-color');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     const invalidFallback = paint()['text-color'];
     expect(invalidFallback).to.equal(getComputedStyle(el).getPropertyValue('--lr-color-on-brand').trim());
     expect(paint()['text-halo-color']).to.equal(null);
@@ -854,7 +851,7 @@ describe('dataLayers clustering and heatmap', () => {
 
     el.style.removeProperty('--lr-test-count');
     el.style.removeProperty('--lr-test-halo');
-    (el as unknown as { refreshThemePaint: () => void }).refreshThemePaint();
+    el['session'].paint.refreshThemePaint();
     expect(paint()['text-color']).to.equal(invalidFallback);
     expect(paint()['text-halo-color']).to.equal(null);
     expect(paint()['text-halo-width']).to.equal(null);
@@ -981,7 +978,7 @@ describe('dataLayers clustering and heatmap', () => {
    */
   function captureAddedLayerPaint(el: LyraMap): Map<string, Record<string, unknown>> {
     const added = new Map<string, Record<string, unknown>>();
-    const map = (el as unknown as { _map: { addLayer: (layer: StubLayer) => void } })._map;
+    const map = (el['session'] as unknown as { map: { addLayer: (layer: StubLayer) => void } }).map;
     const addLayer = map.addLayer.bind(map);
     map.addLayer = (layer: StubLayer) => {
       added.set(layer.id, { ...(layer.paint ?? {}) });

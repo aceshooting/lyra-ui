@@ -105,32 +105,32 @@ const prepareOnDemand: typeof prepareMapImages = async (value, context, services
 
 /** Coordinates admitted resources and portable image preparation for one component owner. */
 export class MapOwnedFeatures {
-  private readonly resources = new MapOwnedResources();
-  private readonly provider = new MapImageProvider();
-  private overrides?: MapStyleOverrides;
-  private cache = new Map<string, CachedImage>();
-  private peer?: MapLibreMapCapability;
-  private resourcePeer?: MapOwnedResourcePeer;
-  private overridePeer?: MapStyleOverridePeer;
-  private abort?: AbortController;
-  private epoch = 0;
-  private hasResources = false;
-  private committedResources?: { readonly map: MapLibreMapCapability; readonly style: unknown;
+  readonly #resources = new MapOwnedResources();
+  readonly #provider = new MapImageProvider();
+  #overrides?: MapStyleOverrides;
+  #cache = new Map<string, CachedImage>();
+  #peer?: MapLibreMapCapability;
+  #resourcePeer?: MapOwnedResourcePeer;
+  #overridePeer?: MapStyleOverridePeer;
+  #abort?: AbortController;
+  #epoch = 0;
+  #hasResources = false;
+  #committedResources?: { readonly map: MapLibreMapCapability; readonly style: unknown;
     readonly overlays: MapOwnedOverlaySnapshot; readonly images: readonly PreparedMapImage[]; readonly layerIds: readonly string[] };
-  private interactionResources?: { readonly map: MapLibreMapCapability; readonly style: unknown;
+  #interactionResources?: { readonly map: MapLibreMapCapability; readonly style: unknown;
     readonly overlays: MapOwnedOverlaySnapshot };
-  private hasOverrides = false;
-  private overriding = false;
-  private disposing = false;
+  #hasOverrides = false;
+  #overriding = false;
+  #disposing = false;
 
   constructor(private readonly prepareImages: typeof prepareMapImages = prepareOnDemand) {}
 
-  ownsLayer(id: string): boolean { return this.resources.ownsLayer(id); }
-  ownsGeoJsonSource(id: string): boolean { return this.resources.ownsGeoJsonSource(id); }
+  ownsLayer(id: string): boolean { return this.#resources.ownsLayer(id); }
+  ownsGeoJsonSource(id: string): boolean { return this.#resources.ownsGeoJsonSource(id); }
 
   /** A GeoJSON data refresh can keep the committed hit routes while preparation waits. */
   canRetainInteractions(map: MapLibreMapCapability, style: unknown, overlays: MapOwnedOverlaySnapshot): boolean {
-    const committed = this.interactionResources;
+    const committed = this.#interactionResources;
     if (!committed || committed.map !== map || !Object.is(committed.style, style) ||
       !sameSnapshot(committed.overlays.layers, overlays.layers) || committed.overlays.sources.length !== overlays.sources.length) return false;
     try {
@@ -146,58 +146,58 @@ export class MapOwnedFeatures {
 
   /** Installs, replaces or removes the lazy `imageProvider` for one live engine. */
   configureImageProvider(map: MapLibreMapCapability | undefined, provider: unknown, owner: Element): void {
-    this.provider.configure(map, provider, {
+    this.#provider.configure(map, provider, {
       owner, prepare: this.prepareImages,
-      ownedIds: () => new Set(this.cache.keys()),
+      ownedIds: () => new Set(this.#cache.keys()),
       ownedUsage: () => {
         let encodedBytes = 0, decodedPixels = 0;
-        for (const entry of this.cache.values()) {
+        for (const entry of this.#cache.values()) {
           encodedBytes += entry.image.encodedBytes ?? MAP_IMAGE_LIMITS.totalBytes;
           decodedPixels += entry.image.decodedPixels ?? MAP_IMAGE_LIMITS.totalPixels;
         }
-        return { count: this.cache.size, encodedBytes, decodedPixels };
+        return { count: this.#cache.size, encodedBytes, decodedPixels };
       },
     });
   }
 
   cancel(): void {
-    const abort = this.abort;
-    this.abort = undefined; this.epoch += 1;
-    this.resources.cancel(); this.provider.cancelOwnedUpdate();
-    if (this.overriding) this.overrides?.reset();
+    const abort = this.#abort;
+    this.#abort = undefined; this.#epoch += 1;
+    this.#resources.cancel(); this.#provider.cancelOwnedUpdate();
+    if (this.#overriding) this.#overrides?.reset();
     abort?.abort();
   }
 
   /** The engine must be removed first: retained pixels can still belong to its image atlas. */
   dispose(): void {
-    if (this.disposing) return;
-    this.disposing = true;
+    if (this.#disposing) return;
+    this.#disposing = true;
     try {
-      this.provider.dispose(); this.cancel(); this.resources.dispose(); this.overrides?.reset(); this.cache.clear();
-      this.peer = undefined; this.resourcePeer = undefined; this.overridePeer = undefined;
-      this.hasResources = false; this.hasOverrides = false; this.committedResources = undefined;
-      this.interactionResources = undefined;
-    } finally { this.disposing = false; }
+      this.#provider.dispose(); this.cancel(); this.#resources.dispose(); this.#overrides?.reset(); this.#cache.clear();
+      this.#peer = undefined; this.#resourcePeer = undefined; this.#overridePeer = undefined;
+      this.#hasResources = false; this.#hasOverrides = false; this.#committedResources = undefined;
+      this.#interactionResources = undefined;
+    } finally { this.#disposing = false; }
   }
 
   async reconcile(map: MapLibreMapCapability, style: unknown, input: MapOwnedFeatureInput, context: MapOwnedFeatureContext): Promise<void> {
-    if (this.disposing) aborted();
-    const previous = this.abort;
-    const controller = new AbortController(); this.abort = controller;
-    const epoch = ++this.epoch;
+    if (this.#disposing) aborted();
+    const previous = this.#abort;
+    const controller = new AbortController(); this.#abort = controller;
+    const epoch = ++this.#epoch;
     const current = (): boolean => {
-      try { return this.epoch === epoch && this.abort === controller && !controller.signal.aborted &&
-        !context.signal.aborted && context.isCurrent() && this.epoch === epoch && this.abort === controller &&
+      try { return this.#epoch === epoch && this.#abort === controller && !controller.signal.aborted &&
+        !context.signal.aborted && context.isCurrent() && this.#epoch === epoch && this.#abort === controller &&
         !controller.signal.aborted && !context.signal.aborted; } catch { return false; }
     };
     const check = (): void => { if (!current()) aborted(); };
     const cancel = (): void => {
       controller.abort();
-      if (this.epoch === epoch) { this.resources.cancel(); if (this.overriding) this.overrides?.reset(); }
+      if (this.#epoch === epoch) { this.#resources.cancel(); if (this.#overriding) this.#overrides?.reset(); }
     };
     context.signal.addEventListener('abort', cancel, { once: true });
-    this.resources.cancel();
-    previous?.abort(); this.provider.cancelOwnedUpdate();
+    this.#resources.cancel();
+    previous?.abort(); this.#provider.cancelOwnedUpdate();
     const created: PreparedMapImage[] = []; let transferred = false;
     let imageUpdate: ReturnType<MapImageProvider['beginOwnedUpdate']> | undefined;
     try {
@@ -211,19 +211,19 @@ export class MapOwnedFeatures {
       check();
       const hasResources = overlays.overlays.sources.length > 0 || overlays.overlays.layers.length > 0 || images.images.length > 0;
       const hasOverrides = overrides.length > 0;
-      if (!hasResources && !hasOverrides && !this.hasResources && !this.hasOverrides) return;
-      if (hasOverrides && !this.overrides) {
+      if (!hasResources && !hasOverrides && !this.#hasResources && !this.#hasOverrides) return;
+      if (hasOverrides && !this.#overrides) {
         // Basemap override ownership loads once an override is requested, before any native
         // mutation, so a slow or failed load never leaves resources applied without overrides.
         const runtime = loadMapStyleOverrideRuntime.loaded ?? await loadMapStyleOverrideRuntime();
         check();
-        this.overrides ??= new runtime.MapStyleOverrides();
+        this.#overrides ??= new runtime.MapStyleOverrides();
       }
-      this.bind(map);
-      imageUpdate = this.provider.beginOwnedUpdate(images.images.map(descriptor => descriptor.id));
+      this.#bind(map);
+      imageUpdate = this.#provider.beginOwnedUpdate(images.images.map(descriptor => descriptor.id));
       const desired = new Map<string, CachedImage>();
       const changed = images.images.filter(descriptor => {
-        const cached = this.cache.get(descriptor.id);
+        const cached = this.#cache.get(descriptor.id);
         if (cached !== undefined && sameImage(cached.descriptor, descriptor) && cached.image.image) { desired.set(descriptor.id, cached); return false; }
         return true;
       });
@@ -246,32 +246,32 @@ export class MapOwnedFeatures {
         !imageUpdate.budget({ count: desired.size, encodedBytes, decodedPixels })) failed();
       check();
       const desiredImages = images.images.map(descriptor => desired.get(descriptor.id)!.image);
-      const committed = this.committedResources;
+      const committed = this.#committedResources;
       const unchanged = committed?.map === map && Object.is(committed.style, style) &&
         sameSnapshot(committed.overlays, overlaySnapshot) &&
         committed.images.length === desiredImages.length && committed.images.every((image, index) => image === desiredImages[index]) &&
-        sameSnapshot(committed.layerIds, this.resourcePeer!.layerIds());
+        sameSnapshot(committed.layerIds, this.#resourcePeer!.layerIds());
       check();
-      if ((hasResources || this.hasResources) && !unchanged) {
+      if ((hasResources || this.#hasResources) && !unchanged) {
         if (typeof map.getStyle !== 'function' || typeof map.moveLayer !== 'function') failed();
-        if (images.images.length > 0 || this.cache.size > 0) {
+        if (images.images.length > 0 || this.#cache.size > 0) {
           if (typeof map.hasImage !== 'function' || typeof map.addImage !== 'function' || typeof map.removeImage !== 'function') failed();
         }
         // An ID that `images` now owns replaces its lazily provided copy instead of colliding.
         imageUpdate.detach(); check();
-        transferred = true; this.hasResources = true; this.committedResources = undefined;
-        const result = await this.resources.reconcile(this.resourcePeer!, style, overlaySnapshot, desiredImages, {
+        transferred = true; this.#hasResources = true; this.#committedResources = undefined;
+        const result = await this.#resources.reconcile(this.#resourcePeer!, style, overlaySnapshot, desiredImages, {
             isCurrent: current,
             beforeMutation: () => {
               check();
-              this.interactionResources = undefined;
+              this.#interactionResources = undefined;
               imageUpdate!.beforeNativeMutation(); check();
             },
             // Release the native lease before callback-queued work runs, not after this await.
             afterMutation: (safeToRestore, committed) => {
               imageUpdate!.settleNative(safeToRestore, committed);
               // Record the committed catalog at the native boundary, before any await can cancel.
-              if (committed && this.peer === map) { this.cache = desired; this.hasResources = hasResources; }
+              if (committed && this.#peer === map) { this.#cache = desired; this.#hasResources = hasResources; }
             },
             beforeSourceChange: context.beforeSourceChange,
             prepare: async (requirements, signal) => {
@@ -280,32 +280,32 @@ export class MapOwnedFeatures {
           });
         check();
         if (!result.ok) failed();
-        const layerIds = this.resourcePeer!.layerIds(); check();
-        this.cache = desired; this.hasResources = hasResources;
+        const layerIds = this.#resourcePeer!.layerIds(); check();
+        this.#cache = desired; this.#hasResources = hasResources;
         imageUpdate.commit(); check();
-        this.committedResources = { map, style, overlays: overlaySnapshot, images: desiredImages, layerIds };
-        this.interactionResources = this.committedResources;
+        this.#committedResources = { map, style, overlays: overlaySnapshot, images: desiredImages, layerIds };
+        this.#interactionResources = this.#committedResources;
       }
-      if (hasOverrides || this.hasOverrides) {
+      if (hasOverrides || this.#hasOverrides) {
         if (typeof map.getPaintProperty !== 'function' || typeof map.getLayoutProperty !== 'function' ||
           typeof map.setLayoutProperty !== 'function' || typeof map.triggerRepaint !== 'function') failed();
         // Created above for requested overrides; earlier overrides created it when they were applied.
-        const owner = this.overrides;
+        const owner = this.#overrides;
         if (!owner) failed();
-        this.overriding = true;
+        this.#overriding = true;
         const result = (() => {
           try {
             const targets = expandMapStyleOverrides(overrides, context.styleLayers?.() ?? []);
             if (!targets) failed();
-            return owner.reconcile(this.overridePeer!, style, targets, {
-              isOwned: id => this.resources.ownsLayer(id) || context.isGeneratedLayer(id),
+            return owner.reconcile(this.#overridePeer!, style, targets, {
+              isOwned: id => this.#resources.ownsLayer(id) || context.isGeneratedLayer(id),
               resolve: (value, detail) => context.resolve(value, detail.property),
             });
-          } finally { this.overriding = false; }
+          } finally { this.#overriding = false; }
         })();
         check();
         if (!result.accepted || result.diagnostics.some(entry => entry.code !== 'external-change' && entry.code !== 'missing-layer')) failed();
-        this.hasOverrides = hasOverrides;
+        this.#hasOverrides = hasOverrides;
       }
     } catch (error) {
       if (!current() || isAbortError(error)) aborted();
@@ -314,14 +314,14 @@ export class MapOwnedFeatures {
       const restorationFailed = imageUpdate?.rollback() === false && current();
       context.signal.removeEventListener('abort', cancel);
       if (!transferred) for (const image of created) image.dispose();
-      if (this.abort === controller) this.abort = undefined;
+      if (this.#abort === controller) this.#abort = undefined;
       if (restorationFailed) failed();
     }
   }
 
-  private bind(map: MapLibreMapCapability): void {
-    if (this.peer === map) return;
-    this.peer = map;
+  #bind(map: MapLibreMapCapability): void {
+    if (this.#peer === map) return;
+    this.#peer = map;
     // Optional setters are data methods, never native accessors with side effects. Capture their
     // receiver once so registry guards directly bracket the callback-capable invocation.
     const nativeMethod = (key: string): ((...args: unknown[]) => unknown) | undefined => {
@@ -331,7 +331,7 @@ export class MapOwnedFeatures {
     };
     const setPaintProperty = nativeMethod('setPaintProperty'), setLayoutProperty = nativeMethod('setLayoutProperty');
     const setFilter = nativeMethod('setFilter'), setLayerZoomRange = nativeMethod('setLayerZoomRange'), triggerRepaint = nativeMethod('triggerRepaint');
-    this.resourcePeer = {
+    this.#resourcePeer = {
       getSource: id => map.getSource(id), getLayer: id => map.getLayer(id),
       layerIds: () => {
         const layers = map.getStyle!().layers;
@@ -349,7 +349,7 @@ export class MapOwnedFeatures {
       hasImage: id => map.hasImage!(id), addImage: (id, image, options) => map.addImage!(id, image, options),
       removeImage: id => map.removeImage!(id),
     };
-    this.overridePeer = {
+    this.#overridePeer = {
       getLayer: id => map.getLayer(id), getPaintProperty: (id, property) => map.getPaintProperty!(id, property),
       getLayoutProperty: (id, property) => map.getLayoutProperty!(id, property),
       setPaintProperty: (id, property, value) => map.setPaintProperty(id, property, value),

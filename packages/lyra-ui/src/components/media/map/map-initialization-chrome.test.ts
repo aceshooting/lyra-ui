@@ -33,7 +33,7 @@ type HeldControl = { readonly kind: string; readonly resolve: (constructor: type
 /** Replaces the lazy control loader with held imports, through the element's own lifecycle seam. */
 function holdControls(element: LyraMap): HeldControl[] {
   const requests: HeldControl[] = [];
-  (element as unknown as { controlLifecycle: MapControlsLifecycle }).controlLifecycle =
+  element['session'].controls.controlLifecycle =
     new MapControlsLifecycle(kind => new Promise<typeof FakeMapControl | null>(resolve => { requests.push({ kind, resolve }); }));
   return requests;
 }

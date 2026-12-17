@@ -147,7 +147,7 @@ it('settles update-driven generated-layer reconciliation without a rejection whe
     element.dataLayers = [{ sourceId: 'points', geojson, kind: 'heatmap' }];
     await element.updateComplete;
     expect(peer.preparations.length).to.equal(2);
-    const seam = element as unknown as { reconcileGeneratedLayers(): Promise<void> };
+    const seam = element['session'].resources;
     const direct = seam.reconcileGeneratedLayers();
     expect(peer.preparations.length).to.equal(3);
     peer.preparations[2]!.pending.reject(new Error('Native preparation sentinel'));
