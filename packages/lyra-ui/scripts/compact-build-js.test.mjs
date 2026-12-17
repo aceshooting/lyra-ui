@@ -103,17 +103,20 @@ try {
   await writeFile(path.join(themeDirectory, 'startup-resolution.js'), `
     export function resolveStyleStartup(longStartupValue) { return longStartupValue; }
   `);
-  await writeFile(path.join(themeDirectory, 'theme.js'), `
-    import { readStyleOwnership } from './style-ownership.js';
-    import { resolveStyleStartup } from './startup-resolution.js';
-    export const preservedLabel = 'Résumé 🦉';
-    function applyStoredThemeBeforePaint(longPaintValue) { return longPaintValue * 2; }
-    function styleTokenAllowed(longTokenValue) { return longTokenValue > 0; }
-    function styleMaterial(longMaterialValue) { return longMaterialValue; }
-    function applyStoredStyleBeforePaint(longInputValue, paintCallback, allowedCallback, ownershipCallback, startupCallback, materialCallback) {
+  await writeFile(path.join(themeDirectory, 'before-paint.js'), `
+    export function applyStoredThemeBeforePaint(longPaintValue) { return longPaintValue * 2; }
+    export function styleTokenAllowed(longTokenValue) { return longTokenValue > 0; }
+    export function styleMaterial(longMaterialValue) { return longMaterialValue; }
+    export function applyStoredStyleBeforePaint(longInputValue, paintCallback, allowedCallback, ownershipCallback, startupCallback, materialCallback) {
       const resolvedValue = materialCallback(startupCallback(longInputValue));
       return allowedCallback(resolvedValue) ? ownershipCallback(paintCallback(resolvedValue)) : 0;
     }
+  `);
+  await writeFile(path.join(themeDirectory, 'theme.js'), `
+    import { readStyleOwnership } from './style-ownership.js';
+    import { resolveStyleStartup } from './startup-resolution.js';
+    import { applyStoredThemeBeforePaint, applyStoredStyleBeforePaint, styleTokenAllowed, styleMaterial } from './before-paint.js';
+    export const preservedLabel = 'Résumé 🦉';
     export function createLyraThemeBootstrap() { return publicBootstrap(7); }
     export const lyraThemeBootstrap = /* @__PURE__ */ createLyraThemeBootstrap();
     export function publicBootstrap(value) {
@@ -124,6 +127,7 @@ try {
     }
   `);
   const originalSource = await readFile(path.join(themeDirectory, 'theme.js'), 'utf8');
+  const originalBeforePaint = await readFile(path.join(themeDirectory, 'before-paint.js'), 'utf8');
   const originalOwnership = await readFile(path.join(themeDirectory, 'style-ownership.js'), 'utf8');
   const originalStartup = await readFile(path.join(themeDirectory, 'startup-resolution.js'), 'utf8');
   const url = pathToFileURL(path.join(themeDirectory, 'theme.js')).href;
@@ -165,6 +169,7 @@ try {
   const repeat = path.join(bootstrapFixture, 'repeat');
   await mkdir(path.join(repeat, 'theme'), { recursive: true });
   await writeFile(path.join(repeat, 'theme/theme.js'), originalSource);
+  await writeFile(path.join(repeat, 'theme/before-paint.js'), originalBeforePaint);
   await writeFile(path.join(repeat, 'theme/style-ownership.js'), originalOwnership);
   await writeFile(path.join(repeat, 'theme/startup-resolution.js'), originalStartup);
   await compactBuildJavaScript(repeat);

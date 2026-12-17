@@ -7,22 +7,52 @@
  * therefore carries no `package.json#sideEffects` entry, so bundlers may drop it when unused.
  */
 
-import { readCanvasRgba } from '../internal/canvas-color.js';
 import { isPlainDataRecord, readOwnDataValue } from '../internal/data-descriptors.js';
-import { contrastRatio, type Rgb } from '../internal/color-math.js';
+import type { Rgb } from '../internal/color-math.js';
 import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
 import { finiteRange } from '../internal/numbers.js';
 import { LOOK_SLOTTED_INPUTS as STYLE_SLOTTED } from '../internal/portable-look-inputs.js';
 import { syncThemeColorMeta, type ThemeColorSurfaces } from '../internal/theme-color-meta.js';
-import type { LyraChartPaletteName, LyraThemeTokenName, LyraThemeTokens, LyraThemeTokenValue } from '../internal/theme-token-types.js';
+import type { LyraThemeTokenName, LyraThemeTokens } from '../internal/theme-token-types.js';
 import type { LyraMessageKey } from '../internal/localization-types.js';
 import { readStyleOwnership, type StyleOwnership } from './style-ownership.js';
 import { resolveStyleStartup } from './startup-resolution.js';
+import { STYLE_DEFAULTS, STYLE_DENSITY, STYLE_FOLLOW, STYLE_REFERENCE_SURFACES, STYLE_CONTRAST_SURFACES, STYLE_GEMSTONES } from './style-model.generated.js';
 
-import type { LyraShapePresetName } from './options/shape.js';
-import type { LyraElevationPresetName } from './options/elevation.js';
-import type { LyraTypographyPresetName } from './options/typography.js';
-import type { LyraContrastPreference, LyraMotionPreference } from './preferences.js';
+import {
+  type LyraStyleOptions,
+  OPTION_VALUES,
+  type LyraSurface,
+  type LyraDensity,
+  type LyraMode,
+} from './style-options.js';
+import { type LyraThemeSemanticRole, type LyraThemeAccent, type ResolvedThemeMode, TOKEN_ENTRY_MAX, TOKEN_SYNTHESIZED_MAX, SEMANTIC_ROLES, isLyraThemeTokenName, isSafeLyraThemeTokenValue, normalizeTokens, tokensEqual, normalizeAccentValue, normalizeAccent, accentsEqual, parseResolvedRgb, paintAccent, tokenEntries, floorTokenEntries } from './theme-tokens.js';
+import {
+  ALL_RAMP_PROPERTIES,
+  applyStoredThemeBeforePaint,
+  styleMaterial,
+  readStyleCookie,
+  applyStoredStyleBeforePaint,
+  STYLE_STARTUP_DEFAULTS,
+  styleTokenAllowed,
+  styleSlot,
+  styleResolvedInput,
+} from './before-paint.js';
+export {
+  type LyraThemeSemanticRole,
+  type LyraThemeAccentValue,
+  type LyraThemeAccent,
+  isLyraThemeTokenName,
+  isSafeLyraThemeTokenValue,
+  tokensEqual,
+  accentsEqual,
+} from './theme-tokens.js';
+export type {
+  LyraStyleOptions,
+  LyraSurface,
+  LyraDensity,
+  LyraMode,
+} from './style-options.js';
 
 export type { LyraThemeTokenName, LyraThemeTokens, LyraThemeTokenValue } from '../internal/theme-token-types.js';
 
@@ -105,21 +135,6 @@ export interface LyraStyleStartOptions {
   restore?: LyraStyleRestore | undefined;
 }
 
-/** Optional settings remain absent from records written before they were selected. */
-export interface LyraStyleOptions {
-  contrast?: LyraContrastPreference | undefined;
-  motion?: LyraMotionPreference | undefined;
-  shape?: LyraShapePresetName | null | undefined;
-  elevation?: LyraElevationPresetName | null | undefined;
-  typography?: LyraTypographyPresetName | 'automatic' | undefined;
-  chartPalette?: LyraChartPaletteName | 'automatic' | undefined;
-}
-const OPTION_VALUES = {
-  contrast: ['system', 'more'], motion: ['system', 'reduce'], shape: ['rounded', 'square', null],
-  elevation: ['flat', 'raised', 'tonal', null],
-  typography: ['automatic', 'system', 'arabic', 'urdu', 'devanagari', 'hebrew', 'thai', 'japanese', 'korean', 'simplified-chinese', 'traditional-chinese'],
-  chartPalette: ['automatic', 'lyra', 'shadcn', 'material'],
-} as const satisfies { [K in keyof Required<LyraStyleOptions>]: readonly Exclude<LyraStyleOptions[K], undefined>[] };
 const OPTION_KEYS = Object.keys(OPTION_VALUES) as (keyof LyraStyleOptions)[];
 function styleOptions(raw: object): LyraStyleOptions {
   const values: LyraStyleOptions = {};
@@ -139,51 +154,10 @@ function restoreAxes(restore: unknown): readonly LyraStyleAxis[] {
   return axes.length ? axes : STYLE_AXES;
 }
 
-/**
- * A semantic role the runtime can derive a contrast-checked quiet/normal/loud/on-* ramp for.
- * Mirrors the five roles `--lr-color-<role>-*` already exposes in the static palette
- * (`src/internal/tokens/palette.styles.ts`): only `'brand'` also drives `--lr-theme-color-focus`.
- */
-export type LyraThemeSemanticRole = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
 
-/**
- * One semantic role's accent input: an absolute CSS color, `null` to clear that role back to the
- * palette default, or `{ light?, dark? }` to derive the role's ramp from a *different* base color
- * per resolved mode (each branch independently absolute-CSS-color-or-`null`, defaulting to `null`
- * when omitted). A bare string/`null` applies to both modes uniformly, matching every pre-16.0.0
- * per-role value unchanged.
- */
-export type LyraThemeAccentValue = string | null | { readonly light?: string | null; readonly dark?: string | null };
 
-/**
- * Absolute CSS color input for the accent ramp(s). A bare string is shorthand for
- * `{ brand: <that string> }`, matching every pre-16.0.0 caller unchanged. An object supplies a
- * `LyraThemeAccentValue` per semantic role -- only the roles present are (re)derived; omitted
- * roles keep whatever the shipped/inherited palette already provides. `null` (at either level)
- * clears that role back to the palette default.
- */
-export type LyraThemeAccent =
-  | string
-  | null
-  | { readonly [role in LyraThemeSemanticRole]?: LyraThemeAccentValue };
 
-type ResolvedThemeMode = 'light' | 'dark';
 
-// The theme-token grammar. scripts/fixtures/theme-token-grammar.json is the single source of these
-// constants; this is one of its two literal copies in this file (the bootstrap carries the other,
-// because it must stay self-contained), and scripts/theme-token-grammar.test.mjs fails if either
-// drifts. The rule is DOM-free on purpose: CSS.supports() accepts every unclosed construct, which
-// then corrupts the rest of the inline style attribute when it is re-parsed.
-const TOKEN_NAME_PATTERN = /^--lr-theme-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const TOKEN_NAME_MAX_LENGTH = 80;
-const TOKEN_RESERVED_NAME = '--lr-theme-accent';
-const TOKEN_ENTRY_MAX = 512;
-const TOKEN_SYNTHESIZED_MAX = 16;
-const TOKEN_VALUE_MAX_LENGTH = 256;
-const TOKEN_FORBIDDEN_PATTERN = /[\x00-\x1f\x7f\\;{}!<>@[\]`$^|~=?&:\u2028\u2029]|\/\*|\*\//;
-const TOKEN_CSS_WIDE_PATTERN = /^(?:inherit|initial|revert(?:-layer)?|unset)$/i;
-const TOKEN_FUNCTION_PATTERN = /([a-z0-9_-]+)\s*\(/gi;
-const TOKEN_ALLOWED_FUNCTIONS = 'rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix light-dark calc min max clamp var cubic-bezier steps linear'.split(' ');
 /** The ownership list's cap: every map entry plus the on-* partners the floor can synthesize. */
 const TOKEN_OWNERSHIP_MAX = TOKEN_ENTRY_MAX + TOKEN_SYNTHESIZED_MAX;
 /** `Symbol.for` key of the list of token names last written on `<html>`, shared with the bootstrap. */
@@ -197,24 +171,8 @@ const MODE_SURFACES: Readonly<Record<ResolvedThemeMode, Rgb>> = {
 
 const COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
-/** Every role the runtime knows how to derive a ramp for, in the order applied and cleared. */
-const SEMANTIC_ROLES: readonly LyraThemeSemanticRole[] = ['brand', 'success', 'warning', 'danger', 'neutral'];
-const RAMP_CHANNELS = ['fill', 'border', 'on'] as const;
-const RAMP_TIERS = ['quiet', 'normal', 'loud'] as const;
 
-function roleRampProperties(role: LyraThemeSemanticRole): string[] {
-  const properties: string[] = [];
-  for (const channel of RAMP_CHANNELS) {
-    for (const tier of RAMP_TIERS) properties.push(`--lr-theme-color-${role}-${channel}-${tier}`);
-  }
-  return properties;
-}
 
-/** Every custom property any role's ramp can write, plus the brand-only focus token. */
-const ALL_RAMP_PROPERTIES: readonly string[] = [
-  ...SEMANTIC_ROLES.flatMap(roleRampProperties),
-  '--lr-theme-color-focus',
-];
 
 /**
  * `theme.css` keys its light/dark blocks off `data-lr-theme` (and the equivalent `.lr-light`/
@@ -225,439 +183,28 @@ const ALL_RAMP_PROPERTIES: readonly string[] = [
  */
 const MODE_ATTRIBUTES = ['data-lr-theme', 'data-theme'] as const;
 
-/**
- * Parentheses and quotes balance. DOM-free, and shared (as literal copies) by the token grammar, by
- * `normalizeColor`, and by the bootstrap. Escapes and newlines need no handling because the token
- * grammar bans the backslash and every control character, and `normalizeColor`'s probe rejects them; nothing
- * is interpreted inside a quoted string.
- */
-function isBalancedCssValue(value: string): boolean {
-  let depth = 0;
-  let quote = '';
-  for (const character of value) {
-    if (quote) {
-      if (character === quote) quote = '';
-      continue;
-    }
-    if (character === '\'' || character === '"') quote = character;
-    else if (character === '(') depth += 1;
-    else if (character === ')' && (depth -= 1) < 0) return false;
-  }
-  return quote === '' && depth === 0;
-}
 
-/**
- * @internal True for a settable `--lr-theme-*` input name: the token-name pattern, at most 80
- * characters, and never the reserved `--lr-theme-accent`. Shared with the style-axis generator.
- */
-export function isLyraThemeTokenName(name: unknown): name is LyraThemeTokenName {
-  return typeof name === 'string'
-    && name.length <= TOKEN_NAME_MAX_LENGTH
-    && TOKEN_NAME_PATTERN.test(name)
-    && name !== TOKEN_RESERVED_NAME;
-}
 
-/**
- * @internal The DOM-free token-value grammar: 1-256 characters after trimming, none of the
- * forbidden characters or comment delimiters, not a CSS-wide keyword, only allow-listed functions,
- * and balanced parentheses and quotes. The same grammar is used by the style-axis generator.
- */
-export function isSafeLyraThemeTokenValue(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > TOKEN_VALUE_MAX_LENGTH) return false;
-  if (TOKEN_FORBIDDEN_PATTERN.test(trimmed) || TOKEN_CSS_WIDE_PATTERN.test(trimmed)) return false;
-  for (const match of trimmed.matchAll(TOKEN_FUNCTION_PATTERN)) {
-    // The function-name capture group is mandatory, so every match carries it.
-    if (!TOKEN_ALLOWED_FUNCTIONS.includes(match[1]!.toLowerCase())) return false;
-  }
-  return isBalancedCssValue(trimmed);
-}
 
-function normalizeTokenBranch(value: unknown): string | null {
-  return isSafeLyraThemeTokenValue(value) ? value.trim() : null;
-}
 
-/**
- * Normalizes a raw token map: pure, DOM-free, and never throws (a hostile getter yields `null`).
- * Bad names and unsafe values drop their entry; a per-mode value keeps each surviving branch and
- * carries both `light` and `dark`. Returns `null` for a non-object, for 0 or more than 512 keys, and
- * when no entry survives; otherwise a frozen map whose per-mode entries are frozen too.
- */
-function normalizeTokens(raw: unknown): LyraThemeTokens | null {
-  try {
-    if (!isPlainDataRecord(raw)) return null;
-    const names = Object.keys(raw);
-    if (names.length === 0 || names.length > TOKEN_ENTRY_MAX) return null;
-    const result: Record<string, LyraThemeTokenValue> = {};
-    let kept = 0;
-    for (const name of names) {
-      if (!isLyraThemeTokenName(name)) continue;
-      const value = readOwnDataValue(raw, name);
-      if (typeof value === 'string') {
-        const normalized = normalizeTokenBranch(value);
-        if (normalized === null) continue;
-        result[name] = normalized;
-        kept += 1;
-        continue;
-      }
-      if (!isPlainDataRecord(value)) continue;
-      const keys = Object.keys(value);
-      const hasLight = Object.prototype.hasOwnProperty.call(value, 'light');
-      const hasDark = Object.prototype.hasOwnProperty.call(value, 'dark');
-      if ((!hasLight && !hasDark) || keys.some((key) => key !== 'light' && key !== 'dark')) continue;
-      const light = normalizeTokenBranch(readOwnDataValue(value, 'light'));
-      const dark = normalizeTokenBranch(readOwnDataValue(value, 'dark'));
-      if (light === null && dark === null) continue;
-      result[name] = Object.freeze({ light, dark });
-      kept += 1;
-    }
-    return kept > 0 ? Object.freeze(result) as LyraThemeTokens : null;
-  } catch {
-    return null;
-  }
-}
 
-/**
- * @internal Structural equality for token maps: empty, `null` and `undefined` are equal, key sets
- * and values are compared, and a missing per-mode branch counts as `null`. This module uses it to
- * tell whether a style change altered the token map. It is left out of the type declarations, but
- * the published module exports it, so it stays exported.
- */
-export function tokensEqual(
-  left: LyraThemeTokens | null | undefined,
-  right: LyraThemeTokens | null | undefined,
-): boolean {
-  const leftNames = left ? Object.keys(left) : [];
-  const rightNames = right ? Object.keys(right) : [];
-  if (leftNames.length !== rightNames.length) return false;
-  if (leftNames.length === 0) return true;
-  const leftMap = left as Record<string, LyraThemeTokenValue>;
-  const rightMap = right as Record<string, LyraThemeTokenValue>;
-  return leftNames.every((name) => {
-    if (!Object.prototype.hasOwnProperty.call(rightMap, name)) return false;
-    const a = leftMap[name];
-    const b = rightMap[name];
-    if (typeof a === 'string' || typeof b === 'string') return a === b;
-    if (!a || !b) return false;
-    return (a.light ?? null) === (b.light ?? null) && (a.dark ?? null) === (b.dark ?? null);
-  });
-}
 
-/** Syntax-level validation shared by a bare accent string, a per-role accent value, and `surface`. */
-function normalizeColor(value: unknown, owner: Document = document): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  const candidate = value.trim();
-  // An unclosed parenthesis or quote parses for the probe below in every engine, yet written raw
-  // it corrupts the rest of the inline style attribute when that attribute is re-parsed.
-  if (!isBalancedCssValue(candidate)) return null;
-  // Relative and CSS-wide values cannot be converted into a deterministic semantic ramp.
-  if (TOKEN_CSS_WIDE_PATTERN.test(candidate)) return null;
-  if (/^(?:accentcolor|accentcolortext|activetext|buttonborder|buttonface|buttontext|canvas|canvastext|field|fieldtext|graytext|highlight|highlighttext|linktext|mark|marktext|selecteditem|selecteditemtext|visitedtext)$/i.test(candidate)) {
-    return null;
-  }
-  if (/\bcurrentcolor\b/i.test(candidate)) return null;
-  if (/\bvar\s*\(/i.test(candidate)) return null;
-  if (/\blight-dark\s*\(/i.test(candidate)) return null;
-  if (/\b(?:rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\s*\(\s*from\b/i.test(candidate)) {
-    return null;
-  }
-  const probe = owner.createElementNS('http://www.w3.org/1999/xhtml', 'span');
-  probe.style.color = candidate;
-  return probe.style.color ? candidate : null;
-}
 
-/**
- * Normalizes one role's accent input (`normalizeAccent`'s per-role element): a bare color string,
- * `null`, or a `{ light?, dark? }` per-mode map. A per-mode map with both branches unresolvable
- * (missing key, malformed color) collapses to `null` -- same "nothing to offer" meaning as a bare
- * `null`, so callers never need to distinguish an empty per-mode object from an absent role.
- */
-function normalizeAccentValue(value: LyraThemeAccentValue, owner: Document = document): LyraThemeAccentValue {
-  if (typeof value === 'string' || value === null) return normalizeColor(value, owner);
-  const light = normalizeColor(value.light, owner);
-  const dark = normalizeColor(value.dark, owner);
-  return light || dark ? Object.freeze({ light, dark }) : null;
-}
 
-/**
- * Normalizes a whole `accent` field against the document: a bare color string, a per-role
- * accent-value map, or `null`. Its input is style state, which `styleAccent()` has already reduced
- * to a color string, `null`, or a map holding at least one semantic role whose value is a color
- * string, `null`, or a `{ light, dark }` pair.
- */
-function normalizeAccent(value: LyraThemeAccent, owner: Document = document): LyraThemeAccent {
-  if (typeof value === 'string') return normalizeColor(value, owner);
-  if (value === null) return null;
-  const result: Partial<Record<LyraThemeSemanticRole, LyraThemeAccentValue>> = {};
-  for (const role of SEMANTIC_ROLES) {
-    if (role in value) result[role] = normalizeAccentValue(value[role]!, owner);
-  }
-  return result;
-}
 
-/** Resolves one role's (possibly per-mode) accent value to the concrete color for `mode`. */
-function resolveAccentValueForMode(value: NonNullable<LyraThemeAccentValue>, mode: ResolvedThemeMode): string | null {
-  if (typeof value === 'string') return value;
-  return value[mode] ?? null;
-}
 
-/** Structural equality for one role's `LyraThemeAccentValue`. */
-function accentValueEqual(left: LyraThemeAccentValue, right: LyraThemeAccentValue): boolean {
-  if (left === right) return true;
-  if (typeof left === 'string' || typeof right === 'string' || left === null || right === null) return false;
-  return (left['light'] ?? null) === (right['light'] ?? null) && (left['dark'] ?? null) === (right['dark'] ?? null);
-}
 
-/**
- * @internal Structural equality for `LyraThemeAccent`, since the object form is rebuilt on every
- * apply. This module uses it to tell a changed accent from a rebuilt object with the same roles and
- * colors. It is left out of the type declarations, but the published module exports it, so it stays
- * exported.
- */
-export function accentsEqual(left: LyraThemeAccent, right: LyraThemeAccent): boolean {
-  if (left === right) return true;
-  if (typeof left === 'string' || typeof right === 'string' || left === null || right === null) return false;
-  const leftKeys = Object.keys(left) as LyraThemeSemanticRole[];
-  const rightKeys = Object.keys(right) as LyraThemeSemanticRole[];
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((role) => accentValueEqual(left[role] as LyraThemeAccentValue, right[role] as LyraThemeAccentValue));
-}
 
-function parseResolvedRgb(value: string, background: Rgb, owner: Document = document): Rgb | null {
-  if (!normalizeColor(value, owner)) return null;
-  const color = readCanvasRgba(owner, value);
-  if (!color) return null;
-  const alpha = color[3];
-  return [
-    Math.round(color[0] * alpha + background[0] * (1 - alpha)),
-    Math.round(color[1] * alpha + background[1] * (1 - alpha)),
-    Math.round(color[2] * alpha + background[2] * (1 - alpha)),
-  ];
-}
 
-function hexRgb(color: string): Rgb {
-  return [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
-}
 
-function mixRgb(base: Rgb, color: Rgb, colorWeight: number): Rgb {
-  return [
-    Math.round(base[0] * (1 - colorWeight) + color[0] * colorWeight),
-    Math.round(base[1] * (1 - colorWeight) + color[1] * colorWeight),
-    Math.round(base[2] * (1 - colorWeight) + color[2] * colorWeight),
-  ];
-}
 
-function serializeRgb(color: Rgb): string {
-  return `rgb(${color.join(' ')})`;
-}
 
-function contrastForeground(fill: Rgb): Rgb {
-  const black: Rgb = [0, 0, 0];
-  const white: Rgb = [255, 255, 255];
-  return contrastRatio(fill, black) >= contrastRatio(fill, white) ? black : white;
-}
 
-/**
- * Returns `color` itself when it clears `minimum` against both `background` and `alsoAgainst`;
- * otherwise mixes it toward black or white (chosen from `background`) in tenths until a step clears
- * both, falling back to that target.
- */
-function ensureSurfaceContrast(color: Rgb, background: Rgb, minimum = 3, alsoAgainst: Rgb = background, references: readonly Rgb[] = []): Rgb {
-  const passes = (candidate: Rgb): boolean =>
-    contrastRatio(candidate, background) >= minimum && contrastRatio(candidate, alsoAgainst) >= minimum && references.every(reference => contrastRatio(candidate, reference) >= minimum);
-  if (passes(color)) return color;
-  const black: Rgb = [0, 0, 0];
-  const white: Rgb = [255, 255, 255];
-  const target = contrastRatio(background, black) >= contrastRatio(background, white) ? black : white;
-  for (let step = 1; step <= 10; step += 1) {
-    const candidate = mixRgb(color, target, step / 10);
-    if (passes(candidate)) return candidate;
-  }
-  return target;
-}
 
-/**
- * Derives one role's contrast-checked quiet/normal/loud fill/border/on-* ramp (plus, for
- * `'brand'` only, the focus token) against a resolved mix base. Returns `null` when `base` cannot
- * be resolved to a concrete color at all (malformed syntax already filtered by `normalizeColor`,
- * or a canvas failure at paint time).
- */
-function createRoleRamp(
-  role: LyraThemeSemanticRole,
-  base: string,
-  mode: ResolvedThemeMode,
-  background: Rgb,
-  owner: Document = document,
-): Record<string, string> | null {
-  const references = STYLE_CONTRAST_SURFACES[mode].map(hexRgb);
-  const resolved = parseResolvedRgb(base, background, owner);
-  if (!resolved) return null;
-  const quiet = mixRgb(background, resolved, mode === 'dark' ? 0.24 : 0.14);
-  const normal = mixRgb(background, resolved, mode === 'dark' ? 0.62 : 0.55);
-  const loud = ensureSurfaceContrast(resolved, background, 4.5, quiet, references);
-  const borderTarget: Rgb = mode === 'dark' ? [255, 255, 255] : [0, 0, 0];
-  const borderQuiet = mixRgb(background, resolved, mode === 'dark' ? 0.46 : 0.38);
-  const borderNormal = ensureSurfaceContrast(
-    mixRgb(background, resolved, mode === 'dark' ? 0.78 : 0.72),
-    background, 3, background, references,
-  );
-  const borderLoud = ensureSurfaceContrast(mixRgb(loud, borderTarget, 0.2), background, 3, background, references);
-  const prefix = `--lr-theme-color-${role}`;
-  const ramp: Record<string, string> = {
-    [`${prefix}-fill-quiet`]: serializeRgb(quiet),
-    [`${prefix}-fill-normal`]: serializeRgb(normal),
-    [`${prefix}-fill-loud`]: serializeRgb(loud),
-    [`${prefix}-border-quiet`]: serializeRgb(borderQuiet),
-    [`${prefix}-border-normal`]: serializeRgb(borderNormal),
-    [`${prefix}-border-loud`]: serializeRgb(borderLoud),
-    [`${prefix}-on-quiet`]: serializeRgb(contrastForeground(quiet)),
-    [`${prefix}-on-normal`]: serializeRgb(contrastForeground(normal)),
-    [`${prefix}-on-loud`]: serializeRgb(contrastForeground(loud)),
-  };
-  if (role === 'brand') ramp['--lr-theme-color-focus'] = serializeRgb(ensureSurfaceContrast(resolved, background, 3, background, references));
-  return ramp;
-}
 
-/**
- * Derives whichever roles `accent` supplies against the resolved mix base `background`, without
- * touching the document. Returns the accent value actually applied -- `null` when nothing could be
- * resolved, a bare string when the single brand ramp applied, or an object of only the roles that
- * resolved (or, for a `{ light, dark }` role value, still carry an unpainted branch for the other
- * mode), so callers can tell a total failure apart from what was requested and so a later mode
- * change can still resolve a branch that the active mode did not paint -- plus the ramp properties
- * and `--lr-theme-accent` to write. The caller paints each resolved mode branch separately.
- */
-function paintAccent(
-  accent: LyraThemeAccent,
-  mode: ResolvedThemeMode,
-  background: Rgb,
-  owner: Document = document,
-): { applied: LyraThemeAccent; properties: Map<string, string> } {
-  const properties = new Map<string, string>();
-  if (!accent) return { applied: null, properties };
-  if (typeof accent === 'string') {
-    const ramp = createRoleRamp('brand', accent, mode, background, owner);
-    if (!ramp) return { applied: null, properties };
-    properties.set('--lr-theme-accent', accent);
-    for (const [property, value] of Object.entries(ramp)) properties.set(property, value);
-    return { applied: accent, properties };
-  }
-  const applied: Partial<Record<LyraThemeSemanticRole, LyraThemeAccentValue>> = {};
-  let appliedBrandColor: string | null = null;
-  for (const role of SEMANTIC_ROLES) {
-    const value = accent[role];
-    if (!value) continue;
-    const isPerMode = typeof value !== 'string';
-    const base = resolveAccentValueForMode(value, mode);
-    let painted = false;
-    if (base) {
-      const ramp = createRoleRamp(role, base, mode, background, owner);
-      if (ramp) {
-        for (const [property, propertyValue] of Object.entries(ramp)) properties.set(property, propertyValue);
-        painted = true;
-        if (role === 'brand') appliedBrandColor = base;
-      }
-    }
-    // A bare string that failed to paint (rare canvas failure) drops from `applied`; a `{ light, dark }` value is retained regardless of whether the active
-    // mode's own branch painted, so the *other* mode's branch survives a later mode change/flip
-    // instead of being silently dropped from persisted/reported state.
-    if (painted || isPerMode) applied[role] = value;
-  }
-  if (appliedBrandColor) properties.set('--lr-theme-accent', appliedBrandColor);
-  return { applied: Object.keys(applied).length > 0 ? applied : null, properties };
-}
 
-/** The values a token map writes for `mode`: every bare value, plus that mode's non-null branches. */
-function tokenEntries(tokens: LyraThemeTokens, mode: ResolvedThemeMode | null): Map<string, string> {
-  const entries = new Map<string, string>();
-  for (const [name, value] of Object.entries(tokens) as [string, LyraThemeTokenValue][]) {
-    if (typeof value === 'string') entries.set(name, value);
-    else if (mode) {
-      const branch = value[mode];
-      if (branch) entries.set(name, branch);
-    }
-  }
-  return entries;
-}
 
-/** A token value resolved to painted RGB over `background`, or `null` when it cannot be. */
-function resolveTokenColor(value: string | undefined, background: Rgb | null, owner: Document): Rgb | null {
-  if (value === undefined || !background || !normalizeColor(value, owner)) return null;
-  return parseResolvedRgb(value, background, owner);
-}
 
-/**
- * Applies the contrast floor to a token map's entries for a resolved mode. Returns the map to
- * paint: repaired values serialized as `rgb(r g b)`, passing and unchecked values verbatim, plus
- * any synthesized on-* partner. A value (or a reference) that does not resolve is written verbatim
- * and synthesizes nothing -- including every value when the canvas is unavailable.
- */
-function floorTokenEntries(
-  entries: ReadonlyMap<string, string>,
-  surface: Rgb,
-  owner: Document,
-  references: readonly string[],
-): Map<string, string> {
-  if (!entries.size) return new Map();
-  const resolveColor = (value: string | undefined, background: Rgb | null): Rgb | null => resolveTokenColor(value, background, owner);
-  const painted = new Map(entries);
-  const prefix = '--lr-theme-';
-  const raised = resolveColor(entries.get(`${prefix}color-surface-raised`) ?? references[1], surface);
-  const floor = (name: string, over: Rgb | null, against: Rgb | null, minimum: number, alsoAgainst?: Rgb | null): void => {
-    const value = painted.get(name);
-    if (value === undefined || !against || alsoAgainst === null) return;
-    const color = resolveColor(value, over);
-    if (!color) return;
-    const repaired = ensureSurfaceContrast(color, against, minimum, alsoAgainst ?? against);
-    if (repaired !== color) painted.set(name, serializeRgb(repaired));
-  };
-
-  // Row 1: body and quiet text against the page and the raised surface.
-  floor(`${prefix}color-text-normal`, surface, surface, 4.5, raised);
-  floor(`${prefix}color-text-quiet`, surface, surface, 4.5, raised);
-  const text = entries.has(`${prefix}color-text-normal`)
-    ? resolveColor(painted.get(`${prefix}color-text-normal`), surface)
-    : resolveColor(references[2], surface);
-
-  // Row 2: each on-* against its own fill, synthesized when the map carries only the fill.
-  const pairForeground = (onName: string, fill: Rgb | null): void => {
-    if (!fill) return;
-    const on = painted.get(onName);
-    if (on === undefined) {
-      painted.set(onName, serializeRgb(contrastForeground(fill)));
-      return;
-    }
-    const color = resolveColor(on, fill);
-    if (color && contrastRatio(color, fill) < 4.5) painted.set(onName, serializeRgb(contrastForeground(fill)));
-  };
-  for (const role of SEMANTIC_ROLES) {
-    for (const tier of RAMP_TIERS) {
-      const fillName = `${prefix}color-${role}-fill-${tier}`;
-      if (!entries.has(fillName)) continue;
-      pairForeground(`${prefix}color-${role}-on-${tier}`, resolveColor(entries.get(fillName), surface));
-    }
-  }
-
-  // Row 3: the strong scrim's foreground, synthesized when the map carries only the scrim.
-  const overlayName = `${prefix}color-overlay-strong`;
-  const overlay = entries.has(overlayName)
-    ? resolveColor(entries.get(overlayName), surface)
-    : resolveColor(references[3], surface);
-  // With no scrim in the map, pairForeground only checks an on-strong-overlay that is present.
-  if (entries.has(overlayName) || entries.has(`${prefix}color-on-strong-overlay`)) {
-    pairForeground(`${prefix}color-on-strong-overlay`, overlay);
-  }
-
-  // Rows 4-7: boundaries, chart series and terminal colours.
-  for (const name of entries.keys()) {
-    if (/^--lr-theme-color-(?:(?:brand|success|warning|danger|neutral)-border-(?:normal|loud)|surface-border|border-strong|focus|chart-\d+)$/.test(name)) floor(name, surface, surface, 3);
-    else if (/^--lr-theme-terminal-color-[a-z0-9-]+$/.test(name)) floor(name, raised, raised, 4.5);
-    else if (/^--lr-theme-terminal-bg-[a-z0-9-]+$/.test(name)) floor(name, raised, text, 4.5);
-  }
-
-  return painted;
-}
 
 /** The validated ownership list another copy of this runtime (or the bootstrap) left on `<html>`. */
 function readOwnershipList(): string[] {
@@ -676,309 +223,8 @@ function readOwnershipList(): string[] {
   }
 }
 
-/**
- * Self-contained token normalization and contrast paint, serialized into the pre-paint adapter.
- * The adapter owns storage and document writes; this factory shares validation and returns paint maps.
- * Its token grammar and color pipeline mirror the runtime without importing module state.
- */
-function applyStoredThemeBeforePaint() {
-  const roles = ['brand', 'success', 'warning', 'danger', 'neutral'] as const;
-  const tiers = ['quiet', 'normal', 'loud'];
 
-  // Literal copy of the token-map grammar (scripts/fixtures/theme-token-grammar.json is the single
-  // source; scripts/theme-token-grammar.test.mjs keeps this copy identical to it).
-  const tokenNamePattern = /^--lr-theme-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-  const tokenNameMaxLength = 80;
-  const tokenReservedName = '--lr-theme-accent';
-  const tokenEntryMax = 512;
-  const tokenValueMaxLength = 256;
-  const tokenForbiddenPattern = /[\x00-\x1f\x7f\\;{}!<>@[\]`$^|~=?&:\u2028\u2029]|\/\*|\*\//;
-  const tokenCssWidePattern = /^(?:inherit|initial|revert(?:-layer)?|unset)$/i;
-  const tokenFunctionPattern = /([a-z0-9_-]+)\s*\(/gi;
-  const tokenAllowedFunctions = 'rgb rgba hsl hsla hwb lab lch oklab oklch color color-mix light-dark calc min max clamp var cubic-bezier steps linear'.split(' ');
-  const modeSurfaces = {
-    light: [255, 255, 255],
-    dark: [10, 10, 10],
-  };
 
-  const isBalanced = (value: string): boolean => {
-    let depth = 0;
-    let quote = '';
-    for (const character of value) {
-      if (quote) {
-        if (character === quote) quote = '';
-        continue;
-      }
-      if (character === '\'' || character === '"') quote = character;
-      else if (character === '(') depth += 1;
-      else if (character === ')' && (depth -= 1) < 0) return false;
-    }
-    return quote === '' && depth === 0;
-  };
-  const isTokenName = (name: unknown): name is string =>
-    typeof name === 'string'
-      && name.length <= tokenNameMaxLength
-      && tokenNamePattern.test(name)
-      && name !== tokenReservedName;
-  const safeTokenValue = (value: unknown): string | null => {
-    if (typeof value !== 'string') return null;
-    const trimmed = value.trim();
-    if (!trimmed || trimmed.length > tokenValueMaxLength) return null;
-    if (tokenForbiddenPattern.test(trimmed) || tokenCssWidePattern.test(trimmed)) return null;
-    for (const match of trimmed.matchAll(tokenFunctionPattern)) {
-      if (!tokenAllowedFunctions.includes(match[1]!.toLowerCase())) return null;
-    }
-    return isBalanced(trimmed) ? trimmed : null;
-  };
-  const isPlain = (value: unknown): value is Record<string, unknown> => {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-    const prototype = Object.getPrototypeOf(value) as unknown;
-    return prototype === Object.prototype || prototype === null;
-  };
-
-  const normalizeMap = (rawTokens: unknown): LyraThemeTokens => {
-    const normalizedTokens: Record<string, LyraThemeTokenValue> = {};
-    try {
-      if (!isPlain(rawTokens)) return normalizedTokens as LyraThemeTokens;
-      const names = Object.keys(rawTokens);
-      if (names.length <= tokenEntryMax) {
-        for (const name of names) {
-          if (!isTokenName(name)) continue;
-          const value = rawTokens[name];
-          if (typeof value === 'string') {
-            const normalized = safeTokenValue(value);
-            if (normalized !== null) normalizedTokens[name] = normalized;
-            continue;
-          }
-          if (!isPlain(value)) continue;
-          const hasLight = Object.hasOwn(value, 'light');
-          const hasDark = Object.hasOwn(value, 'dark');
-          if ((!hasLight && !hasDark) || Object.keys(value).some((key) => key !== 'light' && key !== 'dark')) continue;
-          const light = safeTokenValue(value['light']);
-          const dark = safeTokenValue(value['dark']);
-          if (light !== null || dark !== null) normalizedTokens[name] = { light, dark };
-        }
-      }
-    } catch { /* An invalid map contributes no entries. */ }
-    return normalizedTokens as LyraThemeTokens;
-  };
-  const normalizeColor = (raw: unknown): string | undefined => {
-    const value = safeTokenValue(raw);
-    if (!value || /\b(?:var|light-dark)\s*\(|\b(?:currentcolor|from)\b/i.test(value)
-      || /^(?:accentcolor|accentcolortext|activetext|buttonborder|buttonface|buttontext|canvas|canvastext|field|fieldtext|graytext|highlight|highlighttext|linktext|mark|marktext|selecteditem|selecteditemtext|visitedtext)$/i.test(value)) return undefined;
-    return CSS.supports('color', value) ? value : undefined;
-  };
-  // Private boundary: the adapter supplies only token maps and accents validated by resolveStartup.
-  const paint = (
-    tokens: LyraThemeTokens,
-    resolvedMode: 'light' | 'dark',
-    referenceSurface: unknown,
-    accent: LyraThemeAccent,
-    references: readonly number[][],
-    colors: readonly string[],
-  ): Map<string, string> => {
-    const entries = new Map<string, string>();
-    for (const [name, value] of Object.entries(tokens)) {
-      const branch = typeof value === 'string' ? value : value[resolvedMode];
-      if (branch) entries.set(name, branch);
-    }
-
-    const accentInput: Exclude<LyraThemeAccent, string> = typeof accent === 'string' ? { brand: accent } : accent;
-    const accentRoles: Partial<Record<LyraThemeSemanticRole, string>> = {};
-    for (const role of roles) {
-      const value = accentInput?.[role];
-      const color = typeof value === 'string' ? value : value?.[resolvedMode];
-      if (color) accentRoles[role] = color;
-    }
-
-    let context: CanvasRenderingContext2D | null = null;
-    if (entries.size > 0 || Object.keys(accentRoles).length > 0) {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 1;
-        canvas.height = 1;
-        context = canvas.getContext('2d', { willReadFrequently: true });
-      } catch {
-        context = null;
-      }
-    }
-
-    const paintRgb = (value: string, background: number[]): number[] | null => {
-      const ctx = context;
-      if (!ctx) return null;
-      try {
-        const [a, b] = ['#010203', '#040506'].map((base) => {
-          ctx.clearRect(0, 0, 1, 1);
-          ctx.fillStyle = base;
-          ctx.fillStyle = value;
-          ctx.fillRect(0, 0, 1, 1);
-          return ctx.getImageData(0, 0, 1, 1).data;
-        }) as [Uint8ClampedArray, Uint8ClampedArray];
-        if (a.some((channel, index) => channel !== b[index])) return null;
-        const alpha = a[3]! / 255;
-        return [0, 1, 2].map((index) =>
-          Math.round(a[index]! * alpha + background[index]! * (1 - alpha)));
-      } catch {
-        return null;
-      }
-    };
-    // Private RGB producers and their blends always retain exactly three channels.
-    const mix = (base: number[], foreground: number[], weight: number) =>
-      base.map((channel, index) =>
-        Math.round(channel * (1 - weight) + foreground[index]! * weight));
-    // Serialized into the pre-paint adapter, so it cannot reference module imports.
-    const luminance = (rgb: number[]) => {
-      const linear = rgb.map((channel) => {
-        const normalized = channel / 255;
-        return normalized <= 0.04045
-          ? normalized / 12.92
-          : ((normalized + 0.055) / 1.055) ** 2.4;
-      });
-      return linear[0]! * 0.2126
-        + linear[1]! * 0.7152
-        + linear[2]! * 0.0722;
-    };
-    const contrast = (left: number[], right: number[]) => {
-      const a = luminance(left);
-      const b = luminance(right);
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    };
-    const black = [0, 0, 0];
-    const white = [255, 255, 255];
-    const on = (fill: number[]) => contrast(fill, black) >= contrast(fill, white) ? black : white;
-    const ensureContrast = (value: number[], background: number[], minimum = 3, alsoAgainst = background) => {
-      const passes = (candidate: number[]) =>
-        contrast(candidate, background) >= minimum && contrast(candidate, alsoAgainst) >= minimum && references.every(reference => contrast(candidate, reference) >= minimum);
-      if (passes(value)) return value;
-      const target = on(background);
-      for (let step = 1; step <= 10; step += 1) {
-        const candidate = mix(value, target, step / 10);
-        if (passes(candidate)) return candidate;
-      }
-      return target;
-    };
-    const rgb = (value: number[]) => `rgb(${value.join(' ')})`;
-
-    const defaultSurface = modeSurfaces[resolvedMode];
-    const surface = normalizeColor(referenceSurface) ?? normalizeColor(entries.get('--lr-theme-color-surface-default'));
-    const background = (surface && paintRgb(surface, defaultSurface)) || defaultSurface;
-
-    // The contrast floor, row for row the runtime's: an unresolved value or reference is written
-    // verbatim and synthesizes nothing.
-    const painted = new Map(entries);
-    const prefix = '--lr-theme-';
-    const resolveToken = (value: string | undefined, over: number[] | null): number[] | null =>
-      value !== undefined && over && normalizeColor(value) ? paintRgb(value, over) : null;
-    const raisedName = `${prefix}color-surface-raised`;
-    const raised = resolveToken(entries.get(raisedName) ?? colors[1], background);
-    const floor = (
-      name: string,
-      over: number[] | null,
-      against: number[] | null,
-      minimum: number,
-      alsoAgainst?: number[] | null,
-    ): void => {
-      const value = painted.get(name);
-      if (value === undefined || !against || alsoAgainst === null) return;
-      const color = resolveToken(value, over);
-      if (!color) return;
-      const repaired = ensureContrast(color, against, minimum, alsoAgainst ?? against);
-      if (repaired !== color) painted.set(name, rgb(repaired));
-    };
-    floor(`${prefix}color-text-normal`, background, background, 4.5, raised);
-    floor(`${prefix}color-text-quiet`, background, background, 4.5, raised);
-    const text = entries.has(`${prefix}color-text-normal`)
-      ? resolveToken(painted.get(`${prefix}color-text-normal`), background)
-      : resolveToken(colors[2], background);
-    const pairForeground = (onName: string, fill: number[] | null): void => {
-      if (!fill) return;
-      const onValue = painted.get(onName);
-      const color = onValue === undefined ? null : resolveToken(onValue, fill);
-      if (onValue === undefined || (color && contrast(color, fill) < 4.5)) painted.set(onName, rgb(on(fill)));
-    };
-    for (const role of roles) {
-      for (const tier of tiers) {
-        const fillName = `${prefix}color-${role}-fill-${tier}`;
-        if (!entries.has(fillName)) continue;
-        pairForeground(`${prefix}color-${role}-on-${tier}`, resolveToken(entries.get(fillName), background));
-      }
-    }
-    const overlayName = `${prefix}color-overlay-strong`;
-    if (entries.has(overlayName) || entries.has(`${prefix}color-on-strong-overlay`)) {
-      pairForeground(`${prefix}color-on-strong-overlay`, entries.has(overlayName)
-        ? resolveToken(entries.get(overlayName), background)
-        : resolveToken(colors[3], background));
-    }
-    // Repair only supplied boundary tokens; absent tokens remain the stylesheet's responsibility.
-    for (const name of entries.keys()) {
-      if (/^--lr-theme-color-(?:(?:brand|success|warning|danger|neutral)-border-(?:normal|loud)|surface-border|border-strong|focus|chart-\d+)$/.test(name)) floor(name, background, background, 3);
-      else if (/^--lr-theme-terminal-color-[a-z0-9-]+$/.test(name)) floor(name, raised, raised, 4.5);
-      else if (/^--lr-theme-terminal-bg-[a-z0-9-]+$/.test(name)) floor(name, raised, text, 4.5);
-    }
-
-    if (!context) return painted;
-
-    let appliedBrand: string | null = null;
-    for (const role of roles) {
-      const base = accentRoles[role];
-      if (!base) continue;
-      const color = paintRgb(base, background);
-      if (!color) continue;
-      const quiet = mix(background, color, resolvedMode === 'dark' ? 0.24 : 0.14);
-      const normal = mix(background, color, resolvedMode === 'dark' ? 0.62 : 0.55);
-      const loud = ensureContrast(color, background, 4.5, quiet);
-      const borderTarget = resolvedMode === 'dark' ? white : black;
-      const borderQuiet = mix(background, color, resolvedMode === 'dark' ? 0.46 : 0.38);
-      const borderNormal = ensureContrast(
-        mix(background, color, resolvedMode === 'dark' ? 0.78 : 0.72),
-        background,
-      );
-      const borderLoud = ensureContrast(mix(loud, borderTarget, 0.2), background);
-      const prefix = `--lr-theme-color-${role}`;
-      painted.set(`${prefix}-fill-quiet`, rgb(quiet));
-      painted.set(`${prefix}-fill-normal`, rgb(normal));
-      painted.set(`${prefix}-fill-loud`, rgb(loud));
-      painted.set(`${prefix}-border-quiet`, rgb(borderQuiet));
-      painted.set(`${prefix}-border-normal`, rgb(borderNormal));
-      painted.set(`${prefix}-border-loud`, rgb(borderLoud));
-      painted.set(`${prefix}-on-quiet`, rgb(on(quiet)));
-      painted.set(`${prefix}-on-normal`, rgb(on(normal)));
-      painted.set(`${prefix}-on-loud`, rgb(on(loud)));
-      if (role === 'brand') {
-        painted.set('--lr-theme-color-focus', rgb(ensureContrast(color, background)));
-        appliedBrand = base;
-      }
-    }
-    if (appliedBrand) painted.set('--lr-theme-accent', appliedBrand);
-    return painted;
-  };
-  return [normalizeMap, normalizeColor, paint] as const;
-}
-
-/** Material opt-outs for granular components before a document stylesheet is available. */
-function styleMaterial(desired: Map<string, string>, surface: LyraSurface): void {
-  const glass = surface === 'glass';
-  for (const [name, value] of Object.entries({
-    enabled: glass ? '1' : '0', content: glass ? '\'\'' : 'none', isolation: glass ? 'isolate' : 'auto',
-    'root-filter': glass ? 'initial' : 'none',
-    'child-filter': glass ? 'none' : 'initial', 'child-opacity': glass ? '1' : '0',
-  })) desired.set(`--_lr-surface-${name}`, value);
-  desired.set('--_lr-glass-blocker', glass ? 'initial' : 'none');
-  if (!glass) {
-    desired.set('--_lr-glass-parent-opacity', '0');
-    desired.set('--_lr-next-glass-opacity', '0');
-  }
-}
-
-/** Self-contained so the classic script and module decode the same record. */
-function readStyleCookie(key: string): string | null {
-  const prefix = encodeURIComponent(key) + '=';
-  for (const entry of document.cookie.split(';')) {
-    const cookie = entry.trimStart();
-    if (cookie.startsWith(prefix)) return decodeURIComponent(cookie.slice(prefix.length));
-  }
-  return null;
-}
 
 function writeStyleCookie(storage: LyraStyleCookieStorage, key: string, value: string): void {
   const { domain, path = '/', sameSite = 'Lax', secure = true, maxAge } = storage;
@@ -992,196 +238,6 @@ function writeStyleCookie(storage: LyraStyleCookieStorage, key: string, value: s
   if (readStyleCookie(key) !== value) throw new Error('Style cookie write failed');
 }
 
-/** Self-contained v2 adapter around the shared pre-paint contrast pipeline. */
-function applyStoredStyleBeforePaint(
-  defaultStorageKey: string,
-  defaultModeAttributes: readonly string[],
-  createPaint: typeof applyStoredThemeBeforePaint,
-  allowed: typeof styleTokenAllowed,
-  readOwnership: typeof readStyleOwnership,
-  resolveStartup: typeof resolveStyleStartup,
-  material: typeof styleMaterial,
-  readCookie: typeof readStyleCookie,
-  model: { cookie?: boolean; restore: string; options: typeof OPTION_VALUES; hostDefaults?: unknown; defaults: typeof STYLE_STARTUP_DEFAULTS; inputs: string; surfaces: typeof STYLE_REFERENCE_SURFACES; contrast: typeof STYLE_CONTRAST_SURFACES; accent: typeof STYLE_GEMSTONES },
-): void {
-  const { surfaces: STYLE_REFERENCE_SURFACES, contrast: STYLE_CONTRAST_SURFACES, accent: STYLE_GEMSTONES } = model;
-  // Store each property suffix once. The leading digit carries density/follow/accent membership.
-  const membership = new Map<string, number>();
-  for (const input of model.inputs.split(' ')) membership.set(`--lr-theme-${input.slice(1)}`, Number(input[0]));
-  const STYLE_SLOTTED = [...membership.keys()];
-  function styleSlot(name: string, mode: 'light' | 'dark', accent = false): string {
-    return `--_lr-${accent ? 'a' : 'l'}${mode === 'light' ? 'l' : 'd'}-${name.slice(11)}`;
-  }
-  function styleBranch(name: string, mode: 'light' | 'dark'): string {
-    const flags = membership.get(name)!;
-    let result = `var(${styleSlot(name, mode)})`;
-    if (flags & 2) {
-      const key = mode === 'light' ? 'l' : 'd';
-      const target = name.replace(/color-(?:success|warning|danger|neutral)-/, 'color-brand-');
-      result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${target}))`;
-    }
-    return flags & 4 ? `var(${styleSlot(name, mode, true)},${result})` : result;
-  }
-  function styleResolvedInput(name: string): string {
-    const input = `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
-    if (!(membership.get(name)! & 1)) return input;
-    const spacing = name.startsWith('--lr-theme-space-');
-    return `var(--_lr-dense-on,${input})var(--_lr-dense-off,max(calc((${input}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
-  }
-
-  try {
-    const script = document.currentScript;
-    const root = document.documentElement;
-    // Restored axes; unlisted ones stay host-owned. Unknown tokens are ignored, and a policy without
-    // a known token keeps the factory policy.
-    const optionFields = Object.keys(model.options);
-    const axisFields: Record<string, string> = { mode: 'mode', look: 'look tokens overrides', surface: 'treatment surfaceOpacity', density: 'density', accent: 'accent accentName surface' };
-    const axisNames = [...Object.keys(axisFields), ...optionFields];
-    const listed = (value: string | null | undefined): string[] => {
-      const tokens = (value ?? '').trim().split(/\s+/);
-      return axisNames.filter(axis => tokens.includes(axis) || tokens.includes('all'));
-    };
-    const configuredAxes = listed(script?.getAttribute('data-lr-theme-restore'));
-    const axes = configuredAxes.length ? configuredAxes : listed(model.restore);
-    const all = axes.length === axisNames.length;
-    const has = (axis: string): boolean => axes.includes(axis);
-    const configuredKey = script?.getAttribute('data-lr-theme-storage-key');
-    const key = configuredKey && configuredKey.length <= 200 ? configuredKey : defaultStorageKey;
-    const names = script?.getAttribute('data-lr-theme-attributes')?.trim().split(/\s+/);
-    const attributes = names?.length && names.length <= 8 && new Set(names).size === names.length && names.every(name => name.length <= 64 && /^data-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) ? names : defaultModeAttributes;
-    let saved: unknown;
-    try { saved = JSON.parse(((model.cookie || script?.getAttribute('data-lr-theme-storage') === 'cookie') ? readCookie(key) : localStorage.getItem(key)) ?? 'null'); }
-    catch { /* A corrupt or inaccessible record uses the built-in profile. */ }
-    if (!all) {
-      // Host-owned look and mode stay the inputs for painting the restored axes.
-      const value = saved as Record<string, unknown> | null | undefined;
-      const picked: Record<string, unknown> = { version: value?.['version'], mode: root.getAttribute('data-lr-mode'), look: root.getAttribute('data-lr-look') };
-      for (const axis of axes) for (const field of (axisFields[axis] ?? axis).split(' ')) picked[field] = value?.[field];
-      saved = picked;
-    }
-    const [normalizeMap, normalizeColor, paint] = createPaint();
-    let hostDefaults = model.hostDefaults;
-    const configuredDefaults = script?.getAttribute('data-lr-theme-defaults');
-    if (configuredDefaults) {
-      try {
-        const parsed: unknown = JSON.parse(configuredDefaults);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) hostDefaults = parsed;
-      } catch { /* Invalid script configuration keeps the factory profile. */ }
-    }
-    const record = resolveStartup(saved, model.defaults, normalizeMap,
-      normalizeColor, (name, value) => allowed(name, value, STYLE_SLOTTED), STYLE_GEMSTONES, hostDefaults, model.options);
-    const mode = record['mode'] as LyraMode;
-    const resolved = mode === 'unset' ? null : mode === 'system' ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
-    const desiredAttributes: Record<string, string> = {};
-    for (const field of optionFields) {
-      const value = record[field];
-      if (has(field) && typeof value === 'string') desiredAttributes['data-lr-' + (field === 'chartPalette' ? 'chart-palette' : field)] = value;
-    }
-    const paints = has('look') || has('accent');
-    const resolver = (paints || has('surface')) && getComputedStyle(root).getPropertyValue('--_lr-style-resolver').trim() === '1';
-    // Saved backgrounds and token branches have already passed the shared startup normalizer.
-    const modeValue = (value: unknown, branch: 'light' | 'dark'): unknown =>
-      typeof value === 'string' ? value : (value as Record<string, unknown> | null | undefined)?.[branch];
-    const lookTokens = record['tokens'] as LyraThemeTokens | undefined;
-    if (lookTokens && script?.hasAttribute('data-lr-look-styles-base')) script.setAttribute('data-lr-look-runtime', '');
-    const overrides = record['overrides'] as LyraThemeTokens | undefined;
-    const tokens: LyraThemeTokens = { ...lookTokens, ...overrides };
-    const look = record['look'] as string;
-    if (has('look')) desiredAttributes['data-lr-look'] = look;
-    if (has('density')) desiredAttributes['data-lr-density'] = record['density'] as string;
-    if (has('surface')) desiredAttributes['data-lr-surface'] = record['treatment'] as string;
-    if (has('mode') && mode !== 'unset') desiredAttributes['data-lr-mode'] = mode;
-    if (has('mode') && resolved) for (const name of attributes) desiredAttributes[name] = resolved;
-    const accentName = record['accentName'] as string | undefined;
-    let accent = record['accent'] as LyraThemeAccent;
-    if (mode !== 'unset' && accent && typeof accent === 'object' && !Object.values(accent).some(value =>
-      typeof value === 'string' || (value && Object.values(value).some(Boolean)))) accent = null;
-    if (has('accent')) desiredAttributes['data-lr-accent'] = accentName ?? (accent ? 'custom' : 'none');
-    const desired = new Map<string, string>();
-    if (mode === 'unset') for (const [name, value] of Object.entries(tokens)) {
-      if (typeof value === 'string') desired.set(name, value);
-    }
-    for (const branch of paints ? ['light', 'dark'] as const : []) {
-      const background = modeValue(record['surface'], branch);
-      const surfaceToken = modeValue(tokens['--lr-theme-color-surface-default'], branch);
-      const colors = (Object.hasOwn(STYLE_REFERENCE_SURFACES, look) ? STYLE_REFERENCE_SURFACES[look] : STYLE_REFERENCE_SURFACES['lyra'])![branch];
-      const surface = background ?? surfaceToken ?? colors[0];
-      // Separate paints preserve accent precedence in nested mode islands without flattening it into the look.
-      for (const accentPass of [false, true]) {
-        if (accentPass && (!accent || accentName)) continue;
-        const painted = paint(accentPass ? {} : tokens, branch, surface, accentPass ? accent : null,
-          accentPass ? STYLE_CONTRAST_SURFACES[branch].map(color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16))) : [], colors);
-        for (const [name, value] of painted) {
-          if (name === '--lr-theme-accent') { if (branch === resolved) desired.set(name, value); continue; }
-          const flags = membership.get(name);
-          if (flags !== undefined && allowed(name, value, STYLE_SLOTTED)) {
-            const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];
-            const follows = !accentPass && channel && value === `var(--lr-theme-color-brand-${channel})`;
-            const suffix = name.slice(11);
-            const key = branch === 'light' ? 'l' : 'd';
-            if (!follows) desired.set(styleSlot(name, branch, accentPass), value);
-            if (!accentPass && (flags & 2)) {
-              desired.set(`--_lr-f${key}-${suffix}`, follows ? ' ' : 'initial');
-              desired.set(`--_lr-o${key}-${suffix}`, follows ? 'initial' : ' ');
-            }
-            if (branch === resolved) desired.set(name, resolver ? styleResolvedInput(name) : value);
-          } else if (branch === resolved) desired.set(name, value);
-        }
-      }
-    }
-    if (desired.size || (mode === 'unset' && accent && !accentName)) desiredAttributes['data-lr-theme-scope'] = '';
-    if (has('surface') && !resolver) material(desired, record['treatment'] as LyraSurface);
-    const opacity = record['surfaceOpacity'] as number;
-    if (has('surface') && opacity !== model.defaults.surfaceOpacity) desired.set('--lr-theme-surface-opacity', `${opacity}`);
-    const ownershipKey = Symbol.for('@aceshooting/lyra-ui.style-ownership.v1');
-    const node = root as unknown as Record<symbol, unknown>;
-    let previous: StyleOwnership | undefined;
-    try { previous = readOwnership(node[ownershipKey]); } catch { /* Ignore inaccessible ownership. */ }
-    const ownership = previous ?? { attributes: new Map(), properties: new Map() };
-    if (has('mode') && mode === 'unset') for (const name of attributes) {
-      if (!ownership.attributes.has(name)) root.removeAttribute(name);
-    }
-    try {
-      const legacyKey = Symbol.for('@aceshooting/lyra-ui.theme-tokens.v1');
-      const legacy = node[legacyKey];
-      if (all && Array.isArray(legacy)) {
-        const names = legacy.slice(0, 528).filter(name => typeof name === 'string' && name.length <= 80 && /^--lr-theme-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
-        for (const name of [...names, ...STYLE_SLOTTED.filter(name => membership.get(name)! & 4), '--lr-theme-accent']) {
-          if (!ownership.properties.has(name) && root.style.getPropertyValue(name)) {
-            ownership.properties.set(name, { before: null, priority: '', written: root.style.getPropertyValue(name) });
-          }
-        }
-        try { delete node[legacyKey]; } catch { /* A sealed root still receives its new values. */ }
-      }
-    } catch { /* Ignore inaccessible legacy ownership. */ }
-
-    for (const [name, old] of ownership.attributes) {
-      if (!all && !has(name === 'data-lr-mode' || attributes.includes(name) ? 'mode' : name === 'data-lr-chart-palette' ? 'chartPalette' : name.slice(8))) continue;
-      if (Object.hasOwn(desiredAttributes, name)) continue;
-      if (root.getAttribute(name) === old.written) { if (old.before === null) root.removeAttribute(name); else root.setAttribute(name, old.before); }
-      ownership.attributes.delete(name);
-    }
-    for (const [name, value] of Object.entries(desiredAttributes)) {
-      if (!ownership.attributes.has(name)) ownership.attributes.set(name, { before: root.getAttribute(name), priority: '', written: value });
-      root.setAttribute(name, value);
-      ownership.attributes.get(name)!.written = value;
-    }
-    for (const [name, old] of ownership.properties) {
-      if (!all || desired.has(name)) continue;
-      if (root.style.getPropertyValue(name) === old.written && !root.style.getPropertyPriority(name)) {
-        if (old.before) root.style.setProperty(name, old.before, old.priority); else root.style.removeProperty(name);
-      }
-      ownership.properties.delete(name);
-    }
-    for (const [name, value] of desired) {
-      if (!ownership.properties.has(name)) ownership.properties.set(name, { before: root.style.getPropertyValue(name), priority: root.style.getPropertyPriority(name), written: null });
-      if (root.style.getPropertyPriority(name)) root.style.removeProperty(name);
-      root.style.setProperty(name, value, '');
-      ownership.properties.get(name)!.written = root.style.getPropertyValue(name);
-    }
-    try { node[ownershipKey] = ownership; } catch { /* A sealed document still receives its initial paint. */ }
-  } catch { /* The bootstrap must never block parsing the rest of the document. */ }
-}
 
 // Built via String.fromCharCode rather than a \uXXXX regex escape so the source bytes are
 // unambiguous regardless of how this file is transmitted/edited.
@@ -1278,9 +334,6 @@ export function createLyraThemeBootstrap(
 export type LyraStyleAxis = 'look' | 'surface' | 'density' | 'mode' | 'accent' | keyof LyraStyleOptions;
 export type LyraStyleField = LyraStyleAxis | 'accentBackground' | 'overrides' | 'surfaceOpacity';
 export type LyraLookId = 'lyra' | 'shadcn' | 'material' | (string & {});
-export type LyraSurface = 'solid' | 'glass';
-export type LyraDensity = 'compact' | 'comfortable' | 'touch';
-export type LyraMode = 'light' | 'dark' | 'system' | 'unset';
 export type LyraAccentName = 'emerald' | 'peridot' | 'topaz' | 'ruby' | 'tourmaline' | 'amethyst' | 'aquamarine' | 'sapphire' | 'hematite';
 // oxlint-disable-next-line typescript/no-redundant-type-constituents -- LyraThemeAccent is open (any string), and the named palettes stay in the signature as documentation.
 export type LyraAccent = LyraAccentName | LyraThemeAccent;
@@ -1378,123 +431,6 @@ declare global {
   }
 }
 
-// GENERATED STYLE MODEL: START
-const STYLE_DEFAULTS = Object.freeze({
-  'look': 'shadcn',
-  'surface': 'glass',
-  'density': 'comfortable',
-  'mode': 'system',
-  'accent': 'emerald',
-} as const);
-const STYLE_DENSITY: readonly string[] = [
-  '--lr-theme-space-2xs',
-  '--lr-theme-space-xs',
-  '--lr-theme-space-s',
-  '--lr-theme-space-m',
-  '--lr-theme-space-l',
-  '--lr-theme-space-2xl',
-  '--lr-theme-form-control-height-2xs',
-  '--lr-theme-form-control-height-xs',
-  '--lr-theme-form-control-height-s',
-  '--lr-theme-form-control-height-m',
-  '--lr-theme-form-control-height-l',
-  '--lr-theme-form-control-height-xl',
-  '--lr-theme-icon-button-size',
-];
-const STYLE_FOLLOW: readonly string[] = [
-  '--lr-theme-color-danger-border-loud',
-  '--lr-theme-color-danger-border-normal',
-  '--lr-theme-color-danger-border-quiet',
-  '--lr-theme-color-danger-fill-loud',
-  '--lr-theme-color-danger-fill-normal',
-  '--lr-theme-color-danger-fill-quiet',
-  '--lr-theme-color-danger-on-loud',
-  '--lr-theme-color-danger-on-normal',
-  '--lr-theme-color-danger-on-quiet',
-  '--lr-theme-color-neutral-border-loud',
-  '--lr-theme-color-neutral-border-normal',
-  '--lr-theme-color-neutral-border-quiet',
-  '--lr-theme-color-neutral-fill-loud',
-  '--lr-theme-color-neutral-fill-normal',
-  '--lr-theme-color-neutral-fill-quiet',
-  '--lr-theme-color-neutral-on-loud',
-  '--lr-theme-color-neutral-on-normal',
-  '--lr-theme-color-neutral-on-quiet',
-  '--lr-theme-color-success-border-loud',
-  '--lr-theme-color-success-border-normal',
-  '--lr-theme-color-success-border-quiet',
-  '--lr-theme-color-success-fill-loud',
-  '--lr-theme-color-success-fill-normal',
-  '--lr-theme-color-success-fill-quiet',
-  '--lr-theme-color-success-on-loud',
-  '--lr-theme-color-success-on-normal',
-  '--lr-theme-color-success-on-quiet',
-  '--lr-theme-color-warning-border-loud',
-  '--lr-theme-color-warning-border-normal',
-  '--lr-theme-color-warning-border-quiet',
-  '--lr-theme-color-warning-fill-loud',
-  '--lr-theme-color-warning-fill-normal',
-  '--lr-theme-color-warning-fill-quiet',
-  '--lr-theme-color-warning-on-loud',
-  '--lr-theme-color-warning-on-normal',
-  '--lr-theme-color-warning-on-quiet',
-];
-const STYLE_REFERENCE_SURFACES: Readonly<Record<string, { light: readonly string[]; dark: readonly string[] }>> = {
-  'lyra': { light: ['#ffffff', '#f6f8fa', '#1a1a1a', 'rgb(0 0 0 / 0.92)'], dark: ['#1a1a1a', '#22272e', '#f2f2f2', 'rgb(0 0 0 / 0.95)'] },
-  'data': { light: ['#ffffff', '#f2f5f8', '#10202c', '#17212b'], dark: ['#101820', '#192630', '#eef5fa', '#e7eef4'] },
-  'high-contrast': { light: ['#ffffff', '#ffffff', '#000000', '#17212b'], dark: ['#000000', '#000000', '#ffffff', '#e7eef4'] },
-  'material': { light: ['#fff8f5', '#f8eeea', '#241b17', 'rgb(0 0 0 / 0.92)'], dark: ['#18120f', '#251d19', '#f8eee8', 'rgb(0 0 0 / 0.95)'] },
-  'shadcn': { light: ['#ffffff', '#fafafa', '#0a0a0a', 'rgb(0 0 0 / 0.92)'], dark: ['#0a0a0a', '#171717', '#fafafa', 'rgb(0 0 0 / 0.95)'] },
-  'terminal': { light: ['#fcfdf9', '#f1f5eb', '#0d2115', '#17212b'], dark: ['#0e1713', '#18271e', '#e5f5e9', '#e7eef4'] },
-};
-const STYLE_CONTRAST_SURFACES: Readonly<Record<'light' | 'dark', readonly string[]>> = {
-  light: [
-  '#ffffff',
-  '#f6f8fa',
-  '#f2f5f8',
-  '#fff8f5',
-  '#f8eeea',
-  '#fcf2ed',
-  '#f2e7e0',
-  '#ecdfd7',
-  '#fafafa',
-  '#fcfdf9',
-  '#f1f5eb',
-],
-  dark: [
-  '#1a1a1a',
-  '#22272e',
-  '#2b3038',
-  '#101820',
-  '#192630',
-  '#202e39',
-  '#000000',
-  '#18120f',
-  '#251d19',
-  '#302621',
-  '#120d0a',
-  '#211914',
-  '#352a24',
-  '#0a0a0a',
-  '#171717',
-  '#0e1713',
-  '#18271e',
-  '#203227',
-],
-};
-const STYLE_GEMSTONES: Readonly<Record<string, string>> = {
-  'emerald': '#34d399',
-  'peridot': '#a8d84a',
-  'topaz': '#f0a83c',
-  'ruby': '#e63950',
-  'tourmaline': '#ec4899',
-  'amethyst': '#9d6df0',
-  'aquamarine': '#22d3ee',
-  'sapphire': '#4f8ff7',
-  'hematite': '#94a3b8',
-};
-// GENERATED STYLE MODEL: END
-const STYLE_STARTUP_DEFAULTS = Object.freeze({ ...STYLE_DEFAULTS, surfaceOpacity: 0.6 });
 
 const LOOK_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOOK_STAMP = Symbol.for('@aceshooting/lyra-ui.look.v1');
@@ -1555,18 +491,6 @@ const scopeModes = new WeakMap<Element, () => void>();
 
 function styleId(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 64 && LOOK_ID.test(value);
-}
-function styleTokenAllowed(name: string, value: LyraThemeTokenValue, slotted: readonly string[] = STYLE_SLOTTED): boolean {
-  if (name.startsWith('--lr-theme-surface-') || (typeof value !== 'string' && !slotted.includes(name))) return false;
-  for (const branch of typeof value === 'string' ? [value] : [value.light, value.dark]) {
-    if (!branch) continue;
-    for (const reference of branch.matchAll(/var\(\s*(--[\w-]+)/g)) {
-      if (reference[1] === '--lr-theme-shadow-color') continue;
-      const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];
-      if (!channel || branch !== `var(--lr-theme-color-brand-${channel})`) return false;
-    }
-  }
-  return true;
 }
 function styleTokens(value: unknown): LyraThemeTokens | null {
   const tokens = normalizeTokens(value);
@@ -1830,27 +754,9 @@ function writeStyleProperties(element: Element, desired: ReadonlyMap<string, str
     record.written = style.getPropertyValue(name);
   }
 }
-function styleSlot(name: string, mode: 'light' | 'dark', accent = false): string {
-  return `--_lr-${accent ? 'a' : 'l'}${mode === 'light' ? 'l' : 'd'}-${name.slice(11)}`;
-}
 function styleFollow(name: string, value: string): boolean {
   const channel = name.match(/^--lr-theme-color-(?:success|warning|danger|neutral)-((?:fill|border|on)-(?:quiet|normal|loud))$/)?.[1];
   return Boolean(channel && value === `var(--lr-theme-color-brand-${channel})`);
-}
-function styleBranch(name: string, mode: 'light' | 'dark'): string {
-  let result = `var(${styleSlot(name, mode)})`;
-  if (STYLE_FOLLOW.includes(name)) {
-    const key = mode === 'light' ? 'l' : 'd';
-    const target = name.replace(/color-(?:success|warning|danger|neutral)-/, 'color-brand-');
-    result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${target}))`;
-  }
-  return ALL_RAMP_PROPERTIES.includes(name) ? `var(${styleSlot(name, mode, true)},${result})` : result;
-}
-function styleResolvedInput(name: string): string {
-  const input = `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
-  if (!STYLE_DENSITY.includes(name)) return input;
-  const spacing = name.startsWith('--lr-theme-space-');
-  return `var(--_lr-dense-on,${input})var(--_lr-dense-off,max(calc((${input}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
 }
 function styleReferences(state: StyleState, entries: ReadonlyMap<string, string>, mode: 'light' | 'dark', element: Element, previous?: readonly (string | undefined)[]): { colors: readonly string[]; supplied: readonly (string | undefined)[] } {
   const look = element.closest('[data-lr-look]')?.getAttribute('data-lr-look') ?? STYLE_DEFAULTS.look;

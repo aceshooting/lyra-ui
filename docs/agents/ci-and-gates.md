@@ -191,14 +191,14 @@ gate. It also requires every generator `regen` reaches to be reached by `scripts
 
 Author theme inputs in `tokens/canonical-tokens.json`, looks in `tokens/looks/*.json`, density in
 `tokens/density.json` and glass in `tokens/surfaces/glass.json`. `pnpm run style-axes` generates the
-production theme, optional look/surface/density/accent stylesheets, runtime look definitions and the
-style model embedded in `theme.ts`; `check:style-axes` fails when any projection is stale. Edit the
+production theme, optional look/surface/density/accent stylesheets, runtime look definitions and
+`src/theme/style-model.generated.ts`; `check:style-axes` fails when any projection is stale. Edit the
 sources and regenerate; never hand-edit outputs. The runtime API is
 `setLyraStyle()`/`getLyraStyle()`/`resetLyraStyle()` plus `defineLyraLook()`; there is no theme-preset
 generator or facade.
 
-The token grammar has one source, `scripts/fixtures/theme-token-grammar.json`: `theme.ts` carries two
-literal copies (runtime and self-contained bootstrap) and `scripts/theme-token-grammar.mjs` builds
+The token grammar has one source, `scripts/fixtures/theme-token-grammar.json`: `theme-tokens.ts`
+(runtime) and `before-paint.ts` (self-contained bootstrap) carry literal copies, and `scripts/theme-token-grammar.mjs` builds
 the generator validator from the fixture. `scripts/theme-token-grammar.test.mjs` (in `test:tooling`)
 fails when either copy or the mode-default reference colours drift. The bootstrap's shipped bytes
 have their own ceiling, `scripts/theme-bootstrap-budget.json`, enforced by `check:theme-bootstrap`

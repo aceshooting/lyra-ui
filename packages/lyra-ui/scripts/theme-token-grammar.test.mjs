@@ -1,5 +1,5 @@
 // Grammar identity for the `--lr-theme-*` token map. scripts/fixtures/theme-token-grammar.json is
-// the single source; src/theme/theme.ts carries two literal copies (the module runtime, and the
+// the single source; src/theme/theme-tokens.ts (the module runtime) and src/theme/before-paint.ts (the
 // self-contained no-flash bootstrap, which cannot import anything) and scripts/theme-token-grammar.mjs
 // builds the generator's validator from the fixture. This test fails the moment any copy drifts,
 // and pins the mode-default reference colours to theme.css.
@@ -19,21 +19,23 @@ import {
   unsafeValueReason,
 } from './theme-token-grammar.mjs';
 
-const themeSource = readFileSync(new URL('../src/theme/theme.ts', import.meta.url), 'utf8');
+const runtimeSource = ['theme-tokens.ts', 'theme.ts']
+  .map((file) => readFileSync(new URL(`../src/theme/${file}`, import.meta.url), 'utf8')).join('\n');
+const bootstrapSource = readFileSync(new URL('../src/theme/before-paint.ts', import.meta.url), 'utf8');
 const themeCss = concreteThemeCss(readFileSync(new URL('../src/theme.css', import.meta.url), 'utf8'));
 
-const bootstrapStart = themeSource.indexOf('function applyStoredThemeBeforePaint(');
-const bootstrapEnd = themeSource.indexOf('\n}\n', bootstrapStart);
+const bootstrapStart = bootstrapSource.indexOf('function applyStoredThemeBeforePaint(');
+const bootstrapEnd = bootstrapSource.indexOf('\n}\n', bootstrapStart);
 const regions = {
-  runtime: themeSource.slice(0, bootstrapStart),
-  bootstrap: themeSource.slice(bootstrapStart, bootstrapEnd),
+  runtime: runtimeSource,
+  bootstrap: bootstrapSource.slice(bootstrapStart, bootstrapEnd),
 };
 
 const occurrences = (haystack, needle) => haystack.split(needle).length - 1;
 const literal = ({ source, flags }) => `/${source}/${flags}`;
 
-test('both theme.ts regions exist', () => {
-  assert.ok(bootstrapStart > 0, 'applyStoredThemeBeforePaint must exist in theme.ts');
+test('the bootstrap copy exists', () => {
+  assert.ok(bootstrapStart > 0, 'applyStoredThemeBeforePaint must exist in before-paint.ts');
   assert.ok(bootstrapEnd > bootstrapStart, 'the bootstrap function body must be found');
 });
 
@@ -118,7 +120,6 @@ test('(c) the fixture names the entry and ownership caps the runtime relies on',
   assert.equal(grammar.synthesizedMax, 5 * 3 + 1);
 });
 
-test('(d) theme.ts contains no raw U+2028 or U+2029', () => {
-  assert.equal(themeSource.includes(String.fromCharCode(0x2028)), false);
-  assert.equal(themeSource.includes(String.fromCharCode(0x2029)), false);
+test('(d) neither copy contains a raw U+2028 or U+2029', () => {
+  assert.doesNotMatch(runtimeSource + bootstrapSource, /[\u2028\u2029]/u);
 });

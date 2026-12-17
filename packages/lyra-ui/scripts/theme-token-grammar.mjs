@@ -1,6 +1,6 @@
 // DOM-free Node validator for the `--lr-theme-*` token-map grammar, built from
 // scripts/fixtures/theme-token-grammar.json -- the single source of the constants that
-// src/theme/theme.ts copies literally into its runtime and its self-contained bootstrap
+// src/theme/theme-tokens.ts and the self-contained src/theme/before-paint.ts copy literally
 // (scripts/theme-token-grammar.test.mjs keeps all three identical).
 //
 // The style-axis generator validates every authored look input through this module, so a committed
