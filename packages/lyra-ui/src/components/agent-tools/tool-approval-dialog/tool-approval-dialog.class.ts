@@ -398,10 +398,6 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     if (changed.has('open')) {
       if (this.open) {
         this.modalSurface.open(() => this.activateOverlay());
-        // Every open starts fresh in the read-only view -- a reused instance
-        // must never carry a half-finished edit (or its error state), or a
-        // previous proposal's stuck pending decision, over from whatever the
-        // previous proposal was.
         this.resetProposalState();
       } else {
         const hadOverlay = this.overlay !== undefined;

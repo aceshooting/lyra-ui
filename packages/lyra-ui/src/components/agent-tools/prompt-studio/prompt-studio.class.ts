@@ -206,7 +206,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = 'none';
   /** Marks a prompt run as in progress and disables the run action. Reflects to the `running` attribute. */
   @property({ type: Boolean, reflect: true }) running = false;
-  /** Disables editing, reordering and run controls. Reflects to the `disabled` attribute. */
+  /** Disables editing, reordering, version, save and run controls. Reflects to the `disabled` attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   /** Opts into native move-up/move-down buttons for each message. A move first emits the
    * cancelable `lr-message-reorder-request`, so a host that needs asynchronous persistence can

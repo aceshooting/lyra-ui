@@ -4,7 +4,7 @@ A pass/fail suite summary with per-status counts, status filter toggles, and per
 failures auto-expand by default and can host rich slotted detail (e.g. a diff or code block)
 alongside the plain failure message.
 
-The default entry registers the source pager the first time the results page a `dataSource`.
+The default entry registers the source pager the first time the results page renders a `dataSource`.
 
 Visible test-name buttons share one Tab stop across suites. ArrowUp, ArrowDown, Home and End move
 between them. Detail toggles and other controls have their own Tab stops.
@@ -109,8 +109,7 @@ a test. Derive the complete name with the exported
 segments; isolated UTF-16 surrogates, which that built-in rejects, use deterministic uppercase
 `%uXXXX` code-unit escapes. It renders after the plain `message` once expanded (for example, suite
 `unit` and test `same` use `slot="detail-unit:same"`). This is the only detail slot the component
-reads, and exactly one is mounted per row. Derive the slot name with
-`testResultDetailSlotName(suiteId, testId)`; other `detail-*` spellings are never slotted. Slot listeners remain mounted while detail is absent,
+reads, and exactly one is mounted per row. Other `detail-*` spellings are never slotted. Slot listeners remain mounted while detail is absent,
 so appending matching slotted content after the component's first render immediately enables the
 row's disclosure.
 

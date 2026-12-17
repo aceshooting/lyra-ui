@@ -53,7 +53,6 @@ const STATUS_LABEL_KEY: Record<LyraSpan['status'], string> = {
   incomplete: 'statusIncomplete',
   unknown: 'statusUnknown',
 };
-/** success->success, error->danger, denied->warning, running->accent, pending and incomplete->neutral outline. */
 const STATUS_TONE: Record<LyraSpan['status'], string> = {
   success: 'success',
   error: 'danger',
@@ -432,10 +431,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   }
 
   private viewWindow(): ViewWindow {
-    // The extent comes from the projection's pre-cap measurement, never from the rendered rows:
-    // past MAX_RENDERED_LYRA_SPANS the surviving rows are the EARLIEST ones, so reducing over them
-    // shortened the axis to the truncated head and stretched every bar to fill the track -- a 1s
-    // span in a 10s trace drew at 100% width with nothing to indicate it.
     const projection = this.provider?.projection;
     const summary = this.treeSource !== undefined && projection ? this.sourceSummaries.get(projection.rows) : undefined;
     if (this.treeSource === undefined) this.sortedSpans();

@@ -281,7 +281,7 @@ const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(exa
  * @event lr-example-citation-open - A nested evidence citation's full-preview affordance was
  *   triggered. `detail: { exampleId, citation }`.
  * @event lr-example-tool-approval-decide-request - A pending tool call in a nested `<lr-tool-timeline>`
- *   was approved or denied. `detail: { exampleId, invocationId, approved, args? }`. Cancelable:
+ *   was approved or denied. `detail: { exampleId, invocationId, sourceKey?, approved, args?, waitUntil? }`. Cancelable:
  *   preventing this correlated event vetoes the nested decision and preserves its pending dialog.
  * @event lr-example-claim-select - A grounded claim was activated. `detail: { exampleId, claim }`.
  * @event lr-example-tool-activate - A nested tool entry was activated. `detail: { exampleId,

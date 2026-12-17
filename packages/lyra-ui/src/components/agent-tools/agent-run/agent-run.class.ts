@@ -196,6 +196,7 @@ export interface LyraAgentRunEventMap {
  * @csspart status-message - `run.status.message`, when set.
  * @csspart elapsed - The composed `<lr-generation-metrics>`, only rendered while the run is
  *   actively ticking (see the class doc).
+ * @csspart elapsed-time - Forwarded from the composed `<lr-generation-metrics>`'s own `elapsed` part.
  * @csspart elapsed-static - The static formatted duration for a terminal run with both
  *   `startedAt` and `endedAt`.
  * @csspart current-step - Wrapper around the current-step icon and label. Only rendered while a
@@ -207,6 +208,7 @@ export interface LyraAgentRunEventMap {
  *   `metrics`, and the `summary` slot are all absent.
  * @csspart model - `run.model`, when set.
  * @csspart usage - The composed `<lr-usage-badge>`.
+ * @csspart cost - Forwarded from the composed `<lr-usage-badge>`'s own `cost` part.
  * @csspart metric - One arbitrary metric in the built-in summary.
  * @csspart metric-label - The metric's label.
  * @csspart metric-value - The metric's value.

@@ -321,12 +321,6 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
    * call this directly with its own reason string, so every dismissal path
    * funnels through the same event instead of the consumer having to also
    * toggle `open` itself.
-   *
-   * Focus restoration follows the `open` lifecycle, so a direct `.open =
-   * false` assignment restores focus identically to calling `close()` -- the
-   * one thing a direct assignment still can't do is fire
-   * `lr-close`, since there's no reason string to attach without
-   * going through this method.
    */
   close(reason: ToolResultDialogCloseReason = 'api'): void {
     if (!this.open) return;

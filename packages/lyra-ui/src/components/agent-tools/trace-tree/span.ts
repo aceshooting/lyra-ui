@@ -15,8 +15,7 @@ export interface LyraSpanProjection {
    *
    * A timeline view has to scale to this, not to `spans`'s own extent: the cap keeps the first
    * spans, so on a trace whose long tail is truncated the surviving extent collapses and every
-   * remaining bar stretches to fill the track. `<lr-span-waterfall>` then drew a 1s span in a 10s
-   * trace at 100% width, and `<lr-trace-tree>` did the same, both silently. Truncating the ROWS is
+   * remaining bar stretches to fill the track. Truncating the ROWS is
    * a resource bound; rescaling the AXIS underneath them is a misreport.
    */
   extentEndMs: number;

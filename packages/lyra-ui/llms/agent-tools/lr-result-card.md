@@ -60,7 +60,7 @@ whenever the slot has no assigned content), `body`.
 `[part="body"]` padding at that size; `--lr-result-card-compact-body-gap` (default
 `var(--lr-space-2xs)`) — gap between `[part="body"]`'s children at that size, one step tighter
 than the regular `--lr-space-xs`. The two gap knobs mean the dense tier tightens interior spacing,
-not only the padding box — a dense card no longer keeps full-size gaps inside a shrunken frame.
+not only the padding box.
 `--lr-result-card-bg` (default `var(--lr-color-surface)`), `--lr-result-card-border-color`
 (default `var(--lr-color-border-subtle)`) and `--lr-result-card-radius` (default `var(--lr-radius-container)`) retune
 the card chrome without a `::part(base)` override. The border-color hook also colors

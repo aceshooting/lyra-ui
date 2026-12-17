@@ -99,7 +99,7 @@ status: TaskStatus; detail?: string; children?: readonly TaskItem[] }` with `Tas
 'running' | 'success' | 'error' | 'incomplete'` (both exported here). `incomplete` is a step that stopped
 without finishing (a cancelled run): a neutral level-dash glyph, the localized `statusIncomplete` text,
 a polite announcement, and it is not counted as completed. `detail` is an optional secondary plain-text
-line; `children` is exactly **one** level of sub-steps — a child's own `children` is ignored with a
+line; `children` is exactly **one** level of sub-steps — a child's own `children` is ignored with a one-time development-build
 `console.warn`. Runtime non-record rows and rows without a nonempty string `id` are omitted before
 rendering, summaries, announcements, and reorder validation. While `reorderable`, every retained
 top-level task and direct child must additionally have a globally unique `id`; duplicate data stays

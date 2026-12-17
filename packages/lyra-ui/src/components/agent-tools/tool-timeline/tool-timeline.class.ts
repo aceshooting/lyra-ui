@@ -293,7 +293,7 @@ function entryCorrelation(entry: CanonicalToolTimelineEntry): ToolTimelineActiva
  *
  * @customElement lr-tool-timeline
  * @event lr-tool-approval-decide-request - A pending entry's approval dialog was resolved.
- *   `detail: { invocationId, approved, args?, waitUntil }` — `args` (the dialog's current, possibly
+ *   `detail: { invocationId, sourceKey?, approved, args?, waitUntil? }` — `args` (the dialog's current, possibly
  *   host-edited arguments) is present only when `approved` is `true`. Cancelable; preventing it
  *   preserves the pending dialog and its current argument edits, sets `pendingApproval`, and
  *   requires `finalizePendingApproval()` or `revertPendingApproval()` to settle the held action.

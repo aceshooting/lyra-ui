@@ -84,7 +84,7 @@ export interface LyraEvalResultEventMap {
  * property is unset, so the component renders something useful with zero configuration beyond
  * `runs` -- but moving the selection for real requires the host to set `selectedRunId` in
  * response to `lr-run-activate`, the same shape `<lr-rubric-form>`'s own `itemId` already uses. A
- * `selectedRunId`/`baselineRunId` that doesn't match any entry in `runs` degrades gracefully: the
+ * `selectedRunId` that doesn't match any entry in `runs` degrades gracefully: the
  * comparison grid still renders, and the review/diff sections simply don't (no error, no crash).
  *
  * `dataSource` opts into server pages of at most 500 rows; explicit selected/baseline IDs

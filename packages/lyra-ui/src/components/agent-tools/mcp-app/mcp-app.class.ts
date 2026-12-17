@@ -473,12 +473,13 @@ function normalizeMetadata(metadata: unknown): unknown {
  * Resource records and nested CSP/metadata collections are bounded clone-owned readonly
  * snapshots. Create and reassign a new resource record after changes.
  *
- * @customElement lr-mcp-app
  * Set protocol to mcp-apps for the MCP Apps 2026-01-26 host subset: negotiation, tool data,
  * host context, capability-gated tool/resource requests, inline display fallback, cancellation
  * and graceful teardown. This mode uses a
  * trusted outer proxy; the executable app uses standard JSON-RPC window messages inside its own
  * opaque sandbox. The default legacy bridge remains separate.
+ *
+ * @customElement lr-mcp-app
  * @event lr-mcp-initialized - The official app completed negotiation. `detail: { uri, frameGeneration }`.
  * @event lr-mcp-request - A capability-gated official request. `detail: { requestId, requestToken, method, params, frameGeneration, signal }`.
  * @event lr-mcp-ready - The frame loaded. `detail: { uri }`.

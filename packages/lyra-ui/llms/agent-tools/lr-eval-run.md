@@ -51,7 +51,7 @@ string; citation: Citation }` — the nested `lr-grounding-summary`'s own `{ cit
 with the example it came from, so a host needn't walk the DOM), `lr-example-citation-open` (same
 detail, for a citation's full-preview request), `lr-example-tool-approval-decide-request`
 (`detail: EvalToolApprovalDetail` = `ToolTimelineApprovalDetail & { exampleId: string }` =
-`{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; exampleId: string
+`{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil; exampleId: string
 }`). The approval
 event is cancelable: calling `preventDefault()` propagates the veto to the nested
 `lr-tool-approval-decide-request`, preserving its pending dialog and current edited arguments while the
@@ -59,7 +59,6 @@ host resolves asynchronous validation. The component also contains and correlate
 child events as `lr-example-claim-select` (`{ exampleId, claim }`),
 `lr-example-tool-activate` (`{ exampleId, invocationId, sourceKey? }`), and
 `lr-example-tool-render-error` (`{ exampleId, invocationId, sourceKey?, toolName, error }`).
-The cancelable `lr-example-tool-approval-decide-request` propagates its veto to the nested approval.
 
 **Methods:** `finalizePendingApproval(exampleId: string): void` closes the vetoed approval of that
 example's nested timeline after the host persisted it, and `revertPendingApproval(exampleId: string):

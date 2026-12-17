@@ -47,15 +47,9 @@ export interface StackTraceParseResult {
 
 // Only strips the leading "at [async] [new] " tokens -- deliberately has no way to fail once "at"
 // is found (everything after is optional/zero-width), so `\s+` always commits to its greedy match
-// with no backtracking possible. The former single-regex match of the whole frame let a lazy
-// function-name group and the file/line/col group both range over many repeated "(" occurrences
-// (e.g. "a (a (a (a..."), which is quadratic; see `matchV8FrameWithFn` below for the
-// backtracking-free replacement.
+// with no backtracking possible.
 const V8_FRAME_PREFIX = /^\s*at\s+(?:async\s+)?(?:new\s+)?/;
 const DIGITS_RE = /^\d+$/;
-// The function-name capture requires a non-whitespace first character (`\S.*`) so the preceding
-// `\s+` and the capture can't both claim the same run of spaces -- that ambiguity is what made the
-// original `(.+)` form polynomial-time on adversarial input (CodeQL js/polynomial-redos).
 const JS_CAUSE = /^\s*(?:Caused by:|\[cause\]:)(.*)$/;
 
 const PYTHON_HEADER = /^Traceback \(most recent call last\):\s*$/;
@@ -72,9 +66,6 @@ const PYTHON_FRAME = /^\s*File \x22([^\x22]+)\x22, line ([^,]*), in (.+)$/;
 // not make a JavaScript trace skip its valid V8/Firefox frames.
 const PYTHON_CHAIN_SEPARATOR = /^(?:The above exception was the direct cause of the following exception:|During handling of the above exception, another exception occurred:)\s*$/;
 const PYTHON_EMPTY_TRAILER = /^(?:[A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z_][A-Za-z0-9_]*)*:?\s*$/;
-// Equivalent to the original `\S+(\.\S+)*:\s` -- `\S` already matches `.`, so the `(\.\S+)*`
-// group added no coverage, only exponential backtracking (CodeQL js/redos) on input like many
-// repetitions of '!.'.
 const PYTHON_EXC_TRAILER = /^\S+:\s/;
 
 interface V8FrameWithFn {

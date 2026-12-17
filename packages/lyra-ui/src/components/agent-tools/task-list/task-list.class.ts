@@ -58,12 +58,7 @@ function normalizeTaskStatus(value: unknown): TaskStatus {
 const DEEP_NESTING_WARNING_KEY = 'lyra-task-list-nesting-depth';
 const DEEP_NESTING_WARNING = '<lr-task-list>: task nesting deeper than one level is ignored.';
 
-/** Default ceiling on tasks, including direct children, actually mounted into the DOM, matching the shared cap this family's
- *  other bounded lists use (`trace-tree`/`span-waterfall`'s `MAX_RENDERED_LYRA_SPANS`,
- *  `subagent-panel`'s `MAX_RENDERED_RUNS`). `total`/`completed` in the header summary still count
- *  every item in `items`, not just the rendered subset -- only the row DOM is capped. Reorder
- *  index math is unaffected: it reads sibling order from `items`/`item.children` directly, never
- *  from what is actually rendered. */
+/** Default ceiling on tasks, including direct children, actually mounted into the DOM; see the class doc. */
 const MAX_RENDERED_TASKS = 500;
 
 const canonicalTaskArrays = new WeakSet<object>();
@@ -923,8 +918,6 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const sourceSummary = sourceMode && projection ? this.sourceSummaries.get(projection.rows) : undefined;
     const total = sourceMode ? sourceSummary?.total : model!.items.length;
     const completed = sourceMode ? sourceSummary?.completed : model!.completed;
-    // Bounds the actual DOM node count for a very large plan; the summary above still counts every
-    // item in `items`, not just this rendered subset. See MAX_RENDERED_TASKS.
     const renderedItems = sourceMode ? [] : this.visibleTaskItems();
     const canReorder = this.canReorderItems();
     const number = getNumberFormat(this.effectiveLocale);

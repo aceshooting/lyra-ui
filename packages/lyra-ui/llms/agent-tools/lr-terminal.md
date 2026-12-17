@@ -78,7 +78,7 @@ limit, `part="limit"` displays the localized `terminalOutputTruncated` note unti
 `data-line-number`/`data-match`/`data-highlight-tone`, and is forwarded via `exportparts` so
 `lr-terminal::part(line)` reaches the rendered lines from a consumer stylesheet despite them living
 in the internal `<lr-virtual-list>`'s shadow root), `jump-to-latest` (shown while `follow` is
-disengaged and new output has arrived), `line-interactive`, `line-highlight-accent`,
+disengaged and the buffer holds output), `line-interactive`, `line-highlight-accent`,
 `line-highlight-success`, `line-highlight-warning`, `line-highlight-danger`, `line-highlight-neutral`,
 `line-match`, `line-active-match`, and `announcer` (the visually-hidden, `aria-hidden` mirror
 of the text last announced while `announce-output` is set).
@@ -97,7 +97,6 @@ background and the fallback foreground for inverse ANSI segments without an expl
 `frame="plain"` remains transparent. `--lr-terminal-border-color` (default
 `var(--lr-color-border-subtle)`) and `--lr-terminal-radius` (default `var(--lr-radius)`) complete that card
 chrome — the border-color hook also colors the toolbar/log divider `frame="plain"` keeps.
-`--lr-terminal-surface-color` keeps its established name; nothing was renamed.
 `--lr-terminal-toolbar-button-hover-bg` (default
 `var(--lr-color-brand-quiet)`) and `--lr-terminal-toolbar-button-active-bg` (default
 `color-mix(in oklab, var(--lr-terminal-toolbar-button-hover-bg, var(--lr-color-brand-quiet)),

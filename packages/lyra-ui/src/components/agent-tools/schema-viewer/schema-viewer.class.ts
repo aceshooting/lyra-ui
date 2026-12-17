@@ -245,9 +245,9 @@ function snapshotSchema(value: unknown): JsonSchemaNode | null {
  * or unsafe branches are omitted while valid siblings remain. Create and reassign a new record or
  * array after changes; mutating the assigned value does not update the view.
  *
- * @customElement lr-json-schema-viewer
  * The tree is one tab stop; ArrowUp/ArrowDown and Home/End move between node triggers.
  *
+ * @customElement lr-json-schema-viewer
  * @event lr-schema-select - A schema node was activated. `detail: { schemaPath, schema }`.
  * @csspart base - The named schema region.
  * @csspart tree - The recursive schema tree.
@@ -446,7 +446,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
    * and the same `maxDepth` bound, to resolve the full ancestor chain from the schema root down to
    * the selected node. Returns every path along that chain (root first) when the selection
    * resolves to a real, in-bounds node; an empty set when there is no selection, it doesn't
-   * resolve, or it lies past `maxDepth` -- nothing to reserve, matching prior behavior.
+   * resolve, or it lies past `maxDepth`.
    */
   private resolvedSelectionPathChain(): ReadonlySet<string> {
     const selectedPath = this.selectedPath;

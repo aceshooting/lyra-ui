@@ -106,8 +106,7 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * hand-rolling them: `autofocus` moves focus into the bar after its own first render (the Deny
  * control when it's present and enabled, matching the safe-action-first DOM order above, else the
  * always-present `[part="status"]`), and `escape-denies` maps Escape on `[part="base"]` to the same
- * outcome as clicking Deny, unless a popup inside the bar handles it. `<lr-memory-panel>` predates both and still implements this focus/Escape
- * handoff itself (`focusPendingConfirmation`/`onConfirmKeyDown`) rather than depending on them.
+ * outcome as clicking Deny, unless a popup inside the bar handles it.
  * `escape-denies` is scoped to this element's own `[part="base"]`, never `document`: this bar is
  * inline and non-modal, not a member of the shared `activateOverlay()` Escape/stacking contract
  * (`src/internal/overlay-manager.ts`) that real overlays use, so it must not swallow Escape intended
@@ -120,8 +119,7 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * Density and chrome are two knobs, not one: `size="s"` tightens the bar into a single dense inline
  * row and `frame="plain"` removes the card border/radius/background/padding, exactly as they do on
  * `<lr-agent-run>`, `<lr-commit-card>`, `<lr-result-card>`, `<lr-task-list>`, `<lr-terminal>` and
- * `<lr-thinking-panel>`. Before 9.0.0 the density knob alone did both; a bar that relied on that
- * now wants `size="s" frame="plain"`.
+ * `<lr-thinking-panel>`.
  *
  * The heading labels the `role="group"` and is not a document heading by default; set
  * `heading-level` from `1`–`6` to expose it to heading navigation.
@@ -473,7 +471,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   /** `escape-denies`'s implementation, bound to `[part="base"]` -- see the class doc for why this
    *  is not routed through `activateOverlay()`. Stops propagation only when Escape actually denied
-   *  something (mirroring `<lr-memory-panel>`'s own `onConfirmKeyDown`): `decide()` is a no-op
+   *  something: `decide()` is a no-op
    *  while `disabled`, already decided, or `pendingAction`, and swallowing Escape in that case would
    *  refuse to close an unrelated enclosing dialog for no reason. */
   private onBaseKeyDown = (event: KeyboardEvent): void => {

@@ -102,15 +102,6 @@ const MAX_RETAINED_CELLS = 2_000_000;
 const MAX_SCROLLBACK_LINES = 10_000;
 const SCROLLBACK_PRUNE_BATCH = 256;
 
-// Each tone reads its own scoped cssprop (falling back to today's exact shared token) rather than
-// the bare shared --lr-color-*-quiet token directly -- `accent` in particular would otherwise
-// consume the identical --lr-color-brand-quiet token terminal.styles.ts's copy/download-button
-// hover also consumes, for a visually distinct purpose (per-line highlight tint vs. toolbar-button
-// hover feedback); retinting one via that shared token would silently retint the other too. Also
-// decouples this from a ::part('line') stylesheet override, which -- since the background is set
-// inline via styleMap below -- couldn't beat it without !important. Mirrors
-// <lr-span-waterfall>'s analogous --lr-span-waterfall-row-active-bg fix for its own active-row
-// background.
 const TONE_BACKGROUND_VAR: Record<LyraHighlightTone, string> = {
   accent: 'var(--lr-terminal-highlight-accent-bg, var(--lr-color-brand-quiet))',
   success: 'var(--lr-terminal-highlight-success-bg, var(--lr-color-success-quiet))',
@@ -233,7 +224,7 @@ export interface LyraTerminalEventMap {
  *   triggers a browser download via a synthetic `<a download>` click; a host that calls
  *   `preventDefault()` on this event suppresses that built-in download entirely and can substitute
  *   its own handling (e.g. routing a large log through a server-side export instead), mirroring
- *   `<lr-media-card>`'s `lr-open` convention.
+ *   `<lr-media-card>`'s `lr-media-download-request` convention.
  * @event lr-follow-change - `detail: { following }` — a user viewport/jump action changed
  *   stick-to-bottom. Direct `follow` assignments and imperative navigation do not echo an event.
  * @event lr-search-change - `detail: { query, matchCount, matchCountExact, activeIndex }`.
@@ -263,7 +254,7 @@ export interface LyraTerminalEventMap {
  * @csspart line-highlight-neutral - Alias on a neutral-highlighted line.
  * @csspart line-match - Alias on a line containing a search match.
  * @csspart line-active-match - Alias on the active search-match line.
- * @csspart jump-to-latest - The pill shown while `follow` is disengaged and new output has arrived.
+ * @csspart jump-to-latest - The pill shown while `follow` is disengaged and the buffer holds output.
  * @csspart announcer - The visually-hidden, `aria-hidden` mirror of the text last announced while
  *   `announce-output` is set. The announcement itself lands in the shared light-DOM region
  *   (`acquireAnnouncementSink()` in `internal/announcer.ts`), because a live region inside a shadow
@@ -472,9 +463,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.announcer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
-    // Acquired on connect, not on the first announcement: assistive tech has to have been
-    // observing a live region *before* text arrives for the change to be announced at all, and
-    // streamed output can start in the same task the element is appended in.
     if (this.hasUpdated) this.bindViewportSelection();
   }
 
@@ -886,9 +874,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
    *  highlight a per-line `this.highlights.find(...)` scan would have returned for every line
    *  currently in the buffer, first match in `this.highlights` array order winning any overlap --
    *  and (b) `owners`, the first (lowest-numbered) line each highlight actually wins, i.e. the one
-   *  `renderLine()` renders as the highlight's single interactive (`role="button"`) owner. Replaces
-   *  what used to be a per-line `.find()` scan of the whole `highlights` array (O(lines ×
-   *  highlights) every render). `this.lines`' numbers are always contiguous (see `appendLine()`),
+   *  `renderLine()` renders as the highlight's single interactive (`role="button"`) owner.
+   *  `this.lines`' numbers are always contiguous (see `appendLine()`),
    *  so a highlight's `[start, end]` range is
    *  clamped to the buffer's actual `[minLine, maxLine]` and then walked directly -- an end far
    *  outside the buffer (or omitted) never costs more than a pass over the lines actually present.
@@ -981,10 +968,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     this.downloadDispatching = true;
     try {
       const filename = this.filename || 'terminal.log';
-      // `lr-download-request` fires first and is cancelable -- a host that calls preventDefault() on it
-      // suppresses the built-in Blob download below and can substitute its own handling instead
-      // (e.g. routing a large log through a server-side export), matching <lr-media-card>'s
-      // `lr-open` convention. See the class doc's event list.
       if (this.emitDownloadRequest({ filename }).defaultPrevented) return;
       if (generation !== this.downloadGeneration || !this.isConnected || !this.downloadable) return;
       if (!this.ownerDocument.defaultView) return;

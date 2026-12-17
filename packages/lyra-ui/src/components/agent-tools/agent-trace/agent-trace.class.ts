@@ -28,13 +28,13 @@ import { LYRA_DEFAULT_handoffFromToAgent, LYRA_DEFAULT_handoffLabel, LYRA_DEFAUL
 
 export type { LyraSpan } from '../trace-tree/span.js';
 
+const EMPTY_SPANS: readonly LyraSpan[] = Object.freeze([]);
+const EMPTY_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 /**
  * Canonical span-kind order for the filter legend and the "which kinds are present" scan --
  * matches `<lr-trace-tree>`'s own internal kind iteration order so a kind lands in the same
  * visual position across both components.
  */
-const EMPTY_SPANS: readonly LyraSpan[] = Object.freeze([]);
-const EMPTY_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 const KIND_ORDER: LyraSpan['kind'][] = ['agent', 'llm', 'tool', 'retriever', 'embedding', 'other'];
 
 /**
@@ -73,7 +73,7 @@ export interface LyraAgentTraceEventMap {
  *
  * The actual trace rendering -- hierarchy, expand/collapse, roving-tabindex keyboard navigation,
  * duration bars, the empty state -- is entirely `<lr-trace-tree>`'s own: this component only ever
- * passes it a (possibly filtered) `spans` array plus a handful of pass-through properties, never
+ * passes it a `spans` array plus a handful of pass-through properties, never
  * building its own row markup. `<lr-trace-tree>` was chosen over `<lr-span-waterfall>` because a
  * trace is fundamentally the hierarchy relationship between spans (which agent called which tool,
  * which handed off to which sub-agent) -- exactly what `parentId`-derived `aria-level` nesting
@@ -85,7 +85,7 @@ export interface LyraAgentTraceEventMap {
  * reads nor writes an actual graph) for `LyraSpan.kind` visibility instead -- and a handoff
  * quick-jump list composing `<lr-handoff-divider>` for each visible `'agent'`-kind span (an
  * agent invocation is, in trace terms, a handoff of control to that agent). Hidden kinds are
- * simply excluded from the array handed to `<lr-trace-tree>`; a span whose parent got filtered
+ * forwarded as `<lr-trace-tree>`'s own `hiddenKinds`; a span whose parent got filtered
  * out is promoted to a root by `<lr-trace-tree>`'s own existing orphan handling, never dropped.
  *
  * Selection is controlled end-to-end for deep-linking: `activeSpanId` flows down into

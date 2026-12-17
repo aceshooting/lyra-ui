@@ -206,6 +206,9 @@ export interface LyraEvalDatasetEventMap {
  * keep their existing host-owned behavior; source mode does not export only the loaded page.
  * Reassign dataSource or call requestUpdate() to refresh; named paints keep source caches stable.
  *
+ * The search field is a composed `<lr-input>`, so it is themed through the shared `--lr-input-*` and
+ * `--lr-form-control-*` tokens.
+ *
  * @customElement lr-eval-dataset
  * @event lr-example-select-request - Cancelable proposal before a row activation selects it.
  *   `detail: { exampleId, previousExampleId }`; preventing it keeps the current selection.
@@ -244,8 +247,6 @@ export interface LyraEvalDatasetEventMap {
  *   carries at least one tag.
  * @csspart grid - The internal `<lr-table>`.
  * @csspart limit - Visible notice for omitted examples or tags beyond the 500-facet ceiling.
- * The search field is a composed `<lr-input>`, so it is themed through the shared `--lr-input-*` and
- * `--lr-form-control-*` tokens.
  *
  * @status stable
  * @since 4.1.0

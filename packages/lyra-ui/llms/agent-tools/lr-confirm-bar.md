@@ -12,8 +12,7 @@ translate in lockstep. Non-modal by contract: no focus trap, no scroll lock, no 
 semantics, and it never steals focus when it appears in the transcript. "Never steals focus" and
 "no Escape semantics" describe the bar's behavior when `autofocus` and `escape-denies` are both
 left unset (the default). A host that swaps a focused control out for this bar can opt into either
-or both instead of hand-rolling them, as `<lr-memory-panel>` still does internally
-(`focusPendingConfirmation`/`onConfirmKeyDown`). DOM and tab order put Deny before Approve. On
+or both instead of hand-rolling them. DOM and tab order put Deny before Approve. On
 activation, focus moves synchronously to the first available of `returnFocusTo` and
 `[part="status"]` (an always-rendered, `tabindex="-1"` element) before the Deny/Approve buttons
 unmount, so focus never has a gap where it would fall back to `<body>`. Unset, `returnFocusTo`
@@ -89,7 +88,7 @@ resolved once, synchronously, and never retried: it names something that either 
 never will. It applies to every path that reaches a decision, a pending decision finalized
 externally included. A named target that is missing, detached, `inert`, or otherwise refuses focus
 falls back to `[part="status"]` rather than to `<body>` — an `inert` element refuses `focus()`
-silently. Left unset, the handoff is byte-identical to the shipped one. The pending state is
+silently. The pending state is
 deliberately *not* affected: while a decision is awaiting resolution, focus still parks on
 `[part="status"]`, because that is not the return journey yet.
 
@@ -170,12 +169,7 @@ repainting everything else that reads them.
   `variant="neutral"`; Approve is `variant="brand"` (`"danger"` under this component's own
   `variant="danger"`). Their default appearances are `outlined` and `accent`, respectively.
   `--lr-button-*` theming
-  reaches both directly. A
-  consumer previously styling `::part(deny-button)`/`::part(approve-button)` for
-  padding/border/font/`:hover`/`:focus-visible` must move that CSS onto the re-exported
-  `deny-button-base`/`approve-button-base` sub-parts instead — the outer part now resolves to the
-  `<lr-button>` host, where those declarations either do nothing or must be re-expressed through
-  `lr-button`'s own parts/custom properties.
+  reaches both directly.
 - An `lr-approve-request`/`lr-deny-request` listener can call `preventDefault()` to keep the decision open while
   its own async work is in flight — see `pendingAction` above. If that same listener resolves the
   decision itself synchronously (setting `.decision` or `.pendingAction` directly before returning),

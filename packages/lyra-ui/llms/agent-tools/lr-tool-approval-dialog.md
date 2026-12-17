@@ -193,11 +193,7 @@ shared composed-tree focus traversal used by the other modal families.
   integrations that intentionally need different browser behavior.
 - `deny-button`/`approve-button` are `<lr-button>` hosts (`variant="neutral"`/`"brand"` — the dialog
   itself has no `variant` property, unlike its in-flow sibling `<lr-confirm-bar>`, so the Approve
-  button is always `brand` here) — `--lr-button-*` theming reaches them directly. A consumer
-  previously styling `::part(deny-button)`/`::part(approve-button)` for
-  padding/border/font/`:hover`/`:focus-visible` must move that CSS onto the re-exported
-  `deny-button-base`/`approve-button-base` sub-parts instead, and `edit-button` CSS onto
-  `edit-button-base`.
+  button is always `brand` here) — `--lr-button-*` theming reaches them directly.
 - Backdrop clicks leave the dialog open by default; add `light-dismiss` to opt in, matching
   `<lr-dialog>`, `<lr-drawer>`, `<lr-lightbox>`, and the sibling tool dialogs.
 - An `lr-approve-request`/`lr-deny-request` listener can call `preventDefault()` to keep the decision open while

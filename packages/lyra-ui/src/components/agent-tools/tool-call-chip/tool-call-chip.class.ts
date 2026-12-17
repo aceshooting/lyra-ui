@@ -96,8 +96,7 @@ const TOOL_CALL_CHIP_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STATUSES
  * @slot status-icon - Overrides the built-in status glyph entirely.
  * @event lr-tool-activate - Activation with the invocationId for correlation.
  * @event lr-tool-call-chip-select - The chip was activated (click or
- * Enter/Space while focused). `detail: { name, callId, invocationId }`. The `lr-tool-chip-select`
- * alias this event replaced was removed in 9.0.0.
+ * Enter/Space while focused). `detail: { name, callId, invocationId }`.
  * @csspart base - The clickable pill (`<button>`).
  * @csspart icon - Wrapper around the status glyph / `status-icon` slot.
  * @csspart label - Wrapper around `category`, `name` and `summary`.

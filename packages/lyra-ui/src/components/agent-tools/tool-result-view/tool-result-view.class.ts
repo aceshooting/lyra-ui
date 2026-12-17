@@ -72,9 +72,7 @@ export interface LyraToolResultViewEventMap {
  *
  * A matched renderer's `render()` is also handed a 3rd `context` argument
  * (`{ reportStatus }`) it can use to signal a non-throwing outcome (e.g. an application-level
- * failure it still drew a real UI for) — see `ToolRenderContext` in `registry.ts`. This is purely
- * additive: a pre-existing 2-arg `render(result, args)` function stays assignable unchanged, and a
- * renderer that never calls `reportStatus` leaves `status` at its default, `'success'`.
+ * failure it still drew a real UI for) — see `ToolRenderContext` in `registry.ts`.
  *
  * Assigning `registry` synchronously copies at most 10,000 entries into a frozen readonly facade.
  * Later `set()`/`delete()` calls on the source map are not observed; create and assign a new map to
@@ -152,7 +150,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
    * The outcome of the currently-rendered result, as reported by the matched renderer's optional
    * `context.reportStatus()` third `render()` argument (see `ToolRenderContext` in `registry.ts`).
    * Reset to `'success'` immediately before every `render()` call, so a renderer that never calls
-   * `reportStatus` — including every pre-existing 2-arg renderer — leaves it at that default, and a
+   * `reportStatus` leaves it at that default, and a
    * later renderer that stays quiet doesn't inherit a stale outcome from a previous one. Reuses the
    * same vocabulary as `<lr-tool-result-dialog>`'s own `status` property.
    */

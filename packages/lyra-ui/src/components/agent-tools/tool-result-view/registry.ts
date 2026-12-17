@@ -51,9 +51,7 @@ export interface DirectToolRendererDefinition extends ToolRendererDefinitionBase
    * string, a DOM node, an array of templates) -- consumers already own
    * their own Lit import and don't need this module to add one.
    *
-   * The 3rd `context` argument (see `ToolRenderContext`) is a back-compat-preserving addition --
-   * it's the last positional parameter, so every pre-existing 2-arg `render(result, args)`
-   * function stays assignable unchanged. Direct callers can omit it; use
+   * The 3rd `context` argument is described by `ToolRenderContext`. Direct callers can omit it; use
    * `context?.reportStatus()` to signal a non-throwing
    * failure (or any other `ToolStatus`) while still rendering real content, instead of
    * throwing and losing that content to the `<lr-json-viewer>` fallback.

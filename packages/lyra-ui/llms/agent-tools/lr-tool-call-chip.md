@@ -112,7 +112,7 @@ ancestor to change every unset chip beneath it.
 </script>
 ```
 
-The default slot's tooltip uses the same `'top-start'` placement as `<lr-combobox>`'s listbox, and
+The default slot's tooltip uses `'top-start'` placement, and
 appears/disappears instantly
 on hover or keyboard focus, and on blur/mouseleave, with no fade transition and no "pointer moved into the tooltip"
 tracking — it's documented as read-only preview content, not an interactive surface meant to retain
@@ -125,8 +125,8 @@ sub-1000ms `"820ms"`, else trimmed to at most one decimal of seconds (`"1.5s"`, 
 
 - meaningful default-slot text or element content enables the preview tooltip; whitespace-only
   text does not. A text preview needs no wrapper, and the preview remains inert and noninteractive
-- the native button always keeps its purpose-specific generated name (`"name — summary — Status —
-duration"`). A host `aria-label` remains on the host and is not cloned onto that button; even an
+- the native button keeps its purpose-specific generated name (`"name — summary — Status —
+duration"`) unless a non-empty host `aria-label` replaces it (see `accessibleLabel`); an
   explicit empty host label never leaves the actionable button unnamed
 - the `status-icon` slot is decorative by contract. Its wrapper is both `aria-hidden` and `inert`, so do
   not place links, buttons, or other controls there; use the chip activation or detail slot instead

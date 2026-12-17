@@ -1,6 +1,6 @@
 ## `lr-eval-dataset`
 
-Its native search field honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
+Its search field honors the shared `--lr-input-*` search hooks and `--lr-icon-button-*` action hooks listed in the component reference.
 
 Filterable and taggable evaluation-example list with add, remove, import, and export affordances.
 The default entry registers the search field's `lr-input` the first time `searchable` is set;
@@ -37,7 +37,7 @@ expectedOutput?: string; tags?: readonly string[]; metadata?: Record<string, unk
   tags. A localized `limit` note reports the omitted count. Search and tag filtering still use all
   admitted examples and tags, including tags
   outside the displayed facet window. Filtering and the tag corpus are reused across unrelated
-  disabled or selection changes. Assign a new array to update; mutating an array and assigning it again does not.
+  disabled or selection changes.
 - `searchable: boolean = false` (reflected) — built-in free-text search over `input`,
   `expectedOutput`, and `tags` (case-insensitive substring)
 - `autocomplete: string = ''`, `spellcheck: boolean = true`, `autocapitalize: string = ''`,
@@ -102,11 +102,11 @@ the host to apply to its controlled `examples` array, or for the source to order
 
 **CSS parts:** `base`, `toolbar`, `search`, `search-input` (the composed `lr-input type="search"`),
 `search-input-field` (its native `<input>`), `search-clear` (its clear button, rendered only while the field has text), `tag-filter`,
-`grid`, `add-button`, `remove-button`, `limit` (shown for source examples beyond the snapshot
+`grid`, `add-button`, `remove-button`, `limit` (shown for examples beyond the snapshot
 cap or distinct tags beyond the 500-facet ceiling), `import` (the internal `compact` `lr-file-input`; its
 dropzone text and accessible name are the localized `evalDatasetImportLabel`), `export`.
 
-**Themeable custom properties:** the built-in search field is a composed `lr-input`, so it is themed through the shared `--lr-input-*` and `--lr-form-control-*` tokens (the former `--lr-eval-dataset-search-*` hooks are removed).
+**Themeable custom properties:** the built-in search field is a composed `lr-input`, so it is themed through the shared `--lr-input-*` and `--lr-form-control-*` tokens.
 The search field remains a filter toolbar, with the native editing hints listed above.
 
 **Known gotchas:**

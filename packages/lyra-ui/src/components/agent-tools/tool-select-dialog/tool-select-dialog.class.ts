@@ -279,7 +279,7 @@ interface ToolProjection {
  * @csspart tool-description - A row's optional description text.
  * @csspart tool-disabled-reason - A disabled row's `disabledReason` text, slotted inside
  * `tool-checkbox` (alongside `tool-name`/`tool-description`) so it contributes to the
- * checkbox's accessible name/description instead of going unannounced.
+ * checkbox's accessible description instead of going unannounced.
  * @csspart search-clear - The clear-search button, replacing the native search-cancel glyph the
  *   component resets. Only rendered while the field has text.
  * @csspart footer - The wrapper around the `footer` slot.

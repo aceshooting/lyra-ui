@@ -619,12 +619,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   }
 
   /**
-   * Trace-relative end used to scale every duration bar.
-   *
-   * It reads the projection's PRE-CAP extent rather than reducing over the rendered rows: past
-   * MAX_RENDERED_LYRA_SPANS the surviving rows are the earliest ones, so a truncated tail shrank
-   * the denominator and stretched every bar to fill its track -- a 1s span in a 10s trace drew at
-   * 100% width. Capping the ROWS is a resource bound; rescaling the axis under them is a misreport.
+   * Trace-relative end used to scale every duration bar: the projection's pre-cap extent (see
+   * `LyraSpanProjection.extentEndMs`).
    */
   private traceExtent(hierarchy = this.hierarchy()): number {
     return finiteNumber(hierarchy.extentEndMs, 0) || 1;

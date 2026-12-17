@@ -266,9 +266,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
 
   // The true (touched-independent) per-field error set, recomputed by the
   // synchronous schema/value accessors so native validity APIs and the next
-  // render observe the same state. Exposed publicly (read-only) via the
-  // `errors` getter below, under a leading underscore so the getter itself
-  // can be named plain `errors` without a collision.
+  // render observe the same state.
   @state() private _errors: Record<string, string> = Object.create(null);
   @state() private _formError = '';
   @state() private showFormError = false;
@@ -419,7 +417,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   }
 
   /** Moves focus to the first enabled rendered field, mirroring {@link click}, so the host behaves
-   *  like a regular focusable control -- see the class doc's "behaves like a regular control" note.
+   *  like a regular focusable control.
    */
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
@@ -449,8 +447,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     // Seed `errors`/`internals` validity synchronously at connect time —
     // `checkValidity()`/a wrapping `<form>`'s own `reportValidity()` must
     // see the correct answer even if called before Lit's first (async)
-    // update has run, mirroring lr-select's/lr-checkbox's identical
-    // connectedCallback -> updateValidity() call.
+    // update has run.
     this.syncFormState();
   }
 
@@ -588,8 +585,6 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     this.numberDrafts.clear();
     if (!resetControls || !this.renderRoot) return;
     for (const control of this.renderRoot.querySelectorAll<LyraNumberInput>(tag('number-input'))) {
-      // Writing `.value` back clears any unparsed or partial localized `draftText` even when the
-      // canonical string value (`''`) matches the incoming bound value.
       control.value = control.value;
     }
   }

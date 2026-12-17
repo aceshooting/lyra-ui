@@ -327,8 +327,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   }
 
   /** Scrolls the body to its current bottom immediately (no smooth-scroll
-   *  animation, deliberately -- see onContentMutated()'s rAF-coalescing
-   *  comment for why an instant jump reads better than a stack of competing
+   *  animation, deliberately: an instant jump reads better than a stack of competing
    *  smooth scrolls under a fast token stream). Safe to call directly, e.g.
    *  from a host that wants to force a jump-to-latest action of its own. */
   scrollToBottom(): void {
