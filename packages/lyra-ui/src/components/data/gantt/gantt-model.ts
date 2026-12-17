@@ -53,8 +53,8 @@ export const GANTT_MAX_DEPTH = 32;
 const GANTT_MAX_DEPENDENCIES = 20_000;
 const DEPENDENCY_TYPES: readonly GanttDependencyType[] = ['finish-to-start', 'start-to-start', 'finish-to-finish', 'start-to-finish'];
 /** Maximum finite Date epoch ms (±100,000,000 days). */
-const MAX_WALL_MS = 8_640_000_000_000_000;
-const isValidWall = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_WALL_MS;
+export const MAX_WALL_MS = 8_640_000_000_000_000;
+export const isValidWall = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_WALL_MS;
 
 /** One normalized task. Times are wall-clock milliseconds in the chart's zone. */
 export interface GanttNode {
@@ -379,4 +379,73 @@ export function resourceRows(model: GanttModel, resources: readonly unknown[], u
   const rows: GanttResourceRow[] = known.map((resource, at) => ({ ...resource, ...pack(buckets[at]!) }));
   if (rest.length) rows.push({ name: unassigned, ...pack(rest) });
   return rows;
+}
+
+/** Index each dependency at both ends for row rendering and accessible descriptions. */
+export function indexDependencies(model: GanttModel, dependencies: readonly unknown[]) {
+  const edges = normalizeDependencies(Array.isArray(dependencies) ? dependencies : [], model);
+  const byTask = new Map<string, GanttEdge[]>();
+  for (const edge of edges) {
+    for (const id of [edge.from, edge.to]) {
+      const list = byTask.get(id);
+      if (list) list.push(edge); else byTask.set(id, [edge]);
+    }
+  }
+  return { edges, byTask };
+}
+
+export interface IndexedTaskRows {
+  readonly rows: GanttRow[];
+  readonly indexById: ReadonlyMap<string, number>;
+}
+
+export function indexTaskRows(model: GanttModel, collapsed: ReadonlySet<string>): IndexedTaskRows {
+  const rows = flattenRows(model, collapsed);
+  return { rows, indexById: new Map(rows.map((row, index) => [row.node.id, index])) };
+}
+
+export function indexResourceNames(resources: readonly unknown[]): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  for (const value of Array.isArray(resources) ? resources : []) {
+    if (!isSafeNonArrayObject(value)) continue;
+    const id = readOwnString(value, 'id');
+    if (!id || names.has(id)) continue;
+    names.set(id, readOwnString(value, 'name') || id);
+  }
+  return names;
+}
+
+/** A displayed placement in wall-clock ms; `resourceId` only while reassigning. */
+export interface Placement {
+  readonly start: number;
+  readonly end: number;
+  readonly progress: number;
+  readonly resourceId?: string;
+}
+
+export interface PlacementPreview {
+  readonly node: GanttNode;
+  readonly placement: Placement;
+}
+
+/** Shown placement: the live preview, else a pending request, else the record. */
+export function displayPlacement(
+  node: GanttNode, pending: ReadonlyMap<string, Placement>, preview?: PlacementPreview,
+): Placement {
+  if (preview?.node.id === node.id) return preview.placement;
+  return pending.get(node.id) ?? { start: node.start ?? 0, end: node.end ?? 0, progress: node.progress, resourceId: node.resourceId };
+}
+
+/** The model with pending and previewed placements applied (resource view lanes). */
+export function placedModel(
+  model: GanttModel, pending: ReadonlyMap<string, Placement>, preview?: PlacementPreview,
+): GanttModel {
+  const nodes = new Map(model.nodes);
+  for (const node of model.nodes.values()) {
+    const placement = displayPlacement(node, pending, preview);
+    if (placement.start !== node.start || placement.end !== node.end || placement.resourceId !== node.resourceId) {
+      nodes.set(node.id, { ...node, start: placement.start, end: placement.end, resourceId: placement.resourceId });
+    }
+  }
+  return { ...model, nodes };
 }

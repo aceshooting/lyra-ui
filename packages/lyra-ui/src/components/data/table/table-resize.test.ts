@@ -143,8 +143,8 @@ it('keeps an adopted iframe resize drag in its owner window and releases that wi
       })
     );
     const pointerSession = (el as unknown as {
-      resizePointer: { active?: { owner: Window } };
-    }).resizePointer;
+      resize: { resizePointer: { active?: { owner: Window } } };
+    }).resize.resizePointer;
     expect(
       pointerSession.active?.owner === frameWindow,
       'the drag retains the iframe window that owns the handle'
@@ -290,7 +290,7 @@ it('does not throw when releasePointerCapture rejects the release while cancelin
   // capture as a courtesy -- a browser that has already invalidated it (or never granted it to a
   // synthetic PointerEvent) must not crash the disconnect.
   expect(() => el.remove()).to.not.throw();
-  expect((el as unknown as { resizeState: unknown }).resizeState).to.be.undefined;
+  expect((el as unknown as { resize: { resizeState: unknown } }).resize.resizeState).to.be.undefined;
 });
 
 it('fires exactly one cancelable lr-column-resize-request, at drag-end, for the committed width -- not per pixel', async () => {
@@ -479,7 +479,7 @@ it('does not throw when releasePointerCapture rejects the release at drag-end (p
   expect(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 70, clientX: 150 }))).to.not.throw();
   await el.updateComplete;
   // The drag still completes normally (state cleared) despite the native release failing.
-  expect((el as unknown as { resizeState: unknown }).resizeState).to.be.undefined;
+  expect((el as unknown as { resize: { resizeState: unknown } }).resize.resizeState).to.be.undefined;
 });
 
 it('uses the themed minimum width when a resizable column has no explicit minimum', async () => {
@@ -698,11 +698,11 @@ it('falls back to the default minimum width for a unit with no resolvable pixel 
   el.rows = rows;
   await el.updateComplete;
   const internals = el as unknown as {
-    minimumResizeWidth(column: TableColumn<Row>): number;
+    resize: { minimumResizeWidth(column: TableColumn<Row>): number };
   };
   // A number-plus-unrecognized-unit value must not collapse to its bare number, which would let a
   // drag shrink the column to 5px; the documented default floor applies instead.
-  expect(internals.minimumResizeWidth(columns[0]!)).to.equal(48);
+  expect(internals.resize.minimumResizeWidth(columns[0]!)).to.equal(48);
 });
 
 it('resolves an em-unit minimum width against the root font size when the host has no readable font-size', async () => {
@@ -724,12 +724,12 @@ it('resolves an em-unit minimum width against the root font size when the host h
   }) as typeof window.getComputedStyle;
   try {
     const internals = el as unknown as {
-      minimumResizeWidth(column: TableColumn<Row>): number;
+      resize: { minimumResizeWidth(column: TableColumn<Row>): number };
     };
     // An element with no computed font-size of its own inherits the document root's, so an `em`
     // floor anchors there rather than discarding the authored width -- the shared
     // resolveCssLength() contract every unit-resolving component in the library now follows.
-    expect(internals.minimumResizeWidth(columns[0]!)).to.equal(2 * rootFontSize);
+    expect(internals.resize.minimumResizeWidth(columns[0]!)).to.equal(2 * rootFontSize);
   } finally {
     window.getComputedStyle = originalGetComputedStyle;
   }

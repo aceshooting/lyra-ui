@@ -1,0 +1,382 @@
+import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
+import { compareNullable } from '../../../internal/sort-compare.js';
+import { createInputMemo } from '../../../internal/input-memo.js';
+import type { LitElement, PropertyValues } from 'lit';
+import { finiteRatio } from '../../../internal/numbers.js';
+import {
+  encodeKey, isImmutableSearchRow, createFilterStringifier, type TableRowEntry, type TableSortDirection,
+  type TableGroupFooter, type TableColumn, type TableSortMode
+} from './table-support.js';
+
+/** Rendered columns shared by the table's interaction and layout controllers. */
+export interface TableSurface<T> extends LitElement {
+  readonly columns: readonly TableColumn<T>[];
+}
+
+interface ViewInputs<T> {
+  readonly columns: readonly TableColumn<T>[];
+  readonly rows: readonly T[];
+  readonly viewRows: readonly T[];
+  readonly rowKey?: ((row: T) => string | number) | undefined;
+  readonly filterText: string;
+  readonly filter?: (row: T, text: string) => boolean;
+  readonly sortMode: TableSortMode;
+  readonly sortKey: string;
+  readonly sortDir: TableSortDirection;
+  readonly groupBy?: ((row: T) => string | number) | undefined;
+  readonly paginationMode: 'client' | 'server';
+  readonly heatTintScale?: { min?: number; max?: number };
+}
+
+/** SameValueZero, the equality `Map` buckets group keys by, so consecutive `NaN` keys stay one
+ *  group in the header and subtotal passes exactly as they do in the grouped sort. */
+export function sameGroupKey(left: unknown, right: unknown): boolean {
+  return left === right || (left !== left && right !== right);
+}
+
+/** One keyed row model for rendering, actions, navigation, and aggregates. */
+export class TableView<T> {
+  constructor(
+    private readonly host: ViewInputs<T>,
+    private readonly locale: () => string,
+    readonly pageSize: () => number,
+    private readonly appliedPage: () => number,
+  ) {}
+
+  rowsByKey = new Map<string, TableRowEntry<T>>();
+  #rowsLocale?: string;
+  columnsByKey = new Map<string, TableColumn<T>>();
+
+  #keyOf(row: T, index: number): string | number | undefined {
+    try {
+      const key: unknown = this.host.rowKey ? this.host.rowKey(row) : index;
+      if (typeof key === 'string') return key.trim().length === 0 ? undefined : key;
+      // NaN and the infinities are no stable identity: they collapse to null in JSON event details.
+      return typeof key === 'number' && Number.isFinite(key) ? key : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Resolve a stateful rowKey once per source occurrence. Filtering, focus, rendering and
+   * events must agree on identity. */
+  #canonicalRows: TableRowEntry<T>[] | null = null;
+  #rowInputs: {
+    rows: readonly T[];
+    rowKey: ((row: T) => string | number) | undefined;
+  } | null = null;
+  canonicalRowEntries(): TableRowEntry<T>[] {
+    const inputs = this.#rowInputs;
+    if (
+      this.#canonicalRows !== null &&
+      inputs?.rows === this.host.rows &&
+      inputs.rowKey === this.host.rowKey
+    ) {
+      return this.#canonicalRows;
+    }
+    const entries: TableRowEntry<T>[] = [];
+    const seen = new Set<string>();
+    this.host.rows.forEach((row, index) => {
+      const key = this.#keyOf(row, index);
+      if (key === undefined) return;
+      const encoded = encodeKey(key);
+      if (seen.has(encoded)) return;
+      seen.add(encoded);
+      entries.push({ row, index, key, token: encoded });
+    });
+    this.#rowInputs = { rows: this.host.rows, rowKey: this.host.rowKey };
+    this.#canonicalRows = entries;
+    return entries;
+  }
+
+  readonly #matchEntries = createInputMemo((
+    entries: TableRowEntry<T>[], filter: ViewInputs<T>['filter'], text: string, locale: string
+  ): TableRowEntry<T>[] => {
+    if (text === '') return entries;
+    const stringify = createFilterStringifier();
+    const normalized = prepareNeedle(text, locale);
+    return entries.filter((entry) => {
+      if (filter) return Reflect.apply(filter, this.host, [entry.row, text]);
+      let haystack = entry.search?.locale === locale ? entry.search.text : undefined;
+      if (haystack === undefined) {
+        haystack = foldSearchText(stringify(entry.row), locale);
+        if (isImmutableSearchRow(entry.row)) entry.search = { locale, text: haystack };
+      }
+      return haystack.includes(normalized);
+    });
+  });
+
+  matchingEntries(): TableRowEntry<T>[] {
+    const text = (this.host.filterText ?? '').trim();
+    const locale = text === '' ? '' : this.locale();
+    return this.#matchEntries(this.#sortedCanonicalEntries(), this.host.filter, text, locale);
+  }
+
+  #sortedCanonicalEntries(): TableRowEntry<T>[] {
+    const entries = this.canonicalRowEntries();
+    if (this.host.sortMode !== 'client' || this.host.sortKey === '') return entries;
+    const column = this.columnsByKey.get(this.host.sortKey);
+    if (!column?.sortable) return entries;
+    return this.#sortEntries(entries, column, this.host.sortDir, this.locale(), this.host.groupBy);
+  }
+
+  readonly #sortEntries = createInputMemo((
+    entries: TableRowEntry<T>[], column: TableColumn<T>, direction: TableSortDirection,
+    locale: string, groupBy: ViewInputs<T>['groupBy']
+  ): TableRowEntry<T>[] => {
+    const dir = direction === 'desc' ? -1 : 1;
+    // Evaluate caller accessors once per row, outside the comparator.
+    const decorated = entries.map((entry) => {
+      const raw =
+        typeof column.sortValue === 'function'
+          ? column.sortValue(entry.row)
+          : typeof column.cell === 'function'
+            ? String(column.cell(entry.row) ?? '')
+            : '';
+      return { entry, value: typeof raw === 'number' && !Number.isFinite(raw) ? null : raw };
+    });
+    const compare = (
+      a: { value: string | number | null | undefined },
+      b: { value: string | number | null | undefined }
+    ): number => compareNullable(a.value, b.value, dir, locale);
+    if (groupBy === undefined) {
+      decorated.sort(compare);
+      return decorated.map((decoration) => decoration.entry);
+    }
+
+    const buckets = new Map<string | number, typeof decorated>();
+    for (const decoration of decorated) {
+      const groupKey = groupBy(decoration.entry.row);
+      const bucket = buckets.get(groupKey);
+      if (bucket === undefined) buckets.set(groupKey, [decoration]);
+      else bucket.push(decoration);
+    }
+    const ordered = [...buckets.values()];
+    // When each group has one sort value, sort the groups to keep even that sort meaningful.
+    const constantWithinEveryGroup = ordered.every((bucket) =>
+      bucket.every((decoration) => compare(decoration, bucket[0]!) === 0)
+    );
+    if (constantWithinEveryGroup) ordered.sort((a, b) => compare(a[0]!, b[0]!));
+    const sorted: TableRowEntry<T>[] = [];
+    for (const bucket of ordered) {
+      if (!constantWithinEveryGroup) bucket.sort(compare);
+      for (const decoration of bucket) sorted.push(decoration.entry);
+    }
+    return sorted;
+  });
+
+  /** One subtotal per contiguous group run, keyed by the run's last row key; see `groupFooter`. */
+  readonly groupFooterValues = createInputMemo((
+    entries: TableRowEntry<T>[], groupBy: (row: T) => string | number, groupFooter: TableGroupFooter<T>,
+    columns: readonly TableColumn<T>[], grandTotal: ((rows: readonly T[]) => unknown) | undefined, withRowTotal: boolean,
+    _locale: string
+  ): Map<string | number, { cells: unknown[]; total: unknown }> => {
+    const footers = new Map<string | number, { cells: unknown[]; total: unknown }>();
+    if (groupFooter === true && !columns.some((col) => col.footer)) return footers;
+    const keys = entries.map((entry) => groupBy(entry.row));
+    let start = 0;
+    for (let index = 1; index <= entries.length; index++) {
+      if (index < entries.length && sameGroupKey(keys[index], keys[start])) continue;
+      const rows: readonly T[] = Object.freeze(entries.slice(start, index).map((entry) => entry.row));
+      const groupKey = keys[start]!;
+      const last = entries[index - 1]!;
+      start = index;
+      if (groupFooter === true) {
+        footers.set(last.key, {
+          cells: columns.map((col) => (col.footer ? col.footer.call(col, rows) : '')),
+          total: withRowTotal && grandTotal ? grandTotal.call(this.host, rows) : '',
+        });
+        continue;
+      }
+      if (typeof groupFooter !== 'function') continue;
+      const record = groupFooter(groupKey, rows);
+      if (record === null || typeof record !== 'object') continue;
+      footers.set(last.key, {
+        cells: columns.map((col) => (Object.hasOwn(record, col.key) ? record[col.key] : '')),
+        total: '',
+      });
+    }
+    return footers;
+  });
+
+  readonly #pageEntries = createInputMemo((entries: TableRowEntry<T>[], start: number, size: number) =>
+    entries.slice(start, start + size));
+
+  renderedEntries(): TableRowEntry<T>[] {
+    const entries = this.matchingEntries();
+    const size = this.pageSize();
+    const start = this.host.paginationMode === 'server' ? 0 : (this.appliedPage() - 1) * size;
+    return this.#pageEntries(entries, start, size);
+  }
+
+  readonly #publicRowsMemo = new WeakMap<TableRowEntry<T>[], readonly T[]>();
+  publicRows(entries: TableRowEntry<T>[]): readonly T[] {
+    let rows = this.#publicRowsMemo.get(entries);
+    if (!rows) {
+      rows = Object.freeze(entries.map(entry => entry.row));
+      this.#publicRowsMemo.set(entries, rows);
+    }
+    return rows;
+  }
+
+  #aggregateRows?: readonly T[];
+  #aggregateColumns?: readonly TableColumn<T>[];
+  #aggregateLocale?: string;
+  readonly #aggregateValues = new Map<object, unknown>();
+  aggregate(callback: ((rows: readonly T[]) => unknown) | undefined, key: object = callback!, receiver: object = this.host): unknown {
+    if (!callback) return '';
+    const rows = this.host.viewRows;
+    if (rows !== this.#aggregateRows || this.host.columns !== this.#aggregateColumns || this.locale() !== this.#aggregateLocale) {
+      this.#aggregateRows = rows;
+      this.#aggregateColumns = this.host.columns;
+      this.#aggregateLocale = this.locale();
+      this.#aggregateValues.clear();
+    }
+    if (!this.#aggregateValues.has(key)) this.#aggregateValues.set(key, callback.call(receiver, rows));
+    return this.#aggregateValues.get(key);
+  }
+
+  rowsChanged(changed: PropertyValues): boolean {
+    return (
+      changed.has('rows') ||
+      changed.has('rowKey') ||
+      changed.has('filterText') ||
+      changed.has('filter') ||
+      changed.has('page') ||
+      changed.has('pageSize') ||
+      changed.has('paginationMode') ||
+      changed.has('totalItems') ||
+      changed.has('columns') ||
+      changed.has('sortKey') ||
+      changed.has('sortDir') ||
+      changed.has('sortMode') ||
+      changed.has('groupBy') ||
+      this.#rowsLocale !== this.locale()
+    );
+  }
+
+  /** Cache the domain across focus and hover changes to avoid rereading every heatValue. */
+  #heatDomainCache?: {
+    readonly entries: readonly TableRowEntry<T>[];
+    readonly columns: readonly TableColumn<T>[];
+    readonly min: number | undefined;
+    readonly max: number | undefined;
+    readonly domain: [number, number] | null;
+  };
+
+  computeHeatDomain(hasHeatTint: boolean): [number, number] | null {
+    if (!hasHeatTint) return null;
+    const entries = this.matchingEntries();
+    const min = this.host.heatTintScale?.min;
+    const max = this.host.heatTintScale?.max;
+    const cached = this.#heatDomainCache;
+    if (cached && cached.entries === entries && cached.columns === this.host.columns && Object.is(cached.min, min) && Object.is(cached.max, max)) {
+      return cached.domain;
+    }
+    const domain = this.#deriveHeatDomain(entries);
+    this.#heatDomainCache = { entries, columns: this.host.columns, min, max, domain };
+    return domain;
+  }
+
+  /** Compute bounds across matching rows before pagination. Finite heatTintScale sides override data.
+   * Two finite bounds bypass heatValue entirely. */
+  #deriveHeatDomain(entries: readonly TableRowEntry<T>[]): [number, number] | null {
+    const scaleMin = this.host.heatTintScale?.min;
+    const scaleMax = this.host.heatTintScale?.max;
+    const min = typeof scaleMin === 'number' && Number.isFinite(scaleMin) ? scaleMin : undefined;
+    const max = typeof scaleMax === 'number' && Number.isFinite(scaleMax) ? scaleMax : undefined;
+    if (min !== undefined && max !== undefined) return [min, max];
+    const heatColumns = this.host.columns.filter((col) => col.heatValue !== undefined);
+    let lo = Number.POSITIVE_INFINITY;
+    let hi = Number.NEGATIVE_INFINITY;
+    for (const entry of entries) {
+      for (const col of heatColumns) {
+        const v = this.#readHeat(col, entry.row);
+        if (v === null) continue;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    const resolvedLo = min ?? (lo <= hi ? lo : undefined);
+    const resolvedHi = max ?? (lo <= hi ? hi : undefined);
+    if (resolvedLo === undefined || resolvedHi === undefined) return null;
+    return [resolvedLo, resolvedHi];
+  }
+
+  /** One finite `heatValue` result, or `null`; a throwing accessor means no tint, never a failed render. */
+  #readHeat(col: TableColumn<T>, row: T): number | null {
+    try {
+      const v = col.heatValue?.(row);
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** This cell's tint share as a CSS percentage string (e.g. `"42.00%"`), or `null` when the column
+   *  has no `heatValue`, the domain is unavailable, or this row's value is missing/non-finite. */
+  heatShare(col: TableColumn<T>, row: T, domain: [number, number] | null): string | null {
+    if (!col.heatValue || !domain) return null;
+    const v = this.#readHeat(col, row);
+    if (v === null) return null;
+    const [lo, hi] = domain;
+    const t = finiteRatio(v, lo, hi);
+    return `${(t * 100).toFixed(2)}%`;
+  }
+
+  #barMaxCache?: {
+    readonly entries: readonly TableRowEntry<T>[];
+    readonly columns: readonly TableColumn<T>[];
+    readonly maxima: ReadonlyMap<string, number>;
+  };
+
+  #readBar(col: TableColumn<T>, row: T): number | null | undefined {
+    try {
+      const v = col.barValue?.(row);
+      return typeof v === 'number' ? v : undefined;
+    } catch {
+      return undefined; // a throwing accessor means no bar, never a failed render
+    }
+  }
+
+  /** Per-column maximum of every finite positive `barValue` across the matching rows. */
+  barMaxima(): ReadonlyMap<string, number> | null {
+    if (!this.host.columns.some((col) => col.barValue !== undefined)) return null;
+    const entries = this.matchingEntries();
+    const cached = this.#barMaxCache;
+    if (cached && cached.entries === entries && cached.columns === this.host.columns) return cached.maxima;
+    const maxima = new Map<string, number>();
+    for (const col of this.host.columns) {
+      if (!col.barValue) continue;
+      let max = 0;
+      for (const entry of entries) {
+        const v = this.#readBar(col, entry.row);
+        if (v != null && Number.isFinite(v) && v > max) max = v;
+      }
+      maxima.set(col.key, max);
+    }
+    this.#barMaxCache = { entries, columns: this.host.columns, maxima };
+    return maxima;
+  }
+
+  /** The bar's fill share as a CSS percentage for this cell, or `null` for no bar. */
+  barShare(col: TableColumn<T>, row: T, maxima: ReadonlyMap<string, number> | null): string | null {
+    if (!col.barValue || !maxima) return null;
+    const v = this.#readBar(col, row);
+    if (v == null || !Number.isFinite(v)) return null;
+    const max = maxima.get(col.key)!;
+    const t = max > 0 && v > 0 ? Math.min(1, v / max) : 0;
+    return `${(t * 100).toFixed(2)}%`;
+  }
+
+  refreshRows(changed: PropertyValues): void {
+    // Ancestor locale changes can arrive without a named property update. The row map and focus
+    // snapshot share this invalidation.
+    if (this.rowsChanged(changed)) {
+      this.rowsByKey = new Map(
+        this.renderedEntries().map((entry) => [entry.token, entry])
+      );
+      this.#rowsLocale = this.locale();
+    }
+  }
+}

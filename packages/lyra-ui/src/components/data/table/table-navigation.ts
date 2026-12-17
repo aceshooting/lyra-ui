@@ -1,0 +1,464 @@
+import type { PropertyValues } from 'lit';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isRtl } from '../../../internal/rtl.js';
+import { finiteInteger } from '../../../internal/numbers.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import {
+  HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, normalizedEditTrigger, encodeKey, eventInteractiveTarget,
+  type TableRovingFocusSnapshot
+} from './table-support.js';
+import type { TableSurface, TableView } from './table-view.js';
+// Registration of the composed `<lr-empty>` comes from `lr-table.ts`.
+import type {} from '../../overlays/empty/empty.class.js';
+
+export function elementWithAttribute(
+  host: Pick<TableSurface<unknown>, 'ownerDocument' | 'renderRoot'>, selector: string, attribute: string, value: string
+): HTMLElement | undefined {
+  const root = host.renderRoot;
+  const css = host.ownerDocument.defaultView?.CSS;
+  if (css?.escape) return root.querySelector<HTMLElement>(`${selector}[${attribute}="${css.escape(value)}"]`) ?? undefined;
+  return [...root.querySelectorAll<HTMLElement>(selector)].find(element => element.getAttribute(attribute) === value);
+}
+
+/** Roving tab stops and focus recovery for the header, row, and editable cell targets. */
+export class TableNavigation<T> {
+  constructor(
+    private readonly host: TableSurface<T> & { readonly priorityColumnsVisible: boolean },
+    private readonly view: TableView<T>,
+    private readonly actions: {
+      stacked(): boolean;
+      firstSelectedKey(): string | number | undefined;
+      retainsRowsDuringLoad(): boolean;
+      activateColumn(key: string): void;
+      activateRow(key: string): void;
+      startEditing(rowKey: string, columnKey: string): void;
+    },
+  ) {}
+
+  /** Before header interaction, fall back to the first visible column. */
+  #columnKey: string | null = null;
+  get activeColKey(): string | null { return this.#columnKey; }
+  set activeColKey(value: string | null) {
+    this.#columnKey = value;
+    this.#patchRovingTabStop(HEADER_CELL_SELECTOR, 'data-col-key', value);
+  }
+  /** Before row interaction, prefer the first selected key if visible, otherwise the first row. */
+  #rowKey: string | null = null;
+  get activeRowKey(): string | null { return this.#rowKey; }
+  set activeRowKey(value: string | null) {
+    this.#rowKey = value;
+    this.#patchRovingTabStop('tbody tr[data-row-key]', 'data-row-key', value);
+  }
+
+  #patchRovingTabStop(selector: string, attribute: string, value: string | null): void {
+    const next = value === null ? null : elementWithAttribute(this.host, selector, attribute, value);
+    if (!next) return;
+    const previous = this.host.renderRoot.querySelector<HTMLElement>(`${selector}[tabindex="0"]`);
+    if (previous && previous !== next) previous.tabIndex = -1;
+    next.tabIndex = 0;
+  }
+
+  /** Resolve the captured key before render so the new tab stop is ready when focus returns. */
+  #rovingFocusSnapshot: TableRovingFocusSnapshot | null = null;
+  /** Focus held inside the grid as a row update starts; it moves to the empty state if the grid goes. */
+  #gridFocusBeforeUpdate: Element | null = null;
+
+  rehomeColumn(headers?: HTMLElement[]): void {
+    if (this.activeColKey === null) return;
+    const visible = headers ?? this.visibleHeaders();
+    if (visible.length === 0) return;
+    if (!visible.some((header) => header.dataset['colKey'] === this.activeColKey)) {
+      // The selector requires data-col-key and the array is nonempty.
+      this.activeColKey = visible[0]!.dataset['colKey']!;
+    }
+  }
+
+  /** The header that owns the header row's `tabindex="0"`. Event handlers pass nothing and read
+   *  live layout (`visibleHeaders()`); `render()` passes `displayedColumnKeys()`, which derives the
+   *  same answer from this element's own priority-hide markers without forcing a layout. */
+  focusedColKey(displayed?: readonly string[]): string | null {
+    const visibleKeys =
+      displayed ??
+      this.visibleHeaders()
+        .map((el) => el.dataset['colKey'])
+        .filter((key): key is string => key !== undefined && this.view.columnsByKey.has(key));
+    if (this.activeColKey !== null && this.view.columnsByKey.has(this.activeColKey)) {
+      if (visibleKeys.length === 0 || visibleKeys.includes(this.activeColKey)) return this.activeColKey;
+    }
+    return visibleKeys[0] ?? this.host.columns[0]?.key ?? null;
+  }
+
+  /** Column keys in header order, minus the priority tiers `[part='base']` currently hides (the
+   *  markers `measurePriorities()` writes; `priorityColumnsVisible` overrides them). */
+  displayedColumnKeys(): string[] {
+    const base = this.host.renderRoot?.querySelector?.('[part="base"]');
+    const hides = !this.host.priorityColumnsVisible && !this.actions.stacked();
+    const hideLow = hides && Boolean(base?.hasAttribute('data-hide-priority-low'));
+    const hideMedium = hides && Boolean(base?.hasAttribute('data-hide-priority-medium'));
+    return this.host.columns
+      .filter((col) => !(hideLow && col.priority === 'low') && !(hideMedium && col.priority === 'medium'))
+      .map((col) => col.key);
+  }
+
+  /** The body row that currently owns `tabindex="0"`. */
+  focusedRowKey(): string | null {
+    if (this.activeRowKey !== null && this.view.rowsByKey.has(this.activeRowKey)) {
+      return this.activeRowKey;
+    }
+    const selectedKey = this.actions.firstSelectedKey();
+    if (selectedKey !== undefined) {
+      const selected = encodeKey(selectedKey);
+      if (this.view.rowsByKey.has(selected)) return selected;
+    }
+    const first = this.view.renderedEntries()[0];
+    return first ? encodeKey(first.key) : null;
+  }
+
+  /** Capture focus before keyed DOM moves. Nested controls and persistent editors own their focus
+   * recovery. */
+  #captureRovingFocus(changed: PropertyValues): void {
+    this.#rovingFocusSnapshot = null;
+    const active = shadowFocusTarget(this.host);
+    if (!isHtmlElement(active)) return;
+
+    if (changed.has('columns') && active.matches(HEADER_CELL_SELECTOR)) {
+      const headers = this.visibleHeaders();
+      const key = active.dataset['colKey'];
+      const index = headers.indexOf(active);
+      if (key !== undefined && index >= 0) {
+        this.#rovingFocusSnapshot = { kind: 'header', key, index, targetKey: null, element: active };
+      }
+      return;
+    }
+
+    if (!this.view.rowsChanged(changed)) return;
+    const cell = active.matches(BODY_CELL_SELECTOR) ? active : null;
+    const row = cell ? (cell.parentNode as Element | null) : active;
+    if (!row?.matches?.('tbody tr[data-row-key]')) return;
+    const renderedRows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const key = (row as HTMLElement).dataset['rowKey'];
+    const index = renderedRows.indexOf(row as HTMLElement);
+    if (key === undefined || index < 0) return;
+    const columnKey = cell?.dataset['colKey'];
+    this.#rovingFocusSnapshot = cell && columnKey !== undefined
+      ? { kind: 'cell', key, index, targetKey: null, element: active, columnKey }
+      : { kind: 'row', key, index, targetKey: null, element: active };
+  }
+
+  /** Resolves the captured key against the new controlled collection before render, so the new
+   * DOM immediately assigns `tabindex="0"` to the member `updated()` will focus. */
+  resolveTarget(): void {
+    const snapshot = this.#rovingFocusSnapshot;
+    if (snapshot === null) return;
+    // Exclude priority-hidden headers because display:none prevents focus.
+    const keys = snapshot.kind === 'header' ? this.displayedColumnKeys() : [...this.view.rowsByKey.keys()];
+    snapshot.targetKey = keys.includes(snapshot.key)
+      ? snapshot.key
+      : keys[Math.min(snapshot.index, keys.length - 1)] ?? null;
+    if (snapshot.kind === 'header') this.activeColKey = snapshot.targetKey;
+    else this.activeRowKey = snapshot.targetKey;
+  }
+
+  /** Restores only focus that the current render displaced. If another internal control or an
+   * outside element owns focus now, the snapshot is discarded instead of stealing it back. */
+  restoreFocus(): void {
+    const snapshot = this.#rovingFocusSnapshot;
+    this.#rovingFocusSnapshot = null;
+    if (snapshot === null) return;
+
+    if (!mayRestoreHostFocus(this.host, snapshot.element)) return;
+
+    if (snapshot.kind === 'header') {
+      const headers = this.visibleHeaders();
+      const exact = headers.find((candidate) => candidate.dataset['colKey'] === snapshot.targetKey);
+      this.#focusHeader(exact ?? headers[Math.min(snapshot.index, headers.length - 1)] ?? null);
+      return;
+    }
+    // A focused cell returns to the same cell when its row survived, else to the nearest row.
+    if (snapshot.kind === 'cell' && snapshot.targetKey === snapshot.key && snapshot.columnKey !== undefined) {
+      const cell = this.cellElementForToken(snapshot.key, snapshot.columnKey);
+      if (cell && cell.offsetParent !== null) {
+        this.activeRowKey = snapshot.key;
+        cell.focus();
+        if (shadowFocusTarget(this.host) === cell) return;
+      }
+    }
+    this.focusRowNear(snapshot.targetKey, snapshot.index);
+  }
+
+  /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
+   *  focus moves to the empty state's heading, which becomes programmatically focusable. Focus the
+   *  user moved anywhere else is left alone. */
+  focusEmptyState(): void {
+    const origin = this.#gridFocusBeforeUpdate;
+    this.#gridFocusBeforeUpdate = null;
+    if (!origin || this.view.canonicalRowEntries().length > 0 || this.host.renderRoot.querySelector('[role="grid"]')) return;
+    const empty = this.host.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
+    if (!empty) return;
+    void empty.updateComplete.then(() => {
+      if (!this.host.isConnected || !empty.isConnected || this.host.renderRoot.querySelector('[role="grid"]') ||
+        !mayRestoreHostFocus(this.host, origin) || typeof empty.focusHeading !== 'function') return;
+      empty.focusHeading({ preventScroll: true });
+    });
+  }
+
+  /** Focuses the row with `token`, else the rendered row nearest `index` (later rows first), else
+   *  the first visible header, else the grid itself -- so focus displaced from the body always
+   *  stays in the table. A row that cannot take focus (inert, hidden) is passed over. */
+  focusRowNear(token: string | null, index: number): void {
+    const rows = [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
+    const start = Math.min(index, rows.length - 1);
+    const row = [
+      rows.find((candidate) => candidate.dataset['rowKey'] === token),
+      ...rows.slice(start),
+      ...rows.slice(0, start).reverse(),
+    ].find((candidate) => candidate !== undefined && isRovingTargetAvailable(candidate));
+    if (row) {
+      this.#focusRow(row);
+      return;
+    }
+    const header = this.visibleHeaders()[0];
+    if (header) {
+      this.#focusHeader(header);
+      return;
+    }
+    const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+    if (grid) {
+      grid.tabIndex = -1;
+      grid.focus({ preventScroll: true });
+    }
+  }
+
+  /** Row lookup by the already-encoded `data-row-key` token, shared by the public API above and
+   *  the internal editor-focus bookkeeping, which only ever holds encoded tokens. Walks the rows
+   *  rather than interpolating the token into a selector, for the escaping reason above. */
+  rowElementForToken(token: string): HTMLElement | null {
+    return (
+      [...this.host.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].find(
+        (el) => el.dataset['rowKey'] === token
+      ) ?? null
+    );
+  }
+
+  cellElementForToken(token: string, columnKey: string): HTMLElement | null {
+    const row = this.rowElementForToken(token);
+    return (
+      [...(row?.querySelectorAll<HTMLElement>(BODY_CELL_SELECTOR) ?? [])].find(
+        (el) => el.dataset['colKey'] === columnKey
+      ) ?? null
+    );
+  }
+
+  /** Exclude priority-hidden and inert headers from the roving tab stop. */
+  visibleHeaders(): HTMLElement[] {
+    return [...(this.host.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
+      (el) => el.offsetParent !== null && isRovingTargetAvailable(el)
+    );
+  }
+
+  #focusHeader(el: HTMLElement | null): void {
+    if (!el?.dataset['colKey']) return;
+    this.activeColKey = el.dataset['colKey'];
+    el.focus();
+  }
+
+  #focusRow(el: HTMLElement | null): void {
+    if (!el?.dataset['rowKey']) return;
+    this.activeRowKey = el.dataset['rowKey'];
+    el.focus();
+  }
+
+  onClick = (e: MouseEvent): void => {
+    const target = e.target as HTMLElement;
+    const table = e.currentTarget as HTMLElement;
+    // Nested controls own clicks. Passive cell content still activates its row.
+    if (eventInteractiveTarget(e, table)) return;
+    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
+    if (th) return this.actions.activateColumn(th.dataset['colKey']!);
+    const tr = target.closest('[data-row-key]') as HTMLElement | null;
+    if (tr) this.actions.activateRow(tr.dataset['rowKey']!);
+  };
+
+  onKeyDown = (e: KeyboardEvent): void => {
+    const target = e.target as HTMLElement;
+    const table = e.currentTarget as HTMLElement;
+    // Let nested controls handle Enter and Space.
+    if (eventInteractiveTarget(e, table)) return;
+    // Composition and Alt/Ctrl/Cmd shortcuts (history, zoom, copy) belong to the platform.
+    if (shouldIgnoreNavigationKey(e)) return;
+    // A held Enter/Space/F2 activates once; held arrows and paging keys keep moving focus.
+    if (isRepeatedActivationKey(e) && (e.key === 'Enter' || e.key === ' ' || e.key === 'F2')) return;
+    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
+    if (th) return this.#onHeaderKeyDown(e, th);
+    const tr = target.closest('[data-row-key]') as HTMLElement | null;
+    if (tr) this.#onRowKeyDown(e, tr);
+  };
+
+  #onHeaderKeyDown(e: KeyboardEvent, th: HTMLElement): void {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      this.actions.activateColumn(th.dataset['colKey']!);
+      return;
+    }
+    const headers = this.visibleHeaders();
+    const index = headers.indexOf(th);
+    if (index < 0) return;
+    // Native tables mirror column order under RTL. Swap horizontal keys to follow visual order.
+    const rtl = isRtl(this.host);
+    switch (e.key) {
+      case 'ArrowLeft':
+        e.preventDefault();
+        this.#focusHeader(headers[rtl ? Math.min(headers.length - 1, index + 1) : Math.max(0, index - 1)]!);
+        return;
+      case 'ArrowRight':
+        e.preventDefault();
+        this.#focusHeader(headers[rtl ? Math.max(0, index - 1) : Math.min(headers.length - 1, index + 1)]!);
+        return;
+      case 'Home':
+        e.preventDefault();
+        this.#focusHeader(headers[0]!);
+        return;
+      case 'End':
+        e.preventDefault();
+        this.#focusHeader(headers[headers.length - 1]!);
+        return;
+      case 'PageUp':
+      case 'PageDown': {
+        const rows = this.#availableRows();
+        e.preventDefault();
+        this.#focusRow(rows[e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.view.pageSize() - 1)] ?? null);
+        return;
+      }
+      case 'ArrowDown': {
+        e.preventDefault();
+        const rows = this.#availableRows();
+        const key = this.focusedRowKey();
+        this.#focusRow(rows.find((r) => r.dataset['rowKey'] === key) ?? rows[0] ?? null);
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  #availableRows(): HTMLElement[] {
+    return [...this.host.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetAvailable(element));
+  }
+
+  /** Only a focusable double-click cell itself can own an edit key, never its descendants. */
+  #editableCellFor(target: HTMLElement): { element: HTMLElement; columnKey: string } | null {
+    const columnKey = target.dataset['colKey'];
+    if (!target.matches(BODY_CELL_SELECTOR) || columnKey === undefined) return null;
+    return normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger) === 'double-click'
+      ? { element: target, columnKey }
+      : null;
+  }
+
+  /** Follow DOM order, skipping priority-hidden and inert cells. */
+  #editableCellsInRow(tr: HTMLElement): HTMLElement[] {
+    return [...tr.querySelectorAll<HTMLElement>(':is(td, th[scope="row"])[data-editable]')].filter(
+      (td) => td.offsetParent !== null && isRovingTargetAvailable(td)
+    );
+  }
+
+  /** Vertical navigation uses the owning row even from an editable cell. Enter/F2 opens the
+   * cell while Space activates the row. */
+  #onRowKeyDown(e: KeyboardEvent, tr: HTMLElement): void {
+    const cell = this.#editableCellFor(e.target as HTMLElement);
+    if ((e.key === 'Enter' || e.key === 'F2') && cell) {
+      e.preventDefault();
+      this.actions.startEditing(tr.dataset['rowKey']!, cell.columnKey);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      this.actions.activateRow(tr.dataset['rowKey']!);
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      this.#onRowLateralKeyDown(e, tr, cell);
+      return;
+    }
+    const bodyRows = this.#availableRows();
+    const index = bodyRows.indexOf(tr);
+    if (index < 0) return;
+    switch (e.key) {
+      case 'PageUp':
+      case 'PageDown': {
+        e.preventDefault();
+        const step = this.view.pageSize();
+        const next = finiteInteger(index + (e.key === 'PageDown' ? step : -step), index, 0, bodyRows.length - 1);
+        this.#focusRow(bodyRows[next]!);
+        return;
+      }
+      case 'ArrowDown':
+        e.preventDefault();
+        this.#focusRow(bodyRows[Math.min(bodyRows.length - 1, index + 1)]!);
+        return;
+      case 'ArrowUp':
+        e.preventDefault();
+        if (index === 0) {
+          const headers = this.visibleHeaders();
+          const key = this.focusedColKey();
+          this.#focusHeader(headers.find((h) => h.dataset['colKey'] === key) ?? headers[0] ?? null);
+        } else {
+          this.#focusRow(bodyRows[index - 1]!);
+        }
+        return;
+      case 'Home':
+        e.preventDefault();
+        this.#focusRow(bodyRows[0]!);
+        return;
+      case 'End':
+        e.preventDefault();
+        this.#focusRow(bodyRows[bodyRows.length - 1]!);
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** Visual arrows follow RTL. From a row, enter its first or last editable cell. Moving back
+   * from the first returns to the row. Clamp at the last and leave non-editable rows alone. */
+  #onRowLateralKeyDown(
+    e: KeyboardEvent,
+    tr: HTMLElement,
+    cell: { element: HTMLElement; columnKey: string } | null
+  ): void {
+    const cells = this.#editableCellsInRow(tr);
+    if (cells.length === 0) return;
+    e.preventDefault();
+    const forward = e.key === (isRtl(this.host) ? 'ArrowLeft' : 'ArrowRight');
+    if (cell === null) {
+      (forward ? cells[0] : cells[cells.length - 1])?.focus();
+      return;
+    }
+    const index = cells.indexOf(cell.element);
+    if (forward) {
+      cells[index + 1]?.focus();
+    } else if (index <= 0) {
+      this.#focusRow(tr);
+    } else {
+      cells[index - 1]?.focus();
+    }
+  }
+
+  beforeUpdate(changed: PropertyValues): void {
+    if ((changed.has('loading') || changed.has('loadingAppearance')) && this.actions.retainsRowsDuringLoad() &&
+        shadowFocusTarget(this.host)?.closest('tbody')) {
+      const grid = this.host.renderRoot.querySelector<HTMLElement>('[role="grid"]');
+      // Focusing a priority-hidden header would drop focus to the document.
+      const headers = this.visibleHeaders();
+      const target = this.host.renderRoot.querySelector<HTMLElement>('[part="filter"]') ??
+        headers.find((header) => header.tabIndex === 0) ?? headers[0] ?? grid;
+      if (target === grid && grid) grid.tabIndex = -1;
+      else if (target?.dataset['colKey']) this.activeColKey = target.dataset['colKey'];
+      target?.focus({ preventScroll: true });
+    }
+    const gridFocus = shadowFocusTarget(this.host);
+    this.#gridFocusBeforeUpdate = this.view.rowsChanged(changed) && gridFocus?.closest('[role="grid"]')
+      ? gridFocus : null;
+    this.#captureRovingFocus(changed);
+  }
+}

@@ -1,77 +1,65 @@
-import { needsLocalizedNumberField } from '../../../internal/native-number-locale.js';
-import { tag } from '../../../internal/prefix.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { resolveGuardedRel } from '../../../internal/link-rel.js';
-import { safeLinkHref } from '../../../internal/safe-url.js';
-import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
-import { compareNullable } from '../../../internal/sort-compare.js';
-import { createInputMemo } from '../../../internal/input-memo.js';
-import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
-import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { isRtl } from '../../../internal/rtl.js';
 import { srOnly, nextId } from '../../../internal/a11y.js';
-import { finiteCount, finiteInteger, finiteRatio } from '../../../internal/numbers.js';
+import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
-import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
 import { readPersistedState, writePersistedState } from '../../../internal/persisted-state.js';
-import {
-  definePersistedProperty,
-  isPersistedPropertyExplicitlySet,
-} from '../../../internal/persisted-restore.js';
+import { definePersistedProperty, isPersistedPropertyExplicitlySet } from '../../../internal/persisted-restore.js';
 import { styles } from './table.styles.js';
 import { chevronIcon, closeIcon, sortIcon } from '../../../internal/icons.js';
 import { pageSizeChoices } from '../../../internal/page-size.js';
-// Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
-import type {} from '../../overlays/empty/empty.class.js';
-import {
-  literalSetConverter,
-  trueDefaultSpellcheckConverter as spellcheckConverter,
-} from '../../../internal/converters.js';
-import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { literalSetConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
 import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
-import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { ColumnResizePointerSession, columnResizeAriaValues, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from '../../../internal/column-resize.js';
-import { isHandledOrComposingKey, isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
-import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, admitSnapshot, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY, TABLE_PAGINATION_FORMAT, TABLE_SELECTION_MODE, TABLE_EXPANSION_MODE, TABLE_SORT_MODE, TABLE_SCROLL_MODE, TABLE_PAGINATION_MODE, TABLE_LOADING_APPEARANCE, TABLE_SORT_DIRECTION, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
+import {
+  DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE,
+  MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, MISSING_ACCESSIBLE_NAME_WARNING,
+  INERT_PRIORITY_COLUMN_CONFIG_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, normalizeRowAttributes, admitSnapshot,
+  keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT,
+  TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY, TABLE_PAGINATION_FORMAT, TABLE_SELECTION_MODE,
+  TABLE_EXPANSION_MODE, TABLE_SORT_MODE, TABLE_SCROLL_MODE, TABLE_PAGINATION_MODE, TABLE_LOADING_APPEARANCE,
+  TABLE_SORT_DIRECTION, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey,
+  type TableLoadingAppearance, type OwnedAnimationFrame, type TableSelectionMode, type TableExpansionMode,
+  type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode,
+  type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter,
+  type TableColumn, type LyraTableEventMap
+} from './table-support.js';
+import { TableView, sameGroupKey } from './table-view.js';
+import { TableGeometry } from './table-geometry.js';
+import { TableNavigation } from './table-navigation.js';
+import { TableEditing } from './table-editing.js';
+import { TableResize } from './table-resize.js';
+import { readCellStyle, callbackLabel, renderBarCell, renderCellContent } from './table-cells.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn, LYRA_DEFAULT_showAllColumns, LYRA_DEFAULT_showFewerColumns, LYRA_DEFAULT_tableAdditionalColumns, LYRA_DEFAULT_tableEditCell, LYRA_DEFAULT_tableEditCellInRow, LYRA_DEFAULT_tableFilterLabel, LYRA_DEFAULT_tableFilterPlaceholder, LYRA_DEFAULT_tableLoading, LYRA_DEFAULT_tableLoadingMore, LYRA_DEFAULT_tableRowLimit, LYRA_DEFAULT_tableRowTotal } from '../../../internal/default-strings/data.generated.js';
 import { LYRA_DEFAULT_clear, LYRA_DEFAULT_details, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+
 export type { TableLoadingAppearance, TableEdgeAlign, TableColumnEditTrigger, TableColumnEditOption, TableSelectionMode, TableExpansionMode, TableSortMode, TableSortIndicators, TableScrollMode, TableSortDirection, TableStackMode, TableStackLayout, TableStackHeader, TableRowAttributes, TableRowAttributeValue, TableGroupFooter, TableColumnWrap, TableSortRequestDetail, TableSortCommitDetail, TableSortDetail, TableColumn, LyraTableEventMap } from './table-support.js';
 /** Bounded client projection used by a bare table. Pagination keeps every row reachable while
  * avoiding an unbounded row-by-column DOM allocation. */
 const DEFAULT_PAGE_SIZE = 100;
-/** The share `barShare()` formats for an empty or non-positive bar. */
-const EMPTY_BAR_SHARE = '0.00%';
 /** One shared declaration map for every cell with no style of its own. */
 const EMPTY_CELL_STYLE: Readonly<Record<string, string>> = Object.freeze({});
-
-/** SameValueZero, the equality `Map` buckets group keys by, so consecutive `NaN` keys stay one
- *  group in the header and subtotal passes exactly as they do in the grouped sort. */
-function sameGroupKey(left: unknown, right: unknown): boolean {
-  return left === right || (left !== left && right !== right);
-}
 
 /**
  * `<lr-table>` — a sort/select-aware data table. Sorting is a cancelable request followed by a
@@ -469,15 +457,57 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
+  private readonly view = new TableView<T>(
+    this, () => this.effectiveLocale, () => this.normalizedPageSize, () => this.appliedPage,
+  );
+  readonly #navigation = new TableNavigation<T>(this, this.view, {
+    stacked: () => this.stacked,
+    firstSelectedKey: () => this._selectedKeys.values().next().value,
+    retainsRowsDuringLoad: () => this.retainsRowsDuringLoad,
+    activateColumn: (key) => this.activateColumn(key),
+    activateRow: (key) => this.activateRow(key),
+    startEditing: (rowKey, columnKey) => this.#editing.startEditing(rowKey, columnKey),
+  });
+  readonly #geometry = new TableGeometry<T>(this, this.#navigation, (available) => {
+    if (this.priorityToggleAvailable !== available) this.priorityToggleAvailable = available;
+  });
+
+  // @renderController TableEditing
+  readonly #editing = new TableEditing<T>(this, this.view, this.#navigation, {
+    locale: () => this.effectiveLocale,
+    editorLabel: (column, rowName) => rowName === undefined
+      ? this.localize('tableEditCell', undefined, { column })
+      : this.localize('tableEditCellInRow', undefined, { column, row: rowName }),
+    editingCell: () => this.editingCell,
+    edit: (cell) => { this.editingCell = cell; },
+    commit: (detail) => { this.emit('lr-cell-edit', detail); },
+  });
+
+  // @renderController TableResize
+  private readonly resize = new TableResize<T>(this, this.view, {
+    scheduleLayoutSync: () => this.scheduleLayoutSync(),
+    resizeValueText: (width) => this.localize('resizeValuePixels', undefined, {
+      value: getNumberFormat(this.effectiveLocale).format(Math.round(width)),
+    }),
+    resizeLabel: (label) => this.localize('resizeColumn', undefined, { label }),
+    request: (detail, init) => this.emit('lr-column-resize-request', detail, init),
+    notify: (detail) => { this.emit('lr-column-resize', detail); },
+  });
+
+  /** Commit schedules an update. Drag previews write directly to the DOM. */
+  @state()
+  private get resizedColumnWidths(): Map<string, number> {
+    return this.resize.widths;
+  }
+
   /** The value each snapshotting collection setter last received. */
   private readonly assignedSources = new CollectionSourceTracker();
 
   /** Whether assigning `value` to `name` is a rebind rather than a change: the exact value that
    *  property last received, or its current snapshot read back. Declarative hosts re-commit
    *  object and array bindings on every render. */
-  // A public setter bumps its assignment counter before asking `matches()`, and records the source
-  // only once its snapshot published: a write made while another is being read always wins, even
-  // one that rebinds the current value, and a superseded source can be assigned again.
+  // Increment before checking for rebinds and record the source only after publication. A reentrant
+  // write wins even when it rebinds the current value.
   private isRebind(name: string, value: unknown, current: unknown): boolean {
     return this.assignedSources.isRebind(name, value, current);
   }
@@ -527,9 +557,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (assignment !== this.columnsAssignment) return;
     this.assignedSources.record('columns', value);
     this._columns = Object.freeze(columns);
-    // Rebuilt here rather than in `willUpdate()`, so a synchronous `viewRows`, `pageRows` or
-    // `editCell()` right after the assignment already resolves the new definitions.
-    this.columnsByKey = byKey;
+    // Immediate viewRows, pageRows and editCell calls need the new index before willUpdate.
+    this.view.columnsByKey = byKey;
     this.requestUpdate('columns', previous);
   }
 
@@ -550,8 +579,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       // A source revoked or reshaped since admission cannot be re-read; keep the admitted rows.
       const assignment = ++this.rowsAssignment;
       const source = this.rowSource?.deref();
-      // Without the original source, only the length recorded at admission can tell whether rows
-      // beyond the retained snapshot existed.
+      // After collection, only the recorded length can reveal additional rows.
       if (source && readOwnArrayLength(source) !== undefined) this.admitRows(source, assignment);
       else this.admitRows(this._rows, assignment, this.rowSourceLength);
     }
@@ -595,13 +623,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.admitRows(source ?? [], assignment);
     if (this.admittedRowSource === reference) this.assignedSources.record('rows', value);
   }
-  /** Truncation needs admission itself to have stopped at `maxRows`: a source that ended, or threw,
-   *  before the limit supplied everything it could, whatever its `length` claims. Stopped at the
-   *  limit, a plain array is complete when its `length` equals what was read (any other, or an
-   *  unreadable, length means more rows exist, and nothing past the limit is read to find out),
-   *  while an array with its own iterator is asked for one more value, since its `length` says
-   *  nothing about what it yields.
-   *  `retainedSourceLength` is the recorded length of a source that is no longer available. */
+  /** Only hitting maxRows can truncate admission. Early exhaustion or a throw counts as complete
+   * regardless of length. At the limit compare plain array length without probing past it. Treat an
+   * unreadable or unequal length as truncated. An own iterator needs one extra read because length
+   * cannot predict its yield. Use retainedSourceLength when the original source is unavailable. */
   private admitRows(value: readonly T[], assignment: number, retainedSourceLength?: number): void {
     if (assignment !== this.rowsAssignment) return;
     const previous = this._rows;
@@ -611,7 +636,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const truncated = retainedSourceLength === undefined
       ? stoppedAtLimit && (more ?? sourceLength !== rows.length)
       : retainedSourceLength > rows.length;
-    // What a later re-admission without the source (collected) compares against.
     this.rowSourceLength = truncated
       ? Math.max(retainedSourceLength ?? sourceLength ?? 0, rows.length + 1)
       : rows.length;
@@ -900,16 +924,14 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    * update. */
   @property({ attribute: false })
   get selectedRowKeys(): ReadonlySet<K> {
-    // The internal store is the `string | number` union every code path here works in; `K` only
-    // narrows what a parameterized element promises its consumer, so the facade is re-typed at
-    // this boundary rather than threading the parameter through the private normalizers.
+    // Internal keys are strings or numbers. Narrow the facade to K at the public boundary.
     return storedKeySetFacade(this._selectedKeys) as ReadonlySet<K>;
   }
   set selectedRowKeys(value: ReadonlySet<K>) {
     const assignment = ++this.selectedKeysAssignment;
     if (this.assignedSources.matches('selectedRowKeys', value, storedKeySetFacade(this._selectedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
-    // A write made while the source was being read (from its own iterator) is the later one.
+    // A reentrant iterator write wins.
     if (assignment !== this.selectedKeysAssignment) return;
     this.assignedSources.record('selectedRowKeys', value);
     const previous = this._selectedKeys;
@@ -1045,7 +1067,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   set pageSizeOptions(value: readonly number[]) {
     const assignment = ++this.pageSizeOptionsAssignment;
     const choices = pageSizeChoices(value, 0);
-    // A write made while the source was being read (from an accessor) is the later one.
+    // A reentrant accessor write wins.
     if (assignment !== this.pageSizeOptionsAssignment) return;
     const previous = this._pageSizeOptions;
     const next = Object.freeze(choices.filter((size) => size <= MAX_PAGE_SIZE));
@@ -1142,14 +1164,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  set to update. */
   @property({ attribute: false })
   get expandedRowKeys(): ReadonlySet<K> {
-    // Re-typed at the public boundary for the same reason as `selectedRowKeys` above.
     return storedKeySetFacade(this._expandedKeys) as ReadonlySet<K>;
   }
   set expandedRowKeys(value: ReadonlySet<K>) {
     const assignment = ++this.expandedKeysAssignment;
     if (this.assignedSources.matches('expandedRowKeys', value, storedKeySetFacade(this._expandedKeys))) return;
     const next = keySet(value ?? [], this.maxRows);
-    // A write made while the source was being read (from its own iterator) is the later one.
+    // A reentrant iterator write wins.
     if (assignment !== this.expandedKeysAssignment) return;
     this.assignedSources.record('expandedRowKeys', value);
     const previous = this._expandedKeys;
@@ -1158,12 +1179,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   private expandedKeysAssignment = 0;
 
-  /** Re-types an internally computed key set for a write to `selectedRowKeys`/`expandedRowKeys`.
-   *  Every key this component derives is the `string | number` union `keyOf()` produces, while a
-   *  parameterized element's public surface promises the narrower `K`; the two are only
-   *  convertible through `unknown`, so the conversion lives in these two helpers rather than at
-   *  each of the six call sites. Nothing is normalized away by going through it -- both setters
-   *  re-run `keySet()` on whatever they receive. */
+  /** Narrow internally derived string or number keys to the consumer's K at the boundary. Both public
+   * setters still normalize the set with keySet(). */
   private asKeySet(keys: Set<string | number>): ReadonlySet<K> {
     return keys as unknown as ReadonlySet<K>;
   }
@@ -1332,9 +1349,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return this.storageKey ? `lr-table:${this.storageKey}` : undefined;
   }
 
-  /** Skips the very first `updated()` pass so mounting never writes to storage -- `willUpdate()`
-   *  restored `priorityColumnsVisible` on that first pass, and Lit has already flipped `hasUpdated` to true
-   *  by the time `updated()` runs, so a dedicated flag is needed. */
+  /** Lit sets hasUpdated before the first updated call. Keep mount-time restoration out of storage
+   * writes. */
   private persistReady = false;
 
   private readonly restorePriorityColumnsVisible = (): void => {
@@ -1357,447 +1373,31 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private firstUpdateAnnouncementsReady = false;
 
-  /** Roving-tabindex position among header cells; `null` until a header is
-   *  clicked/navigated to, at which point `focusedColKey()` falls back to
-   *  the first column. */
-  private _activeColKey: string | null = null;
-  private get activeColKey(): string | null { return this._activeColKey; }
-  private set activeColKey(value: string | null) {
-    this._activeColKey = value;
-    this.patchRovingTabStop(HEADER_CELL_SELECTOR, 'data-col-key', value);
-  }
-  /** Roving-tabindex position among body rows; `null` until a row is
-   *  clicked/navigated to, at which point `focusedRowKey()` falls back to
-   *  the first surviving `selectedRowKeys` member (if it matches a row) or the first row. */
-  private _activeRowKey: string | null = null;
-  private get activeRowKey(): string | null { return this._activeRowKey; }
-  private set activeRowKey(value: string | null) {
-    this._activeRowKey = value;
-    this.patchRovingTabStop('tbody tr[data-row-key]', 'data-row-key', value);
-  }
-
-  private patchRovingTabStop(selector: string, attribute: string, value: string | null): void {
-    const next = value === null ? null : this.elementWithAttribute(selector, attribute, value);
-    if (!next) return;
-    const previous = this.renderRoot.querySelector<HTMLElement>(`${selector}[tabindex="0"]`);
-    if (previous && previous !== next) previous.tabIndex = -1;
-    next.tabIndex = 0;
-  }
   @state() private editingCell: { rowKey: string; columnKey: string } | null = null;
-  /** The persistent (`editTrigger: 'always'`) editor cell that most recently took focus, recorded by
-   *  the delegated `focusin` handler. `repeat()` is keyed by row key, so a re-sort *moves* the
-   *  `<input>` node (its typed value rides along) rather than recreating it -- but a DOM move drops
-   *  focus, so `updated()` puts it back. Deliberately non-reactive: it tracks focus, and writing it
-   *  must never schedule a render. */
-  private focusedEditorCell: { rowKey: string; columnKey: string } | null = null;
-  /** Whether `focusedEditorCell` still actually held focus when the in-flight update started.
-   *  Captured in `willUpdate()`, i.e. before `render()` has had the chance to move the node out
-   *  from under it. Without this, a record left behind by a user who has since clicked away
-   *  entirely (no `focusin` reaches this component to clear it) would let any later, unrelated
-   *  update yank focus back into the table. */
-  private editorHadFocusBeforeUpdate = false;
-  /** Rendered row index of a closing editor that held focus, captured in `willUpdate()`. */
-  private closingEditorRowIndex = 0;
-  /** Whether the double-click editor the in-flight update closes held focus when it closed. */
-  private closingEditorHadFocus = false;
-  /** Focused roving member captured before a controlled collection update removes or moves its
-   * DOM node. `targetKey` is resolved from the new collection before render; `updated()` only has
-   * to put focus on the already-correct `tabindex="0"` owner. */
-  private rovingFocusSnapshot: TableRovingFocusSnapshot | null = null;
-  /** Focus held inside the grid as a row update starts; it moves to the empty state if the grid goes. */
-  private gridFocusBeforeUpdate: Element | null = null;
-  private _resizedColumnWidths = new Map<string, number>();
 
-  /** Opened immediately before each cancelable `lr-column-resize-request` proposal and read immediately
-   *  after it. Both commit paths apply the new width optimistically and roll it back when the
-   *  event is vetoed -- a write that lands *after* the synchronous dispatch, so without this it
-   *  also overwrites a width a listener resolved for itself from inside that dispatch (it refuses
-   *  the proposed step and drives the component's own resize affordance instead). Tracking that a
-   *  write happened, rather than comparing before/after widths, is what keeps "the listener chose
-   *  this width" distinguishable from "nothing touched it". */
-  private readonly resizeWriteGuard = new VetoWriteGuard();
-
-  /** Accessor-backed purely so every write marks `resizeWriteGuard`; the map itself is replaced,
-   *  never mutated in place. */
-  @state()
-  private get resizedColumnWidths(): Map<string, number> {
-    return this._resizedColumnWidths;
-  }
-
-  private set resizedColumnWidths(value: Map<string, number>) {
-    const previous = this._resizedColumnWidths;
-    this._resizedColumnWidths = value;
-    markVetoGuardWrite(this.resizeWriteGuard);
-    this.requestUpdate('resizedColumnWidths', previous);
-  }
-
-  private resizeState?: TableResizeState;
-  /** Window that owns the active resize gesture's global pointer listeners. */
-  private readonly resizePointer = new ColumnResizePointerSession(
-    (event) => this.onResizePointerMove(event),
-    (event) => this.onResizePointerEnd(event),
-    (event) => this.onResizePointerEnd(event),
-  );
-
-  private rowsByKey = new Map<string, TableRowEntry<T>>();
-  private rowsLocale?: string;
-  private columnsByKey = new Map<string, TableColumn<T>>();
-
-  /** Watches `[part='base']` and `[part='table']` for the size changes that
-   *  `recomputeHiddenPriorityColumns()`'s measured-overflow check reacts to — so a
-   *  `priority` column flipping hidden/visible from an *external* width
-   *  change (a window resize, an ancestor flex-layout reflow, ...) is caught
-   *  even though no Lit-tracked property changed. */
+  /** External resizing can change column priorities without a Lit update. */
   private resizeObserver?: ResizeObserver;
   /** Owner-bound rAF for the coalesced `resizeObserver` callback below. */
   private layoutFrame: OwnedAnimationFrame | null = null;
-  /** The `[part='base']` element `resizeObserver` is currently observing —
-   *  `render()`'s columns/rows-empty branches swap in the built-in
-   *  (or `empty`-slotted) empty state instead,
-   *  a different template shape that gives `[part='base']` a fresh DOM
-   *  identity on the next non-empty render, so `updated()` re-observes
-   *  whenever this no longer matches the live element. */
+  /** Empty-state transitions replace the base node. Track its identity to rebind observation. */
   private observedBase?: Element;
   /** The rendered `<table>` is observed separately because intrinsic content can grow its width
    *  without changing `[part='base']`'s own border box. */
   private observedTable?: Element;
   private readonly observedHeaders = new Set<Element>();
 
-  /** Last-measured rendered width (border box, summed across every header sharing that tier) of
-   *  each priority tier while it was actually visible -- `display: none` collapses an element's own
-   *  box to nothing, so a hidden tier's contribution to the table's full (everything-visible) width
-   *  has to come from here instead of a live measurement. Refreshed every layout pass in which that
-   *  tier's headers are actually rendered (including while `priorityColumnsVisible` force-reveals
-   *  them), which for a newly-hidden tier is every pass up to and including the one that first hides
-   *  it -- so the cache is always populated before it is ever needed. Never reset on disconnect: a
-   *  reconnect's first measurement pass re-hides from a stale-but-still-reasonable cached width
-   *  sooner than it otherwise could, and a genuinely stale entry self-corrects the next time that
-   *  tier is visible. */
-  private readonly priorityTierNaturalWidth = new Map<'low' | 'medium', number>();
-
-  /** Last-measured natural (unstretched) rendered width of every ALWAYS-visible (no `priority`)
-   *  header combined, including expansion and row-total columns. Mirrors `priorityTierNaturalWidth`
-   *  above for the one group that is never
-   *  itself hidden. It exists for the same reason: once any tier is hidden, `[part='table']`'s own
-   *  `inline-size: 100%` (table.styles.ts) makes the browser's auto table layout stretch every
-   *  still-rendered column to fill whatever room the hidden ones vacated, so `[part='base']`'s own
-   *  `scrollWidth` stops carrying the always-visible group's true content width and starts tracking
-   *  `clientWidth` instead -- reconstructing "how wide would everything be" from that stretched
-   *  number silently turns "would the full set fit" into "does the CURRENT container happen to have
-   *  spare room", which never re-admits a hidden tier once the remainder alone fits any container.
-   *  Refreshed only on a pass where `[part='base']` is genuinely too wide for its container
-   *  (`scrollWidth - clientWidth` exceeds the tolerance, computed from whatever the previous pass
-   *  left rendered) -- the one condition under which nothing on screen has spare room to stretch
-   *  into, so every currently-rendered header's own rect reports its real content width. That
-   *  condition necessarily holds on the pass that first decides to hide anything (the hide decision
-   *  itself requires it), so this is always populated before `recomputeHiddenPriorityColumns()` ever
-   *  needs it for a widening pass, and a stale entry only lingers while nothing overflows -- exactly
-   *  when substituting it for a live, potentially-stretched reading is the correction, not a risk. */
-  private alwaysVisibleNaturalWidth: number | undefined;
-
-  /** `[part='base']`'s border-box inline size when each priority tier was hidden -- the allocation
-   *  that tier demonstrably did not fit. A tier the table is itself hiding is re-admitted only once
-   *  the allocation grows past this, never on a pass whose only change since the hide is the hide
-   *  itself: the full set cannot fit an allocation it just overflowed. The reconstruction above is
-   *  exact only while every cached header width is content-driven; under `table-layout: fixed` the
-   *  headers carry allocation shares instead, which sum back to the container on the very pass that
-   *  hid a spilling tier, and a re-admission there would re-overflow, re-hide, and loop without end
-   *  (each flip's own update queues the next pass as a microtask, so the loop never yields). The
-   *  border box, unlike `clientWidth`, does not shrink when the table's own scrollbar appears. */
-  private readonly priorityTierHiddenAllocation = new Map<'low' | 'medium', number>();
-  /** Allocation at which a hidden tier was just re-admitted, until the next measured pass either
-   *  keeps it (the re-admission held) or hides it again. Hiding it again raises the tier's
-   *  `priorityTierHiddenAllocation` to this width, because the re-admission itself shrank the
-   *  allocation -- a page scrollbar that only appears while every column renders, or a
-   *  shrink-to-fit ancestor -- so the tier cannot come back until the room genuinely grows. */
-  private readonly priorityTierRevealAllocation = new Map<'low' | 'medium', number>();
-
-  /** A single pixel length (`120px`, `120PX`, `1.5e2px`), else `undefined`; a list, another unit
-   *  or trailing junk is not read as pixels. */
-  private parsePixelLength(value: string | undefined): number | undefined {
-    if (typeof value !== 'string') return undefined;
-    const match = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)px$/i.exec(value.trim());
-    if (!match) return undefined;
-    const parsed = Number(match[1]);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-
-  /** The themed resize minimum, resolved at most once per update and owner document instead of
-   *  one `getComputedStyle()` per resizable column per render; cleared in `willUpdate()`. A `rem`
-   *  token resolves against the owner document's root, so adoption into another document also
-   *  re-resolves it. */
-  private themedResizeMinWidth?: { readonly document: Document; readonly width: number };
-
-  /** The themed floor a column may be dragged/keyed down to, in used pixels. `rem`/`em` resolve
-   *  against the live root/own font size through the shared `resolveCssTokenLength()` -- a hardcoded
-   *  `* 16` would pick the wrong floor on a page whose root font-size isn't the browser default.
-   *  CSS math resolves in the host's theme scope. A token with no used pixel length here (a bare `%` with no
-   *  base) falls back to DEFAULT_RESIZE_MIN_WIDTH_PX rather than being read as raw pixels. */
-  private minimumResizeWidth(column: TableColumn<T>): number {
-    const explicit = this.parsePixelLength(column.minWidth);
-    if (explicit !== undefined) return Math.max(0, explicit);
-    const cached = this.themedResizeMinWidth;
-    if (cached && cached.document === this.ownerDocument) return cached.width;
-    const width = this.resolveThemedResizeMinWidth();
-    this.themedResizeMinWidth = { document: this.ownerDocument, width };
-    return width;
-  }
-
-  private resolveThemedResizeMinWidth(): number {
-    const ownerWindow = this.ownerDocument.defaultView;
-    const hostStyle = ownerWindow?.getComputedStyle(this);
-    const themed =
-      hostStyle?.getPropertyValue('--lr-table-resize-min-width').trim() ||
-      hostStyle?.getPropertyValue('--_lr-table-resize-min-width-default').trim() ||
-      '';
-    const resolved = resolveCssTokenLength(themed, { host: this });
-    return resolved === undefined ? DEFAULT_RESIZE_MIN_WIDTH_PX : Math.max(0, resolved);
-  }
-
-  private maximumResizeWidth(column: TableColumn<T>, minWidth: number): number {
-    const explicit = this.parsePixelLength(column.maxWidth);
-    return explicit === undefined ? Number.POSITIVE_INFINITY : Math.max(minWidth, explicit);
-  }
-
-  /** The separator's current value, kept inside its own `[min, max]` range even when a declared
-   *  `width` lies outside the column's `minWidth`/`maxWidth`. */
-  private currentResizeWidth(column: TableColumn<T>, handle?: HTMLElement): number {
-    const minWidth = this.minimumResizeWidth(column);
-    const maxWidth = this.maximumResizeWidth(column, minWidth);
-    const resized = this.resizedColumnWidths.get(column.key);
-    const explicit = resized ?? this.parsePixelLength(column.width);
-    const rendered = explicit ?? handle?.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width;
-    const width = rendered !== undefined && rendered > 0 ? rendered : minWidth;
-    return Math.min(maxWidth, Math.max(minWidth, width));
-  }
-
-  private resizeValueText(width: number): string {
-    return this.localize('resizeValuePixels', undefined, {
-      value: getNumberFormat(this.effectiveLocale).format(Math.round(width)),
-    });
-  }
-
-  private resizeColumnTo(column: TableColumn<T>, requestedWidth: number): void {
-    const minWidth = this.minimumResizeWidth(column);
-    const maxWidth = this.maximumResizeWidth(column, minWidth);
-    const width = columnResizeWidth(requestedWidth, minWidth, maxWidth);
-    const previousWidth = this.resizedColumnWidths.get(column.key);
-    if (previousWidth === width) return;
-    requestThenCommit({
-      requestDetail: Object.freeze({ columnKey: column.key, width }),
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-column-resize-request', detail, init),
-      guard: this.resizeWriteGuard,
-      commit: () => {
-        // A request listener that detached the table or replaced its columns ends the gesture.
-        if (!this.isConnected || this.columnsByKey.get(column.key) !== column) return;
-        this.resizedColumnWidths = new Map(this.resizedColumnWidths).set(column.key, width);
-        this.emit('lr-column-resize', Object.freeze({ columnKey: column.key, width }));
-        markVetoGuardWrite(this.resizeWriteGuard);
-      },
-    });
-  }
-
-  private renderedColumnWidth(column: TableColumn<T>): string | undefined {
-    const resized = this.resizedColumnWidths.get(column.key);
-    // A resized width is our own clamped number; `column.width` is a free-form consumer string and
-    // lands in a declaration list via styleMap, so it has to be validated as a CSS length first.
-    return resized === undefined ? sanitizeCssLength(column.width, 'height') : `${resized}px`;
-  }
-
-  private onResizePointerDown = (event: PointerEvent): void => {
-    // Only a primary press drags; a secondary or middle press keeps its native meaning.
-    if (event.button !== 0 || !Number.isFinite(event.clientX)) return;
-    const handle = event.currentTarget as HTMLElement;
-    const key = handle.dataset['colKey'];
-    const column = key ? this.columnsByKey.get(key) : undefined;
-    const header = handle.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (!key || !column?.resizable || !header || !this.ownerDocument.defaultView) return;
-    const replacedStartWidth = this.resizeState?.key === key ? this.resizeState.startWidth : undefined;
-    this.cancelResizeGesture();
-    const minWidth = this.minimumResizeWidth(column);
-    this.resizeState = {
-      key,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startWidth: replacedStartWidth ?? header.getBoundingClientRect().width,
-      minWidth,
-      maxWidth: this.maximumResizeWidth(column, minWidth),
-      handle,
-      rtl: isRtl(this),
-      previousWidth: this.resizedColumnWidths.get(key),
-    };
-    // Firefox drops :active once pointer capture begins. Keep the rendered drag state explicit so
-    // the pressed hook remains visible for the entire gesture in every supported engine.
-    handle.toggleAttribute('data-resizing', true);
-    event.preventDefault();
-    event.stopPropagation();
-    this.resizePointer.start(event, handle);
-  };
-
-  private onResizePointerMove = (event: PointerEvent): void => {
-    const state = this.resizeState;
-    if (!state || event.pointerId !== state.pointerId) return;
-    // The columns can change before the update that removes this separator.
-    if (!this.columnsByKey.get(state.key)?.resizable) {
-      this.cancelResizeGesture();
-      return;
-    }
-    const width = columnResizePointerWidth(state.startWidth, state.startX, event.clientX, state.rtl, state.minWidth, state.maxWidth);
-    if (this.resizedColumnWidths.get(state.key) === width) return;
-    this._resizedColumnWidths = new Map(this.resizedColumnWidths).set(state.key, width);
-    markVetoGuardWrite(this.resizeWriteGuard);
-    const column = this.elementWithAttribute('col[data-col-key]', 'data-col-key', state.key);
-    column?.style.setProperty('inline-size', `${width}px`);
-    const table = this.renderRoot.querySelector('table');
-    table?.setAttribute('data-layout', 'fixed');
-    table?.setAttribute('data-has-column-widths', '');
-    state.handle.setAttribute('aria-valuenow', String(Math.round(width)));
-    state.handle.setAttribute('aria-valuetext', this.resizeValueText(width));
-    this.scheduleLayoutSync();
-    this.emit('lr-column-resize', Object.freeze({ columnKey: state.key, width }));
-  };
-
-  private onResizeKeyDown = (event: KeyboardEvent): void => {
-    if (shouldIgnoreNavigationKey(event)) return;
-    const handle = event.currentTarget as HTMLElement;
-    const key = handle.dataset['colKey'];
-    const column = key ? this.columnsByKey.get(key) : undefined;
-    if (!column?.resizable) return;
-
-    const minWidth = this.minimumResizeWidth(column);
-    const maxWidth = this.maximumResizeWidth(column, minWidth);
-    const currentWidth = this.currentResizeWidth(column, handle);
-    const requestedWidth = columnResizeKeyboardWidth(event, currentWidth, minWidth, maxWidth, isRtl(this));
-    if (requestedWidth === undefined) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    this.resizeColumnTo(column, requestedWidth);
-  };
-
-  private renderResizeHandle(column: TableColumn<T>) {
-    if (!column.resizable) return nothing;
-    const minWidth = this.minimumResizeWidth(column);
-    const maxWidth = this.maximumResizeWidth(column, minWidth);
-    const width = this.currentResizeWidth(column);
-    const aria = columnResizeAriaValues(width, minWidth, maxWidth);
-    return html`<span
-      part="resize-handle"
-      data-col-key=${column.key}
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label=${this.localize('resizeColumn', undefined, { label: this.columnName(column) })}
-      aria-valuemin=${aria.min}
-      aria-valuenow=${aria.now}
-      aria-valuetext=${this.resizeValueText(width)}
-      aria-valuemax=${aria.max}
-      @pointerdown=${this.onResizePointerDown}
-      @keydown=${this.onResizeKeyDown}
-    ></span>`;
-  }
-
-  private syncResizeHandleValues(writes: (() => void)[]): void {
-    const measurements: { handle: HTMLElement; width: number }[] = [];
-    for (const handle of this.renderRoot.querySelectorAll<HTMLElement>('[part="resize-handle"]')) {
-      const key = handle.dataset['colKey'];
-      if (!key) continue;
-      const column = this.columnsByKey.get(key);
-      if (!column || this.resizedColumnWidths.has(key) || this.parsePixelLength(column.width) !== undefined) {
-        continue;
-      }
-      const rendered = handle.closest(HEADER_CELL_SELECTOR)?.getBoundingClientRect().width;
-      if (rendered && rendered > 0) {
-        const minWidth = this.minimumResizeWidth(column);
-        const width = Math.round(columnResizeWidth(rendered, minWidth, this.maximumResizeWidth(column, minWidth)));
-        measurements.push({ handle, width });
-      }
-    }
-    const apply = () => {
-      for (const { handle, width } of measurements) {
-        handle.setAttribute('aria-valuenow', String(width));
-        handle.setAttribute('aria-valuetext', this.resizeValueText(width));
-      }
-    };
-    writes.push(apply);
-  }
-
-  private onResizePointerEnd = (event: PointerEvent): void => {
-    const state = this.resizeState;
-    if (!state || event.pointerId !== state.pointerId) return;
-    state.handle.removeAttribute('data-resizing');
-    this.resizeState = undefined;
-    this.resizePointer.stop();
-
-    if (event.type !== 'pointerup' || !this.columnsByKey.get(state.key)?.resizable) {
-      this.rollbackResizePreview(state);
-      return;
-    }
-
-    // The drag's committed final width -- the one and only point in the gesture that's vetoable.
-    // `onResizePointerMove` above fires a notification once per pixel purely as live drag
-    // feedback. Those intermediate steps stay non-cancelable so the preview cannot be vetoed
-    // frame by frame.
-    this.requestUpdate('resizedColumnWidths');
-    const committedWidth = this.resizedColumnWidths.get(state.key);
-    if (committedWidth === undefined || committedWidth === state.previousWidth) return;
-    const columns = this.columns;
-    const mark = this.resizeWriteGuard.open();
-    const request = this.emit('lr-column-resize-request', Object.freeze({ columnKey: state.key, width: committedWidth }), { cancelable: true });
-    if (this.resizeWriteGuard.touchedSince(mark)) return;
-    // A listener that vetoed, detached the table or replaced its columns leaves nothing to commit.
-    if (request.defaultPrevented || !this.isConnected || this.columns !== columns) {
-      this.rollbackResizePreview(state);
-      return;
-    }
-    this.emit('lr-column-resize', Object.freeze({ columnKey: state.key, width: committedWidth }));
-  };
-
-  private rollbackResizePreview(state: TableResizeState): void {
-    const reverted = new Map(this.resizedColumnWidths);
-    if (state.previousWidth === undefined) reverted.delete(state.key);
-    else reverted.set(state.key, state.previousWidth);
-    this.resizedColumnWidths = reverted;
-    const column = this.columnsByKey.get(state.key);
-    const col = this.elementWithAttribute('col[data-col-key]', 'data-col-key', state.key);
-    const width = column ? this.renderedColumnWidth(column) : undefined;
-    if (width) col?.style.setProperty('inline-size', width);
-    else col?.style.removeProperty('inline-size');
-    const hasWidths = this.columns.some(column => column.width || this.resizedColumnWidths.has(column.key));
-    const table = this.renderRoot.querySelector('table');
-    table?.toggleAttribute('data-has-column-widths', hasWidths);
-    table?.setAttribute('data-layout', this.layout === 'fixed' || hasWidths || this.resizeState ? 'fixed' : 'auto');
-    // The preview wrote the separator's value imperatively, behind its template binding. The next
-    // render computes the pre-drag value again, which equals the binding's last committed value, so
-    // the binding alone would never write it back.
-    const restored = column ? this.currentResizeWidth(column, state.handle) : state.startWidth;
-    state.handle.setAttribute('aria-valuenow', String(Math.round(restored)));
-    state.handle.setAttribute('aria-valuetext', this.resizeValueText(restored));
-  }
-
-  private cancelResizeGesture(): void {
-    const state = this.resizeState;
-    this.resizeState = undefined;
-    this.resizePointer.stop();
-    if (!state) return;
-    state.handle.removeAttribute('data-resizing');
-    this.rollbackResizePreview(state);
-  }
-
   private syncLayoutGeometry(): void {
-    // Reset before anything below measures, so every reading this pass sees the new columns fully
-    // rendered (no paint happens in between, so a tier that must hide again never flickers).
-    if (this.priorityMeasurementStale) this.resetPriorityMeasurement();
+    // Measure all new columns before reapplying hidden tiers in the same frame.
+    if (this.#geometry.prioritiesStale) this.#geometry.resetPriorities();
     const writes: (() => void)[] = [];
-    this.syncAutoScrollMode(writes);
+    this.#geometry.syncAutoScrollMode(writes);
     this.applyStickyOffsets(writes);
-    this.syncResizeHandleValues(writes);
-    // Stacking is decided first, so a table about to show every field as a card hides none of them.
-    // Cards turning back into a grid still measure as cards here; the update that renders the grid
-    // schedules the pass that measures its columns.
+    this.resize.syncResizeHandleValues(writes);
+    // Cards show every field. When switching back to a grid, wait for the grid render before measuring
+    // columns.
     const wasStacked = this.stacked;
     this.syncAutoStack();
-    if (!wasStacked || this.stacked) this.recomputeHiddenPriorityColumns(writes);
+    if (!wasStacked || this.stacked) this.#geometry.measurePriorities(writes, this.stacked);
     for (const apply of writes) apply();
   }
 
@@ -1811,12 +1411,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (stacked !== this.autoStacked) this.autoStacked = stacked;
   }
 
-  /** Coalesces however many `resizeObserver` callback ticks land in one animation frame (an
-   *  animated/dragged ancestor resize can fire the observer once per frame) into a single
-   *  read+write pass, instead of re-running `recomputeHiddenPriorityColumns()` / `applyStickyOffsets()` /
-   *  `syncResizeHandleValues()` -- each its own DOM query plus per-element measurement -- on every
-   *  tick. A second tick that lands while a frame is already pending is a no-op; the id resets once
-   *  the scheduled frame runs, so the very next tick after that schedules a fresh one. */
+  /** Coalesce observer notifications into one layout pass per animation frame. */
   private scheduleLayoutSync = (): void => {
     if (this.layoutFrame) return;
     const owner = this.ownerDocument.defaultView;
@@ -1833,8 +1428,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // A grid with no accessible name is a real a11y defect but silently renders. The shared
-    // development diagnostic is page-bounded and production-silent.
     if (!this.hasAttribute('aria-label') && !this.caption) {
       devWarnOnce(
         MISSING_ACCESSIBLE_NAME_WARNING,
@@ -1858,17 +1451,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       });
     }
     this.resizeObserver = observer;
-    // A reconnect re-creates the observer above but the shadow root content
-    // survives across disconnect/reconnect (Lit doesn't tear down the shadow
-    // root) — re-observe [part='base'] here if it already exists from before
-    // the disconnect, and the sticky-column header cells along with it
-    // (disconnectedCallback() cleared observedHeaders, and observeHeaders()
-    // otherwise only runs from updated(), which a pure DOM move never
-    // triggers — a header resize between reconnect and the next update would
-    // go unnoticed). On the very first mount connectedCallback() fires
-    // *before* Lit's first render, so [part='base'] doesn't exist yet and
-    // this is a no-op; updated() below (which always runs after render, first
-    // paint included) covers that case instead.
+    // A DOM move can reconnect without rendering. Reobserve the surviving base, table and headers now.
+    // On first mount updated handles them after render.
     const base = this.renderRoot?.querySelector('[part="base"]');
     if (base) {
       this.observeBase(base);
@@ -1879,7 +1463,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.cancelResizeGesture();
+    this.resize.cancel();
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     const frame = this.layoutFrame;
@@ -1911,8 +1495,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (!this.loadingMore) this.emit('lr-load-more');
   }
 
-  /** Observes the rendered `[part='base']`, releasing a previous one even when the current render
-   *  has none (the empty state), so a detached base is never retained. */
+  /** Release the previous base even when the empty state provides no replacement. */
   private observeBase(base: Element | undefined): void {
     if (this.observedBase === base) return;
     if (this.observedBase) this.resizeObserver?.unobserve(this.observedBase);
@@ -1927,25 +1510,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.observedTable = table;
   }
 
-  /** Applies the opt-in responsive scroll policy from rendered geometry. A one-pixel tolerance
-   *  absorbs CSSOM's integer rounding of fractional layouts, matching the library's other
-   *  overflow-aware controls. The existing `'self'` mode never retains this internal
-   *  measurement marker, so their established CSS remains authoritative. */
-  private syncAutoScrollMode(writes: (() => void)[]): void {
-    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    if (!base) return;
-    const overflows =
-      (this.scrollMode === 'auto' || this.scrollMode === 'page') &&
-      base.scrollWidth - base.clientWidth > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
-    const apply = () => base.toggleAttribute('data-scroll-overflow', overflows);
-    writes.push(apply);
-  }
-
   private observeHeaders(): void {
-    // The same cells that measure each column, so a `without-header-row` table's sticky offsets
-    // and resize values still follow column size changes.
+    // Without a header row, observe the same body cells used for sticky and resize measurements.
     const headers = new Set<Element>(
-      this.columns.some((column) => column.sticky || column.resizable) ? this.columnMeasureCells() : []
+      this.columns.some((column) => column.sticky || column.resizable) ? this.#geometry.columnMeasureCells() : []
     );
     for (const header of this.observedHeaders) {
       if (!headers.has(header)) {
@@ -1961,287 +1529,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
   }
 
-  /** Every currently-rendered `<th>` sharing `tier` -- usually one, but `columns` may declare more
-   *  than one column at the same tier, and they hide/reveal together. */
-  private priorityTierHeaders(tier: 'low' | 'medium'): HTMLElement[] {
-    return this.columnMeasureCells(`[data-priority="${tier}"]`);
-  }
-
-  /** The cells that measure each column: the header strip's, or -- while `without-header-row`
-   *  omits it -- the first rendered body row's, which share the same column boxes. */
-  private columnMeasureCells(qualifier = ''): HTMLElement[] {
-    if (!this.withoutHeaderRow) {
-      return [...this.renderRoot.querySelectorAll<HTMLElement>(`${HEADER_CELL_SELECTOR}${qualifier}`)];
-    }
-    const row = this.renderRoot.querySelector('tbody > tr:has(> [data-col-key])');
-    return [...(row?.querySelectorAll<HTMLElement>(`:scope > [data-col-key]${qualifier}`) ?? [])];
-  }
-
-  /** Widths cached for the previous `columns` describe columns that may no longer exist (or now
-   *  render different content), so a `columns` change discards them and the tier decision is
-   *  measured afresh from a fully rendered grid. */
-  private priorityMeasurementStale = false;
-
-  private resetPriorityMeasurement(): void {
-    this.priorityMeasurementStale = false;
-    this.priorityTierNaturalWidth.clear();
-    this.alwaysVisibleNaturalWidth = undefined;
-    this.priorityTierHiddenAllocation.clear();
-    this.priorityTierRevealAllocation.clear();
-    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    base?.removeAttribute('data-hide-priority-low');
-    base?.removeAttribute('data-hide-priority-medium');
-  }
-
-  /** Recomputes the measured-overflow priority-hide state from the live DOM: writes
-   *  `data-hide-priority-low`/`-medium` on `[part='base']` (table.styles.ts's replacement for a
-   *  fixed `@container` breakpoint), and separately tracks whether the reveal/hide toggle remains
-   *  useful while force-visible. Shares its overflow signal -- `[part='base']`'s `scrollWidth` versus
-   *  its `clientWidth` -- with `syncAutoScrollMode()`'s `scroll-mode="auto"` check, so the two
-   *  responsive systems key off the same measurement instead of disagreeing about whether the table
-   *  is actually too wide for its container. A tier hides only once hiding it would actually help:
-   *  `'low'` first (reconstructing the fully-visible width from every group's cached natural width
-   *  below), then `'medium'` on top of that if the table would still overflow with just `'low'` gone.
-   *  Writing the same decision this function already reached is a no-op `toggleAttribute()` call,
-   *  which keeps the `ResizeObserver` round-trip this triggers (hiding a column changes
-   *  `[part='base']`'s/`[part='table']`'s own measured size) a fixed point rather than a layout
-   *  thrash: the next pass reconstructs the same full width from the same cached natural widths,
-   *  reaches the same decision, and writes nothing further -- in either direction, hiding or
-   *  restoring. Called from `updated()` (covers a change driven by
-   *  `columns`/`rows`/`priorityColumnsVisible` rather than a container resize) and
-   *  from the `ResizeObserver` callback (covers a container resize with no
-   *  Lit-tracked property change at all). */
-  private recomputeHiddenPriorityColumns(writes: (() => void)[]): void {
-    // A stacked card shows every field, so nothing is priority-hidden while stacked.
-    const stacked = this.stacked;
-    const hasLowColumn = !stacked && this.columns.some((col) => col.priority === 'low');
-    const hasMediumColumn = !stacked && this.columns.some((col) => col.priority === 'medium');
-    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-
-    if (!hasLowColumn && !hasMediumColumn) {
-      this.priorityTierNaturalWidth.clear();
-      this.alwaysVisibleNaturalWidth = undefined;
-      this.priorityTierHiddenAllocation.clear();
-      this.priorityTierRevealAllocation.clear();
-      const visible = this.activeColKey === null ? [] : this.visibleHeaders();
-      const apply = () => {
-        base?.removeAttribute('data-hide-priority-low');
-        base?.removeAttribute('data-hide-priority-medium');
-        this.rehomeFocusedColumn(visible);
-      };
-      writes.push(apply);
-      if (this.priorityToggleAvailable) this.priorityToggleAvailable = false;
-      if (this.hasHiddenPriorityColumns) this.hasHiddenPriorityColumns = false;
-      return;
-    }
-
-    // Not laid out at all (e.g. mid-render, or an ancestor currently hides the table) -- nothing
-    // measured here carries a signal, so leave the previous decision (attributes, cached widths, the
-    // two public properties) exactly as they were rather than guessing from it.
-    if (!base || base.clientWidth <= 0) {
-      this.rehomeFocusedColumn();
-      return;
-    }
-
-    // Trustworthy only while nothing rendered has spare room to stretch into -- see
-    // `alwaysVisibleNaturalWidth`'s doc comment. Computed from whatever the PREVIOUS pass left
-    // rendered, before any of this pass's own attribute writes below take effect.
-    const genuineOverflow = base.scrollWidth - base.clientWidth > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
-
-    const lowHeaders = hasLowColumn ? this.priorityTierHeaders('low') : [];
-    const mediumHeaders = hasMediumColumn ? this.priorityTierHeaders('medium') : [];
-    const refreshNaturalWidth = (tier: 'low' | 'medium', headers: HTMLElement[]): boolean => {
-      if (headers.length === 0) return false;
-      const currentlyHidden = headers.every((header) => header.offsetParent === null);
-      // Gated on `genuineOverflow`, not just visibility: a visible tier sharing the table with an
-      // already-hidden sibling can itself be stretched to fill the room that sibling vacated, so a
-      // live reading is only trusted on a pass where nothing has spare room to stretch into.
-      if (!currentlyHidden && genuineOverflow) {
-        const width = headers.reduce((sum, header) => sum + header.getBoundingClientRect().width, 0);
-        if (width > 0) this.priorityTierNaturalWidth.set(tier, width);
-      }
-      return currentlyHidden;
-    };
-    const lowActuallyHidden = refreshNaturalWidth('low', lowHeaders);
-    const mediumActuallyHidden = refreshNaturalWidth('medium', mediumHeaders);
-
-    if (genuineOverflow) {
-      // Structural columns have no data-col-key, but still consume width after priority columns
-      // hide. Omitting them underestimates the full grid and can alternate hide/reveal indefinitely.
-      const alwaysHeaders = [...(this.withoutHeaderRow
-        ? this.renderRoot.querySelector('tbody > tr:has(> [data-col-key])')?.querySelectorAll<HTMLElement>(':scope > *') ?? []
-        : this.renderRoot.querySelectorAll<HTMLElement>('[part="head"] > tr > th'))].filter(
-        (header) => !header.hasAttribute('data-priority')
-      );
-      const alwaysWidth = alwaysHeaders.reduce((sum, header) => sum + header.getBoundingClientRect().width, 0);
-      if (alwaysWidth > 0) this.alwaysVisibleNaturalWidth = alwaysWidth;
-    }
-
-    const lowNaturalWidth = this.priorityTierNaturalWidth.get('low') ?? 0;
-    const mediumNaturalWidth = this.priorityTierNaturalWidth.get('medium') ?? 0;
-    const anyTierHidden = lowActuallyHidden || mediumActuallyHidden;
-    const fullWidth = anyTierHidden
-      ? (this.alwaysVisibleNaturalWidth ?? 0) + lowNaturalWidth + mediumNaturalWidth
-      : base.scrollWidth;
-    const overflowAtFull = fullWidth - base.clientWidth;
-
-    const measuredLow = hasLowColumn && overflowAtFull > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
-    const overflowAfterLow = measuredLow ? overflowAtFull - lowNaturalWidth : overflowAtFull;
-    const measuredMedium = hasMediumColumn && overflowAfterLow > TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
-
-    // `'medium'` settles first so that a medium tier held hidden below also keeps `'low'` hidden:
-    // `'low'` always goes first, whichever rule is holding the higher tier back.
-    const allocation = base.offsetWidth;
-    const needsMedium = this.settlePriorityTier(base, 'medium', measuredMedium, mediumActuallyHidden, allocation, writes);
-    const needsLow = this.settlePriorityTier(
-      base,
-      'low',
-      hasLowColumn && (measuredLow || needsMedium),
-      lowActuallyHidden,
-      allocation,
-      writes
-    );
-    if (this.activeColKey !== null) {
-      const visible = this.visibleHeaders().filter(header => this.priorityColumnsVisible ||
-        !(header.dataset['priority'] === 'low' && needsLow) &&
-        !(header.dataset['priority'] === 'medium' && needsMedium));
-      const apply = () => this.rehomeFocusedColumn(visible);
-      writes.push(apply);
-    }
-
-    // The rendered state the two writes above produce: `[part='base'][data-force-visible]` (rendered
-    // from `priorityColumnsVisible`) makes both hide rules inert regardless of which tiers are
-    // marked, exactly like table.styles.ts's own `:not([data-force-visible])` guard.
-    const toggleAvailable = needsLow || needsMedium;
-    const anyPriorityHidden = toggleAvailable && !this.priorityColumnsVisible;
-    if (this.priorityToggleAvailable !== toggleAvailable) {
-      this.priorityToggleAvailable = toggleAvailable;
-    }
-    if (this.hasHiddenPriorityColumns !== anyPriorityHidden) {
-      this.hasHiddenPriorityColumns = anyPriorityHidden;
-    }
-  }
-
-  /** Writes one tier's hide decision to `[part='base']` and returns it. A measured need to hide
-   *  always wins. Without one, a tier that is actually hidden stays hidden while the allocation is no
-   *  wider than the width it was hidden at (`priorityTierHiddenAllocation`), so a pass the hide itself
-   *  triggered cannot undo it; a force-visible tier renders anyway, so its live measurement decides
-   *  alone. A re-admission is remembered until the next measured pass, which raises the tier's
-   *  hidden-at width to the re-admission's own allocation if it has to hide the tier again. */
-  private settlePriorityTier(
-    base: HTMLElement,
-    tier: 'low' | 'medium',
-    measured: boolean,
-    actuallyHidden: boolean,
-    allocation: number,
-    writes: (() => void)[]
-  ): boolean {
-    const attribute = tier === 'low' ? 'data-hide-priority-low' : 'data-hide-priority-medium';
-    const wasMarked = base.hasAttribute(attribute);
-    const revealedAt = this.priorityTierRevealAllocation.get(tier);
-    this.priorityTierRevealAllocation.delete(tier);
-    const hiddenAt = this.priorityTierHiddenAllocation.get(tier);
-    const held =
-      actuallyHidden && hiddenAt !== undefined && allocation <= hiddenAt + TABLE_SCROLL_OVERFLOW_TOLERANCE_PX;
-    const hide = measured || held;
-    if (hide) {
-      if (!wasMarked || hiddenAt === undefined) {
-        this.priorityTierHiddenAllocation.set(tier, Math.max(allocation, revealedAt ?? allocation));
-      }
-    } else {
-      this.priorityTierHiddenAllocation.delete(tier);
-      if (wasMarked && actuallyHidden) this.priorityTierRevealAllocation.set(tier, allocation);
-    }
-    const apply = () => base.toggleAttribute(attribute, hide);
-    writes.push(apply);
-    return hide;
-  }
-
-  private rehomeFocusedColumn(headers?: HTMLElement[]): void {
-    if (this.activeColKey === null) return;
-    const visible = headers ?? this.visibleHeaders();
-    if (visible.length === 0) return;
-    if (!visible.some((header) => header.dataset['colKey'] === this.activeColKey)) {
-      // Safe: length === 0 returned above, and every visible header matches HEADER_CELL_SELECTOR,
-      // which requires data-col-key.
-      this.activeColKey = visible[0]!.dataset['colKey']!;
-    }
-  }
-
-  private keyOf(row: T, index: number): string | number | undefined {
-    try {
-      const key: unknown = this.rowKey ? this.rowKey(row) : index;
-      if (typeof key === 'string') return key.trim().length === 0 ? undefined : key;
-      // NaN and the infinities are no stable identity: they collapse to null in JSON event details.
-      return typeof key === 'number' && Number.isFinite(key) ? key : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** The one identity projection shared by filtering, sorting, pagination, focus, actions, events,
-   * totals, and rendering. Identity is resolved once per source occurrence and retained on the
-   * entry, so a stateful `rowKey` callback cannot make those consumers disagree within one model. */
-  private cachedCanonicalRowEntries: TableRowEntry<T>[] | null = null;
-  private canonicalRowEntriesInputs: {
-    rows: readonly T[];
-    rowKey: ((row: T) => string | number) | undefined;
-  } | null = null;
-  private canonicalRowEntries(): TableRowEntry<T>[] {
-    const inputs = this.canonicalRowEntriesInputs;
-    if (
-      this.cachedCanonicalRowEntries !== null &&
-      inputs?.rows === this.rows &&
-      inputs.rowKey === this.rowKey
-    ) {
-      return this.cachedCanonicalRowEntries;
-    }
-    const entries: TableRowEntry<T>[] = [];
-    const seen = new Set<string>();
-    this.rows.forEach((row, index) => {
-      const key = this.keyOf(row, index);
-      if (key === undefined) return;
-      const encoded = encodeKey(key);
-      if (seen.has(encoded)) return;
-      seen.add(encoded);
-      entries.push({ row, index, key, token: encoded });
-    });
-    this.canonicalRowEntriesInputs = { rows: this.rows, rowKey: this.rowKey };
-    this.cachedCanonicalRowEntries = entries;
-    return entries;
-  }
-
-  private readonly matchEntries = createInputMemo((
-    entries: TableRowEntry<T>[], filter: LyraTable<T>['filter'], text: string, locale: string
-  ): TableRowEntry<T>[] => {
-    if (text === '') return entries;
-    const stringify = createFilterStringifier();
-    const normalized = prepareNeedle(text, locale);
-    return entries.filter((entry) => {
-      if (filter) return Reflect.apply(filter, this, [entry.row, text]);
-      let haystack = entry.search?.locale === locale ? entry.search.text : undefined;
-      if (haystack === undefined) {
-        haystack = foldSearchText(stringify(entry.row), locale);
-        if (isImmutableSearchRow(entry.row)) entry.search = { locale, text: haystack };
-      }
-      return haystack.includes(normalized);
-    });
-  });
-
-  private matchingEntries(): TableRowEntry<T>[] {
-    const text = (this.filterText ?? '').trim();
-    const locale = text === '' ? '' : this.effectiveLocale;
-    return this.matchEntries(this.sortedCanonicalEntries(), this.filter, text, locale);
-  }
-
-  /** Read-time-safe view of `pageSize` -- finite, truncated and bounded to 1..500. */
   private get normalizedPageSize(): number {
     return finiteInteger(this.pageSize, DEFAULT_PAGE_SIZE, 1, MAX_PAGE_SIZE);
   }
 
-  /** Placeholder row count actually rendered by `loadingAppearance="skeleton"`. An explicit,
-   *  positive `skeletonRows` wins after applying the shared bound; otherwise the count is derived
-   *  from the normalized `pageSize` under the same bound. */
+  /** Cap explicit positive skeletonRows or derive a bounded count from pageSize. */
   private get effectiveSkeletonRows(): number {
     const explicit = finiteCount(this.skeletonRows, 0, MAX_SKELETON_ROWS);
     if (explicit > 0) return explicit;
@@ -2249,16 +1541,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return pageSize === DEFAULT_PAGE_SIZE ? DEFAULT_SKELETON_ROWS : Math.min(pageSize, MAX_SKELETON_ROWS);
   }
 
-  /** `totalItems: -1` (the default) is a sentinel meaning "derive from filtered rows" -- normalize
-   *  first so a non-finite/garbage `totalItems` degrades to that same derived-count fallback
-   *  instead of propagating NaN, while a genuine non-negative value is still honored verbatim. */
+  /** Negative and non-finite totals fall back to the filtered row count. */
   private get matchingTotalItems(): number {
     const totalItems = finiteInteger(this.totalItems, -1);
-    return totalItems >= 0 ? totalItems : this.matchingEntries().length;
+    return totalItems >= 0 ? totalItems : this.view.matchingEntries().length;
   }
 
-  /** `unknownTotal`, gated to the one mode it applies to -- client mode always knows the exact row
-   *  count it is slicing, so it never enters the nested `<lr-pagination>`'s indeterminate layout. */
+  /** Only server pagination can have an unknown total. */
   private get serverUnknownTotal(): boolean {
     return this.paginationMode === 'server' && this.unknownTotal;
   }
@@ -2268,134 +1557,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return pageSize > 0 ? Math.ceil(this.matchingTotalItems / pageSize) : 0;
   }
 
-  /** Read-time-safe view of `page`, clamped to `[1, pageCount]`. */
   private get appliedPage(): number {
     if (this.pageCount === 0) return 1;
     return finiteInteger(this.page, 1, 1, this.pageCount);
-  }
-
-  private sortedCanonicalEntries(): TableRowEntry<T>[] {
-    const entries = this.canonicalRowEntries();
-    if (this.sortMode !== 'client' || this.sortKey === '') return entries;
-    const column = this.columnsByKey.get(this.sortKey);
-    if (!column?.sortable) return entries;
-    return this.sortEntries(entries, column, this.sortDir, this.effectiveLocale, this.groupBy);
-  }
-
-  private readonly sortEntries = createInputMemo((
-    entries: TableRowEntry<T>[], column: TableColumn<T>, direction: TableSortDirection,
-    locale: string, groupBy: LyraTable<T>['groupBy']
-  ): TableRowEntry<T>[] => {
-    const dir = direction === 'desc' ? -1 : 1;
-    // Evaluate caller accessors once per row, outside the comparator.
-    const decorated = entries.map((entry) => {
-      const raw =
-        typeof column.sortValue === 'function'
-          ? column.sortValue(entry.row)
-          : typeof column.cell === 'function'
-            ? String(column.cell(entry.row) ?? '')
-            : '';
-      return { entry, value: typeof raw === 'number' && !Number.isFinite(raw) ? null : raw };
-    });
-    const compare = (
-      a: { value: string | number | null | undefined },
-      b: { value: string | number | null | undefined }
-    ): number => compareNullable(a.value, b.value, dir, locale);
-    if (groupBy === undefined) {
-      decorated.sort(compare);
-      return decorated.map((decoration) => decoration.entry);
-    }
-
-    const buckets = new Map<string | number, typeof decorated>();
-    for (const decoration of decorated) {
-      const groupKey = groupBy(decoration.entry.row);
-      const bucket = buckets.get(groupKey);
-      if (bucket === undefined) buckets.set(groupKey, [decoration]);
-      else bucket.push(decoration);
-    }
-    const ordered = [...buckets.values()];
-    // When each group has one sort value, sort the groups to keep even that sort meaningful.
-    const constantWithinEveryGroup = ordered.every((bucket) =>
-      bucket.every((decoration) => compare(decoration, bucket[0]!) === 0)
-    );
-    if (constantWithinEveryGroup) ordered.sort((a, b) => compare(a[0]!, b[0]!));
-    const sorted: TableRowEntry<T>[] = [];
-    for (const bucket of ordered) {
-      if (!constantWithinEveryGroup) bucket.sort(compare);
-      for (const decoration of bucket) sorted.push(decoration.entry);
-    }
-    return sorted;
-  });
-
-  /** One subtotal per contiguous group run, keyed by the run's last row key; see `groupFooter`. */
-  private readonly groupFooterValues = createInputMemo((
-    entries: TableRowEntry<T>[], groupBy: (row: T) => string | number, groupFooter: TableGroupFooter<T>,
-    columns: readonly TableColumn<T>[], grandTotal: LyraTable<T>['grandTotal'], withRowTotal: boolean,
-    _locale: string
-  ): Map<string | number, { cells: unknown[]; total: unknown }> => {
-    const footers = new Map<string | number, { cells: unknown[]; total: unknown }>();
-    if (groupFooter === true && !columns.some((col) => col.footer)) return footers;
-    const keys = entries.map((entry) => groupBy(entry.row));
-    let start = 0;
-    for (let index = 1; index <= entries.length; index++) {
-      if (index < entries.length && sameGroupKey(keys[index], keys[start])) continue;
-      const rows: readonly T[] = Object.freeze(entries.slice(start, index).map((entry) => entry.row));
-      const groupKey = keys[start]!;
-      const last = entries[index - 1]!;
-      start = index;
-      if (groupFooter === true) {
-        footers.set(last.key, {
-          cells: columns.map((col) => (col.footer ? col.footer.call(col, rows) : '')),
-          total: withRowTotal && grandTotal ? grandTotal.call(this, rows) : '',
-        });
-        continue;
-      }
-      if (typeof groupFooter !== 'function') continue;
-      const record = groupFooter(groupKey, rows);
-      if (record === null || typeof record !== 'object') continue;
-      footers.set(last.key, {
-        cells: columns.map((col) => (Object.hasOwn(record, col.key) ? record[col.key] : '')),
-        total: '',
-      });
-    }
-    return footers;
-  });
-
-  private readonly pageEntries = createInputMemo((entries: TableRowEntry<T>[], start: number, size: number) =>
-    entries.slice(start, start + size));
-
-  private renderedEntries(): TableRowEntry<T>[] {
-    const entries = this.matchingEntries();
-    const size = this.normalizedPageSize;
-    const start = this.paginationMode === 'server' ? 0 : (this.appliedPage - 1) * size;
-    return this.pageEntries(entries, start, size);
-  }
-
-  private readonly publicRowsMemo = new WeakMap<TableRowEntry<T>[], readonly T[]>();
-  private publicRows(entries: TableRowEntry<T>[]): readonly T[] {
-    let rows = this.publicRowsMemo.get(entries);
-    if (!rows) {
-      rows = Object.freeze(entries.map(entry => entry.row));
-      this.publicRowsMemo.set(entries, rows);
-    }
-    return rows;
-  }
-
-  private aggregateRows?: readonly T[];
-  private aggregateColumns?: readonly TableColumn<T>[];
-  private aggregateLocale?: string;
-  private readonly aggregateValues = new Map<object, unknown>();
-  private aggregate(callback: ((rows: readonly T[]) => unknown) | undefined, key: object = callback!, receiver: object = this): unknown {
-    if (!callback) return '';
-    const rows = this.viewRows;
-    if (rows !== this.aggregateRows || this.columns !== this.aggregateColumns || this.effectiveLocale !== this.aggregateLocale) {
-      this.aggregateRows = rows;
-      this.aggregateColumns = this.columns;
-      this.aggregateLocale = this.effectiveLocale;
-      this.aggregateValues.clear();
-    }
-    if (!this.aggregateValues.has(key)) this.aggregateValues.set(key, callback.call(receiver, rows));
-    return this.aggregateValues.get(key);
   }
 
   private renderGroupFooter(
@@ -2416,13 +1580,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  open, ...) costs nothing extra here. Returns the same frozen array until its inputs change: mutating what this returns
    *  cannot reach or corrupt the table's own internal state. */
   get viewRows(): readonly T[] {
-    return this.publicRows(this.matchingEntries());
+    return this.view.publicRows(this.view.matchingEntries());
   }
 
   /** `viewRows` sliced to the page currently rendered in `<tbody>` -- exactly the rows on screen
    *  right now. Same defensive-copy guarantee as `viewRows`. */
   get pageRows(): readonly T[] {
-    return this.publicRows(this.renderedEntries());
+    return this.view.publicRows(this.view.renderedEntries());
   }
 
   private onFilterInput = (event: Event): void => {
@@ -2431,10 +1595,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.filterText = input.value;
     this.emit('lr-filter-change', Object.freeze({ filterText: this.filterText }));
   };
-  // The native `::-webkit-search-cancel-button` reset in table.styles.ts removes the browser's
-  // own clear affordance with no replacement -- this button, firing the same `lr-filter-change`
-  // the field already fires while typing, and the refocus afterward, restore a real one-click way
-  // to reset the filter.
+  // The stylesheet hides the native search cancel button. Restore one-click clearing, the filter event
+  // and input focus.
   private onClearFilter = (): void => {
     if (!this.filterText) return;
     this.filterText = '';
@@ -2442,33 +1604,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.emit('lr-filter-change', Object.freeze({ filterText: '' }));
     if (retainsFocus()) this.renderRoot.querySelector<HTMLInputElement>('[part="filter"]')?.focus();
   };
-  private onEditorInput = (event: Event): void => {
-    event.stopPropagation();
-    const input = event.currentTarget as HTMLInputElement;
-    if (input.type === 'text') {
-      if (input.value) input.dir = 'auto';
-      else input.removeAttribute('dir');
-    }
-  };
-  /** One row's `cellStyle(row)` result; a throwing callback styles nothing rather than failing the
-   *  whole render. */
-  private readCellStyle(column: TableColumn<T>, row: T): unknown {
-    try {
-      return column.cellStyle?.(row);
-    } catch {
-      return undefined;
-    }
-  }
-  private stopOwnedEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
-  private relayEditorFocusEvent = (event: FocusEvent): void => {
-    event.stopPropagation();
-    relayNativeEvent(this, event);
-  };
-
-  /** Proposes `lr-before-page-change` for a nested-pager request and vetoes the pager's own event
-   *  when a listener cancels it or changes the paging inputs in the meantime. */
+  /** Veto the nested request if a listener cancels lr-before-page-change or changes paging inputs. */
   private proposePageChange(event: CustomEvent<unknown>, requested: number, size: number): void {
     event.stopPropagation();
     const { page, pageSize, rows, totalItems, paginationMode, filterText, unknownTotal, hasNext } = this;
@@ -2497,8 +1633,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.emit('lr-page-change', Object.freeze({ page, pageSize, offset: (page - 1) * pageSize }));
   };
 
-  /** Whether the opt-in page-size selector must stay reachable: some listed size smaller than the
-   *  matching row count would page the rows, even when the applied size fits them on one page. */
+  /** Keep smaller page sizes reachable even when all rows fit on the current page. */
   private get pageSizeSelectorNeeded(): boolean {
     const smallest = this.pageSizeOptions[0];
     return smallest !== undefined && Math.min(smallest, this.normalizedPageSize) < this.matchingTotalItems;
@@ -2509,139 +1644,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const { page } = (event as CustomEvent<{ page: number; pageSize?: number }>).detail;
     const size = this.normalizedPageSize;
     if (this.paginationMode === 'client') this.page = page;
-    // Same `{ page, pageSize, offset }` shape as the nested pager and `lr-before-page-change`, so an
-    // offset/limit back end reads `detail.offset` without converting page numbers by hand.
     this.emit('lr-page-change', Object.freeze({ page, pageSize: size, offset: (page - 1) * size }));
   };
 
-  /** The header that owns the header row's `tabindex="0"`. Event handlers pass nothing and read
-   *  live layout (`visibleHeaders()`); `render()` passes `displayedColumnKeys()`, which derives the
-   *  same answer from this element's own priority-hide markers without forcing a layout. */
-  private focusedColKey(displayed?: readonly string[]): string | null {
-    const visibleKeys =
-      displayed ??
-      this.visibleHeaders()
-        .map((el) => el.dataset['colKey'])
-        .filter((key): key is string => key !== undefined && this.columnsByKey.has(key));
-    if (this.activeColKey !== null && this.columnsByKey.has(this.activeColKey)) {
-      if (visibleKeys.length === 0 || visibleKeys.includes(this.activeColKey)) return this.activeColKey;
-    }
-    return visibleKeys[0] ?? this.columns[0]?.key ?? null;
-  }
-
-  /** Column keys in header order, minus the priority tiers `[part='base']` currently hides (the
-   *  markers `recomputeHiddenPriorityColumns()` writes; `priorityColumnsVisible` overrides them). */
-  private displayedColumnKeys(): string[] {
-    const base = this.renderRoot?.querySelector?.('[part="base"]');
-    const hides = !this.priorityColumnsVisible && !this.stacked;
-    const hideLow = hides && Boolean(base?.hasAttribute('data-hide-priority-low'));
-    const hideMedium = hides && Boolean(base?.hasAttribute('data-hide-priority-medium'));
-    return this.columns
-      .filter((col) => !(hideLow && col.priority === 'low') && !(hideMedium && col.priority === 'medium'))
-      .map((col) => col.key);
-  }
-
-  /** The body row that currently owns `tabindex="0"`. */
-  private focusedRowKey(): string | null {
-    if (this.activeRowKey !== null && this.rowsByKey.has(this.activeRowKey)) {
-      return this.activeRowKey;
-    }
-    const selectedKey = this._selectedKeys.values().next().value as string | number | undefined;
-    if (selectedKey !== undefined) {
-      const selected = encodeKey(selectedKey);
-      if (this.rowsByKey.has(selected)) return selected;
-    }
-    const first = this.renderedEntries()[0];
-    return first ? encodeKey(first.key) : null;
-  }
-
-  private rowsAffectingRovingFocusChanged(changed: PropertyValues): boolean {
-    return (
-      changed.has('rows') ||
-      changed.has('rowKey') ||
-      changed.has('filterText') ||
-      changed.has('filter') ||
-      changed.has('page') ||
-      changed.has('pageSize') ||
-      changed.has('paginationMode') ||
-      changed.has('totalItems') ||
-      changed.has('columns') ||
-      changed.has('sortKey') ||
-      changed.has('sortDir') ||
-      changed.has('sortMode') ||
-      changed.has('groupBy') ||
-      this.rowsLocale !== this.effectiveLocale
-    );
-  }
-
-  /** Captures a direct header/row focus owner before `repeat()` moves or removes it. Nested
-   * controls and persistent editors deliberately do not qualify: they own their own focus
-   * contracts, and the editor restoration path below handles the one supported moved-node case. */
-  private captureRovingFocus(changed: PropertyValues): void {
-    this.rovingFocusSnapshot = null;
-    const active = shadowFocusTarget(this);
-    if (!isHtmlElement(active)) return;
-
-    if (changed.has('columns') && active.matches(HEADER_CELL_SELECTOR)) {
-      const headers = this.visibleHeaders();
-      const key = active.dataset['colKey'];
-      const index = headers.indexOf(active);
-      if (key !== undefined && index >= 0) {
-        this.rovingFocusSnapshot = { kind: 'header', key, index, targetKey: null, element: active };
-      }
-      return;
-    }
-
-    if (!this.rowsAffectingRovingFocusChanged(changed)) return;
-    // A row, or one of its own focusable body cells (an editable cell's focus stop) -- never a
-    // control nested inside a cell, which owns its own focus.
-    const cell = active.matches(BODY_CELL_SELECTOR) ? active : null;
-    const row = cell ? (cell.parentNode as Element | null) : active;
-    if (!row?.matches?.('tbody tr[data-row-key]')) return;
-    const renderedRows = [...this.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
-    const key = (row as HTMLElement).dataset['rowKey'];
-    const index = renderedRows.indexOf(row as HTMLElement);
-    if (key === undefined || index < 0) return;
-    const columnKey = cell?.dataset['colKey'];
-    this.rovingFocusSnapshot = cell && columnKey !== undefined
-      ? { kind: 'cell', key, index, targetKey: null, element: active, columnKey }
-      : { kind: 'row', key, index, targetKey: null, element: active };
-  }
-
-  /** Resolves the captured key against the new controlled collection before render, so the new
-   * DOM immediately assigns `tabindex="0"` to the member `updated()` will focus. */
-  private resolveRovingFocusTarget(): void {
-    const snapshot = this.rovingFocusSnapshot;
-    if (snapshot === null) return;
-    // Header focus can only move among the headers that will actually render (priority-hidden
-    // ones are `display: none` and cannot take focus).
-    const keys = snapshot.kind === 'header' ? this.displayedColumnKeys() : [...this.rowsByKey.keys()];
-    snapshot.targetKey = keys.includes(snapshot.key)
-      ? snapshot.key
-      : keys[Math.min(snapshot.index, keys.length - 1)] ?? null;
-    if (snapshot.kind === 'header') this.activeColKey = snapshot.targetKey;
-    else this.activeRowKey = snapshot.targetKey;
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.themedResizeMinWidth = undefined;
-    if ((changed.has('loading') || changed.has('loadingAppearance')) && this.retainsRowsDuringLoad &&
-        shadowFocusTarget(this)?.closest('tbody')) {
-      const grid = this.renderRoot.querySelector<HTMLElement>('[role="grid"]');
-      // A header can be priority-hidden (`display: none`), and focusing it would silently drop focus
-      // to the document; only a rendered header qualifies.
-      const headers = this.visibleHeaders();
-      const target = this.renderRoot.querySelector<HTMLElement>('[part="filter"]') ??
-        headers.find((header) => header.tabIndex === 0) ?? headers[0] ?? grid;
-      if (target === grid && grid) grid.tabIndex = -1;
-      else if (target?.dataset['colKey']) this.activeColKey = target.dataset['colKey'];
-      target?.focus({ preventScroll: true });
-    }
-    const gridFocus = shadowFocusTarget(this);
-    this.gridFocusBeforeUpdate = this.rowsAffectingRovingFocusChanged(changed) && gridFocus?.closest('[role="grid"]')
-      ? gridFocus : null;
-    this.captureRovingFocus(changed);
+    this.resize.themedMinimum = undefined;
+    this.#navigation.beforeUpdate(changed);
     if ((changed.has('maxSelected') || changed.has('selectionMode')) && this._selectedKeys.size > this.multipleSelectionLimit) {
       this.commitSelectedKeys(this.trimSelectedKeys(new Set(this._selectedKeys)));
       if (this.hasUpdated) this.emit('lr-selection-change', Object.freeze({
@@ -2655,16 +1664,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     ) {
       const first = this._selectedKeys.values().next().value as string | number | undefined;
       this.selectedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
-      // Skipped on the very first update -- an already
-      // over-large selectedRowKeys combined with selectionMode="single" at mount is the starting
-      // state, not a live transition, and `changed` lists every property on that first pass.
+      // Initial coercion sets the starting selection silently.
       if (this.hasUpdated) {
         const rowKeys = this.asKeyList(Object.freeze(first === undefined ? [] : [first]));
         this.emit('lr-selection-change', Object.freeze({ selectedRowKeys: rowKeys }));
       }
     }
-    // Unlike the selection coercion this also runs on the first update:
-    // `expansionMode="single"` with a pre-seeded multi-key set must not paint two panels even once.
+    // Enforce single expansion before first paint, even for multiple seeded keys.
     if (
       this.expansionMode === 'single' &&
       this._expandedKeys.size > 1 &&
@@ -2673,229 +1679,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       const first = this._expandedKeys.values().next().value as string | number | undefined;
       this.expandedRowKeys = this.asKeySet(first === undefined ? new Set<string | number>() : new Set([first]));
     }
-    // Restore a persisted `priorityColumnsVisible` preference once, before the first render, so the restored
-    // value folds into the first paint with no follow-up update -- doing this in firstUpdated()
-    // (after the first render) would schedule a second update and trip Lit's dev warning.
-    // localStorage is browser-only, so a hydrating first
-    // render (which must reproduce the server markup) restores right after that render instead.
+    // Restore before first paint to avoid a second Lit update. Hydration must match server markup
+    // first, so defer browser storage reads until after that render.
     this.seedFirstRenderState(this.restorePriorityColumnsVisible);
-    if (changed.has('columns') && this.resizeState) {
-      // A drag whose column was removed or stopped being resizable cannot commit to it.
-      const dragged = this.columnsByKey.get(this.resizeState.key);
-      if (!dragged?.resizable) this.cancelResizeGesture();
-    }
-    // Effective locale can change through an ancestor without a named property update. Reuse
-    // the same invalidation for the visible identity map and its pre-render focus snapshot.
-    if (this.rowsAffectingRovingFocusChanged(changed)) {
-      this.rowsByKey = new Map(
-        this.renderedEntries().map((entry) => [entry.token, entry])
-      );
-      this.rowsLocale = this.effectiveLocale;
-    }
-    this.resolveRovingFocusTarget();
-    if (this.editingCell !== null) {
-      const column = this.columnsByKey.get(this.editingCell.columnKey);
-      if (!this.rowsByKey.has(this.editingCell.rowKey) || normalizedEditTrigger(column?.editTrigger) !== 'double-click') {
-        this.editingCell = null;
-      }
-    }
-    // A closing double-click editor returns focus to its cell only while it still holds focus. A
-    // blur-driven commit (the user clicked another control) or an `lr-cell-edit` listener that moved
-    // focus has already chosen a destination, which the close must not take back.
-    if (changed.has('editingCell') && this.editingCell === null) {
-      const previous = changed.get('editingCell') as { rowKey: string; columnKey: string } | null | undefined;
-      const editor = previous ? this.editorElementFor(previous.rowKey, previous.columnKey) : null;
-      this.closingEditorHadFocus = editor !== null && shadowFocusTarget(this) === editor;
-      const row = editor?.closest('tr[data-row-key]');
-      this.closingEditorRowIndex = row
-        ? [...this.renderRoot.querySelectorAll('tbody tr[data-row-key]')].indexOf(row)
-        : 0;
-    }
-    // Read *before* render() gets to move the node out from under the focus it currently holds --
-    // by the time updated() runs, "the editor was focused a moment ago" and "the user clicked away
-    // a while ago" are indistinguishable from the DOM alone.
-    this.editorHadFocusBeforeUpdate =
-      this.focusedEditorCell !== null &&
-      shadowFocusTarget(this) ===
-        this.editorElementFor(this.focusedEditorCell.rowKey, this.focusedEditorCell.columnKey);
+    this.resize.checkColumns(changed);
+    this.view.refreshRows(changed);
+    this.#navigation.resolveTarget();
+    this.#editing.beforeUpdate(changed);
   }
 
-  /** Each sticky column's cumulative inline-start offset — the sum of the *rendered
-   *  width* of every earlier sticky column — so multiple sticky columns
-   *  stack left-to-right instead of all pinning to inset-inline-start: 0 and
-   *  overlapping. Table columns are intrinsically sized (not fixed-width), so
-   *  this can't be computed in CSS alone; it requires measuring the actual
-   *  laid-out `offsetWidth` of each earlier sticky column's header cell. */
-  private stickyOffsets(): Map<string, number> {
-    const offsets = new Map<string, number>();
-    // One DOM query, indexed by column key — the width lookup below runs once
-    // per sticky column, and re-querying every header cell for each lookup
-    // would be quadratic in column count. First cell wins on a duplicate key,
-    // matching a first-match linear scan over document order.
-    const headerWidths = new Map<string, number>();
-    for (const el of this.columnMeasureCells()) {
-      const key = el.dataset['colKey'];
-      if (key !== undefined && !headerWidths.has(key)) headerWidths.set(key, el.offsetWidth);
-    }
-    const headerWidth = (key: string): number => headerWidths.get(key) ?? 0;
-    // 'start' columns stack left-to-right in array order; 'end' columns stack right-to-left (reverse array order) so a
-    // trailing sticky column sits flush against the edge and an earlier
-    // 'end' column stacks inward from it -- the mirror image of 'start'.
-    // Both directions share the same --lr-table-sticky-offset custom
-    // property: a column is exclusively 'start' XOR 'end', so there's no
-    // collision, only the CSS rule matching that column's own data-sticky
-    // value ever consumes the value this method wrote for it.
-    let runningStart = 0;
-    for (const col of this.columns) {
-      if (stickyDirection(col.sticky) !== 'start') continue;
-      offsets.set(col.key, runningStart);
-      runningStart += headerWidth(col.key);
-    }
-    let runningEnd = 0;
-    for (let i = this.columns.length - 1; i >= 0; i--) {
-      // The forward loop above has already read every entry's `sticky`, so none is missing.
-      const col = this.columns[i]!;
-      if (stickyDirection(col.sticky) !== 'end') continue;
-      offsets.set(col.key, runningEnd);
-      runningEnd += headerWidth(col.key);
-    }
-    return offsets;
-  }
-
-  /** The heat domain of the last computed filtered rows, columns and scale, so a render that only
-   *  moved focus or hover does not call every `heatValue` again. */
-  private heatDomainCache?: {
-    readonly entries: readonly TableRowEntry<T>[];
-    readonly columns: readonly TableColumn<T>[];
-    readonly min: number | undefined;
-    readonly max: number | undefined;
-    readonly domain: [number, number] | null;
-  };
-
-  private computeHeatDomain(hasHeatTint: boolean): [number, number] | null {
-    if (!hasHeatTint) return null;
-    const entries = this.matchingEntries();
-    const min = this.heatTintScale?.min;
-    const max = this.heatTintScale?.max;
-    const cached = this.heatDomainCache;
-    if (cached && cached.entries === entries && cached.columns === this.columns && Object.is(cached.min, min) && Object.is(cached.max, max)) {
-      return cached.domain;
-    }
-    const domain = this.deriveHeatDomain(entries);
-    this.heatDomainCache = { entries, columns: this.columns, min, max, domain };
-    return domain;
-  }
-
-  /** `[lo, hi]` of every `heatValue` result across every matching row (post-sort, pre-pagination) and
-   *  every `heatValue`-defining column, or `null` when heat-tint mode is off or there's no usable
-   *  domain (no numeric values and no override). A finite `heatTintScale` bound overrides its side;
-   *  with both bounds finite no `heatValue` is read at all. */
-  private deriveHeatDomain(entries: readonly TableRowEntry<T>[]): [number, number] | null {
-    const scaleMin = this.heatTintScale?.min;
-    const scaleMax = this.heatTintScale?.max;
-    const min = typeof scaleMin === 'number' && Number.isFinite(scaleMin) ? scaleMin : undefined;
-    const max = typeof scaleMax === 'number' && Number.isFinite(scaleMax) ? scaleMax : undefined;
-    if (min !== undefined && max !== undefined) return [min, max];
-    const heatColumns = this.columns.filter((col) => col.heatValue !== undefined);
-    let lo = Number.POSITIVE_INFINITY;
-    let hi = Number.NEGATIVE_INFINITY;
-    for (const entry of entries) {
-      for (const col of heatColumns) {
-        const v = this.readHeat(col, entry.row);
-        if (v === null) continue;
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
-    }
-    const resolvedLo = min ?? (lo <= hi ? lo : undefined);
-    const resolvedHi = max ?? (lo <= hi ? hi : undefined);
-    if (resolvedLo === undefined || resolvedHi === undefined) return null;
-    return [resolvedLo, resolvedHi];
-  }
-
-  /** One finite `heatValue` result, or `null`; a throwing accessor means no tint, never a failed render. */
-  private readHeat(col: TableColumn<T>, row: T): number | null {
-    try {
-      const v = col.heatValue?.(row);
-      return typeof v === 'number' && Number.isFinite(v) ? v : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /** This cell's tint share as a CSS percentage string (e.g. `"42.00%"`), or `null` when the column
-   *  has no `heatValue`, the domain is unavailable, or this row's value is missing/non-finite. */
-  private heatShare(col: TableColumn<T>, row: T, domain: [number, number] | null): string | null {
-    if (!col.heatValue || !domain) return null;
-    const v = this.readHeat(col, row);
-    if (v === null) return null;
-    const [lo, hi] = domain;
-    const t = finiteRatio(v, lo, hi);
-    return `${(t * 100).toFixed(2)}%`;
-  }
-
-  private barMaxCache?: {
-    readonly entries: readonly TableRowEntry<T>[];
-    readonly columns: readonly TableColumn<T>[];
-    readonly maxima: ReadonlyMap<string, number>;
-  };
-
-  private readBar(col: TableColumn<T>, row: T): number | null | undefined {
-    try {
-      const v = col.barValue?.(row);
-      return typeof v === 'number' ? v : undefined;
-    } catch {
-      return undefined; // a throwing accessor means no bar, never a failed render
-    }
-  }
-
-  /** Per-column maximum of every finite positive `barValue` across the matching rows. */
-  private barMaxima(): ReadonlyMap<string, number> | null {
-    if (!this.columns.some((col) => col.barValue !== undefined)) return null;
-    const entries = this.matchingEntries();
-    const cached = this.barMaxCache;
-    if (cached && cached.entries === entries && cached.columns === this.columns) return cached.maxima;
-    const maxima = new Map<string, number>();
-    for (const col of this.columns) {
-      if (!col.barValue) continue;
-      let max = 0;
-      for (const entry of entries) {
-        const v = this.readBar(col, entry.row);
-        if (v != null && Number.isFinite(v) && v > max) max = v;
-      }
-      maxima.set(col.key, max);
-    }
-    this.barMaxCache = { entries, columns: this.columns, maxima };
-    return maxima;
-  }
-
-  /** The bar's fill share as a CSS percentage for this cell, or `null` for no bar. */
-  private barShare(col: TableColumn<T>, row: T, maxima: ReadonlyMap<string, number> | null): string | null {
-    if (!col.barValue || !maxima) return null;
-    const v = this.readBar(col, row);
-    if (v == null || !Number.isFinite(v)) return null;
-    // barMaxima() keys every column of these same columns that has a barValue.
-    const max = maxima.get(col.key)!;
-    const t = max > 0 && v > 0 ? Math.min(1, v / max) : 0;
-    return `${(t * 100).toFixed(2)}%`;
-  }
-
-  private renderBarCell(body: unknown, share: string | null): unknown {
-    if (share === null) return body;
-    // An empty share leaves the fill unmarked: the forced-colors data-fill edge would otherwise
-    // paint a two-border stub on an empty track.
-    return html`<span part="bar-cell"><span part="bar-value">${body}</span><span part="bar" aria-hidden="true"><span part="bar-fill" ?data-fill=${share !== EMPTY_BAR_SHARE} style=${styleMap({ '--_lr-table-bar-share': share })}></span></span></span>`;
-  }
-
-  /** Applies stickyOffsets()'s measured per-column offsets as an inline
-   *  `--lr-table-sticky-offset` custom property on every header cell and
-   *  body cell in that column (addressed by the shared `data-col-key`
-   *  attribute). This is a post-render DOM measurement — column widths
-   *  aren't known until after the browser has laid out this update's
-   *  render() output — so it runs from `updated()`, not `willUpdate()`. */
+  /** Apply measured sticky offsets to header and body cells after layout. */
   private applyStickyOffsets(writes: (() => void)[]): void {
     if (!this.columns.some((c) => c.sticky)) return;
-    const offsets = this.stickyOffsets();
+    const offsets = this.#geometry.stickyOffsets();
     const cells = this.renderRoot.querySelectorAll<HTMLElement>('th[data-col-key], td[data-col-key]');
     const apply = () => cells.forEach(el => {
       const key = el.dataset['colKey'];
@@ -2913,7 +1709,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     super.updated(changed);
     ensureLazyChildren(this, 'table');
     if (this.firstUpdateAnnouncementsReady && changed.has('filterText') && this.filterable) {
-      this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.matchingEntries().length }));
+      this.announcements.announcePolite(this.localize('viewerSearchMatchCount', undefined, { count: this.view.matchingEntries().length }));
     }
     if (this.firstUpdateAnnouncementsReady && this.rowsTruncated &&
       (changed.has('rows') || changed.has('maxRows'))) {
@@ -2930,11 +1726,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     ) {
       this.announcements.announcePolite(this.loadingMoreText());
     }
-    // Guarded the same way as the loading announcement above -- `error` defaulting to `false`
-    // means a bare `changed.has('error')` would otherwise be true (and announce) on whatever the
-    // very first update happens to be, not just a real post-mount transition. `announce` opts that
-    // one mount pass back in for a table created to report a user-triggered failure, routed
-    // through this same sink and this same text so the mount and transition paths cannot drift.
+    // Lit marks error changed on mount. Only announce an initial failure when explicitly requested,
+    // using the same sink and text as later transitions.
     const announcesErrorTransition =
       this.firstUpdateAnnouncementsReady && changed.has('error') && this.error;
     const announcesMountedError =
@@ -2947,9 +1740,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       writePersistedState(this.storageFullKey, { priorityColumnsVisible: this.priorityColumnsVisible }, this);
     }
     this.persistReady = true;
-    // Reported as one
-    // page-bounded warning naming every inert member, so a table configured with all three does not
-    // teach the author to fix them one reload at a time.
+    // Combine all inactive settings into one warning per page.
     if (
       changed.has('columns') ||
       changed.has('revealColumnsLabel') ||
@@ -2978,139 +1769,25 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const geometryChanged = changed.size === 0 || [...changed.keys()].some(key =>
       key !== 'selectedRowKeys' && key !== 'selectionMode' && key !== 'activeRowKey' && key !== 'activeColKey');
 
-    // Re-observe [part='base'] whenever this update's render() produced a
-    // fresh one (first mount, or a swap to/from the <lr-empty> template
-    // shape) — observeBase() itself no-ops when it's the same element as
-    // already observed.
+    // Empty-state transitions can replace the observed base.
     this.observeBase(this.renderRoot.querySelector('[part="base"]') ?? undefined);
     this.observeTable(this.renderRoot.querySelector('[part="table"]') ?? undefined);
     if (geometryChanged) this.observeHeaders();
     if (changed.has('stack') && this._stack === 'auto') this.scheduleLayoutSync();
-    this.restoreRovingFocus();
-    this.rescueFocusIntoEmptyState();
-    if (this.hasAlwaysOnEditors) this.restoreAlwaysOnEditorFocus();
-    // Scoped to the cell that actually opened: an unqualified `[part="cell-editor"]` lookup would
-    // steal focus to whichever editor happens to be first in the tree, which stopped being "the
-    // one that just opened" as soon as a column could render persistent editors of its own.
-    if (changed.has('editingCell')) {
-      if (this.editingCell) {
-        const { rowKey, columnKey } = this.editingCell;
-        queueMicrotask(() => this.focusCellEditor(rowKey, columnKey));
-      } else {
-        // The reverse transition: a double-click/F2/Enter-opened editor just closed (commit or
-        // cancel) while it held focus. `changed.get()` still holds the pre-update value -- the
-        // cell that opened it -- so focus lands back there instead of falling out to `<body>` when
-        // the editor's own node is removed from the DOM. A no-op, via optional chaining, when that
-        // cell is no longer rendered (its row or column left in the same update that closed the
-        // editor), or when focus has meanwhile moved to another control.
-        const previous = changed.get('editingCell') as { rowKey: string; columnKey: string } | null | undefined;
-        if (previous && this.closingEditorHadFocus) {
-          const { rowKey, columnKey } = previous;
-          const index = Math.max(0, this.closingEditorRowIndex);
-          queueMicrotask(() => {
-            if (!mayRestoreHostFocus(this, null)) return;
-            // The edited cell when it survived; otherwise (a listener removed its row or column)
-            // the nearest surviving row, so focus never falls out of the grid.
-            // A surviving cell can refuse focus too: no longer editable, priority-hidden or inert.
-            const cell = this.cellElementForToken(rowKey, columnKey);
-            if (cell && cell.offsetParent !== null) {
-              cell.focus();
-              if (shadowFocusTarget(this) === cell) return;
-            }
-            this.focusRowNear(rowKey, index);
-          });
-        }
-      }
-      this.closingEditorHadFocus = false;
-    }
-    // Deferred to a microtask rather than called synchronously here: a real
-    // priority-hidden transition mutates the reactive `hasHiddenPriorityColumns`
-    // property, and doing that from inside this same updated() call stack
-    // schedules a second update from within the first update's own lifecycle
-    // callback -- Lit's dev-mode "scheduled an update ... after an update
-    // completed" warning. Pushing the write out to a microtask lets this
-    // update finish first, so the follow-up update is a normal externally
-    // triggered one instead.
-    // A host disconnected meanwhile measures every box as zero; reconnecting re-observes and resyncs.
-    if (changed.has('columns')) this.priorityMeasurementStale = true;
+    this.#navigation.restoreFocus();
+    this.#navigation.focusEmptyState();
+    this.#editing.afterUpdate(changed);
+    // Changing hasHiddenPriorityColumns inside updated would schedule a nested Lit update. Defer until
+    // the next microtask and skip disconnected hosts, whose boxes measure zero. Reconnect
+    // resynchronizes layout.
+    if (changed.has('columns')) this.#geometry.prioritiesStale = true;
     if (geometryChanged) queueMicrotask(() => { if (this.isConnected) this.syncLayoutGeometry(); });
   }
 
-  /** Restores only focus that the current render displaced. If another internal control or an
-   * outside element owns focus now, the snapshot is discarded instead of stealing it back. */
-  private restoreRovingFocus(): void {
-    const snapshot = this.rovingFocusSnapshot;
-    this.rovingFocusSnapshot = null;
-    if (snapshot === null) return;
-
-    if (!mayRestoreHostFocus(this, snapshot.element)) return;
-
-    if (snapshot.kind === 'header') {
-      const headers = this.visibleHeaders();
-      const exact = headers.find((candidate) => candidate.dataset['colKey'] === snapshot.targetKey);
-      this.focusHeader(exact ?? headers[Math.min(snapshot.index, headers.length - 1)] ?? null);
-      return;
-    }
-    // A focused cell returns to the same cell when its row survived, else to the nearest row.
-    if (snapshot.kind === 'cell' && snapshot.targetKey === snapshot.key && snapshot.columnKey !== undefined) {
-      const cell = this.cellElementForToken(snapshot.key, snapshot.columnKey);
-      if (cell && cell.offsetParent !== null) {
-        this.activeRowKey = snapshot.key;
-        cell.focus();
-        if (shadowFocusTarget(this) === cell) return;
-      }
-    }
-    this.focusRowNear(snapshot.targetKey, snapshot.index);
-  }
-
-  /** Rows emptied under focus remove the whole grid (the no-rows state has no header to take it):
-   *  focus moves to the empty state's heading, which becomes programmatically focusable. Focus the
-   *  user moved anywhere else is left alone. */
-  private rescueFocusIntoEmptyState(): void {
-    const origin = this.gridFocusBeforeUpdate;
-    this.gridFocusBeforeUpdate = null;
-    if (!origin || this.canonicalRowEntries().length > 0 || this.renderRoot.querySelector('[role="grid"]')) return;
-    const empty = this.renderRoot.querySelector<HTMLElementTagNameMap['lr-empty']>('[part="empty"]');
-    if (!empty) return;
-    void empty.updateComplete.then(() => {
-      if (!this.isConnected || !empty.isConnected || this.renderRoot.querySelector('[role="grid"]') ||
-        !mayRestoreHostFocus(this, origin) || typeof empty.focusHeading !== 'function') return;
-      empty.focusHeading({ preventScroll: true });
-    });
-  }
-
-  /** Focuses the row with `token`, else the rendered row nearest `index` (later rows first), else
-   *  the first visible header, else the grid itself -- so focus displaced from the body always
-   *  stays in the table. A row that cannot take focus (inert, hidden) is passed over. */
-  private focusRowNear(token: string | null, index: number): void {
-    const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')];
-    const start = Math.min(index, rows.length - 1);
-    const row = [
-      rows.find((candidate) => candidate.dataset['rowKey'] === token),
-      ...rows.slice(start),
-      ...rows.slice(0, start).reverse(),
-    ].find((candidate) => candidate !== undefined && isRovingTargetAvailable(candidate));
-    if (row) {
-      this.focusRow(row);
-      return;
-    }
-    const header = this.visibleHeaders()[0];
-    if (header) {
-      this.focusHeader(header);
-      return;
-    }
-    const grid = this.renderRoot.querySelector<HTMLElement>('[role="grid"]');
-    if (grid) {
-      grid.tabIndex = -1;
-      grid.focus({ preventScroll: true });
-    }
-  }
-
-  /** Header activation (click, Enter, Space) proposes one canonical sort transaction. Client mode
-   * owns the accepted state; server mode leaves state controlled while reporting the same commit. */
+  /** Report accepted sorts in both modes. Only client mode applies them locally. */
   private activateColumn(key: string): void {
-    this.activeColKey = key;
-    const col = this.columnsByKey.get(key);
+    this.#navigation.activeColKey = key;
+    const col = this.view.columnsByKey.get(key);
     if (!col?.sortable) return;
     const { columns, sortKey, sortDir: previousDir, sortMode } = this;
     const sortDir =
@@ -3137,8 +1814,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   private activateRow(key: string): void {
-    this.activeRowKey = key;
-    const entry = this.rowsByKey.get(key);
+    this.#navigation.activeRowKey = key;
+    const entry = this.view.rowsByKey.get(key);
     if (entry === undefined) return;
     const { row, key: selectedKey } = entry;
     const { rows, rowKey, selectionMode, _selectedKeys } = this;
@@ -3164,193 +1841,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
   }
 
-  /** Whether any column opts into persistent (`editTrigger: 'always'`) editors. */
-  private get hasAlwaysOnEditors(): boolean {
-    return this.columns.some((col) => normalizedEditTrigger(col.editTrigger) === 'always');
-  }
-
-  private editorValue(row: T, column: TableColumn<T>): string {
-    const value = column.editValue?.(row) ?? (row as Record<string, unknown>)[column.key] ?? '';
-    return String(value);
-  }
-
-  /** Double-click only ever *opens* an editor, so an `'always'` column is
-   *  deliberately excluded: its editor is already open, and setting
-   *  `editingCell` for it would render a second, competing editor in the same
-   *  cell. */
-  private startEditing(rowKey: string, columnKey: string): void {
-    const column = this.columnsByKey.get(columnKey);
-    if (normalizedEditTrigger(column?.editTrigger) !== 'double-click' || !this.rowsByKey.has(rowKey)) return;
-    this.editingCell = { rowKey, columnKey };
-  }
-
-  /** The value a localized number editor's own key handling just committed through `change`, so
-   *  the table's Enter handler that runs next for the same keystroke does not commit it again. The
-   *  editor's next keydown drops it (see `forgetLocalizedCommit`): an earlier keystroke's step, or
-   *  a commit made without a key, never swallows a later Enter. */
-  private readonly localizedEditorCommits = new WeakMap<EventTarget, string>();
-
-  /** Registered as a one-time capture listener from inside the committing dispatch, whose own
-   *  capture phase is already over at the editor, so it first runs on the following keydown. */
-  private readonly forgetLocalizedCommit = (event: Event): void => {
-    if (event.currentTarget) this.localizedEditorCommits.delete(event.currentTarget);
-  };
-
-  private commitEdit(event: Event, rowKey: string, columnKey: string): void {
-    event.stopPropagation();
-    const field = event.currentTarget as HTMLInputElement | HTMLSelectElement;
-    const entry = this.rowsByKey.get(rowKey);
-    const column = this.columnsByKey.get(columnKey);
-    const editing = this.editingCell;
-    const isTransient = editing?.rowKey === rowKey && editing.columnKey === columnKey;
-    if (!entry || !column || normalizedEditTrigger(column.editTrigger) === undefined) {
-      if (isTransient) this.editingCell = null;
-      return;
-    }
-    if (column.editType === 'number') {
-      const constrained = column.editMin != null || column.editMax != null || column.editStep != null;
-      if (field.validity && (field.validity.badInput || (constrained && !field.validity.valid))) return;
-    }
-    const value = column.editType === 'number' && field.value !== '' ? Number(field.value) : field.value;
-    // An overflowing literal (`1e309`) parses to an infinity, which is no editable number and would
-    // serialize to `null`: refused like a bad input, leaving the editor open.
-    if (typeof value === 'number' && !Number.isFinite(value)) return;
-    if (event.type === 'change' && field.localName === tag('number-input')) {
-      this.localizedEditorCommits.set(field, field.value);
-      field.addEventListener('keydown', this.forgetLocalizedCommit, { capture: true, once: true });
-    }
-    this.emit('lr-cell-edit', Object.freeze({ row: entry.row, columnKey, value }));
-    // Closes only the edit this commit belonged to: a listener that opened another editor keeps it.
-    if (isTransient && this.editingCell === editing) this.editingCell = null;
-  }
-
-  /** Hidden, inert sizer that makes an auto-layout `editType: 'select'` column at least as wide as
-   *  its widest `editOptions` label (plus the editor's own padding), so entering edit mode or a
-   *  longer translation does not shift the layout. Overlaid in one grid cell: width is the max. */
-  private renderEditSizer(col: TableColumn<T>) {
-    if (col.editType !== 'select' || !col.editTrigger || col.reserveEditWidth === false) return nothing;
-    const options = col.editOptions;
-    if (!options || options.length === 0) return nothing;
-    return html`<span data-edit-sizer aria-hidden="true" inert
-      >${options.map((option) => html`<span>${option.label}</span>`)}</span
-    >`;
-  }
-
-  /** The `[part='cell-editor']` rendered in one specific body cell, or `null` when that row/column
-   *  is not currently rendered (paginated away, filtered out, column removed) or holds no editor.
-   *  Matched by walking `data-row-key`/`data-col-key` rather than by interpolating them into a
-   *  selector: both are consumer-supplied strings, and the row key additionally carries an encoding
-   *  prefix (`string:a`), so neither is safe to splat into CSS unescaped. */
-  private editorElementFor(rowKey: string, columnKey: string): HTMLInputElement | HTMLSelectElement | null {
-    const cell = this.cellElementForToken(rowKey, columnKey);
-    return (cell?.querySelector('[part="cell-editor"]') as HTMLInputElement | HTMLSelectElement | null) ?? null;
-  }
-
-  private focusCellEditor(rowKey: string, columnKey: string): void {
-    const editor = this.editorElementFor(rowKey, columnKey);
-    if (!editor) return;
-    if (editor.matches(':defined')) {
-      editor.focus();
-      return;
-    }
-    // A localized editor can still be awaiting its first-use registration and native input.
-    const retainsFocus = captureFocusContinuity(this);
-    void this.updateComplete.then(() => {
-      if (retainsFocus() && this.editorElementFor(rowKey, columnKey) === editor) editor.focus();
-    });
-  }
-
-  /** Records which persistent editor holds focus, and drops the record as soon as focus lands on
-   *  anything else inside the grid. Only `'always'` columns are tracked: a double-click editor is
-   *  closed (and its node removed) by the very updates this would restore focus across. */
-  private onTableFocusIn = (event: FocusEvent): void => {
-    const target = event.target as HTMLElement | null;
-    const cell = target?.closest?.(BODY_CELL_SELECTOR) as HTMLElement | null;
-    const row = target?.closest?.('[data-row-key]') as HTMLElement | null;
-    const columnKey = cell?.dataset['colKey'];
-    const rowKey = row?.dataset['rowKey'];
-    this.focusedEditorCell =
-      target?.getAttribute('part') === 'cell-editor' &&
-      columnKey !== undefined &&
-      rowKey !== undefined &&
-      normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger) === 'always'
-        ? { rowKey, columnKey }
-        : null;
-  };
-
-  /** Puts focus back into the persistent editor this update moved it out of. Runs from `updated()`,
-   *  after `render()`'s DOM moves have landed. A row that left the rendered set entirely
-   *  (pagination, filtering) only clears the record: yanking focus to whichever unrelated row now
-   *  occupies that position would be worse than losing it. */
-  private restoreAlwaysOnEditorFocus(): void {
-    const cell = this.focusedEditorCell;
-    if (cell === null) return;
-    const editor = this.editorElementFor(cell.rowKey, cell.columnKey);
-    if (editor === null) {
-      this.focusedEditorCell = null;
-    } else if (this.editorHadFocusBeforeUpdate && shadowFocusTarget(this) !== editor) {
-      editor.focus();
-    }
-    this.editorHadFocusBeforeUpdate = false;
-  }
-
-  /** The editor owns its own keys. `stopPropagation()` is unconditional and stays that way: inside
-   *  a text field arrow keys are caret movement, not grid navigation.
-   *
-   *  Enter commits either flavor. For a double-click editor that also closes it (`commitEdit`
-   *  clears `editingCell`); a persistent editor has no closed state to fall back to, so it stays
-   *  open and keeps focus.
-   *
-   *  Escape cancels a double-click edit, which is a real action, so it is consumed. A persistent
-   *  editor has nothing to cancel back to -- `editingCell` was never set for it -- so Escape is
-   *  left uncancelled and an ancestor dialog/popover still closes on it. */
-  private onEditorKeyDown = (event: KeyboardEvent, rowKey: string, columnKey: string): void => {
-    event.stopPropagation();
-    if (isHandledOrComposingKey(event)) return;
-    const alwaysOn = normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger) === 'always';
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      const field = event.currentTarget as HTMLInputElement;
-      // The localized editor already committed this keystroke's value through its own `change`, which
-      // closed the edit it belonged to; an editor open now was re-opened by a commit listener.
-      if (this.localizedEditorCommits.get(field) === field.value) return;
-      this.commitEdit(event, rowKey, columnKey);
-    } else if (event.key === 'Escape' && !alwaysOn) {
-      event.preventDefault();
-      this.editingCell = null;
-    }
-  };
-
-  private onTableDoubleClick = (event: MouseEvent): void => {
-    const target = event.target as HTMLElement;
-    const table = event.currentTarget as HTMLElement;
-    if (eventInteractiveTarget(event, table)) return;
-    const cell = target.closest('[part="cell"][data-col-key]') as HTMLElement | null;
-    const row = target.closest('[data-row-key]') as HTMLElement | null;
-    if (cell && row?.dataset['rowKey'] && cell.dataset['colKey']) {
-      this.startEditing(row.dataset['rowKey'], cell.dataset['colKey']);
-    }
-  };
-
-  /** Chevron activation. Under the default `expansionMode: 'none'` this reports the activation and
-   *  nothing else, which is all it ever did. Under a self-managed mode it runs the library's one
-   *  request/commit helper: the cancelable `lr-row-expand-request` carries the proposed state, and
-   *  only an unvetoed proposal writes `expandedRowKeys` and then announces the applied change with
-   *  `lr-row-expand-toggle`.
-   *
-   *  No `VetoWriteGuard` is passed, matching `<lr-thread-list>`'s group-collapse pair: a request
-   *  listener's own `expandedRowKeys` assignment runs inside `emit()`, i.e. before `commit()`
-   *  writes, so today it is overwritten and only `preventDefault()` stops the built-in write.
-   *  Passing a guard would newly let that assignment suppress the commit — a behaviour change
-   *  rather than the shared shape. A listener that wants to own one change vetoes it. */
+  /** Controlled expansion reports activation only. Self-managed expansion commits after
+   * lr-row-expand-request and reports the applied toggle. Omit VetoWriteGuard because a listener must
+   * call preventDefault to own the change. Writing expandedRowKeys alone still allows the commit. */
   private activateExpandToggle(key: string | number): void {
-    const entry = this.rowsByKey.get(encodeKey(key));
+    const entry = this.view.rowsByKey.get(encodeKey(key));
     if (entry === undefined) return;
     const expanded = !this._expandedKeys.has(key);
     const detail = Object.freeze({ row: entry.row, rowKey: key as K, expanded });
-    // Tested for the two self-managing members rather than against `'none'`, so an unrecognized
-    // attribute value falls back to the controlled behaviour instead of silently self-managing --
-    // the same fail-closed shape `selectionMode`'s own two-member branch has.
+    // Unknown modes fall back to controlled expansion.
     if (this.expansionMode !== 'single' && this.expansionMode !== 'multiple') {
       this.emit('lr-row-expand-toggle', detail);
       return;
@@ -3361,22 +1860,18 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       emitRequest: (requestDetail, init: { cancelable: true }) =>
         this.emit('lr-row-expand-request', requestDetail, init),
       commit: () => {
-        // A request listener that detached the table, switched it to controlled expansion, or
-        // replaced the expansion content or the rows and callbacks that identify the proposed row
-        // leaves this proposal nothing to apply to (as row activation and sorting treat theirs).
+        // Discard a proposal if the listener detached the table or changed expansion ownership,
+        // content or row identity inputs.
         if (!this.isConnected || this.expansionMode !== mode || this.expandedContent !== expandedContent ||
           this.rows !== rows || this.rowKey !== rowKey || this.canExpand !== canExpand) return;
-        // `'single'` starts from an empty set rather than deleting the other keys one by one, so
-        // the mode's invariant holds even for a set seeded larger than it before the mode changed.
+        // Start fresh in single mode to discard all previously seeded keys.
         let next =
           this.expansionMode === 'single' ? new Set<string | number>() : new Set(this._expandedKeys);
         if (expanded) next.add(key);
         else next.delete(key);
         if (next.size > this.maxRows) next = keySet(next, this.maxRows);
-        // Rows `'single'` closed to make room for this one. `lr-row-expand-toggle` is the only
-        // per-row expansion event there is, so a host mirroring open rows from it alone would
-        // otherwise believe a displaced row stayed open forever. Reported after the write lands,
-        // so every listener -- displaced and accepted alike -- reads the settled set.
+        // Report displaced rows after commit so listeners mirroring lr-row-expand-toggle see each
+        // closure and the settled set.
         const displaced = [...this._expandedKeys].filter(
           (other) => other !== key && !next.has(other)
         );
@@ -3385,9 +1880,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         this._expandedKeys = next;
         this.requestUpdate('expandedRowKeys', previous);
         for (const other of displaced) {
-          // A displaced key whose row is filtered or paged out of the current render output has no
-          // row object for the detail to carry, and `expandedRowKeys` stays its only report.
-          const displacedEntry = this.rowsByKey.get(encodeKey(other));
+          // A filtered or paged-out key has no row for event detail. Only expandedRowKeys reports its
+          // removal.
+          const displacedEntry = this.view.rowsByKey.get(encodeKey(other));
           if (displacedEntry === undefined) continue;
           this.emit(
             'lr-row-expand-toggle',
@@ -3406,7 +1901,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  selector unescaped, so resolve it through here instead of building one. Reads the DOM as it
    *  stands — `await table.updateComplete` before calling it after changing any input. */
   rowElement(rowKey: K): HTMLElement | null {
-    return this.rowElementForToken(encodeKey(rowKey));
+    return this.#navigation.rowElementForToken(encodeKey(rowKey));
   }
 
   /** The rendered `<td>` at one `(rowKey, columnKey)` pair, or `null` when either the row is not
@@ -3414,7 +1909,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  which is exactly what the cell's public `data-col-key` attribute carries. Same
    *  `updateComplete` contract as {@link rowElement}. */
   cellElement(rowKey: K, columnKey: string): HTMLElement | null {
-    return this.cellElementForToken(encodeKey(rowKey), columnKey);
+    return this.#navigation.cellElementForToken(encodeKey(rowKey), columnKey);
   }
 
   /** Opens the inline editor at one `(rowKey, columnKey)` pair -- the imperative entry point behind
@@ -3431,13 +1926,13 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
    *  synchronously afterward (e.g. via {@link cellElement}). */
   editCell(rowKey: K, columnKey: string): void {
     const token = encodeKey(rowKey);
-    const trigger = normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger);
-    if (trigger === undefined || !this.rowsByKey.has(token)) return;
+    const trigger = normalizedEditTrigger(this.view.columnsByKey.get(columnKey)?.editTrigger);
+    if (trigger === undefined || !this.view.rowsByKey.has(token)) return;
     if (trigger === 'always') {
-      this.focusCellEditor(token, columnKey);
+      this.#editing.focusCellEditor(token, columnKey);
       return;
     }
-    this.startEditing(token, columnKey);
+    this.#editing.startEditing(token, columnKey);
   }
 
   /** The rendered `[part='expanded-cell']` holding one row's `expandedContent(row)` output, or
@@ -3455,52 +1950,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return (panel?.querySelector('[part="expanded-cell"]') as HTMLElement | null) ?? null;
   }
 
-  /** Row lookup by the already-encoded `data-row-key` token, shared by the public API above and
-   *  the internal editor-focus bookkeeping, which only ever holds encoded tokens. Walks the rows
-   *  rather than interpolating the token into a selector, for the escaping reason above. */
-  private rowElementForToken(token: string): HTMLElement | null {
-    return (
-      [...this.renderRoot.querySelectorAll<HTMLElement>('tbody tr[data-row-key]')].find(
-        (el) => el.dataset['rowKey'] === token
-      ) ?? null
-    );
-  }
-
-  private cellElementForToken(token: string, columnKey: string): HTMLElement | null {
-    const row = this.rowElementForToken(token);
-    return (
-      [...(row?.querySelectorAll<HTMLElement>(BODY_CELL_SELECTOR) ?? [])].find(
-        (el) => el.dataset['colKey'] === columnKey
-      ) ?? null
-    );
-  }
-
-  /** Header cells currently in the tab sequence — excludes columns hidden by
-   *  a `priority`-driven measured-overflow rule (table.styles.ts/
-   *  `recomputeHiddenPriorityColumns()`), so Left/Right/
-   *  Home/End never strand the roving tab stop on a `display: none` cell
-   *  that `.focus()` would silently no-op on. */
-  private visibleHeaders(): HTMLElement[] {
-    return [...(this.renderRoot?.querySelectorAll<HTMLElement>(HEADER_CELL_SELECTOR) ?? [])].filter(
-      (el) => el.offsetParent !== null && isRovingTargetAvailable(el)
-    );
-  }
-
-  private focusHeader(el: HTMLElement | null): void {
-    if (!el?.dataset['colKey']) return;
-    this.activeColKey = el.dataset['colKey'];
-    el.focus();
-  }
-
-  private focusRow(el: HTMLElement | null): void {
-    if (!el?.dataset['rowKey']) return;
-    this.activeRowKey = el.dataset['rowKey'];
-    el.focus();
-  }
-
-
-  /** One constant visible name (`tableAdditionalColumns`) in both states, with `aria-expanded`
-   *  carrying the state; the state-specific action labels are the tooltip. */
+  /** Keep the visible name stable. Use aria-expanded for state and the tooltip for the action. */
   private renderRevealColumnsButton(): TemplateResult {
     const actionLabel = this.priorityColumnsVisible
       ? this.localizedOverride('showFewerColumns', this.columnsHideLabel)
@@ -3524,248 +1974,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private onExpandToggleClick = (event: Event): void => {
     const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('tr[data-row-key]');
     const token = row?.dataset['rowKey'];
-    const entry = token === undefined ? undefined : this.rowsByKey.get(token);
+    const entry = token === undefined ? undefined : this.view.rowsByKey.get(token);
     if (entry) this.activateExpandToggle(entry.key);
   };
 
-  private onTableClick = (e: MouseEvent): void => {
-    const target = e.target as HTMLElement;
-    const table = e.currentTarget as HTMLElement;
-    // A cell()-rendered native/semantic control owns its own click. Passive custom content does
-    // not match the guard and deliberately remains part of the row activation surface.
-    if (eventInteractiveTarget(e, table)) return;
-    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (th) return this.activateColumn(th.dataset['colKey']!);
-    const tr = target.closest('[data-row-key]') as HTMLElement | null;
-    if (tr) this.activateRow(tr.dataset['rowKey']!);
-  };
-
-  private onTableKeyDown = (e: KeyboardEvent): void => {
-    const target = e.target as HTMLElement;
-    const table = e.currentTarget as HTMLElement;
-    // Same guard as onTableClick — also skips the table's own
-    // preventDefault(), so a focused nested control keeps its native/own
-    // Enter or Space activation instead of having it swallowed.
-    if (eventInteractiveTarget(e, table)) return;
-    // Composition and Alt/Ctrl/Cmd shortcuts (history, zoom, copy) belong to the platform.
-    if (shouldIgnoreNavigationKey(e)) return;
-    // A held Enter/Space/F2 activates once; held arrows and paging keys keep moving focus.
-    if (isRepeatedActivationKey(e) && (e.key === 'Enter' || e.key === ' ' || e.key === 'F2')) return;
-    const th = target.closest(HEADER_CELL_SELECTOR) as HTMLElement | null;
-    if (th) return this.onHeaderKeyDown(e, th);
-    const tr = target.closest('[data-row-key]') as HTMLElement | null;
-    if (tr) this.onRowKeyDown(e, tr);
-  };
-
-  private onHeaderKeyDown(e: KeyboardEvent, th: HTMLElement): void {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      this.activateColumn(th.dataset['colKey']!);
-      return;
-    }
-    const headers = this.visibleHeaders();
-    const index = headers.indexOf(th);
-    if (index < 0) return;
-    // A native <table> already mirrors column visual order under RTL on its
-    // own (no logical-property help needed, unlike flex/grid layouts), so
-    // ArrowRight/ArrowLeft's *meaning* has to flip here to keep moving in the
-    // visual direction the key name promises -- same contract as this repo's
-    // other isRtl() callers (see internal/rtl.ts).
-    const rtl = isRtl(this);
-    switch (e.key) {
-      case 'ArrowLeft':
-        e.preventDefault();
-        this.focusHeader(headers[rtl ? Math.min(headers.length - 1, index + 1) : Math.max(0, index - 1)]!);
-        return;
-      case 'ArrowRight':
-        e.preventDefault();
-        this.focusHeader(headers[rtl ? Math.max(0, index - 1) : Math.min(headers.length - 1, index + 1)]!);
-        return;
-      case 'Home':
-        e.preventDefault();
-        this.focusHeader(headers[0]!);
-        return;
-      case 'End':
-        e.preventDefault();
-        this.focusHeader(headers[headers.length - 1]!);
-        return;
-      case 'PageUp':
-      case 'PageDown': {
-        const rows = this.availableRows();
-        e.preventDefault();
-        this.focusRow(rows[e.key === 'PageUp' ? 0 : Math.min(rows.length - 1, this.normalizedPageSize - 1)] ?? null);
-        return;
-      }
-      case 'ArrowDown': {
-        e.preventDefault();
-        const rows = this.availableRows();
-        const key = this.focusedRowKey();
-        this.focusRow(rows.find((r) => r.dataset['rowKey'] === key) ?? rows[0] ?? null);
-        return;
-      }
-      default:
-        return;
-    }
-  }
-
-  private elementWithAttribute(selector: string, attribute: string, value: string): HTMLElement | undefined {
-    const root = this.renderRoot;
-    const css = this.ownerDocument.defaultView?.CSS;
-    if (css?.escape) return root.querySelector<HTMLElement>(`${selector}[${attribute}="${css.escape(value)}"]`) ?? undefined;
-    return [...root.querySelectorAll<HTMLElement>(selector)].find(element => element.getAttribute(attribute) === value);
-  }
-
-  private availableRows(): HTMLElement[] {
-    return [...this.renderRoot.querySelectorAll<HTMLElement>('[data-row-key]')].filter((element) => isRovingTargetAvailable(element));
-  }
-
-  /** The editable (`editTrigger: 'double-click'`) `<td>` that owns `target`, if any -- i.e. `target`
-   *  itself is that cell, since it is the only body-cell shape that ever carries a `tabindex` (see
-   *  the render template). Used to tell "a row's own keydown" apart from "a keydown on the row's
-   *  own cell-level focus stop" without a second piece of `@state`: the answer is recomputed from
-   *  `e.target` on every keydown instead of tracked. */
-  private editableCellFor(target: HTMLElement): { element: HTMLElement; columnKey: string } | null {
-    const columnKey = target.dataset['colKey'];
-    if (!target.matches(BODY_CELL_SELECTOR) || columnKey === undefined) return null;
-    return normalizedEditTrigger(this.columnsByKey.get(columnKey)?.editTrigger) === 'double-click'
-      ? { element: target, columnKey }
-      : null;
-  }
-
-  /** This row's own editable cells, in DOM (visual, LTR) order, skipping one a priority-collapse
-   *  hid (`offsetParent === null`, matching `visibleHeaders()`) or an inert ancestor would refuse
-   *  `focus()` on silently (matching `lr-menu`'s `isNavigable()` shape) -- so ArrowLeft/ArrowRight
-   *  below can never strand the cell-level focus stop on a target that cannot actually take it. */
-  private editableCellsInRow(tr: HTMLElement): HTMLElement[] {
-    return [...tr.querySelectorAll<HTMLElement>(':is(td, th[scope="row"])[data-editable]')].filter(
-      (td) => td.offsetParent !== null && isRovingTargetAvailable(td)
-    );
-  }
-
-  /** `tr` is always the row that owns the keydown -- resolved by the delegated caller via
-   *  `closest('[data-row-key]')` -- regardless of whether `e.target` is the row itself or one of
-   *  its own editable cells, so every branch below that reads `tr` (the roving ArrowUp/ArrowDown/
-   *  Home/End switch) keeps working unchanged from a cell-focused keydown, with zero code of its
-   *  own aware that cell-level focus exists. Only Enter/F2 (open an editor) and Space (still always
-   *  row activation, on a cell exactly as on the row -- neither key is part of the conventional
-   *  grid editing idiom) need to know which of the two actually has focus, via `editableCellFor`. */
-  private onRowKeyDown(e: KeyboardEvent, tr: HTMLElement): void {
-    const cell = this.editableCellFor(e.target as HTMLElement);
-    if ((e.key === 'Enter' || e.key === 'F2') && cell) {
-      e.preventDefault();
-      this.startEditing(tr.dataset['rowKey']!, cell.columnKey);
-      return;
-    }
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      this.activateRow(tr.dataset['rowKey']!);
-      return;
-    }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      this.onRowLateralKeyDown(e, tr, cell);
-      return;
-    }
-    const bodyRows = this.availableRows();
-    const index = bodyRows.indexOf(tr);
-    if (index < 0) return;
-    switch (e.key) {
-      case 'PageUp':
-      case 'PageDown': {
-        e.preventDefault();
-        const step = this.normalizedPageSize;
-        const next = finiteInteger(index + (e.key === 'PageDown' ? step : -step), index, 0, bodyRows.length - 1);
-        this.focusRow(bodyRows[next]!);
-        return;
-      }
-      case 'ArrowDown':
-        e.preventDefault();
-        this.focusRow(bodyRows[Math.min(bodyRows.length - 1, index + 1)]!);
-        return;
-      case 'ArrowUp':
-        e.preventDefault();
-        if (index === 0) {
-          const headers = this.visibleHeaders();
-          const key = this.focusedColKey();
-          this.focusHeader(headers.find((h) => h.dataset['colKey'] === key) ?? headers[0] ?? null);
-        } else {
-          this.focusRow(bodyRows[index - 1]!);
-        }
-        return;
-      case 'Home':
-        e.preventDefault();
-        this.focusRow(bodyRows[0]!);
-        return;
-      case 'End':
-        e.preventDefault();
-        this.focusRow(bodyRows[bodyRows.length - 1]!);
-        return;
-      default:
-        return;
-    }
-  }
-
-  /** ArrowLeft/ArrowRight roving between a row's own tab stop and its editable cells -- the
-   *  smallest addition that keeps the row's existing ArrowUp/ArrowDown/Home/End roving (above)
-   *  fully authoritative: this only ever moves focus sideways, within the current row, and a row with no editable cell leaves the key unhandled (`cells.length === 0` deliberately skips `preventDefault()`).
-   *
-   *  Direction is visual, not literal, matching `onHeaderKeyDown`'s own `isRtl()` mirroring: under
-   *  RTL, ArrowLeft moves toward the visual end (forward) and ArrowRight toward the visual start
-   *  (backward). From the row itself (`cell === null`), the forward key enters at the first
-   *  editable cell and the backward key enters at the last, so a table with editable columns on
-   *  both a left- and right-heavy layout is reachable from either direction. From a cell, the
-   *  backward key at the first editable cell returns focus to the row (mirroring the header's own
-   *  "ArrowUp from the first body row returns to the header" boundary); the forward key at the last
-   *  editable cell simply stays put, matching the header's own clamped ends. */
-  private onRowLateralKeyDown(
-    e: KeyboardEvent,
-    tr: HTMLElement,
-    cell: { element: HTMLElement; columnKey: string } | null
-  ): void {
-    const cells = this.editableCellsInRow(tr);
-    if (cells.length === 0) return;
-    e.preventDefault();
-    const forward = e.key === (isRtl(this) ? 'ArrowLeft' : 'ArrowRight');
-    if (cell === null) {
-      (forward ? cells[0] : cells[cells.length - 1])?.focus();
-      return;
-    }
-    const index = cells.indexOf(cell.element);
-    if (forward) {
-      cells[index + 1]?.focus();
-    } else if (index <= 0) {
-      this.focusRow(tr);
-    } else {
-      cells[index - 1]?.focus();
-    }
-  }
-
-  /** The resting cell content, wrapped in `[part~='cell-content']` when the column defines
-   *  `cellPart` -- see that member's doc. Without `cellPart` the output is unchanged. */
-  private renderCellContent(col: TableColumn<T>, row: T): unknown {
-    const value = this.renderCellValue(col, row);
-    let content = value;
-    if (typeof col.cellPart === 'function') {
-      const names = cellContentPartNames(col.cellPart(row));
-      if (DEV_DIAGNOSTICS && names) this.warnReservedCellParts(names);
-      content = html`<div part="cell-content ${names}">${value}</div>`;
-    }
-    return this.renderCellLink(col, row, content);
-  }
-
-  /** Development diagnostic, once per name per page: a `cellPart` name equal to one of the table's
-   *  own parts (`TABLE_PART_NAMES`) is matched by every `::part()` rule for that part. */
-  private warnReservedCellParts(names: string): void {
-    for (const name of reservedCellPartNames(names)) {
-      devWarnOnce(
-        `${RESERVED_CELL_PART_WARNING}:${name}`,
-        `<lr-table>: a column's \`cellPart\` returned "${name}", which is one of the table's own part names, so ` +
-          `\`::part(${name})\` rules match both. Prefix your part names (for example "cell-${name}-value").`
-      );
-    }
-  }
-
-  /** The validated `rowAttributes(row, index)` result for one body row, or `undefined` when the
-   *  callback is unset, throws, or returns nothing writable. */
+  /** Ignore absent, throwing or unwritable row attribute results. */
   private rowAttributeMap(row: T, index: number): ReadonlyMap<string, string> | undefined {
     if (typeof this.rowAttributes !== 'function') return undefined;
     let value: unknown;
@@ -3786,202 +1999,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     return attributes.size > 0 ? attributes : undefined;
   }
 
-  /** Wraps resting content in the guarded `[part='cell-link']` anchor while the column's `href`
-   *  resolves to a safe URL for this row; anything else leaves the content as it was. */
-  private renderCellLink(col: TableColumn<T>, row: T, content: unknown): unknown {
-    if (typeof col.href !== 'function') return content;
-    let href: string | null = null;
-    try {
-      href = safeLinkHref(col.href(row));
-    } catch {
-      // A throwing consumer callback degrades to the plain cell, like a missing URL.
-    }
-    if (!href) return content;
-    const target = typeof col.target === 'string' && col.target ? col.target : undefined;
-    const rel = resolveGuardedRel(typeof col.rel === 'string' ? col.rel : undefined, target);
-    return html`<a part="cell-link" href=${href} target=${target ?? nothing} rel=${rel ?? nothing}>${content}</a>`;
-  }
-
-  /**
-   * Renders one cell, tolerating a column that omits its required `cell` renderer.
-   *
-   * `TableColumn.cell` is typed and documented required, but columns arrive through a lit
-   * `.columns=${[...]}` property binding, and lit-html property bindings are not type-checked by
-   * `tsc` -- only by lit-analyzer, which many projects do not run. So required-ness is unenforced
-   * where it is actually written. Calling it unguarded would make a malformed column interrupt the
-   * table render.
-   *
-   * Degrade to an empty cell so the rest of the table stays usable, and emit one fixed
-   * development-only diagnostic for the page without retaining or reporting caller data.
-   */
-  private renderCellValue(col: TableColumn<T>, row: T): unknown {
-    if (typeof col.cell === 'function') return col.cell(row);
-    devWarnOnce(
-      MISSING_CELL_RENDERER_WARNING,
-      '<lr-table>: a column has no required `cell` renderer, so its cells render empty. Supply a `cell` callback for every column.',
-    );
-    return nothing;
-  }
-
-  /** The column's label, or its key when the label is blank, so a control never reads unnamed. */
-  private columnName(col: TableColumn<T>): string {
-    return normalizeLabel(col.ariaLabel) ?? normalizeLabel(col.label) ?? col.key;
-  }
-
-  /** A consumer label callback's result as usable text; a throw or a blank result is absent. */
-  private callbackLabel(read: () => unknown): string | undefined {
-    try {
-      return normalizeLabel(read());
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** A row's identity for its per-row control names: the caller's `rowKey` value, else the row's
-   *  1-based position among the rendered rows, formatted for the effective locale. */
+  /** Name row controls by key or by localized one-based display position. */
   private rowIdentity(key: string | number, entryIndex: number): string {
     return this.rowKey ? String(key) : getNumberFormat(this.effectiveLocale).format(entryIndex + 1);
   }
 
-  /** One body cell's inline editor.
-   *
-   *  For `editType: 'text'`/`'number'`, the persistent (`editTrigger: 'always'`) and double-click
-   *  flavors differ in exactly one binding: the persistent editor binds `value` as a **content
-   *  attribute**, the double-click one keeps the `.value` **property**. Native HTML sets an input's
-   *  dirty-value flag on the user's first edit, after which content-attribute updates no longer
-   *  overwrite what is displayed -- so an out-of-band `rows` update to a cell the user is already
-   *  typing into leaves their draft alone, with no is-focused bookkeeping of the library's own. An
-   *  untouched persistent editor has no dirty flag set, so it still picks up a new `rows` value
-   *  normally. A double-click editor is short-lived and opens against the value it is editing, so the
-   *  property binding's deliberate re-assert is right for it. Two templates rather than one because a
-   *  lit template literal fixes each binding's kind at authoring time.
-   *
-   *  `editType: 'select'` renders a native `<select>` instead, populated from `editOptions`
-   *  (`col.editOptions ?? []`, so a column with none renders an empty, valueless `<select>` rather
-   *  than throwing). `<select>`/`<option>` carry no native dirty-value flag, so there is no
-   *  content-attribute-vs-property distinction to make here -- both flavors set each option's
-   *  `selected` the same way, and (unlike the text/number editors) a persistent select editor does
-   *  not protect an in-progress, uncommitted selection from an out-of-band `rows` update to that
-   *  cell.
-   *
-   *  No `tabindex` on any of them: a persistent editor is a plain tab stop, exactly like the
-   *  row-expand toggle, and stays outside the header/row roving model. */
-  private renderCellEditor(row: T, col: TableColumn<T>, rowKey: string, alwaysOn: boolean, errorId: string, rowName?: string): TemplateResult {
-    const type = col.editType ?? 'text';
-    const value = this.editorValue(row, col);
-    const column = this.columnName(col);
-    const label = this.callbackLabel(() => col.editLabel?.(row)) ?? (rowName === undefined
-      ? this.localize('tableEditCell', undefined, { column })
-      : this.localize('tableEditCellInRow', undefined, { column, row: rowName }));
-    const onChange = (event: Event): void => this.commitEdit(event, rowKey, col.key);
-    const onKeyDown = (event: KeyboardEvent): void => this.onEditorKeyDown(event, rowKey, col.key);
-    if (type === 'select') {
-      const options = col.editOptions ?? [];
-      // Not `.value` on the <select>: it would be assigned before the options render, and dropped.
-      // Each option's selection is re-asserted on every render, so a choice the host did not
-      // accept (its `rows` never changed) snaps back to the committed value.
-      // The wrapper positions the themed chevron on the select itself (table.styles.ts).
-      return html`<span class="cell-editor-select"><select
-        part="cell-editor"
-        aria-label=${label}
-        @change=${onChange}
-        @focus=${this.relayEditorFocusEvent}
-        @blur=${this.relayEditorFocusEvent}
-        @keydown=${onKeyDown}
-      >${options.map(
-          (option) => html`<option value=${option.value} .selected=${liveBooleanProperty(option.value === value)}>${option.label}</option>`
-        )}</select></span>`;
-    }
-    const isText = type === 'text';
-    const spellcheck = isText ? this.spellcheck : nothing;
-    const autocapitalize = isText ? this.autocapitalize || nothing : nothing;
-    const autocorrect = isText ? this.autoCorrect || nothing : nothing;
-    const message = isText ? undefined : this.callbackLabel(() => col.editInvalid?.(row));
-    if (!isText && needsLocalizedNumberField(this.effectiveLocale, this.ownerDocument)) {
-      // A persistent editor binds its committed value as the default (`value` attribute), so an
-      // unrelated `rows` update never overwrites a draft in progress -- exactly as the native
-      // persistent editor does; a transient editor opens on the current value.
-      const editor = alwaysOn
-        ? html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
-            @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
-            @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.strings} value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
-            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`
-        : html`<lr-number-input localized without-steppers part="cell-editor" aria-label=${label} inputmode="decimal"
-            @lr-input=${this.stopOwnedEvent} @lr-change=${this.stopOwnedEvent} @lr-change-request=${this.stopOwnedEvent}
-            @lr-input-settled=${this.stopOwnedEvent} @lr-clear=${this.stopOwnedEvent} @lr-invalid=${this.stopOwnedEvent}
-            .strings=${this.strings} .value=${value} min=${col.editMin ?? nothing} max=${col.editMax ?? nothing}
-            step=${col.editStep ?? nothing} error-text=${message ?? nothing} aria-invalid=${message ? 'true' : 'false'}
-            @input=${this.onEditorInput} @change=${onChange} @focus=${this.relayEditorFocusEvent}
-            @blur=${this.relayEditorFocusEvent} @keydown=${onKeyDown}></lr-number-input>`;
-      return editor;
-    }
-    const editor = alwaysOn
-      ? html`<input
-          part="cell-editor"
-          type=${type}
-          lang=${isText ? nothing : this.effectiveLocale}
-          min=${isText ? nothing : col.editMin ?? nothing}
-          max=${isText ? nothing : col.editMax ?? nothing}
-          step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : 'false'}
-          aria-describedby=${message ? errorId : nothing}
-          dir=${isText && value ? 'auto' : nothing}
-          value=${value}
-          aria-label=${label}
-          spellcheck=${spellcheck}
-          autocapitalize=${autocapitalize}
-          autocorrect=${autocorrect}
-          @input=${this.onEditorInput}
-          @change=${onChange}
-          @focus=${this.relayEditorFocusEvent}
-          @blur=${this.relayEditorFocusEvent}
-          @keydown=${onKeyDown}
-        />`
-      : html`<input
-          part="cell-editor"
-          type=${type}
-          lang=${isText ? nothing : this.effectiveLocale}
-          min=${isText ? nothing : col.editMin ?? nothing}
-          max=${isText ? nothing : col.editMax ?? nothing}
-          step=${isText ? nothing : col.editStep ?? nothing}
-          aria-invalid=${message ? 'true' : 'false'}
-          aria-describedby=${message ? errorId : nothing}
-          dir=${isText && value ? 'auto' : nothing}
-          .value=${value}
-          aria-label=${label}
-          spellcheck=${spellcheck}
-          autocapitalize=${autocapitalize}
-          autocorrect=${autocorrect}
-          @input=${this.onEditorInput}
-          @change=${onChange}
-          @focus=${this.relayEditorFocusEvent}
-          @blur=${this.relayEditorFocusEvent}
-          @keydown=${onKeyDown}
-        />`;
-    return html`${editor}${message ? html`<span class="cell-editor-error" id=${errorId}>${message}</span>` : nothing}`;
-  }
-
-  /** One rectangular placeholder, using `<lr-skeleton>`'s canonical `shape` axis. `announce` is
-   *  switched off on every one of them: `<lr-skeleton>` defaults it
-   *  to `true`, which would make each of the N x M cells its own `role="status"` live region and
-   *  turn a single "Loading rows" announcement into a storm of them. The table's shared light-DOM
-   *  announcement sink carries the post-mount state transition for the whole grid instead.
-   *  A property binding (not `?announce=`) is required to assign `false` to a `true`-defaulting
-   *  boolean property. */
+  /** Announce loading once through the table sink. Each skeleton defaults to announcing, so disable it
+   * with a property binding. */
   private renderSkeletonPlaceholder(): TemplateResult {
     return html`<lr-skeleton part="skeleton" shape="rect" effect="sheen" .announce=${false}></lr-skeleton>`;
   }
 
-  /** `loadingAppearance="skeleton"`'s body rows. Deliberately built from the same per-column
-   *  attributes (`data-col-key`/`data-align`/`data-priority`/`data-sticky`) and the same
-   *  `cell`/`row` parts as a real row, so the measured-overflow priority-hide rules, the sticky-offset
-   *  measurement pass and every cell style apply to them unchanged -- that, plus rendering inside
-   *  the real `<colgroup>`/`<thead>`, is what keeps the grid's geometry stable across the load.
-   *  They carry no `data-row-key` and no `tabindex`: they are not data rows, so the delegated
-   *  click/keydown handlers and the roving tab stop ignore them. */
+  /** Match real column attributes and parts to preserve widths, sticky offsets and priority hiding.
+   * Omit row keys and tabindex to exclude placeholders from activation and roving focus. */
   private renderSkeletonRows(hasExpand: boolean, hasRowTotal: boolean): TemplateResult[] {
     return Array.from(
       { length: this.effectiveSkeletonRows },
@@ -3999,8 +2029,6 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     );
   }
 
-  /** Whether a built-in empty or error state renders compact: `emptySize` when set, otherwise the
-   *  branch's own `branchDefault`. */
   private emptyCompactFor(branchDefault: boolean): boolean {
     const size = this.emptySize;
     return size === undefined ? branchDefault : isCompactEmptySize(size);
@@ -4033,11 +2061,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     );
   }
 
-  /** The single full-width row rendered in `<tbody>` while `error` is true. Mirrors the `empty`
-   *  slot/`<lr-empty>` shape (same exported-part naming scheme, `error`-prefixed) so the two states
-   *  stay visually and structurally consistent, plus the built-in retry affordance -- but unlike
-   *  either data-empty branch in `render()`, the caller keeps `<thead>`, the filter field, and
-   *  pagination mounted around this row instead of replacing them too. */
+  /** Keep the header, filter and pagination mounted around one full-width error row with retry. */
   private renderErrorRow(colspan: number): TemplateResult {
     return html`<tr part="error-row" role="row"
       ><td part="error-cell" role="gridcell" colspan=${colspan}>${this.renderErrorContent(true)}</td></tr
@@ -4045,7 +2069,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   private get retainsRowsDuringLoad(): boolean {
-    return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.renderedEntries().length > 0;
+    return this.loading && this.loadingAppearance === 'refresh' && this.columns.length > 0 && this.view.renderedEntries().length > 0;
   }
 
   private readonly blockRefreshingRowEvent = {
@@ -4057,8 +2081,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   };
 
   override render(): TemplateResult {
-    // A skeleton needs a schema to sketch. Until columns arrive, both loading appearances use the
-    // spinner rather than misreporting the unresolved schema as a configuration error.
+    // A skeleton needs a schema. Use the spinner until columns arrive.
     const skeletonLoading = this.loading && this.loadingAppearance === 'skeleton' && this.columns.length > 0;
     const refreshing = this.retainsRowsDuringLoad;
     if (this.loading && !skeletonLoading && !refreshing) {
@@ -4066,19 +2089,12 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             label-placement="after" aria-label=${this.loadingText()}>${this.loadingText()}</lr-spinner></div></div>`;
     }
     if (this.error && this.columns.length === 0) {
-      // `error` beats every empty branch, including this one -- and the ordering only ever matters
-      // here, in the commonest real failure: the load that would have supplied the columns is the
-      // one that rejected, so `columns` is still empty. Falling through would report a network
-      // failure as a *configuration* problem and, worse, hide the retry control that recovers from
-      // it. Rendered standalone rather than as the in-grid error row because there is no schema to
-      // keep mounted around it, mirroring how `loading` degrades to a bare spinner in this same
-      // no-columns case.
+      // A failed schema load must show the error and retry control before the missing-columns message.
+      // Without columns there is no grid to keep mounted.
       return html`${this.renderErrorContent(false)}`;
     }
     if (this.columns.length === 0) {
-      // Deliberately not wrapped in the `empty` slot: this branch reports a *configuration*
-      // problem, with its own `emptyColumnsHeading` copy, rather than "this data set is empty" --
-      // one slot covering both would silently replace it with a no-results message.
+      // Reserve the empty slot for data results so it cannot hide a missing schema.
       return html`<lr-empty
         part="empty"
         exportparts="base:empty-base, icon:empty-icon, heading:empty-heading, description:empty-description, actions:empty-actions"
@@ -4087,17 +2103,11 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         description=${this.emptyColumnsDescription}
       ></lr-empty>`;
     }
-    // Skeleton mode deliberately falls through to the full grid render below instead of returning
-    // its own shell here: its whole point is that the <colgroup>/<thead>/filter/pagination chrome
-    // stays put, which is only achievable by rendering the real table.
     const gridAriaLabel = this.hostAccessibleLabel === '' ? '' : normalizeLabel(this.hostAccessibleLabel) ?? nothing;
 
-    // A cold load is exactly the case where `rows` is still empty, so skeleton mode must not take
-    // either empty-state branch -- "no data" is a *result*, and the load has not produced one yet.
-    // `error` also skips this whole-component replacement: unlike the empty state it reports, it
-    // must keep `<thead>`, the filter field, and pagination mounted, which this branch (and the
-    // no-columns one above) deliberately drop.
-    if (!skeletonLoading && !this.error && this.canonicalRowEntries().length === 0 && !this.filterable) {
+    // Skip the empty result during loading and failure. Both skeletons and errors keep the surrounding
+    // grid mounted.
+    if (!skeletonLoading && !this.error && this.view.canonicalRowEntries().length === 0 && !this.filterable) {
       return html`<slot name="empty"
         ><lr-empty
           part="empty"
@@ -4109,30 +2119,26 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       ></slot>`;
     }
 
-    const focusedCol = this.focusedColKey(this.displayedColumnKeys());
-    const focusedRow = this.focusedRowKey();
+    const focusedCol = this.#navigation.focusedColKey(this.#navigation.displayedColumnKeys());
+    const focusedRow = this.#navigation.focusedRowKey();
     const hasColumnWidths = this.columns.some((col) => col.width || this.resizedColumnWidths.has(col.key));
-    // `layout` is a floor, never an override: a declared/resized column width still forces the
-    // fixed algorithm, and so does an in-flight drag (`resizeState` is deliberately non-reactive,
-    // but a *consumer*-triggered re-render mid-gesture -- before the first effective pointermove
-    // has populated `resizedColumnWidths` -- would otherwise flip the table back to `auto` and
-    // break the gesture, since resizing does not work under `table-layout: auto`).
-    // Kept separate from `data-has-column-widths`, which additionally signals that `<colgroup>`
-    // carries real widths.
+    // Declared or resized widths require fixed layout. Preserve it across external renders during a
+    // drag, even before the first pointer move creates a width. Only actual colgroup widths set
+    // data-has-column-widths.
     const effectiveLayout =
-      this.layout === 'fixed' || hasColumnWidths || this.resizeState !== undefined ? 'fixed' : 'auto';
+      this.layout === 'fixed' || hasColumnWidths || this.resize.resizeState !== undefined ? 'fixed' : 'auto';
     const hasExpand = Boolean(this.expandedContent);
     const hasHeatTint = this.columns.some((col) => col.heatValue !== undefined);
-    const heatDomain = this.computeHeatDomain(hasHeatTint);
-    const barMaxima = this.barMaxima();
+    const heatDomain = this.view.computeHeatDomain(hasHeatTint);
+    const barMaxima = this.view.barMaxima();
     const hasRowTotal = Boolean(this.rowTotal);
     const spanningColspan = this.columns.length + (hasExpand ? 1 : 0) + (hasRowTotal ? 1 : 0);
-    const renderedEntries = this.renderedEntries();
+    const renderedEntries = this.view.renderedEntries();
     const stacked = this.stacked;
     const renderedGroupKeys = this.groupBy ? renderedEntries.map((entry) => this.groupBy!(entry.row)) : [];
     const groupFooters =
       this.groupBy && this.groupFooter
-        ? this.groupFooterValues(this.matchingEntries(), this.groupBy, this.groupFooter, this.columns,
+        ? this.view.groupFooterValues(this.view.matchingEntries(), this.groupBy, this.groupFooter, this.columns,
             this.grandTotal, hasRowTotal, this.effectiveLocale)
         : undefined;
     const renderedGroupRows = new Map<string | number, T[]>();
@@ -4145,8 +2151,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         else renderedGroupRows.set(groupKey, [entry.row]);
       });
     }
-    // Indeterminate server pagination has no computable page count to gate on -- previous/next stay
-    // relevant regardless, so the footer is always mounted for it, same as the loading skeleton.
+    // Keep previous and next controls available for unknown server totals.
     const hasPagination = skeletonLoading || this.pageCount > 1 || this.serverUnknownTotal || this.pageSizeSelectorNeeded;
     const filterLabel = this.localizedOverride('tableFilterLabel', this.filterLabel);
     const filterPlaceholder = this.localizedOverride('tableFilterPlaceholder', this.filterPlaceholder);
@@ -4157,7 +2162,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               part="empty"
               exportparts="base:empty-base, icon:empty-icon, heading:empty-heading, description:empty-description, actions:empty-actions"
               size=${this.emptyCompactFor(true) ? 's' : nothing}
-              heading=${this.canonicalRowEntries().length > 0
+              heading=${this.view.canonicalRowEntries().length > 0
                 ? this.localizedOverride('noMatches', this.emptyHeading)
                 : this.localizedOverride('noData', this.emptyHeading)}
               description=${this.emptyDescription}
@@ -4175,10 +2180,10 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
             aria-multiselectable=${String(this.selectionMode === 'multiple')}
             ?data-has-column-widths=${hasColumnWidths}
             data-layout=${effectiveLayout}
-            @click=${this.onTableClick}
-            @keydown=${this.onTableKeyDown}
-            @dblclick=${this.onTableDoubleClick}
-            @focusin=${this.onTableFocusIn}
+            @click=${this.#navigation.onClick}
+            @keydown=${this.#navigation.onKeyDown}
+            @dblclick=${this.#editing.onTableDoubleClick}
+            @focusin=${this.#editing.onFocusIn}
           >${this.caption ? html`<caption part="caption" id=${this.captionId}>${this.caption}</caption>` : nothing}<colgroup
               >${hasExpand ? html`<col style=${styleMap({ 'inline-size': 'var(--lr-icon-button-size)' })} />` : nothing}${this.columns.map(
                 (col) =>
@@ -4186,9 +2191,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                     data-col-key=${col.key}
                     data-priority=${col.priority ?? nothing}
                     style=${styleMap({
-                      // Consumer-supplied CSS lengths: server rendering serializes styleMap as one
-                      // declaration string, so an unsanitized value would inject extra declarations.
-                      'inline-size': this.renderedColumnWidth(col),
+                      // Sanitize CSS lengths because SSR serializes styleMap into a single declaration
+                      // string.
+                      'inline-size': this.resize.renderedColumnWidth(col),
                       'min-inline-size': sanitizeCssLength(col.minWidth, 'height'),
                       'max-inline-size': sanitizeCssLength(col.maxWidth, 'height'),
                     })}
@@ -4220,7 +2225,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                   >${typeof col.headerCell === 'function' ? col.headerCell(col) : col.label}${active || (col.sortable && this.sortIndicators === 'all')
                       ? html` <span part=${active ? 'sort-icon sort-icon-active' : 'sort-icon sort-icon-inactive'}
                           data-dir=${active ? this.sortDir : nothing} aria-hidden="true">${active ? chevronIcon() : sortIcon()}</span>`
-                      : nothing}${effectiveLayout === 'auto' ? this.renderEditSizer(col) : nothing}${this.renderResizeHandle(col)}</th>`;
+                      : nothing}${effectiveLayout === 'auto' ? this.#editing.renderSizer(col) : nothing}${this.resize.renderHandle(col)}</th>`;
                 })}${hasRowTotal ? html`<th part="header-cell" role="columnheader" data-row-total scope="col" aria-label=${this.localize('tableRowTotal')}></th>` : nothing}</tr
             ></thead>`}<tbody ?inert=${refreshing}
               @click=${refreshing ? this.blockRefreshingRowEvent : nothing}
@@ -4268,48 +2273,38 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                                       type="button"
                                       part="row-expand-toggle"
                                       aria-expanded=${String(rowExpanded)}
-                                      aria-label=${this.callbackLabel(() => this.rowExpandLabel?.(row, rowExpanded)) ??
+                                      aria-label=${callbackLabel(() => this.rowExpandLabel?.(row, rowExpanded)) ??
                                       this.localize('dataGridToggleRow', undefined, { row: rowName })}
                                       @click=${this.onExpandToggleClick}
                                     ><span part="row-expand-icon" aria-hidden="true">${chevronIcon()}</span></button>`
                                   : nothing}</td>`
                             : nothing}${this.columns.map((col, columnIndex) => {
-                            const heatShare = this.heatShare(col, row, heatDomain);
-                            const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(this.readCellStyle(col, row)) : undefined;
+                            const heatShare = this.view.heatShare(col, row, heatDomain);
+                            const cellStyle = typeof col.cellStyle === 'function' ? sanitizeCellStyle(readCellStyle(col, row)) : undefined;
                             const tintedStyle = heatShare === null ? cellStyle : { ...cellStyle, '--lr-table-heat-t': heatShare };
-                            // An `'always'` column renders its editor unconditionally, from first
-                            // paint and with no interaction; `editingCell` (a single nullable object,
-                            // one open editor at a time) only ever drives the double-click flavor.
+                            // Only transient editors use editingCell. Persistent editors render from
+                            // first paint.
                             const trigger = normalizedEditTrigger(col.editTrigger);
                             const alwaysOn = trigger === 'always';
-                            // A `'double-click'` column's *resting* cell (not currently open for
-                            // editing) is the one WCAG 2.1.1 gap this cell-level focus stop exists to
-                            // close. A constant `tabindex="-1"`
-                            // (never a toggling `"0"`/`"-1"` pair) keeps the cell out of the native
-                            // Tab order entirely: it is reached only by the row's own ArrowLeft/
-                            // ArrowRight handling in `onRowKeyDown`, never by Tab, so a table with an
-                            // editable column never gains a new Tab stop, only a new arrow-reachable
-                            // one.
+                            // Keep closed double-click cells arrow-reachable with tabindex=-1 without
+                            // adding tab stops.
                             const doubleClickEditable = trigger === 'double-click';
                             const editing =
                               alwaysOn ||
                               (doubleClickEditable &&
                                 this.editingCell?.rowKey === token &&
                                 this.editingCell.columnKey === col.key);
-                            // `|| nothing`, not `?? nothing`: an empty `title=""` is not "no tooltip",
-                            // it actively suppresses an ancestor's tooltip, so an empty return omits
-                            // the attribute the same way `undefined` does. Suppressed while editing so the tooltip can't shadow the
-                            // open `[part='cell-editor']`.
+                            // Empty titles suppress ancestor tooltips, so omit them. Hide tooltips
+                            // while editing.
                             const cellTitle = editing ? undefined : col.cellTitle?.(row);
-                            // Bound flush to the cell: a cellStyle white-space that preserves breaks
-                            // would otherwise paint the template's indentation as a blank line.
+                            // Bind flush because cellStyle may preserve whitespace.
                             const label = stacked && col.stackLabel !== false ? html`<span part="cell-label" aria-hidden="true">${col.label}</span>` : nothing;
                             const rawBody = editing
-                              ? this.renderCellEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, renderedEntries.length > 1 ? rowName : undefined)
-                              : this.renderCellContent(col, row);
-                            const body = editing ? rawBody : this.renderBarCell(rawBody, this.barShare(col, row, barMaxima));
-                            // A `rowHeader` column's cell is a real row header; every other attribute
-                            // matches the gridcell template below.
+                              ? this.#editing.renderEditor(row, col, token, alwaysOn, `cell-error-${entryIndex}-${columnIndex}`, renderedEntries.length > 1 ? rowName : undefined)
+                              : renderCellContent(col, row);
+                            const body = editing ? rawBody : renderBarCell(rawBody, this.view.barShare(col, row, barMaxima));
+                            // Keep row headers and ordinary cells aligned except for their native
+                            // semantics.
                             if (col.rowHeader === true) {
                               return html`<th
                               part="cell"
@@ -4361,16 +2356,15 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               ? html`<tfoot part="foot"
                   ><tr part="footer-row" role="row"
                     >${hasExpand ? html`<td part="footer-cell" role="gridcell" aria-hidden="true"></td>` : nothing}${this.columns.map(
-                      (col) => html`<td part="footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${this.aggregate(col.footer, col, col) ?? ''}</td>`
+                      (col) => html`<td part="footer-cell" role="gridcell" data-col-key=${col.key} data-priority=${col.priority ?? nothing} data-align=${col.align ?? 'start'} data-sticky=${stickyDirection(col.sticky) ?? nothing} data-wrap=${columnWrap(col.wrap) ?? nothing}>${this.view.aggregate(col.footer, col, col) ?? ''}</td>`
                     )}${hasRowTotal
-                      ? html`<td part="footer-cell" role="gridcell" data-align="end">${this.aggregate(this.grandTotal) ?? ''}</td>`
+                      ? html`<td part="footer-cell" role="gridcell" data-align="end">${this.view.aggregate(this.grandTotal) ?? ''}</td>`
                       : nothing}</tr
                 ></tfoot>`
               : nothing}</table
           >`;
 
-    // Bound flush throughout: a host `white-space` that preserves breaks is inherited by every
-    // part below, and template indentation would otherwise render as blank lines.
+    // Bind flush throughout because inherited white-space can expose template indentation.
     return html`${this._stack === 'auto' ? html`<div class="stack-probe" aria-hidden="true"></div>` : nothing}<div
         part="base" ?data-force-visible=${this.priorityColumnsVisible} ?data-stacked=${this.stacked}
         data-stack-header=${this.stacked && this._stackHeader !== 'visible' ? this._stackHeader : nothing} aria-busy=${skeletonLoading || refreshing ? 'true' : 'false'}
@@ -4388,9 +2382,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
                 autocapitalize=${this.autocapitalize || nothing}
                 autocorrect=${this.autoCorrect || nothing}
                 @input=${this.onFilterInput}
-                @change=${this.stopOwnedEvent}
-                @focus=${this.relayEditorFocusEvent}
-                @blur=${this.relayEditorFocusEvent}
+                @change=${this.#editing.stopOwnedEvent}
+                @focus=${this.#editing.relayEditorFocusEvent}
+                @blur=${this.#editing.relayEditorFocusEvent}
               />${this.filterText
                 ? html`<button
                     part="filter-clear"
@@ -4422,7 +2416,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
               .hasNext=${this.hasNext}
               .strings=${this.strings}
               @lr-before-page-change=${this.onPaginationRequest}
-              @lr-activate=${this.stopOwnedEvent}
+              @lr-activate=${this.#editing.stopOwnedEvent}
               @lr-page-change=${this.onPaginationChange}
               @lr-before-page-size-change=${this.onPageSizeRequest}
               @lr-page-size-change=${this.onPageSizeChange}

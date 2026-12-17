@@ -62,10 +62,10 @@
   },
   "overrides": [
     {"files": ["packages/*/src/**/*.ts"], "excludeFiles": ["**/*.test.ts", "**/*.stories.ts", "**/*.d.ts"], "rules": {"lit/attribute-names": "error", "lit/attribute-value-entities": "error", "lit/binding-positions": "error", "lit/lifecycle-super": "error", "lit/no-duplicate-template-bindings": "error", "lit/no-invalid-escape-sequences": "error", "lit/no-invalid-html": "error", "lit/no-legacy-imports": "error", "lit/no-legacy-template-syntax": "error", "lit/no-property-change-update": "error", "lit/no-template-bind": "error", "lit/no-useless-template-literals": "error", "lit/no-value-attribute": "error", "lit/prefer-static-styles": "error", "lit/quoted-expressions": "error", "lit/value-after-constraints": "error", "wc/attach-shadow-constructor": "error", "wc/no-closed-shadow-root": "error", "wc/no-constructor-attributes": "error", "wc/no-constructor-params": "error", "wc/no-self-class": "error", "wc/no-typos": "error"}},
-    {"files": ["packages/lyra-ui/src/components/forms/catalog-picker-base.ts", "packages/lyra-docs/src/docx/docx-editor.class.ts"], "rules": {"lit/binding-positions": "off", "lit/no-invalid-html": "off"}},
+    {"files": ["packages/lyra-ui/src/components/forms/catalog-picker-base.ts"], "rules": {"lit/binding-positions": "off", "lit/no-invalid-html": "off"}},
     {"files": ["packages/lyra-ui/src/components/utility/known-date/known-date.class.ts", "packages/lyra-ui/src/components/forms/otp-input/otp-input.class.ts", "packages/lyra-ui/src/components/forms/input/time-input.class.ts"], "rules": {"lit/value-after-constraints": "off"}},
     {"files": ["packages/lyra-ui/src/components/media/video/video.class.ts"], "rules": {"lit/attribute-names": "off"}},
-    {"files": ["packages/lyra-ui/src/components/data/table/table.class.ts"], "rules": {"lit/no-value-attribute": "off"}},
+    {"files": ["packages/lyra-ui/src/components/data/table/table-editing.ts"], "rules": {"lit/no-value-attribute": "off"}},
     {"files": ["packages/lyra-ui/src/components/conversation/code-block/code-block-shared.ts"], "rules": {"lit/no-useless-template-literals": "off"}},
     {
       // The benchmark harness is content-hashed into every recorded result (benchmarks/compare.mjs

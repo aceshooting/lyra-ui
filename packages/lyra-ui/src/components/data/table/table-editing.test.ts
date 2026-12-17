@@ -391,7 +391,7 @@ it('clears editingCell (without emitting) instead of throwing when the transient
   // between (so willUpdate() hasn't already cleared editingCell itself) -- the way it would if a
   // consumer mutated its own state without going through `rows`. commitEdit must still
   // gracefully no-op instead of emitting a stale lr-cell-edit for a row it can no longer resolve.
-  (el as unknown as { rowsByKey: Map<string, unknown> }).rowsByKey.delete('string:a');
+  (el as unknown as { view: { rowsByKey: Map<string, unknown> } }).view.rowsByKey.delete('string:a');
   let emitted = false;
   el.addEventListener('lr-cell-edit', () => (emitted = true));
   input.value = 'Changed';

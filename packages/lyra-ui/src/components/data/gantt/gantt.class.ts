@@ -1,13 +1,13 @@
 import { createInputMemo } from '../../../internal/input-memo.js';
-import { html, isServer, nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
+import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { bdi } from '../../../internal/bidi.js';
-import { dateTimeFormat, localeWeekend, resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
-import { DAY_MS, dayOfWeek, dayToIso, parseEventTime, wallOf, wallToInstant, zoneOffsetReader, type ZoneOffset } from '../../../internal/calendar-event-time.js';
+import { resolveFirstDayOfWeek } from '../../../internal/calendar-core.js';
+import { DAY_MS, dayToIso, parseEventTime, wallOf, wallToInstant, zoneOffsetReader, type ZoneOffset } from '../../../internal/calendar-event-time.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
@@ -29,16 +29,20 @@ import { styleMap } from '../../../internal/style-map.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
 import { readOwnString } from '../../../internal/time-records.js';
-import { TIME_SCALE_UNITS, addWall, floorWall, scaleTiers, unitMs, wallTicks, type TimeScaleUnit } from '../../../internal/time-scale.js';
+import { TIME_SCALE_UNITS, scaleTiers, unitMs } from '../../../internal/time-scale.js';
 import { wheelZoomDelta, WHEEL_NOTCH_PX } from '../../../internal/wheel-zoom.js';
 import type { LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
-import { dependencySides, minimumSpan, routeDependency, snapWall, stepWall, unitOffset } from './gantt-layout.js';
+import { minimumSpan, snapWall, stepWall, unitOffset } from './gantt-layout.js';
 import {
   ancestorsOf,
   dependencyConflict,
-  flattenRows,
-  normalizeDependencies,
+  displayPlacement,
+  indexDependencies,
+  indexResourceNames,
+  indexTaskRows,
+  isValidWall,
   normalizeTasks,
+  placedModel,
   resourceRows,
   type GanttDependency,
   type GanttEdge,
@@ -48,7 +52,25 @@ import {
   type GanttResourceRow,
   type GanttRow,
   type GanttTask,
+  type IndexedTaskRows,
+  type Placement,
+  type PlacementPreview,
 } from './gantt-model.js';
+import {
+  clampWall,
+  durationText,
+  ganttTimeline,
+  progressPercent,
+  rangeText,
+  renderDependencies,
+  renderedSpan,
+  renderShading,
+  renderTicks,
+  timescaleText,
+  visibleSpan,
+  wallText,
+  type GanttTimeline,
+} from './gantt-timeline.js';
 import { styles } from './gantt.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -120,11 +142,6 @@ const DEFAULT_COLUMNS: readonly GanttColumn[] = Object.freeze([
   Object.freeze({ field: 'start' }),
   Object.freeze({ field: 'end' }),
 ]);
-/** Maximum finite Date epoch ms (±100,000,000 days). */
-const MAX_DATE_MS = 8_640_000_000_000_000;
-const isValidWall = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= MAX_DATE_MS;
-const clampWall = (value: number, fallback: number): number =>
-  Number.isFinite(value) ? Math.min(MAX_DATE_MS, Math.max(-MAX_DATE_MS, value)) : fallback;
 const FIELD_KEYS = {
   title: 'ganttColumnTask', start: 'ganttColumnStart', end: 'ganttColumnEnd',
   duration: 'ganttColumnDuration', progress: 'ganttColumnProgress', resource: 'ganttColumnResource',
@@ -142,19 +159,9 @@ const RANGE_IDLE_MS = 150;
 
 type ChangeKind = 'move' | 'resize' | 'progress';
 
-/** A displayed placement in wall-clock ms; `resourceId` only while reassigning. */
-interface Placement {
-  readonly start: number;
-  readonly end: number;
-  readonly progress: number;
-  readonly resourceId?: string;
-}
-
-interface Proposal {
+interface Proposal extends PlacementPreview {
   readonly kind: ChangeKind;
-  readonly node: GanttNode;
   readonly edge?: 'start' | 'end';
-  readonly placement: Placement;
   /** Keyboard pick-up rather than a pointer drag. */
   readonly grabbed?: boolean;
 }
@@ -600,41 +607,19 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     normalizeTasks(Array.isArray(tasks) ? tasks : [], this.offsetOf(zone)));
   private get model(): GanttModel { return this.modelOf(this.tasks as readonly unknown[], this.timeZone); }
 
-  private readonly edgesOf = createInputMemo((model: GanttModel, dependencies: readonly unknown[]) => {
-    const edges = normalizeDependencies(Array.isArray(dependencies) ? dependencies : [], model);
-    const byTask = new Map<string, GanttEdge[]>();
-    for (const edge of edges) {
-      for (const id of [edge.from, edge.to]) {
-        const list = byTask.get(id);
-        if (list) list.push(edge); else byTask.set(id, [edge]);
-      }
-    }
-    return { edges, byTask };
-  });
+  private readonly edgesOf = createInputMemo(indexDependencies);
   private get edges(): { edges: GanttEdge[]; byTask: Map<string, GanttEdge[]> } {
     return this.edgesOf(this.model, this.dependencies as readonly unknown[]);
   }
 
-  private readonly rowsOf = createInputMemo((model: GanttModel, collapsed: ReadonlySet<string>) => {
-    const rows = flattenRows(model, collapsed);
-    return { rows, indexById: new Map(rows.map((row, index) => [row.node.id, index])) };
-  });
-  private taskRowsEntry(): { rows: GanttRow[]; indexById: ReadonlyMap<string, number> } {
+  private readonly rowsOf = createInputMemo(indexTaskRows);
+  private taskRowsEntry(): IndexedTaskRows {
     return this.rowsOf(this.model, this.collapsedIds);
   }
   private get taskRows(): GanttRow[] { return this.taskRowsEntry().rows; }
   private get taskRowIndexById(): ReadonlyMap<string, number> { return this.taskRowsEntry().indexById; }
 
-  private readonly resourceNamesOf = createInputMemo((resources: readonly unknown[]): ReadonlyMap<string, string> => {
-    const names = new Map<string, string>();
-    for (const value of Array.isArray(resources) ? resources : []) {
-      if (!isSafeNonArrayObject(value)) continue;
-      const id = readOwnString(value, 'id');
-      if (!id || names.has(id)) continue;
-      names.set(id, readOwnString(value, 'name') || id);
-    }
-    return names;
-  });
+  private readonly resourceNamesOf = createInputMemo(indexResourceNames);
   private get resourceNames(): ReadonlyMap<string, string> { return this.resourceNamesOf(this.resources as readonly unknown[]); }
 
   private resourceMemo?: { model: GanttModel; resources: readonly unknown[]; label: string; pending: ReadonlyMap<string, Placement>; preview?: Proposal; rows: GanttResourceRow[] };
@@ -645,89 +630,43 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     let memo = this.resourceMemo;
     if (memo?.model !== model || memo.resources !== resources || memo.label !== label || memo.pending !== this.pending || memo.preview !== this.preview) {
       // Pending and previewed placements repack their lanes, so a moved bar never overlaps another.
-      const shifted = this.pending.size || this.preview ? this.placedModel(model) : model;
+      const shifted = this.pending.size || this.preview ? placedModel(model, this.pending, this.preview) : model;
       memo = { model, resources, label, pending: this.pending, preview: this.preview, rows: resourceRows(shifted, Array.isArray(resources) ? resources : [], label) };
       this.resourceMemo = memo;
     }
     return memo.rows;
   }
 
-  /** The model with pending and previewed placements applied (resource view lanes). */
-  private placedModel(model: GanttModel): GanttModel {
-    const nodes = new Map(model.nodes);
-    for (const node of model.nodes.values()) {
-      const placement = this.placementOf(node);
-      if (placement.start !== node.start || placement.end !== node.end || placement.resourceId !== node.resourceId) {
-        nodes.set(node.id, { ...node, start: placement.start, end: placement.end, resourceId: placement.resourceId });
-      }
-    }
-    return { ...model, nodes };
-  }
-
   private displayRows(): readonly (GanttRow | GanttResourceRow)[] {
     return this.view === 'resources' ? this.resourceRowList : this.taskRows;
   }
 
-  /** Displayed placement without an active preview: a pending request, else the record. */
-  private basePlacementOf(node: GanttNode): Placement {
-    return this.pending.get(node.id) ?? { start: node.start ?? 0, end: node.end ?? 0, progress: node.progress, resourceId: node.resourceId };
-  }
-
   /** Shown placement: the live preview, else a pending request, else the record. */
   private placementOf(node: GanttNode): Placement {
-    if (this.preview?.node.id === node.id) return this.preview.placement;
-    return this.basePlacementOf(node);
+    return displayPlacement(node, this.pending, this.preview);
   }
 
   private get firstDay(): number { return resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale); }
 
-  private parseWall(value: string): number | undefined {
-    const time = parseEventTime(String(value ?? ''), this.offset);
-    if (!time) return undefined;
-    const wall = time.kind === 'day' ? time.day * DAY_MS : wallOf(time.instant, this.offset);
-    return isValidWall(wall) ? wall : undefined;
-  }
-
   private rangeMemo?: {
-    model: GanttModel; scale: GanttScale; first: number; rangeStart: string; rangeEnd: string; zone: string; now: number | undefined;
-    range: { origin: number; end: number; units: number };
+    model: GanttModel; rangeStart: string; rangeEnd: string; zone: string; now: number | undefined;
+    range: GanttTimeline;
   };
 
-  /** The shown span in wall ms: explicit bounds, else one unit before and two units after the floored task span. */
-  private get range(): { origin: number; end: number; units: number } {
+  private get range(): GanttTimeline {
     const model = this.model;
     const unit = this.scale;
     const first = this.firstDay;
     const memo = this.rangeMemo;
     if (
-      memo && memo.model === model && memo.scale === unit && memo.first === first &&
+      memo && memo.model === model && memo.range.scale === unit && memo.range.firstDay === first &&
       memo.rangeStart === this.rangeStart && memo.rangeEnd === this.rangeEnd &&
       memo.zone === this.timeZone && memo.now === this.now
     ) {
       return memo.range;
     }
-    let origin = this.parseWall(this.rangeStart);
-    let end = this.parseWall(this.rangeEnd);
-    if (origin !== undefined && end !== undefined && end <= origin) origin = end = undefined;
-    const nowWall = this.now !== undefined ? wallOf(this.now, this.offset) : 0;
-    const fallback = isValidWall(nowWall) ? nowWall : 0;
-    const safeAdd = (base: number, count: number): number => {
-      const floored = floorWall(base, unit, first);
-      const anchor = isValidWall(floored) ? floored : clampWall(base, fallback);
-      const moved = addWall(anchor, unit, count);
-      return isValidWall(moved) ? moved : clampWall(moved, count < 0 ? -MAX_DATE_MS : MAX_DATE_MS);
-    };
-    origin ??= safeAdd(model.min ?? end ?? fallback, -1);
-    end ??= safeAdd(model.max ?? model.min ?? origin, 2);
-    if (!isValidWall(origin)) origin = clampWall(origin, fallback);
-    if (!isValidWall(end)) end = clampWall(end, origin);
-    if (end <= origin) {
-      const extended = addWall(origin, unit, 1);
-      end = isValidWall(extended) && extended > origin ? extended : Math.min(MAX_DATE_MS, origin + unitMs(unit));
-      if (end <= origin) origin = Math.max(-MAX_DATE_MS, end - unitMs(unit));
-    }
-    const range = { origin, end, units: Math.max(1, (end - origin) / unitMs(unit)) };
-    this.rangeMemo = { model, scale: unit, first, rangeStart: this.rangeStart, rangeEnd: this.rangeEnd, zone: this.timeZone, now: this.now, range };
+    const range = ganttTimeline(model, unit, first, this.rangeStart, this.rangeEnd, this.now, this.offset);
+    this.rangeMemo = { model, rangeStart: this.rangeStart, rangeEnd: this.rangeEnd, zone: this.timeZone, now: this.now, range };
     return range;
   }
 
@@ -833,19 +772,9 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     this.rangeTimer.schedule(RANGE_IDLE_MS, () => this.emitRange());
   }
 
-  /** Visible wall span of the chart. */
-  private visibleSpan(): { from: number; to: number } {
-    const { origin, end } = this.range;
-    const unit = unitMs(this.scale);
-    const chart = Math.max(0, this.viewport.inline - this.tablePx());
-    const from = origin + (this.chartScrollLeft / this.unitPx()) * unit;
-    const to = chart > 0 ? from + (chart / this.unitPx()) * unit : end;
-    return { from: Math.max(origin, from), to: Math.min(end, to) };
-  }
-
   private emitRange(): void {
     if (!this.isConnected) return;
-    const { from, to } = this.visibleSpan();
+    const { from, to } = visibleSpan(this.range, this.viewport.inline - this.tablePx(), this.chartScrollLeft, this.unitPx());
     this.emit('lr-range-change', { start: this.instant(from), end: this.instant(to) });
   }
 
@@ -984,57 +913,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
 
   // ---- formatting ----------------------------------------------------------------------------
 
-  private format(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    return dateTimeFormat(this.effectiveLocale, { ...options, timeZone: 'UTC' });
-  }
-
-  private safeFormatDate(format: Intl.DateTimeFormat, wall: number): string {
-    if (!isValidWall(wall)) return '';
-    try { return format.format(new Date(wall)); } catch { return ''; }
-  }
-
-  private safeFormatRange(format: Intl.DateTimeFormat, start: number, end: number): string {
-    if (!isValidWall(start)) return '';
-    if (!isValidWall(end)) return this.safeFormatDate(format, start);
-    const [from, to] = start <= end ? [start, end] : [end, start];
-    try {
-      return format.formatRange(new Date(from), new Date(to)).replace(/\p{Zs}/gu, ' ');
-    } catch {
-      return this.safeFormatDate(format, from);
-    }
-  }
-
-  /** Wall times format as UTC so the shown fields are exactly the wall-clock fields. */
-  private wallText(wall: number, allDay: boolean): string {
-    return this.safeFormatDate(
-      this.format(allDay ? { year: 'numeric', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-      wall,
-    );
-  }
-
-  private rangeText(start: number, end: number, allDay: boolean): string {
-    const last = allDay ? Math.max(start, end - DAY_MS) : end;
-    const format = this.format(allDay ? { year: 'numeric', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    return this.safeFormatRange(format, start, last);
-  }
-
-  private percent(value: number): string {
-    return getNumberFormat(this.effectiveLocale, { style: 'percent', maximumFractionDigits: 0 }).format(value);
-  }
-
-  private durationText(node: GanttNode, placement = this.placementOf(node)): string {
-    if (node.start === undefined) return '';
-    const span = Math.max(0, placement.end - placement.start);
-    const days = span % DAY_MS === 0 || node.allDay;
-    return getNumberFormat(this.effectiveLocale, { style: 'unit', unit: days ? 'day' : 'hour', unitDisplay: 'short', maximumFractionDigits: 1 })
-      .format(span / (days ? DAY_MS : 3_600_000));
-  }
-
   private taskLabel(node: GanttNode, placement = this.placementOf(node)): string {
     const title = node.title;
     if (node.start === undefined) return `${title}, ${this.localize('ganttUnscheduled')}`;
-    if (node.milestone) return this.localize('ganttMilestoneLabel', undefined, { title, date: this.wallText(placement.start, node.allDay) });
-    const values = { title, range: this.rangeText(placement.start, placement.end, node.allDay), progress: this.localize('ganttProgress', undefined, { percent: this.percent(placement.progress) }) };
+    if (node.milestone) return this.localize('ganttMilestoneLabel', undefined, { title, date: wallText(this.effectiveLocale, placement.start, node.allDay) });
+    const values = { title, range: rangeText(this.effectiveLocale, placement.start, placement.end, node.allDay), progress: this.localize('ganttProgress', undefined, { percent: progressPercent(this.effectiveLocale, placement.progress) }) };
     return this.localize(node.children.length ? 'ganttSummaryLabel' : 'ganttTaskLabel', undefined, values);
   }
 
@@ -1065,7 +948,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
   }
 
   private mergePending(node: GanttNode, patch: Partial<Placement>): void {
-    const base = this.basePlacementOf(node);
+    const base = displayPlacement(node, this.pending);
     const pending = new Map(this.pending);
     pending.set(node.id, { ...base, ...patch });
     this.pending = pending;
@@ -1091,7 +974,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       const progress = Math.round(next.progress * 100) / 100;
       requestProposal({
         host: this, vetoed,
-        commit: commit({ progress }, this.localize('ganttProgressChanged', undefined, { title: node.title, percent: this.percent(progress) })),
+        commit: commit({ progress }, this.localize('ganttProgressChanged', undefined, { title: node.title, percent: progressPercent(this.effectiveLocale, progress) })),
         detail: Object.freeze({ task: node.source, progress, previousProgress: original.progress }),
         emit: (detail, init: { cancelable: true }) => this.emit('lr-task-progress', detail, init),
       });
@@ -1102,7 +985,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
       previousStart: this.instant(original.start), previousEnd: this.instant(original.end),
       ...(node.allDay ? { startDay: dayToIso(Math.floor(next.start / DAY_MS)), endDay: dayToIso(Math.floor(next.end / DAY_MS)) } : {}),
     };
-    const range = this.rangeText(next.start, next.end, node.allDay);
+    const range = rangeText(this.effectiveLocale, next.start, next.end, node.allDay);
     if (proposal.kind === 'resize') {
       requestProposal({
         host: this, vetoed,
@@ -1320,7 +1203,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const preview = this.preview!;
     const node = preview.node;
     const { placement } = preview;
-    const base = this.basePlacementOf(node);
+    const base = displayPlacement(node, this.pending);
     if (event.key === 'Escape' || event.key === 'Tab') {
       if (event.key === 'Escape') event.preventDefault();
       this.cancelPreview(true);
@@ -1369,7 +1252,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
         if (event.shiftKey) {
           if (summary || node.milestone) break;
           next = { ...placement, progress: Math.min(1, Math.max(0, Math.round((placement.progress + step * 0.1) * 10) / 10)) };
-          message = this.localize('ganttProgress', undefined, { percent: this.percent(next.progress) });
+          message = this.localize('ganttProgress', undefined, { percent: progressPercent(this.effectiveLocale, next.progress) });
         } else if (this.view === 'resources') {
           const rows = this.resourceRowList;
           let index = placement.resourceId === undefined ? -1 : rows.findIndex(row => row.id === placement.resourceId);
@@ -1533,7 +1416,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const rtl = this.effectiveDirection === 'rtl';
     const dx = (gesture.lastX - gesture.x) * (rtl ? -1 : 1) + this.readInlineScroll(body) - gesture.scrollLeft;
     const delta = (dx / gesture.unitPx) * unitMs(this.scale);
-    const base = this.basePlacementOf(node);
+    const base = displayPlacement(node, this.pending);
     const firstDay = this.firstDay;
     let placement: Placement = base;
     let kind: ChangeKind = 'move';
@@ -1611,7 +1494,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const view = this.ownerDocument.defaultView;
     if (view) this.disarmDragClick = armClickSuppression(view, this.dragClickKey);
     const node = gesture.node;
-    const base = this.basePlacementOf(node);
+    const base = displayPlacement(node, this.pending);
     const { placement } = preview;
     if (placement.start === base.start && placement.end === base.end && placement.progress === base.progress && placement.resourceId === base.resourceId) {
       this.preview = undefined;
@@ -1723,41 +1606,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     </div>`;
   }
 
-  private tickLabel(start: number, end: number, unit: TimeScaleUnit, major: boolean): string {
-    switch (unit) {
-      case 'hour': return this.safeFormatDate(this.format({ hour: 'numeric' }), start);
-      case 'day': return this.safeFormatDate(this.format(major ? { weekday: 'short', month: 'short', day: 'numeric' } : { day: 'numeric' }), start);
-      case 'week': return this.safeFormatDate(this.format({ month: 'short', day: 'numeric' }), start);
-      case 'month': return this.safeFormatDate(this.format(major ? { month: 'long', year: 'numeric' } : { month: 'short' }), start);
-      case 'quarter': return this.safeFormatRange(this.format({ month: 'short' }), start, Math.max(start, end - DAY_MS));
-      default: return this.safeFormatDate(this.format({ year: 'numeric' }), start);
-    }
-  }
-
-  /** The rendered time span: the visible span plus one viewport on each side (estimated before measurement). */
-  private renderedSpan(): { from: number; to: number } {
-    const { origin, end } = this.range;
-    const unit = unitMs(this.scale);
-    const chartUnits = (Math.max(0, this.viewport.inline - this.tablePx()) || 60 * this.unitPx()) / this.unitPx();
-    const first = this.chartScrollLeft / this.unitPx();
-    return { from: Math.max(origin, origin + (first - chartUnits) * unit), to: Math.min(end, origin + (first + 2 * chartUnits) * unit) };
-  }
-
-  private renderTicks(unit: TimeScaleUnit, major: boolean, span: { from: number; to: number }): TemplateResult[] {
-    const { origin, end } = this.range;
-    const result: TemplateResult[] = [];
-    for (const tick of wallTicks(span.from, span.to, unit, this.firstDay, 400)) {
-      const tickStart = Math.max(tick.start, origin);
-      const tickEnd = Math.min(tick.end, end);
-      if (tickEnd <= tickStart) continue;
-      result.push(html`<span part="tick" style=${styleMap({
-        '--_lr-gantt-at': String(unitOffset(tickStart, origin, this.scale)),
-        '--_lr-gantt-length': String(unitOffset(tickEnd, tickStart, this.scale)),
-      })}>${this.tickLabel(tick.start, tick.end, unit, major)}</span>`);
-    }
-    return result;
-  }
-
   private renderBar(node: GanttNode, focusable: boolean, lane = 0): TemplateResult | typeof nothing {
     if (node.start === undefined) return nothing;
     const { origin } = this.range;
@@ -1792,10 +1640,10 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     if (node.start === undefined && field !== 'title' && field !== 'resource') return field === 'start' ? this.localize('ganttUnscheduled') : '';
     const placement = this.placementOf(node);
     switch (field) {
-      case 'start': return this.wallText(placement.start, node.allDay);
-      case 'end': return this.wallText(node.allDay && !node.milestone ? placement.end - DAY_MS : placement.end, node.allDay);
-      case 'duration': return this.durationText(node, placement);
-      case 'progress': return this.percent(placement.progress);
+      case 'start': return wallText(this.effectiveLocale, placement.start, node.allDay);
+      case 'end': return wallText(this.effectiveLocale, node.allDay && !node.milestone ? placement.end - DAY_MS : placement.end, node.allDay);
+      case 'duration': return durationText(this.effectiveLocale, node, placement);
+      case 'progress': return progressPercent(this.effectiveLocale, placement.progress);
       case 'resource': return placement.resourceId === undefined ? '' : this.resourceNames.get(placement.resourceId) ?? placement.resourceId;
       default: return node.title;
     }
@@ -1842,73 +1690,6 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     </div>`;
   }
 
-  private renderShading(span: { from: number; to: number }): TemplateResult[] {
-    if (this.withoutNonWorkingDays || !['hour', 'day', 'week'].includes(this.scale)) return [];
-    const weekend = localeWeekend(this.effectiveLocale);
-    const { origin, end } = this.range;
-    const result: TemplateResult[] = [];
-    for (let day = Math.floor(span.from / DAY_MS); day * DAY_MS < span.to && result.length < 400; day += 1) {
-      if (!weekend.includes(dayOfWeek(day))) continue;
-      const start = Math.max(day * DAY_MS, origin);
-      const finish = Math.min((day + 1) * DAY_MS, end);
-      if (finish <= start) continue;
-      result.push(html`<span part="non-working" aria-hidden="true" style=${styleMap({
-        '--_lr-gantt-at': String(unitOffset(start, origin, this.scale)),
-        '--_lr-gantt-length': String(unitOffset(finish, start, this.scale)),
-      })}></span>`);
-    }
-    return result;
-  }
-
-  private renderDependencies(rows: readonly GanttRow[], first: number, last: number): TemplateResult | typeof nothing {
-    if (this.withoutDependencies || this.view !== 'tasks' || last <= first) return nothing;
-    const { origin, units } = this.range;
-    // Routed left to right; the layer is mirrored in CSS under RTL, so a server render that cannot
-    // know the direction still matches the client.
-    const height = last - first;
-    const visibleRows = this.taskRowIndexById;
-    const byTask = this.edges.byTask;
-    const seen = new Set<GanttEdge>();
-    const paths: TemplateResult[] = [];
-    for (let at = first; at < last; at += 1) {
-      const list = byTask.get(rows[at]!.node.id);
-      if (!list) continue;
-      for (const edge of list) {
-        if (seen.has(edge)) continue;
-        seen.add(edge);
-        const fromRow = visibleRows.get(edge.from);
-        const toRow = visibleRows.get(edge.to);
-        if (fromRow === undefined || toRow === undefined) continue;
-        const from = rows[fromRow]!.node;
-        const to = rows[toRow]!.node;
-        if (from.start === undefined || to.start === undefined) continue;
-        const [fromSide, toSide] = dependencySides(edge.type);
-        const a = this.placementOf(from);
-        const b = this.placementOf(to);
-        const anchor = (placement: Placement, side: 'start' | 'end', row: number) => ({
-          x: unitOffset(side === 'start' ? placement.start : placement.end, origin, this.scale), y: row - first + 0.5,
-        });
-        const points = routeDependency(anchor(a, fromSide, fromRow), fromSide, anchor(b, toSide, toRow), toSide, { rtl: false, width: units });
-        const conflict = this.edgeConflict(edge);
-        const x = (value: number) => `${(value / units) * 100}%`;
-        const y = (value: number) => `${(Math.min(Math.max(value, -0.5), height + 0.5) / height) * 100}%`;
-        paths.push(svg`<g part=${conflict ? 'dependency dependency-conflict' : 'dependency'}>${points.slice(1).map((point, index) => {
-          const previous = points[index]!;
-          const lastSegment = index === points.length - 2;
-          return svg`<line x1=${x(previous.x)} y1=${y(previous.y)} x2=${x(point.x)} y2=${y(point.y)}
-            marker-end=${lastSegment ? `url(#gantt-arrow${conflict ? '-conflict' : ''})` : nothing}></line>`;
-        })}</g>`);
-      }
-    }
-    if (!paths.length) return nothing;
-    return html`<svg part="dependencies" aria-hidden="true" focusable="false"
-      style=${styleMap({ '--_lr-gantt-row': String(first), '--_lr-gantt-span': String(height) })}>
-      <defs>
-        <marker id="gantt-arrow" class="arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 6 3 0 6z"></path></marker>
-        <marker id="gantt-arrow-conflict" class="arrow conflict" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 6 3 0 6z"></path></marker>
-      </defs>${paths}</svg>`;
-  }
-
   override render(): TemplateResult {
     const label = hostAriaLabel(this) ?? this.localize('ganttLabel');
     const limit = publicCollectionTruncation(this, 'tasks');
@@ -1917,10 +1698,11 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const rows = this.displayRows();
     const empty = model.nodes.size === 0 || rows.length === 0;
     const cursor = this.clampedCursor();
-    const { origin, end, units } = this.range;
+    const timeline = this.range;
+    const { origin, end, units } = timeline;
     const columns = this.visibleColumns;
     const { major, minor } = scaleTiers(this.scale);
-    const span = this.renderedSpan();
+    const span = renderedSpan(timeline, this.viewport.inline - this.tablePx(), this.chartScrollLeft, this.unitPx());
     const rowPx = this.rowPx();
     const viewportRows = this.viewport.block ? this.viewport.block / rowPx : ESTIMATED_ROWS;
     const window = tasksView
@@ -1941,7 +1723,7 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
     const now = this.now !== undefined && !this.withoutTodayMarker ? wallOf(this.now, this.offset) : undefined;
     const safeTableLength = sanitizeCssLength(this.tableInlineSize, 'height');
     const tableWidth = safeTableLength ? sanitizeCssDeclarationValue('inline-size', safeTableLength) : undefined;
-    const timescaleLabel = this.safeFormatRange(this.format({ year: 'numeric', month: 'short', day: 'numeric' }), origin, Math.max(origin, end - 1));
+    const timescaleLabel = timescaleText(this.effectiveLocale, timeline);
     return html`<div part="base" @click=${this.dragClick} @keydown=${this.onHostKeyDown} @focusin=${this.onBaseFocusIn} @focusout=${this.onBaseFocusOut}>
       <span class="probe" data-probe="rem" aria-hidden="true"></span>
       ${limit ? html`<p part="limit">${this.limitText(limit.retained, limit.source)}</p>` : nothing}
@@ -1959,14 +1741,15 @@ export class LyraGantt extends LyraElement<LyraGanttEventMap> {
               <div part="table-header" role="none" data-probe="table">${columns.map((column, col) => html`<div role="columnheader" part="column-header" class=${col === 0 ? 'first' : nothing}
                 >${col === 0 && !tasksView ? this.localize('ganttColumnResource') : column.label ?? this.localize(FIELD_KEYS[column.field])}</div>`)}</div>
               <div role="columnheader" part="timescale"><span class="sr-only">${timescaleLabel}</span>
-                <div part="timescale-major" aria-hidden="true">${this.renderTicks(major, true, span)}</div>
-                <div part="timescale-minor" aria-hidden="true">${this.renderTicks(minor, false, span)}</div>
+                <div part="timescale-major" aria-hidden="true">${renderTicks(timeline, span, major, true, this.effectiveLocale)}</div>
+                <div part="timescale-minor" aria-hidden="true">${renderTicks(timeline, span, minor, false, this.effectiveLocale)}</div>
               </div>
             </div>
             <div part="rows" style=${styleMap({ '--_lr-gantt-count': String(totalRows) })}>
-              ${this.renderShading(span)}
+              ${renderShading(timeline, span, this.effectiveLocale, this.withoutNonWorkingDays)}
               ${now !== undefined && now >= origin && now < end ? html`<span part="today-marker" aria-hidden="true" style=${styleMap({ '--_lr-gantt-at': String(unitOffset(now, origin, this.scale)) })}></span>` : nothing}
-              ${tasksView ? this.renderDependencies(rows as GanttRow[], window.start, window.endExclusive) : nothing}
+              ${tasksView && !this.withoutDependencies && window.endExclusive > window.start
+                ? renderDependencies(timeline, window, this.taskRowsEntry(), this.edges.byTask, this.pending, this.preview) : nothing}
               ${tasksView
                 ? repeat(mounted, at => (rows[at] as GanttRow).node.id, at => this.renderTaskRow(rows[at] as GanttRow, at, cursor, columns))
                 : repeat(mounted, at => { const id = (rows[at] as GanttResourceRow).id; return id === undefined ? '__unassigned__' : `r:${id}`; }, at => this.renderResourceRow(rows[at] as GanttResourceRow, at, cursor, tops[at]!, span))}
