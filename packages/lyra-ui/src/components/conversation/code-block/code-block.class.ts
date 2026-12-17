@@ -434,7 +434,7 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     this.highlightedHtml = null;
     void loadShikiLanguage(hl, lang).then((ok) => {
       if (token !== this.highlightToken) return; // superseded by a newer code/language change
-      if (!this.isConnected) return; // see the fine-grained branch above -- same first-update race
+      if (!this.isConnected) return;
       this.highlightedHtml = ok ? this.tokenize(hl, lang) : null;
       this.grammarUnavailable = this.highlightedHtml === null;
     });

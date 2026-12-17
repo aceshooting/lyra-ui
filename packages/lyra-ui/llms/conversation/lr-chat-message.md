@@ -37,7 +37,7 @@ after the write fulfills.
 - `timestamp?: LyraTimestamp` (`Date | string | number`, attribute: false) — normalizes through the
   ECMAScript TimeClip domain; invalid or throwing input is treated as unset (no timestamp rendered)
 - `formatTimestamp?: (date: Date) => string` (attribute: false) — overrides the default
-  `hour:minute` (`Intl.DateTimeFormat`, runtime locale) rendering of `timestamp`; a formatter that
+  `hour:minute` (`Intl.DateTimeFormat`, the component's effective locale) rendering of `timestamp`; a formatter that
   throws, or returns `null`/`undefined`, falls back to the default
 - `collapsible: boolean = false` (reflected) — shows the built-in collapse/expand toggle in the header
 - `collapsed: boolean = false` (reflected) — whether the message body is hidden; effective whenever

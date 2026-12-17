@@ -335,12 +335,6 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
   }
 
   protected override syncHighlight(): void {
-    // Bumped unconditionally -- on *every* call, not just the async branch
-    // below -- so that a call landing on the synchronous already-loaded
-    // branch still invalidates any earlier in-flight load from a previous
-    // call. Without this, a load kicked off by an older call can resolve
-    // after a newer call has already rendered correct synchronous output,
-    // and overwrite it with stale tokenization.
     const languages = this.effectiveLanguages();
     const generation = this.activateLanguages(languages);
     const token = ++this.highlightToken;

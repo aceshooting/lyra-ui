@@ -84,8 +84,8 @@ export interface LyraPopupEventMap {
  *
  * It positions its `popup` slot against an anchor and keeps the two aligned through scroll,
  * resize and layout change. That is *all* it does: no dismiss behaviour, no focus management, no
- * ARIA relationship, no trigger semantics. Those are policy, and policy belongs to the component
- * built on top — `<lr-popover>`, `<lr-dropdown>` and `<lr-tooltip>` each layer their own.
+ * ARIA relationship, no trigger semantics. Those are policy, and policy belongs to the components
+ * built on the same positioner — `<lr-popover>`, `<lr-dropdown>` and `<lr-tooltip>` each layer their own.
  *
  * Reach for it when you need a floating surface the library does not already ship: an anchored
  * inline editor, a colour-picker panel, a custom autocomplete list. If you find yourself adding
@@ -322,8 +322,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     //
     // All three anchor inputs count, not just `anchor`: `resolveAnchor()` prefers `virtualAnchor`,
     // then `anchor`, then `for`, so any of them can change which element is placed against while
-    // `anchor` itself never changes. Watching only `anchor` left the virtual-anchor path -- the
-    // documented way to point a popup at a bare rect -- still buying the extra render.
+    // `anchor` itself never changes.
     if (changed.has('anchor') || changed.has('for') || changed.has('virtualAnchor')) {
       this.setPositioned(false);
     }

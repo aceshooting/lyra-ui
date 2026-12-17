@@ -18,7 +18,7 @@ import { LYRA_DEFAULT_thinking } from '../../../internal/default-strings/shared.
 export type TypingIndicatorShape = 'dots' | 'pulse' | 'cursor';
 /**
  * An alias of the shared {@linkcode LyraSize} ladder, so this component speaks the same size
- * vocabulary as everything else (it used to have a private `'sm' | 'md'` scale of its own).
+ * vocabulary as everything else.
  * A presence cue has three usefully distinguishable sizes rather than six, so the ladder renders as
  * three tiers: `2xs`/`xs`/`s`/`small` are compact, `m`/`medium` is the default, and
  * `l`/`large`/`xl` are roomy. Every accepted value matches a rule — none is silently inert.

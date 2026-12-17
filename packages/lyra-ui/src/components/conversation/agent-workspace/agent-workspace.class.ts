@@ -308,7 +308,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   /** Placeholder for the built-in composer. */
   @property({ attribute: 'composer-placeholder' }) composerPlaceholder?: string;
 
-  /** Minimum and maximum rows for the built-in composer. */
+  /** Minimum visible rows of the built-in composer (default 1). */
   @property({ converter: blankNumberConverter(1), attribute: 'composer-min-rows' }) composerMinRows = 1;
   /** Maximum rows the built-in composer grows to before scrolling (default 8). */
   @property({ converter: blankNumberConverter(8), attribute: 'composer-max-rows' }) composerMaxRows = 8;
@@ -325,7 +325,7 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
   /** Disables editing and actions in the built-in composer. */
   @property({ type: Boolean, attribute: 'composer-disabled' }) composerDisabled = false;
 
-  /** Native editing constraints forwarded to the built-in composer. */
+  /** Native read-only state forwarded to the built-in composer. */
   @property({ type: Boolean, attribute: 'composer-readonly' }) composerReadOnly = false;
   /** Minimum character count forwarded to the built-in composer's textarea. */
   // numeric-guard-exempt: pass-through to <lr-chat-composer>, which applies normalizeLengthLimit().

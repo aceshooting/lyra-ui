@@ -369,11 +369,10 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     // the rendering" steps, queued rAF callbacks run BEFORE that same opportunity's style/layout/
     // paint pass, not after it -- so a bare single rAF can still observe pre-paint state on an
     // engine whose checkVisibility() doesn't force its own synchronous flush. Nesting a second
-    // rAF inside the first is the standard "wait for an actual paint" idiom (the same reasoning
-    // browsers document for reliably retriggering a CSS transition): the outer callback runs at
+    // rAF inside the first is the standard "wait for an actual paint" idiom: the outer callback runs at
     // the next opportunity, and by the time ITS rendering update has completed and the following
     // opportunity's rAF queue is serviced, this task's DOM mutations have gone through one real
-    // paint. This still guarantees exactly one flush per coalesced burst, just one frame later.
+    // paint.
     //
     // Both frames and the timeout belong to this connection: a disconnect cancels them, so a flush
     // scheduled before a reconnect can never consume a later burst's count ahead of its own paint.

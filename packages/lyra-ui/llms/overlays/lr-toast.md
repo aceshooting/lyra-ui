@@ -197,7 +197,8 @@ toast({
 `toast(input: LyraToastOptions | string): ToastHandle`, where
 `ToastHandle = { item: Promise<LyraToastItem>; dismiss: () => void }`. The canonical options are
 shared byte-for-byte with the region's object-form `create()`, including `ownerDocument`, safe icon
-payloads/factories, actions, and the long `small`/`medium`/`large` size aliases. It lazily mounts
+payloads/factories, actions, and the long `small`/`medium`/`large` size aliases. An `action` with no
+explicit `duration` makes the toast persistent (`duration: 0`). It lazily mounts
 (and re-mounts if removed) **one singleton `<lr-toast>` region per owner document, active native-modal
 context and placement**. With no native modal it mounts on the document body. While a native
 `<dialog>` is open through `showModal()`, new notifications mount inside the topmost modal and enter
@@ -240,8 +241,6 @@ must have the toast elements registered in its own custom-element registry; othe
   localized `toastContentIncomplete` fallback keeps both the announcement and close name truthful.
   Observation, animation frames, elapsed-time clocks and completion/auto-dismiss timers follow the
   item's owner window after iframe adoption and cancel through the same window that scheduled them.
-- pause/resume-on-hover/focus (the component's main accessibility differentiator), including the
-  independent-hover-vs-focus pause reasons above, now has regression test coverage.
 - `hide()` is idempotent (a second call while already hiding is a no-op) and `[part="close-button"]`
   gets `aria-disabled="true"` once hiding starts, so a stray extra click/Enter during the hide
   animation can't re-enter it. A disconnect during that animation pauses completion; reconnecting

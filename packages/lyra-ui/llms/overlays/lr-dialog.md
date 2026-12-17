@@ -208,10 +208,7 @@ painted surface sits one boundary deeper. `<lr-drawer>` inherits this control an
 `<lr-icon-button>` itself.
 
 **The body is keyboard-reachable while it overflows.** `[part="body"]` is the element that scrolls,
-so it carries `tabindex="0"` **only while its content actually overflows** — a dialog whose
-content is nothing but prose, a table, or a rendered document used to
-be scrollable with a mouse and completely unreachable from the keyboard, because a scroll container
-with no focusable child is not a stop of its own. A short body keeps `tabindex="-1"` and never
+so it carries `tabindex="0"` **only while its content actually overflows**. A short body keeps `tabindex="-1"` and never
 becomes a gratuitous stop, and so does a body set to `--lr-dialog-body-overflow: hidden`, which
 hands scrolling to its content. Resize and content changes update the body's tabindex as its overflow
 changes; `<lr-drawer>` uses the same behavior.
@@ -284,8 +281,8 @@ the padding inside `[part="body"]` and the _inline_ padding of the header and fo
 footer rows, which are tighter than the body by default), `--lr-dialog-panel-duration` (default
 `var(--lr-duration-base)` — the panel's enter/exit animation duration) and
 `--lr-dialog-backdrop-duration` (default `var(--lr-duration-fast)` — the backdrop's fade duration).
-The panel paints from the **shared overlay-surface family** (16.0.0), not from the page-surface
-tokens this entry previously named: `--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`
+The panel paints from the **shared overlay-surface family** (16.0.0):
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-highest)`
 — the panel fill), `--lr-overlay-border` (default `var(--lr-color-border-subtle)` — the panel edge and the
 header's and footer's dividing rules unless `--lr-dialog-divider-color` is set), `--lr-overlay-radius` (default `var(--lr-radius-container)` — the panel
 corner and the close button's) and `--lr-overlay-shadow-modal` (default `var(--lr-shadow-xl)` — the
@@ -316,12 +313,7 @@ on the fixed frame, `--lr-color-overlay` (the scrim default), `--lr-color-text-q
 (the close button's foreground and its hover/pressed fills), `--lr-border-width-thin`,
 `--lr-icon-button-size` (the close button's hit-area floor), `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`, `--lr-font-weight-semibold`,
-`--lr-transition-fast`, and `--lr-layer-modal` behind `--lr-overlay-stack-index`. Earlier revisions
-of this entry instead named `--lr-color-surface`, a bare `--lr-shadow` and `--lr-easing-standard`:
-none of the three has ever been part of a declaration in `dialog.styles.ts`, and the panel's real
-fill and elevation are the overlay-family tokens above, eased through `--lr-transition-fast` (itself
-derived from `--lr-duration-fast` and `--lr-easing-standard`, which is where that last name came
-from).
+`--lr-transition-fast`, and `--lr-layer-modal` behind `--lr-overlay-stack-index`.
 
 **Optional peer deps:** none.
 

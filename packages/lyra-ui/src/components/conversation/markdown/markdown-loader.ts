@@ -138,7 +138,7 @@ export interface MarkdownDeps {
 
 let deps: Promise<MarkdownDeps> | undefined;
 
-// Populated the instant `deps` settles (inside `loadMarkdownDeps()` below) so
+// Populated the instant `deps` settles with both peers (inside `loadMarkdownDeps()` below) so
 // `getMarkdownDepsIfLoaded()` can hand one back synchronously -- the whole
 // point of that function, since `deps` itself is a Promise and awaiting it
 // always costs at least one microtask, even once already resolved.
@@ -180,8 +180,8 @@ export function loadMarkdownDeps(): Promise<MarkdownDeps> {
  * Synchronous companion to `loadMarkdownDeps()`: returns the same
  * module-level cached `MarkdownDeps` if some earlier call to
  * `loadMarkdownDeps()` — from any `<lr-markdown>` instance on the page, or
- * a consumer priming it directly at startup — has already settled by the
- * time this is called, or `undefined` if the cache isn't warm yet (nothing
+ * a consumer priming it directly at startup — has already settled with both
+ * peers by the time this is called, or `undefined` if the cache isn't warm yet (nothing
  * has called `loadMarkdownDeps()` before, or it's still in flight). Used by
  * every instance to skip the dynamic `import()`'s async hop once the peers are already loaded. It
  * cannot make the *very first* `<lr-markdown>` on a page synchronous unless a consumer called

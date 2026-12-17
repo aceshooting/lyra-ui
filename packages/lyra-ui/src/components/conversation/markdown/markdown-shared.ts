@@ -42,8 +42,7 @@ import {
 } from './markdown-loader.js';
 import { getKatex, type KatexApi } from './katex-loader.js';
 
-/** Creates a parser owned by one component instance. Parser extensions can no longer leak into
- * sibling instances; a consumer mutates the instance it intends to refresh. */
+/** Creates a parser owned by one component instance. */
 export function createMarkdownParser(marked: MarkedModule | undefined): LyraMarkedParser | undefined {
   if (!marked || (typeof marked !== 'object' && typeof marked !== 'function') || typeof marked.Marked !== 'function') {
     return undefined;
@@ -311,9 +310,7 @@ interface MathToken {
 
 /** A marked inline-level extension recognizing `$...$` and `$$...$$` TeX. Tokenizing is
  *  synchronous (matching marked's own parse pass); actual KaTeX rendering happens in `renderMath`
- *  against whatever katex state the caller already resolved -- mirroring this component's
- *  existing two-phase pattern for fenced-code highlighting (`code()` returns a plain placeholder
- *  first; the real highlighted markup arrives one render later once shiki resolves). `renderer` is
+ *  against whatever katex state the caller already resolved. `renderer` is
  *  bundled directly into this same extension object (not marked's separate top-level `.use({
  *  renderer })` override hook -- that hook only recognizes the *built-in* renderer method names;
  *  a custom token type introduced via `.use({ extensions })` supplies its own renderer the same way). */
@@ -369,7 +366,7 @@ export interface ParseMarkdownOptions {
   gfm: boolean;
   linkTarget: string | null;
   /** Raw, possibly-unnormalized `headingOffset` property value -- `finiteInteger()`-guarded
-   *  internally, same as before extraction. */
+   *  internally. */
   headingOffset: number;
   /** Optional document-level slugger reused when independently parsing progressive blocks. */
   slugger?: Slugger;
@@ -405,7 +402,7 @@ export interface ParseMarkdownOptions {
   mathOption: boolean;
   /** Already-resolved katex module (or `null`) -- each component keeps its own katex-loading
    *  singleton (unrelated to this shared parsing logic), so the caller resolves it before calling
-   *  in, exactly as `parseMarkdown()` did internally before extraction. */
+   *  in. */
   cachedKatex: KatexApi | null;
   pendingKeys: PendingHighlight[];
   headingTreeOut: MarkdownHeadingItem[];
@@ -457,13 +454,6 @@ function taskItemCheckboxLabel(
   return null;
 }
 
-/**
- * Parses `options.content` into sanitizer-ready HTML via a fresh `marked` renderer, mirroring
- * `<lr-markdown>`'s original `parseMarkdown()` (now shared verbatim with `<lr-markdown-core>`).
- * Every `part="..."` injected into the output, the `heading-offset`/`link-target`/
- * `internal-link-prefix`-driven behavior, and the math-token extension are documented on
- * `LyraMarkdown`'s own class doc -- this function's contract is exactly that doc.
- */
 export interface MarkdownLexicalState { inLink: boolean; inRawBlock: boolean }
 export interface MarkdownDefinition { href: string; title?: string | null }
 export interface MarkdownLexToken {
@@ -500,6 +490,12 @@ interface MarkdownRenderContext {
   render(source: string, seed?: MarkdownGroupSeed): MarkdownGroupResult;
 }
 
+/**
+ * Parses `options.content` into sanitizer-ready HTML via a fresh `marked` renderer.
+ * Every `part="..."` injected into the output, the `heading-offset`/`link-target`/
+ * `internal-link-prefix`-driven behavior, and the math-token extension are documented on
+ * `LyraMarkdown`'s own class doc -- this function's contract is exactly that doc.
+ */
 export function parseMarkdownDocument(options: ParseMarkdownOptions): MarkdownGroupResult {
   return createMarkdownRenderContext(options).render(options.content);
 }
@@ -587,10 +583,6 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
   instance.use({
     renderer: {
       heading(token) {
-        // Clamped to [1, 6]: a positive offset can never push a heading
-        // past <h6> (there is no <h7>), and the floor at 1 is defensive
-        // since headingOffset is meant to be additive-only (0 is the only
-        // documented non-positive value).
         const depth = Math.min(6, Math.max(1, token.depth + headingOffset));
         // Rendered through the plain textRenderer so markup never leaks into the slug -- an
         // inline <code>/<em> inside a heading collapses to plain text for slugging purposes.
@@ -838,12 +830,10 @@ function restoreMarkdownCodeTabs(instance: LyraMarkedParser, options: ParseMarkd
 /**
  * One variant's `katex` bookkeeping. Deliberately *per-variant* rather than one process-wide
  * singleton: each of `<lr-markdown>`/`<lr-markdown-core>` creates exactly one of these at its own
- * module scope, reproducing the four module-level bindings each class file used to declare for
- * itself. Sharing a single instance across both would also share `loadStarted`, so a
+ * module scope. Sharing a single instance across both would also share `loadStarted`, so a
  * `<lr-markdown>` that started the load would suppress a `<lr-markdown-core>`'s own
- * re-render-on-resolve on the same page (and vice versa) -- a behavior change this extraction has
- * no reason to make. The underlying `getKatex()` promise is page-cached anyway, so two states cost
- * one load.
+ * re-render-on-resolve on the same page (and vice versa). The underlying `getKatex()` promise is
+ * page-cached anyway, so two states cost one load.
  */
 export interface MarkdownKatexState {
   /** The katex module to render this pass's math with, or `null` for the literal-TeX fallback
@@ -919,7 +909,7 @@ export function createMarkdownKatexState(): MarkdownKatexState {
  * matching the plain-render output shape exactly, so existing consumer CSS targeting either keeps
  * working whether or not a given block ended up highlighted. A separate, purpose-built function
  * from `code-block-shared.ts`'s own `codeBlockLineTransformer` -- that one targets
- * `<lr-code-block>`'s `part="pre'`/`part='code"`/line-numbers contract, which doesn't apply here.
+ * `<lr-code-block>`'s `part="pre"`/`part="code"`/line-numbers contract, which doesn't apply here.
  */
 export function markdownCodeTransformer(lang: string): ShikiTransformer {
   return {
@@ -1061,7 +1051,6 @@ function enforceMarkdownAnchorRelGuardInRoot(root: DocumentFragment): boolean {
  * string to cache (trailing newline included, matching the plain `code()` renderer's own output).
  * `null` means "leave this key uncached" -- the caller records it in `failedHighlightKeys` so the
  * block keeps its plain fallback permanently rather than being rediscovered as pending forever.
- * Shared by both variants' `highlightPending()`; only the *loading* half above it differs.
  */
 export function tokenizeMarkdownHighlight(
   hl: ShikiHighlighter,
@@ -1231,15 +1220,6 @@ function neutralizeMarkdownInputsInRoot(root: DocumentFragment): boolean {
   return changed;
 }
 
-/**
- * The optional-peer load / parse / sanitize / fallback pipeline both variants run, returning what
- * changed rather than mutating the instance -- the caller owns every `@state` assignment and every
- * event, so this stays a pure function of its inputs.
- *
- * Rendering never ships unsanitized or broken markup silently: a missing/throwing `marked`, or a
- * missing/throwing `dompurify` in `sanitize` mode both fall back to plain text plus
- * `lr-render-error`.
- */
 export function markdownSanitizerPolicy(options: {
   htmlMode: MarkdownHtmlMode; math: boolean;
 }): Record<string, unknown> | null {
@@ -1254,6 +1234,15 @@ export function markdownSanitizerPolicy(options: {
   };
 }
 
+/**
+ * The optional-peer load / parse / sanitize / fallback pipeline both variants run, returning what
+ * changed rather than mutating the instance -- the caller owns every `@state` assignment and every
+ * event, so this stays a pure function of its inputs.
+ *
+ * Rendering never ships unsanitized or broken markup silently: a missing/throwing `marked`, or a
+ * missing/throwing `dompurify` in `sanitize` mode both fall back to plain text plus
+ * `lr-render-error`.
+ */
 export function renderMarkdownDocument(options: RenderMarkdownOptions): MarkdownRenderOutcome {
   const { deps, tag } = options;
   if (!deps.marked) {
@@ -1287,7 +1276,7 @@ export function renderMarkdownDocument(options: RenderMarkdownOptions): Markdown
   if (policy === null) {
     // Shiki palette data is trusted output from Lyra's highlighter, not authored HTML. Restore its
     // strict color-only declarations in both escape and trusted modes as well as after DOMPurify.
-    // `enforceMarkdownAnchorRelGuard` is this branch's only `rel`/`target` guard: it is the sole
+    // `enforceMarkdownAnchorRelGuardInRoot` is this branch's only `rel`/`target` guard: it is the sole
     // pass a raw-HTML anchor authored under the `trusted` bypass ever reaches.
     return {
       status: 'rendered',

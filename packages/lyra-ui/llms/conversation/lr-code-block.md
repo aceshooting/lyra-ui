@@ -176,10 +176,9 @@ into the copy control's private fallback tier — but that absence is not a gap.
 `--lr-icon-button-border` (and its `-hover`/`-active` variants) is the FIRST arm of the token
 chain, resolved by ordinary custom-property inheritance regardless of whether this component
 relays a default for that same property, so setting it on this element or an ancestor reaches the
-copy control exactly as the background/color/radius tokens do. A component with no resting
-border simply has no default to relay, which is different from border theming being broken. Size
+copy control exactly as the background/color/radius tokens do. Size
 remains the one exception that does not cross this way: use `--lr-theme-icon-button-size`, never
-`--lr-icon-button-size`, as noted above.
+`--lr-icon-button-size`.
 
 **Custom states:** `:state(loading)` (a `language` is set and its grammar or the highlighter is
 still loading), `:state(error)` (no grammar exists for the current `language`; plain text renders),
@@ -231,7 +230,7 @@ background and text color, independent of the active-line outline above — plus
 `--lr-color-text`, `--lr-color-brand`/`-brand-quiet`, `--lr-transition-interactive`,
 `--lr-focus-ring-width/-color/-offset`. `body`, the scroll container, also honors the opt-in
 theme-level `--lr-theme-scrollbar-width`/`--lr-theme-scrollbar-gutter`/`--lr-theme-scrollbar-color`
-hooks (defaults `auto`/`auto`/`auto`, matching its previous unconditional `scrollbar-width: auto`) — set
+hooks (defaults `auto`/`auto`/`auto`) — set
 any of them on `:root` or any ancestor for one declaration to retheme every internal scroll container in the library, including
 `lr-table`, `lr-virtual-list`, `lr-scroller`, `lr-carousel`, and `lr-code-editor`.
 
@@ -288,7 +287,7 @@ A decorative `<lr-skeleton shape="rect">` placeholder (with its own announcement
 on the page and `language` is set — it is
 deliberately _not_ shown again for a later per-language grammar fetch (that's typically fast, and the
 plain-text fallback already reads fine as a placeholder for it). Internally, a shiki `transformer`
-(`partTransformer`) rewrites shiki's generated `<pre>`/`<code>` nodes in a single pass to carry this
+(`codeBlockLineTransformer`) rewrites shiki's generated `<pre>`/`<code>` nodes in a single pass to carry this
 component's own `part="pre"`/`part="code"` hooks and strips shiki's default `tabindex="0"` from
 `<pre>`, since `[part="body"]` is already the single scrollable/focusable region (`role="group"`,
 `tabindex="0"`) for the code area. Dark mode is handled via shiki's own "dual themes" feature: every

@@ -38,7 +38,7 @@ defaults: `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute 
 `link-schemes`) here instead of re-implementing text parts through `renderPart`:
 `<lr-message-parts without-images link-schemes="https"></lr-message-parts>`.
 `maxRenderedParts: number = 0` (attribute `max-rendered-parts`) — `0` (the default) renders every
-part, unbounded, matching every prior release; a positive value windows rendering to the newest N
+part, unbounded; a positive value windows rendering to the newest N
 parts without touching the host's `parts` data. Citation ranks are unaffected by the window: they
 are still derived from the full sequence first, in the same linear prepass, so a badge's number
 stays stable even once an earlier citation rolls out of the rendered window. Opt in for a message
@@ -84,7 +84,7 @@ replaces interruption controls too. An interrupted tool result remains a separat
 block display so its interruption and resume action stay reachable.
 
 **Tool display.** `MessagePartsToolDisplay = 'chip' | 'block'` (exported from the class module).
-`chip` (the default, unchanged) renders a `tool-call` part as `<lr-tool-call-chip>` and a
+`chip` (the default) renders a `tool-call` part as `<lr-tool-call-chip>` and a
 `tool-result` part as a separate `<lr-tool-result-view>`. `tool-display="block"` renders each
 `tool-call` through one collapsed `<lr-tool-call-block>` (header `Used web_search`, status glyph,
 duration; expanding shows arguments, error and result in place) and pairs it with its result:

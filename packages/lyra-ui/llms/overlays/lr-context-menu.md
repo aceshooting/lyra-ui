@@ -121,10 +121,7 @@ move. This silence is *not* cleared on `connectedCallback`: the composed inner m
 `lr-after-hide` is still pending when the host reconnects, and it must still arrive and settle
 quietly rather than surface as a phantom host `lr-after-hide`. The silence is instead cleared by
 whichever happens first — that delayed inner `lr-after-hide` arriving, or the next `lr-show` (which
-always clears it unconditionally on open). A future audit against a generic "clear transient
-open-state on `connectedCallback`" rule should treat this component's silence flag as
-intentionally exempt, not as a bug — clearing it on connect would let that pending inner event
-through and emit a phantom `lr-after-hide` for a cycle the consumer was never shown.
+always clears it unconditionally on open).
 
 **Closing and focus.** Escape (topmost overlay only), activating an item, an outside pointer,
 `disabled`, and `hide()` close the menu. Escape, activation and `hide()` return focus to the

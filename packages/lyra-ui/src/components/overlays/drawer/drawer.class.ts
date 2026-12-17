@@ -28,6 +28,20 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
  * other rule -- lookup scope, nesting, vetoes, disabled and inert actions -- is `<lr-dialog>`'s.
  * `data-dialog` never addresses a drawer, and `data-drawer` never addresses a dialog.
  *
+ * It inherits every `<lr-dialog>` CSS part unchanged, with one deliberate layout exception:
+ * `<lr-dialog>`'s `[part="body"]` grows to fill the panel once a consumer sets
+ * `--lr-dialog-height`, because that panel is otherwise content-sized. A drawer's panel is
+ * unconditionally a definite size for every `placement`, so this component opts back out of that
+ * growth — `body` keeps its natural content size and `footer` follows immediately after it, instead of always being pushed to the panel's
+ * far edge. The inherited `fill-body` attribute opts back in: `body` grows to the panel and becomes
+ * a column flex container whose slotted children fill it.
+ * The `size` property, inherited unchanged from `<lr-dialog>`, caps the panel's `max-inline-size`
+ * for `start`/`end` placements on the same six-step ladder documented there (`'m'`'s 32rem cap
+ * exceeds the panel's own 24rem default inline size, so it stays a no-op at the default tier);
+ * `top`/`bottom` placements are unaffected, since those axes are already unconditionally 100%.
+ * Not to be confused with the drawer-specific `--size` CSS custom property below, which maps to
+ * this same panel's own `inline-size`/`block-size` for the active axis.
+ *
  * @customElement lr-drawer
  * @slot - The drawer body.
  * @slot label - Rich header content, inherited from `<lr-dialog>`.
@@ -43,19 +57,6 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
  * @event lr-close - Inherited non-cancelable accepted dismissal with `{ reason }` detail.
  *   Removal while open uses reason `unmount`. Filter `event.target === event.currentTarget`
  *   to distinguish this drawer's dismissal from composed descendant notifications.
- * It inherits every `<lr-dialog>` CSS part unchanged, with one deliberate layout exception:
- * `<lr-dialog>`'s `[part="body"]` grows to fill the panel once a consumer sets
- * `--lr-dialog-height`, because that panel is otherwise content-sized. A drawer's panel is
- * unconditionally a definite size for every `placement`, so this component opts back out of that
- * growth — `body` keeps its natural content size and `footer` follows immediately after it, instead of always being pushed to the panel's
- * far edge. The inherited `fill-body` attribute opts back in: `body` grows to the panel and becomes
- * a column flex container whose slotted children fill it.
- * The `size` property, inherited unchanged from `<lr-dialog>`, caps the panel's `max-inline-size`
- * for `start`/`end` placements on the same six-step ladder documented there (`'m'`'s 32rem cap
- * exceeds the panel's own 24rem default inline size, so it stays a no-op at the default tier);
- * `top`/`bottom` placements are unaffected, since those axes are already unconditionally 100%.
- * Not to be confused with the drawer-specific `--size` CSS custom property below, which maps to
- * this same panel's own `inline-size`/`block-size` for the active axis.
  * @cssprop --size - Mapped drawer size for the active axis.
  * @cssprop [--lr-overlay-shadow-modal=var(--lr-shadow-l)] - Shared modal elevation of the panel; its
  *   default is one step below lr-dialog's, since the sheet is flush with three viewport edges.
@@ -92,8 +93,7 @@ export class LyraDrawer extends LyraDialog {
 
   private _placement: LyraDrawerPlacement = 'end';
 
-  /** Which edge the drawer slides in from. `end` by default, matching `wa-drawer`; it used to be
-   *  `start`, so a mechanical rename silently moved every migrated drawer to the other side. An
+  /** Which edge the drawer slides in from. `end` by default, matching `wa-drawer`. An
    *  empty or unsupported value behaves as `end`. */
   @property({ reflect: true, converter: DRAWER_PLACEMENT })
   get placement(): LyraDrawerPlacement {

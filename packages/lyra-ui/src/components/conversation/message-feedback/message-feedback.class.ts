@@ -685,10 +685,6 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     if (!this.commentExceedsLimit) this.commentLengthError = false;
   };
 
-  // Native `focus`/`blur` on the comment textarea neither bubble nor cross the shadow boundary --
-  // re-dispatched (bubbling + composed, via this.emit()) so a host-level listener on
-  // <lr-message-feedback> can observe them, mirroring <lr-model-select>'s identical bridge for
-  // its own free-text <input>.
   private onCommentFocus = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };

@@ -222,9 +222,7 @@ class LyraChatComposerBase extends LyraElement<LyraChatComposerEventMap> {}
  *   The `frame="plain"` focus affordance painted on `[part="base"]:focus-within`, replacing the
  *   card's border-color shift with an underline since there is no border left to recolor under
  *   `plain`. Override to reshape it (a different width/color) or set to `none` to cede focus chrome
- *   entirely to a consumer-drawn wrapper -- chosen over a third `frame` value, since every other
- *   piece of this card's paint (background/border-color/radius above) is already a cssprop hook
- *   rather than a `frame` variant, and `none` already reads naturally as "I'll draw my own".
+ *   entirely to a consumer-drawn wrapper.
  * @cssstate disabled - Matches while the control is disabled, by itself or by a disabled fieldset.
  * @cssstate required - Matches while `required` is set. Style with `lr-chat-composer:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
@@ -254,7 +252,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** Placeholder text of the internal textarea; also the accessible-name fallback when `accessible-label` is unset. */
+  /** Placeholder text of the internal textarea; also the accessible-name fallback when `aria-label` is unset. */
   @property() placeholder = '';
   /** Minimum visible rows of the internal textarea (default `1`). */
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
@@ -447,9 +445,6 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
     if (!this.resizeFrame.pending) this.resizeFrame.schedule(() => this.resizeTextarea());
   });
 
-  // Purely presentational sizing (never form-submitted, unlike `value`/`disabled`/`required`
-  // above), so a read-time getter -- mirroring `<lr-audio-visualizer>`'s `effectiveBarCount` --
-  // is enough; no write-time accessor is needed to keep some other reactive state in sync.
   private get effectiveMinRows(): number {
     return finiteInteger(this.minRows, 1, 1);
   }

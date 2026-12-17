@@ -157,7 +157,7 @@ function keyboardHighlightIdFrom(
   return null;
 }
 
-// Deliberately not tagged internal -- see MarkdownVariantContext's note below. This is the event
+// Deliberately not tagged internal. This is the event
 // map of LyraMarkdownRuntimeElement, the un-exported base the public MarkdownRuntimeBase extends;
 // stripping it would leave that public class's inherited addEventListener overloads naming a type
 // absent from the shipped .d.ts, breaking the package's own build (surfaced as
@@ -199,15 +199,12 @@ class LyraMarkdownRuntimeElement extends LyraElement<MarkdownRuntimeEventMap> {
   // GENERATED DEFAULT-STRING SLICE: END
 }
 
-// Deliberately not tagged internal -- see MarkdownVariantContext's note above. MarkdownRuntimeBase's
+// Deliberately not tagged internal. MarkdownRuntimeBase's
 // own tokenizePendingHighlight abstract method returns Promise<MarkdownHighlightAttempt>.
 /** `undefined` means an async attempt became stale; `null` means the current attempt cannot be
  * highlighted; a string is cacheable highlighted HTML. */
 export type MarkdownHighlightAttempt = string | null | undefined;
 
-// Deliberately not tagged internal -- see MarkdownVariantContext's note above. lr-markdown and
-// lr-markdown-core publicly extend this class, so stripping it would leave both concrete classes'
-// extends clauses naming a type absent from the shipped .d.ts, breaking the package's own build.
 const sharedHighlightCache = new Map<string, string>();
 const highlightGrammarIds = new WeakMap<object, number>();
 let nextHighlightGrammarId = 1;
@@ -218,6 +215,9 @@ function highlightGrammarKey(languages: object | undefined, key: string): string
   return `${id}:${key}`;
 }
 
+// Deliberately not tagged internal -- lr-markdown and
+// lr-markdown-core publicly extend this class, so stripping it would leave both concrete classes'
+// extends clauses naming a type absent from the shipped .d.ts, breaking the package's own build.
 /**
  * Peer-neutral implementation shared by both Markdown tags. It owns the common reactive fields
  * and render lifecycle. Concrete tags own source and grammar configuration, with the full language
@@ -313,7 +313,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   streamingRender: MarkdownStreamingRenderMode = 'plain';
 
   /** Adds a language label and source-copy button to the first 200 non-empty built-in code blocks.
-   * Custom code renderers and pre-escaped code bypass the header. In sanitize mode this also strips
+   * Custom code renderers and pre-escaped code bypass the header. Sanitize mode always strips
    * authored style elements; trusted mode has no guarantee against authored visual copy deception. */
   @property({ type: Boolean, attribute: 'code-block-header' })
   codeBlockHeader = false;
@@ -704,15 +704,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     }
     // Signals a settle point -- new content (including the transient plain-text fallback shown
     // while `streaming` or before the optional parser peer resolves, and a later async highlight
-    // upgrade) actually reached the rendered DOM. `content` covers every render this component's
-    // own shadow-DOM-scoped `[part="content"]` produces, including the streaming/plain-fallback
-    // path where `renderedHtml` itself never changes value (it stays `null` across an entire
-    // stream); `renderedHtml` additionally covers the async highlight-upgrade re-render, which
-    // changes rendered content without `content` itself changing. Composed and bubbling (see
-    // `emit()`), so it crosses this element's own shadow boundary -- a host composing this element
-    // inside a free-form container (e.g. `<lr-thinking-panel>`'s default slot) can listen for it to
-    // drive auto-scroll, since a light-DOM `MutationObserver` on that container can never see a
-    // property-driven update rendered entirely inside this element's own shadow root.
+    // upgrade) actually reached the rendered DOM.
     const sourceRenderedImmediately = changed.has('content') &&
       !(this.streaming && this.streamingRender === 'progressive' && this.renderedHtml !== null);
     if ((sourceRenderedImmediately || renderedContentChanged) && this.isConnected) {

@@ -847,12 +847,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     // change-in-update warning. On close it is a pure derivation of `open`, so it belongs here,
     // before render: the same render already hides the popup via `!this.open`.
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
-    // `popupHidden` gates the settled-closed `[hidden]` attribute. Clearing it here too, before
-    // render, rather than from `updated()` (where select.class.ts's own equivalent `listboxHidden`
-    // clear lives) avoids scheduling a second render and Lit's change-in-update warning for this
-    // component specifically: unlike select's plain reactive `open`, this class routes every open
-    // through `setOpen()` while a lifecycle promise is already in flight, and a same-render
-    // derivation reveals the popup for positioning exactly as promptly.
+    // `popupHidden` gates the settled-closed `[hidden]` attribute.
     if (changed.has('open') && this.open) this.popupHidden = false;
     // A new anchor is likewise knowable before render: `position()`/`reposition()` runs from
     // `updated()` and clears this the moment it sees the anchor differs from the one it last placed
@@ -1563,8 +1558,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    * `deferImmediate` keeps a zero (or negative) delay off the *current* task instead of committing
    * inline. Every interaction path wants the inline commit -- a zero-delay hover must open in the
    * same turn the pointer arrived. The one caller that must not is `updated()`'s delay re-arm:
-   * committing there writes `open` from inside an update, which is the Lit change-in-update the
-   * combobox's own `refreshQueued` branch exists to avoid.
+   * committing there writes `open` from inside an update.
    */
   private requestDelayedTransition(next: boolean, deferImmediate = false): void {
     this.cancelPendingTransition();

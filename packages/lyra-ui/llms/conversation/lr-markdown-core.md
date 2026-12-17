@@ -56,7 +56,7 @@ required, unlike `<lr-markdown>`'s optional `languages?:`; empty (the default) m
 block stays unhighlighted permanently. Each value is either an already-resolved grammar or a lazy
 loader (`() => Promise<ShikiLanguageInput | { default: ShikiLanguageInput }>`, e.g.
 `() => import('@shikijs/langs/bash')`). Successful loads are shared per key. A later request retries
-a failed load, `headingAnchors: boolean = false` (attribute `heading-anchors`),
+a failed load; `headingAnchors: boolean = false` (attribute `heading-anchors`),
 `math: boolean = false`, `maxHeight: string = ''` (attribute `max-height`) — same CSS-length scroll
 cap on `[part="content"]` as `<lr-markdown>`'s own; plus the same inherited anchor-target properties as `<lr-markdown>`:
 `highlights: readonly LyraHighlight[] = []` (attribute: false), `activeHighlightId: string | null = null`

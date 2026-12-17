@@ -302,11 +302,8 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
 
   /** True only until the component's first completed update -- gates the
    *  status-change announcement below so a message never announces
-   *  whatever status it happens to mount with (mirrors the same "not on
-   *  first paint" intent `willUpdate`'s `!this.hasUpdated` check has for the
-   *  slot-presence flags, except `this.hasUpdated` itself is already `true`
-   *  by the time `updated()` runs for the first time, so it can't be reused
-   *  here). */
+   *  whatever status it happens to mount with; `this.hasUpdated` is already
+   *  `true` by the time `updated()` first runs, so it can't serve. */
   private isMounting = true;
   private statusAtDisconnect?: ChatMessageStatus;
 
@@ -452,9 +449,6 @@ export class LyraChatMessage extends LyraElement<LyraChatMessageEventMap> {
 
   override render(): TemplateResult {
     const ts = this.normalizedTimestamp;
-    // Once the `failure` slot is populated it takes over full responsibility for presenting the
-    // failed state -- suppress the built-in status text and retry button so a consumer is never
-    // shown both at once (see the class doc's `failure` slot entry).
     const suppressBuiltInFailedUi = this.status === 'failed' && this.slots.hasResolved('failure');
     const statusText = suppressBuiltInFailedUi ? undefined : this.statusText;
     const avatarBeside = this.avatarPlacement === 'start' || this.avatarPlacement === 'end';

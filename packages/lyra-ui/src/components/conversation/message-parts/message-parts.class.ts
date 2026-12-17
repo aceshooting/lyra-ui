@@ -247,8 +247,8 @@ export interface LyraMessagePartsEventMap
  * invocation id and renders the pair through one collapsed `<lr-tool-call-block>` at the call's
  * position; the folded result part renders nothing (it still counts toward `max-rendered-parts`).
  * Interrupted results remain separate so their interruption and resume controls stay visible.
- * The block shows a running state until the result arrives, and reads its duration from the
- * invocation's `startedAt`/`endedAt`. An invocation marked `denied` or `incomplete` keeps that
+ * The block shows the invocation's own status until the result arrives, and reads its duration from
+ * the invocation's `startedAt`/`endedAt`. An invocation marked `denied` or `incomplete` keeps that
  * status whatever result part is paired with it. In either display, an invocation's `displayName`
  * (the application's translated tool label) is shown in place of its `name`. An invocation's `redactedFields` masks every built-in
  * rendering of its payload in either display: the block's details, the chip's summary, and a
@@ -273,8 +273,7 @@ export interface LyraMessagePartsEventMap
  * @event lr-toggle-request - Cancelable passthrough from a rendered reasoning panel or tool-call
  * block, before its header activation commits.
  * @event lr-toggle - Passthrough from a rendered reasoning panel or tool-call block.
- * @event lr-tool-call-chip-select - Passthrough from a rendered tool-call chip. The
- * `lr-tool-chip-select` alias it replaced was removed in 9.0.0.
+ * @event lr-tool-call-chip-select - Passthrough from a rendered tool-call chip.
  * @event lr-render-error - A lazy part renderer failed to load, or passthrough from rendered Markdown,
  * tool-result, widget content, or tool-call block (`callId` included).
  * @event lr-link-activate - Passthrough from rendered Markdown.
@@ -428,7 +427,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   /** CSS length past which each built-in Markdown part scrolls internally. Empty (the default) never caps. */
   @property({ attribute: 'max-height' }) maxHeight = '';
 
-  /** `0` (the default) renders every part -- unbounded, matching every prior release. A positive
+  /** `0` (the default) renders every part -- unbounded. A positive
    *  value windows rendering to the newest N parts (host `parts` data is untouched); citation
    *  ranks are still computed against the full sequence first, so a badge's number stays stable
    *  even once an earlier citation rolls out of the rendered window. Opt in for a message that can

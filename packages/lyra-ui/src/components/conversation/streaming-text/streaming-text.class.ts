@@ -56,9 +56,7 @@ export {
  * `<lr-markdown>`'s configuration surface is forwarded verbatim too --
  * `tabSize`, `htmlMode`, `withoutGfm`, `withoutImages`, `linkTarget`, `linkSchemes`, `internalLinkPrefix`,
  * `headingOffset`, `withoutSyntaxHighlighting`, `headingAnchors`, `math`, and
- * `maxHeight` -- each defaulting to exactly `<lr-markdown>`'s own default, so
- * leaving all of them unset renders identically to before this wrapper
- * forwarded them. The plain-text path
+ * `maxHeight` -- each defaulting to exactly `<lr-markdown>`'s own default. The plain-text path
  * does not load optional peers. Markdown mode uses `<lr-markdown>`'s lazy
  * `marked` parser and default `dompurify` sanitizer; fenced-code highlighting
  * can additionally use `shiki`. The transitive Markdown graph also contains

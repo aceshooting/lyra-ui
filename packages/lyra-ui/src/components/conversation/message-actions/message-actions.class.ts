@@ -229,7 +229,7 @@ export interface LyraMessageActionsEventMap {
  * `--lr-icon-button-size-scope` (the subtree-scoped input) or
  * `--lr-theme-icon-button-size` (the application-wide one) -- NOT `--lr-icon-button-size` itself,
  * which every `LyraElement` re-declares on its own `:host` and so never reaches a composed child
- * (`internal/tokens.test.ts` proves this) -- on this element or any ancestor of it;
+ * -- on this element or any ancestor of it;
  * `::part(regenerate-button-control)`/`::part(edit-button-control)` also reach the built-ins'
  * composed native controls directly for a one-off override. Either way the shrink is local to the
  * elements it targets, not a library-wide floor change. A coarse-pointer/no-hover safety net
@@ -397,8 +397,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   private activeStopIndex = 0;
   private readonly rovingToolbar = new RovingToolbarController();
   /** Drives the `data-revealed` host attribute imperatively, not via a Lit
-   *  template binding -- `lr-graph`'s `data-hovered` attribute is the precedent for this exact
-   *  technique) while `revealOnInteraction` is active. CSS alone cannot key `:host`'s own opacity off the
+   *  template binding while `revealOnInteraction` is active. CSS alone cannot key `:host`'s own opacity off the
    *  ancestor `lr-chat-message`'s hover state from inside this component's own shadow DOM, so the
    *  reveal state is tracked in JS instead (see `bindHoverTarget()`). */
   private revealed = false;

@@ -34,7 +34,7 @@ after composition.
   server-rendered timestamp switches to the reader's day and time zone right after hydration.
 - `active: boolean = false` (reflected) — whether this is the currently-selected/open session; drives
   the brand-quiet background treatment.
-- `disabled: boolean = false` (reflected) — disables selection, inline rename, and slotted actions.
+- `disabled: boolean = false` (reflected) — disables selection and inline rename.
 - `withoutRename: boolean = false` (attribute `without-rename`, reflected) — turns off inline
   rename: the rename button never renders and the row can never enter its editing state; setting it
   while a rename is already in progress cancels that edit (discards the draft, like Escape) rather

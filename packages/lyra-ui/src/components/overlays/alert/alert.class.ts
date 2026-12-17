@@ -53,8 +53,7 @@ export type AlertCountdown = 'rtl' | 'ltr' | undefined;
 export type AlertVariant = SemanticVariant;
 
 const ALERT_VARIANT = semanticVariantConverter('primary');
-// Same opt-in shape as `size` below -- an unsupported value is absent, not a fallback member -- so
-// both read from the one shared helper instead of a second hand-rolled copy in this file.
+// Same opt-in shape as `size` below -- an unsupported value is absent, not a fallback member.
 const ALERT_COUNTDOWN = optionalLiteralSetConverter<Exclude<AlertCountdown, undefined>>([
   'rtl',
   'ltr',
@@ -245,8 +244,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
    *  up in one column. Their UNSET states are NOT interchangeable, deliberately: with no tier this
    *  panel keeps a fixed gutter and inherits the ambient text size — its exact pre-ladder
    *  rendering — while an untiered `<lr-callout>` reads the ambient form-control slots and falls
-   *  back to `--lr-space-m` / `--lr-font-size-m`. Pinning a default tier here would resize every
-   *  alert that shipped before the ladder reached this component. Unsupported values normalize to
+   *  back to `--lr-space-m` / `--lr-font-size-m`. Unsupported values normalize to
    *  the omitted state and remove the attribute. */
   @property({ reflect: true, converter: optionalSizeConverter })
   get size(): LyraSize | undefined {

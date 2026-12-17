@@ -213,8 +213,7 @@ If the import fails, leave the native disclosure visible and usable.
 - `disabled: boolean = false` (reflected) — prevents opening the popover; pointer,
   keyboard, and programmatic `show()`/`open = true` are all refused while set. Becoming disabled also
   closes an already-open popover, and initial `disabled` plus `open` normalizes closed in either
-  attribute order. `lr-dropdown` now inherits this from `lr-popover` rather than declaring its own;
-  its consumer-facing behavior is unchanged
+  attribute order
 - `closable: boolean = false` (reflected) — shows a localized `close-button` above the content; it
   closes through `hide()`, so the cancelable lifecycle and focus return apply
 - `group: string = ''` (reflected) — named document-wide dismissal group shared with dropdowns:

@@ -92,7 +92,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
   protected static override readonly immutableEventDetails = Object.freeze(['lr-text-select']);
 
   /** The raw source text. Removing the attribute renders an empty code block. Source above
-   *  8,192 UTF-16 code units renders in full as plain text with a localized `limit` notice;
+   *  8,192 UTF-16 code units renders in full as plain text with a localized `limit` notice (shown
+   *  only while `language` is set);
    *  the ceiling is checked before synchronous syntax tokenization. */
   @property() code = '';
 

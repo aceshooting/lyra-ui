@@ -258,6 +258,9 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
   // The server cannot inspect assigned nodes. Keep its first render on the empty-label fallback,
   // then seed from light DOM before a browser-only first paint (or immediately after hydration).
   private cachedLabelText = '';
+  // `'slot'` widens the shared content-node filter: only the default slot's content names this
+  // chip's actions, so a light-DOM child moving to or from the decorative `start`/`end` slots
+  // changes the name.
   private readonly labelTextObserver = new AccessibleTextController(
     this, [''], () => {
       this.syncHostActionRole();
@@ -321,9 +324,6 @@ export class LyraChip extends LyraElement<LyraChipEventMap> {
     });
   }
 
-  // `'slot'` widens the shared content-node filter: only the default slot's content names this
-  // chip's actions, so a light-DOM child moving to or from the decorative `start`/`end` slots
-  // changes the name.
   override disconnectedCallback(): void {
     this.pendingInitialLabelObservation = undefined;
     this.removeEventListener('slotchange', this.onLabelSlotChange);

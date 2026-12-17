@@ -88,7 +88,7 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  *
  * **Follow/release state machine.** While `follow` is engaged, content growth re-scrolls to the end.
  * Release happens only on a *user-intent* gesture (wheel, touchmove, scrollbar-drag, or
- * PageUp/ArrowUp/Home while the log region has focus) that leaves the view more than
+ * PageUp/ArrowUp/Home/Shift+Space while the log region has focus) that leaves the view more than
  * `bottomThreshold` from the end -- a scroll caused by this component's own programmatic scrolling,
  * or by a layout shift, never releases it. Reaching the bottom again by any means re-engages `follow`.
  * The internal log defaults to `live="off"`, which avoids announcing every streaming token. Consumers
@@ -119,11 +119,7 @@ const isUnreadBoundaryNode = (node: Node): boolean =>
  * target's position is a function of the rows *before* it, so it has no such self-correction. In
  * practice the rows leading up to an unread boundary are usually ones the reader already scrolled
  * past (and so already measured), which keeps this accurate in the common case; a still-unmeasured
- * long-distance jump can land approximately rather than pixel-exact. Fixing that fully would mean
- * changing how the underlying list resolves offsets, which is out of scope here -- `align: 'end'`
- * was considered and rejected because it changes the visible outcome (it would put the *bottom* of
- * the boundary row at the viewport's bottom edge, hiding the unread content the jump is meant to
- * reveal, not just changing how precisely it lands).
+ * long-distance jump can land approximately rather than pixel-exact.
  *
  * Indexed transcript growth updates follow and unread counts even when physical scroll travel is
  * capped. Refresh a mutated indexed source with the child list's `requestUpdate()`. Growth keeps
@@ -393,11 +389,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
         ? captureComposedFocusRepair(pill, this.transcriptFocusOwner())
         : null;
     }
-    // Measure *before* render, not after. The divider's `top` is a real layout measurement that
-    // has to be written back to reactive state, so taking it in `updated()` made every
-    // `unreadStartIndex` change a two-pass render -- measure, commit, re-render -- which trips
-    // Lit's "scheduled an update after an update completed" notice (a thrown error under this
-    // repo's strict-console test mode) and paints one frame at the stale offset. Measuring here
+    // Measure *before* render, not after. Measuring here
     // folds it into the same pass: Lit picks a `willUpdate()` write up in the render that is
     // already in flight, so no second update is ever scheduled. The measurement is valid this
     // early because nothing the pending render changes can move the rows it reads: both elements
@@ -441,8 +433,6 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       }
       this.userFollowChange = false;
     }
-    // No unread-divider measurement here: it happens in willUpdate(), ahead of render -- see the
-    // comment there for why a post-commit measurement was wrong.
     const focusRepair = this.followFocusRepair;
     this.followFocusRepair = null;
     if (focusRepair) applyComposedFocusRepair(focusRepair);
@@ -1084,9 +1074,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
       this.accessibleLabel === '' ? '' : normalizeLabel(this.accessibleLabel) ?? fallback;
     // Virtual mode's own layout rules key off this marker rather than `:host(:has(> lr-virtual-list))`:
     // `:has()` is not supported inside `:host()` (Chromium reports
-    // `CSS.supports('selector(:host(:has(> em)))')` as false and drops the whole rule), so every
-    // such rule was silently dead -- virtual mode kept `[part="scroll"]`'s own padding/overflow and
-    // never gave `[part="content"]` a resolvable height.
+    // `CSS.supports('selector(:host(:has(> em)))')` as false and drops the whole rule).
     const virtual = this.virtualListEl !== null;
     return html`<div part="base" ?data-virtual=${virtual}>
         <div

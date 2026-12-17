@@ -81,7 +81,7 @@ export const Default: Story = {
     </div>`,
 };
 
-/** `renderActions` replaces the built-in pin/archive/delete icon buttons with a fully custom
+/** `renderActions` renders, in place of the built-in pin/archive/delete icon buttons, a fully custom
  *  per-row menu -- the shape a consumer with its own richer row-action surface (an `<lr-dropdown>`
  *  containing `<lr-menu>`
  *  Rename/Delete, a rename dialog, delete-confirmation state, etc.) needs instead of `rowActions`'
@@ -608,8 +608,7 @@ export const InteractionStateHooks: Story = {
 
 /** `size` puts the built-in search field on the library's one control ladder, so the sidebar's own
  *  filter box matches an adjacent themed search field of the same tier instead of the single fixed
- *  geometry it shipped with. Both spellings of every tier are accepted. Leaving `size` unset keeps
- *  the original field exactly as it was, which is the row shown last. */
+ *  geometry it shipped with. Both spellings of every tier are accepted. */
 export const SearchSizeTiers: Story = {
   render: () => html`
     <div style="display:flex;gap:var(--lr-space-m);align-items:flex-start;">

@@ -129,7 +129,7 @@ export interface LyraThreadListEventMap {
   'lr-query-change': CustomEvent<{ text: string }>;
   'lr-group-toggle-request': CustomEvent<ThreadGroupToggleDetail>;
   'lr-group-toggle': CustomEvent<ThreadGroupToggleDetail>;
-  /** The built-in `[part='retry-button']` was activated, only rendered while `error` is set.
+  /** The built-in `[part='retry-button']` was activated, only rendered while `error` is set or a `dataSource` page fails.
    *  Cancelable: the default action clears `error`; `preventDefault()` leaves it set instead. */
   'lr-retry-request': CustomEvent<null>;
   blur: FocusEvent;
@@ -267,7 +267,7 @@ function hasRenderedContent(value: unknown): boolean {
  *   `detail: { conversationId, dataTransfer }` retains the drag-start conversation identity.
  * @event lr-retry-request - Cancelable retry proposal before the default retry action. `detail: null`.
  *   The built-in `[part='retry-button']` was activated, only rendered while
- *   `error` is set. Cancelable: the default action clears `error`; `preventDefault()` leaves it
+ *   `error` is set or a `dataSource` page fails. Cancelable: the default action clears `error`; `preventDefault()` leaves it
  *   set instead.
  * @csspart base - The root.
  * @csspart search - The search field wrapper.
@@ -717,8 +717,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    *  open its row carries `row-item-base-menu-open`, so a trigger revealed on row hover or focus
    *  can stay revealed while the pointer or focus is inside the top-layer menu. Arrow, Home and End
    *  keys a returned control already handled (`preventDefault()`, as `lr-menu` does) stay with that
-   *  control instead of also moving between rows. Unset (the default) leaves `rowActions`' output
-   *  byte-for-byte unchanged. */
+   *  control instead of also moving between rows. */
   @property({ attribute: false }) renderActions?: (
     thread: LyraChatThread
   ) => TemplateResult;
@@ -741,8 +740,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    *  `<lr-conversation-item>`'s own `excerpt` slot doc. Use this for rich content the plain
    *  `LyraChatThread.excerpt` string can't carry, e.g. a server-highlighted search-match snippet.
    *  Unlike `renderRowContent`, this leaves the built-in label layout and inline-rename affordance
-   *  untouched -- only the excerpt line is replaced. Unset (the default) leaves the plain-string
-   *  `excerpt` property rendering exactly as it does today. */
+   *  untouched -- only the excerpt line is replaced. */
   @property({ attribute: false }) renderExcerpt?: (
     thread: LyraChatThread
   ) => TemplateResult;
@@ -1032,7 +1030,6 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     super.disconnectedCallback();
   }
 
-  /** The first 10,000 thread identities are retained, matching newest-first sidebar ordering. */
   private get normalizedThreads(): readonly LyraChatThread[] {
     return canonicalThreads(this.threads);
   }
@@ -1264,7 +1261,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   // <lr-input> would turn the documented `search-input` part from the actual input element into a
   // wrapper custom element, breaking every consumer style rule written against it, on top of
   // pulling in <lr-input>'s label/hint/error/password/form-associated machinery this field has no
-  // use for. A sibling button reuses the same vocabulary at a fraction of the disruption.
+  // use for.
   private onClearSearch = (): void => {
     if (this.searchText === '') return;
     this.setSearchText('');
@@ -1316,13 +1313,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   /** The rendered `<lr-conversation-item>` for one thread's `conversationId` -- a data-mode
    *  thread's own `id`, or a slotted item's own `conversation-id` -- or `null` when it is not
    *  currently rendered: filtered out by `withArchived`/search, windowed out of the virtualized
-   *  viewport, removed from `threads`, or never present. `conversationId` is not a second identity
-   *  scheme -- it is the same stable id `<lr-conversation-item>` already exposes on its own public
-   *  `conversation-id` attribute/property, which every row event (`lr-select`, `lr-thread-rename`,
-   *  `lr-thread-pin`, ...) already keys off; this method documents an accessor for it instead of
-   *  requiring a consumer to pierce the shadow root and walk rendered rows themselves the way this
-   *  component's own internals do. Reads the DOM as it stands -- `await threadList.updateComplete`
-   *  before calling it after changing `threads`, `searchText`, `withArchived`, or scroll
+   *  viewport, removed from `threads`, or never present.
+   *  Reads the DOM as it stands -- `await threadList.updateComplete`
+   *  before calling it after changing `threads`, the search text, `withArchived`, or scroll
    *  position. */
   itemElement(conversationId: string): LyraConversationItem | null {
     return (
@@ -1921,9 +1914,6 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     </div>`;
   }
 
-  /** `renderDataState()`'s built-in `[part='retry-button']` activation. Mirrors `<lr-table>`'s own
-   *  "propose, then react to the veto" onRetryClick shape: the default action clears `error`;
-   *  `preventDefault()` leaves it set for a consumer that owns its own retry timing. */
   private onErrorRetry = (): void => {
     this.error = false;
   };

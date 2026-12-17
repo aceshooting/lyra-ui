@@ -45,7 +45,7 @@ the icon or illustration; `--lr-empty-padding` (default `--lr-space-l` — paddi
 default density), `--lr-empty-gap` (default `--lr-space-s` — gap between the icon, heading, and
 description at the default density), `--lr-empty-icon-size` (default `--lr-font-size-3xl` — icon
 size at the default density), `--lr-empty-compact-icon-size` (default `--lr-font-size-m` — icon
-size at the compact density, so a dense empty state no longer keeps the full-size glyph),
+size at the compact density),
 `--lr-empty-compact-align` (compact density only; defaults preserve
 the existing `flex-start` cross-axis and `start` text alignment, and `center` centers both),
 `--lr-empty-compact-padding` (default `--lr-space-xs` — padding used at the compact density),

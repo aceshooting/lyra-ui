@@ -12,10 +12,7 @@ import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
  *
  * The two components differ in exactly one axis -- *which* shiki loader they reach for (the full
  * ~200-language dynamic-import table vs. `shiki/core` seeded from a pre-supplied `languages` map),
- * which is why `connectedCallback()` and `syncHighlight()` stay on each class. Everything else was
- * previously duplicated verbatim across both class files and had already drifted (the lean variant
- * had silently dropped both of its `super.willUpdate()`/`super.updated()` chain-ups); routing both
- * through this module is what keeps a fix landing in one place from here on.
+ * which is why `connectedCallback()` and `syncHighlight()` stay on each class.
  *
  * Nothing here may `import` a *value* from `code-loader.js`'s full-table half
  * (`loadShikiHighlighter`/`loadShikiLanguage`): `<lr-code-block-core>`'s build-leanness claim rests
@@ -88,13 +85,6 @@ function codeBlockBodyLabel(
   );
 }
 
-/**
- * Parses a `highlight-lines` attribute value (e.g. `"3-5,7"`) into the set of one-based line
- * numbers it addresses: comma-separated segments, each either a single line number or an
- * inclusive range, whitespace around commas/dashes tolerated, a reversed range (`"5-3"`)
- * normalized to ascending order. An invalid segment is skipped rather than throwing or discarding
- * the otherwise-valid segments around it.
- */
 function addBoundedLineRange(
   lines: Set<number>,
   start: number,
@@ -634,6 +624,13 @@ function codeBlockTokenTransformer(): ShikiTransformer {
   };
 }
 
+/**
+ * Parses a `highlight-lines` attribute value (e.g. `"3-5,7"`) into the set of one-based line
+ * numbers it addresses: comma-separated segments, each either a single line number or an
+ * inclusive range, whitespace around commas/dashes tolerated, a reversed range (`"5-3"`)
+ * normalized to ascending order. An invalid segment is skipped rather than throwing or discarding
+ * the otherwise-valid segments around it.
+ */
 export function parseHighlightLines(
   spec: string,
   maxLine = Number.MAX_SAFE_INTEGER
@@ -759,14 +756,12 @@ interface CodeBlockPlainCodeOptions {
 
 /**
  * The plain-text (non-shiki) fallback `<code>` rendering shared by `<lr-code-block>` and
- * `<lr-code-block-core>` -- previously a byte-for-byte-duplicated private method on both classes,
- * moved here for the same drift-prevention reason as `codeBlockLineTransformer` above. Always
- * splits into per-line spans/buttons (not just while `lineNumbers` is set) -- the per-line wrapper
- * is what `highlight-lines`/`highlights`/`activatable-lines` attach to. `.split()` consumes each
- * newline character, so a literal `'\n'` text node is re-inserted between lines to keep the
- * non-line-numbered case's visual output (relying on `[part='pre']`'s `white-space: pre`) identical
- * to a single-text-node rendering. That text node is NOT inert in the line-numbered case, as this
- * comment once claimed: inside a block container each whitespace run becomes its own anonymous
+ * `<lr-code-block-core>`. Always splits into per-line spans/buttons (not just while `lineNumbers`
+ * is set) -- the per-line wrapper is what `highlight-lines`/`highlights`/`activatable-lines` attach
+ * to. `.split()` consumes each newline character, so a literal `'\n'` text node is re-inserted
+ * between lines to keep the non-line-numbered case's visual output (relying on `[part='pre']`'s
+ * `white-space: pre`) identical to a single-text-node rendering. That text node is NOT inert in the
+ * line-numbered case: inside a block container each whitespace run becomes its own anonymous
  * block, which rendered a blank row between every line (a 3-line block laid out 5 rows). The
  * container is `display: grid` (`code-block.styles.ts`), which drops whitespace-only runs instead
  * of boxing them, so one row is painted per line in both modes. The gutter is a
@@ -1036,7 +1031,7 @@ interface CodeBlockInteractionOptions {
   emitTextSelect: (selection: CodeBlockSelection) => void;
 }
 
-/** Owns gutter navigation, selection, collapse and theme interactions for both code blocks. */
+/** Owns gutter navigation, selection, copy and theme interactions for both code blocks. */
 export class CodeBlockInteractionController {
   private lineButtons = new Map<number, HTMLElement>();
   private lineSource?: Element | null;
@@ -1106,8 +1101,8 @@ export class CodeBlockInteractionController {
     this.options.emitLineActivate(line);
   };
 
-  // Roving-tabindex keyboard navigation across the gutter's line buttons (only rendered by
-  // renderCodeBlockPlainCode() while activatableLines && lineNumbers are both set).
+  // Roving-tabindex keyboard navigation across the gutter's line buttons (only rendered while
+  // activatableLines && lineNumbers are both set).
   onLineKeyDown = (e: KeyboardEvent, line: number): void => {
     if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
     if ((e.key === 'Enter' || e.key === ' ') && isRepeatedActivationKey(e)) {

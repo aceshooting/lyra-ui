@@ -612,16 +612,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       }
     }
     // `anchorPositioned` gates `?data-hidden`, keeping the popup invisible until Floating UI has
-    // actually placed it. Its close-path reset used to live in `updated()`, where flipping a
-    // `@state` true -> false after the update completed scheduled a second, wasted render and
-    // tripped Lit's change-in-update warning -- which `WTR_STRICT_CONSOLE=1` turns into a test
-    // failure. It is a pure derivation of `open`, so it belongs here, before render. Nothing
-    // visible changes: the same render already hides the popup via `!this.open`.
+    // actually placed it. It is a pure derivation of `open`, so it belongs here, before render.
     if (changed.has('open') && !this.open) this.anchorPositioned = false;
     // `popupHidden` gates the settled-closed `[hidden]` attribute -- same reasoning as
-    // `anchorPositioned` just above: derive it here, before render, rather than from `updated()`
-    // (where select.class.ts's own equivalent `listboxHidden` clear lives), so unhiding a
-    // newly-opened popup does not itself trip the change-in-update warning.
+    // `anchorPositioned` just above: derive it here, before render, rather than from `updated()`,
+    // so unhiding a newly-opened popup does not itself trip the change-in-update warning.
     if (changed.has('open') && this.open) this.popupHidden = false;
     // A closed description-mode tooltip skips content inspection, so classify the content (dialog
     // versus tooltip role, description text) before the open render rather than after it.
@@ -666,13 +661,6 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
       this.cleanup = undefined;
       if (this.open && this.isConnected) this.position();
       if (changed.has('open')) {
-        // A virtual anchor has no DOM trigger to bind hover/focus/keydown listeners to (see
-        // bindTrigger()) -- register with the shared, topmost-stack-aware overlay manager for that
-        // path specifically while such a tooltip is open, so nested virtual-anchor popovers/
-        // tooltips only close the topmost one on a single Escape press (instead of every instance
-        // reacting to its own unscoped document-level listener), and clear the virtual-anchor
-        // state on close so a later `open = true` with no fresh `showAt()` call reverts to plain
-        // trigger-based behavior.
         if (this.open) {
           // Opened before its first render (an `open` attribute, or `open` set while that render
           // was still pending): the content slot exists only now, so classify the content once
@@ -914,7 +902,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
    * While the virtual anchor is active, no slotted/`for` element owns interactions or generated
    * ARIA. A virtual anchor also has no `.focus()`. Escape returns focus to
    * `options.returnFocusTo` when
-   * supplied, or skips focus-return entirely otherwise -- refocusing the right place after a
+   * supplied, else to the `returnFocusTo` property when set, or skips focus-return entirely otherwise -- refocusing the right place after a
    * virtual anchor closes is the host's responsibility, since Lyra can't assume how e.g. a graph
    * node's own keyboard model wants focus back.
    * Non-finite coordinates or dimensions are ignored and leave the current open/anchor state
@@ -1226,10 +1214,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     this.focusDescribesTrigger = false;
   }
   /** Whether `trigger` is currently held open by a real user interaction -- the pointer resting
-   *  over it, or focus sitting inside it. `:hover` is the browser's own post-layout hover state,
-   *  which is exactly the question being asked ("is the pointer over THIS node") and needs no
-   *  pointer-coordinate bookkeeping of our own. Both are wrapped because a detached or
-   *  not-yet-laid-out node can throw on `matches()` in some engines. */
+   *  over it, or focus sitting inside it. */
   private isTriggerHeld(trigger: HTMLElement): boolean {
     if (isHovered(trigger)) return true;
     const active = deepActiveElementIn(trigger.ownerDocument);
@@ -1262,8 +1247,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     // `for` target with a FRESH node rather than moving the old one. The outgoing element is
     // detached before it can fire the `mouseleave` that normally closes a resting tooltip, and the
     // incoming element is not necessarily under the pointer -- so a pointer-held tooltip used to
-    // survive the swap and hang over a trigger nobody was pointing at. Reported live as several
-    // resting tooltips visible simultaneously with the pointer over none of them. Re-derive the
+    // survive the swap and hang over a trigger nobody was pointing at. Re-derive the
     // open state from the NEW element instead of inheriting the outgoing one's: keep it open only
     // while the incoming trigger is genuinely hovered or focused.
     if (hadTrigger && this._open && this.openedByPointer && !this.isTriggerHeld(this.triggerElement)) {

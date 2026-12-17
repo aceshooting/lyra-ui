@@ -304,9 +304,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
 
   /** Degrades `this.activeIndex` off a disabled suggestion to the nearest enabled one (forward
    *  first, then backward), so the `tabindex="0"` resting stop this drives is never one a keyboard
-   *  user cannot reach. Returns `-1` only when every suggestion is disabled. Unset regression: with
-   *  no disabled suggestion, this is the same `clamp(activeIndex, 0, count - 1)` the tabindex
-   *  comparison always used. */
+   *  user cannot reach. Returns `-1` only when every suggestion is disabled. */
   private effectiveActiveIndex(suggestions: readonly LyraChatSuggestion[]): number {
     return nearestEnabledIndex(this.activeIndex, suggestions.length, (at) => this.isSuggestionDisabled(suggestions[at]));
   }

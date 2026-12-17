@@ -134,7 +134,7 @@ this component reuses `<lr-code-block>`'s stylesheet, so both share exactly the 
 container. The last five are inline `var()` fallbacks at the point of use rather than `:host`
 declarations, so a page-, container-, or theme-level value reaches them; see `<lr-code-block>` above
 for the full rationale, including why `<lr-markdown>`/`<lr-markdown-core>` must declare the tab-size
-fallback separately. `base` is a flex column and `body` grows to fill whatever block space a
+fallback separately. `base` is a flex column and `body` grows to fill whatever block space an
 explicitly sized host gives it too, identically to `<lr-code-block>` above.
 
 More themeable custom properties: `--comment-color`: Color of highlighted comments and quotes. Unset

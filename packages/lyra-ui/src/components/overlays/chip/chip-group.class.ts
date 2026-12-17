@@ -217,9 +217,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    *
    * A chip group IS a group, and every peer grouping primitive here already says so --
    * `<lr-radio-group>` renders `role="radiogroup"`, `<lr-segmented>` the same, each forwarding a
-   * host `aria-label` inward. This component rendered a roleless container and read no name, and
-   * because a host `aria-label` does not cross a shadow boundary, a consumer labelling the host
-   * named nothing at all. Supplying a name here (as the `aria-label` attribute or this property)
+   * host `aria-label` inward. Supplying a name here (as the `aria-label` attribute or this property)
    * is what makes the group real to assistive technology.
    *
    * The `role="group"` is applied only WITH a name, deliberately: an unnamed group role adds
@@ -228,9 +226,6 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
    */
   @property({ attribute: 'aria-label' }) accessibleLabel = '';
 
-  // Tracks the default slot's assigned-element count, the same
-  // connectedCallback/willUpdate + slotchange convention `<lr-multi-split>`'s
-  // `panelCount`/`<lr-source-list>`'s `slottedCount` already establish.
   @state() private childCount = 0;
 
   /** Whether the excess (beyond `max-visible`) children are currently

@@ -52,9 +52,7 @@ export interface LyraConversationItemEventMap {
  * Takes `label`/`excerpt`/`timestamp` as individual primitive props rather
  * than one opaque bound object, deliberately consistent with how
  * `<lr-chat-message>` takes individual props instead of a single
- * `.message` blob -- every other component in this family follows that
- * shape, so this one does too even though a single bound `.session` object
- * would also have been a reasonable design.
+ * `.message` blob.
  *
  * `conversationId` is the stable domain identity carried by both selection and rename events;
  * native `id` remains available for document identity and CSS/ARIA references.
@@ -492,8 +490,6 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     const displayLabel = normalizeLabel(this.label) ?? this.localize('untitledConversation');
     const showRenameButton = !this.withoutRename && !this.renaming;
     const hostLabel = this.getAttribute('aria-label');
-    // Without an authored host name the row is named from its visible content -- title, excerpt,
-    // meta and timestamp in reading order -- so none of that text is silent to assistive tech.
     const selectionLabel = hostLabel === '' ? '' : normalizeLabel(hostLabel) ?? nothing;
     // Shared between the rename button and the input it opens: the input is
     // where focus actually lands, so it needs the same row-specific

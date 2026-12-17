@@ -309,7 +309,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     // Re-evaluate on any duration change once the show sequence has started,
     // not only while a timer is already actively counting down -- this also
     // covers duration flipping from disabled (0/Infinity) back to a positive
-    // value, which previously never had `this.timer !== undefined` to gate on.
+    // value.
     //
     // This runs in willUpdate() (before render), not updated(), because a
     // duration shortened below the already-elapsed time makes resumeTimer()

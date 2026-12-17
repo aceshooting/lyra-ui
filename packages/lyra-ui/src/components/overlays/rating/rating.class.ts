@@ -342,8 +342,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
   /** Whether the user has driven this control yet — rated it, blurred it, or triggered interactive
    *  validation (`reportValidity()` or a submission attempt, via `installInteractionOnInvalid()`).
    *  A silent `checkValidity()` alone never counts. Gates the `user-valid`/`user-invalid` custom
-   *  states: a pristine `required` rating IS invalid, but painting it red before anyone has touched
-   *  it is hostile. Mirrors the `FormAssociated` mixin's own flag; this control drives
+   *  states. Mirrors the `FormAssociated` mixin's own flag; this control drives
    *  `ElementInternals` directly (its `value` attribute is the live score, not the reset default)
    *  so it has to track the flag itself. */
   private _hasInteracted = false;
@@ -679,9 +678,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
 
   /**
    * Shared with every other form control: own `disabled`, a `<fieldset disabled>` ancestor, and
-   * `readonly` all bar constraint validation. `readonly` used to be missing here -- every other
-   * read-only-capable control barred on it, so `<lr-rating required readonly>` reported
-   * `valueMissing` while `<lr-otp-input required readonly>` did not.
+   * `readonly` all bar constraint validation.
    */
   private get barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
@@ -702,11 +699,6 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     this.syncValidityStates();
   }
 
-  /**
-   * Publishes the six validity custom states. The implementation lives in
-   * `internal/custom-states.ts` and is shared with the `FormAssociated` mixin, so a consumer's
-   * `lr-rating:state(user-invalid)` rule behaves identically to the same rule on `lr-input`.
-   */
   private syncValidityStates(): void {
     syncValidityStates(this.internals, {
       required: this.required,

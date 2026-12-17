@@ -447,10 +447,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   @property({ attribute: 'aria-label' }) private hostAriaLabel: string | null = null;
 
   /** Dismisses the dialog on a backdrop click. Opt-in and `false` by default, matching
-   *  `wa-dialog`. This was previously spelled `no-light-dismiss` — an opt-*out* whose default left
-   *  backdrop dismissal on, so a mechanical `wa-dialog` → `lr-dialog` rename silently flipped the
-   *  behaviour of every migrated dialog. A rename that changes what the markup does with nothing
-   *  to warn on is worse than no rename at all, so the polarity now matches upstream exactly. */
+   *  `wa-dialog`. */
   @property({ type: Boolean, attribute: 'light-dismiss' }) lightDismiss = false;
 
   /**
@@ -916,8 +913,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   // Reads the light-DOM `slot` attribute directly rather than the live `assignedElements()`
   // snapshot: WebKit has been observed reporting the latter transiently empty for an unrelated
-  // forwarding-slot chain nested inside the assigned element (see `<lr-switch>`'s equivalent
-  // fix), even though the assigned child's own `slot` attribute never changed.
+  // forwarding-slot chain nested inside the assigned element, even though the assigned child's own `slot` attribute never changed.
   private onFooterSlotChange = (): void => {
     this.hasFooterSlot = this.hasNamedSlotContent('footer');
   };

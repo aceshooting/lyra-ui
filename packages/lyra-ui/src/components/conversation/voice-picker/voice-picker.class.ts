@@ -162,7 +162,7 @@ export interface LyraVoicePickerEventMap {
  *   also cancels the native `invalid` event behind it, suppressing the browser's own validation
  *   bubble so an app can present the failure its own way.
  * @attr size - Visual size on the shared six-tier control ladder (`2xs`–`xl`, default `m`). The
- *   `small`/`medium`/`large` aliases render as `s`/`m`/`l`. Preview actions retain the shared 40px
+ *   `small`/`medium`/`large` aliases render as `s`/`m`/`l`. Preview actions retain the shared `--lr-icon-button-size`
  *   minimum hit area even when the field chrome uses a smaller tier.
  * @csspart limit - Localized notice when input admission omits catalog data.
  * @csspart form-control - The complete label, control, hint, error, and listbox frame.
@@ -271,7 +271,7 @@ export interface LyraVoicePickerEventMap {
  * this component's own radius default instead of the overlay family's `var(--lr-radius-container)`,
  * so it keeps matching the trigger.
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the anchored surface.
- * @cssprop --lr-voice-picker-expand-size - Maximum minimum hit-area size of the expand control; capped by the shared icon target size.
+ * @cssprop --lr-voice-picker-expand-size - Decorative expand-icon box size, capped by the shared icon target size.
  * @cssprop --lr-voice-picker-font-size - Trigger text size, defaulting to the selected component size.
  * @cssprop --lr-voice-picker-trigger-padding - Trigger padding, defaulting to the selected component size.
  * @cssprop --lr-form-control-height - Default minimum trigger height and minimum preview-button width.
