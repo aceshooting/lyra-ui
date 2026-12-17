@@ -186,7 +186,7 @@ export function tokensEqual(
 }
 
 /** Syntax-level validation shared by a bare accent string, a per-role accent value, and `surface`. */
-export function normalizeColor(value: unknown, owner: Document = document): string | null {
+function normalizeColor(value: unknown, owner: Document = document): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const candidate = value.trim();
   // An unclosed parenthesis or quote parses for the probe below in every engine, yet written raw
