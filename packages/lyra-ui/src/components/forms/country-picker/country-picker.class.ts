@@ -4,7 +4,7 @@ import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
 import { writeCatalogProperty, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
 import { COUNTRY_CODES, resolveCountryNames, snapshotCountryCatalog, type LyraCountryCatalog } from '../../../countries.js';
-import { styles } from './country-picker.styles.js';
+import { styles } from '../catalog-picker-base.styles.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

@@ -3,7 +3,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-commit-card.js';
 import type { CommitFileChange, LyraCommitCard } from '../../lr-commit-card.js';
-import { COPY_FEEDBACK_MS } from '../../../internal/copy-feedback.js';
+import { COPY_FEEDBACK_MS } from '../../../internal/record-copy-feedback.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';

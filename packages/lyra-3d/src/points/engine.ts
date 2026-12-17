@@ -9,7 +9,6 @@ import { createPointsLabels, pointsAxes } from './axes.js';
 import type { PointsEngine } from './types.js';
 import { snapshotVisualState } from '../core/visual-state.js';
 import { acquireXrPreparation, releaseXrPreparation, type XrPreparationLease } from '../xr/coordinator.js';
-import { xrDocumentScope } from '../xr/document-scope.js';
 import { xrEnvironmentOf } from '../xr/environment.js';
 import { observeXrRelease } from '../xr/release-observer.js';
 import { Lyra3dXrError, xrStateCallback, type Lyra3dXrErrorCode, type Lyra3dXrOptions, type Lyra3dXrPresentation } from '../xr/types.js';
@@ -18,6 +17,15 @@ import { captureViewportXrPreparation, getViewportXrLifetimeStamp, getViewportXr
 import type { PointsXrDrawGate, PointsXrEntryCell } from './xr.js';
 import type { PointsXrProfile } from './xr-profile.js';
 import type { PointsXrLabelPreparation, PreparedPointsXrLabels } from './xr-labels.js';
+
+const xrScopes = new WeakMap<Document, object>();
+
+/** A shared lease key with no backreference to its document. */
+function xrDocumentScope(document: Document): object {
+  let scope = xrScopes.get(document);
+  if (!scope) { scope = Object.freeze({}); xrScopes.set(document, scope); }
+  return scope;
+}
 
 type PointsXrModule = typeof import('./xr.js');
 interface PreparationCell {

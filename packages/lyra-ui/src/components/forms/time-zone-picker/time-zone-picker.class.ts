@@ -3,7 +3,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { getTimeZoneCodes, type LyraTimeZoneCatalog } from '../../../time-zones.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
-import { styles } from './time-zone-picker.styles.js';
+import { styles } from '../catalog-picker-base.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_timeZonePickerLabel } from '../../../internal/default-strings/forms.generated.js';

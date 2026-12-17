@@ -1,5 +1,5 @@
 import { workbookWriter, writeWorkbook } from './data-view-workbook.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -28,6 +28,7 @@ import { repairUnavailableControlFocus } from '../../../internal/focus-navigatio
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { finiteInteger } from '../../../internal/numbers.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { iconFrame } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraWidgetView } from '../../layout/widget/widget.class.js';
@@ -49,7 +50,6 @@ import {
   type LyraDataViewKind,
   type LyraDataViewRow,
 } from './data-view-model.js';
-import { barChartIcon, pieChartIcon, tableIcon } from './data-view-icons.js';
 import { styles } from './data-view.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -137,6 +137,21 @@ const VIEW_NAME_KEYS = {
   bar: 'dataViewBarChart',
   pie: 'dataViewPieChart',
 } as const;
+
+/** A framed grid of cells: the table view. */
+function tableIcon(): SVGTemplateResult {
+  return iconFrame(svg`<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9.5h18 M3 15h18 M9.5 9.5V20"></path>`);
+}
+
+/** Three upright bars on a baseline: the bar chart view. */
+function barChartIcon(): SVGTemplateResult {
+  return iconFrame(svg`<path d="M4 20h16 M7 17v-6 M12 17V5 M17 17v-9"></path>`);
+}
+
+/** A circle cut into sectors: the pie chart view. */
+function pieChartIcon(): SVGTemplateResult {
+  return iconFrame(svg`<circle cx="12" cy="12" r="9"></circle><path d="M12 3v9l6.4 6.4"></path>`);
+}
 
 const VIEW_ICONS = { table: tableIcon, bar: barChartIcon, pie: pieChartIcon } as const;
 

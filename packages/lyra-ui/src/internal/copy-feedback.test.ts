@@ -2,7 +2,7 @@ import { expect, fixture, html, nextFrame, oneEvent } from '@open-wc/testing';
 import '../components/lr-commit-card.js';
 import '../components/lr-stack-trace.js';
 import '../components/lr-terminal.js';
-import { COPY_FEEDBACK_MS } from './copy-feedback.js';
+import { COPY_FEEDBACK_MS } from './record-copy-feedback.js';
 import '../components/lr-copy-button.js';
 import '../components/lr-diff-view.js';
 import '../components/lr-json-viewer.js';

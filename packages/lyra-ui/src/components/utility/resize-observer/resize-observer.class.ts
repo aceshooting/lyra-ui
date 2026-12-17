@@ -3,7 +3,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { styles } from './resize-observer.styles.js';
+import { observerWrapperStyles as styles } from '../../../internal/observer-wrapper.styles.js';
 import { ownerObserverConstructor, SlottedObserverController } from '../../../internal/slotted-observer.js';
 
 export type ResizeObserverBox = 'content-box' | 'border-box' | 'device-pixel-content-box';

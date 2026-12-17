@@ -1,4 +1,4 @@
-import { COPY_FEEDBACK_MS } from '../../../internal/copy-feedback.js';
+import { COPY_FEEDBACK_MS } from '../../../internal/record-copy-feedback.js';
 import { glyphRect } from '../../../../test/geometry.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';

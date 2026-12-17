@@ -1,6 +1,6 @@
 import { aTimeout, expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import DOMPurify from 'dompurify';
-import { sanitizePassiveMarkup, sanitizePassiveMarkupFragment } from './passive-markup.js';
+import { sanitizePassiveMarkup, sanitizePassiveMarkupFragment } from '../../internal/passive-markup.js';
 import '../lr-html-viewer.js';
 import '../lr-email-viewer.js';
 import '../lr-notebook-viewer.js';

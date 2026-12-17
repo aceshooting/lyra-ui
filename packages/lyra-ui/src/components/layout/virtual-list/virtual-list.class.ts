@@ -22,8 +22,8 @@ import { literalSetConverter, blankNumberConverter } from '../../../internal/con
 import { tag } from '../../../internal/prefix.js';
 import { VIRTUAL_LIST_ROW_ATTRIBUTE } from './virtual-list-attributes.js';
 export { VIRTUAL_LIST_ROW_ATTRIBUTE, VIRTUAL_LIST_STICKY_ATTRIBUTE } from './virtual-list-attributes.js';
-import { MAX_OVERSCAN_ROWS } from './virtual-list-limits.js';
-export { MAX_OVERSCAN_ROWS } from './virtual-list-limits.js';
+/** Largest accepted overscan on either side of the visible range. */
+export const MAX_OVERSCAN_ROWS = 100;
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { nativePopoverSupported } from '../../../internal/native-popover.js';
 import {

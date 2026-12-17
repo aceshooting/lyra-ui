@@ -59,7 +59,7 @@ test('the public XR support query preserves the native receiver and requests no 
 });
 
 test('private XR controllers native owners and resource records remain outside package exports', async () => {
-  for (const entry of ['xr/controller', 'xr/three-native-owner', 'xr/coordinator', 'xr/document-scope', 'core/viewport-xr', 'points/xr', 'dist/xr/controller.js']) {
+  for (const entry of ['xr/controller', 'xr/three-native-owner', 'xr/coordinator', 'core/viewport-xr', 'points/xr', 'dist/xr/controller.js']) {
     await assert.rejects(import(`@aceshooting/lyra-3d/${entry}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
   }
 });

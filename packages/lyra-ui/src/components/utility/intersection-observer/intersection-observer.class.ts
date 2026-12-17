@@ -3,7 +3,7 @@ import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { styles } from './intersection-observer.styles.js';
+import { observerWrapperStyles as styles } from '../../../internal/observer-wrapper.styles.js';
 import { ownerObserverConstructor, SlottedObserverController } from '../../../internal/slotted-observer.js';
 import {
   getOwnDataDescriptor,

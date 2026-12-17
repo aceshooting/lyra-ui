@@ -3,7 +3,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { writeCatalogProperty, normalizeSelectionValue, snapshotSelectionCatalog, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../../internal/selection-catalog.js';
 import { UNIT_CODES, resolveUnitNames, type LyraUnitCatalog } from '../../../units.js';
 import { LyraCatalogPickerBase, type LyraCatalogPickerChangeDetail, type LyraCatalogPickerEventMap } from '../catalog-picker-base.js';
-import { styles } from './unit-picker.styles.js';
+import { styles } from '../catalog-picker-base.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_catalogPickerSearchLoadFailed, LYRA_DEFAULT_unitPickerLabel } from '../../../internal/default-strings/forms.generated.js';

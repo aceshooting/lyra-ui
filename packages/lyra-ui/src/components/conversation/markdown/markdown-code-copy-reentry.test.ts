@@ -1,5 +1,5 @@
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
-import { COPY_FEEDBACK_MS } from '../../../internal/copy-feedback.js';
+import { COPY_FEEDBACK_MS } from '../../../internal/record-copy-feedback.js';
 import type { LyraMarkdown } from '../../lr-markdown.js';
 import '../../lr-markdown.js';
 import '../../lr-markdown-core.js';
