@@ -44,9 +44,9 @@ import type { LyraToolTimelineEventMap } from './components/agent-tools/tool-tim
 import type { LyraTraceTreeEventMap } from './components/agent-tools/trace-tree/trace-tree.class.js';
 import type { LyraChart3dEventMap } from './components/charts/chart-3d/chart-3d.class.js';
 import type { LyraBoxPlotEventMap } from './components/charts/chart/box-plot.class.js';
-import type { LyraChartEventMap } from './components/charts/chart/chart.class.js';
+import type { LyraChartEventMap } from './components/charts/chart/chart-host.js';
 import type { LyraHistogramCoreEventMap } from './components/charts/chart/histogram-core.class.js';
-import type { LyraLiteChartEventMap } from './components/charts/chart/lite-chart.class.js';
+import type { LyraLiteChartEventMap } from './components/charts/chart/lite-chart-host.js';
 import type { LyraAgentWorkspaceEventMap } from './components/conversation/agent-workspace/agent-workspace.class.js';
 import type { LyraBranchPickerEventMap } from './components/conversation/branch-picker/branch-picker.class.js';
 import type { LyraChatComposerEventMap } from './components/conversation/chat-composer/chat-composer.class.js';

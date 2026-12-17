@@ -3843,6 +3843,50 @@
       }
     },
     {
+      "module": "src/components/charts/chart/chart-host.ts",
+      "exportName": "LyraChartDatumActivateDetail",
+      "kind": "interface",
+      "fingerprint": "db11b2ad14f73635434e",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-box-plot.ts",
+        "src/components/lr-chart.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartDatumActivateDetail"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/chart-host.ts",
+      "exportName": "LyraChartFormatterContext",
+      "kind": "interface",
+      "fingerprint": "fe23b4b00bb61f454c90",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartFormatterContext"
+      }
+    },
+    {
       "module": "src/components/charts/chart/chart-legend-visibility.ts",
       "exportName": "LyraChartDatumVisibilityChangeDetail",
       "kind": "interface",
@@ -4290,50 +4334,6 @@
       }
     },
     {
-      "module": "src/components/charts/chart/chart.class.ts",
-      "exportName": "LyraChartDatumActivateDetail",
-      "kind": "interface",
-      "fingerprint": "db11b2ad14f73635434e",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-box-plot.ts",
-        "src/components/lr-chart.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-contracts",
-        "declaration": "LyraChartDatumActivateDetail"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart.class.ts",
-      "exportName": "LyraChartFormatterContext",
-      "kind": "interface",
-      "fingerprint": "bf1a3844f2a499d08c2e",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-contracts",
-        "declaration": "LyraChartFormatterContext"
-      }
-    },
-    {
       "module": "src/components/charts/chart/histogram-bin.ts",
       "exportName": "HistogramBucket",
       "kind": "interface",
@@ -4458,6 +4458,132 @@
       }
     },
     {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartCategoryActivateDetail",
+      "kind": "interface",
+      "fingerprint": "82e9a35a001c663a6e0d",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartCategoryActivateDetail"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartExportOptions",
+      "kind": "interface",
+      "fingerprint": "25032c179208fa477ab3",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartExportOptions"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartLastWindow",
+      "kind": "interface",
+      "fingerprint": "b95d591e851c8d2b777a",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-lite-chart",
+        "declaration": "LyraLiteChartLastWindow"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartSeries",
+      "kind": "interface",
+      "fingerprint": "dbfed3e4725ba29b7f0b",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartSeries"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartTableCellContext",
+      "kind": "interface",
+      "fingerprint": "566713283e7898c265c3",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartTableCellContext"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart-host.ts",
+      "exportName": "LyraLiteChartZoomDetail",
+      "kind": "interface",
+      "fingerprint": "1310be21b7c9dfadd3fd",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-lite-chart",
+        "declaration": "LyraLiteChartZoomDetail"
+      }
+    },
+    {
       "module": "src/components/charts/chart/lite-chart-time-comparison.ts",
       "exportName": "LyraLiteChartTimeComparison",
       "kind": "interface",
@@ -4497,132 +4623,6 @@
         "kind": "utility",
         "name": "components-charts-chart-lite-chart-contracts",
         "declaration": "LyraLiteChartTimeReading"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartCategoryActivateDetail",
-      "kind": "interface",
-      "fingerprint": "82e9a35a001c663a6e0d",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-lite-chart-contracts",
-        "declaration": "LyraLiteChartCategoryActivateDetail"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartExportOptions",
-      "kind": "interface",
-      "fingerprint": "a6a1df70589a92546160",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-lite-chart-contracts",
-        "declaration": "LyraLiteChartExportOptions"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartLastWindow",
-      "kind": "interface",
-      "fingerprint": "b95d591e851c8d2b777a",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-lite-chart",
-        "declaration": "LyraLiteChartLastWindow"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartSeries",
-      "kind": "interface",
-      "fingerprint": "0e163d751ead7a0dc22f",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-lite-chart-contracts",
-        "declaration": "LyraLiteChartSeries"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartTableCellContext",
-      "kind": "interface",
-      "fingerprint": "0ff759696fe4ee03b63d",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-lite-chart-contracts",
-        "declaration": "LyraLiteChartTableCellContext"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/lite-chart.class.ts",
-      "exportName": "LyraLiteChartZoomDetail",
-      "kind": "interface",
-      "fingerprint": "3a0fbf7c2d2d4364ab7b",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/lite-chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-lite-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "component",
-        "tag": "lr-lite-chart",
-        "declaration": "LyraLiteChartZoomDetail"
       }
     },
     {
@@ -18708,16 +18708,17 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "b0b342a64db85e1a4d8a",
+      "fingerprint": "7eb36b615f42e1e1fcc5",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
       "locator": {
-        "kind": "utility",
+        "kind": "framework-map",
         "name": "custom-elements-jsx-contracts",
-        "declaration": "LyraReactIntrinsicElements"
+        "declaration": "LyraReactIntrinsicElements",
+        "specifier": "@aceshooting/lyra-ui/custom-elements-jsx"
       }
     },
     {
@@ -19427,7 +19428,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "3b5a8c4502639fb5617d",
+      "fingerprint": "cb03802e5357d1c187ee",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -19491,7 +19492,7 @@
         "src/utilities/defined.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -20046,7 +20047,7 @@
         "src/utilities/deprecated-aliases.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21816,7 +21817,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21835,7 +21836,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21854,7 +21855,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21873,7 +21874,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21892,7 +21893,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21911,7 +21912,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21930,7 +21931,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21946,7 +21947,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21962,7 +21963,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21978,7 +21979,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -21994,7 +21995,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22010,7 +22011,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22026,7 +22027,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22042,7 +22043,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22058,7 +22059,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22074,7 +22075,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22090,7 +22091,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22106,7 +22107,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22122,7 +22123,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -22138,7 +22139,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23482,7 +23483,7 @@
         "src/map-camera-session.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23498,7 +23499,7 @@
       "routes": [
         "src/map-custom-layers.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23517,7 +23518,7 @@
         "src/sequence-time-binding.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23536,7 +23537,7 @@
         "src/sequence-time-binding.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23555,7 +23556,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23574,7 +23575,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23593,7 +23594,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23612,7 +23613,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23631,7 +23632,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23650,7 +23651,7 @@
         "src/simulation-clock.ts",
         "src/ssr/all.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -23832,39 +23833,41 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "16c093930c95d83dc54d",
+      "fingerprint": "9944696c5536a45059a0",
       "routes": [
         "src/svelte.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
       "locator": {
-        "kind": "utility",
+        "kind": "framework-map",
         "name": "svelte-contracts",
-        "declaration": "LyraElementTagNameMap"
+        "declaration": "LyraElementTagNameMap",
+        "specifier": "@aceshooting/lyra-ui/svelte"
       }
     },
     {
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "321f4242c0a74e6f113d",
+      "fingerprint": "d508f027ca2595c33ee8",
       "routes": [
         "src/svelte.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
       "locator": {
-        "kind": "utility",
+        "kind": "framework-map",
         "name": "svelte-contracts",
-        "declaration": "LyraSvelteElements"
+        "declaration": "LyraSvelteElements",
+        "specifier": "@aceshooting/lyra-ui/svelte"
       }
     },
     {
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "f2d099a81f267a9259fc",
+      "fingerprint": "1b618e8f190f74c1eaaa",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -25189,7 +25192,7 @@
         "src/ssr/all.ts",
         "src/time-index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25208,7 +25211,7 @@
         "src/ssr/all.ts",
         "src/time-index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -25227,7 +25230,7 @@
         "src/ssr/all.ts",
         "src/time-index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26316,7 +26319,7 @@
         "src/utilities/form.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26333,7 +26336,7 @@
         "src/utilities/form.ts",
         "src/utilities/index.ts"
       ],
-      "document": "llms/shared/testing-and-utilities.md",
+      "document": "llms/shared/utilities.md",
       "family": "shared",
       "locator": {
         "kind": "utility",
@@ -26595,16 +26598,17 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "0f76b06c98befeb347da",
+      "fingerprint": "9d04c5e96d4a41d9baf3",
       "routes": [
         "src/vue.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
       "locator": {
-        "kind": "utility",
+        "kind": "framework-map",
         "name": "vue-contracts",
-        "declaration": "LyraVueGlobalComponents"
+        "declaration": "LyraVueGlobalComponents",
+        "specifier": "@aceshooting/lyra-ui/vue"
       }
     }
   ],

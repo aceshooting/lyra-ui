@@ -3757,7 +3757,7 @@
         "src/components/overlays/toast/toast-item.styles.ts",
         "src/components/retrieval/embedding-explorer/embedding-explorer.styles.ts",
         "src/components/retrieval/graph/graph-canvas.ts",
-        "src/components/retrieval/graph/graph.class.ts",
+        "src/components/retrieval/graph/graph-scene.ts",
         "src/components/retrieval/graph/graph.styles.ts",
         "src/components/utility/known-date/known-date.class.ts",
         "src/components/utility/known-date/known-date.styles.ts"
@@ -4372,7 +4372,7 @@
         "status": "retained"
       },
       "evidence": [
-        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/data-grid/data-grid-columns.ts",
         "src/components/data/graph-query-builder/graph-query-builder.styles.ts",
         "src/components/media/video-playlist/video-playlist.styles.ts"
       ]

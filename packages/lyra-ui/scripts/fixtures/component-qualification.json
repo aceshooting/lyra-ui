@@ -539,7 +539,7 @@
           "scenarios": [
             "tail@10001"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -1310,7 +1310,7 @@
             "10000 spans active selection",
             "forwarded million spans final key"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -1506,7 +1506,7 @@
           "scenarios": [
             "n=12000 source offsets"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -2259,7 +2259,7 @@
             "1000 keyboard eligibility checks",
             "1000 keyboard platform checks"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -4424,7 +4424,7 @@
             "legacy-cue-index@10000",
             "prepared-waveform@1000000:full-duration"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -5032,7 +5032,7 @@
           "scenarios": [
             "n=1000 runs"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -5409,7 +5409,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -5993,7 +5993,7 @@
             "forced-colors@100",
             "keyboard-reads@5000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -7164,7 +7164,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -8188,7 +8188,7 @@
             "dense-month-table@1000000",
             "month-queries@1000000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -9695,7 +9695,7 @@
           "scenarios": [
             "n=1000 files"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -9894,7 +9894,7 @@
             "summary-reuse@10000",
             "unrelated-updates@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -11000,7 +11000,7 @@
             "n=1000000 append1000",
             "observer-arm@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -13210,7 +13210,7 @@
             "n=1000 lines move gutter",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -13465,7 +13465,7 @@
             "n=1000 lines move gutter",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -14135,7 +14135,7 @@
             "n=1100 selected render cap",
             "remote-search@1000000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -14342,8 +14342,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 21,
+              "file": "src/components/forms/combobox/combobox-listbox.ts",
+              "line": 132,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14445,7 +14445,7 @@
             "hotkey@100",
             "register@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -15609,7 +15609,7 @@
           "scenarios": [
             "n=1000 connectors"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -16152,7 +16152,7 @@
           "scenarios": [
             "open with 1000 unrelated mutations and scrolls"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -17366,7 +17366,7 @@
             "closed@512",
             "n=1024 admitted snapshot reuse"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -17567,7 +17567,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -17773,7 +17773,7 @@
             "closed@176",
             "presentation@176"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -18163,6 +18163,7 @@
           "status": "measured",
           "scenarios": [
             "n=10000 c=1000 inline scroll",
+            "n=10000 empty selection",
             "n=10000 expand detail",
             "n=10000 geometry scroll",
             "n=10000 grouped navigation",
@@ -18176,7 +18177,7 @@
             "n=1000000 page=49999",
             "n=100001 bounded admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -18365,8 +18366,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2527,
+              "file": "src/components/data/data-grid/data-grid-cells.ts",
+              "line": 238,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -18702,7 +18703,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -20332,7 +20333,7 @@
             "n=10002 lines render admission",
             "n=8193 highlight admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -21070,7 +21071,7 @@
             "n=10000 selection and loading",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -21866,7 +21867,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -24128,7 +24129,7 @@
             "selection@1000",
             "spatial@1000000:select-reveal"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -24359,7 +24360,7 @@
           "scenarios": [
             "geometry@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -25458,7 +25459,7 @@
             "n=10000 selection and disabled",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -25655,7 +25656,7 @@
           "scenarios": [
             "n=1000000 allocated runs first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -26127,7 +26128,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 1062,
+              "line": 1045,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -26617,7 +26618,7 @@
             "1000000 allocated records End source navigation",
             "1000000 ranged rows unaligned window and reveal"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -27042,7 +27043,7 @@
             "1000 flags shared pending resolver",
             "1000 native names second catalog pass"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -27231,7 +27232,7 @@
             "n=1000 unvisited pan after measurement",
             "n=1000 viewport pan"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -27626,7 +27627,7 @@
             "n=1000 viewport update",
             "n=1000000 source aggregate overview bins"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -28880,7 +28881,7 @@
             "aggregate-observations@1000000",
             "n=1000000 bounded admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -29080,7 +29081,7 @@
             "scroll@10000",
             "zoom@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -29684,7 +29685,7 @@
             "n=1000 oversized response preparse",
             "n=1000 reconnect"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -29905,7 +29906,7 @@
             "n=1000000 global nodes and edges first middle final",
             "n=1000000 repeated bounded neighborhoods"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -30151,8 +30152,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/graph/graph-engine-adapter.ts",
-              "line": 39,
+              "file": "src/components/retrieval/graph/graph-actions.ts",
+              "line": 225,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31023,7 +31024,7 @@
             "selection@6400",
             "theme-ramp@7"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -31260,8 +31261,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/heatmap/heatmap-source-view.ts",
-              "line": 210,
+              "file": "src/components/data/heatmap/heatmap-focus.ts",
+              "line": 131,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -31744,7 +31745,7 @@
             "n=1000000 finite append tail",
             "summary-reads@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -33903,7 +33904,7 @@
             "n=10000 replacement",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -34731,7 +34732,7 @@
             "source-deep@1000000",
             "source-wide@1000000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -35346,7 +35347,7 @@
           "scenarios": [
             "n=1000003 allocated sources first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -35542,7 +35543,7 @@
             "provider removal restores n=12000 legacy admission",
             "two lazy logical-million providers, active child only"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -35732,7 +35733,7 @@
             "dimming@1000",
             "n=1000000 source node and edge reveal"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -36127,7 +36128,7 @@
             "n=1000000 first middle final loop",
             "n=1000000 ranged first middle final"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -36550,7 +36551,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -36937,7 +36938,7 @@
             "prepared-series@1000000:mount-reveal",
             "two append hidden table updates"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -37587,7 +37588,7 @@
             "focus@512",
             "search@512"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -37886,7 +37887,7 @@
             "n=1000000 non-comparable source replacement",
             "tile-source@1000000:three-cameras-overlay-diff"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -38307,7 +38308,9 @@
           "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
+          "src/components/media/map/map-native-interactions.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
+          "src/components/media/map/map-native-styles.test.ts",
           "src/components/media/map/map-native.test.ts",
           "src/components/media/map/map-network-showcase.test.ts",
           "src/components/media/map/map-overlay-admission.property.test.ts",
@@ -38717,7 +38720,9 @@
           "src/components/media/map/map-marker-popup-offset.test.ts",
           "src/components/media/map/map-marker-popup.test.ts",
           "src/components/media/map/map-modules-remediation.test.ts",
+          "src/components/media/map/map-native-interactions.test.ts",
           "src/components/media/map/map-native-read-ownership.test.ts",
+          "src/components/media/map/map-native-styles.test.ts",
           "src/components/media/map/map-native.test.ts",
           "src/components/media/map/map-network-showcase.test.ts",
           "src/components/media/map/map-overlay-admission.property.test.ts",
@@ -38843,7 +38848,7 @@
             "n=10000 plain prefix append1000",
             "n=8193 code admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -39095,7 +39100,7 @@
           "scenarios": [
             "n=10000 plain prefix append1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -40159,7 +40164,7 @@
             "closed@1000",
             "search@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -40359,7 +40364,7 @@
           "scenarios": [
             "1000 items second typeahead query"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -41140,7 +41145,7 @@
           "scenarios": [
             "1000 items second typeahead query"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -42199,7 +42204,7 @@
             "n=1000000 source reveal bounded diagram",
             "relayout@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -42394,7 +42399,7 @@
             "closed@1000",
             "focus@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -42638,7 +42643,7 @@
           "scenarios": [
             "n=1000 nested catalog admission and notice"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -44151,7 +44156,7 @@
             "n=1000000 source first middle final pages",
             "presentation@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -45568,7 +45573,7 @@
           "scenarios": [
             "n=1100 selected label observers"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -45698,8 +45703,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 21,
+              "file": "src/components/forms/combobox/combobox-listbox.ts",
+              "line": 132,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47213,8 +47218,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 2044,
+              "file": "src/components/viewers/pdf-viewer/pdf-search.ts",
+              "line": 276,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47685,7 +47690,7 @@
           "scenarios": [
             "n=1000 rules"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -48054,7 +48059,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -48670,7 +48675,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -50482,7 +50487,7 @@
             "n=1000 modelCatalog nested admission and notice",
             "n=1000 voiceCatalog nested admission and notice"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -50687,7 +50692,7 @@
             "n=10000 last page edit",
             "n=1000000 logical attachment positions"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -51632,7 +51637,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -52987,7 +52992,7 @@
             "n=12000 selected facet",
             "n=600 presentation refresh"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -53393,8 +53398,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/rating/rating-remediation.test.ts",
-              "test": "previews and commits the same fractional score from the leading edge of an RTL symbol",
+              "file": "src/components/overlays/rating/rating-interaction.test.ts",
+              "test": "reverses horizontal value movement under RTL",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -53518,6 +53523,8 @@
           "src/components/overlays/rating/rating-change-request.test.ts",
           "src/components/overlays/rating/rating-clearable.test.ts",
           "src/components/overlays/rating/rating-default-coercion.test.ts",
+          "src/components/overlays/rating/rating-form.test.ts",
+          "src/components/overlays/rating/rating-interaction.test.ts",
           "src/components/overlays/rating/rating-remediation.test.ts",
           "src/components/overlays/rating/rating-unrendered-symbols.test.ts",
           "src/components/overlays/rating/rating.test.ts"
@@ -53551,7 +53558,7 @@
           "scenarios": [
             "n=12000 wrapper admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -54127,7 +54134,7 @@
           "scenarios": [
             "1000 label nodes boundary-only update"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -54378,7 +54385,7 @@
             "10000 items internal move",
             "2 items structural move reconciliation"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -55515,7 +55522,7 @@
             "n=1000 paged comparison",
             "n=2 presentation update"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -55703,7 +55710,7 @@
             "n=1000000 source first middle final pages",
             "n=10001 input and selection"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -56927,7 +56934,7 @@
           "scenarios": [
             "render@10000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -58152,7 +58159,7 @@
             "n=1000 open default cap",
             "n=1000 repeated type-ahead"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -58829,7 +58836,7 @@
             "lazy million logical positions",
             "one million allocated indexed positions"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -60255,7 +60262,7 @@
             "million generated ranged spans",
             "n=10001 active change"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -60459,7 +60466,7 @@
             "n=1000000 endpoint extrema projection",
             "prepared-series@1000000:mount-resize"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -61052,7 +61059,7 @@
             "source1000000 row=500000 column=2",
             "source1000000 row=999999 column=999"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -61250,7 +61257,7 @@
           "scenarios": [
             "n=10000 frames admission"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -62279,7 +62286,7 @@
             "n=10000 plain prefix append1000",
             "n=120000 incremental autodetection"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -62489,7 +62496,7 @@
             "n=10000 plain prefix append1000",
             "n=120000 incremental autodetection"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -64788,7 +64795,7 @@
             "n=1000000 page=25001",
             "n=1000000 page=50000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -65433,7 +65440,7 @@
             "million generated indexed tasks",
             "million generated ranged tasks"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -65635,7 +65642,7 @@
             "plain-line@20000",
             "retention@250000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -65846,7 +65853,7 @@
             "one million logical provider tests",
             "staged legacy 2501 tests"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -66452,7 +66459,7 @@
             "n=10000 structural groups render-only refresh",
             "n=1000000 source first middle final pages"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -67191,12 +67198,6 @@
             },
             {
               "file": "src/components/forms/time-range/time-range-rendering-a11y.test.ts",
-              "test": "is accessible",
-              "target": "el",
-              "state": "populated"
-            },
-            {
-              "file": "src/components/forms/time-range/time-range-rendering-a11y.test.ts",
               "test": "is accessible with presets set",
               "target": "el",
               "state": "populated"
@@ -67344,9 +67345,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/forms/time-range/time-range-click-seek-track.test.ts",
+          "src/components/forms/time-range/time-range-drag.test.ts",
           "src/components/forms/time-range/time-range-form-lifecycle.test.ts",
           "src/components/forms/time-range/time-range-hardening.test.ts",
           "src/components/forms/time-range/time-range-preset-hover.test.ts",
+          "src/components/forms/time-range/time-range-presets.test.ts",
           "src/components/forms/time-range/time-range-remediation.test.ts",
           "src/components/forms/time-range/time-range-rendering-a11y.test.ts",
           "src/components/forms/time-range/time-range.test.ts"
@@ -67377,7 +67380,7 @@
           "scenarios": [
             "packed 400 rows, 24 pointer moves"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -67603,7 +67606,7 @@
           "scenarios": [
             "closed@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -67791,7 +67794,7 @@
             "10000 time items one invalidation",
             "2 time items resize extent"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -69030,7 +69033,7 @@
             "n=200 arrow move",
             "n=200 value write"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -69232,7 +69235,7 @@
           "scenarios": [
             "n=1000 capped remove"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -69641,7 +69644,7 @@
           "scenarios": [
             "collapsed 10000-key payload"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -70789,7 +70792,7 @@
             "n=1000 append one call",
             "n=10001 twenty approval checks"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -70942,8 +70945,11 @@
         "tests": [
           "src/components/agent-tools/tool-timeline/tool-call-feedback.test.ts",
           "src/components/agent-tools/tool-timeline/tool-timeline-approval-switch.test.ts",
+          "src/components/agent-tools/tool-timeline/tool-timeline-approval.test.ts",
           "src/components/agent-tools/tool-timeline/tool-timeline-decisions.test.ts",
+          "src/components/agent-tools/tool-timeline/tool-timeline-entries.test.ts",
           "src/components/agent-tools/tool-timeline/tool-timeline-lazy-dialog.test.ts",
+          "src/components/agent-tools/tool-timeline/tool-timeline-results.test.ts",
           "src/components/agent-tools/tool-timeline/tool-timeline-scale.test.ts",
           "src/components/agent-tools/tool-timeline/tool-timeline.test.ts"
         ],
@@ -71448,7 +71454,7 @@
             "million generated indexed spans",
             "million generated ranged spans"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -71656,7 +71662,7 @@
           "scenarios": [
             "rotating-window@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -72027,7 +72033,7 @@
             "500 collapsed branches focus patch",
             "500 declarative items ArrowDown"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -72320,7 +72326,7 @@
           "scenarios": [
             "500 items selection update"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -72965,7 +72971,7 @@
             "admitted-resolution@1000",
             "closed@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -73555,7 +73561,7 @@
           "scenarios": [
             "n=12000 inactive seed render"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -73769,7 +73775,7 @@
             "n=5001 active key lookup",
             "source-auto-demand@1000000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -74172,7 +74178,7 @@
             "closed@1000",
             "focus@1000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -74807,7 +74813,7 @@
             "10000 words pointer move",
             "prepared million unique weighted words"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
@@ -74869,8 +74875,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/word-cloud/word-cloud-prepared.test.ts",
-              "test": "keeps populated, empty and invalid prepared alternatives accessible",
+              "file": "src/components/data/word-cloud/word-cloud-interaction.test.ts",
+              "test": "swaps which arrow key advances/retreats roving focus under dir=\"rtl\"",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -74886,8 +74892,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/word-cloud/word-cloud-prepared.test.ts",
-              "test": "keeps populated, empty and invalid prepared alternatives accessible",
+              "file": "src/components/data/word-cloud/word-cloud-interaction.test.ts",
+              "test": "uses one adequately sized SVG hit surface instead of tiny per-word pointer targets",
               "kind": "320px allocation test signal"
             }
           ]
@@ -74998,6 +75004,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/word-cloud/word-cloud-hardening.test.ts",
+          "src/components/data/word-cloud/word-cloud-interaction.test.ts",
           "src/components/data/word-cloud/word-cloud-layout.property.test.ts",
           "src/components/data/word-cloud/word-cloud-layout.test.ts",
           "src/components/data/word-cloud/word-cloud-prepared-reentrant.test.ts",
@@ -75005,6 +75012,7 @@
           "src/components/data/word-cloud/word-cloud-public-recovery.test.ts",
           "src/components/data/word-cloud/word-cloud-remediation-b09.test.ts",
           "src/components/data/word-cloud/word-cloud-remediation.test.ts",
+          "src/components/data/word-cloud/word-cloud-rendering.test.ts",
           "src/components/data/word-cloud/word-cloud-scale.test.ts",
           "src/components/data/word-cloud/word-cloud-unavailable-inputs.test.ts",
           "src/components/data/word-cloud/word-cloud.test.ts"
@@ -75040,7 +75048,7 @@
             "source-deep@1000000",
             "source-wide@1000000"
           ],
-          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "measuredAt": "2026-12-17T22:59:31.484Z",
           "evidence": [
             {
               "file": "scripts/fixtures/scale-budgets.json",
