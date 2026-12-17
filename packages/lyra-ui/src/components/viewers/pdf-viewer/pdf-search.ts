@@ -1,0 +1,733 @@
+import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
+import { motionScrollBehavior } from '../../../internal/motion.js';
+import { sanitizePercentRect } from '../../../internal/safe-css.js';
+import { prioritizedHighlightCandidates } from '../../../internal/anchor-target-base.js';
+import {
+  normalizeQuoteText,
+  rangeFromTextQuoteMatch,
+  rangesFromTextQuoteMatches,
+  TEXT_QUOTE_LIMITS,
+  type TextQuoteMatch,
+} from '../../../internal/text-quote.js';
+import type { TextQuoteWorkBudget } from '../../../internal/text-quote-index.js';
+import type { LyraHighlightLayer, HighlightLayerItem } from '../highlight-layer/highlight-layer.class.js';
+import type { LyraAnchor, LyraHighlight } from '../../../internal/document-anchors.js';
+import { boundedViewerSearchQuery, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT } from '../viewer-search-limits.js';
+import type { ViewerSearchState } from '../../../internal/viewer-search.js';
+import { wrapTextRangeInMarks, unwrapTextMark, type TextMarkPaintBudget } from '../../../internal/text-highlights.js';
+import type { PdfDocumentApi } from './pdf-loader.js';
+import type { PdfPageText, PdfPageTextIndex } from './pdf-page-text.js';
+import { virtualListScrollContainer, type PdfPages } from './pdf-page-renderer.js';
+
+const MAX_PAINTED_SEARCH_MATCHES = 200;
+const MAX_PAINTED_SEARCH_MARKS = 200;
+const MAX_HIGHLIGHT_RESOLUTION_ATTEMPTS = 1_000;
+const MAX_HIGHLIGHT_RECTS = 1_000;
+const MAX_SEARCH_PAGES = 1_000;
+
+interface PdfHighlightPaintBudget {
+  readonly work: TextQuoteWorkBudget;
+  remainingResolutionAttempts: number;
+  remainingItems: number;
+  remainingRects: number;
+}
+
+/** One `search()` match in the shared normalized text-quote coordinate space. */
+export interface PdfSearchMatch {
+  page: number;
+  start: number;
+  length: number;
+}
+
+/** Search ranges start in a mounted text layer's text nodes, which always have an owner document. */
+function wrapPdfSearchRange(range: Range, part: string, budget: TextMarkPaintBudget): HTMLElement[] {
+  return wrapTextRangeInMarks(range, range.startContainer.ownerDocument!, budget, (mark) => mark.setAttribute('part', part));
+}
+
+interface SearchHost extends HTMLElement {
+  readonly page: number;
+  readonly highlights: readonly LyraHighlight[];
+  readonly activeHighlightId: string | null;
+  readonly updateComplete: Promise<boolean>;
+  getPageText(page: number): Promise<string>;
+  goToPage(page: number): Promise<boolean>;
+}
+
+/** Coordinates navigation and painting against the same normalized text and mounted page surfaces. */
+export class PdfSearch {
+  constructor(
+    private readonly host: SearchHost,
+    private readonly pages: PdfPages,
+    private readonly text: PdfPageText,
+    private readonly state: ViewerSearchState<PdfSearchMatch[]>,
+    private readonly navigate: (page: number) => void,
+  ) {}
+
+  readonly highlights = new Map<number, HighlightLayerItem[]>();
+  readonly #layers = new Map<number, LyraHighlightLayer>();
+  readonly #layerRefs = new Map<number, (element: Element | undefined) => void>();
+  #generation = 0;
+  private anchorGeneration = 0;
+
+  cancelAnchor(): void {
+    this.anchorGeneration++;
+  }
+
+  async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
+    const ready = this.host.isConnected ? this.pages.currentDocument() : undefined;
+    if (!ready) return false;
+    const doc = ready.doc;
+    const operation = this.anchorGeneration;
+    switch (anchor.kind) {
+      case 'page': {
+        if (
+          !Number.isInteger(anchor.page)
+          || anchor.page < 1
+          || anchor.page > ready.pageCount
+          || !this.#isCurrentAnchor(operation, doc)
+        ) return false;
+        if (this.host.page !== anchor.page) this.navigate(anchor.page);
+        await this.host.updateComplete;
+        return this.#isCurrentAnchor(operation, doc) && this.pages.canvases.has(anchor.page);
+      }
+      case 'text-quote':
+        return this.applyTextQuoteAnchor(anchor, operation, doc);
+      case 'region':
+        return this.#applyRegionAnchor(anchor, operation, doc);
+      default:
+        return false;
+    }
+  }
+
+  #isCurrentAnchor(operation: number, doc: PdfDocumentApi): boolean {
+    // The current source, not merely a ready state: a source assigned in this task has retired
+    // `doc` before the update that starts its replacement runs.
+    return (
+      operation === this.anchorGeneration
+      && this.host.isConnected
+      && this.pages.currentDocument()?.doc === doc
+    );
+  }
+
+  *#pageSearchOrder(hint: number | undefined, pageCount: number): Generator<number> {
+    if (hint == null) {
+      for (let page = 1; page <= pageCount; page++) yield page;
+      return;
+    }
+    const clampedHint = Math.min(pageCount, Math.max(1, Math.round(hint)));
+    yield clampedHint;
+    for (let delta = 1; delta < pageCount; delta++) {
+      if (clampedHint - delta >= 1) yield clampedHint - delta;
+      if (clampedHint + delta <= pageCount) yield clampedHint + delta;
+    }
+  }
+
+  private async applyTextQuoteAnchor(
+    anchor: Extract<LyraAnchor, { kind: 'text-quote' }>,
+    operation: number,
+    doc: PdfDocumentApi,
+  ): Promise<boolean> {
+    if (!this.#isCurrentAnchor(operation, doc) || this.pages.loadState.kind !== 'ready') return false;
+    if (
+      anchor.quote.length > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
+      || (anchor.prefix?.length ?? 0) > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
+      || (anchor.suffix?.length ?? 0) > TEXT_QUOTE_LIMITS.maxQueryCodeUnits
+    ) return false;
+    const quote = normalizeQuoteText(anchor.quote);
+    if (!quote) return false;
+    const order = this.#pageSearchOrder(anchor.page, this.pages.loadState.pageCount);
+    let matchedPage: number | undefined;
+    let inspectedPages = 0;
+    let remainingCorpus = TEXT_QUOTE_LIMITS.maxCorpusCodeUnits;
+    let remainingNormalizationWork = TEXT_QUOTE_LIMITS.maxNormalizationWorkCodeUnits;
+    const workBudget: TextQuoteWorkBudget = {
+      remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits,
+    };
+    for (const pageNumber of order) {
+      if (
+        inspectedPages++ >= MAX_SEARCH_PAGES
+        || remainingCorpus <= 0
+        || remainingNormalizationWork <= 0
+        || workBudget.remainingCodeUnits <= 0
+      ) break;
+      // Prefer the visible text. A second peer stream may never resume.
+      let pageIndex = this.text.mountedIndex(pageNumber);
+      if (!pageIndex) {
+        let text: string;
+        try {
+          text = await this.host.getPageText(pageNumber);
+        } catch {
+          continue;
+        }
+        if (!this.#isCurrentAnchor(operation, doc)) return false;
+        pageIndex = this.text.rawIndex(
+          pageNumber,
+          text,
+          remainingCorpus,
+          remainingNormalizationWork,
+        );
+        remainingCorpus -= pageIndex.scope.text.length;
+        remainingNormalizationWork -= pageIndex.sourceWorkCodeUnits;
+      }
+      if (!this.#isCurrentAnchor(operation, doc)) return false;
+      if (pageIndex.index.resolve(anchor, workBudget)) {
+        matchedPage = pageNumber;
+        break;
+      }
+      if (pageIndex.scope.truncated) break;
+    }
+    if (matchedPage == null) return false;
+
+    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    if (this.host.page !== matchedPage) this.navigate(matchedPage);
+    await this.host.updateComplete;
+    if (!this.#isCurrentAnchor(operation, doc) || !this.pages.canvases.has(matchedPage)) return false;
+    await this.pages.ready.get(matchedPage);
+    if (!this.#isCurrentAnchor(operation, doc)) return false;
+
+    const range = this.#resolveQuoteRangeOnPage(matchedPage, anchor);
+    if (!range) return false;
+    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    const rect = range.getClientRects()[0];
+    if (rect) this.#centerAt(rect.top, rect.height / 2);
+    return true;
+  }
+
+  #resolveQuoteRangeOnPage(pageNumber: number, anchor: { quote: string; prefix?: string; suffix?: string }): Range | null {
+    const container = this.pages.layers.get(pageNumber);
+    if (!container) return null;
+    // Painted search marks only split text nodes; the mounted scope indexes the text inside them,
+    // so resolution leaves them (and any live selection range) untouched.
+    const mounted = this.text.mountedIndex(pageNumber)!; // the page's text layer is mounted
+    const match = mounted.index.resolve(anchor);
+    return match ? rangeFromTextQuoteMatch(mounted.scope, match) : null;
+  }
+
+  async #applyRegionAnchor(
+    anchor: Extract<LyraAnchor, { kind: 'region' }>,
+    operation: number,
+    doc: PdfDocumentApi,
+  ): Promise<boolean> {
+    const rect = sanitizePercentRect(anchor.rect);
+    if (
+      !rect
+      ||
+      this.pages.loadState.kind !== 'ready'
+      || anchor.page == null
+      || !Number.isInteger(anchor.page)
+      || anchor.page < 1
+      || anchor.page > this.pages.loadState.pageCount
+      || !this.#isCurrentAnchor(operation, doc)
+    ) return false;
+    if (this.host.page !== anchor.page) this.navigate(anchor.page);
+    await this.host.updateComplete;
+    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    const canvas = this.pages.canvases.get(anchor.page);
+    if (!canvas) return false;
+    if (!this.#isCurrentAnchor(operation, doc)) return false;
+    const viewport = virtualListScrollContainer(this.host);
+    if (viewport) {
+      const box = canvas.getBoundingClientRect();
+      this.#centerAt(box.top + (rect.y / 100) * box.height, 0, viewport);
+    }
+    return true;
+  }
+
+  #centerAt(top: number, offset: number, viewport = virtualListScrollContainer(this.host)): void {
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    viewport.scrollBy({
+      top: top - rect.top - rect.height / 2 + offset,
+      behavior: motionScrollBehavior(this.host),
+    });
+  }
+
+  async search(query: string): Promise<number> {
+    // `lang` can change without a Lit property update; validate against a fresh effective locale
+    // before the unloaded/empty branches so locale-fold expansion still reports inexact rejection.
+    invalidateLyraLocaleCache(this.host);
+    const generation = ++this.#generation;
+    this.state.query = query;
+    this.clearSearchPaint();
+    if (!boundedViewerSearchQuery(query, this.pages.locale()).accepted) {
+      this.state.publish(undefined, false);
+      return 0;
+    }
+    const trimmedQuery = query.trim();
+    // A `src`/`data`/`workerSrc` assigned in this task retires the loaded document before its
+    // update runs; the outgoing document must not answer, nor its remembered page text.
+    const ready = this.pages.currentDocument();
+    if (!ready || !trimmedQuery) {
+      this.state.publish();
+      return 0;
+    }
+    const stale = (): boolean => this.pages.currentDocument() !== ready;
+    const { pageCount } = ready;
+    const matches: PdfSearchMatch[] = [];
+    let matchCountExact = true;
+    let remainingCorpus = TEXT_QUOTE_LIMITS.maxCorpusCodeUnits;
+    let remainingNormalizationWork = TEXT_QUOTE_LIMITS.maxNormalizationWorkCodeUnits;
+    const searchBudget: TextQuoteWorkBudget = {
+      remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits,
+    };
+    const inspectedPages = Math.min(pageCount, MAX_SEARCH_PAGES);
+    if (pageCount > inspectedPages) matchCountExact = false;
+    for (let page = 1; page <= inspectedPages; page++) {
+      if (generation !== this.#generation) return this.state.matches.length;
+      if (stale()) return 0;
+      if (remainingCorpus <= 0 || remainingNormalizationWork <= 0 || searchBudget.remainingCodeUnits <= 0) {
+        matchCountExact = false;
+        break;
+      }
+      let raw: string;
+      let pageTruncated: boolean;
+      const remembered = this.text.corpus.get(page);
+      if (remembered) {
+        raw = remembered.text;
+        pageTruncated = remembered.truncated;
+      } else {
+        try {
+          raw = await this.host.getPageText(page);
+        } catch {
+          matchCountExact = false;
+          continue;
+        }
+        pageTruncated = this.text.truncated.has(page);
+        // A replacement document empties the corpus; late text of the old one must not refill it.
+        if (
+          !stale() && generation === this.#generation
+          && this.text.corpusLength + raw.length <= TEXT_QUOTE_LIMITS.maxCorpusCodeUnits
+        ) {
+          this.text.corpus.set(page, { text: raw, truncated: pageTruncated });
+          this.text.corpusLength += raw.length;
+        }
+      }
+      if (generation !== this.#generation) return this.state.matches.length;
+      if (stale()) return 0;
+      const fullPageFits = raw.length <= remainingNormalizationWork;
+      const pageIndex = this.text.rawIndex(
+        page,
+        raw,
+        remainingCorpus,
+        remainingNormalizationWork,
+        pageTruncated,
+      );
+      remainingCorpus -= pageIndex.scope.text.length;
+      remainingNormalizationWork -= pageIndex.sourceWorkCodeUnits;
+      const pageMatches = pageIndex.index.search(trimmedQuery, searchBudget);
+      if (!pageMatches.matchCountExact) matchCountExact = false;
+      const retainedBeforePage = matches.length;
+      for (const match of pageMatches) {
+        if (matches.length >= VIEWER_SEARCH_MATCH_LIMIT) {
+          matchCountExact = false;
+          break;
+        }
+        matches.push({ page, start: match.start, length: match.end - match.start });
+      }
+      if (matches.length >= VIEWER_SEARCH_MATCH_LIMIT && pageMatches.length > 0) {
+        // Keep scanning only while the exact boundary remains plausible. A retained match beyond
+        // the global cap proves the public count is a lower bound immediately.
+        const retainedOnPage = matches.length - retainedBeforePage;
+        if (pageMatches.length > retainedOnPage) {
+          matchCountExact = false;
+          break;
+        }
+      }
+      if (!fullPageFits || pageIndex.scope.truncated || !pageMatches.scanComplete) {
+        matchCountExact = false;
+        break;
+      }
+    }
+    if (generation !== this.#generation) return this.state.matches.length;
+    if (stale()) return 0;
+    if (!this.state.publish(matches, matchCountExact)) return 0;
+    if (this.state.activeIndex >= 0) await this.focusSearchMatch(this.state.activeIndex);
+    return matches.length;
+  }
+
+  async stepSearch(direction: 1 | -1): Promise<boolean> {
+    const ready = this.pages.currentDocument();
+    if (!ready || !this.state.step(direction)) return false;
+    await this.focusSearchMatch(this.state.activeIndex);
+    return this.pages.currentDocument() === ready;
+  }
+
+  resetSearchState(): void {
+    this.#generation++;
+    this.state.reset();
+  }
+
+  private async focusSearchMatch(index: number): Promise<void> {
+    const match = this.state.matches[index];
+    if (!match) return;
+    const generation = this.#generation;
+    const ready = this.pages.currentDocument();
+    const current = (): boolean => generation === this.#generation && this.pages.currentDocument() === ready;
+    if (!(await this.host.goToPage(match.page)) || !current()) return;
+    // Avoid painting an empty layer before its content arrives.
+    await this.pages.ready.get(match.page);
+    if (current()) this.#repaintMountedSearchPages(match.page);
+  }
+
+  /** Repaints every mounted page around the active match: the previous active mark may sit on
+   *  another mounted page, and the shared mark budget must go to the active page first. */
+  #repaintMountedSearchPages(priority: number): void {
+    this.clearSearchPaint();
+    const pages = this.#searchMatchPages();
+    if (pages.has(priority)) this.paintSearchMatches(priority);
+    for (const page of this.pages.layers.keys()) {
+      if (page !== priority && pages.has(page)) this.paintSearchMatches(page);
+    }
+  }
+
+  /** Unwraps every painted `<mark part="search-match">` back into plain text, across every mounted
+   *  page's text-layer container (or just `container` when given, for a single-page repaint). */
+  clearSearchPaint(container?: HTMLElement): void {
+    const containers: Iterable<HTMLElement> = container ? [container] : this.pages.layers.values();
+    for (const target of containers) {
+      target.querySelectorAll('mark[part~="search-match"]').forEach((mark) => {
+        unwrapTextMark(mark as HTMLElement);
+      });
+      this.text.markDirty(target);
+    }
+  }
+
+  /** Paint a bounded window around the active match. Unmounted pages wait for textLayerReady. */
+  private paintSearchMatches(page: number): void {
+    const container = this.pages.layers.get(page);
+    if (!container) return;
+    this.clearSearchPaint(container);
+    const count = Math.min(this.state.matches.length, MAX_PAINTED_SEARCH_MATCHES);
+    const half = MAX_PAINTED_SEARCH_MATCHES >> 1;
+    const centre = this.state.activeIndex < 0 ? 0 : this.state.activeIndex;
+    const start = Math.max(0, Math.min(centre - half, this.state.matches.length - count));
+    const pageMatches: Array<{ match: PdfSearchMatch; matchIndex: number }> = [];
+    for (let matchIndex = start; matchIndex < start + count; matchIndex++) {
+      const match = this.state.matches[matchIndex];
+      if (match?.page === page) pageMatches.push({ match, matchIndex });
+    }
+    if (pageMatches.length === 0) return;
+    const active = pageMatches.find(({ matchIndex }) => matchIndex === this.state.activeIndex);
+    const nonOverlapping: typeof pageMatches = [];
+    for (const candidate of active
+      ? [active, ...pageMatches.filter((entry) => entry !== active)]
+      : pageMatches) {
+      const candidateEnd = candidate.match.start + candidate.match.length;
+      if (nonOverlapping.some(({ match }) =>
+        candidate.match.start < match.start + match.length && match.start < candidateEnd)) continue;
+      nonOverlapping.push(candidate);
+    }
+    const mounted = this.text.mountedIndex(page)!; // the page's text layer is mounted
+    const materialized = rangesFromTextQuoteMatches(
+      mounted.scope,
+      nonOverlapping.map(({ match }) => ({
+        start: match.start,
+        end: match.start + match.length,
+      })),
+    );
+    const ranges: Array<{ matchIndex: number; match: PdfSearchMatch; range: Range }> = [];
+    for (let position = 0; position < nonOverlapping.length; position++) {
+      const { match, matchIndex } = nonOverlapping[position]!;
+      const range = materialized[position];
+      if (range) ranges.push({ matchIndex, match, range });
+    }
+    ranges.sort((a, b) => b.match.start - a.match.start);
+    const budget: TextMarkPaintBudget = {
+      traversalNodes: TEXT_QUOTE_LIMITS.maxTraversalNodes,
+      codeUnits: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits,
+      marks: this.#remainingSearchMarkBudget(container),
+    };
+    let painted = false;
+    for (const { matchIndex, range } of ranges) {
+      const part = matchIndex === this.state.activeIndex
+        ? 'search-match search-match-active'
+        : 'search-match';
+      if (wrapPdfSearchRange(range, part, budget).length > 0) painted = true;
+    }
+    if (painted) mounted.mappingDirty = true;
+  }
+
+  #remainingSearchMarkBudget(except: HTMLElement): number {
+    let remaining = MAX_PAINTED_SEARCH_MARKS;
+    for (const container of this.pages.layers.values()) {
+      if (container === except) continue;
+      const count = container.querySelectorAll('mark[part~="search-match"]').length;
+      remaining -= Math.min(remaining, count);
+      if (remaining <= 0) return 0;
+    }
+    return remaining;
+  }
+
+  invalidateTextLayer(pageNumber: number): void {
+    this.text.invalidate(pageNumber);
+  }
+
+  textLayerReady(pageNumber: number): void {
+    this.#scheduleMountedHighlightResolution();
+    // Layers may finish in any order. The active page reclaims the shared budget when ready.
+    if (pageNumber === this.#activeSearchPage()) this.#repaintMountedSearchPages(pageNumber);
+    else if (this.#searchMatchPages().has(pageNumber)) this.paintSearchMatches(pageNumber);
+  }
+
+  #highlightResolutionQueued = false;
+
+  /** Coalesces the highlight re-resolution of pages whose text layers mount in the same task. */
+  #scheduleMountedHighlightResolution(): void {
+    if (this.#highlightResolutionQueued) return;
+    this.#highlightResolutionQueued = true;
+    queueMicrotask(() => {
+      this.#highlightResolutionQueued = false;
+      if (this.host.isConnected) this.resolveMountedPageHighlights();
+    });
+  }
+
+  #matchPagesCache?: { matches: readonly PdfSearchMatch[]; pages: ReadonlySet<number> };
+
+  /** Pages holding at least one search match, derived once per match list. */
+  #searchMatchPages(): ReadonlySet<number> {
+    const matches = this.state.matches;
+    if (this.#matchPagesCache?.matches !== matches) {
+      this.#matchPagesCache = { matches, pages: new Set(matches.map((match) => match.page)) };
+    }
+    return this.#matchPagesCache.pages;
+  }
+
+  resolveMountedPageHighlights(): void {
+    const candidates = prioritizedHighlightCandidates(this.host.highlights, this.host.activeHighlightId);
+    const pages = [...this.pages.canvases.keys()]
+      .filter((pageNumber) => this.pages.layers.has(pageNumber))
+      .sort((left, right) => left - right);
+    const active = this.host.activeHighlightId
+      ? candidates.find((highlight) => highlight.id === this.host.activeHighlightId)
+      : undefined;
+    const activePage = active && this.#highlightPage(active.anchor);
+    if (activePage !== undefined) {
+      pages.sort((left, right) =>
+        Number(right === activePage) - Number(left === activePage));
+    }
+    for (const layer of this.#layers.values()) layer.items = [];
+    this.highlights.clear();
+    const results = new Map<number, HighlightLayerItem[]>();
+    for (const pageNumber of pages) results.set(pageNumber, []);
+    const textIndexes = new Map<number, PdfPageTextIndex>();
+    const searchPaintPages = new Set<number>();
+    const budget: PdfHighlightPaintBudget = {
+      work: { remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits },
+      remainingResolutionAttempts: MAX_HIGHLIGHT_RESOLUTION_ATTEMPTS,
+      remainingItems: VIEWER_PAINTED_HIGHLIGHT_LIMIT,
+      remainingRects: MAX_HIGHLIGHT_RECTS,
+    };
+    interface ResolutionOption {
+      pageNumber: number;
+      pageRect: DOMRect;
+      match?: TextQuoteMatch;
+      range?: Range | null;
+    }
+    const plans: Array<{ highlight: LyraHighlight; options: ResolutionOption[] }> = [];
+    const textOptionsByPage = new Map<number, ResolutionOption[]>();
+    const pageRects = new Map<number, DOMRect>();
+    for (const highlight of candidates) {
+      const options: ResolutionOption[] = [];
+      for (const pageNumber of this.mountedPagesForHighlight(highlight.anchor, pages)) {
+        const container = this.pages.layers.get(pageNumber);
+        const canvas = this.pages.canvases.get(pageNumber);
+        if (!container || !canvas || this.pages.loadState.kind !== 'ready') continue;
+        let pageRect = pageRects.get(pageNumber);
+        if (!pageRect) {
+          pageRect = canvas.getBoundingClientRect();
+          pageRects.set(pageNumber, pageRect);
+        }
+        if (highlight.anchor.kind === 'text-quote') {
+          if (budget.remainingResolutionAttempts <= 0) break;
+          if (!textIndexes.has(pageNumber)) {
+            if (container.querySelector('mark[part~="search-match"]')) {
+              searchPaintPages.add(pageNumber);
+              this.clearSearchPaint(container);
+            }
+            textIndexes.set(pageNumber, this.text.mountedIndex(pageNumber)!); // container checked above
+          }
+          const textIndex = textIndexes.get(pageNumber)!;
+          budget.remainingResolutionAttempts--;
+          const match = textIndex.index.resolve(highlight.anchor, budget.work);
+          if (!match) continue;
+          const option = { pageNumber, pageRect, match };
+          options.push(option);
+          const pageOptions = textOptionsByPage.get(pageNumber) ?? [];
+          pageOptions.push(option);
+          textOptionsByPage.set(pageNumber, pageOptions);
+          continue;
+        }
+        options.push({ pageNumber, pageRect });
+      }
+      plans.push({ highlight, options });
+    }
+    // Validate the potentially million-unit scope once per page, then materialize matches in bulk.
+    for (const [pageNumber, options] of textOptionsByPage) {
+      const textIndex = textIndexes.get(pageNumber)!; // every planned page indexed its text above
+      const ranges = rangesFromTextQuoteMatches(
+        textIndex.scope,
+        options.map(({ match }) => match),
+      );
+      for (let position = 0; position < options.length; position++) {
+        options[position]!.range = ranges[position] ?? null;
+      }
+    }
+    candidateLoop: for (const { highlight, options } of plans) {
+      if (budget.remainingItems <= 0 || budget.remainingRects <= 0) break;
+      for (const { pageNumber, pageRect, range } of options) {
+        const rects = this.resolveHighlightRectsForPage(
+          highlight.anchor,
+          pageNumber,
+          pageRect,
+          budget,
+          range,
+        );
+        if (rects.length === 0) continue;
+        results.get(pageNumber)!.push({
+          id: highlight.id,
+          rects,
+          label: highlight.label,
+          tone: highlight.tone,
+        });
+        budget.remainingItems--;
+        // Admit each highlight once, including quotes that could match multiple pages.
+        continue candidateLoop;
+      }
+    }
+    for (const [pageNumber, pageItems] of results) {
+      this.highlights.set(pageNumber, pageItems);
+      const layer = this.#layers.get(pageNumber);
+      if (layer) layer.items = pageItems;
+    }
+    const searchPage = this.#activeSearchPage();
+    if (searchPage !== undefined && searchPaintPages.has(searchPage)) this.#repaintMountedSearchPages(searchPage);
+    else for (const pageNumber of searchPaintPages) this.paintSearchMatches(pageNumber);
+  }
+
+  #activeSearchPage(): number | undefined {
+    return this.state.matches[this.state.activeIndex]?.page;
+  }
+
+  #highlightPage(anchor: LyraAnchor): number | undefined {
+    if (anchor.kind === 'region') return anchor.page ?? this.host.page;
+    if (anchor.kind === 'page' || anchor.kind === 'text-quote') return anchor.page;
+    return undefined;
+  }
+
+  private *mountedPagesForHighlight(
+    anchor: LyraAnchor,
+    mountedPages: readonly number[],
+  ): Generator<number> {
+    const addressedPage = this.#highlightPage(anchor);
+    if (addressedPage !== undefined) {
+      if (mountedPages.includes(addressedPage)) yield addressedPage;
+      return;
+    }
+    if (anchor.kind === 'text-quote') {
+      for (const pageNumber of mountedPages) yield pageNumber;
+    }
+  }
+
+  private resolveHighlightRectsForPage(
+    anchor: LyraAnchor,
+    pageNumber: number,
+    pageRect: DOMRect,
+    budget: PdfHighlightPaintBudget,
+    range?: Range | null,
+  ): { x: number; y: number; width: number; height: number }[] {
+    if (anchor.kind === 'page' && anchor.page === pageNumber) {
+      if (budget.remainingRects <= 0) return [];
+      budget.remainingRects--;
+      return [{ x: 0, y: 0, width: 100, height: 100 }];
+    }
+    if (anchor.kind === 'region' && (anchor.page ?? pageNumber) === pageNumber) {
+      const rect = sanitizePercentRect(anchor.rect);
+      if (!rect || budget.remainingRects <= 0) return [];
+      budget.remainingRects--;
+      return [rect];
+    }
+    if (
+      anchor.kind === 'text-quote'
+      && range
+      && (anchor.page == null || anchor.page === pageNumber)
+    ) {
+      if (!(pageRect.width > 0) || !(pageRect.height > 0)) return [];
+      const rects: { x: number; y: number; width: number; height: number }[] = [];
+      for (const rect of range.getClientRects()) {
+        // Enumerate at most one past the remaining ceiling so a logical highlight is either exact
+        // or omitted; never return a visually misleading prefix of its rectangles.
+        if (rects.length >= budget.remainingRects) return [];
+        rects.push({
+          x: ((rect.left - pageRect.left) / pageRect.width) * 100,
+          y: ((rect.top - pageRect.top) / pageRect.height) * 100,
+          width: (rect.width / pageRect.width) * 100,
+          height: (rect.height / pageRect.height) * 100,
+        });
+      }
+      budget.remainingRects -= rects.length;
+      return rects;
+    }
+    return [];
+  }
+
+  releaseHighlights(pageNumber: number): void {
+    this.highlights.delete(pageNumber);
+  }
+
+  updateActiveHighlight(): void {
+    for (const layer of this.#layers.values()) {
+      layer.activeHighlightId = this.host.activeHighlightId;
+    }
+  }
+
+  resizeHighlights(pageNumber: number, viewport: { width: number; height: number }): void {
+    const highlightLayerEl = this.#layers.get(pageNumber);
+    if (highlightLayerEl) {
+      highlightLayerEl.style.width = `${viewport.width}px`;
+      highlightLayerEl.style.height = `${viewport.height}px`;
+    }
+  }
+
+  hitTest(pageNumber: number, canvas: HTMLCanvasElement, e: MouseEvent): string | undefined {
+    const items = this.highlights.get(pageNumber);
+    if (!items || items.length === 0) return undefined;
+    const pageRect = canvas.getBoundingClientRect();
+    if (!(pageRect.width > 0 && pageRect.height > 0)) return undefined;
+    const xPct = ((e.clientX - pageRect.left) / pageRect.width) * 100;
+    const yPct = ((e.clientY - pageRect.top) / pageRect.height) * 100;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!item) continue; // safe: counted loop over items — never undefined in-bounds
+      const hit = item.rects.some(
+        (rect) => xPct >= rect.x && xPct <= rect.x + rect.width && yPct >= rect.y && yPct <= rect.y + rect.height,
+      );
+      if (hit) return item.id;
+    }
+    return undefined;
+  }
+
+  highlightLayerRef(pageNumber: number): (element: Element | undefined) => void {
+    let callback = this.#layerRefs.get(pageNumber);
+    if (!callback) {
+      callback = (element) => {
+        if (!element) {
+          this.#layers.delete(pageNumber);
+          this.highlights.delete(pageNumber);
+          this.#layerRefs.delete(pageNumber);
+          return;
+        }
+        const layer = element as LyraHighlightLayer;
+        this.#layers.set(pageNumber, layer);
+        layer.items = this.highlights.get(pageNumber) ?? [];
+        layer.activeHighlightId = this.host.activeHighlightId;
+        const canvas = this.pages.canvases.get(pageNumber);
+        if (canvas?.style.width) {
+          layer.style.width = canvas.style.width;
+          layer.style.height = canvas.style.height;
+        }
+      };
+      this.#layerRefs.set(pageNumber, callback);
+    }
+    return callback;
+  }
+}

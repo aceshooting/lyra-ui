@@ -206,9 +206,9 @@ it("resets an abandoned single-select filter query on close (Escape) so a reopen
   expect(el.shadowRoot!.querySelectorAll('[part="option"]').length).to.equal(1);
   const overlay = (
     el as unknown as {
-      overlayHandle?: { isActive(): boolean; isTopmost(): boolean };
+      listbox: { overlay?: { isActive(): boolean; isTopmost(): boolean } };
     }
-  ).overlayHandle;
+  ).listbox.overlay;
   expect(overlay?.isActive()).to.be.true;
   expect(overlay?.isTopmost()).to.be.true;
 
@@ -506,8 +506,8 @@ it("prunes _selectedLabelCache back to the live selection instead of growing unb
   row.click();
   await el.updateComplete;
   const labelCache = (
-    el as unknown as { _selectedLabelCache: Map<string, string> }
-  )._selectedLabelCache;
+    el as unknown as { catalog: { selectedLabelsByValue: Map<string, string> } }
+  ).catalog.selectedLabelsByValue;
   expect(labelCache.has("lux")).to.be.true;
 
   // Deselecting -- the same `value` setter that already prunes

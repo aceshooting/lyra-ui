@@ -100,14 +100,14 @@ const unboundedNodeWork = (): boolean => true;
 export class LyraOption extends LyraElement<LyraOptionEventMap> {
   static override styles = [LyraElement.styles, styles];
 
-  private readonly slotPresence = new SlotPresenceController(this);
+  readonly #slotPresence = new SlotPresenceController(this);
   private readonly optionInternals = attachInternalsSafely(this);
-  private hasHover = false;
-  private hasCurrent = false;
-  private _label = '';
-  private selectedValue = false;
-  private defaultSelectedValue = false;
-  private selectedDirty = false;
+  #hasHover = false;
+  #hasCurrent = false;
+  #label = '';
+  #selectedValue = false;
+  #defaultSelectedValue = false;
+  #selectedDirty = false;
 
   /** The selection key submitted with the form. Removing the attribute restores `''`. */
   @property({ reflect: true, converter: EMPTY_STRING_DEFAULT }) value = '';
@@ -122,10 +122,10 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
    * @default false */
   @property({ type: Boolean, attribute: false })
   get selected(): boolean {
-    return this.selectedValue;
+    return this.#selectedValue;
   }
   set selected(next: boolean) {
-    this.setLiveSelected(next, true);
+    this.#setLiveSelected(next, true);
     notifyOptionSelectedWrite(this, () => this.emit('lr-option-change'));
   }
 
@@ -135,44 +135,43 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
    * @default false */
   @property({ type: Boolean, attribute: 'selected' })
   get defaultSelected(): boolean {
-    return this.defaultSelectedValue;
+    return this.#defaultSelectedValue;
   }
   set defaultSelected(next: boolean) {
     const normalized = Boolean(next);
-    const old = this.defaultSelectedValue;
+    const old = this.#defaultSelectedValue;
     if (old === normalized) return;
-    this.defaultSelectedValue = normalized;
-    if (!this.selectedDirty) this.setLiveSelected(normalized, false);
+    this.#defaultSelectedValue = normalized;
+    if (!this.#selectedDirty) this.#setLiveSelected(normalized, false);
     this.requestUpdate('defaultSelected', old);
   }
 
-  private setLiveSelected(next: boolean, dirty: boolean): void {
+  #setLiveSelected(next: boolean, dirty: boolean): void {
     if (dirty) {
-      this.selectedDirty = true;
+      this.#selectedDirty = true;
       markOptionSelectedDirty(this, true);
     }
     const normalized = Boolean(next);
-    const old = this.selectedValue;
+    const old = this.#selectedValue;
     if (old === normalized) return;
-    this.selectedValue = normalized;
+    this.#selectedValue = normalized;
     this.requestUpdate('selected', old);
   }
 
   /** Lets an owning picker synchronize live selectedness without turning that synchronization
    * into a consumer `selected` IDL write. @internal */
   [SET_OPTION_SELECTED_FROM_OWNER](next: boolean): void {
-    // Once an owner has synchronized a pristine option, later consumer writes are mounted live
-    // edits rather than pre-initialization defaults used by the owner's reset fallback.
-    if (!this.selectedDirty) markOptionSelectedDirty(this, false);
-    this.setLiveSelected(next, false);
+    // After owner sync, consumer writes are live edits and cannot seed reset defaults.
+    if (!this.#selectedDirty) markOptionSelectedDirty(this, false);
+    this.#setLiveSelected(next, false);
   }
 
   /** Clears selectedness dirtiness at form reset and restores the owner's reset selection.
    * @internal */
   [RESET_OPTION_SELECTED_FROM_OWNER](next: boolean): void {
-    this.selectedDirty = false;
+    this.#selectedDirty = false;
     markOptionSelectedDirty(this, false);
-    this.setLiveSelected(next, false);
+    this.#setLiveSelected(next, false);
   }
 
   /** Tooltip text forwarded to the row the owning `lr-select`/`lr-combobox` renders for this
@@ -207,13 +206,13 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
    */
   @property()
   get label(): string {
-    return this._label.trim() || this.defaultLabel;
+    return this.#label.trim() || this.defaultLabel;
   }
   set label(next: string) {
     const normalized = String(next ?? '');
-    const old = this._label;
+    const old = this.#label;
     if (old === normalized) return;
-    this._label = normalized;
+    this.#label = normalized;
     this.requestUpdate('label', old);
   }
 
@@ -222,15 +221,15 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     if (!('childNodes' in this)) return '';
     const pending = this.labelTextObserver.takeRecords();
     if (pending.length) {
-      this.cachedDefaultLabel = undefined;
+      this.#cachedDefaultLabel = undefined;
       const ownerDocument = this.ownerDocument;
       queueMicrotask(() => {
-        if (this.isConnected && this.ownerDocument === ownerDocument) this.handleLabelRecords(pending);
+        if (this.isConnected && this.ownerDocument === ownerDocument) this.#handleLabelRecords(pending);
       });
     }
     if (this.isConnected) {
-      const resolved = (this.cachedDefaultLabel ??= this.computeDefaultLabel());
-      if (this.observedDefaultLabel === undefined) this.observedDefaultLabel = resolved;
+      const resolved = (this.#cachedDefaultLabel ??= this.computeDefaultLabel());
+      if (this.#observedDefaultLabel === undefined) this.#observedDefaultLabel = resolved;
       return resolved;
     }
     return this.computeDefaultLabel();
@@ -238,12 +237,11 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   private computeDefaultLabel(): string {
     const roots = Array.from(this.childNodes ?? []).filter((node) => isDefaultLabelNode(node));
-    // Pickers deliberately project option hosts through a hidden data-source slot. Direct roots
-    // remain readable there; composed exposure begins only when a forwarding slot crosses into
-    // consumer-owned content.
+    // Hidden picker slots still supply labels. Check visibility only across consumer-owned
+    // forwarding slots.
     return composedAccessibilityText(roots, {
       requireRendered: false,
-      shouldPruneNode: (node) => !this.contains(node) && !this.isSourceLabelVisible(node),
+      shouldPruneNode: (node) => !this.contains(node) && !this.#isSourceLabelVisible(node),
       skipRootAncestorValidation: true,
     })
       .replace(/\s+/g, ' ')
@@ -251,61 +249,59 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   private readonly labelTextObserver = new AccessibleTextController(
-    this, [], (records) => this.handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
+    this, [], (records) => this.#handleLabelRecords([...records]), ['slot', 'title', 'aria-disabled', 'aria-hidden'], true, false,
     () => defaultLabelForwardingSlots(this).length > 0,
   );
-  private observedDefaultLabel?: string;
-  private cachedDefaultLabel?: string;
+  #observedDefaultLabel?: string;
+  #cachedDefaultLabel?: string;
 
-  private readonly handlePointerEnter = (): void => {
-    this.hasHover = true;
-    this.syncOptionState();
+  readonly #handlePointerEnter = (): void => {
+    this.#hasHover = true;
+    this.#syncOptionState();
   };
 
-  private readonly handlePointerLeave = (): void => {
-    this.hasHover = false;
-    this.syncOptionState();
+  readonly #handlePointerLeave = (): void => {
+    this.#hasHover = false;
+    this.#syncOptionState();
   };
 
-  private readonly handleFocusIn = (): void => {
-    this.hasCurrent = true;
-    this.syncOptionState();
+  readonly #handleFocusIn = (): void => {
+    this.#hasCurrent = true;
+    this.#syncOptionState();
   };
 
-  private readonly handleFocusOut = (): void => {
-    this.hasCurrent = false;
-    this.syncOptionState();
+  readonly #handleFocusOut = (): void => {
+    this.#hasCurrent = false;
+    this.#syncOptionState();
   };
 
-  private readonly handleLabelMutation = (presentationChanged = false): void => {
-    if (this._label.trim() !== '' && this.observedDefaultLabel === undefined) {
+  readonly #handleLabelMutation = (presentationChanged = false): void => {
+    if (this.#label.trim() !== '' && this.#observedDefaultLabel === undefined) {
       if (!presentationChanged) return;
       this.requestUpdate();
       this.emit('lr-option-change');
       return;
     }
     const next = this.defaultLabel;
-    if (next === this.observedDefaultLabel && !presentationChanged) return;
-    this.observedDefaultLabel = next;
+    if (next === this.#observedDefaultLabel && !presentationChanged) return;
+    this.#observedDefaultLabel = next;
     this.requestUpdate();
     this.emit('lr-option-change');
   };
 
-  /** The consumer-owned ancestry where forwarded content was authored. Unlike the composed parent
-   * walk used to bind observers, this deliberately ignores `assignedSlot`: a picker projects its
-   * option through an internal `<slot hidden>` as a data source, and that implementation detail
-   * must not erase the option's label. */
-  private sourceParentForLabelNode(node: Node): Element | null {
+  /** Walk the authored tree without following assignedSlot into the picker’s hidden data slot. */
+  #sourceParentForLabelNode(node: Node): Element | null {
     if (node.parentElement) return node.parentElement;
     const root = node.getRootNode() as Document | ShadowRoot;
     return 'host' in root && root.host.nodeType === 1 ? root.host : null;
   }
 
-  /** Whether a forwarded root is exposed in its authored/source tree. Computed visibility on the
-   * root already includes inherited `visibility` (and any descendant restoration); hard-hidden
-   * ancestors and closed-details branches are then walked without following picker-owned slots. */
-  private isSourceLabelVisible(node: Node): boolean {
-    const target = node.nodeType === 1 ? (node as Element) : this.sourceParentForLabelNode(node);
+  /**
+   * Computed visibility accounts for inheritance and restoration. Check ancestors separately for
+   * hidden subtrees and closed details.
+   */
+  #isSourceLabelVisible(node: Node): boolean {
+    const target = node.nodeType === 1 ? (node as Element) : this.#sourceParentForLabelNode(node);
     if (!target?.isConnected) return false;
     if (
       isAccessibilitySubtreeExcluded(target) ||
@@ -315,7 +311,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     }
 
     let branch: Element | null = target;
-    let ancestor = this.sourceParentForLabelNode(target);
+    let ancestor = this.#sourceParentForLabelNode(target);
     while (ancestor) {
       if (
         isAccessibilitySubtreeExcluded(ancestor) ||
@@ -324,26 +320,26 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         return false;
       }
       branch = ancestor;
-      ancestor = this.sourceParentForLabelNode(ancestor);
+      ancestor = this.#sourceParentForLabelNode(ancestor);
     }
     return true;
   }
 
-  private handleLabelSlotChange = (event: Event): void => {
+  #handleLabelSlotChange = (event: Event): void => {
     const target = event.target as Element | null;
     if (target?.nodeType !== 1 || target.localName !== 'slot') return;
     if (
       target.getRootNode() !== this.renderRoot &&
       !defaultLabelForwardingSlots(this).includes(target as HTMLSlotElement)
     ) return;
-    this.cachedDefaultLabel = undefined;
+    this.#cachedDefaultLabel = undefined;
     this.labelTextObserver.bind();
-    this.handleLabelMutation();
+    this.#handleLabelMutation();
   };
 
-  private availabilityReleases: Array<() => void> = [];
-  private observeAncestorAvailability(): void {
-    for (const release of this.availabilityReleases.splice(0)) release();
+  #availabilityReleases: Array<() => void> = [];
+  #observeAncestorAvailability(): void {
+    for (const release of this.#availabilityReleases.splice(0)) release();
     const roots = new Map<Node, Set<Element>>();
     for (let ancestor = composedParentElement(this); ancestor; ancestor = composedParentElement(ancestor)) {
       const root = ancestor.getRootNode();
@@ -361,55 +357,54 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
           if (changed) this.emit('lr-option-change');
         },
       });
-      if (release) this.availabilityReleases.push(release);
+      if (release) this.#availabilityReleases.push(release);
     }
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.addEventListener('pointerenter', this.handlePointerEnter);
-    this.addEventListener('pointerleave', this.handlePointerLeave);
-    this.addEventListener('focusin', this.handleFocusIn);
-    this.addEventListener('focusout', this.handleFocusOut);
-    this.syncOptionState();
-    this.addEventListener('slotchange', this.handleLabelSlotChange);
-    this.cachedDefaultLabel = undefined;
-    this.observedDefaultLabel = this._label.trim() ? undefined : this.defaultLabel;
-    this.observeAncestorAvailability();
+    this.addEventListener('pointerenter', this.#handlePointerEnter);
+    this.addEventListener('pointerleave', this.#handlePointerLeave);
+    this.addEventListener('focusin', this.#handleFocusIn);
+    this.addEventListener('focusout', this.#handleFocusOut);
+    this.#syncOptionState();
+    this.addEventListener('slotchange', this.#handleLabelSlotChange);
+    this.#cachedDefaultLabel = undefined;
+    this.#observedDefaultLabel = this.#label.trim() ? undefined : this.defaultLabel;
+    this.#observeAncestorAvailability();
   }
 
   override disconnectedCallback(): void {
-    for (const release of this.availabilityReleases.splice(0)) release();
-    this.removeEventListener('pointerenter', this.handlePointerEnter);
-    this.removeEventListener('pointerleave', this.handlePointerLeave);
-    this.removeEventListener('focusin', this.handleFocusIn);
-    this.removeEventListener('focusout', this.handleFocusOut);
-    this.removeEventListener('slotchange', this.handleLabelSlotChange);
-    this.cachedDefaultLabel = undefined;
-    this.observedDefaultLabel = undefined;
-    this.hasHover = false;
-    this.hasCurrent = false;
-    this.syncOptionState();
+    for (const release of this.#availabilityReleases.splice(0)) release();
+    this.removeEventListener('pointerenter', this.#handlePointerEnter);
+    this.removeEventListener('pointerleave', this.#handlePointerLeave);
+    this.removeEventListener('focusin', this.#handleFocusIn);
+    this.removeEventListener('focusout', this.#handleFocusOut);
+    this.removeEventListener('slotchange', this.#handleLabelSlotChange);
+    this.#cachedDefaultLabel = undefined;
+    this.#observedDefaultLabel = undefined;
+    this.#hasHover = false;
+    this.#hasCurrent = false;
+    this.#syncOptionState();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.cachedDefaultLabel = undefined;
-    this.observedDefaultLabel = undefined;
+    this.#cachedDefaultLabel = undefined;
+    this.#observedDefaultLabel = undefined;
     this.labelTextObserver.adopted();
-    if (this.isConnected) this.observeAncestorAvailability();
+    if (this.isConnected) this.#observeAncestorAvailability();
   }
 
-  private handleLabelRecords(records: MutationRecord[]): void {
-    this.cachedDefaultLabel = undefined;
+  #handleLabelRecords(records: MutationRecord[]): void {
+    this.#cachedDefaultLabel = undefined;
     const presentationChanged = records.some((record) => {
       // `aria-hidden` takes an option out of its picker exactly like `hidden` (isCatalogOptionAvailable()).
       if (record.type === 'attributes' && (record.attributeName === 'inert' ||
           (record.target === this && (record.attributeName === 'hidden' || record.attributeName === 'aria-disabled' ||
             record.attributeName === 'aria-hidden')))) return true;
-      // A removed slot name no longer identifies its former adornment. Notify directly
-      // for source assignment changes even when decorative text leaves the label unchanged.
+      // Notify on slot reassignment even when decorative text leaves the label unchanged.
       if (record.type === 'attributes' && record.attributeName === 'slot' && this.contains(record.target)) return true;
       let node: Node | null = record.target;
       while (node && node !== this && node.parentNode !== this) node = node.parentNode;
@@ -417,19 +412,16 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
       return record.type === 'childList' && record.target === this &&
         [...record.addedNodes, ...record.removedNodes].some((child) => !isDefaultLabelNode(child));
     });
-    this.handleLabelMutation(presentationChanged);
+    this.#handleLabelMutation(presentationChanged);
   }
 
   /** @internal */
   protected override shouldUpdate(changed: PropertyValues): boolean {
-    // Picker metadata (an explicit label, grouping, filter text, secondary line, dot colour,
-    // payload). Once mounted, this option's own markup, ARIA state, and observed fallback content
-    // do not change for it, but its owner still needs a notification.
+    // After mounting, metadata changes only affect the owner. Skip rendering this option.
     if (this.hasUpdated && changed.size > 0 &&
         [...changed.keys()].every((key) => PICKER_METADATA_PROPERTIES.has(key)) &&
         !this.labelTextObserver.hasDrainedRecords()) {
-      // Lit clears the pending change set after shouldUpdate(). Defer the event until then so
-      // a direct listener can safely request another update on this option.
+      // Wait for Lit to clear pending changes so a listener can safely request another update.
       queueMicrotask(() => {
         if (this.isConnected) this.emit('lr-option-change');
       });
@@ -447,13 +439,9 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('disabled') && this.disabled) this.hasCurrent = false;
-    this.syncOptionState();
-    // `selected` is deliberately excluded -- the parent combobox/select
-    // already sets `selected` itself as *part of* rendering the current
-    // selection, so echoing that back as a `lr-option-change` notification
-    // would trigger a redundant re-render on every selection change, rather
-    // than signal a genuine "this option's own data changed externally".
+    if (changed.has('disabled') && this.disabled) this.#hasCurrent = false;
+    this.#syncOptionState();
+    // Echoing the owner’s selected state would trigger a redundant render.
     if (
       changed.has('value') ||
       changed.has('disabled') ||
@@ -470,16 +458,15 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
     }
   }
 
-  private syncOptionState(): void {
-    // ElementInternals supplies default semantics without taking ownership of consumer-authored
-    // role/ARIA content attributes, which remain able to override these values.
+  #syncOptionState(): void {
+    // ElementInternals supplies defaults while preserving authored role and ARIA overrides.
     this.optionInternals.role = 'option';
     this.optionInternals.ariaSelected = this.selected ? 'true' : 'false';
     this.optionInternals.ariaDisabled = this.disabled ? 'true' : 'false';
-    setCustomState(this.optionInternals, 'current', this.hasCurrent && !this.disabled);
+    setCustomState(this.optionInternals, 'current', this.#hasCurrent && !this.disabled);
     setCustomState(this.optionInternals, 'selected', this.selected);
     setCustomState(this.optionInternals, 'disabled', this.disabled);
-    setCustomState(this.optionInternals, 'hover', this.hasHover && !this.disabled);
+    setCustomState(this.optionInternals, 'hover', this.#hasHover && !this.disabled);
   }
 
   /** Returns an accessibility-visible label generated from flattened default-slot content. */
@@ -488,8 +475,8 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
   }
 
   override render(): TemplateResult {
-    const hasStart = this.slotPresence.has('start') || this.slotPresence.has('prefix');
-    const hasEnd = this.slotPresence.has('end') || this.slotPresence.has('suffix');
+    const hasStart = this.#slotPresence.has('start') || this.#slotPresence.has('prefix');
+    const hasEnd = this.#slotPresence.has('end') || this.#slotPresence.has('suffix');
     return html`
       <div part="base">
         <span part="checked-icon" aria-hidden="true" inert ?hidden=${!this.selected}>
@@ -498,7 +485,7 @@ export class LyraOption extends LyraElement<LyraOptionEventMap> {
         <span part="start prefix" aria-hidden="true" inert ?hidden=${!hasStart}>
           <slot name="start"></slot><slot name="prefix"></slot>
         </span>
-        <span part="label"><slot @slotchange=${this.handleLabelSlotChange}></slot></span>
+        <span part="label"><slot @slotchange=${this.#handleLabelSlotChange}></slot></span>
         <span part="end suffix" aria-hidden="true" inert ?hidden=${!hasEnd}>
           <slot name="end"></slot><slot name="suffix"></slot>
         </span>

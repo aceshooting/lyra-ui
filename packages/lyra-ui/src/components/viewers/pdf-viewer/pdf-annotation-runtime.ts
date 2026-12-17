@@ -435,8 +435,32 @@ function roundRect(rect: LyraPdfRect): LyraPdfRect {
   return Object.freeze([roundCoordinate(rect[0]), roundCoordinate(rect[1]), roundCoordinate(rect[2]), roundCoordinate(rect[3])] as const);
 }
 
+type SelectionBox = { x: number; y: number; width: number; height: number };
+
+/** Group selected text by page, translating client coordinates to the scaled PDF viewport. */
+export function selectionBoxes(
+  range: Range,
+  containers: ReadonlyMap<number, HTMLElement>,
+  geometries: ReadonlyMap<number, PdfPageGeometry>,
+): Map<number, SelectionBox[]> {
+  const boxesByPage = new Map<number, SelectionBox[]>();
+  const containerBoxes = [...containers].map(([page, container]) => ({ page, box: container.getBoundingClientRect() }));
+  for (const rect of Array.from(range.getClientRects())) {
+    if (rect.width < 1 || rect.height < 1) continue;
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const owner = containerBoxes.find(({ box }) => cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom);
+    const geometry = owner && geometries.get(owner.page);
+    if (!owner || !geometry || !(owner.box.width > 0 && owner.box.height > 0)) continue;
+    const sx = geometry.width / owner.box.width, sy = geometry.height / owner.box.height;
+    const boxes = boxesByPage.get(owner.page) ?? [];
+    boxes.push({ x: (rect.left - owner.box.left) * sx, y: (rect.top - owner.box.top) * sy, width: rect.width * sx, height: rect.height * sy });
+    boxesByPage.set(owner.page, boxes);
+  }
+  return boxesByPage;
+}
+
 /** User-space rects for viewport boxes, rounded to hundredths of a point. */
-export function viewportBoxesToPdfRects(geometry: PdfPageGeometry, boxes: readonly { x: number; y: number; width: number; height: number }[]): LyraPdfRect[] {
+export function viewportBoxesToPdfRects(geometry: PdfPageGeometry, boxes: readonly SelectionBox[]): LyraPdfRect[] {
   return boxes.slice(0, PDF_ANNOTATION_LIMITS.rects).map((box) =>
     roundRect(viewportBoxToPdfRect(geometry.transform, [box.x, box.y], [box.x + box.width, box.y + box.height])));
 }

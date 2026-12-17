@@ -270,9 +270,9 @@ describe('lr-pdf-viewer coverage backfill', () => {
     expect(outline[0]!.children![0]!.title).to.equal('');
     expect(outline[0]!.children![0]!.page).to.equal(2);
 
-    // Start a stalled page read on page 5, then clear src so retireDocumentWork + clearPageTextCache cancel its reader (L833, L1432-1435).
+    // Clearing the source must cancel the reader for the stalled page.
     const pending = viewer.getPageText(5).catch((err: unknown) => (err as Error).name);
-    await waitUntil(() => (viewer as unknown as { pageTextCache: Map<number, unknown> }).pageTextCache.has(5));
+    await waitUntil(() => (viewer as unknown as { pageText: { cache: Map<number, unknown> } }).pageText.cache.has(5));
     viewer.src = '';
     await viewer.updateComplete;
     expect(await pending).to.equal('AbortError');

@@ -830,11 +830,12 @@ describe("anchor-target adoption", () => {
       doc.getPage = () =>
         ++calls === 1 ? firstPage.promise : secondPage.promise;
       const renders = { first: 0, second: 0 };
-      const invoke = (
+      const renderer = (
         el as unknown as {
-          renderPage(page: number, target: HTMLCanvasElement): Promise<void>;
+          renderer: { renderPage(page: number, target: HTMLCanvasElement): Promise<void> };
         }
-      ).renderPage.bind(el);
+      ).renderer;
+      const invoke = renderer.renderPage.bind(renderer);
       const first = invoke(1, canvas);
       const second = invoke(1, canvas);
       secondPage.resolve({
@@ -1192,11 +1193,13 @@ describe("anchor-target adoption", () => {
       // binding on the template would call).
       const refCallback = (
         el as unknown as {
-          highlightLayerRef: (
-            pageNumber: number
-          ) => (element: Element | undefined) => void;
+          finder: {
+            highlightLayerRef: (
+              pageNumber: number
+            ) => (element: Element | undefined) => void;
+          };
         }
-      ).highlightLayerRef(1);
+      ).finder.highlightLayerRef(1);
       const freshLayer = document.createElement(
         "lr-highlight-layer"
       ) as unknown as HTMLElement;
@@ -1592,11 +1595,12 @@ describe("anchor-target adoption", () => {
         loadState: unknown;
         pageCanvases: Map<number, HTMLCanvasElement>;
         textLayerContainers: Map<number, HTMLElement>;
-        searchMatches: unknown;
-        searchActiveIndex: number;
         bindTextSelection(root: Element): void;
-        renderPage(page: number, canvas: HTMLCanvasElement): Promise<void>;
-        paintSearchMatches(page: number): void;
+        searchState: { matches: unknown; activeIndex: number };
+        finder: {
+          paintSearchMatches(page: number): void;
+        };
+        renderer: { renderPage(page: number, canvas: HTMLCanvasElement): Promise<void> };
       };
       // Bypass the reactive setters while detached: this regression exercises the realm-sensitive
       // imperative paths directly, without asking Lit to instantiate nested custom elements in a
@@ -1608,7 +1612,7 @@ describe("anchor-target adoption", () => {
       });
       const internalCanvas = frameDocument.createElement("canvas");
       internals.pageCanvases.set(1, internalCanvas);
-      await internals.renderPage(1, internalCanvas);
+      await internals.renderer.renderPage(1, internalCanvas);
       expect(internalCanvas.width).to.equal(400);
 
       const textContainer = frameDocument.createElement("div");
@@ -1680,17 +1684,9 @@ describe("anchor-target adoption", () => {
         return originalCreateElement.call(frameDocument, name, options);
       }) as typeof frameDocument.createElement;
       try {
-        Object.defineProperty(internals, "searchMatches", {
-          configurable: true,
-          writable: true,
-          value: [{ page: 1, start: 0, length: 7 }],
-        });
-        Object.defineProperty(internals, "searchActiveIndex", {
-          configurable: true,
-          writable: true,
-          value: 0,
-        });
-        internals.paintSearchMatches(1);
+        internals.searchState.matches = [{ page: 1, start: 0, length: 7 }];
+        internals.searchState.activeIndex = 0;
+        internals.finder.paintSearchMatches(1);
         expect(walkerCalls).to.be.greaterThan(0);
         expect(rangeCalls).to.be.greaterThan(0);
         expect(elementCalls).to.be.greaterThan(0);

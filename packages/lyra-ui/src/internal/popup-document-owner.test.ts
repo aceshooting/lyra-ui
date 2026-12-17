@@ -334,11 +334,9 @@ it('uses destination-realm timers and AbortController for adopted async/type-ahe
   if (!frameDocument || !frameWindow) throw new Error('The iframe realm was unavailable.');
   const elements: Array<HTMLElement & { updateComplete: Promise<unknown> }> = [];
 
-  const adopt = async (tagName: string): Promise<HTMLElement & { updateComplete: Promise<unknown> }> => {
-    const element = document.createElement(tagName) as HTMLElement & { updateComplete: Promise<unknown> };
-    if (tagName === 'lr-locale-picker') {
-      (element as unknown as { withoutFlags: boolean }).withoutFlags = true;
-    }
+  const adopt = async <K extends 'lr-locale-picker' | 'lr-select' | 'lr-combobox'>(tagName: K) => {
+    const element = document.createElement(tagName);
+    if ('withoutFlags' in element) element.withoutFlags = true;
     elements.push(element);
     document.body.append(element);
     await element.updateComplete;
@@ -389,14 +387,12 @@ it('uses destination-realm timers and AbortController for adopted async/type-ahe
     const selectTimer = destinationTimers.scheduled.at(-1)!.id;
     select.remove();
     expect(destinationTimers.cleared).to.include(selectTimer);
-    Object.assign(combobox, {
-      sourceDelay: 0,
-      source: () => Promise.resolve([]),
-    });
+    combobox.sourceDelay = 0;
+    combobox.source = () => Promise.resolve([]);
     await combobox.updateComplete;
     const ambientBeforeSource = ambientTimers.scheduled.length;
     const destinationBeforeSource = destinationTimers.scheduled.length;
-    (combobox as unknown as { runSource(query: string): void }).runSource('owner');
+    combobox.inputValue = 'owner';
     expect(ambientTimers.scheduled.length).to.equal(ambientBeforeSource);
     expect(destinationTimers.scheduled.length).to.equal(destinationBeforeSource + 1);
     const sourceTimer = destinationTimers.scheduled.at(-1)!;
@@ -409,9 +405,9 @@ it('uses destination-realm timers and AbortController for adopted async/type-ahe
     // A callback whose timeout was already queued can still arrive after a newer debounce was
     // armed. It must not erase the newer timer's retained identity, or disconnect would no longer
     // be able to cancel that current destination-realm task.
-    (combobox as unknown as { runSource(query: string): void }).runSource('stale');
+    combobox.inputValue = 'stale';
     const staleSourceTimer = destinationTimers.scheduled.at(-1)!;
-    (combobox as unknown as { runSource(query: string): void }).runSource('current');
+    combobox.inputValue = 'current';
     const currentSourceTimer = destinationTimers.scheduled.at(-1)!;
     expect(destinationTimers.cleared).to.include(staleSourceTimer.id);
     (staleSourceTimer.handler as () => void)();

@@ -23,19 +23,19 @@ it('bounds selected-row exceptions at one thousand mounted options', async () =>
 });
 it('reuses folded local labels across query changes', async () => {
   const { el, options } = await mount();
-  const seam = el as unknown as { query: string; filtered: unknown[] };
-  seam.query = 'Option'; void seam.filtered; await settle(el);
+  const seam = el as unknown as { query: string; catalog: { filtered: unknown[] } };
+  seam.query = 'Option'; void seam.catalog.filtered; await settle(el);
   let reads = 0;
   for (const option of options) { const label = option.label; Object.defineProperty(option, 'label', { configurable: true, get() { reads++; return label; } }); }
-  try { seam.query = 'Option 1'; void seam.filtered; expect(reads).lessThan(10); recordScaleMeasurement('lr-combobox', 'n=1100 next query folds', { reads }); }
+  try { seam.query = 'Option 1'; void seam.catalog.filtered; expect(reads).lessThan(10); recordScaleMeasurement('lr-combobox', 'n=1100 next query folds', { reads }); }
   finally { for (const option of options) Reflect.deleteProperty(option, 'label'); }
 });
 it('batches selected writes and does not clone closed adornments', async () => {
   const { el, options } = await mount();
-  const seam = el as unknown as {
+  const seam = (el as unknown as { catalog: {
     setValue: (...args: unknown[]) => void;
     adornments: { get: (option: HTMLElement) => unknown };
-  };
+  } }).catalog;
   const setValue = seam.setValue;
   const getAdornments = seam.adornments.get;
   let reconciliations = 0; let clones = 0;

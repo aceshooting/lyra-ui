@@ -49,6 +49,14 @@ import { LYRA_DEFAULT_next, LYRA_DEFAULT_previous } from '../../../internal/defa
 import { LYRA_DEFAULT_tourDone, LYRA_DEFAULT_tourSkip, LYRA_DEFAULT_tourStepOf } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+function hasActivationChange(changed: PropertyValues): boolean {
+  return changed.has('open') || changed.has('activeIndex') || changed.has('steps');
+}
+
+function hasGeometryChange(changed: PropertyValues): boolean {
+  return changed.has('placement') || changed.has('distance') || changed.has('spotlightPadding');
+}
+
 const MAX_TARGET_SELECTOR_LENGTH = 8_192;
 const MAX_HEADING_LENGTH = 4_096;
 const MAX_CONTENT_LENGTH = 65_536;
@@ -533,7 +541,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     onCancel: () => { if (this.overlay?.isTopmost()) this.end('escape'); },
     onUnexpectedClose: () => {
       this.end('escape');
-      if (this.open) this.escapeContainingBlock();
+      if (this.open) this.#escapeContainingBlock();
     },
   });
   private readonly modalSurface = new ModalSurfaceController(this, this.nativeModal, () => this);
@@ -567,17 +575,12 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       const normalizedIndex = finiteInteger(this.activeIndex, 0, 0, maxIndex);
       if (normalizedIndex !== this.activeIndex) this.activeIndex = normalizedIndex;
     }
-    if (
-      !this.hasUpdated ||
-      (this.open && (changed.has('open') || changed.has('activeIndex') || changed.has('steps')))
-    ) {
-      this.hasSlotContent = hasSlotContent(this);
-    }
-    if (this.open && (changed.has('open') || changed.has('activeIndex') || changed.has('steps'))) {
+    if (!this.hasUpdated || (this.open && hasActivationChange(changed))) this.hasSlotContent = hasSlotContent(this);
+    if (this.open && hasActivationChange(changed)) {
       const interactive = !!this.steps[this.activeIndex]?.interactiveTarget;
       if (interactive) {
         this.modalSurface.hide();
-        this.releaseContainingBlockEscape();
+        this.#releaseContainingBlockEscape();
       }
       this.nativeModal.prepare(!interactive);
     }
@@ -593,7 +596,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     }
     if (cannotOpen) {
       this.commitOpen(false);
-      this.deactivateOverlayInternal();
+      this.#deactivateOverlayInternal();
       if (this.hasUpdated) this.emit('lr-tour-end', { reason: 'unavailable' });
     } else if (changed.has('open') || stepsArrived) {
       if (this.open) {
@@ -601,29 +604,17 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         // A restart from inside the closing step (an lr-tour-end listener calling start()) keeps
         // the original opener: the tour's own controls are about to be replaced.
         if (!active || !composedContains(this, active)) this.focusReturnTarget = isHtmlElement(active) ? active : null;
-        this.activateOverlayInternal();
+        this.#activateOverlayInternal();
       } else {
-        this.deactivateOverlayInternal();
+        this.#deactivateOverlayInternal();
       }
     }
     // Resolve once, before render, both to derive `unanchored` and to establish the single target
     // snapshot every other concern uses for this activation. Resolution is intentionally not
     // repeated from updated(), focus routing, or positioning: an unstable resolver must not make
     // those concerns disagree about which live element owns the active step.
-    if (this.open && (changed.has('open') || changed.has('activeIndex') || changed.has('steps'))) {
-      const step = this.steps[this.activeIndex];
-      this.activeTargetSnapshot = step ? this.resolveTarget(step) : null;
-      this.unanchored = step ? !this.activeTargetSnapshot : false;
-    }
-    if (
-      this.open &&
-      (changed.has('open') ||
-        changed.has('activeIndex') ||
-        changed.has('steps') ||
-        changed.has('placement') ||
-        changed.has('distance') ||
-        changed.has('spotlightPadding'))
-    ) {
+    if (this.open && hasActivationChange(changed)) this.#captureTarget();
+    if (this.open && (hasActivationChange(changed) || hasGeometryChange(changed))) {
       this.spotlightPositioned = false;
     }
   }
@@ -632,23 +623,19 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   // and so activateStep() can query the freshly-rendered popover/spotlight/mask elements.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const activationChanged = changed.has('open') || changed.has('activeIndex') || changed.has('steps');
-    const geometryChanged = changed.has('placement') || changed.has('distance') || changed.has('spotlightPadding');
-    if (this.open && this.steps.length > 0 && (activationChanged || geometryChanged)) {
-      const preserveInteractiveTargetFocus = changed.has('steps') && this.canPreserveInteractiveTargetFocus();
-      const overlayChanged = this.activateOverlayInternal();
+    const activate = hasActivationChange(changed);
+    if (this.open && this.steps.length > 0 && (activate || hasGeometryChange(changed))) {
+      const preserveInteractiveTargetFocus = changed.has('steps') && this.#canPreserveInteractiveTargetFocus();
+      const overlayChanged = this.#activateOverlayInternal();
       const shouldFocus =
         changed.has('open') ||
         changed.has('activeIndex') ||
         overlayChanged ||
         (changed.has('steps') && !preserveInteractiveTargetFocus);
-      const placement = this.activateStep({
-        scroll: activationChanged,
-        announceMissing: activationChanged,
-      });
-      if (shouldFocus) this.focusAfterPlacement(placement);
+      const placement = this.#activateStep(activate);
+      if (shouldFocus) this.#focusAfterPlacement(placement);
     } else if (this.open && changed.has('topLayer') && this.steps[this.activeIndex]?.interactiveTarget) {
-      this.escapeContainingBlock();
+      this.#escapeContainingBlock();
     }
     const previousIndex: unknown = changed.get('activeIndex');
     const step = this.steps[this.activeIndex];
@@ -669,7 +656,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       if (this.overlay?.isActive()) {
         this.overlay.resume();
       } else {
-        this.activateOverlayInternal();
+        this.#activateOverlayInternal();
       }
       // oxlint-disable-next-line typescript/no-misused-promises -- fire and forget: a throw becomes an unhandled rejection however it is wrapped, and `lr-tour.js` sits within bytes of its reviewed size budget
       queueMicrotask(async () => {
@@ -678,16 +665,14 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         // willUpdate() never reruns on a reconnect (see the comment above), so re-derive
         // `unanchored` here too -- the target's resolvability may have changed while
         // disconnected, while retaining exactly one snapshot for this reconnect activation.
-        const step = this.steps[this.activeIndex];
-        this.activeTargetSnapshot = step ? this.resolveTarget(step) : null;
-        this.unanchored = step ? !this.activeTargetSnapshot : false;
+        const step = this.#captureTarget();
         const wasRequested = this.nativeModal.requested;
         this.nativeModal.prepare(!step?.interactiveTarget);
         if (this.nativeModal.requested !== wasRequested) this.requestUpdate();
         await this.updateComplete;
         if (reconnect !== this.reconnectGeneration || !this.isConnected || !this.open) return;
-        const placement = this.activateStep({ scroll: true, announceMissing: true });
-        this.focusAfterPlacement(placement);
+        const placement = this.#activateStep(true);
+        this.#focusAfterPlacement(placement);
       });
     }
   }
@@ -695,9 +680,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.reconnectGeneration++;
-    this.disposePositioning();
+    this.#disposePositioning();
     this.modalSurface.disconnect();
-    this.releaseContainingBlockEscape();
+    this.#releaseContainingBlockEscape();
     this.overlay?.suspend();
     cancelDeferredFocusReturn(this);
     if (this.open) {
@@ -792,7 +777,14 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.stepVia = via;
   }
 
-  private resolveTarget(step: LyraTourStep): HTMLElement | null {
+  #captureTarget(): LyraTourStep | undefined {
+    const step = this.steps[this.activeIndex];
+    this.activeTargetSnapshot = step ? this.#resolveTarget(step) : null;
+    this.unanchored = !!step && !this.activeTargetSnapshot;
+    return step;
+  }
+
+  #resolveTarget(step: LyraTourStep): HTMLElement | null {
     try {
       const { target } = step;
       const resolved =
@@ -809,7 +801,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     }
   }
 
-  private canPreserveInteractiveTargetFocus(): boolean {
+  #canPreserveInteractiveTargetFocus(): boolean {
     const previousTarget = this.interactiveKeyboardTarget;
     const step = this.steps[this.activeIndex];
     if (!previousTarget?.isConnected || !step?.interactiveTarget) return false;
@@ -823,17 +815,15 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   // `unanchored` is already correctly derived for this render by willUpdate() (see its own doc)
   // by the time this runs, so the freshly queried popover already reflects the right
   // anchored/unanchored shape -- no separate corrective re-render/await round-trip needed here.
-  private activateStep(
-    options: { scroll: boolean; announceMissing: boolean },
-  ): DeferredOperationHandle | undefined {
-    this.disposePositioning();
+  #activateStep(activationChanged: boolean): DeferredOperationHandle | undefined {
+    this.#disposePositioning();
     const step = this.steps[this.activeIndex];
     if (!step) return undefined;
-    this.escapeContainingBlock();
+    this.#escapeContainingBlock();
     const target = this.activeTargetSnapshot;
 
     if (!target?.isConnected) {
-      if (options.announceMissing) {
+      if (activationChanged) {
         this.emit(
           'lr-tour-target-missing',
           Object.freeze({
@@ -848,7 +838,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const popover = this.renderRoot.querySelector('[part="popover"]') as HTMLElement | null;
     if (!popover) return undefined;
 
-    if (options.scroll) {
+    if (activationChanged) {
       const ownerWindow = target.ownerDocument.defaultView;
       const behavior = ownerWindow ? motionScrollBehavior(this) : 'instant';
       target.scrollIntoView({
@@ -875,21 +865,21 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       this.interactiveKeyboardDocument.addEventListener('keydown', this.onInteractiveScopeKeyDown, true);
     }
     this.spotlightCleanup = trackRect(target, (rect) =>
-      this.paintSpotlight(rect, this.spotlightPaddingPx(step), interactive),
+      this.#paintSpotlight(rect, this.#spotlightPaddingPx(step), interactive),
     );
     return this.placeCleanup;
   }
 
   /** The step's spotlight padding in pixels. Resolved on every paint, so a `rem`/`em` length
    *  follows a live root or host font-size change. */
-  private spotlightPaddingPx(step: LyraTourStep): number {
+  #spotlightPaddingPx(step: LyraTourStep): number {
     const value: unknown = step.spotlightPadding ?? this.spotlightPadding;
     const px =
       typeof value === 'string' ? (resolveCssLength(value, { host: this }) ?? Number.NaN) : (value as number);
     return finiteRange(px, DEFAULT_SPOTLIGHT_PADDING, 0);
   }
 
-  private focusAfterPlacement(placement: DeferredOperationHandle | undefined): void {
+  #focusAfterPlacement(placement: DeferredOperationHandle | undefined): void {
     if (!placement) {
       this.overlay?.focusInitial();
       return;
@@ -904,12 +894,12 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       // This is structural teardown, not a user-requested end reason, so it bypasses the
       // cancelable end lifecycle just like losing the component itself does.
       this.commitOpen(false);
-      this.deactivateOverlayInternal();
+      this.#deactivateOverlayInternal();
       this.emit('lr-tour-end', { reason: 'unavailable' });
     });
   }
 
-  private paintSpotlight(rect: DOMRect, padding: number, interactive: boolean): void {
+  #paintSpotlight(rect: DOMRect, padding: number, interactive: boolean): void {
     const x = rect.left - padding;
     const y = rect.top - padding;
     const width = Math.max(0, rect.width + padding * 2);
@@ -938,7 +928,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.spotlightPositioned = true;
   }
 
-  private resetSpotlightGeometry(): void {
+  #resetSpotlightGeometry(): void {
     this.spotlightPositioned = false;
     const spotlight = this.renderRoot?.querySelector(
       '[part="spotlight"]',
@@ -960,12 +950,12 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   /** Promotes the host to the top layer until the tour ends; an interactive step only when opted
    *  in with `topLayer` or when it must escape (trapped, or its target is in the top layer), so
    *  overlays its target opens stay above. */
-  private escapeContainingBlock(): void {
+  #escapeContainingBlock(): void {
     const target = this.activeTargetSnapshot;
     if (!this.steps[this.activeIndex]?.interactiveTarget) {
       this.overlay?.resume();
       this.modalSurface.show();
-      this.applyViewportInset();
+      this.#applyViewportInset();
       return;
     }
     if (
@@ -974,14 +964,14 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       !needsTopLayerEscape(this) &&
       !(target && hasTopLayerAncestor(target))
     ) {
-      this.releaseContainingBlockEscape();
+      this.#releaseContainingBlockEscape();
       return;
     }
     if (!promoteToTopLayer(this)) return;
-    this.applyViewportInset();
+    this.#applyViewportInset();
   }
 
-  private applyViewportInset(): void {
+  #applyViewportInset(): void {
     if (!this.escapedInset) {
       const previous = ['top', 'right', 'bottom', 'left'].map((property) => ({
         property,
@@ -993,7 +983,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     }
   }
 
-  private releaseContainingBlockEscape(): void {
+  #releaseContainingBlockEscape(): void {
     releaseTopLayer(this);
     const inset = this.escapedInset;
     this.escapedInset = undefined;
@@ -1006,18 +996,18 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     }
   }
 
-  private disposePositioning(): void {
+  #disposePositioning(): void {
     this.placeCleanup?.();
     this.placeCleanup = undefined;
     this.spotlightCleanup?.();
     this.spotlightCleanup = undefined;
-    this.resetSpotlightGeometry();
+    this.#resetSpotlightGeometry();
     this.interactiveKeyboardDocument?.removeEventListener('keydown', this.onInteractiveScopeKeyDown, true);
     this.interactiveKeyboardDocument = undefined;
     this.interactiveKeyboardTarget = undefined;
   }
 
-  private activateOverlayInternal(): boolean {
+  #activateOverlayInternal(): boolean {
     // Lit keeps updating a detached element, so `open = true` on a removed tour would lock scroll
     // on the real document and install a global Escape handler with nothing visible on screen,
     // and nothing self-heals it.
@@ -1056,9 +1046,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     return true;
   }
 
-  private deactivateOverlayInternal(): void {
-    this.disposePositioning();
-    this.releaseContainingBlockEscape();
+  #deactivateOverlayInternal(): void {
+    this.#disposePositioning();
+    this.#releaseContainingBlockEscape();
     this.activeTargetSnapshot = null;
     this.modalSurface.hide();
     this.overlay?.deactivate();
@@ -1076,7 +1066,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.hasSlotContent = hasSlotContent(this);
   };
 
-  private ownsDirectionalKeys(event: KeyboardEvent): boolean {
+  #ownsDirectionalKeys(event: KeyboardEvent): boolean {
     return keyEventOwnedByInnerControl(event, { container: this });
   }
 
@@ -1127,7 +1117,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
   private onPopoverKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || event.shiftKey || shouldIgnoreActivationKey(event)) return;
-    if (this.ownsDirectionalKeys(event)) return;
+    if (this.#ownsDirectionalKeys(event)) return;
 
     const rtl = this.effectiveDirection === 'rtl';
     const forwardKey = rtl ? 'ArrowLeft' : 'ArrowRight';

@@ -1,11 +1,10 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { ComboboxOptionCatalog, MAX_RENDER_ROWS, type ComboboxOccurrence } from './combobox-option-catalog.js';
+import { renderComboboxRows, renderComboboxTag } from './combobox-options-template.js';
+import { ComboboxListbox } from './combobox-listbox.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
-import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
 import { observeValidatorAttributes, runFormValidators } from '../../../internal/form-validator-runtime.js';
 import { isCatalogOptionAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { authoredDefaultOptions, capOptionRows } from '../../../internal/option-selection.js';
 import { emitValueEvents } from '../../../internal/value-events.js';
 import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -15,24 +14,15 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { acquireNativeControlDescription, type NativeControlDescriptionLease } from '../../../internal/native-control-description.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { styleMap } from '../../../internal/style-map.js';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
-import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { composedContains } from '../../../internal/composed-tree.js';
-import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { sanitizeComboboxOptionHtml } from './combobox-option-html.js';
 import {
   LyraElement,
   type LyraEventDetailSnapshot,
 } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
-import {
-  loadAnchoredOverlayRuntime,
-  syncTopLayerRelease,
-  topLayerPlacement,
-} from '../../../internal/anchored-overlay-runtime.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { chevronIcon, closeIcon, spinnerIcon } from '../../../internal/icons.js';
 import {
@@ -45,15 +35,7 @@ import {
 } from '../../../internal/custom-states.js';
 import { submitOnEnter } from '../../../internal/submit-on-enter.js';
 import { finiteCount, finiteDuration } from '../../../internal/numbers.js';
-import {
-  OccurrenceQueue,
-  OptionAdornmentCache,
-  OptionCatalogMemo,
-  SelectedWriteQueue,
-  resolveMultipleSelectedWrites,
-  resolveSingleSelectedWrite,
-} from '../../../internal/option-catalog-host.js';
-import { PopupController, emitPopupEvent, outsidePressHandler } from '../../../internal/popup-controller.js';
+import { emitPopupEvent } from '../../../internal/popup-controller.js';
 import { revealRow } from '../../../internal/reveal-row.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -70,9 +52,8 @@ import {
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import type { PlaceStrategy, PlaceSync } from '../../../internal/positioner.js';
-import { PositioningStrategyState, positioningStrategyConverter, resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
-import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
-import { sanitizeCssColor } from '../../../internal/safe-css.js';
+import { PositioningStrategyState, positioningStrategyConverter } from '../../../internal/positioning-strategy.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   getFormOwner,
   isBarredFromValidation,
@@ -81,7 +62,6 @@ import {
   type FormOwnerValue,
 } from '../../../internal/form-associated.js';
 import { tag } from '../../../internal/prefix.js';
-import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
 import type {
@@ -92,21 +72,8 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
-import {
-  activateNonmodalOverlay,
-  type OverlayHandle,
-} from '../../../internal/nonmodal-overlay-manager.js';
-import {
-  isOptionSelectedDirty,
-  isOptionSelectedWrite,
-  wasOptionInitiallySelected,
-  RESET_OPTION_SELECTED_FROM_OWNER,
-  SET_OPTION_SELECTED_FROM_OWNER,
-  isOptionElement as isLyraOptionElement,
-  normalizeSelectionValues,
-} from '../../../internal/option-selection.js';
+import { isOptionElement as isLyraOptionElement } from '../../../internal/option-selection.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { bdi } from '../../../internal/bidi.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-warning.js';
 import {
   MAX_SOURCE_ROWS,
@@ -156,7 +123,6 @@ export type {
   ComboboxFilterDetail,
 } from './combobox-types.js';
 installFormControlLabelSupport();
-const NO_SELECTION: readonly string[] = Object.freeze([]);
 const COMBOBOX_COMMIT = literalSetConverter<LyraComboboxCommit>(['value', 'text'], 'value');
 const COMBOBOX_SYNC = optionalLiteralSetConverter<PlaceSync>(['width', 'height', 'both']);
 const COMBOBOX_PLACEMENT = literalSetConverter<LyraComboboxPlacement>(['top', 'bottom'], 'bottom');
@@ -191,17 +157,6 @@ const comboboxSpellcheckConverter = {
       : spellcheckConverter.fromAttribute?.(value, type),
 };
 
-/**
- * Wraps a string or number row adornment in its own span. The `option-start`/`option-end` parts are
- * centred flex containers, so a bare text node there is an anonymous flex item that is clipped on
- * both sides; an element child gets the part's `> *` ellipsis rule. Nodes and templates pass
- * through unchanged, so icon adornments gain no extra box.
- */
-function adornmentContent(value: unknown): unknown {
-  return typeof value === 'string' || typeof value === 'number' ? html`<span>${value}</span>` : value;
-}
-
-type ComboboxOccurrence = LyraOption | ComboboxSourceRow;
 const STALE_RESULTS = literalSetConverter<ComboboxStaleResults>(['keep', 'loading'], 'keep');
 
 /** One debounced `source()` call, captured when it was armed rather than read back when it fires:
@@ -220,8 +175,6 @@ interface ComboboxSourceRequest {
   /** `null` for a `server`-mode request, which only announces itself through `lr-options-request`. */
   readonly source: ComboboxSource | null;
 }
-const MAX_RENDER_ROWS = 1_000;
-const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false" i])';
 
 export type { LyraPickerDetailValue, LyraPickerValue };
 
@@ -737,7 +690,7 @@ export class LyraCombobox<
   }
   set open(next: boolean) {
     const old = this._open;
-    this._open = Boolean(next) && !this.readonly && !isLiveDisabled(this) && this.meetsMinimumQuery(this.query);
+    this._open = Boolean(next) && !this.readonly && !isLiveDisabled(this) && this.#meetsMinimumQuery(this.query);
     if (this._open === old) {
       if (next && !this._open && this.hasAttribute('open'))
         this.removeAttribute('open');
@@ -773,7 +726,7 @@ export class LyraCombobox<
     const old = this._commit;
     if (old === normalized) return;
     this._commit = normalized;
-    if (this.commitsText && this.requestedValues.includes('')) this.setValue([], false);
+    if (this.catalog.commitsText && this.catalog.requested.includes('')) this.catalog.setValue([], false);
     this.requestUpdate('commit', old);
   }
   private _commit: LyraComboboxCommit = 'value';
@@ -911,7 +864,6 @@ export class LyraCombobox<
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
   /** Whether the last placement forced the top layer, so turning `topLayer` off demotes. */
-  private placedTopLayer?: boolean;
   /** Visual size — the library-wide `2xs`–`xl` ladder shared with `lr-input`/`lr-select`. The
    *  Web Awesome / Shoelace spellings `small`/`medium`/`large` are accepted for `s`/`m`/`l`, so a
    *  migration is a tag rename with no attribute rewrite. Removing the attribute restores `m`. */
@@ -996,15 +948,15 @@ export class LyraCombobox<
    */
   @property({ attribute: false })
   get dataSource(): ((request: ComboboxRequest) => Promise<ComboboxOptions> | ComboboxOptions) | null {
-    return this.dataSourceAdapter !== null && this.source === this.dataSourceAdapter
+    return this.#dataSourceAdapter !== null && this.source === this.#dataSourceAdapter
       ? this._dataSource
       : null;
   }
   set dataSource(next: ((request: ComboboxRequest) => Promise<ComboboxOptions> | ComboboxOptions) | null) {
     if (typeof next !== 'function') {
-      if (this.dataSourceAdapter !== null && this.source === this.dataSourceAdapter) this.source = null;
+      if (this.#dataSourceAdapter !== null && this.source === this.#dataSourceAdapter) this.source = null;
       this._dataSource = null;
-      this.dataSourceAdapter = null;
+      this.#dataSourceAdapter = null;
       return;
     }
     const provider = next;
@@ -1015,11 +967,11 @@ export class LyraCombobox<
       );
     };
     this._dataSource = provider;
-    this.dataSourceAdapter = adapter;
+    this.#dataSourceAdapter = adapter;
     this.source = adapter;
   }
   private _dataSource: ComboboxDataSource | null = null;
-  private dataSourceAdapter: ComboboxSource | null = null;
+  #dataSourceAdapter: ComboboxSource | null = null;
   /**
    * Server mode without a provider function: client-side filtering is switched off (`filter` is
    * ignored and every `<lr-option>` child is shown), and each request is announced through
@@ -1047,19 +999,19 @@ export class LyraCombobox<
    */
   get currentOption(): LyraOption | undefined {
     if (!this.open || this.activeIndex < 0 || !this.listboxRendered) return undefined;
-    const row = this.navigableRows(this.renderedRows.rows)[this.activeIndex];
+    const row = this.#navigable[this.activeIndex];
     return row && !row.createInput && row.unknownValue === undefined
-      ? this.sourceOptionsByRow.get(row)
+      ? this.catalog.optionByRow.get(row)
       : undefined;
   }
   set currentOption(next: LyraOption | undefined) {
     const navigable =
-      this.open && this.listboxRendered && next ? this.navigableRows(this.renderedRows.rows) : [];
-    this.activeIndex = navigable.findIndex((row) => this.sourceOptionsByRow.get(row) === next);
+      this.open && this.listboxRendered && next ? this.#navigable : [];
+    this.activeIndex = navigable.findIndex((row) => this.catalog.optionByRow.get(row) === next);
   }
 
   /** Server mode without a provider: requests are announced, never answered here. */
-  private get serverRequests(): boolean {
+  get #serverRequests(): boolean {
     return this.server && !this.source;
   }
 
@@ -1081,29 +1033,19 @@ export class LyraCombobox<
     return this.query;
   }
   set inputValue(next: string) {
-    this.explicitInputValue = true;
+    this.#explicitInputValue = true;
     this.query = next ?? '';
-    // A user edit can leave the native field away from the text Lit last committed, and Lit skips
-    // a binding whose value is unchanged since that commit (a filter listener restoring the
-    // previous text, say). The programmatic write is authoritative for the field, like
-    // `setRangeText()`.
+    // Lit skips unchanged bindings. Restore the native field even when a filter listener writes
+    // back the last rendered text.
     const input = this.inputEl;
     if (input && input.value !== this.query) input.value = this.query;
     this.activeIndex = -1;
-    if (this.source || this.serverRequests) this.runSource(this.query);
+    this.#runSource();
     this.requestUpdate();
   }
 
-  // The in-progress filter text. Public read access is the `lr-filter` event
-  // rather than a property, so consumers never have to reach into the shadow
-  // input for it. Exactly two writers are user-driven and therefore emit:
-  // `onInput()` (typing) and `clear()` (the clear button, but only when the
-  // query it blanks was actually non-empty). Every other assignment below --
-  // `setRangeText()` (a programmatic editing API; native
-  // `<input>.setRangeText()` likewise fires no `input` event),
-  // `formResetCallback()`, `hide()`, and `pickRow()`'s two commit resets -- is
-  // the component blanking its own filter, never the user driving it, so none
-  // of them emit.
+  // Only typing and clearing a nonempty query emit `lr-filter`. Programmatic edits (including
+  // `setRangeText()`), reset, dismissal and selection stay silent.
   private _query = '';
   @state()
   private get query(): string { return this._query; }
@@ -1112,200 +1054,143 @@ export class LyraCombobox<
     if (next === old) return;
     this._query = next;
     this.requestUpdate('query', old);
-    this.enforceMinimumQuery(true);
+    this.#enforceMinimumQuery(true);
   }
-  /** Public `inputValue` and `setRangeText()` writes remain visible while closed; stale user filter
-   * text left behind by a direct `open = false` write does not. */
-  private explicitInputValue = false;
+  /** Preserve programmatic input while closed, but hide drafts left by a direct `open = false`. */
+  #explicitInputValue = false;
   /** `commit="text"`: the user has edited the text since the last commit or close. */
-  private textEdited = false;
+  #textEdited = false;
   @state() private activeIndex = -1;
   @state() private options: LyraOption[] = [];
   @state() private optionsObserved = false;
-  // Set on the combobox input's first `blur`; gates the `data-invalid`
-  // reflection below so validity styling never flashes on first render.
+
+  private readonly catalog = new ComboboxOptionCatalog(this, this.localize.bind(this), {
+    options: () => this.options,
+    readOptions: (slot) => {
+      if (slot) this.optionsObserved = true;
+      this.options = slot ? slot.assignedElements({ flatten: true }).filter(isLyraOptionElement) : [...this.options];
+    },
+    observed: () => this.optionsObserved,
+    rows: () => this.asyncRows,
+    settled: () => this.sourceEverSettled,
+    locale: () => this.effectiveLocale,
+    normalizeActiveIndex: () => this.#normalizeActiveIndex(),
+    selectionChanged: (old) => {
+      this.#syncFormValue();
+      this.catalog.reflectSelected();
+      this.#updateValidity();
+      this.requestUpdate('value', old);
+    },
+  });
+  // Delay invalid styling until the first interaction.
   @state() private touched = false;
   // Bumped whenever validity is recomputed outside a property write (an observed-attribute change
   // seen by a `validators` entry), so `updated()`'s `data-invalid` reflection re-runs for it.
   // oxlint-disable-next-line no-unused-private-class-members -- each bump schedules a render; tests read the count to prove revalidation ran.
   @state() private validityRevision = 0;
   private validatorAttributeObserver?: () => void;
-  // Applies to `form-control-label` too: leaving that box visible would orphan its required
-  // asterisk. The default option slot keeps its identity-aware collection handler below.
+  // Hide empty label chrome with its required marker. The option slot tracks identity separately.
   private readonly slotPresence = new SlotPresenceController(this);
-  /** True while a `source` fetch is actively in flight. Distinct from the public {@link loading}
-   *  property, which a consumer sets directly; combined with it wherever a loading state is read. */
+  /** A provider request is in flight. Combine this with the caller’s {@link loading} flag. */
   @state() private sourceLoading = false;
   /**
-   * True while the last `source` call rejected and the popup shows the retry state instead of rows.
-   *
-   * The popup swaps `role="listbox"` for `role="dialog"` (and the input gains the matching
-   * `aria-haspopup="dialog"`) for exactly that span, because the failure state's retry `button` is
-   * not a valid listbox child -- axe's `aria-required-children` fails outright on it. `dialog` is
-   * one of the four popup roles WAI-ARIA allows a `role="combobox"` to own, so the still-expanded
-   * `aria-controls` target keeps a valid owner; `role="presentation"` would leave the expanded
-   * popup with none. `aria-activedescendant` is dropped over the same span: no option row renders
-   * while the failure state is the only content, so any retained active index would be a dangling
-   * idref.
+   * A retry button cannot be a listbox child. While showing the error, expose a dialog with
+   * matching `aria-haspopup` and omit `aria-activedescendant` because no options are mounted.
    */
   @state() private sourceFailed = false;
-  private sourceResult?: { query: string; source: ComboboxSource };
+  #sourceResult?: { query: string; source: ComboboxSource };
 
-  private get hidesStaleSourceResults(): boolean {
+  get #hidesStaleSourceResults(): boolean {
     return Boolean(this.source) && this.staleResults === 'loading';
   }
 
-  private get sourceRowsAreStale(): boolean {
-    return this.hidesStaleSourceResults &&
-      (this.sourceResult?.source !== this.source || this.sourceResult?.query !== this.query);
+  get #sourceRowsAreStale(): boolean {
+    return this.#hidesStaleSourceResults &&
+      (this.#sourceResult?.source !== this.source || this.#sourceResult?.query !== this.query);
   }
 
-  private get sourceErrorShown(): boolean {
-    return this.sourceFailed && !this.sourceRowsAreStale;
+  get #sourceErrorShown(): boolean {
+    return this.sourceFailed && !this.#sourceRowsAreStale;
   }
 
-  private get pending(): boolean {
+  get #pending(): boolean {
     if (this.loading || this.sourceLoading) return true;
-    if (!this.sourceRowsAreStale) return false;
+    if (!this.#sourceRowsAreStale) return false;
     const request = this.sourceDebounce.pendingValue;
     return request?.source === this.source && request?.query === this.query;
   }
 
   /**
-   * True once a `source` call has settled at least once (success or rejection) since the last
-   * time `source` itself was assigned. Distinguishes "not yet known" (this stays `false`, from
-   * mount through the debounce delay and the in-flight call) from "genuinely unknown" (a real
-   * settle happened and the value still matched nothing) -- see `isUnknownValue()` and
-   * `labelFor()`, which both key off it instead of the narrower `loading` flag so the raw value
-   * never leaks, badged or not, before the first real answer comes back.
+   * Wait for the first success or rejection from this provider before showing unknown labels or
+   * badges. The debounce delay precedes `sourceLoading`.
    */
   @state() private sourceEverSettled = false;
   @state() private asyncRows: ComboboxSourceRow[] = [];
-  private _sourceTotal = 0;
-  private _sourceTruncated = false;
-  private readonly sourceErrorAnnouncements = new AnnouncementSinkController(this, { eager: ['assertive'] });
-  /** Sanitized `html` markup for the current async rows, keyed by row identity. A row absent here
-   *  renders its plain `label`: the fail-closed default while the sanitizer loads or after it fails. */
+  #sourceTotal = 0;
+  #sourceTruncated = false;
+  readonly #sourceErrorAnnouncements = new AnnouncementSinkController(this, { eager: ['assertive'] });
+  /** Plain labels cover missing sanitized markup during loading and on failure. */
   @state() private rowHtml: ReadonlyMap<ComboboxSourceRow, string> = new Map();
   /** True when the current rows carry `html` the sanitizer peer could not render. */
   @state() private rowHtmlUnavailable = false;
   @query('[part="combobox-input"]') private inputEl?: HTMLInputElement;
-  // The default (unnamed) slot carrying `<lr-option>` children -- read once from `firstUpdated()`
-  // in addition to its own `@slotchange` listener; see `collectInitialSlotAssignment`'s doc.
+  // Read the option slot on first update as well as on `@slotchange`.
   @query('slot:not([name])') private optionsSlot?: HTMLSlotElement;
-  /** The debounced `source()` call. Scheduled on -- and cancelled through -- the realm this
-   *  combobox lives in at the time, so a combobox adopted into another document neither leaves a
-   *  task behind on the old realm nor loses the ability to cancel the new one. */
+  /** Cancel in the realm that scheduled the debounce, even after cross-document adoption. */
   private readonly sourceDebounce = new DebounceController<ComboboxSourceRequest>(
     0,
-    (request) => this.runSourceRequest(request),
+    (request) => this.#runSourceRequest(request),
     () => this.ownerDocument.defaultView,
   );
-  private sourceToken = 0;
-  /** A `refresh()` asked for while the listbox was closed. Held rather than run, because a closed
-   *  combobox deliberately does not fetch -- the same convention that already governs the
-   *  open-driven first query -- and replayed on the next open. */
-  private refreshQueued = false;
-  /** Aborted when a newer query supersedes the in-flight one, or on disconnect, so the source's
-   *  own `fetch` can cancel. */
-  private sourceAbort?: AbortController;
-  // Guards the proactive `asyncRows` warm-up in `willUpdate()` below so it
-  // fires at most once per mount instead of re-running (and endlessly
-  // resetting the debounce timer) on every subsequent render while the fetch
-  // is still in flight.
-  private _sourceWarmed = false;
-  private _selectedLabelCache = new Map<string, string>();
-  private _selectedRowCache = new Map<string, ComboboxSourceRow>();
-  /** A structured selection assigned before local options or async rows became available. */
-  private pendingSelectedRowValues?: string[];
+  #sourceToken = 0;
+  /** Replay a refresh requested while closed on the next open. */
+  #refreshQueued = false;
+  /** Cancel the fetch on a newer query or disconnect. */
+  #sourceAbort?: AbortController;
+  // Warm up once per provider so renders cannot keep restarting the debounce.
+  #sourceWarmed = false;
   /** The rows of the latest render, indexed by each option's `data-index` for the delegated click. */
-  private _renderedRows: readonly ComboboxSourceRow[] = [];
+  #clickRows: readonly ComboboxSourceRow[] = [];
 
   private internals: ElementInternals;
   private _open = false;
   private validityController: FormControlController;
   /** Consumer-supplied validation message reflected through `custom-error`. */
   declare customError: string | null;
-  // Tracked separately from the consumer's own `disabled` -- a native
-  // `<input>`'s own `disabled` IDL property/attribute is never mutated by
-  // fieldset cascading, so a consumer's explicit `disabled` must survive the
-  // fieldset re-enabling (see `formDisabledCallback` below).
-  private _fieldsetDisabled = false;
-  private listId = nextId('combobox-list');
-  private inputId = nextId('combobox-input');
-  private cleanup?: () => void;
+  // Re-enabling a fieldset must preserve the control’s own disabled state.
+  #fieldsetDisabled = false;
+  #listId = nextId('combobox-list');
+  #inputId = nextId('combobox-input');
   @state() private listboxPositioned = false;
-  private positioningGeneration = 0;
-  private positioningReady: Promise<boolean> = Promise.resolve(false);
-  private resolvePositioningReady?: (positioned: boolean) => void;
-  private overlayHandle?: OverlayHandle;
-  private restoreFocusOnClose = true;
-  private restoringOverlayFocus = false;
-  private readonly popupController = new PopupController({
-    host: this,
-    popup: () => this.renderRoot.querySelector('[part="listbox"]'),
-    emit: (name, cancelable) => emitPopupEvent(this, name, cancelable),
-    onPointer: outsidePressHandler(this, {
-      overlay: () => this.overlayHandle,
-      dismiss: () => {
-        this.restoreFocusOnClose = false;
-        void this.hide();
-      },
-    }),
-  });
+  private readonly listbox = new ComboboxListbox(
+    this, this.strategy,
+    () => { this.listboxPositioned = true; },
+    () => this.#sourceErrorShown,
+    () => {
+      if (this.catalog.commitsText && this.#textEdited && !this.#interactionBarred) this.#commitText(this.query);
+    },
+  );
   @state() private listboxHidden = true;
   /** Rows mount on first open, so a closed picker with hundreds of options stays cheap. */
   @state() private listboxRendered = false;
 
-  private _isFirstUpdate = true;
-  private openVetoed = false;
-  /** A positioning failure cannot keep the listbox open, even if ordinary dismissal is vetoed. */
-  private closeAfterPositioningFailure = false;
-  private minimumQueryClosePending = false;
-  private minimumQueryCloseUnpainted = false;
-  /** Set only by `hide()`. Cleanup is applied in `willUpdate()` after `lr-hide` accepts the close,
-   * so a veto remains an atomic no-op for the query, active row, and async result set. */
-  private closeCleanupPending = false;
-  private requestedValues: string[] = [];
-  /** Keep an empty binding available to options arriving after the property was assigned. */
-  private get _selected(): readonly string[] {
-    if (!this.requestedValues.includes('')) return this.requestedValues;
-    const matched = this.source
-      ? this.asyncIndex.has('') || this._selectedRowCache.has('')
-      : this.optionIndex.values.has('');
-    if (matched) return this.requestedValues;
-    if (!this.multiple) return NO_SELECTION;
-    return this.requestedValues.filter((value) => value !== '');
-  }
-  private multiplePreferences: readonly (ComboboxOccurrence | undefined)[] = [];
-  private singleSelectedOption?: LyraOption;
-  private readonly sourceOptionsByRow = new WeakMap<ComboboxSourceRow, LyraOption>();
-  private _valueDirty = false;
+  #isFirstUpdate = true;
+  #openVetoed = false;
+  #minimumQueryClosePending = false;
+  #minimumQueryCloseUnpainted = false;
+  /**
+   * Defer `hide()` cleanup until `lr-hide` accepts the transition to preserve the draft,
+   * highlight and results on veto.
+   */
+  #closeCleanupPending = false;
   private _multiple = false;
   private _disabled = false;
   private _required = false;
   private _readonly = false;
-  // What `form.reset()` restores to. Captured exactly once, from whatever
-  // `<lr-option selected>` markup was present the first time slotted
-  // options are collected (mirrors native `<select><option selected>`) —
-  // never from the `value` setter, so a user picking an option (even the
-  // very first pick on an initially-unselected combobox) can't itself
-  // become the reset default (native `defaultValue`/`defaultSelected`
-  // semantics: only declarative/attribute state feeds the default, plain
-  // property assignment never does).
-  private _defaultSelected: string[] = [];
-  private _defaultCaptured = false;
-  private explicitDefault = false;
-  // A restored value must win over declarative selected markup collected by
-  // the first asynchronous slotchange. Cleared by the next ordinary value write.
-  private _restoredStateActive = false;
 
   private _name = '';
-  private validationTargetOverride?: HTMLElement;
-  // `noAccessor` hand-rolled accessors (mirrors `name`/`multiple`/etc. above): these feed
-  // virtualization/render-limiting logic (`shownTags.slice`, `renderedRows`'s cap) directly, so a
-  // NaN/negative value must never reach it -- sanitized synchronously here via `finiteCount`
-  // rather than left for Lit's default async field setter to hand through unchecked.
+  #validationTargetOverride?: HTMLElement;
+  // Guard counts synchronously before tag slicing or row capping can use them.
   /**
    * Bounds the popup to roughly this many option rows, leaving the rest reachable by scrolling.
    *
@@ -1335,7 +1220,7 @@ export class LyraCombobox<
     this.requestUpdate('commit', undefined);
     this.validityController = new FormControlController(this, {
       invalid: (init) => this.emit('lr-invalid', null, init),
-      interacted: this.markInteracted,
+      interacted: this.#markInteracted,
       customError: () => this.validityController.customValidityMessage,
     });
     this.internals = this.validityController.formInternals;
@@ -1352,17 +1237,17 @@ export class LyraCombobox<
 
   /** Native element used as the constraint-validation focus anchor. */
   get validationTarget(): HTMLElement | undefined {
-    return this.validationTargetOverride ?? this.inputEl ?? undefined;
+    return this.#validationTargetOverride ?? this.inputEl ?? undefined;
   }
   set validationTarget(next: HTMLElement | undefined) {
-    this.validationTargetOverride = next ?? undefined;
+    this.#validationTargetOverride = next ?? undefined;
     this.validityController.refreshAnchor();
   }
 
   /** Clears consumer-supplied validity and restores the current intrinsic constraints. */
   resetValidity(): void {
     this.validityController.setCustomValidity('');
-    this.updateValidity();
+    this.#updateValidity();
   }
 
   /** The internal native filter input, for direct DOM access when needed. */
@@ -1395,9 +1280,8 @@ export class LyraCombobox<
     if (this.inputEl) this.inputEl.selectionDirection = value;
   }
 
-
   /** A disabled or readonly control cannot stay open, so closing it is policy, not a request. */
-  private get interactionBarred(): boolean {
+  get #interactionBarred(): boolean {
     return isLiveDisabled(this) || this.readonly;
   }
 
@@ -1448,10 +1332,10 @@ export class LyraCombobox<
     const input = this.inputEl;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
-    this.explicitInputValue = true;
+    this.#explicitInputValue = true;
     this.query = input.value;
     this.activeIndex = -1;
-    if (this.source || this.serverRequests) this.runSource(this.query);
+    this.#runSource();
   }
 
   /** @internal */
@@ -1459,37 +1343,37 @@ export class LyraCombobox<
     return this.validationTarget;
   }
 
-  private localDescriptionIds = '';
-  private externalDescriptionLease?: NativeControlDescriptionLease;
+  #localDescriptionIds = '';
+  #externalDescriptionLease?: NativeControlDescriptionLease;
 
-  private syncExternalDescription(): void {
+  #syncExternalDescription(): void {
     if (!this.isConnected) return;
     const target = this.renderRoot.querySelector<HTMLElement>('[part="combobox-input"]');
     if (!target) return;
-    if (this.externalDescriptionLease) this.externalDescriptionLease.update(target);
-    else this.externalDescriptionLease = acquireNativeControlDescription(this, target, () => this.localDescriptionIds);
+    if (this.#externalDescriptionLease) this.#externalDescriptionLease.update(target);
+    else this.#externalDescriptionLease = acquireNativeControlDescription(this, target, () => this.#localDescriptionIds);
   }
 
-  private releaseExternalDescription(): void {
-    this.externalDescriptionLease?.release();
-    this.externalDescriptionLease = undefined;
+  #releaseExternalDescription(): void {
+    this.#externalDescriptionLease?.release();
+    this.#externalDescriptionLease = undefined;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncExternalDescription();
-    this.updateValidity();
+    if (this.hasUpdated) this.#syncExternalDescription();
+    this.#updateValidity();
     // A reconnect rebuilds the observer against the (possibly new) owning document.
-    if (this.hasUpdated) this.syncValidatorAttributeObserver();
+    if (this.hasUpdated) this.#syncValidatorAttributeObserver();
     if (this.hasUpdated) {
       queueMicrotask(() => {
-        if (this.open) this.reconnectOpenPopup();
+        if (this.open) this.#reconnectOpenPopup();
         else if (
           this.source &&
-          this.requestedValues.length &&
+          this.catalog.requested.length &&
           this.asyncRows.length === 0
         ) {
-          this.runSource('');
+          this.#runSource('');
         }
       });
     }
@@ -1497,116 +1381,97 @@ export class LyraCombobox<
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.popupController.cancel();
-    this.releaseExternalDescription();
-    if (this.hasUpdated) this.syncExternalDescription();
+    this.listbox.popup.cancel();
+    this.#releaseExternalDescription();
+    if (this.hasUpdated) this.#syncExternalDescription();
     this.listboxPositioned = false;
-    this.invalidateListboxPositioning();
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
-    const abort = this.detachSourceRequest();
+    this.listbox.invalidate();
+    this.listbox.detach();
+    const abort = this.#detachSourceRequest();
     this.sourceLoading = false;
     abort?.abort();
-    this.sourceErrorAnnouncements.adopted();
+    this.#sourceErrorAnnouncements.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // `hasUpdated` flips to `true` before `updated()` even sees its first
-    // call, so it can't distinguish "just mounted" from "just changed" there
-    // -- capture that distinction here, while it's still reliable, for
-    // `updated()`'s `open`-handling below to consult.
-    this._isFirstUpdate = !this.hasUpdated;
-    this.enforceMinimumQuery(false);
-    this.announceOpenTransition(changed);
+    // Capture this before Lit sets `hasUpdated` ahead of the first `updated()` call.
+    this.#isFirstUpdate = !this.hasUpdated;
+    this.#enforceMinimumQuery(false);
+    this.#announceOpenTransition(changed);
     // Rows public loading hid do not keep a stale highlight for the list that returns.
-    if (changed.has('loading')) this.normalizeActiveIndex();
+    if (changed.has('loading')) this.#normalizeActiveIndex();
     if (this.open) {
       this.listboxHidden = false;
       this.listboxRendered = true;
-    } else if (changed.has('open') && this.interactionBarred) this.listboxHidden = true;
-    if (changed.has('open') && !this.openVetoed) this.listboxPositioned = false;
-    if (changed.has('open') && this.openVetoed) {
-      this.closeCleanupPending = false;
+    } else if (changed.has('open') && this.#interactionBarred) this.listboxHidden = true;
+    if (changed.has('open') && !this.#openVetoed) this.listboxPositioned = false;
+    if (changed.has('open') && this.#openVetoed) {
+      this.#closeCleanupPending = false;
     } else if (changed.has('open') && !this.open) {
       let abort: AbortController | undefined;
-      if (this.hidesStaleSourceResults && changed.get('open') === true) {
-        abort = this.detachSourceRequest();
+      if (this.#hidesStaleSourceResults && changed.get('open') === true) {
+        abort = this.#detachSourceRequest();
         this.sourceLoading = false;
       }
-      this.finalizeCloseState();
+      this.#finalizeCloseState();
       abort?.abort();
     }
     if (changed.has('server') && !this.source && changed.get('server') !== undefined) {
       // Leaving or entering server mode retires any request the previous mode had in flight.
-      this.detachSourceRequest()?.abort();
+      this.#detachSourceRequest()?.abort();
     }
     if (changed.has('source')) {
-      this.detachSourceRequest()?.abort();
+      this.#detachSourceRequest()?.abort();
       this.sourceLoading = false;
       this.sourceFailed = false;
       this.sourceEverSettled = false;
-      this.sourceResult = undefined;
+      this.#sourceResult = undefined;
       this.asyncRows = [];
       this.rowHtml = new Map();
       this.rowHtmlUnavailable = false;
       if (!this.multiple) {
-        this._selectedRowCache.delete('');
-        this._selectedLabelCache.delete('');
+        this.catalog.selectedRowsByValue.delete('');
+        this.catalog.selectedLabelsByValue.delete('');
       }
-      this.multiplePreferences = [];
-      this._sourceTotal = 0;
-      this._sourceTruncated = false;
+      this.catalog.preferences = [];
+      this.#sourceTotal = 0;
+      this.#sourceTruncated = false;
       this.activeIndex = -1;
-      this._sourceWarmed = false;
-      if (this.source && this.open) this.runSource(this.query);
+      this.#sourceWarmed = false;
+      if (this.source && this.open) this.#runSource();
     }
-    if (!this.multiple && this.requestedValues[0] === '' &&
+    if (!this.multiple && this.catalog.requested[0] === '' &&
       (changed.has('options') || changed.has('asyncRows') || changed.has('source'))) {
-      this.syncFormValue();
-      this.updateValidity();
+      this.#syncFormValue();
+      this.#updateValidity();
       this.validityRevision++;
     }
-    // In source (async) mode, `labelFor()` can only resolve a programmatically
-    // -set value's label from `asyncRows` -- and nothing normally populates
-    // `asyncRows` until the listbox is actually opened. Fire the fetch once,
-    // independent of `open`, so the closed input / multi-select tag chips can
-    // already show the real label the very first time they render (the
-    // common "edit an existing record" case) instead of the raw value string.
+    // Fetch labels for preselected values even while closed so the input and chips can show them
+    // before the first open.
     if (
-      !this._sourceWarmed &&
+      !this.#sourceWarmed &&
       this.source &&
-      (this.requestedValues.length > 0 ||
-        (this.pendingSelectedRowValues?.length ?? 0) > 0) &&
+      (this.catalog.requested.length > 0 ||
+        (this.catalog.pendingValues?.length ?? 0) > 0) &&
       this.asyncRows.length === 0
     ) {
-      this._sourceWarmed = true;
-      this.runSource(this.hidesStaleSourceResults && this.open ? this.query : '');
+      this.#sourceWarmed = true;
+      this.#runSource(this.#hidesStaleSourceResults && this.open ? this.query : '');
     }
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // happy-dom (through at least 20.14.5) never fires the default slot's INITIAL `slotchange` --
-    // see `collectInitialSlotAssignment`'s own doc. Skipped when nothing is assigned yet: an empty result has no
-    // default to seed, and capturing now would flip `_defaultCaptured` before options appended
-    // later through a genuine `slotchange` get their normal first-pass handling.
-    // Deferred a microtask: `options` is reactive, so writing it (and any selection it seeds)
-    // synchronously inside `firstUpdated()` -- after this same update has already been marked
-    // complete -- trips Lit's "scheduled an update after an update completed" dev warning. A real
-    // `slotchange` event runs this same collection from a task/microtask entirely outside the
-    // update cycle, which never trips it; queuing a microtask here reproduces that same
-    // "outside the cycle" timing instead of writing `options` from inside it. Still guaranteed to
-    // land before any caller's own `await el.updateComplete` continuation: that continuation is
-    // queued only once this update's promise resolves, later in this same synchronous turn, so it
-    // always joins the microtask queue behind the one queued here.
+    // happy-dom through at least 20.14.5 omits the initial slotchange. Collect only assigned
+    // options so later additions can still seed defaults. A microtask avoids reactive writes
+    // inside firstUpdated() and runs before callers resume from awaiting updateComplete.
     const slot = this.optionsSlot;
     queueMicrotask(() => {
       collectInitialSlotAssignment(slot, (s) => {
         this.optionsObserved = true;
         if (s.assignedElements({ flatten: true }).some(isLyraOptionElement)) {
-          this.collectOptionsFromSlot(s);
+          this.catalog.collectOptionsFromSlot(s);
         }
       });
     });
@@ -1621,7 +1486,7 @@ export class LyraCombobox<
     const old = this._name;
     this._name = next ?? '';
     reflectFormName(this, this._name);
-    this.syncFormValue();
+    this.#syncFormValue();
     this.requestUpdate('name', old);
   }
 
@@ -1634,9 +1499,9 @@ export class LyraCombobox<
     const old = this._multiple;
     this._multiple = Boolean(next);
     this.toggleAttribute('multiple', this._multiple);
-    this.reflectSelected();
-    this.syncFormValue();
-    this.updateValidity();
+    this.catalog.reflectSelected();
+    this.#syncFormValue();
+    this.#updateValidity();
     this.requestUpdate('multiple', old);
   }
 
@@ -1649,12 +1514,11 @@ export class LyraCombobox<
     const old = this._disabled;
     this._disabled = Boolean(next);
     this.toggleAttribute('disabled', this._disabled);
-    this._fieldsetDisabled =
-      this.validityController?.fieldsetDisabled(this._fieldsetDisabled) ?? this._fieldsetDisabled;
+    this.#fieldsetDisabled =
+      this.validityController?.fieldsetDisabled(this.#fieldsetDisabled) ?? this.#fieldsetDisabled;
     if (this._disabled) void this.hide();
-    // Disabling bars constraint validation, so the violation itself is recomputed here -- not just
-    // the states republished.
-    this.updateValidity();
+    // Disabling also clears constraint violations.
+    this.#updateValidity();
     this.requestUpdate('disabled', old);
   }
 
@@ -1667,7 +1531,7 @@ export class LyraCombobox<
     const old = this._required;
     this._required = Boolean(next);
     this.toggleAttribute('required', this._required);
-    this.updateValidity();
+    this.#updateValidity();
     this.requestUpdate('required', old);
   }
 
@@ -1686,7 +1550,7 @@ export class LyraCombobox<
     this._readonly = Boolean(next);
     this.toggleAttribute('readonly', this._readonly);
     if (this._readonly) void this.hide();
-    this.updateValidity();
+    this.#updateValidity();
     this.requestUpdate('readonly', old);
   }
 
@@ -1703,77 +1567,28 @@ export class LyraCombobox<
    *  @type {string | string[]} */
   get value(): LyraPickerValue<Multiple> {
     return (
-      this.multiple ? [...this._selected] : this._selected[0] ?? ''
+      this.multiple ? [...this.catalog.selected] : this.catalog.selected[0] ?? ''
     ) as LyraPickerValue<Multiple>;
   }
   set value(next: LyraPickerValue<Multiple> | null | undefined) {
     // A newer value write supersedes a deferred `selectedRows` write still waiting for its rows.
-    this.pendingSelectedRowValues = undefined;
-    this.setValue(next, true);
+    this.catalog.pendingValues = undefined;
+    this.catalog.setValue(next, true);
   }
 
   /** The form reset selection. A pristine combobox tracks changes to this value.
    * @default ''
    * @type {string | string[]} */
   get defaultValue(): LyraPickerValue<Multiple> {
-    return (this.multiple ? [...this._defaultSelected] : this._defaultSelected[0] ?? '') as LyraPickerValue<Multiple>;
+    return (this.multiple ? [...this.catalog.defaults] : this.catalog.defaults[0] ?? '') as LyraPickerValue<Multiple>;
   }
   set defaultValue(next: LyraPickerValue<Multiple> | null | undefined) {
     const old = this.defaultValue;
-    this.explicitDefault = true;
-    const values = normalizeSelectionValues(next);
-    this._defaultSelected = this.multiple ? values : values.slice(0, 1);
-    if (!this._valueDirty && !this._restoredStateActive) {
-      this.setValue(this._defaultSelected, false);
-    }
+    this.catalog.setDefault(next);
     this.requestUpdate('defaultValue', old);
   }
 
-  private readonly selectionGuard = new VetoWriteGuard();
-  private requestingSelection = false;
-  private previousSelection: readonly string[] = [];
-
-  private setValue(
-    next: string | string[] | null | undefined,
-    dirty: boolean,
-    preferred?: LyraOption,
-    multiplePreferences: readonly (ComboboxOccurrence | undefined)[] = [],
-    pickedRow?: ComboboxSourceRow,
-  ): void {
-    markVetoGuardWrite(this.selectionGuard);
-    this.selectedWrites.clear();
-    const old = this._selected;
-    this.previousSelection = old;
-    this.singleSelectedOption = preferred;
-    if (dirty) {
-      this._restoredStateActive = false;
-      this._valueDirty = true;
-    }
-    // A free-text field has no empty-string "selection": commitText() already commits '' as [],
-    // and a programmatic '' must agree, or the placeholder hides and `required` is satisfied.
-    const values = normalizeSelectionValues(next);
-    this.requestedValues = this.commitsText ? values.filter((value) => value !== '') : values;
-    this.multiplePreferences = multiplePreferences;
-    const selected = new Set(this._selected);
-    if (selected.size > 0) {
-      const rows = this.rowsByValue(selected);
-      for (const value of selected) {
-        // A picked row stays authoritative over the first row sharing its value.
-        const row = pickedRow?.value === value ? pickedRow : rows.get(value);
-        if (row) this._selectedRowCache.set(value, row);
-      }
-    }
-    for (const value of this._selectedRowCache.keys()) {
-      if (!selected.has(value)) this._selectedRowCache.delete(value);
-    }
-    for (const value of this._selectedLabelCache.keys()) {
-      if (!selected.has(value)) this._selectedLabelCache.delete(value);
-    }
-    this.syncFormValue();
-    this.reflectSelected();
-    this.updateValidity();
-    this.requestUpdate('value', old);
-  }
+  #requestingSelection = false;
 
   /** Maximum number of selected-value **tags** shown before the rest collapse behind a "+N" tag
    *  (multi-select only). Sanitized to a finite, non-negative integer.
@@ -1842,11 +1657,11 @@ export class LyraCombobox<
   set minQueryLength(next: number) {
     const old = this._minQueryLength;
     this._minQueryLength = finiteCount(next);
-    this.enforceMinimumQuery(this.open || this.explicitInputValue);
+    this.#enforceMinimumQuery(this.open || this.#explicitInputValue);
     this.requestUpdate('minQueryLength', old);
   }
 
-  private meetsMinimumQuery(query: string): boolean {
+  #meetsMinimumQuery(query: string): boolean {
     const minimum = this._minQueryLength;
     if (minimum === 0) return true;
     const trimmed = query.trim();
@@ -1858,30 +1673,30 @@ export class LyraCombobox<
   }
 
   /** A threshold close keeps the editing draft; ordinary dismissal has different reset semantics. */
-  private enforceMinimumQuery(preserveDraft: boolean): void {
-    if (this.meetsMinimumQuery(this.query)) return;
-    const abort = this.detachSourceRequest();
-    const token = this.sourceToken;
-    this.refreshQueued = false;
+  #enforceMinimumQuery(preserveDraft: boolean): void {
+    if (this.#meetsMinimumQuery(this.query)) return;
+    const abort = this.#detachSourceRequest();
+    const token = this.#sourceToken;
+    this.#refreshQueued = false;
     this.sourceLoading = false;
     this.sourceFailed = false;
-    this.sourceResult = undefined;
+    this.#sourceResult = undefined;
     if (this.asyncRows.length) this.asyncRows = [];
     if (this.rowHtml.size) this.rowHtml = new Map();
-    this._sourceTotal = 0;
-    this._sourceTruncated = false;
+    this.#sourceTotal = 0;
+    this.#sourceTruncated = false;
     this.activeIndex = -1;
     abort?.abort();
     // Retire old transient state before an abort listener can install newer work.
-    if (token !== this.sourceToken || this.meetsMinimumQuery(this.query)) return;
-    this.closeCleanupPending = false;
-    if (preserveDraft) this.explicitInputValue = true;
-    this.minimumQueryClosePending ||= this.open;
+    if (token !== this.#sourceToken || this.#meetsMinimumQuery(this.query)) return;
+    this.#closeCleanupPending = false;
+    if (preserveDraft) this.#explicitInputValue = true;
+    this.#minimumQueryClosePending ||= this.open;
     this.open = false;
     this.listboxHidden = true;
     this.listboxRendered = false;
     this.listboxPositioned = false;
-    this.popupController.cancel();
+    this.listbox.popup.cancel();
   }
 
   set maxRender(next: number) {
@@ -1892,12 +1707,12 @@ export class LyraCombobox<
 
   /** Provider-side match count for the latest accepted source response, before component caps. */
   get sourceTotal(): number {
-    return this._sourceTotal;
+    return this.#sourceTotal;
   }
 
   /** Whether the latest response contained or reported more rows than the bounded retained set. */
   get sourceTruncated(): boolean {
-    return this._sourceTruncated;
+    return this.#sourceTruncated;
   }
 
   /** Structured rows corresponding to the current selection, including opaque async-row data.
@@ -1907,145 +1722,40 @@ export class LyraCombobox<
    * options or async rows is deferred until that source resolves; a later `value` write, user
    * commit or form reset drops the deferred write. Read rows remain detached snapshots. */
   get selectedRows(): ComboboxSourceRow[] {
-    return this.resolveSelectedRowSlots()
-      .filter((row): row is ComboboxSourceRow => row != null)
-      .map((row) => {
-        const option = this.sourceOptionsByRow.get(row);
-        return { ...row, ...(option ? this.adornments.get(option) : {}) };
-      });
-  }
-
-  /** Same lookup as `selectedRows`, but keeps one slot per `_selected` entry -- `undefined` where
-   *  nothing resolves -- so a caller needing index alignment with `value` (the `data` field of
-   *  `input`/`change`/`lr-change`'s detail) never has to guess which value a dropped row
-   *  belonged to. */
-  private resolveSelectedRowSlots(
-    values: readonly string[] = this.committed,
-    proposed?: ComboboxSourceRow,
-  ): Array<ComboboxSourceRow | undefined> {
-    if (values === this._selected && this.multiple && proposed === undefined) {
-      return this.multipleOccurrences.map((occurrence, index) => this.rowForOccurrence(occurrence, values[index]!));
-    }
-    let rows: Map<string, ComboboxSourceRow> | undefined;
-    return values.map(value => {
-      if (proposed?.value === value) return proposed;
-      if (!this.source && !this.multiple && this.singleSelectedOption?.value === value) {
-        return this.rowForOption(this.singleSelectedOption, false);
-      }
-      return this._selectedRowCache.get(value) ?? (rows ??= this.rowsByValue(new Set(values))).get(value);
-    });
-  }
-
-  private get multipleOccurrences(): readonly (ComboboxOccurrence | undefined)[] {
-    const catalog = this.source ? this.asyncRows : this.options;
-    return this.memo.get('multipleOccurrences', [catalog, this._selected, this.multiplePreferences], () => {
-      if (!this._selected.length) return [];
-      const requested = new Set(this._selected);
-      const queue = new OccurrenceQueue<ComboboxOccurrence>(catalog, row => row.value, { accept: value => requested.has(value) });
-      const preferred = this._selected.map((value, index) => {
-        const occurrence = this.multiplePreferences[index];
-        if (occurrence?.value !== value) return undefined;
-        if (queue.claim(occurrence)) return occurrence;
-        if (!this.source || isLyraOptionElement(occurrence)) return undefined;
-        const match = queue.remaining(value).find(row => row.label === occurrence.label && Object.is(row.data, occurrence.data));
-        if (match) queue.claim(match);
-        return match ?? occurrence;
-      });
-      return this._selected.map((value, index) => preferred[index] ?? queue.take(value));
-    });
-  }
-
-  private rowForOccurrence(
-    occurrence: ComboboxOccurrence | undefined,
-    value: string,
-  ): ComboboxSourceRow | undefined {
-    if (isLyraOptionElement(occurrence)) return this.rowForOption(occurrence, false);
-    return occurrence ?? this._selectedRowCache.get(value);
-  }
-
-  /** Every value in `multiple` mode, else only the first: earlier multiple history stays hidden. */
-  private get committed(): readonly string[] {
-    return this.multiple ? this._selected : this._selected.slice(0, 1);
-  }
-
-  /** The first current row per value, independent of the current suggestion filter. */
-  private rowsByValue(values: ReadonlySet<string>): Map<string, ComboboxSourceRow> {
-    const rows = this.source
-      ? new Map<string, ComboboxSourceRow>()
-      : this.localRowsByValue(values, this.options);
-    for (const row of this.asyncRows) {
-      if (values.has(row.value) && !rows.has(row.value)) rows.set(row.value, row);
-    }
-    return rows;
-  }
-
-  /** Resolve first occurrences using cheap value reads; only requested rows need full snapshots. */
-  private localRowsByValue(values: ReadonlySet<string>, options: readonly LyraOption[]): Map<string, ComboboxSourceRow> {
-    const rows = new Map<string, ComboboxSourceRow>();
-    if (values.size === 0) return rows;
-    for (const option of options) {
-      const value = option.value;
-      if (values.has(value) && !rows.has(value)) rows.set(value, this.rowForOption(option, false));
-    }
-    return rows;
+    return this.catalog.selectedRows;
   }
 
   set selectedRows(next: readonly ComboboxSourceRow[]) {
-    markVetoGuardWrite(this.selectionGuard);
-    const values: string[] = [];
-    const seen = new Set<string>();
-    if (isRuntimeArray(next)) {
-      for (const candidate of next) {
-        let value: unknown;
-        try {
-          value = candidate?.value;
-        } catch {
-          continue;
-        }
-        if (typeof value !== 'string' || seen.has(value)) continue;
-        seen.add(value);
-        values.push(value);
-      }
+    if (this.catalog.setSelectedRows(next)) {
+      this.#sourceWarmed = true;
+      this.#runSource('');
     }
-    if (values.length > 0 && !this.hasSelectionSourceRows) {
-      this.pendingSelectedRowValues = values;
-      if (this.source && this.isConnected) {
-        this._sourceWarmed = true;
-        this.runSource('');
-      }
-      return;
-    }
-    this.pendingSelectedRowValues = undefined;
-    this.applySelectedRowValues(values);
   }
 
-  private get barredFromValidation(): boolean {
+  get #barredFromValidation(): boolean {
     return isBarredFromValidation(this, this.internals);
   }
 
-  private syncValidatorAttributeObserver(): void {
+  #syncValidatorAttributeObserver(): void {
     this.validatorAttributeObserver?.();
     this.validatorAttributeObserver = this.isConnected
       ? observeValidatorAttributes(this, this.validators, () => {
-          this.updateValidity();
+          this.#updateValidity();
           this.validityRevision++;
         })
       : undefined;
   }
 
-  private updateValidity(): void {
-    if (this.barredFromValidation) {
-      // A barred control reports no violation at all, exactly like a native disabled `<select>` --
-      // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required
-      // comboboxes, and with it the documented `:state(user-invalid)` error styling. Configured
-      // validators are barred with it, exactly as the intrinsic constraint is.
+  #updateValidity(): void {
+    if (this.#barredFromValidation) {
+      // Barred controls skip validators and clear stale flags such as valueMissing.
       this.validityController.setValidity({});
-      this.syncCustomStates();
+      this.#syncCustomStates();
       return;
     }
     const flags: ValidityStateFlags = {};
     let message: IntrinsicValidityMessage = '';
-    if (this.required && this._selected.length === 0) {
+    if (this.required && this.catalog.selected.length === 0) {
       flags.valueMissing = true;
       message = () => this.localize('comboboxRequired');
     }
@@ -2053,55 +1763,45 @@ export class LyraCombobox<
     if (configured.flags) Object.assign(flags, configured.flags);
     if (configured.message) message = configured.message;
     this.validityController.setValidity(flags, message);
-    this.syncCustomStates();
+    this.#syncCustomStates();
   }
 
   /**
-   * The implementation is shared with every other form-associated
-   * control in the library — see `internal/custom-states.ts`; this component drives
-   * `ElementInternals` directly rather than through the `FormAssociated` mixin (its value is a
-   * `string[]` in `multiple` mode, which that string-value mixin cannot carry), so it calls the
-   * helper itself. `touched` is this component's own interaction flag, already set by the filter
-   * input's blur, so the `user-*` pair stays off a pristine control the way native
-   * `:user-invalid` does.
+   * Multiple selection needs array values, so this control drives ElementInternals directly. Gate
+   * the user-validity states from `internal/custom-states.ts` on interaction.
    */
-  private syncCustomStates(): void {
+  #syncCustomStates(): void {
     syncValidityStates(this.internals, {
       required: this.required,
       hasInteracted: this.touched,
-      barred: this.barredFromValidation,
+      barred: this.#barredFromValidation,
     });
-    setCustomState(this.internals, 'blank', this._selected.length === 0);
+    setCustomState(this.internals, 'blank', this.catalog.selected.length === 0);
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
-    this.syncLoadingStates();
+    this.#syncLoadingStates();
   }
 
   /** Whether the latest render showed the listbox's loading row (`showing-loading-row`). */
-  private loadingRowShown = false;
+  #loadingRowShown = false;
 
-  private syncLoadingStates(): void {
-    setCustomState(this.internals, 'loading', this.pending);
-    setCustomState(this.internals, 'showing-loading-row', this.loadingRowShown);
+  #syncLoadingStates(): void {
+    setCustomState(this.internals, 'loading', this.#pending);
+    setCustomState(this.internals, 'showing-loading-row', this.#loadingRowShown);
   }
 
-  private syncFormValue(): void {
-    const state = JSON.stringify(this._selected);
+  #syncFormValue(): void {
+    const state = JSON.stringify(this.catalog.selected);
     if (this.multiple) {
-      // A FormData form value submits under the keys baked into the FormData
-      // itself, bypassing the element's own `name` the way a plain string
-      // value would use it -- so an unnamed multi-select must contribute
-      // nothing (matching a nameless native `<select multiple>`) rather than
-      // inventing a shared key that would merge with any other unnamed
-      // combobox in the same form.
+      // FormData submits its own keys. An unnamed multi-select must contribute no entries.
       if (!this.name) {
         this.internals.setFormValue(null, state);
         return;
       }
       const fd = new FormData();
-      for (const v of this._selected) fd.append(this.name, v);
+      for (const v of this.catalog.selected) fd.append(this.name, v);
       this.internals.setFormValue(fd, state);
     } else {
-      this.internals.setFormValue(this._selected[0] ?? '', state);
+      this.internals.setFormValue(this.catalog.selected[0] ?? '', state);
     }
   }
 
@@ -2109,41 +1809,16 @@ export class LyraCombobox<
    *  `<fieldset disabled>`'s inherited state -- mirrors native `<input>`, whose
    *  own `disabled` IDL property/attribute is never mutated by a fieldset. */
   get effectiveDisabled(): boolean {
-    return this.disabled || this._fieldsetDisabled;
+    return this.disabled || this.#fieldsetDisabled;
   }
 
   formResetCallback(): void {
-    // A reset form is pristine again, so the `user-*` states stop matching even though a required
-    // combobox is immediately invalid once more. The `value` write below re-runs updateValidity()
-    // (and therefore syncCustomStates()) with this flag already cleared.
+    // Clear interaction before validating reset values so required fields stay pristine.
     this.touched = false;
-    this._restoredStateActive = false;
-    this._valueDirty = false;
-    // A deferred `selectedRows` write waiting for its rows is superseded by the reset selection.
-    this.pendingSelectedRowValues = undefined;
-    const resetValues =
-      this.explicitDefault || this._defaultSelected.length > 0
-        ? this._defaultSelected
-        : this.options
-            .filter((option) => wasOptionInitiallySelected(option))
-            .map((option) => option.value);
-    if (this._defaultSelected.length === 0 && resetValues.length > 0)
-      this._defaultSelected = [...resetValues];
-    const defaultOptions = this.explicitDefault ? [] : this.options.filter(
-      (option) => option.defaultSelected || wasOptionInitiallySelected(option),
-    );
-    this.setValue(
-      this.multiple ? resetValues : resetValues.slice(0, 1),
-      false,
-      defaultOptions[0],
-      defaultOptions,
-    );
-    for (const option of this.options) {
-      option[RESET_OPTION_SELECTED_FROM_OWNER](option.selected);
-    }
+    this.catalog.reset();
     this.query = '';
-    this.explicitInputValue = false;
-    this.textEdited = false;
+    this.#explicitInputValue = false;
+    this.#textEdited = false;
   }
   formStateRestoreCallback(
     state: string | File | FormData | null,
@@ -2163,10 +1838,9 @@ export class LyraCombobox<
         // Malformed persisted state restores an empty selection.
       }
     }
-    // `.slice(0, 1)` -- not `selected[0] ?? ''` -- so "nothing was ever submitted" stays an empty
-    // array (clear) rather than the sentinel `''`, which is now a real candidate value.
-    this.assignValue(this.multiple ? selected : selected.slice(0, 1));
-    this._restoredStateActive = true;
+    // Slicing preserves an empty selection even when an empty string is a valid option.
+    this.#assignValue(this.multiple ? selected : selected.slice(0, 1));
+    this.catalog.restored = true;
   }
   /**
    * Called by the browser when an ancestor `<fieldset disabled>` toggles.
@@ -2177,32 +1851,27 @@ export class LyraCombobox<
   formDisabledCallback(disabled: boolean): void {
     if (this.validityController?.reflectingDisabled) return;
     const wasDisabled = this.effectiveDisabled;
-    this._fieldsetDisabled = disabled;
+    this.#fieldsetDisabled = disabled;
     if (wasDisabled === this.effectiveDisabled) return;
     if (disabled) void this.hide();
     // Cascaded disablement bars constraint validation exactly like the control's own `disabled`.
-    this.updateValidity();
+    this.#updateValidity();
     this.requestUpdate();
   }
-  private markInteracted = (): void => {
+  #markInteracted = (): void => {
     if (this.touched) return;
     this.touched = true;
-    this.updateValidity();
-    this.syncCustomStates();
+    this.#updateValidity();
   };
   checkValidity(): boolean {
-    // Recomputed at call time, like a native control: `validators` is a plain JS array whose
-    // entries can start failing without any property on this host changing, so a check that read
-    // only the last published state would answer from a stale snapshot.
-    return this.validityController.checkValidity(() => this.updateValidity());
+    // Validators can change their answers without any reactive property changing.
+    return this.validityController.checkValidity(() => this.#updateValidity());
   }
   reportValidity(): boolean {
     return this.validityController.reportValidity(() => {
-      // A control barred from constraint validation (disabled, readonly) reports valid without a
-      // submit-style interaction, so it is not marked interacted either.
-      if (!this.barredFromValidation) this.touched = true;
-      this.updateValidity();
-      this.syncCustomStates();
+      // Barred controls report valid without marking interaction.
+      if (!this.#barredFromValidation) this.touched = true;
+      this.#updateValidity();
     });
   }
 
@@ -2222,775 +1891,159 @@ export class LyraCombobox<
    */
   setCustomValidity(message: string): void {
     this.validityController.setCustomValidity(message ?? '');
-    this.syncCustomStates();
+    this.#syncCustomStates();
   }
 
   override disconnectedCallback(): void {
-    markVetoGuardWrite(this.selectionGuard);
-    this.selectedWrites.clear();
+    this.catalog.cancelWrites();
     this.listboxHidden = true;
-    this.releaseExternalDescription();
-    this.popupController.cancel();
+    this.#releaseExternalDescription();
+    this.listbox.popup.cancel();
     this.listboxPositioned = false;
     this.validatorAttributeObserver?.();
     this.validatorAttributeObserver = undefined;
     super.disconnectedCallback();
-    this.invalidateListboxPositioning();
+    this.listbox.invalidate();
     // Cancel any in-flight source request so its fetch is aborted on disconnect.
-    const abort = this.detachSourceRequest();
+    const abort = this.#detachSourceRequest();
     this.sourceLoading = false;
     abort?.abort();
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
-    // Reset so a reconnect (e.g. a drag-drop reparent) re-triggers
-    // `updated()`'s `open`-driven branch -- without this, `open` stays
-    // `true` across the disconnect/reconnect and `changed.has('open')` never
-    // fires again, leaving the listbox rendered open with no positioning and
-    // no outside-click listener.
+    this.listbox.detach();
+    // Reset open so a reparented popup will rebind positioning and outside presses on reopening.
     this.open = false;
   }
 
-  private collectOptions = (e: Event): void => {
-    this.collectOptionsFromSlot(e.target as HTMLSlotElement);
-  };
-
-  /**
-   * Reads the default slot's currently assigned `<lr-option>` elements and applies them --
-   * wired as the `slotchange` handler (via `collectOptions`) for every later mutation, and called
-   * once more from `firstUpdated()` (see `collectInitialSlotAssignment`) to cover an environment,
-   * or a real-browser timing race, where the slot's initial assignment never fires `slotchange`.
-   * Idempotent over an unchanged assigned-element set: `previous` below is an identity set of the
-   * options already applied, so a second call that reads back the same elements finds nothing new
-   * to seed and falls through to the harmless `reflectSelected()` re-sync at the end.
-   */
-  private collectOptionsFromSlot(slot: HTMLSlotElement): void {
-    const previous = new Set(this.options);
-    this.optionsObserved = true;
-    this.options = slot
-      .assignedElements({ flatten: true })
-      .filter(isLyraOptionElement);
-    this.adornments.clear();
-    this.normalizeActiveIndex();
-    this.applyPendingSelectedRows();
-    if (this.explicitDefault) {
-      this.reflectSelected();
-      return;
-    }
-    if (!this._defaultCaptured) {
-      this._defaultCaptured = true;
-      const allLive = this.options.filter((option) => option.selected);
-      const defaults = authoredDefaultOptions(this.options, this.multiple);
-      const live = this.multiple ? allLive : allLive.slice(0, 1);
-      const initialLive = this.options
-        .filter((option) => wasOptionInitiallySelected(option));
-      const optionDirty = this.options.some((option) =>
-        isOptionSelectedDirty(option)
-      );
-      const dirtySelected = this.options.filter(
-        (option) => isOptionSelectedDirty(option) && option.selected
-      );
-      this._defaultSelected = (defaults.length > 0
-        ? defaults
-        : initialLive.length > 0 ? initialLive : live).map((option) => option.value);
-      const fromDefaults = defaults.length > 0;
-      const initial = optionDirty
-        ? this.multiple
-          ? allLive
-          : dirtySelected.length > 0
-          ? dirtySelected.slice(-1)
-          : live
-        : fromDefaults
-        ? defaults
-        : live;
-      if (initial.length && !this._restoredStateActive && !this._valueDirty) {
-        this.setValue(initial.map((option) => option.value), !fromDefaults || optionDirty, initial[0], initial);
-        return;
-      }
-      if (optionDirty) this._valueDirty = true;
-    } else {
-      // Options slotted in after the first pass (e.g. a lazily-populated
-      // list appended post-connect) still declare selection the same way a
-      // native `<select><option selected>` would -- seed newly-arrived ones
-      // into the live selection instead of letting reflectSelected() below
-      // strip their `selected` attribute back off.
-      const newDefaults = this.options.filter(
-        (option) => !previous.has(option) && option.defaultSelected
-      );
-      const newLive = this.options.filter(
-        (option) =>
-          !previous.has(option) && option.selected && !option.defaultSelected
-      );
-      this.refreshOptionDefaults();
-      const eligible = this._restoredStateActive ? [] : [
-        ...(!this._valueDirty ? newDefaults : []),
-        ...newLive,
-      ];
-      if (eligible.length) {
-        if (this.multiple) {
-          const occurrences = this.multipleOccurrences;
-          const selected = new Set(occurrences);
-          const additions = eligible.filter((option) => !selected.has(option));
-          this.setValue(
-            [...this._selected, ...additions.map((option) => option.value)],
-            newLive.length > 0,
-            undefined,
-            [...occurrences, ...additions],
-          );
-        } else {
-          const newest = eligible[eligible.length - 1]!;
-          this.setValue(newest.value, newLive.length > 0, newest);
-        }
-        return;
-      }
-    }
-    this.reflectSelected();
-  }
-
-  private refreshOptionDefaults(): void {
-    if (this.explicitDefault) return;
-    const defaults = authoredDefaultOptions(this.options, this.multiple);
-    this._defaultSelected = defaults.map((option) => option.value);
-    if (!this._valueDirty && !this._restoredStateActive) {
-      this.setValue(this._defaultSelected, false, defaults[0], defaults);
-    }
-  }
-
-  private callbackRefreshEpoch = 0;
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === undefined) this.callbackRefreshEpoch = (this.callbackRefreshEpoch ?? 0) + 1;
+    if (args[0] === undefined && this.catalog) this.catalog.epoch++;
     super.requestUpdate(...args);
   }
-  private readonly memo = new OptionCatalogMemo();
-  private readonly adornments = new OptionAdornmentCache<LyraOption>();
 
-  private get selectedLabels(): string {
-    return this.memo.get('selectedLabels', [
-      this._selected, this.options, this.asyncRows, this.source, this.sourceEverSettled, this.optionsObserved,
-      this.getUnknownLabel, this.loading, this.effectiveLocale, this.strings, this.callbackRefreshEpoch,
-    ], () => getListFormat(this.effectiveLocale, { type: 'unit' }).format(this._selected.map((value, index) => this.labelFor(value, index))));
-  }
-
-  private get optionIndex() {
-    return this.memo.get('index', [this.options], () => {
-      const values = new Map<string, LyraOption>();
-      for (const option of this.options) if (!values.has(option.value)) values.set(option.value, option);
-      return { values, members: new Set(this.options) };
-    });
-  }
-  private get asyncIndex() {
-    return this.memo.get('asyncIndex', [this.asyncRows], () => {
-      const values = new Map<string, ComboboxSourceRow>();
-      for (const row of this.asyncRows) if (!values.has(row.value)) values.set(row.value, row);
-      return values;
-    });
-  }
-  private get searchCorpus() {
-    // Option text is read defensively: a script write of `null` must not break filtering.
-    const text = (candidate: unknown): string => (typeof candidate === 'string' ? candidate : '');
-    return this.memo.get('corpus', [this.options, this.effectiveLocale], () => this.options.map(option => ({
-      label: foldSearchText(text(option.label), this.effectiveLocale),
-      search: foldSearchText(text(option.searchText), this.effectiveLocale),
-      value: foldSearchText(text(option.value), this.effectiveLocale),
-    })));
-  }
-  private readonly selectedWrites = new SelectedWriteQueue<LyraOption>(writes => {
-    if (!this.isConnected) return;
-    const members: ReadonlySet<ComboboxOccurrence> = this.optionIndex.members;
-    if (this.multiple) {
-      const next = resolveMultipleSelectedWrites(this._selected, this.multipleOccurrences, writes, option => members.has(option));
-      this.setValue(next.values, true, undefined, next.occurrences);
-    } else {
-      const { value, option } = resolveSingleSelectedWrite(
-        { value: this._selected[0], option: this.singleSelectedOption }, writes, candidate => members.has(candidate),
-      );
-      this.setValue(value === undefined ? [] : value, true, option);
-    }
-  });
-
-  private optionRefreshPending = false;
-
-  private onOptionChange = (e: Event): void => {
-    e.stopPropagation();
-    const option = e.composedPath().find(isLyraOptionElement);
-    if (isOptionSelectedWrite(e) && isLyraOptionElement(option) && this.optionIndex.members.has(option)) {
-      this._valueDirty = true; this._restoredStateActive = false;
-      markVetoGuardWrite(this.selectionGuard);
-      this.selectedWrites.record(option, { selected: option.selected, value: option.value });
-      return;
-    }
-    if (isLyraOptionElement(option)) this.adornments.refresh(option);
-    // Many options notify together during mounting or a catalog metadata refresh. Reconcile the
-    // complete catalog once per microtask batch; live selected writes use their own batched reconciliation.
-    if (this.optionRefreshPending) return;
-    this.optionRefreshPending = true;
-    queueMicrotask(() => {
-      this.optionRefreshPending = false;
-      this.options = [...this.options];
-      this.refreshOptionDefaults();
-      this.reflectSelected();
-      this.normalizeActiveIndex();
-    });
-  };
-
-  private reflectSelected(): void {
-    const value = this._selected[0];
-    const first = this.multiplePreferences[0];
-    if (!this.multiple && isLyraOptionElement(first) && first.value === value && this.optionIndex.members.has(first)) {
-      this.singleSelectedOption = first;
-    }
-    if (!this.singleSelectedOption || !this.optionIndex.members.has(this.singleSelectedOption) || this.singleSelectedOption.value !== value) {
-      this.singleSelectedOption = value === undefined ? undefined : this.optionIndex.values.get(value);
-    }
-    const selected = this.multiple ? new Set(this._selected) : undefined;
-    for (const option of this.options) {
-      option[SET_OPTION_SELECTED_FROM_OWNER](selected ? selected.has(option.value) : option === this.singleSelectedOption);
-    }
-  }
-
-  private labelFor(value: string, occurrenceIndex?: number): string {
-    // Free-text mode commits the text itself, so the value is its own label.
-    if (this.commitsText) return value;
-    // An explicitly blank (or whitespace-only) label carries no useful information -- fall
-    // through to the next candidate (ultimately the raw value) exactly as a missing label would,
-    // rather than rendering/announcing an empty segment.
-    const nonBlank = (label: string | undefined): string | undefined =>
-      label !== undefined && label.trim().length > 0 ? label : undefined;
-    // The unmatched-value hook wins outright, and only for a value that is genuinely unmatched:
-    // `getTag` cannot serve this case because it is handed a matched option, which by definition
-    // does not exist here. It stays ahead of the label cache so the hook can never be shadowed by
-    // a cached raw string -- `pickRow()` keeps a synthetic row out of that cache precisely so the
-    // two can never disagree about whether a value is unmatched.
-    if (this.getUnknownLabel && this.isUnknownValue(value)) {
-      // Caller code: a throwing hook or a non-string return falls back like a blank one.
-      let candidate: unknown;
-      try {
-        candidate = this.getUnknownLabel(value);
-      } catch {
-        candidate = undefined;
-      }
-      const override = typeof candidate === 'string' ? nonBlank(candidate) : undefined;
-      if (override !== undefined) return override;
-    }
-    // One fallback still sits ahead of the raw value itself: a `source` combobox whose async
-    // catalogue has never resolved even once (see `sourceEverSettled`) has no way yet to know
-    // whether `value` matches anything, so showing the raw value here -- machine key, numeric id,
-    // whatever it is -- would be exactly the untranslated flash the unknown-value badge exists to
-    // avoid, just without the badge (`isUnknownValue()` also suppresses over this same window, so
-    // the badge cannot compensate). A resolved-but-still-unmatched value falls all the way through
-    // to the raw value below, same as always.
-    return (
-      (occurrenceIndex === undefined ? undefined : nonBlank(this.multipleOccurrences[occurrenceIndex]?.label)) ??
-      (!this.source && !this.multiple && this.singleSelectedOption?.value === value ? nonBlank(this.singleSelectedOption.label) : undefined) ??
-      nonBlank(this._selectedLabelCache.get(value)) ??
-      nonBlank(this.optionIndex.values.get(value)?.label) ??
-      nonBlank(this.asyncIndex.get(value)?.label) ??
-      (!this.multiple && value === '' && this.source ? nonBlank(this._selectedRowCache.get(value)?.label) : undefined) ??
-      (this.loading || (this.source && !this.sourceEverSettled)
-        ? this.statusText('loading', this.loadingText)
-        : undefined) ??
-      value
-    );
-  }
-
-  /**
-   * Whether a committed value matches no currently-known row -- a stale value from before its
-   * option/row disappeared, or a programmatic `value` assignment that never matched anything.
-   * Drives the dashed/italic "not in catalog" presentation in `render()`, so a genuinely
-   * unresolved value never leaks its raw string with no explanation, while `labelFor()` keeps the
-   * raw value itself fully reachable.
-   *
-   * Suppressed entirely until a `source` combobox's async fetch has settled at least once (see
-   * `sourceEverSettled`): from mount through the debounce delay and the in-flight call itself,
-   * simply hasn't had a chance to populate `asyncRows` yet, which is "not yet known", not
-   * "genuinely unknown" -- the private `sourceLoading` flag alone would miss the debounce-delay
-   * span before the request even starts, which is exactly the window `labelFor()`'s own
-   * loading-placeholder fallback needs this to agree with. Also suppressed while the public
-   * `loading` property is `true`, for a consumer mounting `<lr-option>` children asynchronously
-   * itself with no `source` involved -- see `loading`.
-   *
-   * Checked against the same four sources as `labelFor()`, but as a plain existence test rather
-   * than a label lookup, so a real match with a deliberately blank label is never misreported as
-   * unknown. `_selectedLabelCache` also covers `allowCustomValue`'s committed text (cached against
-   * itself in `commitCustomValue()`) -- a sanctioned "not from the option list" value, not a stale
-   * one, so it must never show this badge.
-   */
-  private isUnknownValue(value: string): boolean {
-    if (this.commitsText || value === '' || (!this.source && !this.optionsObserved)) return false;
-    if (this.loading || (this.source && !this.sourceEverSettled)) return false;
-    return !(
-      (!this.source && !this.multiple && this.singleSelectedOption?.value === value) ||
-      this._selectedLabelCache.has(value) ||
-      this.optionIndex.values.has(value) ||
-      this.asyncIndex.has(value)
-    );
-  }
-
-  private rowForOption(option: LyraOption, withAdornments = true): ComboboxSourceRow {
-    const adornments = withAdornments ? this.adornments.get(option) : {};
-    const row: ComboboxSourceRow = {
-      value: option.value,
-      label: option.label || option.value,
-      sub: option.sub || undefined,
-      dotColor: option.dotColor || undefined,
-      title: option.title || undefined,
-      group: option.group || undefined,
-      disabled: !isCatalogOptionAvailable(option, this),
-      // By reference, never cloned -- `option.data` is opaque caller payload, the light-DOM
-      // counterpart to an async source row's own `data` field.
-      data: option.data,
-      ...(adornments.start === undefined ? {} : { start: adornments.start }),
-      ...(adornments.end === undefined ? {} : { end: adornments.end }),
-    };
-    this.sourceOptionsByRow.set(row, option);
-    return row;
-  }
-
-  private get hasSelectionSourceRows(): boolean {
-    return (this.source ? this.asyncRows.length : this.options.length) > 0;
-  }
-
-  private applySelectedRowValues(values: readonly string[]): void {
-    const requested = new Set(values);
-    const rowsByValue = this.source
-      ? this.rowsByValue(requested)
-      : this.localRowsByValue(requested, this.options);
-    const rows = values
-      .map((value) => rowsByValue.get(value))
-      .filter((row): row is ComboboxSourceRow => row !== undefined);
-    // `limited` is already capped to at most one row in single mode, so mapping it directly --
-    // rather than `limited[0]?.value ?? ''` -- commits an empty array, not the sentinel `''`, when
-    // nothing matched.
-    const limited = this.multiple ? rows : rows.slice(0, 1);
-    this.assignValue(limited.map((row) => row.value));
-    for (const row of limited) this._selectedRowCache.set(row.value, row);
-  }
-
-  private applyPendingSelectedRows(acceptEmptySource = false): boolean {
-    if (
-      this.pendingSelectedRowValues === undefined ||
-      (!acceptEmptySource && !this.hasSelectionSourceRows)
-    ) {
-      return false;
-    }
-    const values = this.pendingSelectedRowValues;
-    this.pendingSelectedRowValues = undefined;
-    this.applySelectedRowValues(values);
-    return true;
-  }
-
-  /**
-   * Synthetic rows standing in for committed values that no option or async row claims.
-   *
-   * Opt-in, and derived fresh from the current `value` on every render -- never stored -- so the
-   * row appears exactly while the value is genuinely unmatched and vanishes the moment a real row
-   * claims it. Without it, a committed out-of-list value is visible on the trigger but absent from
-   * the listbox, so a user who opens the listbox has no way back to the value they arrived with.
-   *
-   * Filtered by the active query, exactly like `createRow` is: a row that survives a query it does
-   * not match would both mislead (the user typed `zzz` and is shown `ghost`) and suppress the
-   * "no matches" copy forever, since `render()` derives that branch from the rendered row count.
-   * An empty query keeps every unmatched value's row. The fold is the default substring one rather
-   * than the author's `filter` hook, which is typed against a real `<lr-option>` this row has none
-   * of.
-   */
-  private get unknownRows(): ComboboxSourceRow[] {
-    if (!this.withUnknownOption) return [];
-    const locale = this.effectiveLocale;
-    const query = prepareNeedle(this.query, locale);
-    return this.committed
-      .flatMap((value) => {
-        if (!this.isUnknownValue(value)) return [];
-        const row = {
-          value,
-          label: this.labelFor(value),
-          badge: this.localize('notInCatalog'),
-          unknownValue: value,
-        };
-        return [row];
-      })
-      .filter(
-        (row) =>
-          !query ||
-          foldSearchText(row.label, locale).includes(query) ||
-          foldSearchText(row.value, locale).includes(query)
-      );
-  }
-
-  /** Synthetic action shown only when the current nonempty query has no exact label/value match. */
-  private get createRow(): ComboboxSourceRow | undefined {
-    if (!this.allowCreate) return undefined;
-    const inputValue = this.query.trim();
-    if (!inputValue) return undefined;
-    const locale = this.effectiveLocale;
-    const folded = foldSearchText(inputValue, locale);
-    const exact = this.source
-      ? this.memo.get('asyncExact', [this.asyncRows, locale], () => new Set(this.asyncRows.flatMap(row => [foldSearchText(row.value, locale), foldSearchText(row.label, locale)]))).has(folded)
-      : this.searchCorpus.some(row => row.value === folded || row.label === folded);
-    if (exact) return undefined;
-    return {
-      value: inputValue,
-      label: this.localize('comboboxCreate', undefined, { value: inputValue }),
-      createInput: inputValue,
-    };
-  }
-
-  /** Cap source identities before projecting local option data and cloning adornments. */
-  private capRows<T extends ComboboxOccurrence>(all: readonly T[], activeValue?: string): { rows: readonly T[]; overflow: number } {
-    const occurrences = this.multiple ? this.multipleOccurrences : undefined;
-    return this.memo.get('capRows', [all, this.maxRender, this._selected, occurrences, activeValue], () => {
-      const selected = new Set(this.committed);
-      const selectedOccurrences = new Set(occurrences);
-      const retained = occurrences
-        ? all.filter(row => selectedOccurrences.has(row))
-        : all.filter(row => selected.has(row.value));
-      const active = activeValue === undefined ? undefined : all.find(row => row.value === activeValue);
-      return capOptionRows(all, this.maxRender, active ? [active, ...retained] : retained);
-    });
-  }
-
-  private navigableRows(rows: readonly ComboboxSourceRow[]): readonly ComboboxSourceRow[] {
-    return this.memo.get('navigableRows', [rows], () => rows.filter(row => !row.disabled));
-  }
-
-  /** Filtered suggestions capped to `maxRender`, keeping the current selection visible. */
-  private lastRenderedRows: readonly ComboboxSourceRow[] = [];
-  private get renderedRows(): { rows: readonly ComboboxSourceRow[]; overflow: number } {
+  get #renderedRows(): { rows: readonly ComboboxSourceRow[]; overflow: number } {
     // A server request keeps its slotted options visible. Other pending lists render only status.
-    if (this.sourceErrorShown || this.sourceRowsAreStale || (!this.serverRequests && this.pending)) {
+    if (this.#sourceErrorShown || this.#sourceRowsAreStale || (!this.#serverRequests && this.#pending)) {
       return { rows: [], overflow: 0 };
     }
-    const active = this.navigableRows(this.lastRenderedRows)[this.activeIndex]?.value;
-    const result = this.memo.get('renderedRows', [this.callbackRefreshEpoch, this.options, this.asyncRows, this.source, this.query,
-      this._selected, this.multiple, this.multiplePreferences, this.maxRender, this._sourceTotal, this.withUnknownOption,
-      this.allowCreate, this.filter, this.server, this.getUnknownLabel, this.loading, this.sourceEverSettled,
-      this.effectiveLocale, this.strings, active], () => this.computeRenderedRows(active));
-    this.lastRenderedRows = result.rows;
-    return result;
+    return this.catalog.renderedRows(this.activeIndex);
   }
 
-  private computeRenderedRows(active?: string): { rows: readonly ComboboxSourceRow[]; overflow: number } {
-    let rows: ComboboxSourceRow[];
-    let overflow: number;
-    if (this.source) {
-      const capped = this.capRows(this.asyncRows, active);
-      rows = [...capped.rows]; overflow = capped.overflow;
-      overflow += Math.max(0, this._sourceTotal - this.asyncRows.length);
-    } else {
-      const capped = this.capRows(this.filtered, active);
-      rows = capped.rows.map((option) => this.rowForOption(option));
-      overflow = capped.overflow;
-    }
-    const create = this.createRow;
-    // Synthetic committed values and the create action do not consume the suggestion cap.
-    rows.push(...this.unknownRows);
-    if (create) rows.push(create);
-    const selected = new Set(this.committed);
-    const retained = rows.filter(row => selected.has(row.value));
-    const activeRow = rows.find(row => row.value === active);
-    const bounded = capOptionRows(rows, MAX_RENDER_ROWS, activeRow ? [activeRow, ...retained] : retained);
-    return { rows: bounded.rows, overflow: overflow + bounded.overflow };
+  get #navigable(): readonly ComboboxSourceRow[] {
+    return this.catalog.navigableRows(this.#renderedRows.rows);
   }
 
-  /** Keeps the roving index inside the current source-agnostic enabled-row set without turning an
-   *  untouched `-1` cursor into an implicit selection. Local slot refreshes, option property
-   *  changes, and async responses all pass through this one clamp. */
-  private normalizeActiveIndex(): void {
+  /** Clamp to enabled rows after catalog changes, preserving the untouched cursor at -1. */
+  #normalizeActiveIndex(): void {
     if (this.activeIndex < 0) return;
-    const navigableCount = this.navigableRows(this.renderedRows.rows).length;
+    const navigableCount = this.#navigable.length;
     this.activeIndex = Math.min(this.activeIndex, navigableCount - 1);
   }
 
-  private get filtered(): LyraOption[] {
-    // Server mode: the host already filtered the options it mounted for the current query.
-    if (this.server) return this.options;
-    const locale = this.effectiveLocale;
-    const q = this.filter ? this.query.trim().toLocaleLowerCase(locale) : prepareNeedle(this.query, locale);
-    const selectedLabel = !this.multiple && this._selected[0] !== undefined
-      ? this.labelFor(this._selected[0])
-      : '';
-    const foldedLabel = this.filter ? selectedLabel.toLocaleLowerCase(locale) : foldSearchText(selectedLabel, locale);
-    const effective = q === foldedLabel ? '' : q;
-    if (!effective) return this.options;
-    return this.memo.get('filtered', [this.options, this.filter, effective, locale, this.callbackRefreshEpoch], () => {
-      const filter = this.filter;
-      if (filter) return this.options.filter(option => filter(option, effective));
-      const corpus = this.searchCorpus;
-      return this.options.filter((_option, index) => corpus[index]!.label.includes(effective) || corpus[index]!.search.includes(effective));
-    });
-  }
-
-  /** Whether picks and typed text commit the text itself (`commit="text"`, single-select). */
-  private get commitsText(): boolean {
-    return this.commit === 'text' && !this.multiple;
-  }
-
-  private get displayValue(): string {
-    if (this.multiple || this.open || this.explicitInputValue)
+  get #displayValue(): string {
+    if (this.multiple || this.open || this.#explicitInputValue)
       return this.query;
-    return this._selected[0] !== undefined ? this.labelFor(this._selected[0]) : '';
+    return this.catalog.selected[0] !== undefined ? this.catalog.labelFor(this.catalog.selected[0]) : '';
   }
 
   /**
-   * Emits the cancelable `lr-show`/`lr-hide` veto point for this update's `open` transition.
-   *
-   * It lives here rather than in `updated()` because a veto has to be answered *before* anything
-   * observable happens: `willUpdate()` still runs ahead of render and attribute reflection, so
-   * restoring `open` here leaves the listbox, the reflected attribute and the property agreeing
-   * with each other without a visible open-then-close flash. Keeping it on the `open` transition
-   * (rather than inside `show()`/`hide()`) preserves the existing rule that the lifecycle fires
-   * however `open` changed, including a direct `el.open = true` that bypasses both methods.
+   * Handle `lr-show` and `lr-hide` in willUpdate() so a veto restores `open` before reflection or
+   * paint. This also covers direct property writes.
    */
-  private announceOpenTransition(changed: PropertyValues): void {
-    this.openVetoed = false;
-    this.minimumQueryCloseUnpainted = false;
-    const minimumClose = this.minimumQueryClosePending;
-    this.minimumQueryClosePending = false;
+  #announceOpenTransition(changed: PropertyValues): void {
+    this.#openVetoed = false;
+    this.#minimumQueryCloseUnpainted = false;
+    const minimumClose = this.#minimumQueryClosePending;
+    this.#minimumQueryClosePending = false;
     if (minimumClose && !this.open) {
-      if (!this._isFirstUpdate && changed.has('open') && changed.get('open') === true && this.isConnected) {
+      if (!this.#isFirstUpdate && changed.has('open') && changed.get('open') === true && this.isConnected) {
         emitPopupEvent(this, 'lr-hide', false);
         // A hide listener may explicitly start a new eligible opening.
         if (!this.open) return;
       } else {
-        this.minimumQueryCloseUnpainted = true;
+        this.#minimumQueryCloseUnpainted = true;
         return;
       }
     }
-    const closeAfterPositioningFailure = !this.open && this.closeAfterPositioningFailure;
-    this.closeAfterPositioningFailure = false;
-    if (!changed.has('open') || this._isFirstUpdate || (!this.open && this.interactionBarred)) return;
+    const closeAfterPositioningFailure = !this.open && this.listbox.placementFailed;
+    this.listbox.placementFailed = false;
+    if (!changed.has('open') || this.#isFirstUpdate || (!this.open && this.#interactionBarred)) return;
     // Removal and failed positioning cannot honour a veto: neither can keep a usable listbox open.
     if (!this.isConnected || closeAfterPositioningFailure) {
       emitPopupEvent(this, 'lr-hide', false);
       return;
     }
-    this.openVetoed = this.popupController.announce(this.open, () => {
+    this.#openVetoed = this.listbox.popup.announce(this.open, () => {
       this.open = !this.open;
     });
   }
 
-  /** The query an opening filters by. Free-text mode reopens on the committed text, so the field
-   * stays editable in place rather than blanking into an empty filter. */
-  private get openingQuery(): string {
-    return this.commitsText && !this.textEdited && !this.explicitInputValue ? this._selected[0] ?? '' : this.query;
+  /** Reopen free-text mode with the committed text ready to edit. */
+  get #openingQuery(): string {
+    return this.catalog.commitsText && !this.#textEdited && !this.#explicitInputValue ? this.catalog.selected[0] ?? '' : this.query;
   }
 
   /** Opens the listbox and resolves after `lr-after-show`; a below-minimum query resolves
    * immediately without starting an opening. */
   show(): Promise<void> {
-    if (this.open || this.interactionBarred) return Promise.resolve();
-    const openingQuery = this.openingQuery;
+    if (this.open || this.#interactionBarred) return Promise.resolve();
+    const openingQuery = this.#openingQuery;
     if (this.query !== openingQuery) {
       this.query = openingQuery;
-      if (this.source || this.serverRequests) this.runSource(this.query);
+      this.#runSource();
     }
-    if (!this.meetsMinimumQuery(this.query)) return Promise.resolve();
-    const settled = this.popupController.wait(true);
+    if (!this.#meetsMinimumQuery(this.query)) return Promise.resolve();
+    const settled = this.listbox.popup.wait(true);
     this.open = true;
-    if (!this.open) this.popupController.release('lr-after-show');
+    if (!this.open) this.listbox.popup.release('lr-after-show');
     return settled;
   }
   /** Closes the listbox and resolves after `lr-after-hide`. */
   hide(): Promise<void> {
     if (!this.open) return Promise.resolve();
-    const settled = this.popupController.wait(false);
-    this.closeCleanupPending = true;
+    const settled = this.listbox.popup.wait(false);
+    this.#closeCleanupPending = true;
     this.open = false;
     return settled;
   }
 
-  private finalizeCloseState(): void {
-    if (!this.closeCleanupPending) return;
-    this.closeCleanupPending = false;
+  #finalizeCloseState(): void {
+    if (!this.#closeCleanupPending) return;
+    this.#closeCleanupPending = false;
     this.activeIndex = -1;
-    // Single-select mode only shows `query` while `open` (see `displayValue`
-    // above) -- but dismissing without picking a row (blur, Escape, or an
-    // outside click) previously left an abandoned filter string sitting in
-    // `query` forever, so the *next* reopen would reappear with stale text
-    // and re-filter the list from it. Multiple mode is unaffected: its input
-    // always shows `query` regardless of `open`, by design (a persistent
-    // search box next to the tags).
+    // Discard abandoned single-select filters on dismissal. Multiple mode keeps a visible search
+    // field beside the tags.
     if (!this.multiple) {
       const queryChanged = this.query !== '';
       this.query = '';
-      this.explicitInputValue = false;
-      this.textEdited = false;
+      this.#explicitInputValue = false;
+      this.#textEdited = false;
       if (queryChanged && this.source) {
-        this.sourceResult = undefined;
+        this.#sourceResult = undefined;
         this.asyncRows = [];
         if (this.rowHtml.size) this.rowHtml = new Map();
         this.sourceFailed = false;
-        this._sourceTotal = 0;
-        this._sourceTruncated = false;
+        this.#sourceTotal = 0;
+        this.#sourceTruncated = false;
       }
     }
   }
 
-  private activateListboxOverlay(): void {
-    this.invalidateListboxPositioning();
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.restoreFocusOnClose = true;
-    this.overlayHandle = activateNonmodalOverlay({
-      host: this,
-      panel: () =>
-        this.renderRoot.querySelector('[part="listbox"]') as HTMLElement | null,
-      onEscape: () => void this.hide(),
-      onBackdrop: () => {
-        this.restoreFocusOnClose = false;
-        void this.hide();
-      },
-      restoreFocusTo: this.inputEl ?? null,
-    });
-    this.popupController.bindPointer();
-    this.beginListboxPositioning();
-  }
-
-  private beginListboxPositioning(): void {
-    const anchor = this.renderRoot.querySelector(
-      '[part="combobox"]'
-    ) as HTMLElement | null;
-    const listbox = this.renderRoot.querySelector(
-      '[part="listbox"]'
-    ) as HTMLElement | null;
-    if (anchor && listbox) {
-      const generation = this.positioningGeneration;
-      this.positioningReady = new Promise<boolean>((resolve) => {
-        this.resolvePositioningReady = resolve;
-      });
-      void this.startListboxPositioning(generation, anchor, listbox);
-    }
-  }
-
-  private invalidateListboxPositioning(): void {
-    this.positioningGeneration++;
-    this.cleanup?.();
-    this.cleanup = undefined;
-    this.resolvePositioningReady?.(false);
-    this.resolvePositioningReady = undefined;
-  }
-
-  private resolveCurrentPositioning(positioned: boolean): void {
-    const resolve = this.resolvePositioningReady;
-    this.resolvePositioningReady = undefined;
-    resolve?.(positioned);
-  }
-
-  private async startListboxPositioning(
-    generation: number,
-    anchor: HTMLElement,
-    listbox: HTMLElement,
-  ): Promise<void> {
-    try {
-      const runtime = await loadAnchoredOverlayRuntime();
-      const { place } = runtime;
-      if (
-        generation !== this.positioningGeneration ||
-        !this.open ||
-        !this.isConnected ||
-        this.renderRoot.querySelector('[part="combobox"]') !== anchor ||
-        this.renderRoot.querySelector('[part="listbox"]') !== listbox
-      ) {
-        return;
-      }
-      this.placedTopLayer = syncTopLayerRelease(
-        listbox, this.placedTopLayer, this.topLayer, runtime,
-      );
-      const cleanup = place(anchor, listbox, {
-        placement: `${this.placement === 'top' ? 'top' : 'bottom'}-start`,
-        ...topLayerPlacement(
-          this.topLayer,
-          resolveEffectivePositioningStrategy(this, this.strategy.authored, 'fixed'),
-        ),
-        sync: this.sync,
-        onPlaced: () => {
-          if (generation !== this.positioningGeneration) return;
-          this.listboxPositioned = true;
-          void this.updateComplete.then(() => {
-            if (generation !== this.positioningGeneration || !this.open) return;
-            this.resolveCurrentPositioning(true);
-          });
-        },
-      });
-      if (generation !== this.positioningGeneration) cleanup();
-      else this.cleanup = cleanup;
-    } catch {
-      if (generation !== this.positioningGeneration || !this.open) return;
-      this.resolveCurrentPositioning(false);
-      this.closeAfterPositioningFailure = true;
-      void this.hide();
-    }
-  }
-
-  private teardownListboxOverlay(
-    restoreFocus = this.restoreFocusOnClose
-  ): void {
-    this.invalidateListboxPositioning();
-    this.restoringOverlayFocus = restoreFocus;
-    try {
-      this.overlayHandle?.deactivate({ restoreFocus });
-    } finally {
-      this.restoringOverlayFocus = false;
-    }
-    this.overlayHandle = undefined;
-    this.popupController.unbindPointer();
-    this.restoreFocusOnClose = true;
-  }
-
-  private reconnectOpenPopup(): void {
+  #reconnectOpenPopup(): void {
     if (!this.isConnected || !this.open) return;
-    this.activateListboxOverlay();
-    if (this.source && (this.asyncRows.length === 0 || this.sourceRowsAreStale)) this.runSource(this.query);
+    this.listbox.activate();
+    if (this.source && (this.asyncRows.length === 0 || this.#sourceRowsAreStale)) this.#runSource();
   }
 
-  /**
-   * Applies `visibleOptions` as an inline `max-block-size` on the listbox.
-   *
-   * Measured rather than computed from a token, because a row's height varies with `sub` lines,
-   * adornments, and group labels -- an estimate would cut a row in half. Measuring where row N
-   * *starts* also naturally accounts for the listbox's own padding.
-   *
-   * The inline value keeps the positioner clamp inside its own `min()` rather than overriding the
-   * stylesheet's: an inline declaration beats the shadow stylesheet outright, so writing a bare
-   * pixel length here would let a capped listbox overflow the space the positioner actually has.
-   * The property is removed entirely when the cap is unset, normalizes away, or is not exceeded, so
-   * the stylesheet's own expression is what applies and behavior is unchanged.
-   *
-   * Deliberately NOT a custom property: `check-style-policy` forbids component runtime code writing
-   * a documented `@cssprop`, and rightly so -- a documented hook is consumer-owned.
-   */
   private syncVisibleOptionsCap(): void {
-    const listbox = (this.renderRoot as ShadowRoot | undefined)?.querySelector<HTMLElement>(
-      '[part="listbox"]',
-    );
-    if (!listbox) return;
-    const clear = (): void => {
-      listbox.style.removeProperty('max-block-size');
-    };
-    const requested =
-      typeof this.visibleOptions === 'number' ? finiteCount(this.visibleOptions, 0) : 0;
-    if (requested <= 0) return clear();
-    const rows = listbox.querySelectorAll<HTMLElement>('[part="option"]');
-    if (rows.length <= requested) return clear();
-    const boundary = rows[requested]!;
-    // Measured in the listbox's unscrolled layout coordinates: a scrolled list moves its rows up,
-    // and an ancestor `transform: scale()` scales the rects but not `scrollTop` or the cap itself.
-    const cap =
-      (boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top) /
-        layoutAxisExtent(listbox, 'height').scale + listbox.scrollTop;
-    if (!Number.isFinite(cap) || cap <= 0) return clear();
-    listbox.style.setProperty(
-      'max-block-size',
-      `min(${Math.ceil(cap)}px, var(--lr-positioner-available-block-size, var(--lr-size-18rem)))`,
+    this.listbox.syncVisibleOptionsCap(
+      typeof this.visibleOptions === 'number' ? finiteCount(this.visibleOptions, 0) : 0,
     );
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncExternalDescription();
-    this.syncLoadingStates();
-    // Every state that changes which rows render or how tall they are re-measures the cap: async
-    // source status reveals rows after `asyncRows` already landed, and sanitized rich row markup
-    // arrives after the rows it restyles. A highlight-only update deliberately does not.
+    this.#syncExternalDescription();
+    this.#syncLoadingStates();
+    // Remeasure when rows or their heights can change, including late status and sanitized markup
+    // updates. Highlight changes alone need no layout read.
     if (changed.has('visibleOptions') || changed.has('open') || changed.has('query') ||
         changed.has('options') || changed.has('asyncRows') || changed.has('maxRender') ||
         changed.has('value') || changed.has('listboxPositioned') || changed.has('strings') ||
@@ -2998,56 +2051,51 @@ export class LyraCombobox<
         changed.has('allowCreate') || changed.has('withUnknownOption') || changed.has('rowHtml') ||
         changed.has('rowHtmlUnavailable') || changed.has('sourceLoading') || changed.has('sourceFailed') ||
         changed.has('loading')) this.syncVisibleOptionsCap();
-    // A vetoed transition already put `open` back during willUpdate(), so `changed` still names it
-    // while nothing about the state actually moved: tearing down and rebuilding the popup
-    // machinery here would undo the veto it was meant to honour.
-    if (changed.has('open') && !this.openVetoed) {
+    // A veto restores `open` but leaves it in the change set. Keep the popup intact.
+    if (changed.has('open') && !this.#openVetoed) {
       if (this.open && this.isConnected) {
-        this.activateListboxOverlay();
-        if (!this._isFirstUpdate) {
-          void this.settleTransition('lr-after-show');
+        this.listbox.activate();
+        if (!this.#isFirstUpdate) {
+          void this.#settleTransition('lr-after-show');
         }
-        // Both branches go through the DEBOUNCED path on purpose: this runs inside updated(), and
-        // the immediate path writes `loading` synchronously, which is a Lit change-in-update.
-        if (this.refreshQueued) {
-          this.refreshQueued = false;
-          this.runSource(this.query);
-        } else if (this.source && (this.asyncRows.length === 0 || this.sourceRowsAreStale)) {
-          this.runSource(this.query);
-        } else if (this.serverRequests) {
-          // Opening requests at once rather than after the typing debounce. Deferred a microtask
-          // because a server request writes `loading`, which would be a change-in-update here.
+        // Debounce here to avoid writing `loading` during updated().
+        if (this.#refreshQueued) {
+          this.#refreshQueued = false;
+          this.#runSource();
+        } else if (this.source && (this.asyncRows.length === 0 || this.#sourceRowsAreStale)) {
+          this.#runSource();
+        } else if (this.#serverRequests) {
+          // Skip the typing delay but defer writing `loading` until after updated().
           queueMicrotask(() => {
-            if (this.open && this.serverRequests) this.runSource(this.query, { immediate: true });
+            if (this.open && this.#serverRequests) this.#runSource(this.query, true);
           });
         }
       } else if (!this.open) {
-        this.teardownListboxOverlay();
-        if (this.interactionBarred || this.minimumQueryCloseUnpainted) {
-          this.popupController.cancel();
-        } else if (!this._isFirstUpdate) {
-          void this.settleTransition('lr-after-hide');
+        this.listbox.close();
+        if (this.#interactionBarred || this.#minimumQueryCloseUnpainted) {
+          this.listbox.popup.cancel();
+        } else if (!this.#isFirstUpdate) {
+          void this.#settleTransition('lr-after-hide');
         }
       } else {
-        this.teardownListboxOverlay(false);
+        this.listbox.close(false);
       }
-    } else if (changed.has('open') && this.openVetoed) {
-      this.restoreFocusOnClose = true;
+    } else if (changed.has('open') && this.#openVetoed) {
+      this.listbox.restoreFocus = true;
     }
-    // `sync` is the one placement option that writes inline sizing onto the listbox, so a live
-    // change has to re-run placement: the positioner releases the width it owns on the next setup.
-    if ((changed.has('topLayer') || changed.has('sync')) && (!changed.has('open') || this.openVetoed) && this.open && this.isConnected) {
-      this.invalidateListboxPositioning();
-      this.beginListboxPositioning();
+    // Reposition when `sync` changes so the positioner releases its old inline width.
+    if ((changed.has('topLayer') || changed.has('sync')) && (!changed.has('open') || this.#openVetoed) && this.open && this.isConnected) {
+      this.listbox.invalidate();
+      this.listbox.position();
     }
-    if (changed.has('name')) this.syncFormValue();
+    if (changed.has('name')) this.#syncFormValue();
     if (changed.has('validators')) {
-      this.updateValidity();
-      this.syncValidatorAttributeObserver();
+      this.#updateValidity();
+      this.#syncValidatorAttributeObserver();
     }
     this.toggleAttribute(
       'data-invalid',
-      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+      !this.#barredFromValidation && this.touched && !this.internals.validity.valid
     );
     if (changed.has('activeIndex') || changed.has('listboxPositioned')) {
       const listbox = this.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
@@ -3056,15 +2104,15 @@ export class LyraCombobox<
     }
   }
 
-  private settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
-    return this.popupController.settle(event, {
+  #settleTransition(event: 'lr-after-show' | 'lr-after-hide'): Promise<void> {
+    return this.listbox.popup.settle(event, {
       waitForPosition: async (stale) => {
         while (this.open && !this.listboxPositioned) {
-          const readiness = this.positioningReady;
+          const readiness = this.listbox.ready;
           const positioned = await readiness;
           if (stale()) return false;
           if (positioned) break;
-          if (readiness === this.positioningReady) return false;
+          if (readiness === this.listbox.ready) return false;
         }
         return true;
       },
@@ -3072,247 +2120,223 @@ export class LyraCombobox<
     });
   }
 
-  /** Native notifications use Event; typed selection details belong to the lr-prefixed pair.
-   * Text editing retains the original InputEvent metadata. */
-  private emitValueEvents(rowData?: readonly unknown[], action?: { value: string; previousValue: string }): void {
-    // Pinned to the un-narrowed class. Inside the class body `Multiple` is an unresolved type
-    // parameter, which leaves the detail type an unresolved conditional that no concrete argument
-    // list can be checked against -- the same reason `<lr-popover>`'s own lifecycle emits resolve
-    // against its base event map. The constraint already guarantees the payload's shape.
+  /** Native edits keep InputEvent metadata. Selection details use lr-prefixed events. */
+  #emitValueEvents(rowData?: readonly unknown[], action?: { value: string; previousValue: string }): void {
+    // Widen the unresolved Multiple parameter so TypeScript can check both event detail shapes.
     const self = this as unknown as LyraCombobox<boolean>;
-    const data = rowData ? [...rowData] : this.resolveSelectedRowSlots().map((row) => row?.data);
-    const previousValue = (this.multiple ? [...this.previousSelection] : this.previousSelection[0] ?? '') as LyraPickerDetailValue<boolean>;
+    const data = rowData ? [...rowData] : this.catalog.rowSlots().map((row) => row?.data);
+    const previousValue = (this.multiple ? [...this.catalog.previousSelection] : this.catalog.previousSelection[0] ?? '') as LyraPickerDetailValue<boolean>;
     const detail = { value: action?.value ?? self.value, previousValue: action?.previousValue ?? previousValue, data };
     emitValueEvents(self, 'input', detail, detail => self.emit('lr-input', detail));
     emitValueEvents(self, 'change', detail, detail => self.emit('lr-change', detail));
   }
 
-  /**
-   * This component's own channel for writing `value`.
-   *
-   * The public accessor is narrowed by `Multiple`, and inside the class body that parameter is
-   * unresolved -- so no concrete `string` or `string[]` is assignable to it, even though every
-   * value written here is one of the two. One documented cast in one place, rather than a dozen at
-   * the call sites; the runtime path is the public setter, unchanged.
-   */
-  private assignValue(next: string | string[] | null | undefined): void {
+  /** Cast the conditional Multiple type once so all writes use the public setter. */
+  #assignValue(next: string | string[] | null | undefined): void {
     this.value = next as LyraPickerValue<Multiple> | null | undefined;
   }
 
-  private acceptsSelection(
+  #acceptsSelection(
     values: string[],
     row?: ComboboxSourceRow,
     occurrences?: readonly (ComboboxOccurrence | undefined)[],
   ): boolean {
-    if (this.requestingSelection) return false;
+    if (this.#requestingSelection) return false;
     const self = this as unknown as LyraCombobox<boolean>;
-    const { multiple, open, source, sourceToken, commitsText, clearOnSelect } = this;
+    const { multiple, open, source } = this;
+    const sourceToken = this.#sourceToken;
+    const { commitsText } = this.catalog;
+    const { clearOnSelect } = this;
     const proposedRows = occurrences
-      ? occurrences.map((occurrence, index) => this.rowForOccurrence(occurrence, values[index]!))
-      : this.resolveSelectedRowSlots(values, row);
+      ? occurrences.map((occurrence, index) => this.catalog.rowForOccurrence(occurrence, values[index]!))
+      : this.catalog.rowSlots(values, row);
     const data = proposedRows.map(option => option?.data);
-    const option = row && this.sourceOptionsByRow.get(row);
+    const option = row && this.catalog.optionByRow.get(row);
     let accepted = false;
-    this.requestingSelection = true;
+    this.#requestingSelection = true;
     try {
       requestThenCommit({
         requestDetail: { value: multiple ? values : values[0] ?? '', previousValue: self.value, data },
         emitRequest: (detail, init: { cancelable: true }) => self.emit('lr-change-request', detail, init),
-        guard: this.selectionGuard,
+        guard: this.catalog.guard,
         commit: () => {
-          if (this.interactionBarred || this.multiple !== multiple || this.open !== open ||
-              this.source !== source || this.sourceToken !== sourceToken || this.commitsText !== commitsText || this.clearOnSelect !== clearOnSelect) return;
+          if (this.#interactionBarred || this.multiple !== multiple || this.open !== open ||
+              this.source !== source || this.#sourceToken !== sourceToken || this.catalog.commitsText !== commitsText || this.clearOnSelect !== clearOnSelect) return;
           if (option && (!this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')?.assignedElements({ flatten: true }).includes(option) ||
               !isCatalogOptionAvailable(option, this) || option.value !== row?.value || !Object.is(option.data, row?.data))) return;
           accepted = true;
         },
       });
     } finally {
-      this.requestingSelection = false;
+      this.#requestingSelection = false;
     }
     return accepted;
   }
 
   /** Runs the cancelable option-creation contract, then performs its default append/select behavior. */
-  private createOption(inputValue: string): void {
-    if (isLiveDisabled(this) || this.readonly) return;
+  #createOption(inputValue: string): void {
+    if (this.#interactionBarred) return;
     const event = this.emit('lr-create', { inputValue }, { cancelable: true });
-    if (event.defaultPrevented || isLiveDisabled(this) || this.readonly || !this.allowCreate) return;
+    if (event.defaultPrevented || this.#interactionBarred || !this.allowCreate) return;
     const option = this.ownerDocument.createElement(
       tag('option')
     ) as LyraOption;
     option.setAttribute('value', inputValue);
     option.textContent = inputValue;
-    this.pickRow({ value: inputValue, label: inputValue }, option);
+    this.#pickRow({ value: inputValue, label: inputValue }, option);
   }
 
   /** Commits arbitrary text in the single-select custom-value mode without adding an option. */
-  private commitCustomValue(inputValue: string): void {
-    if (isLiveDisabled(this) || this.readonly || this.multiple || !inputValue) return;
-    const selectionChanged = this._selected[0] !== inputValue;
-    if (selectionChanged && (!this.acceptsSelection([inputValue]) || !this.allowCustomValue)) return;
+  #commitCustomValue(inputValue: string): void {
+    if (this.#interactionBarred || this.multiple || !inputValue) return;
+    const selectionChanged = this.catalog.selected[0] !== inputValue;
+    if (selectionChanged && (!this.#acceptsSelection([inputValue]) || !this.allowCustomValue)) return;
     this.touched = true;
-    this._selectedLabelCache.set(inputValue, inputValue);
-    this.assignValue(inputValue);
+    this.catalog.selectedLabelsByValue.set(inputValue, inputValue);
+    this.#assignValue(inputValue);
     this.query = '';
-    this.explicitInputValue = false;
+    this.#explicitInputValue = false;
     void this.hide();
-    if (selectionChanged) this.emitValueEvents();
+    if (selectionChanged) this.#emitValueEvents();
   }
 
-  /** `commit="text"`: commits `text` as the value, reporting a picked row's `data` when given.
-   *  Returns whether the commit went ahead (a vetoed or withdrawn pick returns false). */
-  private commitText(text: string, row?: ComboboxSourceRow, createdOption?: LyraOption): boolean {
-    const changed = (this._selected[0] ?? '') !== text;
+  /** Text commits preserve picked row data and return false on veto or withdrawal. */
+  #commitText(text: string, row?: ComboboxSourceRow, createdOption?: LyraOption): boolean {
+    const changed = (this.catalog.selected[0] ?? '') !== text;
     const values = text ? [text] : [];
-    if (changed && !this.acceptsSelection(values, row, row && [row])) return false;
+    if (changed && !this.#acceptsSelection(values, row, row && [row])) return false;
     if (createdOption) {
       if (!this.allowCreate) return false;
       this.append(createdOption);
     }
     this.touched = true;
-    this.assignValue(values);
+    this.#assignValue(values);
     this.query = '';
-    this.explicitInputValue = false;
-    this.textEdited = false;
+    this.#explicitInputValue = false;
+    this.#textEdited = false;
     void this.hide();
-    if (changed) this.emitValueEvents(row && [row.data]);
+    if (changed) this.#emitValueEvents(row && [row.data]);
     return true;
   }
 
-  private pickRow(row: ComboboxSourceRow, createdOption?: LyraOption): void {
-    const sourceOption = this.sourceOptionsByRow.get(row);
-    if (isLiveDisabled(this) || this.readonly || row.disabled || (sourceOption && !isCatalogOptionAvailable(sourceOption, this))) return;
+  #pickRow(row: ComboboxSourceRow, createdOption?: LyraOption): void {
+    const sourceOption = this.catalog.optionByRow.get(row);
+    if (this.#interactionBarred || row.disabled || (sourceOption && !isCatalogOptionAvailable(sourceOption, this))) return;
     if (row.createInput !== undefined) {
-      this.createOption(row.createInput);
+      this.#createOption(row.createInput);
       return;
     }
     if (this.clearOnSelect && !this.multiple) {
-      const value = this.commitsText ? row.label : row.value;
-      const previousValue = this._selected[0] ?? '';
-      if (!this.acceptsSelection([value], row, [row])) return;
+      const value = this.catalog.commitsText ? row.label : row.value;
+      const previousValue = this.catalog.selected[0] ?? '';
+      if (!this.#acceptsSelection([value], row, [row])) return;
       if (createdOption) {
         if (!this.allowCreate) return;
         this.append(createdOption);
       }
       this.touched = true;
-      this.setValue([], true);
+      this.catalog.setValue([], true);
       this.query = '';
-      this.explicitInputValue = false;
-      this.textEdited = false;
+      this.#explicitInputValue = false;
+      this.#textEdited = false;
       void this.hide();
-      if (this.source || this.serverRequests) this.runSource(this.query);
-      this.emitValueEvents([row.data], { value, previousValue });
+      this.#runSource();
+      this.#emitValueEvents([row.data], { value, previousValue });
       this.emit('lr-select', { value: row.value, row: Object.freeze({ ...row }), data: row.data });
       this.emit('lr-activate', { value: row.value });
       return;
     }
-    if (this.commitsText) {
-      if (this.commitText(row.label, row, createdOption)) this.emit('lr-activate', { value: row.value });
+    if (this.catalog.commitsText) {
+      if (this.#commitText(row.label, row, createdOption)) this.emit('lr-activate', { value: row.value });
       return;
     }
-    const values = this.multiple ? [...new Set(this._selected)] : [row.value];
-    const index = this.multiple ? values.indexOf(row.value) : -1;
+    let values: string[];
     let occurrences: (ComboboxOccurrence | undefined)[] | undefined;
+    let removed = false;
     if (this.multiple) {
-      const selected = this.multipleOccurrences;
-      const firstOccurrenceByValue = new Map<string, ComboboxOccurrence | undefined>();
-      for (const [position, value] of this._selected.entries()) {
-        if (!firstOccurrenceByValue.has(value)) firstOccurrenceByValue.set(value, selected[position]);
+      // Keep the first occurrence of each other value in selection order.
+      const selected = this.catalog.occurrences;
+      const byValue = new Map<string, ComboboxOccurrence | undefined>();
+      for (const [index, value] of this.catalog.selected.entries()) {
+        if (!byValue.has(value)) byValue.set(value, selected[index]);
       }
-      occurrences = values.map((value) => firstOccurrenceByValue.get(value));
-      if (index >= 0) {
-        values.splice(index, 1);
-        occurrences.splice(index, 1);
-      } else {
-        values.push(row.value);
-        occurrences.push(sourceOption ?? row);
-      }
+      removed = byValue.delete(row.value);
+      if (!removed) byValue.set(row.value, sourceOption ?? row);
+      values = [...byValue.keys()];
+      occurrences = [...byValue.values()];
+    } else {
+      values = [row.value];
     }
-    const changed = this.multiple || this._selected[0] !== row.value;
-    if (changed && !this.acceptsSelection(values, row, occurrences)) return;
+    const changed = this.multiple || this.catalog.selected[0] !== row.value;
+    if (changed && !this.#acceptsSelection(values, row, occurrences)) return;
     if (createdOption) {
       if (!this.allowCreate) return;
       this.append(createdOption);
       if (occurrences) occurrences[occurrences.length - 1] = createdOption;
     }
     this.touched = true;
-    if (index >= 0 && !values.includes(row.value)) this._selectedRowCache.delete(row.value);
-    else if (index < 0 && row.unknownValue === undefined) {
-      this._selectedLabelCache.set(row.value, row.label);
-      if (!this.multiple) this._selectedRowCache.clear();
-      this._selectedRowCache.set(row.value, row);
+    if (removed) this.catalog.selectedRowsByValue.delete(row.value);
+    else if (row.unknownValue === undefined) {
+      this.catalog.selectedLabelsByValue.set(row.value, row.label);
+      if (!this.multiple) this.catalog.selectedRowsByValue.clear();
+      this.catalog.selectedRowsByValue.set(row.value, row);
     }
-    this.setValue(values, true, sourceOption, occurrences,
-      index < 0 && row.unknownValue === undefined ? row : undefined);
+    this.catalog.setValue(values, true, sourceOption, occurrences,
+      !removed && row.unknownValue === undefined ? row : undefined);
     this.query = '';
-    this.explicitInputValue = false;
+    this.#explicitInputValue = false;
     if (!this.multiple) void this.hide();
-    // The query resets to '' above but `asyncRows` doesn't refresh on its
-    // own -- re-run `source` so the listbox (still open in multiple mode,
-    // and whatever `asyncRows` holds for the next time it reopens in single
-    // mode) matches the now-empty input instead of the stale prior query.
-    if (this.source || this.serverRequests) this.runSource(this.query);
-    if (changed) this.emitValueEvents();
+    // Refresh the cleared query for the open multi-select or the next single-select opening.
+    this.#runSource();
+    if (changed) this.#emitValueEvents();
     this.emit('lr-activate', { value: row.value });
   }
 
-  /**
-   * Removes exactly the occurrence at `index`, never every row sharing its public string value --
-   * `multiple` mode's committed `value` can legitimately hold a repeated string (the `value`
-   * setter never dedupes), and `shownTags` renders one tag per occurrence, so a value-keyed removal
-   * would delete every duplicate in one click. Mirrors `<lr-select>`'s `removeValueAt()`.
-   */
-  private removeValueAt(index: number): void {
-    if (isLiveDisabled(this) || this.readonly) return;
-    if (index < 0 || index >= this._selected.length) return;
-    const next = this._selected.filter((_, i) => i !== index);
-    const occurrences = this.multipleOccurrences.filter((_, i) => i !== index);
-    if (!this.acceptsSelection(next, undefined, occurrences)) return;
+  /** Remove tags by position, as in `<lr-select>`. Programmatic values may repeat. */
+  readonly #removeValueAt = (index: number): void => {
+    if (this.#interactionBarred) return;
+    if (index < 0 || index >= this.catalog.selected.length) return;
+    const next = this.catalog.selected.filter((_, i) => i !== index);
+    const occurrences = this.catalog.occurrences.filter((_, i) => i !== index);
+    if (!this.#acceptsSelection(next, undefined, occurrences)) return;
     this.touched = true;
-    this.setValue(next, true, undefined, occurrences);
-    this.emitValueEvents();
-  }
+    this.catalog.setValue(next, true, undefined, occurrences);
+    this.#emitValueEvents();
+  };
 
   /**
-   * The clear button clears both axes the control owns — the committed selection and the
-   * in-progress filter text — but each announces only its own change. A query-only clear must stay
-   * silent on `input`/`change`/`lr-clear` (there is no selection transition to report; that early
-   * return is why the button used to be gated on the selection alone), while a selection-only clear
-   * must stay silent on `lr-filter` (the filter text never moved).
+   * Only selection changes emit input, change and lr-clear. Only a changed query emits lr-filter.
    */
-  private clear(): boolean {
-    if (isLiveDisabled(this) || this.readonly) return false;
-    const hadSelection = this._selected.length > 0;
+  #clear(): boolean {
+    if (this.#interactionBarred) return false;
+    const hadSelection = this.catalog.selected.length > 0;
     const queryChanged = this.query !== '';
     if (!hadSelection && !queryChanged) return false;
-    if (hadSelection && !this.acceptsSelection([])) return false;
+    if (hadSelection && !this.#acceptsSelection([])) return false;
     if (hadSelection) {
       this.touched = true;
-      this.assignValue([]);
+      this.#assignValue([]);
     }
     this.query = '';
-    this.explicitInputValue = false;
-    this.textEdited = false;
-    if (this.source || this.serverRequests) this.runSource(this.query);
+    this.#explicitInputValue = false;
+    this.#textEdited = false;
+    this.#runSource();
     if (hadSelection) {
-      this.emitValueEvents();
+      this.#emitValueEvents();
       this.emit('lr-clear');
     }
     if (queryChanged) this.emit('lr-filter', { value: this.query });
     return true;
   }
 
-  private onInput = (e: Event): void => {
-    if (isLiveDisabled(this) || this.readonly) return;
-    this.explicitInputValue = false;
-    this.textEdited = this.commitsText;
+  #onInput = (e: Event): void => {
+    if (this.#interactionBarred) return;
+    this.#explicitInputValue = false;
+    this.#textEdited = this.catalog.commitsText;
     this.query = (e.target as HTMLInputElement).value;
     this.activeIndex = -1;
     void this.show();
-    if (this.source || this.serverRequests) this.runSource(this.query);
-    // One of the two user-driven `query` writers that announce the new filter text (the other is
-    // the clear button, via `clear()`) -- see the `query` declaration above.
+    this.#runSource();
     this.emit('lr-filter', { value: this.query });
   };
 
@@ -3332,13 +2356,13 @@ export class LyraCombobox<
    * nothing at all -- local `<lr-option>` children are already live DOM.
    */
   refresh(): void {
-    if (!this.source && !this.serverRequests) return;
+    if (!this.source && !this.#serverRequests) return;
     if (!this.open) {
-      this.refreshQueued = true;
+      this.#refreshQueued = true;
       return;
     }
-    this.refreshQueued = false;
-    this.runSource(this.query, { immediate: true });
+    this.#refreshQueued = false;
+    this.#runSource(this.query, true);
   }
 
   /** Alias of {@link refresh}. */
@@ -3346,64 +2370,59 @@ export class LyraCombobox<
     this.refresh();
   }
 
-  private runSource(query: string, options?: { immediate?: boolean }): void {
+  #runSource(query = this.query, immediate = false): void {
     const source = this.source;
-    if (!source && !this.serverRequests) return;
-    if (!this.meetsMinimumQuery(query) || !this.meetsMinimumQuery(this.query)) {
-      this.enforceMinimumQuery(false);
+    if (!source && !this.#serverRequests) return;
+    if (!this.#meetsMinimumQuery(query) || !this.#meetsMinimumQuery(this.query)) {
+      this.#enforceMinimumQuery(false);
       return;
     }
-    const abort = this.detachSourceRequest();
-    const token = this.sourceToken;
+    const abort = this.#detachSourceRequest();
+    const token = this.#sourceToken;
     abort?.abort();
-    if (token !== this.sourceToken || source !== this.source || !this.meetsMinimumQuery(this.query)) return;
+    if (token !== this.#sourceToken || source !== this.source || !this.#meetsMinimumQuery(this.query)) return;
     const ownerWindow = this.ownerDocument.defaultView;
     if (!this.isConnected || !ownerWindow) return;
     const request = { query, token, owner: ownerWindow, source };
-    // Server mode reports a scheduled request straight away, debounce wait included; the host
-    // clears `loading` once it has replaced the options.
+    // Server loading spans the debounce delay until the host replaces the options.
     if (!source) this.loading = true;
-    if (options?.immediate) {
-      // Straight through the same settle callback the debounce would have called, so the token
-      // guard, abort wiring and result handling stay in exactly one place.
-      this.runSourceRequest(request);
+    if (immediate) {
+      this.#runSourceRequest(request);
       return;
     }
     this.sourceDebounce.delayMs = this._sourceDelay;
     this.sourceDebounce.push(request);
-    if (this.sourceRowsAreStale && !this.isUpdatePending) {
-      // Opening can schedule from updated(), after the current render. Paint the status without
-      // scheduling a Lit update from inside that completed render.
+    if (this.#sourceRowsAreStale && !this.isUpdatePending) {
+      // Opening from updated() must defer status changes until that render completes.
       queueMicrotask(() => {
         if (this.sourceDebounce.pendingValue === request) this.requestUpdate();
       });
     }
   }
 
-  /** Runs one debounced `source()` call. The generation `token` is the guard that keeps a stale
-   *  result from overwriting a newer one: it is re-checked here and again in every continuation
-   *  below, because each `await` is another chance for a newer query, a re-parent, or a disconnect
-   *  to have superseded this request while it was in flight. */
-  private runSourceRequest({
+  /**
+   * Recheck the request token and owner in every continuation. A new query, adoption or
+   * disconnect can supersede the request between steps.
+   */
+  #runSourceRequest({
     query,
     token,
     owner: ownerWindow,
     source,
   }: ComboboxSourceRequest): void {
     const isCurrent = () =>
-      token === this.sourceToken &&
+      token === this.#sourceToken &&
       source === this.source &&
       (source !== null || this.server) &&
-      this.meetsMinimumQuery(query) &&
-      this.meetsMinimumQuery(this.query) &&
+      this.#meetsMinimumQuery(query) &&
+      this.#meetsMinimumQuery(this.query) &&
       this.isConnected &&
       this.ownerDocument.defaultView === ownerWindow;
     if (!isCurrent()) return;
     const controller = new ownerWindow.AbortController();
-    this.sourceAbort = controller;
+    this.#sourceAbort = controller;
     if (!source) {
-      // Server mode: the host answers by replacing the light-DOM options, so there is no result
-      // to await -- only the announcement, from the same microtask a provider call would get.
+      // The server-mode host supplies slotted options. Keep provider event timing.
       void Promise.resolve().then(() => {
         if (isCurrent()) this.emit('lr-options-request', { query, signal: controller.signal });
       });
@@ -3411,11 +2430,7 @@ export class LyraCombobox<
     }
     this.sourceLoading = true;
     this.sourceFailed = false;
-    // `Promise.resolve().then(() => source(query, ...))` moves the call
-    // itself inside a `.then()` callback, so a *synchronous* throw from
-    // `source(query)` becomes a normal promise rejection the
-    // following `.catch()` handles, instead of escaping this debounced
-    // settle callback as an uncaught exception.
+    // Use a promise callback to catch synchronous throws from the provider.
     Promise.resolve()
       .then(() => {
         if (!isCurrent()) return undefined;
@@ -3427,42 +2442,28 @@ export class LyraCombobox<
         if (!isCurrent()) return;
         const normalized = normalizeSourceResult(result);
         if (!isCurrent()) return;
-        this.sourceResult = { query, source };
-        this._sourceTotal = normalized.total;
-        this._sourceTruncated = normalized.truncated;
+        this.#sourceResult = { query, source };
+        this.#sourceTotal = normalized.total;
+        this.#sourceTruncated = normalized.truncated;
         this.asyncRows = normalized.rows;
-        void this.sanitizeRowHtml(normalized.rows, isCurrent);
+        void this.#sanitizeRowHtml(normalized.rows, isCurrent);
         this.sourceFailed = false;
         this.sourceEverSettled = true;
-        this.applyPendingSelectedRows(true);
-        const selected = new Set(this._selected);
-        // Rows can share a value: refresh a selection with the row that still matches its cached
-        // label and data, else with the first row carrying that value.
-        const prior = new Map(this._selectedRowCache);
-        const refreshed = new Set<string>();
-        for (const row of normalized.rows) {
-          if (!selected.has(row.value)) continue;
-          const cached = prior.get(row.value);
-          if (refreshed.has(row.value) &&
-              !(cached && cached.label === row.label && Object.is(cached.data, row.data))) continue;
-          this._selectedRowCache.set(row.value, row);
-          refreshed.add(row.value);
-        }
+        this.catalog.refreshSelection(normalized.rows);
       })
       .catch((err) => {
         if (!isCurrent()) return;
         this.sourceEverSettled = true;
-        this.sourceResult = { query, source };
+        this.#sourceResult = { query, source };
         // Either outcome retires the previous query's rows: they never answered this one.
         this.asyncRows = [];
         if (this.rowHtml.size) this.rowHtml = new Map();
-        this._sourceTotal = 0;
-        this._sourceTruncated = false;
+        this.#sourceTotal = 0;
+        this.#sourceTruncated = false;
         this.activeIndex = -1;
-        // A superseded request already failed isCurrent(). An AbortError that still reaches this
-        // point left the current query unanswered, so it is a failure like any other rejection.
+        // Treat a current AbortError as failure. Superseded calls failed isCurrent().
         this.sourceFailed = true;
-        this.sourceErrorAnnouncements.announceAssertive(
+        this.#sourceErrorAnnouncements.announceAssertive(
           this.localize('comboboxLoadError')
         );
         this.emit('lr-source-error', { error: err, query });
@@ -3470,18 +2471,18 @@ export class LyraCombobox<
         if (DEV_DIAGNOSTICS) devWarnOnce('lr-combobox-source-rejected', '<lr-combobox> source() rejected:', err);
       })
       .finally(() => {
-        if (token === this.sourceToken) {
+        if (token === this.#sourceToken) {
           this.sourceLoading = false;
-          this.normalizeActiveIndex();
+          this.#normalizeActiveIndex();
         }
       });
   }
 
-  /** Sanitizes the optional `html` of one settled result. Every await is followed by the request's
-   *  own generation check plus a row-identity check, so a slower sanitizer pass for a superseded
-   *  result never writes over a newer one. A missing, unusable or throwing sanitizer leaves every
-   *  row on its plain label and surfaces the localized fallback note and one announcement. */
-  private async sanitizeRowHtml(rows: readonly ComboboxSourceRow[], isCurrent: () => boolean): Promise<void> {
+  /**
+   * Check request generation and row identity after each await. On sanitizer failure, retain
+   * plain labels and announce the localized fallback once.
+   */
+  async #sanitizeRowHtml(rows: readonly ComboboxSourceRow[], isCurrent: () => boolean): Promise<void> {
     this.rowHtml = new Map();
     const pending = rows.filter((row) => row.html !== undefined);
     if (pending.length === 0) {
@@ -3504,125 +2505,49 @@ export class LyraCombobox<
       return;
     }
     if (!this.rowHtmlUnavailable)
-      this.sourceErrorAnnouncements.announcePolite(this.localize('comboboxRichContentUnavailable'));
+      this.#sourceErrorAnnouncements.announcePolite(this.localize('comboboxRichContentUnavailable'));
     this.rowHtmlUnavailable = true;
   }
 
-  /** Cancels the debounce and detaches the request in flight, so that its result is ignored. The caller
-   *  aborts the returned controller once its own state is settled: abort listeners run synchronously. */
-  private detachSourceRequest(): AbortController | undefined {
-    this.clearSourceTimer();
-    const abort = this.sourceAbort;
-    this.sourceAbort = undefined;
-    this.sourceToken++;
+  /** Detach before aborting so synchronous abort listeners see settled state. */
+  #detachSourceRequest(): AbortController | undefined {
+    // Cancel without disposing so a reconnected element can still debounce.
+    this.sourceDebounce.cancel();
+    const abort = this.#sourceAbort;
+    this.#sourceAbort = undefined;
+    this.#sourceToken++;
     return abort;
   }
 
-  private clearSourceTimer(): void {
-    // Cancel, never dispose: a disconnect may be a re-parent, and the combobox must still be able
-    // to debounce a later query. The controller clears through the realm that scheduled the work.
-    this.sourceDebounce.cancel();
-  }
-
-  private onInputBlur = (event: FocusEvent): void => {
-    // A blur the platform forces when this focused native input becomes
-    // `disabled` (see the `?disabled=${this.effectiveDisabled}` binding above) is not a real user
-    // interaction -- marking `touched` for it could reenter an in-flight Lit update and trip Lit's
-    // dev-mode "scheduled an update after an update completed" warning.
+  #onInputBlur = (event: FocusEvent): void => {
+    // Disabling the native input can force a blur during a Lit update. Marking interaction there
+    // would reenter the update.
     if (!isLiveDisabled(this)) this.touched = true;
-    // Synchronously, not from `updated()`: `:state(user-invalid)` has to be true the moment focus
-    // leaves, the same instant native `:user-invalid` starts matching.
-    this.syncCustomStates();
-    this.onComboFocusOut(event);
+    // Match native user-invalid timing as soon as focus leaves.
+    this.#syncCustomStates();
+    this.listbox.onComboFocusOut(event);
     relayNativeEvent(this, event);
   };
 
-  private onComboFocusOut = (event: FocusEvent): void => {
-    // Moving from the input to a trigger control must preserve the query until that control
-    // activates. In particular, closing on input blur would remove a query-only clear button
-    // before its native click. Tab still dismisses when focus leaves the whole trigger.
-    if (this.containsControlFocus(event.relatedTarget)) return;
-    this.dismissOnFocusExit();
-  };
-
-  /** Focus left the whole control: free text is committed, then the popup closes. */
-  private dismissOnFocusExit(): void {
-    this.restoreFocusOnClose = false;
-    if (this.commitsText && this.textEdited && !isLiveDisabled(this) && !this.readonly) this.commitText(this.query);
-    void this.hide();
-  }
-
-  /**
-   * Whether `target` keeps focus inside this control: the trigger row always, and the listbox
-   * while it shows the failed-source dialog, whose retry control (or replacement `source-error`
-   * content) is reachable with Tab. A focus move between those surfaces is not a dismissal.
-   */
-  private containsControlFocus(target: EventTarget | null): boolean {
-    if (!target || typeof (target as Node).nodeType !== 'number') return false;
-    const node = target as Node;
-    const trigger = this.renderRoot.querySelector('[part="combobox"]');
-    if (trigger?.contains(node)) return true;
-    if (!this.sourceErrorShown) return false;
-    const listbox = this.renderRoot.querySelector('[part="listbox"]');
-    if (!listbox) return false;
-    // Slotted `source-error` content can be light DOM of this element or of a wrapper forwarding it.
-    return isElementNode(node) && composedContains(listbox, node);
-  }
-
-  private onListboxFocusOut = (event: FocusEvent): void => {
-    if (!this.open || this.containsControlFocus(event.relatedTarget)) return;
-    this.dismissOnFocusExit();
-  };
-
-  /** Focuses the filter input without the focus handler's implicit open. */
-  private focusInputSilently(): void {
-    const restoringFocus = this.restoringOverlayFocus;
-    this.restoringOverlayFocus = true;
-    try {
-      this.inputEl?.focus();
-    } finally {
-      this.restoringOverlayFocus = restoringFocus;
-    }
-  }
-
-  /** The retry control unmounts when the retried request starts, so a focused retry hands focus
-   *  back to the filter input instead of dropping it on the document. */
-  private retrySource(): void {
-    const focused = shadowFocusTarget(this);
-    const retryFocused = Boolean(focused && this.renderRoot.querySelector('[part="listbox"]')?.contains(focused));
-    this.refresh();
-    if (retryFocused) this.focusInputSilently();
-  }
-
-  private onInputFocus = (event: FocusEvent): void => {
-    if (isLiveDisabled(this)) {
-      event.stopPropagation();
-      return;
-    }
-    if (!this.restoringOverlayFocus) void this.show();
-    relayNativeEvent(this, event);
-  };
-
-  private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || shouldIgnoreNavigationKey(e) || isLiveDisabled(this) || this.readonly) return;
+  #onKeyDown = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || shouldIgnoreNavigationKey(e) || this.#interactionBarred) return;
     // Shift+Arrow/Home/End extend the text selection of the filter input; they are not listbox moves.
     if (e.shiftKey && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const navigable = ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End'].includes(e.key)
-      ? this.navigableRows(this.renderedRows.rows)
+      ? this.#navigable
       : [];
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp':
-        if (!this.meetsMinimumQuery(this.open ? this.query : this.openingQuery)) return;
+        if (!this.#meetsMinimumQuery(this.open ? this.query : this.#openingQuery)) return;
         e.preventDefault();
         if (!this.open) {
-          // Open first: show() aligns the query (free-text mode reopens on the committed text), and
-          // the highlighted row must index the rows that opening actually renders.
+          // Open first because free-text mode restores its committed query.
           void this.show();
-          const opened = this.navigableRows(this.renderedRows.rows);
-          const selected = new Set(this.committed);
+          const opened = this.#navigable;
+          const selected = new Set(this.catalog.committed);
           // Free-text mode commits a label, not an option value.
-          this.activeIndex = opened.findIndex(row => selected.has(this.commitsText ? row.label : row.value));
+          this.activeIndex = opened.findIndex(row => selected.has(this.catalog.commitsText ? row.label : row.value));
           return;
         }
         if (e.key === 'ArrowDown') {
@@ -3635,12 +2560,12 @@ export class LyraCombobox<
         const activeRow = navigable[this.activeIndex];
         if (this.open && activeRow) {
           e.preventDefault();
-          this.pickRow(activeRow);
+          this.#pickRow(activeRow);
           break;
         }
-        if (this.commitsText && this.textEdited) {
+        if (this.catalog.commitsText && this.#textEdited) {
           const wasOpen = this.open;
-          this.commitText(this.query);
+          this.#commitText(this.query);
           if (wasOpen) {
             e.preventDefault();
             break;
@@ -3649,7 +2574,7 @@ export class LyraCombobox<
         const create = this.open && this.allowCreate && navigable.find(row => row.createInput)?.createInput;
         if (create) {
           e.preventDefault();
-          this.createOption(create);
+          this.#createOption(create);
           break;
         }
         if (
@@ -3659,19 +2584,17 @@ export class LyraCombobox<
           this.query.trim()
         ) {
           e.preventDefault();
-          this.commitCustomValue(this.query.trim());
+          this.#commitCustomValue(this.query.trim());
           break;
         }
-        // Nothing highlighted to commit, so the keystroke means what it means in any other text
-        // field: implicit submission of the ancestor form. The internal input lives in a shadow
-        // root and has no form owner, so the platform can never do it here.
+        // The shadow input has no form owner, so forward implicit submission explicitly.
         submitOnEnter(this, e);
         break;
       }
       case 'Escape':
         if (
           this.open &&
-          (!this.overlayHandle?.isActive() || this.overlayHandle.isTopmost())
+          (!this.listbox.overlay?.isActive() || this.listbox.overlay.isTopmost())
         ) {
           e.preventDefault();
           void this.hide();
@@ -3685,190 +2608,22 @@ export class LyraCombobox<
         }
         break;
       case 'Backspace':
-        if (this.multiple && !this.query && this._selected.length) {
-          this.removeValueAt(this._selected.length - 1);
+        if (this.multiple && !this.query && this.catalog.selected.length) {
+          this.#removeValueAt(this.catalog.selected.length - 1);
         }
         break;
     }
   };
 
-  private onComboMouseDown = (e: MouseEvent): void => {
-    // Secondary and middle presses keep their native meaning (context menu, paste, autoscroll).
-    if (isLiveDisabled(this) || e.button !== 0) return;
-    // The free-text input owns the browser's native caret placement and Shift-selection defaults.
-    // A mousedown whose real target is the input itself (not just something inside it -- there is
-    // nothing inside it) must therefore remain uncancelled; preventing it here would strip basic
-    // text editing from the combobox's own input. Its own `focus` handler (`onInputFocus`) already
-    // opens the listbox, so nothing else needs to run on this path. Mirrors
-    // `internal/catalog-picker.ts`'s `handleComboMouseDown`.
-    if (e.composedPath()[0] === this.inputEl) {
-      // A press on the already-focused input gets no new focus event, so reopen here.
-      if (shadowFocusTarget(this) === this.inputEl && !this.open && !this.readonly) void this.show();
-      return;
-    }
-    // A text node target (synthetic dispatch on slotted text) resolves through its parent element.
-    const origin = e.target as Node | null;
-    const target = isElementNode(origin) ? origin : origin?.parentElement;
-    if (target?.closest('button')) return;
-    e.preventDefault();
-    this.inputEl?.focus();
-    void this.show();
-  };
-
-  // Delegated onto [part="listbox"] (see render()) rather than one closure
-  // pair allocated per option per render -- the click handler resolves the
-  // target row via closest('[part="option"]') + its data-index.
-  //
-  // mousedown must be cancelled for ANY press inside the listbox, not just on
-  // option rows: the browser's default action moves focus to the pressed
-  // element, so a drag on the listbox scrollbar, a press on a group label, or
-  // the overflow row would blur the input, whose blur handler hides the
-  // dropdown mid-interaction. Cancelling mousedown does not suppress the
-  // subsequent click, so option selection still lands in onListboxClick.
-  private onListboxMouseDown = (e: MouseEvent): void => {
-    // A text field in replacement `source-error` content needs the press to place its caret and
-    // take focus; focus moving there keeps the listbox open (see containsControlFocus()).
-    if (this.sourceErrorShown && e.composedPath().some((node) => isElementNode(node) && node.matches(TEXT_ENTRY_SELECTOR))) return;
-    e.preventDefault();
-  };
-
-  private onListboxClick = (e: MouseEvent): void => {
-    if (this.hidesStaleSourceResults && (!this.open || this.sourceRowsAreStale || this.pending)) return;
+  #onListboxClick = (e: MouseEvent): void => {
+    if (this.#hidesStaleSourceResults && (!this.open || this.#sourceRowsAreStale || this.#pending)) return;
     const origin = e.target as Node | null;
     const optionEl = (isElementNode(origin) ? origin : origin?.parentElement)?.closest<HTMLElement>(
       '[part="option"]'
     ) ?? null;
-    const row = this._renderedRows[Number(optionEl?.dataset['index'])];
-    if (row) this.pickRow(row);
+    const row = this.#clickRows[Number(optionEl?.dataset['index'])];
+    if (row) this.#pickRow(row);
   };
-
-  private renderRows(
-    rows: readonly ComboboxSourceRow[],
-    activeId: string
-  ): TemplateResult[] {
-    const out: TemplateResult[] = [];
-    let currentGroup: string | undefined;
-    let currentGroupRows: TemplateResult[] = [];
-    let groupIndex = 0;
-    const selectedSet = new Set(this.committed);
-    const flushGroup = (): void => {
-      if (!currentGroupRows.length) return;
-      if (currentGroup) {
-        const labelId = `${this.listId}-group-${groupIndex++}`;
-        out.push(html`<div role="group" aria-labelledby=${labelId}>
-          <div id=${labelId} part="group-label" class="group-label">${currentGroup}</div>
-          ${currentGroupRows}
-        </div>`);
-      } else {
-        out.push(...currentGroupRows);
-      }
-      currentGroupRows = [];
-    };
-    rows.forEach((o, i) => {
-      if (o.group !== currentGroup) {
-        flushGroup();
-        currentGroup = o.group;
-      }
-      const id = `${this.listId}-opt-${i}`;
-      const sourceOption = this.sourceOptionsByRow.get(o);
-      const richHtml = this.rowHtml.get(o);
-      const selected = this.multiple || this.source || o.unknownValue !== undefined
-        ? selectedSet.has(o.value)
-        : this.singleSelectedOption !== undefined && sourceOption === this.singleSelectedOption;
-      if (selected && !this.multiple) selectedSet.delete(o.value);
-      currentGroupRows.push(
-        html`<div
-          part="option"
-          id=${id}
-          role="option"
-          data-index=${i}
-          data-value=${o.value}
-          ?data-create=${o.createInput !== undefined}
-          ?data-unknown-value=${o.unknownValue !== undefined}
-          title=${o.title || nothing}
-          aria-selected=${selected ? 'true' : 'false'}
-          aria-disabled=${o.disabled ? 'true' : 'false'}
-          aria-label=${o.accessibleLabel || nothing}
-          ?data-active=${id === activeId}
-        >
-          ${o.start
-            ? renderInertPresentation(adornmentContent(o.start), { part: 'option-start' })
-            : ''}
-          ${o.icon
-            ? renderInertPresentation(o.icon, { part: 'option-icon' })
-            : ''}
-          ${o.dotColor
-            ? html`<span
-                part="option-dot"
-                style=${styleMap({ background: sanitizeCssColor(o.dotColor) ?? 'transparent' })}
-              ></span>`
-            : ''}
-          <span part="option-label">
-            ${richHtml === undefined
-              ? html`<span>${bdi(o.label)}</span>`
-              : html`<span class="sr-only">${bdi(o.label)}</span
-                ><span part="option-html" aria-hidden="true" dir="auto">${unsafeHTML(richHtml)}</span>`}
-            ${o.sub ? html`<span part="option-sub">${bdi(o.sub)}</span>` : ''}
-          </span>
-          ${o.badge != null
-            ? html`<span part="option-badge">${o.badge}</span>`
-            : ''}
-          ${o.end
-            ? renderInertPresentation(adornmentContent(o.end), { part: 'option-end' })
-            : ''}
-        </div>`
-      );
-    });
-    flushGroup();
-    return out;
-  }
-
-  /** One built-in selected chip, or the consumer's safe Lit/DOM/text replacement. */
-  private renderTag(value: string, index: number): unknown {
-    const occurrence = this.multipleOccurrences[index];
-    const option = isLyraOptionElement(occurrence) ? occurrence : this.optionIndex.values.get(value);
-    if (this.getTag && option) return this.getTag(option, index);
-    const label = this.labelFor(value, index);
-    const unknown = this.isUnknownValue(value);
-    return html`<span part="tag" title=${option?.title || nothing} ?data-unknown-value=${unknown}>
-      <span part="tag-label"
-        ><span part="tag__content" aria-hidden="true">${label}</span
-        >${unknown
-          ? html`<span part="unknown-value">${this.localize('notInCatalog')}</span>`
-          : ''}</span
-      >
-      <button
-        part="tag__remove-button tag__remove-button__button"
-        type="button"
-        ?disabled=${this.effectiveDisabled || this.readonly}
-        aria-label=${this.localize('removeWithContext', undefined, { label })}
-        @click=${(event: Event) => {
-          event.stopPropagation();
-          // Guards a stale closed-over `index`/`value` pair: a second click on this same button,
-          // fired before Lit re-renders the tag row away, would otherwise remove whatever
-          // occurrence now sits at `index` after the first click shifted the array.
-          if (this._selected[index] !== value) return;
-          const button = event.currentTarget as HTMLButtonElement;
-          const retainsFocus = button.matches(':focus') ? captureFocusContinuity(this) : undefined;
-          this.removeValueAt(index);
-          if (retainsFocus) {
-            // The tag row renders by position, so removing the last chip removes the focused
-            // button itself: move focus to the chip now at its place, else to the input.
-            void this.updateComplete.then(() => {
-              if (!retainsFocus() || (button.isConnected && shadowFocusTarget(this) === button)) return;
-              const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[part~="tag__remove-button"]');
-              const next = buttons[Math.min(index, buttons.length - 1)];
-              // Falling back to the input must not open a listbox the removal left closed.
-              if (next) next.focus();
-              else this.focusInputSilently();
-            });
-          }
-        }}
-      >
-        <span part="tag__remove-button__base">${closeIcon()}</span>
-      </button>
-    </span>`;
-  }
 
   private statusText(
     key: string,
@@ -3884,31 +2639,25 @@ export class LyraCombobox<
   }
 
   override render(): TemplateResult {
-    const { rows, overflow } = this.listboxRendered ? this.renderedRows : { rows: [], overflow: 0 };
-    this._renderedRows = rows;
-    const navigable = this.navigableRows(rows);
+    const { rows, overflow } = this.listboxRendered ? this.#renderedRows : { rows: [], overflow: 0 };
+    this.#clickRows = rows;
+    const navigable = this.catalog.navigableRows(rows);
     const active = navigable[this.activeIndex];
-    const activeId = active ? `${this.listId}-opt-${rows.indexOf(active)}` : '';
+    const activeId = active ? `${this.#listId}-opt-${rows.indexOf(active)}` : '';
 
     const shownTags = this.multiple
-      ? this._selected.slice(0, this.maxOptionsVisible)
+      ? this.catalog.selected.slice(0, this.maxOptionsVisible)
       : [];
-    const extra = this.multiple ? this._selected.length - shownTags.length : 0;
-    const hasValue = this._selected.length > 0;
-    // Only when displayValue actually renders the resolved label: while open, in multiple mode, or
-    // after an explicit inputValue/setRangeText() write, the input shows the query/text instead
-    // (see displayValue below), and a multi-mode unknown value is flagged per chip by renderTag()
-    // instead.
+    const extra = this.multiple ? this.catalog.selected.length - shownTags.length : 0;
+    const hasValue = this.catalog.selected.length > 0;
+    // Flag unknown labels only when visible. Multiple mode marks individual chips.
     const singleValueUnknown =
       !this.multiple &&
       !this.open &&
-      !this.explicitInputValue &&
+      !this.#explicitInputValue &&
       hasValue &&
-      this.isUnknownValue(this._selected[0]!);
-    // The clear button covers both axes, so it also has to render for a filter-only state.
-    // `displayValue` only surfaces `query` while the listbox is open (single-select) or in
-    // `multiple` mode -- outside those, a closed single-select shows the *selected label*, so a
-    // button gated on the bare `query !== ''` would offer to clear text the user cannot see.
+      this.catalog.isUnknownValue(this.catalog.selected[0]!);
+    // Show clear for a visible filter even with no selection. Ignore hidden drafts.
     const hasVisibleQuery = this.query !== '' && (this.open || this.multiple);
     const supporting = formControlSupportingState({
       presence: this.slotPresence, idPrefix: 'combobox', hint: this.hint,
@@ -3916,7 +2665,7 @@ export class LyraCombobox<
     });
     const hasLabel =
       this.withLabel || this.slotPresence.has('label') || (this.label ?? '').length > 0;
-    const describedBy = this.localDescriptionIds = [
+    const describedBy = this.#localDescriptionIds = [
       this.multiple && hasValue ? 'combobox-value' : '',
       supporting.describedBy,
     ]
@@ -3924,32 +2673,32 @@ export class LyraCombobox<
       .join(' ');
     const invalid =
       supporting.hasError ||
-      (!this.barredFromValidation && this.touched && !this.internals.validity.valid);
-    const pending = this.pending;
-    const sourceErrorShown = this.sourceErrorShown;
+      (!this.#barredFromValidation && this.touched && !this.internals.validity.valid);
+    const pending = this.#pending;
+    const sourceErrorShown = this.#sourceErrorShown;
     const showLoadingRow = pending && rows.length === 0;
-    this.loadingRowShown = this.listboxRendered && this.open && showLoadingRow;
+    this.#loadingRowShown = this.listboxRendered && this.open && showLoadingRow;
 
     return html`
       <div part="form-control">
         <label
           part="form-control-label"
-          for=${this.inputId}
+          for=${this.#inputId}
           ?hidden=${!hasLabel}
         >
           <span part="label">${this.label}<slot name="label"></slot></span>
         </label>
         <div
           part="combobox"
-          @mousedown=${this.onComboMouseDown}
-          @focusout=${this.onComboFocusOut}
+          @mousedown=${this.listbox.onComboMouseDown}
+          @focusout=${this.listbox.onComboFocusOut}
         >
           <span part="form-control-input" class="control-contents">
             <span part="start" ?hidden=${!this.slotPresence.has('start')}>
               <slot name="start"></slot>
             </span>
             <div part="tags">
-              ${shownTags.map((value, index) => this.renderTag(value, index))}
+              ${shownTags.map((value, index) => renderComboboxTag(this.catalog, value, index, this.#removeValueAt, this.listbox.focusInputSilently))}
               ${extra > 0
                 ? html`<span part="tag tag-overflow" aria-hidden="true"
                     >${this.localize('comboboxSelectedOverflow', undefined, {
@@ -3960,13 +2709,13 @@ export class LyraCombobox<
             </div>
             ${this.multiple && hasValue
               ? html`<span id="combobox-value" class="sr-only"
-                  >${this.selectedLabels}</span
+                  >${this.catalog.selectedLabels}</span
                 >`
               : ''}
             <input
-              id=${this.inputId}
+              id=${this.#inputId}
               part="combobox-input"
-              dir=${this.displayValue ? 'auto' : nothing}
+              dir=${this.#displayValue ? 'auto' : nothing}
               role="combobox"
               aria-label=${hostAriaLabel(this) ??
               (hasLabel
@@ -3974,7 +2723,7 @@ export class LyraCombobox<
                 : this.placeholder || this.localize('comboboxLabel'))}
               aria-describedby=${describedBy || nothing}
               aria-expanded=${this.open ? 'true' : 'false'}
-              aria-controls=${this.listId}
+              aria-controls=${this.#listId}
               aria-haspopup=${sourceErrorShown ? 'dialog' : nothing}
               aria-activedescendant=${activeId || nothing}
               aria-autocomplete="list"
@@ -3986,15 +2735,15 @@ export class LyraCombobox<
               spellcheck=${this.spellcheck}
               autocapitalize=${this.autocapitalize || nothing}
               autocorrect=${nativeAutocorrectAttribute(this, this.autocorrect)}
-              .value=${live(this.displayValue)}
+              .value=${live(this.#displayValue)}
               placeholder=${hasValue && !this.multiple ? '' : this.placeholder}
               ?disabled=${this.effectiveDisabled}
               ?readonly=${this.readonly}
               ?data-unknown-value=${singleValueUnknown}
-              @input=${this.onInput}
-              @keydown=${this.onKeyDown}
-              @focus=${this.onInputFocus}
-              @blur=${this.onInputBlur}
+              @input=${this.#onInput}
+              @keydown=${this.#onKeyDown}
+              @focus=${this.listbox.onInputFocus}
+              @blur=${this.#onInputBlur}
             />
             ${singleValueUnknown
               ? html`<span part="unknown-value">${this.localize('notInCatalog')}</span>`
@@ -4010,10 +2759,10 @@ export class LyraCombobox<
                   @click=${(e: Event) => {
                     e.stopPropagation();
                     const retainsFocus = captureFocusContinuity(this);
-                    if (!this.clear() && !retainsFocus()) return;
+                    if (!this.#clear() && !retainsFocus()) return;
                     // Clearing can remove this focused button; return focus without reopening
                     // a listbox that was already closed.
-                    this.focusInputSilently();
+                    this.listbox.focusInputSilently();
                   }}
                 >
                   <span aria-hidden="true" inert
@@ -4021,7 +2770,7 @@ export class LyraCombobox<
                   >
                 </button></span>`
               : ''}
-            ${pending && !this.loadingRowShown
+            ${pending && !this.#loadingRowShown
               ? html`<span part="spinner" aria-hidden="true" inert>${spinnerIcon()}</span>`
               : ''}
             <span part="end" ?hidden=${!this.slotPresence.has('end')}>
@@ -4036,18 +2785,18 @@ export class LyraCombobox<
           part="listbox"
           ?hidden=${this.listboxHidden}
           ?data-positioned=${this.listboxPositioned}
-          id=${this.listId}
+          id=${this.#listId}
           role=${sourceErrorShown ? 'dialog' : 'listbox'}
-          aria-busy=${String(this.hidesStaleSourceResults && pending)}
+          aria-busy=${String(this.#hidesStaleSourceResults && pending)}
           aria-label=${sourceErrorShown ? this.localize('comboboxLoadError') : nothing}
           aria-multiselectable=${sourceErrorShown
             ? nothing
             : this.multiple
             ? 'true'
             : 'false'}
-          @mousedown=${this.onListboxMouseDown}
-          @focusout=${this.onListboxFocusOut}
-          @click=${this.onListboxClick}
+          @mousedown=${this.listbox.onListboxMouseDown}
+          @focusout=${this.listbox.onListboxFocusOut}
+          @click=${this.#onListboxClick}
         >
           <span class="glass-scroll-layer" aria-hidden="true"></span>
           ${!this.listboxRendered
@@ -4064,17 +2813,14 @@ export class LyraCombobox<
                     loading: false,
                     error: true,
                     empty: false,
-                    // The component's own catalog key, resolved here so adopting the shared
-                    // renderer does not change a single word of the shipped copy.
+                    // Retain the combobox’s own localized error copy.
                     errorHeading: this.localize('comboboxLoadError'),
                     compact: true,
-                    // A listbox may not own a document-outline heading -- the renderer's own doc
-                    // comment names this exact position as the case to opt out in.
+                    // Keep document-outline headings out of the listbox.
                     headingLevel: 'none',
-                    onRetry: () => this.retrySource(),
+                    onRetry: () => this.listbox.retrySource(),
                     emitRetryRequest: (detail, init: { cancelable: true }) => this.emit('lr-retry-request', detail, init),
-                    // `error` is already this form control's validation-message slot; see the
-                    // renderer's `slotNames` doc for why that collision has to be renamed here.
+                    // Reserve the error slot for validation. See `slotNames`.
                     slotNames: { error: 'source-error' },
                   },
                   { error: 'source-error' },
@@ -4089,7 +2835,7 @@ export class LyraCombobox<
               : html`<div class="empty" part="status no-results" role="option" aria-selected="false" aria-disabled="true"
                   ><slot name="no-results">${this.statusText('noMatches', this.emptyText)}</slot></div
                 >`
-            : html`${this.renderRows(rows, activeId)}
+            : html`${renderComboboxRows(this.catalog, this.#listId, this.rowHtml, rows, activeId)}
               ${overflow > 0
                 ? html`<div part="option-overflow">${this.statusText(
                       'comboboxOverflow',
@@ -4109,8 +2855,8 @@ export class LyraCombobox<
         })}
       </div>
       <slot
-        @slotchange=${this.collectOptions}
-        @lr-option-change=${this.onOptionChange}
+        @slotchange=${this.catalog.collectOptions}
+        @lr-option-change=${this.catalog.onOptionChange}
         hidden
       ></slot>
     `;

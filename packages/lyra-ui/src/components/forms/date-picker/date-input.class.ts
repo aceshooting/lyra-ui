@@ -509,8 +509,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, sizes, styles];
-  // `presets` crosses the same immutable collection boundary as the nested picker's own property:
-  // the sequence is detached and frozen, each preset object keeps its identity for `appliedPreset`.
+  // Freeze the detached preset list while preserving each object’s identity for `appliedPreset`.
   protected static override collectionSupport = collectionSupport;
   protected static override readonly ownedCollectionProperties = Object.freeze(['presets']);
   protected static override readonly identityCollectionProperties = Object.freeze(['presets']);
@@ -788,19 +787,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   @query('input[part="input"]') private inputElement?: HTMLInputElement;
   private validationTargetOverride?: HTMLElement;
-  /** Raw text the Enter key already committed, or `null`. Lets `onInputChange()` recognise -- and
-   *  ignore -- the native `change` the browser fires for that very same keystroke, which would
-   *  otherwise re-commit the identical text and emit a second `input`/`change` pair. */
+  /** Remember the Enter commit so the browser’s native change cannot emit a second event pair. */
   private enterCommittedText: string | null = null;
   /** Set while the field's own text commits; that text is already on screen. */
   private committingTypedText = false;
   private requestingOpen = false;
   private transitionCompletion?: { opening: boolean; promise: Promise<void> };
   private forcingClose = false;
-  /** Whether the internal text field already relayed the native input event for the edit that is
-   *  about to commit. Synthetic test/integration changes can arrive without a preceding input;
-   *  those receive one generated InputEvent so every committed transition keeps the same public
-   *  input/change sequence without duplicating real browser input events. */
+  /** Generate an InputEvent only for edits committed without a preceding native input event. */
   private inputRelayedSinceCommit = false;
   private previousCalendarValue?: string;
 
@@ -810,8 +804,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     host: this,
     popup: () => this.renderRoot.querySelector('[part="popup"]'),
     emit: (name, cancelable) => this.notifyPopupSettlement && emitPopupEvent(this, name, cancelable),
-    // An outside press dismisses through the overlay stack, so a press inside a higher stacked
-    // surface (a dialog, a popover, another field's popup) leaves this popup open.
+    // A press in a higher overlay must leave this popup open.
     onPointer: outsidePressHandler(this, {
       overlay: () => this.overlayHandle,
       dismiss: () => void this.hide(false),
@@ -821,15 +814,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private visibilityListener?: () => void;
   private overlayHandle?: OverlayHandle;
   private restorePopupFocusOnClose = false;
-  /** Removes the settled-closed calendar popup from layout (`[hidden]{display:none}`) so its
-   *  stale last-placed box stops contributing to an ancestor's scrollable overflow. Cleared
-   *  synchronously in `willUpdate()` before `place()` measures the popup, so the first
-   *  measurement still sees a real box; re-set once the close transition settles. */
+  /**
+   * Hide after closing to prevent scroll overflow. Unhide in willUpdate() before placement
+   * measures the popup.
+   */
   @state() private popupHidden = true;
-  /** Gates the popup's open-transition CSS separately from `popupHidden`: unhiding and becoming
-   *  visible in the same render would skip the opacity/transform transition entirely (no prior
-   *  painted frame to transition from), so this flips to `true` only once `place()` has actually
-   *  positioned the popup, one render after `popupHidden` clears. */
+  /**
+   * Start the transition after placement, one render after unhiding, so opacity and transform
+   * have a painted starting state.
+   */
   @state() private popupPositioned = false;
   private interactionListeners = new Map<string, EventListener>();
   private daySlotObserver?: MutationObserver;
@@ -841,9 +834,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private externalDescription?: NativeControlDescriptionLease;
   private inputId = nextId('date-input');
   private popupId = nextId('date-popup');
-  // The shared FormAssociated interaction flag, set on the date input's first `blur`, an
-  // `assumeInteractionOn` event, a clear or a reported failure. It gates `aria-invalid`, the
-  // `data-invalid` reflection and `:state(user-*)` together, so they can never disagree.
+  // Share interaction state across aria-invalid, data-invalid and user-validity states.
   private get touched(): boolean {
     return this.hasInteracted;
   }
@@ -895,12 +886,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     new GlassScrollLayer(this, '[part="popup"]', () => this.open);
     installInteractionOnInvalid(this, () => this.setInteracted(true));
   }
-  // `[part]:empty` never matches — the part always contains a literal
-  // `<slot>` child element regardless of assigned content — so real
-  // emptiness is tracked in JS instead and reflected via `hidden`. Applies to
-  // `form-control-label` too: the required-asterisk `::after` attaches to
-  // that box, so leaving it always-visible orphans a stray ' *' when no
-  // `label` is set.
+  // The slot child prevents :empty from matching. Hide empty parts explicitly, including the
+  // label box that owns the required marker.
   private readonly slotPresence = new SlotPresenceController(this);
   private get hasLabelSlot(): boolean { return this.slotPresence.has('label'); }
   private get hasStartSlot(): boolean { return this.slotPresence.has('start'); }
@@ -937,18 +924,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const old = this._granularity;
     this._granularity = normalizeGranularity(next);
     if (this._granularity === old) return;
-    this.reconcilePeriodValue();
+    this.#reconcilePeriodValue();
     this.requestUpdate('granularity', old);
   }
 
-  private reconcilePeriodValue(rebaseFromWeekStart?: number): void {
+  #reconcilePeriodValue(rebaseFromWeekStart?: number): void {
     const { dirty, value: current } = this.captureLiveValueCheckpoint();
     let source = dirty ? current : this.defaultValue;
     if (dirty && rebaseFromWeekStart !== undefined && source) {
-      // Canonical values store week boundaries. Keep the centre of each selected week as
-      // its anchor when those boundaries move, including a pending range's sole endpoint. Both
-      // endpoints of one week share that centre, so a week shortened at 0000-01-01 or 9999-12-31
-      // stays a single week.
+      // Anchor each week at its centre when boundaries move, including a pending range endpoint.
+      // A week clipped at 0000-01-01 or 9999-12-31 still shares one anchor.
       source = source.split('/').map((part) => {
         const date = parseISO(part);
         if (!date) return part;
@@ -958,35 +943,35 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         return formatISO(anchor) || part;
       }).join('/');
     }
-    const value = this.normalizeCommittedValue(this.periodSource(source));
+    const value = this.#normalizeCommittedValue(this.#periodSource(source));
     this.restoreLiveValueCheckpoint({ dirty, value });
-    this.internals.setFormValue(this.isIncompleteRangeValue(value) ? '' : value);
+    this.internals.setFormValue(this.#isIncompleteRangeValue(value) ? '' : value);
     this.syncCustomStates();
   }
 
-  /** Re-expresses a value from another granularity so the new one keeps its period: a `YYYY` or
-   * `YYYY-MM` period becomes its first day, and a granularity that selects one day or coarse
-   * period keeps a span's first day. */
-  private periodSource(source: string): string {
+  /**
+   * Changing granularity uses the first day of a year or month and the first endpoint of a span.
+   */
+  #periodSource(source: string): string {
     const coarse = /^\d{4}(?:-\d{2})?$/.test(source) ? parseCoarsePeriod(source) : null;
     if (coarse) return formatISO(coarse);
-    if (!this.rangeMode && this.granularity !== 'week' && source.includes('/')) return source.slice(0, source.indexOf('/'));
+    if (!this.#rangeMode && this.granularity !== 'week' && source.includes('/')) return source.slice(0, source.indexOf('/'));
     return source;
   }
 
-  private get coarsePeriod(): boolean {
+  get #coarsePeriod(): boolean {
     return this.granularity === 'month' || this.granularity === 'year';
   }
 
-  private get rangeMode(): boolean {
-    return !this.coarsePeriod && this.mode === 'range';
+  get #rangeMode(): boolean {
+    return !this.#coarsePeriod && this.mode === 'range';
   }
 
   /** Mirrors when the nested picker renders its quick-range row at the inline start. */
-  private get hasSidePresets(): boolean {
+  get #hasSidePresets(): boolean {
     const presets: unknown = this.presets;
     // Only presets the picker can render count; a list of blank or malformed entries renders none.
-    return this.rangeMode && this.granularity === 'day' && this.presetsPlacement === 'start' &&
+    return this.#rangeMode && this.granularity === 'day' && this.presetsPlacement === 'start' &&
       isSafeArray(presets) && canonicalDateRangePresets(presets).length > 0;
   }
 
@@ -999,7 +984,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const old = this._mode;
     this._mode = next === 'range' ? 'range' : 'single';
     this.internals.setFormValue(
-      this.isIncompleteRangeValue(this.value) ? '' : this.value
+      this.#isIncompleteRangeValue(this.value) ? '' : this.value
     );
     this.updateValidity();
     this.syncCustomStates();
@@ -1092,18 +1077,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   override set value(next: string) {
     this.previousCalendarValue = undefined;
-    this.setTypedBadInput(false);
+    this.#setTypedBadInput(false);
     const old = super.value;
-    const normalized = this.normalizeCommittedValue(next ?? '');
+    const normalized = this.#normalizeCommittedValue(next ?? '');
     super.value = normalized;
-    // A first range endpoint is a real live UI value, but it is not yet a complete submitted
-    // range. Native FormData still includes this named control with the empty-string value.
+    // Keep a partial range visible but submit an empty string for the named field.
     this.internals.setFormValue(
-      this.isIncompleteRangeValue(normalized) ? '' : normalized
+      this.#isIncompleteRangeValue(normalized) ? '' : normalized
     );
     this.syncCustomStates();
-    // Like a native field, any assignment replaces an uncommitted typed draft, including one that
-    // writes the committed value back; only a changed value also ends the Enter commit window.
+    // Any assignment replaces the draft. Only a value change also ends Enter suppression.
     if (normalized !== old) this.valueReplaced();
     else this.discardTypedDraft();
   }
@@ -1117,15 +1100,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   private discardTypedDraft(): void {
     if (this.committingTypedText) return;
     this.inputRelayedSinceCommit = false;
-    if (this.inputElement) this.inputElement.value = this.displayText;
+    if (this.inputElement) this.inputElement.value = this.#displayText;
   }
 
   /** The value as a `Date` in single mode, or `null` for an empty/invalid value or in range mode; setting a valid `Date` writes its ISO date to `value`, anything else clears it. */
   get valueAsDate(): Date | null {
     if (!this.timeZone) return this.valueAsLocalDate;
-    if (this.rangeMode) return null;
+    if (this.#rangeMode) return null;
     const local = this.valueAsLocalDate;
-    const iso = this.coarsePeriod ? local && formatISO(local) : this.value.split('/')[0];
+    const iso = this.#coarsePeriod ? local && formatISO(local) : this.value.split('/')[0];
     return iso && local ? zonedDateToInstant(iso, this.timeZone) : null;
   }
 
@@ -1137,7 +1120,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
 
   /** The selected date at browser-local midnight, independently of timeZone. */
   get valueAsLocalDate(): Date | null {
-    return this.rangeMode ? null : this.valueDates(this.value)?.[0] ?? null;
+    return this.#rangeMode ? null : this.#valueDates(this.value)?.[0] ?? null;
   }
 
   set valueAsLocalDate(next: Date | null) {
@@ -1159,7 +1142,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Date range. In a named zone the end is its final millisecond. Writes normalize reversed days silently;
    * an endpoint outside years 0000-9999 is dropped, and a range whose fields throw clears the value. */
   get valueAsRange(): DateRange {
-    if (!this.rangeMode && this.granularity !== 'week') return { from: null, to: null };
+    if (!this.#rangeMode && this.granularity !== 'week') return { from: null, to: null };
     const [from = '', to = ''] = this.value.split('/');
     if (this.timeZone) return { from: zonedDateToInstant(from, this.timeZone), to: zonedDateToInstant(to, this.timeZone, 'end') };
     return { from: this.parseStrictISO(from), to: this.parseStrictISO(to) };
@@ -1191,7 +1174,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.updateValidity();
   }
 
-  private setTypedBadInput(next: boolean): void {
+  #setTypedBadInput(next: boolean): void {
     const old = this.typedBadInput;
     this.typedBadInput = next;
     if (old !== next) this.requestUpdate('typedBadInput', old);
@@ -1201,9 +1184,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return isValidIsoDate(value) ? parseISO(value) : null;
   }
 
-  private normalizeCommittedValue(value: string): string {
+  #normalizeCommittedValue(value: string): string {
     if (value === '') return '';
-    if (this.coarsePeriod) {
+    if (this.#coarsePeriod) {
       const width = this.granularity === 'year' ? 4 : 7;
       const date = this.parseStrictISO(value) ?? (value.length === width ? parseCoarsePeriod(value) : null);
       return date ? formatISO(date).slice(0, width) : '';
@@ -1216,30 +1199,26 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       const firstDay = resolveFirstDayOfWeek(this.firstDayOfWeek, this.effectiveLocale);
       const [first, last] = (dates as Date[]).sort((left, right) => left.getTime() - right.getTime());
       const start = formatISO(selectionWeekStart(first!, firstDay));
-      if (!last && this.rangeMode) return start;
-      return start + '/' + formatISO(selectionWeekEnd(this.rangeMode && last ? last : first!, firstDay));
+      if (!last && this.#rangeMode) return start;
+      return start + '/' + formatISO(selectionWeekEnd(this.#rangeMode && last ? last : first!, firstDay));
     }
     if (parts.length === 2 && dates[0]! > dates[1]!)
       return `${parts[1]}/${parts[0]}`;
     return value;
   }
 
-  /** A single ISO date committed while in range mode -- the shape the nested
-   *  picker's `commit()` produces after only the first click of a range pick
-   *  (`from` set, `to` still null). This is a normal, transient in-progress
-   *  selection, not a malformed value: it just hasn't picked up its second
-   *  endpoint yet. */
-  private isIncompleteRangeValue(value: string): boolean {
-    return this.rangeMode && value !== '' && !value.includes('/');
+  /** The first range click commits a valid single ISO date while the second endpoint is pending. */
+  #isIncompleteRangeValue(value: string): boolean {
+    return this.#rangeMode && value !== '' && !value.includes('/');
   }
 
-  private valueDates(value: string): Date[] | null {
+  #valueDates(value: string): Date[] | null {
     const parts = value.split('/');
-    if (this.coarsePeriod) {
+    if (this.#coarsePeriod) {
       const start = parseCoarsePeriod(value);
       return start ? [start] : null;
     }
-    const expectedParts = (this.rangeMode || this.granularity === 'week') && parts.length === 2 ? 2 : 1;
+    const expectedParts = (this.#rangeMode || this.granularity === 'week') && parts.length === 2 ? 2 : 1;
     if (parts.length !== expectedParts) return null;
     const dates = parts.map((part) => this.parseStrictISO(part));
     return dates.some((date) => date === null) ? null : (dates as Date[]);
@@ -1261,9 +1240,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return this.disabledDateKeysCache[1];
   }
 
-  /** A period can be picked when any day in it is available. Use a day inside the bounds
-   * for validation, keeping the nearest endpoint for a wholly out-of-bounds period. */
-  private validationDay(date: Date, min: Date | null, max: Date | null, today: Date, disabled: (day: Date) => boolean): Date {
+  /**
+   * Validate a period on an available day, or at the nearest endpoint if entirely out of bounds.
+   */
+  #validationDay(date: Date, min: Date | null, max: Date | null, today: Date, disabled: (day: Date) => boolean): Date {
     if (this.granularity === 'day') return date;
     let start = date;
     let end: Date;
@@ -1295,13 +1275,13 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const flags: ValidityStateFlags = {};
     let underflowMessage: IntrinsicValidityMessage = '';
     let overflowMessage: IntrinsicValidityMessage = '';
-    const incompleteRange = this.isIncompleteRangeValue(this.value);
+    const incompleteRange = this.#isIncompleteRangeValue(this.value);
     if (this.required && (this.value === '' || incompleteRange))
       flags.valueMissing = true;
     if (this.typedBadInput) flags.badInput = true;
 
     if (this.value !== '') {
-      const dates = this.valueDates(this.value);
+      const dates = this.#valueDates(this.value);
       if (!dates) {
         flags.badInput = true;
       } else {
@@ -1324,11 +1304,11 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
             return false;
           }
         };
-        const validationDates = dates.map((date) => this.validationDay(date, min, max, today, disabled));
+        const validationDates = dates.map((date) => this.#validationDay(date, min, max, today, disabled));
         if (min !== null && validationDates.some((date) => date < min)) {
           flags.rangeUnderflow = true;
           underflowMessage = () => this.localize('dateInputMinMessage', undefined, {
-            min: this.displayDate(min),
+            min: this.#displayDate(min),
           });
         }
         if (this.disablePast && validationDates.some((date) => date < today)) {
@@ -1338,7 +1318,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         if (max !== null && validationDates.some((date) => date > max)) {
           flags.rangeOverflow = true;
           overflowMessage = () => this.localize('dateInputMaxMessage', undefined, {
-            max: this.displayDate(max),
+            max: this.#displayDate(max),
           });
         }
         if (this.disableFuture && validationDates.some((date) => date > today)) {
@@ -1347,7 +1327,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         }
         if (validationDates.some(disabled)) flags.customError = true;
         // minRange/maxRange bound day ranges only, as on the nested picker.
-        if (this.rangeMode && this.granularity === 'day' && dates.length === 2) {
+        if (this.#rangeMode && this.granularity === 'day' && dates.length === 2) {
           const length = inclusiveDayCount(dates[0]!, dates[1]!);
           const minimum = finiteCount(this.minRange, 0);
           const maximum = finiteCount(this.maxRange, 0);
@@ -1432,7 +1412,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.visibilityListener = undefined;
   }
 
-  private displayDate(date: Date): string {
+  #displayDate(date: Date): string {
     if (this.dateFormat !== 'auto') {
       const twoDigits = { minimumIntegerDigits: 2, useGrouping: false };
       const day = this.formatLocaleNumber(date.getDate(), twoDigits);
@@ -1448,16 +1428,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }).format(date);
   }
 
-  private get entryPlaceholder(): string {
+  get #entryPlaceholder(): string {
     if (this.placeholder) return this.placeholder;
     if (this.granularity === 'month') return 'YYYY-MM';
     if (this.granularity === 'year') return 'YYYY';
     if (this.dateFormat === 'auto') return '';
-    return this.rangeMode ? `${this.dateFormat} – ${this.dateFormat}` : this.dateFormat;
+    return this.#rangeMode ? `${this.dateFormat} – ${this.dateFormat}` : this.dateFormat;
   }
 
-  private get displayText(): string {
-    if (this.coarsePeriod) {
+  get #displayText(): string {
+    if (this.#coarsePeriod) {
       const date = parseCoarsePeriod(this.value);
       if (!date) return '';
       const year = this.formatLocaleNumber(date.getFullYear(), { minimumIntegerDigits: 4, useGrouping: false });
@@ -1468,7 +1448,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const from = parseISO(parts[0]!);
     const to = parseISO(parts[1] ?? '');
     if (!from) return '';
-    if ((!this.rangeMode && this.granularity !== 'week') || !to) return this.displayDate(from);
+    if ((!this.#rangeMode && this.granularity !== 'week') || !to) return this.#displayDate(from);
     if (this.dateFormat === 'auto') {
       const formatter = dateTimeFormat(this.effectiveLocale, { year: 'numeric', month: 'numeric', day: 'numeric' });
       try {
@@ -1477,7 +1457,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
         // Use the full dates when a locale range formatter is unavailable.
       }
     }
-    return `${this.displayDate(from)} – ${this.displayDate(to)}`;
+    return `${this.#displayDate(from)} – ${this.#displayDate(to)}`;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -1488,7 +1468,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       const rebase = previousFirstDay !== undefined && firstDay !== previousFirstDay;
       this.reconciledWeekStart = firstDay;
       if (rebase || changed.has('firstDayOfWeek') || changed.has('locale') || changed.has('mode')) {
-        this.reconcilePeriodValue(rebase && !changed.has('value') && !changed.has('granularity') ? previousFirstDay : undefined);
+        this.#reconcilePeriodValue(rebase && !changed.has('value') && !changed.has('granularity') ? previousFirstDay : undefined);
       }
     } else {
       this.reconciledWeekStart = undefined;
@@ -1659,13 +1639,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** Clear the value (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */
   clear(): void {
     if (!this.value || isLiveDisabled(this) || this.readonly) return;
-    // Matches how `onInputBlur` already flips this on the first blur -- an
-    // explicit user-initiated clear() is itself an interaction, so a
-    // required-and-now-empty field must surface its invalid state right
-    // away instead of silently looking valid until some later blur.
+    // Clearing counts as interaction so required errors appear before blur.
     this.setInteracted(true);
-    // Nothing is selected any more, so no preset describes the value -- set before the events
-    // below, which a consumer reads `appliedPreset` from.
+    // Clear the preset before listeners read it.
     this._appliedPreset = undefined;
     const detail = { value: '', previousValue: this.value };
     this.value = '';
@@ -1714,7 +1690,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
     setCustomState(this.internals, 'open', this.open);
-    setCustomState(this.internals, 'range', this.rangeMode);
+    setCustomState(this.internals, 'range', this.#rangeMode);
   }
 
   override disconnectedCallback(): void {
@@ -1736,22 +1712,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     for (const [name, listener] of this.interactionListeners)
       this.removeEventListener(name, listener);
     this.interactionListeners.clear();
-    // One keystroke's worth of transient state; a reconnect starts from a clean slate rather than
-    // carrying a token that could swallow the first `change` after it.
+    // A stale Enter marker could swallow the first change after reconnect.
     this.enterCommittedText = null;
     this.inputRelayedSinceCommit = false;
-    // Reset so a reconnect (e.g. a drag-drop reparent) re-triggers
-    // `updated()`'s `open`-driven branch -- without this, `open` stays
-    // stuck `true` across the disconnect, `updated()` never sees it
-    // *change*, and `place()` never gets called again to re-bind
-    // positioning to the (possibly relocated) anchor.
+    // Reset open so the next opening rebinds positioning to the relocated anchor.
     const wasOpen = this._open;
     this._open = false;
     this.requestUpdate('open', wasOpen);
     super.disconnectedCallback();
-    // Release DOM-mutating leases last: attribute or popover mutations inside release/cleanup
-    // can drain queued adoption/connection reactions re-entrantly during a cross-document move,
-    // so disconnect state must already be settled before they run.
+    // Release DOM leases last. Attribute or popover mutations can synchronously trigger adoption
+    // and connection callbacks during a cross-document move.
     externalDescription?.release();
     cleanup?.();
     overlayHandle?.deactivate({ restoreFocus: false });
@@ -1861,18 +1831,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
           });
         }
       } else if (!this.open) {
-        // `restorePopupFocusOnClose` only rises through `hide(true)` (Escape, a finalized
-        // selection). An application that closes the popup by assigning `open = false` never
-        // reaches `hide()` at all -- and the popup hides to `visibility: hidden`, which
-        // force-blurs whatever was focused inside it, stranding a keyboard user who was standing
-        // on a calendar day onto `<body>`. So the live "focus is still inside the popup" term is
-        // what keeps that path accessible; the flag alone is not sufficient. Read it here, before
-        // the deactivation, because style recalc has not run yet at this point in `updated()`.
-        // Outside-pointer dismissal (`hide(false)`) does reach this branch with focus still inside
-        // the popup -- this render lands in a microtask, ahead of the press's own focus default
-        // action -- so it hands the trigger one turn of focus. The press then immediately takes it
-        // to whatever was clicked, or unfocuses over non-focusable content, so the target the user
-        // pressed still wins; Chromium, Firefox and WebKit all agree on that ordering.
+        // Direct `open = false` bypasses hide(true). Check focus before deactivation and style
+        // recalculation hide the calendar and strand focus on the body. For outside presses, this
+        // microtask precedes the default focus action in Chromium, Firefox and WebKit, so the
+        // pressed target still wins after a brief return to the trigger.
         const popup = this.renderRoot.querySelector(
           '[part="popup"]'
         ) as HTMLElement | null;
@@ -1898,7 +1860,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   /** @internal Current single-date edit before the native change commits it. */
   [DATE_INPUT_DRAFT](): string | null {
     const raw = this.inputElement?.value.trim();
-    return raw === undefined ? this.value : raw ? this.parseFieldText(raw) : '';
+    return raw === undefined ? this.value : raw ? this.#parseFieldText(raw) : '';
   }
 
   private commitTypedValue(next: string): void {
@@ -1910,73 +1872,52 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }
   }
 
-  /** Parses raw typed text and, if it resolves to a real date (or range),
-   *  commits it as the new value; otherwise reverts the field to the last
-   *  committed display text and flags bad input. Either branch keeps `value`,
-   *  form value, and validity in sync, which is what lets this double as both
-   *  the native `<input>`'s `change` handler and the implementation of the
-   *  public `setRangeText()` editing method -- a programmatic edit of the same
-   *  underlying text needs the identical parse-or-revert contract. Returns
-   *  whether the text actually committed, so callers can decide whether to
-   *  emit `input`/`change` (only a real, user-driven edit does). */
+  /**
+   * Native change and setRangeText() share parsing and validity updates. Revert invalid drafts to
+   * the committed display. Return success so only a committed user edit emits events.
+   */
   private applyTypedText(raw: string): boolean {
-    // Any real commit ends the "the Enter key just committed this" window (see `onInputKey`); the
-    // Enter path itself re-arms the token immediately after calling in here.
+    // The Enter path re-arms this marker after committing.
     this.enterCommittedText = null;
     const trimmed = raw.trim();
     if (!trimmed) {
-      // A hand-authored value did not come from a preset button -- the same reason the picker drops
-      // its own copy on a calendar click. Only a commit that actually *changes* the value clears
-      // it: unparseable text reverts to the last committed value below, and the parse path also
-      // runs for text that merely re-derives the current value (a blur after an already-committed
-      // edit, `setRangeText()` writing back what was already there), neither of which is a new
-      // selection to attribute to the user.
+      // Only a changed manual value supersedes a preset. Invalid or equivalent edits keep it.
       if (this.value !== '') this._appliedPreset = undefined;
-      // The mixin's value setter recomputes validity (updateValidity()),
-      // which clears any stale badInput state along the way.
+      // The value setter clears stale badInput during validation.
       this.commitTypedValue('');
       return true;
     }
-    const parsed = this.parseFieldText(trimmed);
+    const parsed = this.#parseFieldText(trimmed);
     if (parsed) {
       if (parsed !== this.value) this._appliedPreset = undefined;
       // An ISO paste can denote the current value, so Lit may have no changed value to render.
       if (parsed === this.value && this.inputElement) {
-        const formatted = this.displayText;
+        const formatted = this.#displayText;
         if (this.inputElement.value !== formatted) this.inputElement.value = formatted;
       }
       this.commitTypedValue(parsed);
       return true;
     }
-    // Unparseable text: don't silently keep the committed value while the
-    // field still shows garbage -- revert the display to the last commit
-    // and flag bad input. Parseable dates outside an active bound instead
-    // commit above and expose their precise range validity state.
-    if (this.inputElement) this.inputElement.value = this.displayText;
-    this.setTypedBadInput(true);
+    // Revert malformed text. Parseable out-of-bounds dates commit above with range errors.
+    if (this.inputElement) this.inputElement.value = this.#displayText;
+    this.#setTypedBadInput(true);
     this.updateValidity();
     return false;
   }
 
   private onInputChange = (e: Event): void => {
-    // The native `change` originates inside this shadow root. Always stop that source and expose
-    // one host-originating equivalent below only when the raw text commits successfully.
+    // Replace the shadow change with one host event only if the text commits.
     e.stopPropagation();
     if (isLiveDisabled(this)) return;
     this.commitInputChange((e.target as HTMLInputElement).value, e);
   };
 
   private commitInputChange(raw: string, source?: Event): void {
-    // The Enter key already committed this text (see `onInputKey`), and the browser fires its own
-    // `change` for that same keystroke -- and again on the following blur, by which point the
-    // re-render has replaced the typed text with the formatted `displayText`. Both are the same
-    // commit, so both are ignored rather than re-emitting `input`/`change` for one edit. Both
-    // conditions describe a no-op commit by construction (the text re-derives the value the
-    // control already holds), so the token can safely outlive the first match; any genuinely
-    // different text falls through, and any real commit clears it in `applyTypedText()`.
+    // After Enter, native change can report the raw text and later the formatted text on blur.
+    // Keep the marker across both no-ops until applyTypedText() handles a different edit.
     if (
       this.enterCommittedText !== null &&
-      (raw === this.enterCommittedText || raw === this.displayText)
+      (raw === this.enterCommittedText || raw === this.#displayText)
     ) {
       return;
     }
@@ -2009,7 +1950,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   };
 
   /** Three digit groups in the locale's day/month/year order; a 4-digit first group is the year. */
-  private numericDate(groups: readonly string[]): Date | null {
+  #numericDate(groups: readonly string[]): Date | null {
     if (groups.length !== 3) return null;
     const order: DateField[] =
       groups[0]!.length === 4
@@ -2023,32 +1964,32 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   /** Own display shape, strict ISO, then digit groups; only spelled-out text hits Date.parse(). */
-  private parseOneDate(raw: string): Date | null {
+  #parseOneDate(raw: string): Date | null {
     const text = normalizeLocalizedDateText(raw, this.effectiveLocale);
     const patterns = localeDatePatterns(this.effectiveLocale);
     const own = matchDatePattern(patterns.single, text);
     if (own) return own[0];
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return parseISO(text);
     const groups = text.match(/\d+/g) ?? [];
-    if (!hasForeignLetters(text, patterns.letters, this.effectiveLocale)) return this.numericDate(groups);
+    if (!hasForeignLetters(text, patterns.letters, this.effectiveLocale)) return this.#numericDate(groups);
     if (groups.length === 3) return null;
     const timestamp = Date.parse(text);
     return Number.isNaN(timestamp) ? null : new Date(timestamp);
   }
 
-  private parseFieldText(text: string): string | null {
+  #parseFieldText(text: string): string | null {
     // Unparseable period text is bad input (null), never a blank value.
-    if (this.coarsePeriod) return this.normalizeCommittedValue(normalizeLocalizedDateText(text, this.effectiveLocale)) || null;
-    if (this.rangeMode) return this.parseRangeText(text);
+    if (this.#coarsePeriod) return this.#normalizeCommittedValue(normalizeLocalizedDateText(text, this.effectiveLocale)) || null;
+    if (this.#rangeMode) return this.#parseRangeText(text);
     if (this.granularity === 'week') {
-      const parsed = this.parseRangeText(text) ?? this.parseSingleText(text);
-      return parsed ? this.normalizeCommittedValue(parsed) : null;
+      const parsed = this.#parseRangeText(text) ?? this.#parseSingleText(text);
+      return parsed ? this.#normalizeCommittedValue(parsed) : null;
     }
-    return this.parseSingleText(text);
+    return this.#parseSingleText(text);
   }
 
   /** Input here already has ASCII digits. ISO remains valid under every explicit format. */
-  private parseExplicitDate(text: string): string | null {
+  #parseExplicitDate(text: string): string | null {
     if (isValidIsoDate(text)) return text;
     if (this.dateFormat === 'YYYY-MM-DD') return null;
     const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
@@ -2060,16 +2001,16 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     return isValidIsoDate(iso) ? iso : null;
   }
 
-  private parseSingleText(raw: string): string | null {
+  #parseSingleText(raw: string): string | null {
     if (this.dateFormat !== 'auto') {
-      return this.parseExplicitDate(normalizeLocalizedDateText(raw, this.effectiveLocale));
+      return this.#parseExplicitDate(normalizeLocalizedDateText(raw, this.effectiveLocale));
     }
-    const parsed = this.parseOneDate(raw);
+    const parsed = this.#parseOneDate(raw);
     return parsed ? formatISO(parsed) : null;
   }
 
   /** Literal joining the start/end ranges for this locale's Gregorian numeric formatter. */
-  private localizedRangeSeparator(): string {
+  #localizedRangeSeparator(): string {
     const formatter = dateTimeFormat(this.effectiveLocale, {
       year: 'numeric',
       month: 'numeric',
@@ -2096,14 +2037,14 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   }
 
   /** Parses every range shape the field renders, raw ISO and six digit groups, in order. */
-  private parseRangeText(raw: string): string | null {
+  #parseRangeText(raw: string): string | null {
     raw = normalizeLocalizedDateText(raw, this.effectiveLocale);
     if (
       raw ===
-        normalizeLocalizedDateText(this.displayText, this.effectiveLocale) &&
+        normalizeLocalizedDateText(this.#displayText, this.effectiveLocale) &&
       this.value.includes('/')
     ) {
-      return this.normalizeCommittedValue(this.value);
+      return this.#normalizeCommittedValue(this.value);
     }
     if (/^\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/.test(raw)) {
       // safe: the regex above guarantees exactly one '/', so split yields two defined parts
@@ -2116,8 +2057,8 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (this.dateFormat !== 'auto') {
       const [start, end = start, ...extra] = raw.split(/[–—]|\s-\s/u, 3);
       if (!start || !end || extra.length) return null;
-      const from = this.parseExplicitDate(start.trim());
-      const to = this.parseExplicitDate(end.trim());
+      const from = this.#parseExplicitDate(start.trim());
+      const to = this.#parseExplicitDate(end.trim());
       if (!from || !to) return null;
       return from <= to ? `${from}/${to}` : `${to}/${from}`;
     }
@@ -2130,15 +2071,15 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       const groups = raw.match(/\d+/g) ?? [];
       if (!hasForeignLetters(raw, patterns.letters, this.effectiveLocale)) {
         if (groups.length !== 6) return null;
-        const from = this.numericDate(groups.slice(0, 3));
-        const to = this.numericDate(groups.slice(3));
+        const from = this.#numericDate(groups.slice(0, 3));
+        const to = this.#numericDate(groups.slice(3));
         pair = from && to ? [from, to] : null;
       } else {
-        const separator = this.localizedRangeSeparator();
+        const separator = this.#localizedRangeSeparator();
         const idx = raw.indexOf(separator);
         if (idx === -1) return null;
-        const from = this.parseOneDate(raw.slice(0, idx).trim());
-        const to = this.parseOneDate(raw.slice(idx + separator.length).trim());
+        const from = this.#parseOneDate(raw.slice(0, idx).trim());
+        const to = this.#parseOneDate(raw.slice(idx + separator.length).trim());
         pair = from && to ? [from, to] : null;
       }
     }
@@ -2158,13 +2099,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
       return;
     }
     if (!isImplicitSubmission(e)) return;
-    // Commit first, submit second. The submitted form value is read synchronously from
-    // `ElementInternals`, and the typed text has not reached it yet -- the native `change` that
-    // would normally commit it fires as part of this keystroke's own default action, i.e. after
-    // this handler. Without this the form would carry the previously committed date (or nothing)
-    // while the field visibly shows the new one.
+    // Submission reads ElementInternals synchronously. Commit before the native change that
+    // follows this key handler so the form gets the typed date.
     const input = this.inputElement;
-    if (input && input.value !== this.displayText) {
+    if (input && input.value !== this.#displayText) {
       const raw = input.value;
       const previousValue = this.value;
       if (this.applyTypedText(raw)) {
@@ -2188,15 +2126,13 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
   };
 
   private onInputBlur = (event: FocusEvent): void => {
-    // A reset can leave the browser's last native-change baseline equal to retyped text.
-    // Flush the pending edit even when that browser therefore omits change on blur.
-    // A preceding native change already cleared the flag, so ordinary blur stays silent.
+    // After reset, retyping the browser’s last value can skip change on blur. Flush only pending
+    // edits because a native change clears the flag.
     if (!isLiveDisabled(this) && this.inputRelayedSinceCommit && this.inputElement) {
       this.commitInputChange(this.inputElement.value);
     }
-    // A blur the platform itself forces when a focused native control becomes `disabled` is not a
-    // real user interaction -- marking `touched` for it could reenter an in-flight Lit update and
-    // trip Lit's dev-mode "scheduled an update after an update completed" warning.
+    // Disabling a focused control can force a blur during a Lit update. Marking interaction there
+    // would reenter the update.
     if (!isLiveDisabled(this)) this.setInteracted(true);
     relayNativeEvent(this, event);
   };
@@ -2255,9 +2191,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const input = this.inputElement;
     if (!input) return;
     setNativeRangeText(input, replacement, start, end, selectMode);
-    // Mirrors onInputChange's parse-or-revert contract for a programmatic
-    // edit of the same underlying text -- keeps value/validity in sync
-    // without emitting input/change (programmatic assignments stay silent).
+    // Programmatic edits share parsing and validity updates but emit no events.
     this.applyTypedText(input.value);
   }
 
@@ -2272,8 +2206,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     super.formResetCallback();
     // Like a native field, a reset discards uncommitted typed text.
     this.valueReplaced();
-    // A reset restores `defaultValue`, which is author-supplied markup rather than anything the
-    // user chose from the quick-range row.
+    // Restoring defaultValue ends the user’s preset selection.
     this._appliedPreset = undefined;
   }
 
@@ -2283,10 +2216,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     this.syncCustomStates();
   }
 
-  // The nested picker's `input` event isn't wired anywhere else, so without
-  // this listener it bubbles+composes straight through this shadow boundary
-  // (LyraElement.emit always dispatches bubbles:true, composed:true) and
-  // fires on this host a *second* time, on top of the explicit emit below.
+  // Stop the picker’s composed, bubbling input event before relaying it once from the host.
   private onPickerInput = (e: InputEvent): void => {
     e.stopPropagation();
     if (isLiveDisabled(this) || this.readonly) return;
@@ -2294,9 +2224,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const previousValue = this.value;
     this.value = picker.value;
     this.previousCalendarValue = previousValue;
-    // Mirrored BEFORE the relay below, so a consumer reading `appliedPreset` inside the handler
-    // this very event runs sees the preset that caused it -- the picker sets its own copy before
-    // committing, and clears it on a hand-pick, so both halves of the contract carry across.
+    // Mirror the preset or its removal before listeners read appliedPreset on the host.
     this._appliedPreset = picker.appliedPreset;
     this.inputRelayedSinceCommit = false;
     const value = this.value;
@@ -2315,9 +2243,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     const value = this.value;
     relayNativeEvent(this, e);
     this.emit('lr-change', { value, previousValue });
-    // The picker only fires `change` once a selection is finalized (a single
-    // pick, or the second click of a range), so this is always the right
-    // moment to close, in either mode.
+    // Picker change finalizes a single date or the second range endpoint.
     void this.hide(true);
   };
 
@@ -2384,9 +2310,9 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
                     autocomplete=${this.autocomplete || nothing}
                     inputmode=${this.inputMode || nothing}
                     enterkeyhint=${this.enterKeyHint || nothing}
-                    .value=${this.displayText}
-                    ?data-explicit-format=${this.coarsePeriod || this.dateFormat !== 'auto'}
-                    placeholder=${this.entryPlaceholder}
+                    .value=${this.#displayText}
+                    ?data-explicit-format=${this.#coarsePeriod || this.dateFormat !== 'auto'}
+                    placeholder=${this.#entryPlaceholder}
                     ?required=${this.required}
                     ?disabled=${this.effectiveDisabled}
                     ?readonly=${this.readonly}
@@ -2436,7 +2362,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
               id=${this.popupId}
               part="popup"
               ?data-two-months=${months === 2}
-              ?data-side-presets=${this.hasSidePresets}
+              ?data-side-presets=${this.#hasSidePresets}
               ?hidden=${this.popupHidden}
               ?data-positioned=${this.popupPositioned}
               role="dialog"

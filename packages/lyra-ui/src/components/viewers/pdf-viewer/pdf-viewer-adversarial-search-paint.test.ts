@@ -15,6 +15,22 @@ for (const locale of ['el', 'lt', 'zz', 'fr']) {
 }
 
 describe('adversarial PDF text extraction boundaries', () => {
+  function mountTextLayer(el: LyraPdfViewer, container: HTMLElement) {
+    const target = el as unknown as {
+      loadState: unknown;
+      textLayerContainers: Map<number, HTMLElement>;
+      loadLibrary(): Promise<unknown>;
+      renderer: {
+        versions: Map<number, number>;
+        renderTextLayer(page: number, api: unknown, viewport: unknown, version: number): Promise<void>;
+      };
+    };
+    target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
+    target.textLayerContainers.set(1, container);
+    target.renderer.versions.set(1, 1);
+    return target;
+  }
+
   function viewerWithTextSource(source: unknown): LyraPdfViewer {
     const el = document.createElement('lr-pdf-viewer') as LyraPdfViewer;
     const doc = {
@@ -115,18 +131,20 @@ describe('adversarial PDF text extraction boundaries', () => {
     const doc = { numPages: 2 };
     const target = el as unknown as {
       loadState: unknown;
-      anchorOperationGeneration: number;
       getPageText(page: number): Promise<string>;
-      applyTextQuoteAnchor(anchor: unknown, operation: number, doc: unknown): Promise<boolean>;
+      finder: {
+        anchorGeneration: number;
+        applyTextQuoteAnchor(anchor: unknown, operation: number, doc: unknown): Promise<boolean>;
+      };
     };
     target.loadState = { kind: 'ready', doc, pageCount: 2 };
     target.getPageText = (page) => page === 1
       ? Promise.reject(new Error('page text failed'))
       : Promise.resolve('unrelated page');
 
-    expect(await target.applyTextQuoteAnchor(
+    expect(await target.finder.applyTextQuoteAnchor(
       { kind: 'text-quote', quote: 'absent' },
-      target.anchorOperationGeneration,
+      target.finder.anchorGeneration,
       doc,
     )).to.be.false;
   });
@@ -154,19 +172,10 @@ describe('adversarial PDF text extraction boundaries', () => {
         lang: 'en',
       }),
     };
-    const target = el as unknown as {
-      loadState: unknown;
-      textLayerContainers: Map<number, HTMLElement>;
-      pageRenderVersions: Map<number, number>;
-      loadLibrary(): Promise<unknown>;
-      renderTextLayer(page: number, api: unknown, viewport: unknown, version: number): Promise<void>;
-    };
-    target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
-    target.textLayerContainers.set(1, container);
-    target.pageRenderVersions.set(1, 1);
+    const target = mountTextLayer(el, container);
     target.loadLibrary = () => Promise.resolve({ TextLayer: InspectingTextLayer });
 
-    await target.renderTextLayer(1, page, {}, 1);
+    await target.renderer.renderTextLayer(1, page, {}, 1);
     const chunk = received[0] as { items: unknown[]; styles: Record<string, unknown> };
     expect(chunk.items.length).to.equal(2);
     expect((chunk.items[1] as { str: string }).str.length)
@@ -177,16 +186,7 @@ describe('adversarial PDF text extraction boundaries', () => {
   it('contains a rejecting text-layer stream and forwards consumer cancellation', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     const container = document.createElement('div');
-    const target = el as unknown as {
-      loadState: unknown;
-      textLayerContainers: Map<number, HTMLElement>;
-      pageRenderVersions: Map<number, number>;
-      loadLibrary(): Promise<unknown>;
-      renderTextLayer(page: number, api: unknown, viewport: unknown, version: number): Promise<void>;
-    };
-    target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
-    target.textLayerContainers.set(1, container);
-    target.pageRenderVersions.set(1, 1);
+    const target = mountTextLayer(el, container);
 
     let errors = 0;
     el.addEventListener('lr-render-error', () => { errors++; });
@@ -204,7 +204,7 @@ describe('adversarial PDF text extraction boundaries', () => {
       cancel(): void {}
     }
     target.loadLibrary = () => Promise.resolve({ TextLayer: ReadingTextLayer });
-    await target.renderTextLayer(1, { streamTextContent: () => rejectingSource }, {}, 1);
+    await target.renderer.renderTextLayer(1, { streamTextContent: () => rejectingSource }, {}, 1);
     expect(errors).to.equal(1);
 
     let cancelReason: unknown;
@@ -222,7 +222,7 @@ describe('adversarial PDF text extraction boundaries', () => {
       cancel(): void {}
     }
     target.loadLibrary = () => Promise.resolve({ TextLayer: CancellingTextLayer });
-    await target.renderTextLayer(1, { streamTextContent: () => cancellableSource }, {}, 1);
+    await target.renderer.renderTextLayer(1, { streamTextContent: () => cancellableSource }, {}, 1);
     expect(cancelReason).to.equal('consumer stop');
   });
 
@@ -237,16 +237,7 @@ describe('adversarial PDF text extraction boundaries', () => {
       render(): Promise<void> { return Promise.resolve(); }
       cancel(): void {}
     }
-    const target = el as unknown as {
-      loadState: unknown;
-      textLayerContainers: Map<number, HTMLElement>;
-      pageRenderVersions: Map<number, number>;
-      loadLibrary(): Promise<unknown>;
-      renderTextLayer(page: number, api: unknown, viewport: unknown, version: number): Promise<void>;
-    };
-    target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
-    target.textLayerContainers.set(1, container);
-    target.pageRenderVersions.set(1, 1);
+    const target = mountTextLayer(el, container);
     target.loadLibrary = () => Promise.resolve({ TextLayer: NullTextLayer });
     const descriptor = Object.getOwnPropertyDescriptor(window, 'ReadableStream');
     Object.defineProperty(window, 'ReadableStream', {
@@ -254,7 +245,7 @@ describe('adversarial PDF text extraction boundaries', () => {
       value: undefined,
     });
     try {
-      await target.renderTextLayer(1, { streamTextContent: () => ({ items: [] }) }, {}, 1);
+      await target.renderer.renderTextLayer(1, { streamTextContent: () => ({ items: [] }) }, {}, 1);
       expect(received).to.be.undefined;
     } finally {
       if (descriptor) Object.defineProperty(window, 'ReadableStream', descriptor);
@@ -267,14 +258,16 @@ describe('adversarial PDF search and paint boundaries', () => {
   it('reuses and evicts raw page indexes at the bounded cache limit', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer></lr-pdf-viewer>`);
     const target = el as unknown as {
-      rawPageTextIndex(page: number, raw: string): unknown;
-      pageTextTruncated: Set<number>;
+      pageText: {
+        rawIndex(page: number, raw: string): unknown;
+        truncated: Set<number>;
+      };
     };
-    const first = target.rawPageTextIndex(1, 'same text');
-    expect(target.rawPageTextIndex(1, 'same text')).to.equal(first);
-    target.pageTextTruncated.add(2);
-    for (let page = 2; page <= 66; page++) target.rawPageTextIndex(page, `page ${page}`);
-    expect(target.rawPageTextIndex(1, 'same text')).not.to.equal(first);
+    const first = target.pageText.rawIndex(1, 'same text');
+    expect(target.pageText.rawIndex(1, 'same text')).to.equal(first);
+    target.pageText.truncated.add(2);
+    for (let page = 2; page <= 66; page++) target.pageText.rawIndex(page, `page ${page}`);
+    expect(target.pageText.rawIndex(1, 'same text')).not.to.equal(first);
   });
 
   it('stops before a second page once the aggregate search budget is exhausted', async () => {
@@ -288,11 +281,11 @@ describe('adversarial PDF search and paint boundaries', () => {
     const target = el as unknown as {
       loadState: unknown;
       getPageText(page: number): Promise<string>;
-      rawPageTextIndex(page: number, raw: string): unknown;
+      pageText: { rawIndex(page: number, raw: string): unknown };
     };
     target.loadState = { kind: 'ready', doc, pageCount: 2 };
     target.getPageText = () => { textReads++; return Promise.resolve('page'); };
-    target.rawPageTextIndex = () => ({
+    target.pageText.rawIndex = () => ({
       scope: { text: 'x'.repeat(TEXT_QUOTE_LIMITS.maxCorpusCodeUnits), truncated: false },
       sourceWorkCodeUnits: TEXT_QUOTE_LIMITS.maxNormalizationWorkCodeUnits,
       index: { search: () => emptyMatches },
@@ -308,13 +301,13 @@ describe('adversarial PDF search and paint boundaries', () => {
     const target = el as unknown as {
       loadState: unknown;
       getPageText(page: number): Promise<string>;
-      rawPageTextIndex(page: number, raw: string): unknown;
-      focusSearchMatch(index: number): Promise<void>;
+      pageText: { rawIndex(page: number, raw: string): unknown };
+      finder: { focusSearchMatch(index: number): Promise<void> };
     };
     target.loadState = { kind: 'ready', doc, pageCount: 2 };
     target.getPageText = (page) => Promise.resolve(`page ${page}`);
-    target.focusSearchMatch = () => Promise.resolve();
-    target.rawPageTextIndex = (page) => {
+    target.finder.focusSearchMatch = () => Promise.resolve();
+    target.pageText.rawIndex = (page) => {
       const count = page === 1 ? 10_000 : 1;
       const matches = Object.assign(
         Array.from({ length: count }, (_, index) => ({ start: index * 2, end: index * 2 + 1 })),
@@ -339,10 +332,10 @@ describe('adversarial PDF search and paint boundaries', () => {
     container.append(mark, 'after');
     const target = el as unknown as {
       textLayerContainers: Map<number, HTMLElement>;
-      clearSearchPaint(container?: HTMLElement): void;
+      finder: { clearSearchPaint(container?: HTMLElement): void };
     };
     target.textLayerContainers.set(1, container);
-    target.clearSearchPaint(container);
+    target.finder.clearSearchPaint(container);
     expect(container.textContent).to.equal('beforeafter');
     expect(container.querySelector('mark') === null).to.be.true;
   });
@@ -362,8 +355,8 @@ describe('adversarial PDF search and paint boundaries', () => {
     });
     try {
       const scope = (el as unknown as {
-        buildMountedPageScope(container: HTMLElement): { truncated: boolean };
-      }).buildMountedPageScope(container);
+        pageText: { mountedScope(container: HTMLElement): { truncated: boolean } };
+      }).pageText.mountedScope(container);
       expect(scope.truncated).to.be.true;
     } finally {
       if (originalDescriptor) Object.defineProperty(document, 'createTreeWalker', originalDescriptor);
@@ -380,14 +373,16 @@ describe('adversarial PDF search and paint boundaries', () => {
       remainingRects: 1,
     };
     const target = el as unknown as {
-      mountedPagesForHighlight(anchor: unknown, pages: readonly number[]): Iterable<number>;
-      resolveHighlightRectsForPage(
-        anchor: unknown, page: number, rect: DOMRect, budget: unknown,
-      ): unknown[];
+      finder: {
+        mountedPagesForHighlight(anchor: unknown, pages: readonly number[]): Iterable<number>;
+        resolveHighlightRectsForPage(
+          anchor: unknown, page: number, rect: DOMRect, budget: unknown,
+        ): unknown[];
+      };
     };
     const anchor = { kind: 'fragment', id: 'unsupported' };
-    expect([...target.mountedPagesForHighlight(anchor, [1, 2])]).to.deep.equal([]);
-    expect(target.resolveHighlightRectsForPage(
+    expect([...target.finder.mountedPagesForHighlight(anchor, [1, 2])]).to.deep.equal([]);
+    expect(target.finder.resolveHighlightRectsForPage(
       anchor, 1, new DOMRect(0, 0, 100, 100), budget,
     )).to.deep.equal([]);
   });
@@ -402,16 +397,17 @@ describe('adversarial PDF search and paint boundaries', () => {
     container.append(first, second);
     const target = el as unknown as {
       textLayerContainers: Map<number, HTMLElement>;
-      searchMatches: Array<{ page: number; start: number; length: number }>;
-      searchActiveIndex: number;
-      paintSearchMatches(page: number): void;
-      clearSearchPaint(container?: HTMLElement): void;
-      mountedPageTextIndexes: Map<number, unknown>;
+      searchState: { matches: Array<{ page: number; start: number; length: number }>; activeIndex: number };
+      finder: {
+        paintSearchMatches(page: number): void;
+        clearSearchPaint(container?: HTMLElement): void;
+      };
+      pageText: { mountedIndexes: Map<number, unknown> };
     };
     target.textLayerContainers.set(1, container);
-    target.searchMatches = [{ page: 1, start: 0, length: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits }];
-    target.searchActiveIndex = 0;
-    target.paintSearchMatches(1);
+    target.searchState.matches = [{ page: 1, start: 0, length: TEXT_QUOTE_LIMITS.maxCorpusCodeUnits }];
+    target.searchState.activeIndex = 0;
+    target.finder.paintSearchMatches(1);
     expect(container.querySelector('mark') === null).to.be.true;
 
     container.replaceChildren();
@@ -420,17 +416,17 @@ describe('adversarial PDF search and paint boundaries', () => {
     left.textContent = 'left';
     right.textContent = 'right';
     container.append(left, right);
-    target.mountedPageTextIndexes.clear();
-    target.searchMatches = [{ page: 1, start: 1, length: 7 }];
-    target.paintSearchMatches(1);
+    target.pageText.mountedIndexes.clear();
+    target.searchState.matches = [{ page: 1, start: 1, length: 7 }];
+    target.finder.paintSearchMatches(1);
     expect(container.querySelectorAll('mark').length).to.equal(2);
-    target.clearSearchPaint(container);
-    target.mountedPageTextIndexes.clear();
-    target.searchMatches = [{ page: 1, start: 0, length: 10 }];
+    target.finder.clearSearchPaint(container);
+    target.pageText.mountedIndexes.clear();
+    target.searchState.matches = [{ page: 1, start: 0, length: 10 }];
     const original = Range.prototype.intersectsNode;
     Range.prototype.intersectsNode = () => { throw new Error('intersection denied'); };
     try {
-      target.paintSearchMatches(1);
+      target.finder.paintSearchMatches(1);
       expect(container.querySelector('mark') === null).to.be.true;
     } finally {
       Range.prototype.intersectsNode = original;
@@ -449,15 +445,16 @@ describe('adversarial PDF search and paint boundaries', () => {
     }
     const target = el as unknown as {
       textLayerContainers: Map<number, HTMLElement>;
-      searchMatches: Array<{ page: number; start: number; length: number }>;
-      searchActiveIndex: number;
-      paintSearchMatches(page: number): void;
+      searchState: { matches: Array<{ page: number; start: number; length: number }>; activeIndex: number };
+      finder: {
+        paintSearchMatches(page: number): void;
+      };
     };
     target.textLayerContainers.set(1, container);
     target.textLayerContainers.set(2, saturated);
-    target.searchMatches = [{ page: 1, start: 0, length: 6 }];
-    target.searchActiveIndex = 0;
-    target.paintSearchMatches(1);
+    target.searchState.matches = [{ page: 1, start: 0, length: 6 }];
+    target.searchState.activeIndex = 0;
+    target.finder.paintSearchMatches(1);
     expect(container.querySelector('mark') === null).to.be.true;
   });
 
@@ -470,8 +467,8 @@ describe('adversarial PDF search and paint boundaries', () => {
     mark.setAttribute('part', 'search-match');
     mark.textContent = 'middle';
     container.append(mark, 'after');
-    (el as unknown as { clearSearchPaint(container?: HTMLElement): void })
-      .clearSearchPaint(container);
+    (el as unknown as { finder: { clearSearchPaint(container?: HTMLElement): void } })
+      .finder.clearSearchPaint(container);
     expect(container.textContent).to.equal('beforemiddleafter');
   });
 
@@ -484,8 +481,8 @@ describe('adversarial PDF search and paint boundaries', () => {
       loadState: unknown;
       pageCanvases: Map<number, HTMLCanvasElement>;
       textLayerContainers: Map<number, HTMLElement>;
-      resolveMountedPageHighlights(): void;
-      mountedPageTextIndexes: Map<number, unknown>;
+      finder: { resolveMountedPageHighlights(): void };
+      pageText: { mountedIndexes: Map<number, unknown> };
     };
     target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
     target.pageCanvases.set(1, canvas);
@@ -493,13 +490,13 @@ describe('adversarial PDF search and paint boundaries', () => {
 
     el.highlights = [{ id: 'page', anchor: { kind: 'page', page: 1 } }];
     target.textLayerContainers.delete(1);
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
     target.textLayerContainers.set(1, container);
     target.pageCanvases.delete(1);
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
     target.pageCanvases.set(1, canvas);
     target.loadState = { kind: 'idle' };
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
     target.loadState = { kind: 'ready', doc: {}, pageCount: 1 };
 
     el.highlights = [{
@@ -507,27 +504,27 @@ describe('adversarial PDF search and paint boundaries', () => {
       anchor: { kind: 'region', rect: { x: 10, y: 10, width: 20, height: 20 } },
     }];
     el.activeHighlightId = 'active-region';
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
 
     const mark = document.createElement('mark');
     mark.setAttribute('part', 'search-match');
     mark.textContent = 'needle';
     container.replaceChildren(mark);
-    target.mountedPageTextIndexes.clear();
+    target.pageText.mountedIndexes.clear();
     el.highlights = [{
       id: 'quote',
       anchor: { kind: 'text-quote', quote: 'needle', page: 1 },
     }];
     el.activeHighlightId = 'quote';
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
     expect(container.textContent).to.equal('needle');
 
-    target.mountedPageTextIndexes.clear();
+    target.pageText.mountedIndexes.clear();
     el.highlights = [{
       id: 'absent-quote',
       anchor: { kind: 'text-quote', quote: 'absent', page: 1 },
     }];
-    target.resolveMountedPageHighlights();
+    target.finder.resolveMountedPageHighlights();
   });
 });
 

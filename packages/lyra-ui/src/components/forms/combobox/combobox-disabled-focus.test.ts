@@ -9,7 +9,10 @@ import '../../lr-color-picker.js';
 import '../../lr-segmented.js';
 import type { LyraCombobox } from '../../lr-combobox.js';
 import type { LyraColorPicker } from '../../lr-color-picker.js';
+import { activateOverlay } from '../../../utilities/overlay-manager.js';
+import { centerOf } from '../../../../test/geometry.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../../translations/ar/forms.js';
 import '../../../translations/ar/shared.js';
 import { settleComboboxSource } from '../../../../test/wtr-combobox.js';
@@ -417,6 +420,33 @@ it("closes the listbox on a pointerdown outside the element after it was opened 
   expect(el.open).to.be.false;
 });
 
+it('dismisses on an outside click without taking focus back when help takes over the same overlay host', async () => {
+  const root = await fixture(html`<div>
+    <input aria-label="Notes">
+    <lr-combobox><span slot="hint">Choose a fruit</span><lr-option value="a">Apple</lr-option></lr-combobox>
+  </div>`);
+  const combo = root.querySelector<LyraCombobox>('lr-combobox')!;
+  const outside = root.querySelector('input')!;
+  const hint = combo.querySelector('span')!;
+  // Open without focusing the input so blur cannot dismiss the listbox for us.
+  await combo.show();
+  const help = activateOverlay({
+    host: combo, panel: () => hint, modal: false, trapFocus: false,
+    onEscape: () => { hint.hidden = true; },
+  });
+  try {
+    expect(combo.open).to.be.true;
+    const hidden = oneEvent(combo, 'lr-after-hide');
+    await sendMouse({ type: 'click', position: centerOf(outside) });
+    await hidden;
+    expect(combo.open).to.be.false;
+    expect(document.activeElement === outside).to.be.true;
+  } finally {
+    help.deactivate({ restoreFocus: false });
+    await resetMouse();
+  }
+});
+
 it('keeps the listbox open for a pointerdown whose composed path targets the combobox itself', async () => {
   // Distinct from the mousedown-on-[part=combobox] coverage elsewhere: `onDocPointer` listens for
   // 'pointerdown' specifically, so this proves the document-level listener's own
@@ -465,9 +495,9 @@ it("shares visual order and topmost dismissal with other managed nonmodal overla
   await aTimeout(0);
   const comboOverlay = (
     combo as unknown as {
-      overlayHandle?: { isActive(): boolean; isTopmost(): boolean };
+      listbox: { overlay?: { isActive(): boolean; isTopmost(): boolean } };
     }
-  ).overlayHandle;
+  ).listbox.overlay;
   expect(comboOverlay?.isActive()).to.be.true;
   expect(comboOverlay?.isTopmost()).to.be.true;
 

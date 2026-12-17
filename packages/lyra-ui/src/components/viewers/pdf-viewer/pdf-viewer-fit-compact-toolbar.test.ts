@@ -233,7 +233,7 @@ describe('lr-pdf-viewer remediation', () => {
   it('releases failed page fallbacks when their pages leave the virtual list', async () => {
     const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer max-height="120px"></lr-pdf-viewer>`);
     const restore = stubFetch();
-    const registry = (el as unknown as { failedPageFallbacks: { readonly size: number } }).failedPageFallbacks;
+    const registry = (el as unknown as { renderer: { fallbacks: { readonly size: number } } }).renderer.fallbacks;
     const doc = fakeDocument(40);
     const getPage = doc.getPage;
     doc.getPage = async page => {

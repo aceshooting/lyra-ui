@@ -36,7 +36,7 @@ it('selects first, middle and final identities from a million-record searchable 
     return { rows: boundedRows, total: query === '' ? count : rows.length };
   };
   const el = await fixture<LyraCombobox<false>>(html`<lr-combobox label="Record" lang="en" source-delay="0" .source=${source}></lr-combobox>`);
-  const retained = el as unknown as { asyncRows: readonly ComboboxSourceRow[]; _selectedRowCache: ReadonlyMap<string, ComboboxSourceRow> };
+  const retained = el as unknown as { asyncRows: readonly ComboboxSourceRow[]; catalog: { selectedRowsByValue: ReadonlyMap<string, ComboboxSourceRow> } };
   let maxMountedRows = 0;
   let maxDomNodes = 0;
   let maxRetainedRows = 0;
@@ -45,7 +45,7 @@ it('selects first, middle and final identities from a million-record searchable 
     maxMountedRows = Math.max(maxMountedRows, el.shadowRoot!.querySelectorAll('[part="option"]').length);
     maxDomNodes = Math.max(maxDomNodes, renderedNodeCount(el));
     maxRetainedRows = Math.max(maxRetainedRows, retained.asyncRows.length);
-    maxSelectedRowCache = Math.max(maxSelectedRowCache, retained._selectedRowCache.size);
+    maxSelectedRowCache = Math.max(maxSelectedRowCache, retained.catalog.selectedRowsByValue.size);
   };
   await el.show();
   await waitUntil(() => el.sourceTotal === count, 'the broad backend query did not settle');

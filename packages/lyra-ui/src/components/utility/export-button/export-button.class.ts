@@ -558,7 +558,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  opacity/transform open transition one render past the `hidden` -> unhidden one -- see that
    *  rule's own comment. */
   @state() private menuPositioned = false;
-  private readonly popupController = new PopupController({ host: this, onPointer: (event) => this.onDocPointer(event) });
+  private readonly popupController = new PopupController({ host: this, onPointer: event => this.#onDocPointer(event) });
   private connectionGeneration = 0;
   private connectedDocument?: Document;
   private pendingDisconnectDocument?: Document;
@@ -582,18 +582,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.connectedDocument = this.ownerDocument;
     super.connectedCallback();
     // The description lease was released on disconnect; a reconnect without a render re-projects it.
-    if (this.hasUpdated) this.syncHostDescription();
-    if (pendingDisconnectDocument) {
-      if (pendingDisconnectDocument === this.ownerDocument) {
-        this.deactivateMenuOverlay(false);
-        this.restoreFocusOnMenuClose = false;
-        this.forceMenuClosed();
-        return;
-      }
-      if (this.hasUpdated && this.open) {
-        this.menuHidden = false;
-        this.scheduleAfterUpdate(this.syncMenuOverlay, 'export-button-menu-overlay');
-      }
+    if (this.hasUpdated) this.#syncHostDescription();
+    if (pendingDisconnectDocument && pendingDisconnectDocument === this.ownerDocument) {
+      this.#forceMenuClosed();
       return;
     }
     if (this.hasUpdated && this.open) {
@@ -613,13 +604,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.cleanup?.();
     this.cleanup = undefined;
     this.menuPositioned = false;
-    this.unbindDocumentPointer();
+    this.popupController.unbindPointer();
     this.overlay?.suspend();
     this.restoreFocusOnMenuClose = false;
     // A pending settle must not outlive the detached element; cut straight to hidden rather than
     // waiting on a transition a disconnected element may never finish painting.
     this.menuHideToken++;
-    this.cancelMenuHideSettle();
+    this.#cancelMenuHideSettle();
     this.menuHidden = true;
     queueDocumentMicrotask(disconnectDocument, () => {
       if (
@@ -629,15 +620,15 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       )
         return;
       this.pendingDisconnectDocument = undefined;
-      this.deactivateMenuOverlay(false);
-      this.restoreFocusOnMenuClose = false;
-      this.forceMenuClosed();
+      this.#forceMenuClosed();
     });
   }
 
   /** Closes the menu for a reason this component imposes (losing its document), which offers no
    *  `lr-hide` veto: no listener may keep a menu open that has no live overlay behind it. */
-  private forceMenuClosed(): void {
+  #forceMenuClosed(): void {
+    this.#deactivateMenuOverlay(false);
+    this.restoreFocusOnMenuClose = false;
     if (!this.open) return;
     this.forcedMenuClose = 'state';
     this.open = false;
@@ -648,39 +639,31 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.sink.adopted();
     this.cleanup?.();
     this.cleanup = undefined;
-    this.unbindDocumentPointer();
+    this.popupController.unbindPointer();
     this.overlay?.suspend();
     this.menuHideToken++;
-    this.cancelMenuHideSettle();
+    this.#cancelMenuHideSettle();
     if (!this.open) this.menuHidden = true;
   }
 
-  private bindDocumentPointer(): void {
-    this.popupController.bindPointer();
-  }
-
-  private unbindDocumentPointer(): void {
-    this.popupController.unbindPointer();
-  }
-
-  private onDocPointer = (e: PointerEvent): void => {
+  #onDocPointer(e: PointerEvent): void {
     if (e.composedPath().includes(this)) return;
     if (this.overlay?.isActive()) this.overlay.dismissBackdrop();
-    else this.closeMenu();
-  };
+    else this.#closeMenu();
+  }
 
-  private openMenu(): void {
+  #openMenu(): void {
     if (this.open) return;
     this.open = true;
   }
 
-  private closeMenu(restoreFocus = false): void {
+  #closeMenu(restoreFocus = false): void {
     if (!this.open) return;
     this.restoreFocusOnMenuClose ||= restoreFocus;
     this.open = false;
   }
 
-  private activateMenuOverlay(): void {
+  #activateMenuOverlay(): void {
     if (this.overlay?.isActive()) {
       this.overlay.resume();
       return;
@@ -688,41 +671,41 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.overlay = activateNonmodalOverlay({
       host: this,
       panel: () => this.menuEl ?? null,
-      onEscape: () => this.closeMenu(true),
-      onBackdrop: () => this.closeMenu(),
-      onTab: () => this.closeMenu(),
+      onEscape: () => this.#closeMenu(true),
+      onBackdrop: () => this.#closeMenu(),
+      onTab: () => this.#closeMenu(),
       restoreFocusTo: () => this.triggerEl ?? null,
     });
   }
 
-  private deactivateMenuOverlay(restoreFocus: boolean): void {
+  #deactivateMenuOverlay(restoreFocus: boolean): void {
     const overlay = this.overlay;
     this.overlay = undefined;
     overlay?.deactivate({ restoreFocus });
-    this.unbindDocumentPointer();
+    this.popupController.unbindPointer();
   }
 
   private syncMenuOverlay = (): void => {
     this.cleanup?.();
     this.cleanup = undefined;
     this.menuPositioned = false;
-    this.unbindDocumentPointer();
+    this.popupController.unbindPointer();
     if (!this.open || !this.isConnected) {
       const restoreFocus = this.restoreFocusOnMenuClose;
       this.restoreFocusOnMenuClose = false;
-      this.deactivateMenuOverlay(restoreFocus);
-      void this.settleMenuHidden();
+      this.#deactivateMenuOverlay(restoreFocus);
+      void this.#settleMenuHidden();
       return;
     }
     this.menuHideToken++;
-    this.cancelMenuHideSettle();
-    this.activateMenuOverlay();
-    this.bindDocumentPointer();
-    this.placeMenu(true);
+    this.#cancelMenuHideSettle();
+    this.#activateMenuOverlay();
+    this.popupController.bindPointer();
+    this.#placeMenu(true);
   };
 
   /** Places the open menu; `focusOnPlaced` moves focus to the pending item once it is placed. */
-  private placeMenu(focusOnPlaced: boolean): void {
+  #placeMenu(focusOnPlaced: boolean): void {
     const anchor = this.triggerEl;
     const menu = this.menuEl;
     const ownerDocument = this.ownerDocument;
@@ -747,12 +730,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       }
       this.menuPositioned = true;
       if (!focusOnPlaced) return;
-      this.focusMenuItem(this.pendingMenuFocusIndex);
+      this.#focusMenuItem(this.pendingMenuFocusIndex);
       this.pendingMenuFocusIndex = 0;
     });
   }
 
-  private cancelMenuHideSettle(): void {
+  #cancelMenuHideSettle(): void {
     const settle = this.menuHideSettle;
     this.menuHideSettle = undefined;
     settle?.cancel();
@@ -765,8 +748,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  hardcoded guess. A safety timeout covers a browser that never dispatches the end event.
    *  Superseded by a fresh close (a new token) or a reopen (`this.open` true again) at either
    *  await point. */
-  private async settleMenuHidden(): Promise<void> {
-    this.cancelMenuHideSettle();
+  async #settleMenuHidden(): Promise<void> {
+    this.#cancelMenuHideSettle();
     const token = ++this.menuHideToken;
     await this.updateComplete;
     if (token !== this.menuHideToken || this.open) return;
@@ -780,24 +763,24 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.menuHidden = true;
   }
 
-  private menuItemEls(): HTMLButtonElement[] {
+  #menuItemEls(): HTMLButtonElement[] {
     return Array.from(this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="menu-item"]'));
   }
 
   /** Focuses the menu item at `index` (clamped), if the menu is already open and rendered. */
-  private focusMenuItem(index: number): void {
-    const items = this.menuItemEls();
+  #focusMenuItem(index: number): void {
+    const items = this.#menuItemEls();
     if (items.length === 0) return;
     items[Math.max(0, Math.min(items.length - 1, index))]?.focus();
   }
 
   /** Opens the menu (if closed) and focuses `index`, or moves focus there directly if already open. */
-  private focusMenuItemOnOpen(index: number): void {
+  #focusMenuItemOnOpen(index: number): void {
     if (this.open && this.menuPositioned) {
-      this.focusMenuItem(index);
+      this.#focusMenuItem(index);
     } else {
       this.pendingMenuFocusIndex = index;
-      if (!this.open) this.openMenu();
+      if (!this.open) this.#openMenu();
     }
   }
 
@@ -805,28 +788,28 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     if (shouldIgnoreNavigationKey(e) || e.shiftKey) return;
     if (this.formats.length <= 1 || this.disabled || this.loading) return;
 
-    const items = this.menuItemEls();
+    const items = this.#menuItemEls();
     const currentIndex = items.indexOf(e.target as HTMLButtonElement);
 
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        this.focusMenuItemOnOpen(currentIndex === -1 ? 0 : currentIndex + 1);
+        this.#focusMenuItemOnOpen(currentIndex === -1 ? 0 : currentIndex + 1);
         break;
       case 'ArrowUp':
         e.preventDefault();
-        this.focusMenuItemOnOpen(currentIndex === -1 ? items.length - 1 : currentIndex - 1);
+        this.#focusMenuItemOnOpen(currentIndex === -1 ? items.length - 1 : currentIndex - 1);
         break;
       case 'Home':
         if (this.open) {
           e.preventDefault();
-          this.focusMenuItem(0);
+          this.#focusMenuItem(0);
         }
         break;
       case 'End':
         if (this.open) {
           e.preventDefault();
-          this.focusMenuItem(items.length - 1);
+          this.#focusMenuItem(items.length - 1);
         }
         break;
     }
@@ -843,7 +826,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.setAttribute('aria-busy', String(this.loading));
     if (
       (changed.has('disabled') || changed.has('loading') || changed.has('formats')) &&
-      this.triggerUnavailable()
+      this.#triggerUnavailable()
     ) {
       // The focused trigger or menu item is about to be disabled or removed: park focus on the
       // host so it is not dropped to the document, and hand it back once the trigger returns.
@@ -874,7 +857,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     }
     if (changed.has('formats')) {
       const active = shadowFocusTarget(this);
-      const items = this.menuItemEls();
+      const items = this.#menuItemEls();
       const index = items.indexOf(active as HTMLButtonElement);
       const previousFormats = changed.get('formats') as readonly LyraExportFormatOption[] | undefined;
       const previous = previousFormats?.[index];
@@ -891,7 +874,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
             : 'state';
       this.open = false;
     }
-    this.announceMenuTransition(changed);
+    this.#announceMenuTransition(changed);
     // `menuHidden` gates the settled-closed `[hidden]` attribute. Cleared here, after
     // `announceMenuTransition()` has settled this update's final `open` value (a veto flips it
     // back), rather than from `updated()` -- avoids scheduling a second render and Lit's
@@ -914,7 +897,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    * this component imposed on itself (disablement, loading, or a format list collapsing to one
    * entry) is never offered as a veto: no listener may hold a menu open that has nothing to show.
    */
-  private announceMenuTransition(changed: PropertyValues): void {
+  #announceMenuTransition(changed: PropertyValues): void {
     this.openVetoed = false;
     if (!changed.has('open') || this._isFirstUpdate || this.forcedMenuClose) return;
     const name = this.open ? 'lr-show' : 'lr-hide';
@@ -926,7 +909,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private descriptionLease?: NativeControlDescriptionLease;
 
   /** Projects the host's `aria-describedby` onto the native trigger; IDREFs cannot cross the shadow root. */
-  private syncHostDescription(): void {
+  #syncHostDescription(): void {
     const target = this.isConnected ? this.triggerEl : undefined;
     if (!target) return;
     if (this.descriptionLease) this.descriptionLease.update(target);
@@ -935,10 +918,10 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncHostDescription();
+    this.#syncHostDescription();
     if (
       (changed.has('disabled') || changed.has('loading') || changed.has('formats')) &&
-      !this.triggerUnavailable() &&
+      !this.#triggerUnavailable() &&
       (this.injectedHostTabIndex || this.parkedHostFocus)
     ) {
       const parked = this.parkedHostFocus &&
@@ -964,7 +947,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       // Re-place the already open menu in or out of the top layer without moving focus.
       this.cleanup();
       this.cleanup = undefined;
-      this.placeMenu(false);
+      this.#placeMenu(false);
     }
     if (changed.has('formats') && this.formatsFocusSnapshot) {
       const { index, id } = this.formatsFocusSnapshot;
@@ -974,11 +957,11 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       // inside updated() and trigger Lit's change-in-update warning.
       this.scheduleAfterUpdate(() => {
         if (this.formats.length <= 1) {
-          this.closeMenu();
+          this.#closeMenu();
           this.triggerEl?.focus();
         } else if (this.open) {
           const nextIndex = this.formats.findIndex((format) => this.formatId(format) === id);
-          this.focusMenuItemOnOpen(nextIndex >= 0 ? nextIndex : index);
+          this.#focusMenuItemOnOpen(nextIndex >= 0 ? nextIndex : index);
         }
       });
     }
@@ -1057,7 +1040,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private doExport(formatOption: LyraExportFormatOption): void {
     if (!this.isConnected || this.disabled || this.loading) return;
     const generation = this.connectionGeneration;
-    this.closeMenu();
+    this.#closeMenu();
     this.triggerEl?.focus();
     if (generation !== this.connectionGeneration) return;
     // A fresh attempt clears any earlier failure's visible/announced state, whether or not this
@@ -1108,15 +1091,15 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   }
 
   /** Whether the trigger is disabled: by `disabled`, by `loading`, or by having no format to export. */
-  private triggerUnavailable(): boolean {
+  #triggerUnavailable(): boolean {
     return this.disabled || this.loading || this.formats.length === 0;
   }
 
-  private onTriggerClick(): void {
+  #onTriggerClick(): void {
     if (this.disabled || this.loading) return;
     if (this.formats.length === 0) return;
     if (this.formats.length === 1) this.doExport(this.formats[0]!);
-    else this.open ? this.closeMenu() : this.openMenu();
+    else this.open ? this.#closeMenu() : this.#openMenu();
   }
 
   /** Focuses the native trigger button. */
@@ -1138,12 +1121,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   /** Resolves `label`'s effective text: an explicit override wins verbatim; left at the
    *  built-in default it instead routes through `this.localize()` so a locale/`.strings`
    *  override applies without requiring `label` itself to be set. */
-  private get effectiveLabel(): string {
+  get #effectiveLabel(): string {
     return this.label == null ? this.localize('exportButtonLabel') : this.label;
   }
 
   override render(): TemplateResult {
-    const label = this.effectiveLabel;
+    const label = this.#effectiveLabel;
     const labelNamesTrigger = label.trim().length > 0;
     const accessibleLabel =
       this.accessibleLabel ?? (labelNamesTrigger ? label : this.localize('exportButtonLabel'));
@@ -1154,13 +1137,13 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     return html`<button
       part=${this.exportFailed ? 'trigger trigger-error' : 'trigger'}
       type="button"
-      ?disabled=${this.triggerUnavailable()}
+      ?disabled=${this.#triggerUnavailable()}
       aria-label=${triggerAriaLabel}
       aria-busy=${this.loading ? 'true' : 'false'}
       aria-haspopup=${this.formats.length > 1 ? 'menu' : nothing}
       aria-expanded=${this.formats.length > 1 ? (this.open ? 'true' : 'false') : nothing}
       aria-controls=${this.formats.length > 1 ? this.menuId : nothing}
-      @click=${() => this.onTriggerClick()}
+      @click=${this.#onTriggerClick}
     ><span class="trigger-icon" aria-hidden="true"><slot name="icon">${this.iconOnly ? downloadIcon() : nothing}</slot></span>${this.iconOnly ? nothing : label}</button>${this.formats.length > 1
       ? html`<div
           id=${this.menuId}

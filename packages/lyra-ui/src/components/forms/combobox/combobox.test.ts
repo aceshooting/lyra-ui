@@ -587,14 +587,14 @@ it("resolves selectedRows from local rows and uncached async rows", async () => 
   const el = (await fixture(basic())) as LyraCombobox;
   el.value = "a";
   const state = el as unknown as {
-    _selectedRowCache: Map<string, unknown>;
+    catalog: { selectedRowsByValue: Map<string, unknown> };
     asyncRows: Array<{ value: string; label: string }>;
   };
-  state._selectedRowCache.clear();
+  state.catalog.selectedRowsByValue.clear();
   expect(el.selectedRows[0]?.value).to.equal("a");
 
   el.value = "remote";
-  state._selectedRowCache.clear();
+  state.catalog.selectedRowsByValue.clear();
   state.asyncRows = [{ value: "remote", label: "Remote" }];
   expect(el.selectedRows[0]?.label).to.equal("Remote");
 });

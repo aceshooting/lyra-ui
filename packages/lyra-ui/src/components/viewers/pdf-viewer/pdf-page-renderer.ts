@@ -1,0 +1,464 @@
+import { tag } from '../../../internal/prefix.js';
+import { resolveBoundedCanvasAllocation, type BoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { finiteRange } from '../../../internal/numbers.js';
+import { isPdfRenderCancellation } from '../../../internal/resource-loader.js';
+import { TEXT_QUOTE_LIMITS } from '../../../internal/text-quote.js';
+import { boundedPdfTextLayerSource } from './pdf-text-layer-source.js';
+import type { PdfDocumentApi, PdfJsApi, PdfPageApi, PdfViewportApi } from './pdf-loader.js';
+
+export const MIN_ZOOM = 0.25;
+export const MAX_ZOOM = 4;
+/** Quiet period without visible-range progress after which a page-mount wait gives up. */
+const PAGE_MOUNT_IDLE_MS = 500;
+/** Absolute ceiling for a page-mount wait, however long the scroll keeps progressing. */
+const PAGE_MOUNT_MAX_MS = 10000;
+// Canvas backing-store ceilings (iOS Safari's per-canvas area); bigger pages render at lower resolution.
+const MAX_PDF_CANVAS_PIXELS = 16_777_216;
+const MAX_PDF_CANVAS_DIMENSION = 16_384;
+const DEFAULT_THUMBNAIL_WIDTH = 96;
+const MAX_THUMBNAIL_WIDTH = 2048;
+
+/** Clamps a candidate zoom multiplier to `[MIN_ZOOM, MAX_ZOOM]`, defaulting non-finite/`NaN` input
+ *  to `1` (100%) rather than letting it reach the PDF.js viewport scale unsanitized. */
+function clampZoom(value: number): number {
+  return finiteRange(value, 1, MIN_ZOOM, MAX_ZOOM);
+}
+
+/** devicePixelRatio-aware backing store for a page/thumbnail viewport, within the canvas ceilings. */
+function sizeCanvas(
+  canvas: HTMLCanvasElement,
+  viewport: { width: number; height: number },
+): Readonly<BoundedCanvasAllocation> {
+  const allocation = resolveBoundedCanvasAllocation({
+    cssWidth: viewport.width,
+    cssHeight: viewport.height,
+    desiredScale: canvas.ownerDocument.defaultView?.devicePixelRatio || 1,
+    maxDimension: MAX_PDF_CANVAS_DIMENSION,
+    maxPixels: MAX_PDF_CANVAS_PIXELS,
+  });
+  canvas.width = allocation.pixelWidth;
+  canvas.height = allocation.pixelHeight;
+  canvas.style.width = `${viewport.width}px`;
+  canvas.style.height = `${viewport.height}px`;
+  return allocation;
+}
+
+/** Drops a retired page canvas's bitmap now: engines with a per-process canvas memory ceiling
+ *  (WebKit) otherwise keep up to 64 MiB per page pinned until the element is collected. */
+function releaseCanvasBackingStore(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+export function virtualListScrollContainer(host: HTMLElement): HTMLElement | null {
+  return (
+    (host.shadowRoot?.querySelector(tag('virtual-list'))?.shadowRoot?.querySelector('[part="base"]') as HTMLElement | null) ?? null
+  );
+}
+
+export type PdfLoadState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; doc: PdfDocumentApi; pageCount: number }
+  | { kind: 'error'; message: () => string };
+
+/** Shared mounted surfaces. A loaded document can still be on screen after a source write,
+ *  but only the current document can answer new queries. */
+export interface PdfPages {
+  readonly loadState: PdfLoadState;
+  currentDocument(): Extract<PdfLoadState, { kind: 'ready' }> | undefined;
+  locale(): string;
+  readonly canvases: Map<number, HTMLCanvasElement>;
+  readonly layers: Map<number, HTMLElement>;
+  readonly ready: Map<number, Promise<void>>;
+}
+
+interface PageLayers {
+  resizeHighlights(page: number, viewport: PdfViewportApi): void;
+  releaseHighlights(page: number): void;
+  invalidateTextLayer(page: number): void;
+  textLayerReady(page: number): void;
+}
+
+interface PageRenderHooks {
+  loadLibrary(): Promise<PdfJsApi | null>;
+  prepareAnnotations(pageNumber: number, page: PdfPageApi, doc: PdfDocumentApi, viewport: PdfViewportApi): void;
+  cancelDrawing(pageNumber: number): void;
+  releaseAnnotations(pageNumber: number): void;
+  hasNativeFields(pageNumber: number): boolean;
+  onRenderError(error: unknown): void;
+  pageFailedText(pageNumber: number): string;
+  announcePageFailure(pageNumber: number): void;
+}
+
+/** Owns pending paints, backing stores and the fit observer for the virtualized page list. */
+export class PdfPageRenderer {
+  constructor(
+    private readonly host: HTMLElement & { page: number; zoom: number; fit: string },
+    private readonly pages: PdfPages,
+    private readonly layers: PageLayers,
+    private readonly hooks: PageRenderHooks,
+  ) {}
+
+  readonly #renderedPages = new WeakMap<HTMLCanvasElement, PdfPageApi>();
+  #fitObserver?: ResizeObserver;
+  #fitViewport?: HTMLElement;
+  fittedZoom?: number;
+  readonly #tasks = new Map<number, { cancel(): void }>();
+  readonly #pageCanvasRefs = new Map<number, (canvas: Element | undefined) => void>();
+  private readonly versions = new Map<number, number>();
+  #generation = 0;
+  readonly #textRefs = new Map<number, (element: Element | undefined) => void>();
+  readonly #textLayers = new Map<number, { cancel(): void }>();
+  private readonly fallbacks = new Map<number, HTMLElement>();
+  /** Page numbers whose current-document failure has already been announced. */
+  readonly failures = new Set<number>();
+  private readonly thumbnailTasks = new Map<HTMLCanvasElement, { cancel(): void }>();
+  private readonly thumbnailVersions = new Map<HTMLCanvasElement, number>();
+  #thumbnailGeneration = 0;
+  readonly #mountWaits = new Set<() => void>();
+
+  disconnectFit(): void {
+    this.#fitObserver?.disconnect();
+    // A reconnect, possibly into another realm, builds a fresh observer from its own window.
+    this.#fitObserver = undefined;
+    this.#fitViewport = undefined;
+  }
+
+  retireDocumentWork(): void {
+    this.cancelPendingPageMountWaits();
+    for (const task of this.#tasks.values()) task.cancel();
+    for (const layer of this.#textLayers.values()) layer.cancel();
+    for (const task of this.thumbnailTasks.values()) task.cancel();
+    this.#tasks.clear();
+    this.versions.clear();
+    this.#textLayers.clear();
+    this.pages.ready.clear();
+    this.thumbnailTasks.clear();
+    this.thumbnailVersions.clear();
+  }
+
+  releasePages(): void {
+    for (const canvas of this.pages.canvases.values()) releaseCanvasBackingStore(canvas);
+    this.pages.canvases.clear();
+    this.fallbacks.clear();
+    this.pages.layers.clear();
+    this.pages.ready.clear();
+    this.thumbnailTasks.clear();
+    this.thumbnailVersions.clear();
+  }
+
+  refreshFailures(): void {
+    for (const [pageNumber, fallback] of this.fallbacks) {
+      fallback.textContent = this.hooks.pageFailedText(pageNumber);
+    }
+  }
+
+  cancelPendingPageMountWaits(): void {
+    for (const cancel of [...this.#mountWaits]) cancel();
+  }
+
+  waitForPageMount(page: number): Promise<boolean> {
+    if (this.pages.canvases.has(page)) return Promise.resolve(true);
+    const list = this.host.shadowRoot?.querySelector(tag('virtual-list'));
+    const view = this.host.ownerDocument.defaultView;
+    if (!list || !view) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let settled = false;
+      let timeoutId: number | undefined;
+      let hardTimeoutId: number | undefined;
+      let cancel!: () => void;
+      const finish = (mounted: boolean): void => {
+        if (settled) return;
+        settled = true;
+        list.removeEventListener('lr-visible-range-change', onRange as EventListener);
+        if (timeoutId !== undefined) view.clearTimeout(timeoutId);
+        if (hardTimeoutId !== undefined) view.clearTimeout(hardTimeoutId);
+        this.#mountWaits.delete(cancel);
+        resolve(mounted);
+      };
+      const onRange = (): void => {
+        if (this.pages.canvases.has(page)) finish(true);
+        else armIdle();
+      };
+      cancel = () => finish(false);
+      this.#mountWaits.add(cancel);
+      list.addEventListener('lr-visible-range-change', onRange as EventListener);
+      const armIdle = (): void => {
+        if (timeoutId !== undefined) view.clearTimeout(timeoutId);
+        timeoutId = view.setTimeout(() => finish(false), PAGE_MOUNT_IDLE_MS);
+      };
+      armIdle();
+      hardTimeoutId = view.setTimeout(() => finish(false), PAGE_MOUNT_MAX_MS);
+    });
+  }
+
+  updateFit = (): void => {
+    const fitting = this.host.fit === 'width' || this.host.fit === 'page';
+    const viewport = this.host.isConnected && fitting && this.pages.loadState.kind === 'ready'
+      ? virtualListScrollContainer(this.host) ?? undefined : undefined;
+    if (viewport !== this.#fitViewport) {
+      this.#fitObserver?.disconnect();
+      this.#fitViewport = viewport;
+      if (viewport) {
+        const ResizeObserverCtor = this.host.ownerDocument.defaultView?.ResizeObserver;
+        this.#fitObserver ??= ResizeObserverCtor ? new ResizeObserverCtor(this.updateFit) : undefined;
+        this.#fitObserver?.observe(viewport);
+      }
+    }
+    if (!viewport || !viewport.clientWidth) return;
+    const canvas = this.pages.canvases.get(this.host.page);
+    const page = canvas && this.#renderedPages.get(canvas);
+    if (!page || !canvas?.parentElement) return;
+    const original = page.getViewport({ scale: 1 });
+    if (!(original.width > 0 && original.height > 0)) return;
+    const style = (this.host.ownerDocument.defaultView ?? globalThis).getComputedStyle(canvas.parentElement);
+    const width = viewport.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    let scale = width / original.width;
+    if (this.host.fit === 'page') {
+      const height = viewport.clientHeight - parseFloat(style.paddingBlockStart) - parseFloat(style.paddingBlockEnd);
+      scale = Math.min(scale, height / original.height);
+    }
+    if (!Number.isFinite(scale) || scale <= 0) return;
+    const next = clampZoom(scale);
+    if (next !== this.host.zoom) {
+      this.fittedZoom = next;
+      this.host.zoom = next;
+    }
+  };
+
+  async renderPageThumbnail(page: number, canvas: HTMLCanvasElement, options?: { width?: number | undefined }): Promise<boolean> {
+    const ready = this.pages.currentDocument();
+    if (!ready) return false;
+    const { pageCount } = ready;
+    if (!Number.isInteger(page) || page < 1 || page > pageCount) return false;
+    const width = options?.width ?? DEFAULT_THUMBNAIL_WIDTH;
+    if (!Number.isFinite(width) || width <= 0 || width > MAX_THUMBNAIL_WIDTH) return false;
+    this.thumbnailTasks.get(canvas)?.cancel();
+    this.thumbnailTasks.delete(canvas);
+    const version = ++this.#thumbnailGeneration;
+    this.thumbnailVersions.set(canvas, version);
+    const doc = ready.doc;
+    let renderTask: { promise: Promise<void>; cancel(): void } | undefined;
+    try {
+      const pdfPage = await doc.getPage(page);
+      if (
+        this.pages.currentDocument()?.doc !== doc ||
+        this.thumbnailVersions.get(canvas) !== version
+      ) return false;
+      const unscaledViewport = pdfPage.getViewport({ scale: 1 });
+      if (!Number.isFinite(unscaledViewport.width) || unscaledViewport.width <= 0) return false;
+      const scale = width / unscaledViewport.width;
+      const viewport = pdfPage.getViewport({ scale });
+      const allocation = sizeCanvas(canvas, viewport);
+      const context = canvas.getContext('2d');
+      if (!context) return false;
+      context.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
+      renderTask = pdfPage.render({ canvasContext: context, viewport });
+      this.thumbnailTasks.set(canvas, renderTask);
+      await renderTask.promise;
+      return this.thumbnailTasks.get(canvas) === renderTask &&
+        this.thumbnailVersions.get(canvas) === version &&
+        this.pages.currentDocument()?.doc === doc;
+    } catch (error) {
+      if (isPdfRenderCancellation(error)) return false;
+      throw error;
+    } finally {
+      if (renderTask && this.thumbnailTasks.get(canvas) === renderTask) {
+        this.thumbnailTasks.delete(canvas);
+      }
+      if (this.thumbnailVersions.get(canvas) === version) {
+        this.thumbnailVersions.delete(canvas);
+      }
+    }
+  }
+
+  #ownsCanvas(page: number, version: number, doc: PdfDocumentApi, canvas: HTMLCanvasElement): boolean {
+    return this.pages.loadState.kind === 'ready'
+      && this.pages.loadState.doc === doc
+      && this.versions.get(page) === version
+      && this.pages.canvases.get(page) === canvas;
+  }
+
+  async renderPage(pageNumber: number, canvas: HTMLCanvasElement): Promise<void> {
+    if (this.pages.loadState.kind !== 'ready') return;
+    const version = ++this.#generation;
+    this.versions.set(pageNumber, version);
+    const doc = this.pages.loadState.doc;
+    const zoom = this.host.zoom;
+    let renderTask: { promise: Promise<void>; cancel(): void } | undefined;
+    this.#setPageError(canvas, pageNumber, false);
+    this.#tasks.get(pageNumber)?.cancel();
+    this.#tasks.delete(pageNumber);
+    this.#textLayers.get(pageNumber)?.cancel();
+    this.#textLayers.delete(pageNumber);
+    try {
+      const page = await doc.getPage(pageNumber);
+      if (!this.#ownsCanvas(pageNumber, version, doc, canvas)) return;
+      this.#renderedPages.set(canvas, page);
+      if (this.host.fit !== 'none' && pageNumber === this.host.page) {
+        this.updateFit();
+        if (zoom !== this.host.zoom) return;
+      }
+      const viewport = page.getViewport({ scale: zoom });
+      const allocation = sizeCanvas(canvas, viewport);
+      const container = this.pages.layers.get(pageNumber);
+      if (container) {
+        container.style.width = `${viewport.width}px`;
+        container.style.height = `${viewport.height}px`;
+        container.style.setProperty('--total-scale-factor', String(zoom));
+      }
+      this.hooks.prepareAnnotations(pageNumber, page, doc, viewport);
+      this.layers.resizeHighlights(pageNumber, viewport);
+      const canvasContext = canvas.getContext('2d');
+      if (!canvasContext) throw new Error('Canvas 2D context is unavailable.');
+      canvasContext.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
+      // AnnotationMode.ENABLE_FORMS: widget appearances stay off the canvas under native controls.
+      const nativeFields = this.hooks.hasNativeFields(pageNumber);
+      renderTask = page.render(nativeFields ? { canvasContext, viewport, annotationMode: 2 } : { canvasContext, viewport });
+      this.#tasks.set(pageNumber, renderTask);
+      void this.renderTextLayer(pageNumber, page, viewport, version).catch((error: unknown) => {
+        if (this.host.isConnected && this.#ownsCanvas(pageNumber, version, doc, canvas)) this.hooks.onRenderError(error);
+      });
+      await renderTask.promise;
+      if (
+        !this.host.isConnected
+        || this.pages.loadState.kind !== 'ready'
+        || this.pages.loadState.doc !== doc
+        || this.versions.get(pageNumber) !== version
+        || this.pages.canvases.get(pageNumber) !== canvas
+      ) return;
+      this.#setPageError(canvas, pageNumber, false);
+      this.failures.delete(pageNumber);
+    } catch (error) {
+      if (this.host.isConnected && this.#ownsCanvas(pageNumber, version, doc, canvas)) {
+        this.#setPageError(canvas, pageNumber, true);
+        // Announce a page's failure once; re-renders of the same failing page (zoom, scrolling it
+        // back into view) keep the visible note without repeating the announcement.
+        if (!this.failures.has(pageNumber)) {
+          this.failures.add(pageNumber);
+          this.hooks.announcePageFailure(pageNumber);
+        }
+        this.hooks.onRenderError(error);
+      }
+    } finally {
+      if (renderTask && this.#tasks.get(pageNumber) === renderTask) {
+        this.#tasks.delete(pageNumber);
+      }
+    }
+  }
+
+  #setPageError(canvas: HTMLCanvasElement, pageNumber: number, failed: boolean): void {
+    const fallback = canvas.parentElement?.querySelector<HTMLElement>('[part~="page-error"]');
+    if (!fallback) return;
+    fallback.setAttribute('part', failed ? 'page-error page-error-visible' : 'page-error');
+    fallback.hidden = !failed;
+    fallback.dataset['page'] = String(failed ? pageNumber : 0);
+    fallback.textContent = failed ? this.hooks.pageFailedText(pageNumber) : '';
+    if (failed) this.fallbacks.set(pageNumber, fallback);
+    else this.fallbacks.delete(pageNumber);
+  }
+
+  private async renderTextLayer(
+    pageNumber: number,
+    page: PdfPageApi,
+    viewport: PdfViewportApi,
+    version: number,
+  ): Promise<void> {
+    const container = this.pages.layers.get(pageNumber);
+    if (!container || !page.streamTextContent || this.pages.loadState.kind !== 'ready') return;
+    const doc = this.pages.loadState.doc;
+    const pdfjsLib = await this.hooks.loadLibrary();
+    if (
+      !pdfjsLib ||
+      !pdfjsLib.TextLayer ||
+      !this.host.isConnected ||
+      this.pages.loadState.kind !== 'ready' ||
+      this.pages.loadState.doc !== doc ||
+      this.versions.get(pageNumber) !== version ||
+      this.pages.layers.get(pageNumber) !== container
+    ) return;
+    this.layers.invalidateTextLayer(pageNumber);
+    container.replaceChildren();
+    const textLayer = new pdfjsLib.TextLayer({
+      textContentSource: boundedPdfTextLayerSource(page.streamTextContent()),
+      container,
+      viewport,
+    });
+    this.#textLayers.set(pageNumber, textLayer);
+    const current = (): boolean => this.host.isConnected
+      && this.#textLayers.get(pageNumber) === textLayer
+      && this.versions.get(pageNumber) === version;
+    const renderPromise = textLayer.render().catch((error: unknown) => {
+      if (current()) this.hooks.onRenderError(error);
+    });
+    this.pages.ready.set(pageNumber, renderPromise);
+    await renderPromise;
+    if (current()) {
+      this.#markTextRunParts(container);
+      this.layers.textLayerReady(pageNumber);
+    }
+  }
+
+  /** Runs live in the virtual list's shadow root. Expose them directly because ::part(text-layer)
+   *  cannot target descendants. */
+  #markTextRunParts(container: HTMLElement): void {
+    const doc = container.ownerDocument;
+    const walker = doc.createTreeWalker(container, doc.defaultView?.NodeFilter.SHOW_ELEMENT ?? 1);
+    let visited = 0;
+    let node: Node | null;
+    while (visited++ < TEXT_QUOTE_LIMITS.maxTraversalNodes && (node = walker.nextNode())) {
+      const run = node as HTMLElement;
+      if (run.localName === 'span' || run.localName === 'br') run.setAttribute('part', 'text-span');
+    }
+  }
+
+  pageCanvasRef(pageNumber: number): (element: Element | undefined) => void {
+    let callback = this.#pageCanvasRefs.get(pageNumber);
+    if (!callback) {
+      callback = (element: Element | undefined): void => {
+        if (!element) {
+          // Global render generations make deletion itself an invalidation: a later remount can
+          // never reuse an old call's token, so this per-page map need not retain every seen page.
+          this.versions.delete(pageNumber);
+          const canvas = this.pages.canvases.get(pageNumber);
+          this.pages.canvases.delete(pageNumber);
+          this.hooks.cancelDrawing(pageNumber);
+          this.fallbacks.delete(pageNumber);
+          this.#tasks.get(pageNumber)?.cancel();
+          this.#tasks.delete(pageNumber);
+          if (canvas) releaseCanvasBackingStore(canvas);
+          this.layers.releaseHighlights(pageNumber);
+          this.hooks.releaseAnnotations(pageNumber);
+          this.#pageCanvasRefs.delete(pageNumber);
+          return;
+        }
+        this.pages.canvases.set(pageNumber, element as HTMLCanvasElement);
+        void this.renderPage(pageNumber, element as HTMLCanvasElement);
+      };
+      this.#pageCanvasRefs.set(pageNumber, callback);
+    }
+    return callback;
+  }
+
+  textLayerContainerRef(pageNumber: number): (element: Element | undefined) => void {
+    let callback = this.#textRefs.get(pageNumber);
+    if (!callback) {
+      callback = (element: Element | undefined): void => {
+        if (!element) {
+          this.pages.layers.delete(pageNumber);
+          this.layers.invalidateTextLayer(pageNumber);
+          this.#textLayers.get(pageNumber)?.cancel();
+          this.#textLayers.delete(pageNumber);
+          this.pages.ready.delete(pageNumber);
+          this.layers.releaseHighlights(pageNumber);
+          this.#textRefs.delete(pageNumber);
+          return;
+        }
+        this.pages.layers.set(pageNumber, element as HTMLElement);
+      };
+      this.#textRefs.set(pageNumber, callback);
+    }
+    return callback;
+  }
+}

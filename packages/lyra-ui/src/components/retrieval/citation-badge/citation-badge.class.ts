@@ -203,14 +203,14 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
   @query('[part="base"]') private buttonEl?: HTMLButtonElement;
   @query('[part="popover"]') private popoverEl?: HTMLElement;
 
-  private readonly popoverId = nextId('citation-badge-popover');
+  readonly #popoverId = nextId('citation-badge-popover');
   // A rendered slot is never empty because the slot node itself is present;
   // the shared controller also counts bare, non-whitespace text content.
-  private readonly slotPresence = new SlotPresenceController(this);
-  private readonly preview = createPreviewDisclosure(this, {
+  readonly #slotPresence = new SlotPresenceController(this);
+  readonly #preview = createPreviewDisclosure(this, {
     button: () => this.buttonEl,
     panel: () => this.popoverEl,
-    hasContent: () => this.hasPreviewSlot,
+    hasContent: () => this.#slotPresence.has(),
     isOpen: () => this.popoverOpen,
     setOpen: (open) => { this.popoverOpen = open; },
     hideDelayMs: HIDE_DELAY_MS,
@@ -234,11 +234,7 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     else super.click();
   }
 
-  private get hasPreviewSlot(): boolean {
-    return this.slotPresence.has();
-  }
-
-  private accessibleLabel(index: string): string {
+  #accessibleLabel(index: string): string {
     // A blank or whitespace-only label adds no context, so the status name still applies.
     const label = normalizeLabel(this.label);
     if (label !== undefined) {
@@ -260,28 +256,24 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
       : this.localize('citation', undefined, { index });
   }
 
-  private onKeyDown = (e: KeyboardEvent): void => {
+  #onKeyDown(e: KeyboardEvent): void {
     if (e.key !== ' ' || shouldIgnoreNavigationKey(e) || e.target !== this.buttonEl) return;
     // Suppress the native click because Space opens the source without activating the badge. A
     // held Space's auto-repeats are suppressed too, or the button would click on key-up; only the
     // first press opens.
     e.preventDefault();
-    if (!isRepeatedActivationKey(e)) this.emitOpen();
-  };
+    if (!isRepeatedActivationKey(e)) this.#emitOpen();
+  }
 
   // Removing the `source-id` attribute makes Lit write `null`; event details keep their string type.
-  private onClick = (): void => {
+  #onClick(): void {
     this.emit('lr-citation-activate', {
       sourceId: this.sourceId ?? '',
       index: this.index,
     });
-  };
+  }
 
-  private onDblClick = (): void => {
-    this.emitOpen();
-  };
-
-  private emitOpen(): void {
+  #emitOpen(): void {
     this.emit('lr-citation-open', {
       sourceId: this.sourceId ?? '',
       index: this.index,
@@ -296,20 +288,20 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
     return html`
       <span
         class="wrapper"
-        @pointerenter=${() => this.preview.pointerEnter()}
-        @pointerleave=${() => this.preview.pointerLeave()}
-        @focusin=${(event: FocusEvent) => this.preview.focusIn(event)}
-        @focusout=${() => this.preview.focusOut()}
-        @keydown=${this.onKeyDown}
+        @pointerenter=${() => this.#preview.pointerEnter()}
+        @pointerleave=${() => this.#preview.pointerLeave()}
+        @focusin=${(event: FocusEvent) => this.#preview.focusIn(event)}
+        @focusout=${() => this.#preview.focusOut()}
+        @keydown=${this.#onKeyDown}
       >
         <button
           part="base"
           type="button"
-          tabindex=${this.rovingTabIndex == null ? 0 : finiteInteger(this.rovingTabIndex, 0)}
-          aria-label=${this.accessibleLabel(formattedIndex)}
-          aria-describedby=${this.hasPreviewSlot ? this.popoverId : nothing}
-          @click=${this.onClick}
-          @dblclick=${this.onDblClick}
+          tabindex=${finiteInteger(this.rovingTabIndex ?? 0, 0)}
+          aria-label=${this.#accessibleLabel(formattedIndex)}
+          aria-describedby=${this.#slotPresence.has() ? this.#popoverId : nothing}
+          @click=${this.#onClick}
+          @dblclick=${this.#emitOpen}
         >
           <span part="bracket" aria-hidden="true">[</span
           ><span part="index">${formattedIndex}</span
@@ -317,7 +309,7 @@ export class LyraCitationBadge extends LyraElement<LyraCitationBadgeEventMap> {
         </button>
         <div
           part="popover"
-          id=${this.popoverId}
+          id=${this.#popoverId}
           role="tooltip"
           inert
           ?hidden=${!this.popoverOpen}

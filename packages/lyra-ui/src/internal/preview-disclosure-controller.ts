@@ -21,29 +21,29 @@ export interface PreviewDisclosureOptions {
 
 /** Shared hover/focus ownership and anchored, nonmodal lifecycle for small preview controls. */
 export class PreviewDisclosureController {
-  private cleanupPositioner?: () => void;
-  private overlayHandle?: OverlayHandle;
-  private readonly hideTimer: OwnedTimeout;
-  private hovering = false;
-  private focused = false;
+  #cleanupPositioner?: () => void;
+  #overlayHandle?: OverlayHandle;
+  readonly #hideTimer: OwnedTimeout;
+  #hovering = false;
+  #focused = false;
 
   constructor(private readonly options: PreviewDisclosureOptions) {
-    this.hideTimer = new OwnedTimeout(options.host);
+    this.#hideTimer = new OwnedTimeout(options.host);
   }
 
   /** Call when the host's open state has rendered. */
   syncOpen(): void {
-    this.releaseOverlay();
+    this.#releaseOverlay();
     if (!this.options.host.isConnected) return;
     const { host, button, panel, isOpen } = this.options;
     const anchor = button();
     const surface = panel();
     if (!isOpen() || !anchor || !surface) return;
-    this.cleanupPositioner = deferredPlace(anchor, surface, {
+    this.#cleanupPositioner = deferredPlace(anchor, surface, {
       placement: 'top-start',
       strategy: resolveEffectivePositioningStrategy(host, undefined, 'fixed'),
     });
-    this.overlayHandle = activateNonmodalOverlay({
+    this.#overlayHandle = activateNonmodalOverlay({
       host,
       panel: () => panel() ?? null,
       onEscape: () => this.closeNow(),
@@ -59,77 +59,66 @@ export class PreviewDisclosureController {
   pointerEnter(): void {
     // A detached host gets no matching leave, so it must not take hover ownership.
     if (!this.options.host.isConnected) return;
-    this.hovering = true;
-    this.show();
+    this.#hovering = true;
+    this.#show();
   }
 
   pointerLeave(): void {
-    this.hovering = false;
-    this.scheduleHide();
+    this.#hovering = false;
+    if (!this.options.isOpen() || this.#hovering || this.#focused) return;
+    this.#hideTimer.schedule(this.options.hideDelayMs, () => this.options.setOpen(false));
   }
 
   focusIn(event: FocusEvent): void {
     if (!this.options.host.isConnected || !isKeyboardFocusEvent(event)) return;
-    this.focused = true;
-    this.show();
+    this.#focused = true;
+    this.#show();
   }
 
   focusOut(): void {
-    this.focused = false;
-    if (!this.hovering) this.closeNow();
+    this.#focused = false;
+    if (!this.#hovering) this.closeNow();
   }
 
   /** Ends a keyboard hold whose button can no longer keep focus; hover ownership is unaffected. */
   releaseFocus(): void {
-    if (this.focused) this.focusOut();
+    if (this.#focused) this.focusOut();
   }
 
   /** Some preview wrappers route Escape locally as well as through the shared overlay stack. */
   handleEscape(event: KeyboardEvent): boolean {
     // A modified or already-handled Escape is an application shortcut, not a dismissal.
     if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event) || !this.options.isOpen() ||
-      !this.overlayHandle?.isTopmost()) return false;
+      !this.#overlayHandle?.isTopmost()) return false;
     event.preventDefault();
     this.closeNow();
     return true;
   }
 
   closeNow(): void {
-    this.clearHideTimer();
+    this.#hideTimer.cancel();
     if (this.options.isOpen()) this.options.setOpen(false);
   }
 
   disconnect(): void {
-    this.releaseOverlay();
-    this.clearHideTimer();
-    this.hovering = false;
-    this.focused = false;
+    this.#releaseOverlay();
+    this.#hideTimer.cancel();
+    this.#hovering = false;
+    this.#focused = false;
     this.options.setOpen(false);
   }
 
-  private show(): void {
+  #show(): void {
     if (!this.options.hasContent()) return;
-    this.clearHideTimer();
+    this.#hideTimer.cancel();
     if (!this.options.isOpen()) this.options.setOpen(true);
   }
 
-  private scheduleHide(): void {
-    if (!this.options.isOpen() || this.hovering || this.focused) return;
-    this.clearHideTimer();
-    this.hideTimer.schedule(this.options.hideDelayMs, () => {
-      this.options.setOpen(false);
-    });
-  }
-
-  private clearHideTimer(): void {
-    this.hideTimer.cancel();
-  }
-
-  private releaseOverlay(): void {
-    this.cleanupPositioner?.();
-    this.cleanupPositioner = undefined;
-    this.overlayHandle?.deactivate({ restoreFocus: false });
-    this.overlayHandle = undefined;
+  #releaseOverlay(): void {
+    this.#cleanupPositioner?.();
+    this.#cleanupPositioner = undefined;
+    this.#overlayHandle?.deactivate({ restoreFocus: false });
+    this.#overlayHandle = undefined;
   }
 }
 

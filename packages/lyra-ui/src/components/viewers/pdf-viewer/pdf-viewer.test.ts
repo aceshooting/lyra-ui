@@ -33,16 +33,19 @@ it("filters invalid public region rectangles before forwarding them to a page la
   const el = await fixture<LyraPdfViewer>(
     html`<lr-pdf-viewer></lr-pdf-viewer>`
   );
-  const resolve = (
+  const finder = (
     el as unknown as {
-      resolveHighlightRectsForPage(
-        anchor: unknown,
-        page: number,
-        pageRect: DOMRect,
-        budget: { remainingRects: number },
-      ): Array<{ x: number; y: number; width: number; height: number }>;
+      finder: {
+        resolveHighlightRectsForPage(
+          anchor: unknown,
+          page: number,
+          pageRect: DOMRect,
+          budget: { remainingRects: number },
+        ): Array<{ x: number; y: number; width: number; height: number }>;
+      };
     }
-  ).resolveHighlightRectsForPage.bind(el);
+  ).finder;
+  const resolve = finder.resolveHighlightRectsForPage.bind(finder);
   expect(
     resolve(
       {
@@ -90,8 +93,8 @@ describe("goToPage", () => {
         if (handle !== undefined) cleared.push(handle);
       }) as typeof window.clearTimeout;
       const pending = (
-        el as unknown as { waitForPageMount(page: number): Promise<boolean> }
-      ).waitForPageMount(999);
+        el as unknown as { renderer: { waitForPageMount(page: number): Promise<boolean> } }
+      ).renderer.waitForPageMount(999);
       iframe.contentDocument!.adoptNode(el);
       expect(await pending).to.equal(false);
       expect(cleared).to.include(timeoutHandle);
@@ -124,10 +127,10 @@ describe("goToPage", () => {
       await twoFrames();
       const internals = el as unknown as {
         pageCanvases: Map<number, HTMLCanvasElement>;
-        waitForPageMount(page: number): Promise<boolean>;
+        renderer: { waitForPageMount(page: number): Promise<boolean> };
       };
       expect(internals.pageCanvases.has(20)).to.equal(false);
-      const pending = internals.waitForPageMount(20);
+      const pending = internals.renderer.waitForPageMount(20);
       // Simulate page 20's canvas mounting, then notify through the event name.
       internals.pageCanvases.set(20, document.createElement("canvas"));
       list.dispatchEvent(

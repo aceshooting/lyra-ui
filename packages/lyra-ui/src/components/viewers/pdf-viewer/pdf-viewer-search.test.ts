@@ -22,6 +22,19 @@ for (const locale of ['el', 'lt', 'zz', 'fr']) {
   registerLyraLocale(locale, LYRA_DEFAULT_STRINGS);
 }
 
+function mountSearchPage(el: LyraPdfViewer, container: HTMLElement) {
+  const internals = el as unknown as {
+    textLayerContainers: Map<number, HTMLElement>;
+    searchState: { matches: Array<{ page: number; start: number; length: number }>; activeIndex: number };
+    finder: {
+      paintSearchMatches(page: number): void;
+      clearSearchPaint(container?: HTMLElement): void;
+    };
+  };
+  internals.textLayerContainers.set(1, container);
+  return internals;
+}
+
 describe("search", () => {
   for (const operation of ['search', 'next', 'previous'] as const) {
     it(`stops ${operation} when a search-change listener clears the results`, async () => {
@@ -380,8 +393,8 @@ describe("search", () => {
       (el as unknown as { getPageText: () => Promise<string> }).getPageText =
         () => Promise.resolve("x ".repeat(10_001));
       (
-        el as unknown as { focusSearchMatch: () => Promise<void> }
-      ).focusSearchMatch = () => Promise.resolve();
+        el as unknown as { finder: { focusSearchMatch: () => Promise<void> } }
+      ).finder.focusSearchMatch = () => Promise.resolve();
       let detail: { matchCount: number; matchCountExact: boolean } | undefined;
       el.addEventListener("lr-search-change", (event) => {
         detail = event.detail;
@@ -503,21 +516,15 @@ describe("search", () => {
     const span = document.createElement("span");
     span.textContent = "x ".repeat(300);
     container.appendChild(span);
-    const internals = el as unknown as {
-      textLayerContainers: Map<number, HTMLElement>;
-      searchMatches: Array<{ page: number; start: number; length: number }>;
-      searchActiveIndex: number;
-      paintSearchMatches(page: number): void;
-    };
-    internals.textLayerContainers.set(1, container);
-    internals.searchMatches = Array.from({ length: 300 }, (_, index) => ({
+    const internals = mountSearchPage(el, container);
+    internals.searchState.matches = Array.from({ length: 300 }, (_, index) => ({
       page: 1,
       start: index * 2,
       length: 1,
     }));
-    internals.searchActiveIndex = 299;
+    internals.searchState.activeIndex = 299;
 
-    internals.paintSearchMatches(1);
+    internals.finder.paintSearchMatches(1);
 
     expect(
       container.querySelectorAll('mark[part~="search-match"]').length
@@ -753,13 +760,8 @@ describe("search", () => {
   });
 
   it("skips an injected overlapping match instead of throwing out of the rest of a page's paint pass (defensive)", async () => {
-    // search() itself only ever produces non-overlapping same-page matches (each scan resumes past
-    // the previous match's end), so this state is unreachable through the public API -- it's reached
-    // here the same way the "adopted document" test above reaches internal state directly, to prove
-    // paintSearchMatches()'s own setStart()/setEnd() try/catch (not just the "repeats within a single
-    // node" regression above, where every match's offset still lands in range) survives a match whose
-    // offset is stale/out-of-range against the node a *previous* match's surroundContents() already
-    // split, instead of throwing an uncaught IndexSizeError out of the whole page's paint pass.
+    // Inject an overlap that public searches never produce. The earlier mark may split the text
+    // node and invalidate the later range, but the rest of the paint pass must still finish.
     const el = (await fixture(
       html`<lr-pdf-viewer></lr-pdf-viewer>`
     )) as LyraPdfViewer;
@@ -773,25 +775,18 @@ describe("search", () => {
           listShadowRoot(el).querySelector('[part="text-layer"] span') !== null
       );
       const internals = el as unknown as {
-        searchMatches: unknown;
-        searchActiveIndex: number;
-        paintSearchMatches(page: number): void;
+        searchState: { matches: unknown; activeIndex: number };
+        finder: {
+          paintSearchMatches(page: number): void;
+        };
       };
       // The first rendered word is "Overall" (7 raw chars). [0,5) and [2,7) overlap within it.
-      Object.defineProperty(internals, "searchMatches", {
-        configurable: true,
-        writable: true,
-        value: [
-          { page: 1, start: 0, length: 5 },
-          { page: 1, start: 2, length: 5 },
-        ],
-      });
-      Object.defineProperty(internals, "searchActiveIndex", {
-        configurable: true,
-        writable: true,
-        value: 0,
-      });
-      expect(() => internals.paintSearchMatches(1)).not.to.throw();
+      internals.searchState.matches = [
+        { page: 1, start: 0, length: 5 },
+        { page: 1, start: 2, length: 5 },
+      ];
+      internals.searchState.activeIndex = 0;
+      expect(() => internals.finder.paintSearchMatches(1)).not.to.throw();
       const marks = listShadowRoot(el).querySelectorAll(
         'mark[part~="search-match"]'
       );
@@ -859,7 +854,7 @@ describe("search", () => {
       expect(text.length).to.equal(40_000);
       expect(sourceCancels).to.be.greaterThan(1);
       expect(
-        (el as unknown as { pageTextTruncated: Set<number> }).pageTextTruncated.has(1)
+        (el as unknown as { pageText: { truncated: Set<number> } }).pageText.truncated.has(1)
       ).to.be.true;
     } finally {
       restore();
@@ -1047,7 +1042,7 @@ describe("search", () => {
       await aTimeout(0);
       expect(peakStreams).to.be.at.most(64);
       expect(activeStreams).to.equal(64);
-      expect((el as unknown as { pageTextCache: Map<number, unknown> }).pageTextCache.size).to.equal(64);
+      expect((el as unknown as { pageText: { cache: Map<number, unknown> } }).pageText.cache.size).to.equal(64);
       el.remove();
       await Promise.all(reads);
       expect(activeStreams).to.equal(0);
@@ -1157,13 +1152,15 @@ describe("search", () => {
       await waitFor(el, '[part="toolbar"]');
       for (let page = 1; page <= 65; page++) await el.getPageText(page);
       const internals = el as unknown as {
-        pageTextCache: Map<number, unknown>;
-        pageTextTruncated: Set<number>;
+        pageText: {
+          cache: Map<number, unknown>;
+          truncated: Set<number>;
+        };
       };
-      expect(internals.pageTextCache.size).to.equal(64);
-      expect(internals.pageTextTruncated.size).to.equal(64);
-      expect(internals.pageTextTruncated.has(1)).to.be.false;
-      expect(internals.pageTextTruncated.has(65)).to.be.true;
+      expect(internals.pageText.cache.size).to.equal(64);
+      expect(internals.pageText.truncated.size).to.equal(64);
+      expect(internals.pageText.truncated.has(1)).to.be.false;
+      expect(internals.pageText.truncated.has(65)).to.be.true;
     } finally {
       restore();
     }
@@ -1180,11 +1177,13 @@ describe("search", () => {
         expect(await el.renderPageThumbnail(1, document.createElement('canvas'))).to.be.true;
       }
       const internals = el as unknown as {
-        thumbnailRenderTasks: Map<HTMLCanvasElement, unknown>;
-        thumbnailRenderVersions: Map<HTMLCanvasElement, number>;
+        renderer: {
+          thumbnailTasks: Map<HTMLCanvasElement, unknown>;
+          thumbnailVersions: Map<HTMLCanvasElement, number>;
+        };
       };
-      expect(internals.thumbnailRenderTasks.size).to.equal(0);
-      expect(internals.thumbnailRenderVersions.size).to.equal(0);
+      expect(internals.renderer.thumbnailTasks.size).to.equal(0);
+      expect(internals.renderer.thumbnailVersions.size).to.equal(0);
     } finally {
       restore();
     }
@@ -1204,19 +1203,21 @@ describe("search", () => {
       let calls = 0;
       doc.getPage = () => ++calls === 1 ? firstPage.promise : secondPage.promise;
       const internals = el as unknown as {
-        pageCanvasRef(page: number): (element: Element | undefined) => void;
-        pageRenderVersions: Map<number, number>;
+        renderer: {
+          pageCanvasRef(page: number): (element: Element | undefined) => void;
+          versions: Map<number, number>;
+        };
       };
       const firstCanvas = document.createElement('canvas');
-      const firstRef = internals.pageCanvasRef(42);
+      const firstRef = internals.renderer.pageCanvasRef(42);
       firstRef(firstCanvas);
       firstRef(undefined);
-      expect(internals.pageRenderVersions.has(42)).to.be.false;
+      expect(internals.renderer.versions.has(42)).to.be.false;
 
       let oldRenders = 0;
       let currentRenders = 0;
       const secondCanvas = document.createElement('canvas');
-      const secondRef = internals.pageCanvasRef(42);
+      const secondRef = internals.renderer.pageCanvasRef(42);
       secondRef(secondCanvas);
       secondPage.resolve({
         ...fakePage(42),
@@ -1236,7 +1237,7 @@ describe("search", () => {
       await aTimeout(0);
       expect({ oldRenders, currentRenders }).to.deep.equal({ oldRenders: 0, currentRenders: 1 });
       secondRef(undefined);
-      expect(internals.pageRenderVersions.has(42)).to.be.false;
+      expect(internals.renderer.versions.has(42)).to.be.false;
     } finally {
       restore();
     }
@@ -1265,9 +1266,10 @@ describe("search", () => {
           cancel: () => {},
         }),
       });
-      const renderPage = (el as unknown as {
-        renderPage(page: number, target: HTMLCanvasElement): Promise<void>;
-      }).renderPage.bind(el);
+      const renderer = (el as unknown as {
+        renderer: { renderPage(page: number, target: HTMLCanvasElement): Promise<void> };
+      }).renderer;
+      const renderPage = renderer.renderPage.bind(renderer);
       const stale = renderPage(1, canvas);
       await aTimeout(0);
       const current = renderPage(1, canvas);
@@ -1327,8 +1329,8 @@ describe("search", () => {
     secondRun.append('world');
     container.append(firstRun, secondRun);
     const scope = (el as unknown as {
-      buildMountedPageScope(target: HTMLElement): { text: string; segments: unknown[]; truncated: boolean };
-    }).buildMountedPageScope(container);
+      pageText: { mountedScope(target: HTMLElement): { text: string; segments: unknown[]; truncated: boolean } };
+    }).pageText.mountedScope(container);
     expect(scope.text).to.equal('hello! world');
     expect(scope.segments.length).to.equal(4);
     expect(scope.truncated).to.be.false;
@@ -1342,8 +1344,10 @@ describe("search", () => {
       loadState: unknown;
       pageCanvases: Map<number, HTMLCanvasElement>;
       textLayerContainers: Map<number, HTMLElement>;
-      pageHighlightItems: Map<number, Array<{ id: string }>>;
-      resolveMountedPageHighlights(): void;
+      finder: {
+        highlights: Map<number, Array<{ id: string }>>;
+        resolveMountedPageHighlights(): void;
+      };
     };
     internals.loadState = { kind: 'ready', doc: fakeDocument(2), pageCount: 2 };
     internals.pageCanvases.set(1, canvasOne);
@@ -1355,10 +1359,10 @@ describe("search", () => {
       anchor: { kind: 'page' as const, page: 2 },
     }));
     el.activeHighlightId = 'page-two-999';
-    internals.resolveMountedPageHighlights();
-    expect(internals.pageHighlightItems.get(1)).to.deep.equal([]);
-    expect(internals.pageHighlightItems.get(2)!.length).to.equal(100);
-    expect(internals.pageHighlightItems.get(2)!.some(({ id }) => id === 'page-two-999')).to.be.true;
+    internals.finder.resolveMountedPageHighlights();
+    expect(internals.finder.highlights.get(1)).to.deep.equal([]);
+    expect(internals.finder.highlights.get(2)!.length).to.equal(100);
+    expect(internals.finder.highlights.get(2)!.some(({ id }) => id === 'page-two-999')).to.be.true;
   });
 
   it('caps one cross-node search match at 200 marks and clears it without recursive normalize', async () => {
@@ -1369,26 +1373,19 @@ describe("search", () => {
     container.append(span);
     let normalizeCalls = 0;
     span.normalize = () => { normalizeCalls++; };
-    const internals = el as unknown as {
-      textLayerContainers: Map<number, HTMLElement>;
-      searchMatches: Array<{ page: number; start: number; length: number }>;
-      searchActiveIndex: number;
-      paintSearchMatches(page: number): void;
-      clearSearchPaint(container?: HTMLElement): void;
-    };
-    internals.textLayerContainers.set(1, container);
-    internals.searchMatches = [{ page: 1, start: 0, length: 200 }];
-    internals.searchActiveIndex = 0;
-    internals.paintSearchMatches(1);
+    const internals = mountSearchPage(el, container);
+    internals.searchState.matches = [{ page: 1, start: 0, length: 200 }];
+    internals.searchState.activeIndex = 0;
+    internals.finder.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(200);
-    internals.clearSearchPaint(container);
+    internals.finder.clearSearchPaint(container);
     expect(normalizeCalls).to.equal(0);
     expect(span.textContent).to.equal('x'.repeat(200));
     expect(span.childNodes.length).to.equal(1);
 
     span.replaceChildren(...new Array(201).fill(undefined).map(() => document.createTextNode('x')));
-    internals.searchMatches = [{ page: 1, start: 0, length: 201 }];
-    internals.paintSearchMatches(1);
+    internals.searchState.matches = [{ page: 1, start: 0, length: 201 }];
+    internals.finder.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
   });
 
@@ -1399,16 +1396,10 @@ describe("search", () => {
     const source = document.createTextNode(`x${'y'.repeat(1_000_000)}`);
     span.append(source);
     container.append(span);
-    const internals = el as unknown as {
-      textLayerContainers: Map<number, HTMLElement>;
-      searchMatches: Array<{ page: number; start: number; length: number }>;
-      searchActiveIndex: number;
-      paintSearchMatches(page: number): void;
-    };
-    internals.textLayerContainers.set(1, container);
-    internals.searchMatches = [{ page: 1, start: 0, length: 1 }];
-    internals.searchActiveIndex = 0;
-    internals.paintSearchMatches(1);
+    const internals = mountSearchPage(el, container);
+    internals.searchState.matches = [{ page: 1, start: 0, length: 1 }];
+    internals.searchState.activeIndex = 0;
+    internals.finder.paintSearchMatches(1);
     expect(container.querySelectorAll('mark[part~="search-match"]').length).to.equal(0);
     expect(span.childNodes.length).to.equal(1);
     expect(source.data.length).to.equal(1_000_001);
@@ -1436,8 +1427,8 @@ describe("search", () => {
       el.locale = "fr";
       await waitUntil(() => getPageTextCalls > callsBefore);
       expect(getPageTextCalls).to.equal(callsBefore + 1);
-      const state = el as unknown as { searchMatches: unknown[] };
-      expect(state.searchMatches).to.have.lengthOf(1); // the re-run search still finds the match
+      const state = el as unknown as { searchState: { matches: unknown[] } };
+      expect(state.searchState.matches).to.have.lengthOf(1); // the re-run search still finds the match
     } finally {
       restore();
     }

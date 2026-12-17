@@ -751,12 +751,12 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  Re-assigning the same document is a no-op. */
   @property({ attribute: false })
   get notebook(): NotebookDoc | string | undefined {
-    return this._notebook;
+    return this.#_notebook;
   }
   set notebook(value: NotebookDoc | string | undefined) {
-    if (value !== undefined && (value === this.notebookSource || value === this._notebook)) return;
-    this.notebookSource = value;
-    const old = this._notebook;
+    if (value !== undefined && (value === this.#notebookSource || value === this.#_notebook)) return;
+    this.#notebookSource = value;
+    const old = this.#_notebook;
     const next = typeof value === 'string' || value === undefined
       ? value
       : (() => {
@@ -766,23 +766,23 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
           : snapshot;
       })();
     if (Object.is(old, next)) return;
-    this._notebook = next;
+    this.#_notebook = next;
     this.requestUpdate('notebook', old);
     if (next === undefined) {
       // A navigation started against the previous document must never land in the next one.
       this.cancelPendingAnchor();
-      this.beginSourceTransition(this.src ? 'loading' : 'idle');
-      if (this.isConnected) this.scheduleSourceLoad();
+      this.#beginSourceTransition(this.src ? 'loading' : 'idle');
+      if (this.isConnected) this.#scheduleSourceLoad();
     } else {
       this.parseInline();
     }
   }
-  private _notebook?: NotebookDoc | string;
-  private notebookSource?: NotebookDoc | string;
+  #_notebook?: NotebookDoc | string;
+  #notebookSource?: NotebookDoc | string;
 
   /** Readonly discriminated snapshot of the effective source authority. */
   get source(): LyraNotebookViewerSource {
-    return resolveViewerSource(this.src, this._notebook);
+    return resolveViewerSource(this.src, this.#_notebook);
   }
   /** Intentionally inert -- `source` is always derived live from `src`/`notebook`. A getter with
    *  no setter throws (in strict-mode module code, which every consumer runs) the moment
@@ -820,12 +820,12 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   @query(tag('virtual-list')) private virtualListEl?: LyraVirtualList;
   /** Ids that name exactly one cell. A repeated or empty id keys its rows by index instead, so
    *  every row key (and the active-row id derived from it) stays unique. */
-  private uniqueCellIds: ReadonlySet<string> = new Set();
+  #uniqueCellIds: ReadonlySet<string> = new Set();
   /** First cell index per id, so a fragment anchor resolves without scanning every cell. */
-  private firstCellIndexById: ReadonlyMap<string, number> = new Map();
-  private readonly cellKey = (item: unknown, index: number): string | number => {
+  #firstCellIndexById: ReadonlyMap<string, number> = new Map();
+  readonly #cellKey = (item: unknown, index: number): string | number => {
     const id = (item as NotebookCell).id;
-    return id !== undefined && this.uniqueCellIds.has(id) ? id : index;
+    return id !== undefined && this.#uniqueCellIds.has(id) ? id : index;
   };
   /** Cell index -> the highest-priority `highlights` entry resolved against it, recomputed by
    *  `repaintHighlights()` (called from `willUpdate()`, ahead of the render pass that same property
@@ -833,31 +833,31 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  independently schedule an update for it). */
   private highlightedCells: ReadonlyMap<number, LyraHighlight> = new Map();
 
-  private get generation(): number { return this.transport.generation; }
-  private readonly transport = new ViewerSourceController(this, {
-    load: (response, token) => this.readDocument(response, token),
+  private get generation(): number { return this.#transport.generation; }
+  readonly #transport = new ViewerSourceController(this, {
+    load: (response, token) => this.#readDocument(response, token),
     onError: error => {
       const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
       this.loadState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
-  private lastSearchLocale = '';
-  private sanitizerGeneration = 0;
-  private sanitizerFailureReported = false;
-  private oversizedOutputReported = false;
-  private sourceLoadScheduled = false;
-  private readonly announcements = new ViewerAnnouncementController(this);
+  #lastSearchLocale = '';
+  #sanitizerGeneration = 0;
+  #sanitizerFailureReported = false;
+  #oversizedOutputReported = false;
+  #sourceLoadScheduled = false;
+  readonly #announcements = new ViewerAnnouncementController(this);
 
   /** `outputCollapseLines`, normalized to a finite non-negative integer (falling back to the
    *  property's own default of `40`) -- a raw `NaN` (e.g. an invalid `output-collapse-lines`
    *  attribute) would otherwise make `lines.length > outputCollapseLines` always false, silently
    *  disabling collapsing instead of falling back to the default threshold. */
-  private get effectiveOutputCollapseLines(): number {
+  get #effectiveOutputCollapseLines(): number {
     return finiteCount(this.outputCollapseLines, 40);
   }
 
-  private ensureNotebookCellChildren(): void {
+  #ensureNotebookCellChildren(): void {
     const list = this.renderRoot.querySelector<Element & { updateComplete?: Promise<unknown> }>(tag('virtual-list'));
     if (!list) return;
     const immediate = list.shadowRoot ? loadLazyChildren('notebook-viewer', list.shadowRoot) : undefined;
@@ -869,8 +869,8 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     trackLazyChildLoad(this, deferred);
   }
 
-  private readonly onNotebookVisibleRange = (event: Event): void => {
-    this.stopOwnedEvent(event);
+  readonly #onNotebookVisibleRange = (event: Event): void => {
+    this.#stopOwnedEvent(event);
     const list = event.currentTarget as (Element & { shadowRoot: ShadowRoot | null }) | null;
     if (list?.shadowRoot) void loadLazyChildren('notebook-viewer', list.shadowRoot);
   };
@@ -881,17 +881,17 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.loadState.kind === 'loaded') this.ensureNotebookCellChildren();
-    this.announcements.transition(
+    if (this.loadState.kind === 'loaded') this.#ensureNotebookCellChildren();
+    this.#announcements.transition(
       'load',
       this.loadState.kind,
       this.loadState.kind === 'error' ? this.loadState.message() : this.localize('loadingDocument'),
     );
-    if (changed.has('src') && this._notebook === undefined) this.scheduleSourceLoad();
+    if (changed.has('src') && this.#_notebook === undefined) this.#scheduleSourceLoad();
     const locale = this.effectiveLocale;
-    if (locale !== this.lastSearchLocale) {
+    if (locale !== this.#lastSearchLocale) {
       const shouldRecompute = this.searchQuery !== '';
-      this.lastSearchLocale = locale;
+      this.#lastSearchLocale = locale;
       if (shouldRecompute) {
         this.scheduleAfterUpdate(() => {
           void this.search(this.searchQuery);
@@ -903,65 +903,65 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   protected override willUpdate(changed: PropertyValues): void {
     // Replacing a fetched document retires navigation aimed at it. This runs before the inherited
     // hook applies a declarative anchor assigned in the same update, which must survive.
-    if (changed.has('src') && changed.get('src') && this._notebook === undefined) this.cancelPendingAnchor();
+    if (changed.has('src') && changed.get('src') && this.#_notebook === undefined) this.cancelPendingAnchor();
     super.willUpdate(changed);
-    if (changed.has('src') && this._notebook === undefined) {
-      this.beginSourceTransition(this.src ? 'loading' : 'idle');
+    if (changed.has('src') && this.#_notebook === undefined) {
+      this.#beginSourceTransition(this.src ? 'loading' : 'idle');
     }
     if (changed.has('highlights') || changed.has('activeHighlightId') || changed.has('loadState')) {
       this.repaintHighlights();
     }
   }
 
-  private readonly detached = new DeferredTeardown(() => this.releaseDetachedNotebook());
+  readonly #detached = new DeferredTeardown(() => this.#releaseDetachedNotebook());
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.announcements.connect();
-    const moved = this.detached.cancel();
+    this.#announcements.connect();
+    const moved = this.#detached.cancel();
     if (moved && this.loadState.kind !== 'loading') return;
-    if (this.hasUpdated && this.src && this._notebook === undefined) {
-      this.scheduleSourceLoad();
+    if (this.hasUpdated && this.src && this.#_notebook === undefined) {
+      this.#scheduleSourceLoad();
     }
-    if (this.hasUpdated && this._notebook !== undefined && this.loadState.kind === 'loaded') {
+    if (this.hasUpdated && this.#_notebook !== undefined && this.loadState.kind === 'loaded') {
       // A genuine disconnect cleared sanitizer results: repaint so visible outputs re-sanitize.
       this.requestUpdate();
     }
   }
 
   override disconnectedCallback(): void {
-    if (this._notebook === undefined && this.loadState.kind === 'loading') this.transport.cancel();
-    this.announcements.disconnect();
+    if (this.#_notebook === undefined && this.loadState.kind === 'loading') this.#transport.cancel();
+    this.#announcements.disconnect();
     super.disconnectedCallback();
-    this.detached.schedule();
+    this.#detached.schedule();
   }
 
-  private releaseDetachedNotebook(): void {
-    this.transport.cancel();
-    this.searchGeneration++;
-    this.sanitizerGeneration++;
-    this.sanitizedOutputCache = new WeakMap();
+  #releaseDetachedNotebook(): void {
+    this.#transport.cancel();
+    this.#searchGeneration++;
+    this.#sanitizerGeneration++;
+    this.#sanitizedOutputCache = new WeakMap();
     this.sanitizationTasks.clear();
-    this.sanitizerFailureReported = false;
-    this.oversizedOutputReported = false;
-    this.sourceLoadScheduled = false;
-    if (this._notebook === undefined) this.loadState = { kind: 'idle' };
+    this.#sanitizerFailureReported = false;
+    this.#oversizedOutputReported = false;
+    this.#sourceLoadScheduled = false;
+    if (this.#_notebook === undefined) this.loadState = { kind: 'idle' };
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.detached.flush(); // a move into another document reloads there
-    this.announcements.adopted();
+    this.#detached.flush(); // a move into another document reloads there
+    this.#announcements.adopted();
   }
 
   private parseInline(): void {
-    if (this._notebook === undefined) return;
+    if (this.#_notebook === undefined) return;
     this.cancelPendingAnchor();
-    this.transport.cancel();
-    const generation = this.transport.generation;
-    this.resetParsedState();
+    this.#transport.cancel();
+    const generation = this.#transport.generation;
+    this.#resetParsedState();
     this.loadState = { kind: 'idle' };
-    if (typeof this._notebook === 'string' && this._notebook.length > DEFAULT_MAX_RESOURCE_BYTES) {
+    if (typeof this.#_notebook === 'string' && this.#_notebook.length > DEFAULT_MAX_RESOURCE_BYTES) {
       // The same ceiling a fetched notebook gets, before any parse allocates for it.
       const error = new LyraResourceLimitError();
       this.loadState = { kind: 'error', message: () => this.localize('documentPreviewResourceTooLarge') };
@@ -969,7 +969,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       return;
     }
     try {
-      const raw = typeof this._notebook === 'string' ? JSON.parse(this._notebook) : this._notebook;
+      const raw = typeof this.#_notebook === 'string' ? JSON.parse(this.#_notebook) : this.#_notebook;
       this.setDoc(raw, generation);
     } catch (error) {
       this.loadState = { kind: 'error', message: () => this.localize('notebookViewerInvalid') };
@@ -977,46 +977,46 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     }
   }
 
-  private resetParsedState(): void {
+  #resetParsedState(): void {
     const shouldEmitSearchReset = this.searchQuery !== ''
       || this.searchMatches.length > 0
       || !this.searchMatchCountExact
       || this.activeSearchIndex !== -1;
-    this.sanitizerGeneration++;
-    this.sanitizedOutputCache = new WeakMap();
+    this.#sanitizerGeneration++;
+    this.#sanitizedOutputCache = new WeakMap();
     this.sanitizationTasks.clear();
-    this.sanitizerFailureReported = false;
-    this.oversizedOutputReported = false;
+    this.#sanitizerFailureReported = false;
+    this.#oversizedOutputReported = false;
     this.expandedOutputs = new Set();
-    this.clearSearchState();
+    this.#clearSearchState();
     this.activeCellIndex = null;
-    if (shouldEmitSearchReset) this.emitSearchChange();
+    if (shouldEmitSearchReset) this.#emitSearchChange();
   }
 
-  private beginSourceTransition(kind: 'idle' | 'loading'): void {
-    this.transport.cancel();
-    this.resetParsedState();
+  #beginSourceTransition(kind: 'idle' | 'loading'): void {
+    this.#transport.cancel();
+    this.#resetParsedState();
     this.loadState = { kind };
   }
 
-  private scheduleSourceLoad(): void {
-    if (this.sourceLoadScheduled) return;
-    this.sourceLoadScheduled = true;
+  #scheduleSourceLoad(): void {
+    if (this.#sourceLoadScheduled) return;
+    this.#sourceLoadScheduled = true;
     this.scheduleAfterUpdate(() => {
-      this.sourceLoadScheduled = false;
-      if (this.isConnected && this._notebook === undefined) void this.loadFromSrc();
+      this.#sourceLoadScheduled = false;
+      if (this.isConnected && this.#_notebook === undefined) void this.loadFromSrc();
     });
   }
 
   private async loadFromSrc(): Promise<void> {
-    if (!this.isConnected || this._notebook !== undefined) return;
+    if (!this.isConnected || this.#_notebook !== undefined) return;
     this.loadState = this.src ? { kind: 'loading' } : { kind: 'idle' };
-    await this.transport.begin(this.src);
+    await this.#transport.begin(this.src);
   }
 
-  private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
-    const text = await this.transport.readText(response);
-    if (this.transport.isStale(token)) return;
+  async #readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
+    const text = await this.#transport.readText(response);
+    if (this.#transport.isStale(token)) return;
     this.setDoc(JSON.parse(text), token.generation);
   }
 
@@ -1041,7 +1041,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       this.emit('lr-render-error', { error: new Error('too many cells') });
       return;
     }
-    this.resetParsedState();
+    this.#resetParsedState();
     const seen = new Set<string>();
     const repeated = new Set<string>();
     const firstIndex = new Map<string, number>();
@@ -1052,20 +1052,20 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       seen.add(cell.id);
     }
     for (const id of repeated) seen.delete(id);
-    this.uniqueCellIds = seen;
-    this.firstCellIndexById = firstIndex;
+    this.#uniqueCellIds = seen;
+    this.#firstCellIndexById = firstIndex;
     this.loadState = { kind: 'loaded', doc: raw };
     const language = raw.metadata?.language_info?.name ?? raw.metadata?.kernelspec?.language ?? '';
     this.emit('lr-load', { cellCount: raw.cells.length, language });
   }
 
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    const index = this.resolveAnchorCellIndex(anchor);
+    const index = this.#resolveAnchorCellIndex(anchor);
     if (index < 0) return false;
-    return this.activateCell(index, 'start');
+    return this.#activateCell(index, 'start');
   }
 
-  private async activateCell(index: number, align: 'start' | 'auto'): Promise<boolean> {
+  async #activateCell(index: number, align: 'start' | 'auto'): Promise<boolean> {
     const generation = this.generation;
     const ownerDocument = this.ownerDocument;
     this.activeCellIndex = index;
@@ -1088,12 +1088,12 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  `repaintHighlights()` (`highlights` painting), since both resolve against the exact same
    *  cell-granularity anchor model. `-1` when nothing is loaded, the anchor kind isn't one of this
    *  viewer's `anchorKinds`, or the resolved index is out of range. */
-  private resolveAnchorCellIndex(anchor: LyraAnchor): number {
+  #resolveAnchorCellIndex(anchor: LyraAnchor): number {
     if (this.loadState.kind !== 'loaded') return -1;
     const cells = this.loadState.doc.cells;
     let index = -1;
     if (anchor.kind === 'node-path' && Number.isInteger(anchor.path[0])) index = anchor.path[0] as number;
-    else if (anchor.kind === 'fragment') index = this.firstCellIndexById.get(anchor.id) ?? -1;
+    else if (anchor.kind === 'fragment') index = this.#firstCellIndexById.get(anchor.id) ?? -1;
     else return -1;
     if (index < 0 || index >= cells.length) return -1;
     return index;
@@ -1117,7 +1117,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const next = new Map<number, LyraHighlight>();
     for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
       if (next.size >= MAX_NOTEBOOK_PAINTED_HIGHLIGHTS) break;
-      const index = this.resolveAnchorCellIndex(highlight.anchor);
+      const index = this.#resolveAnchorCellIndex(highlight.anchor);
       if (index < 0 || next.has(index)) continue;
       next.set(index, highlight);
     }
@@ -1134,7 +1134,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const boundedQuery = boundedViewerSearchQuery(query, this.effectiveLocale);
     const q = boundedQuery.needle;
     this.searchQuery = query;
-    this.lastSearchLocale = this.effectiveLocale;
+    this.#lastSearchLocale = this.effectiveLocale;
     this.searchMatchCountExact = boundedQuery.accepted;
     if (this.loadState.kind !== 'loaded' || !q || !boundedQuery.accepted) {
       this.searchMatches = [];
@@ -1160,11 +1160,11 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     const wasConnected = this.isConnected;
     const count = this.searchMatches.length;
     this.activeSearchIndex = count ? 0 : -1;
-    const generation = ++this.searchGeneration;
-    await this.activateSearchMatch();
+    const generation = ++this.#searchGeneration;
+    await this.#activateSearchMatch();
     // A newer search, a cleared search, a disconnect or a replaced document owns the outcome now.
-    if (generation !== this.searchGeneration || (wasConnected && !this.isConnected)) return 0;
-    this.emitSearchChange();
+    if (generation !== this.#searchGeneration || (wasConnected && !this.isConnected)) return 0;
+    this.#emitSearchChange();
     return count;
   }
 
@@ -1175,7 +1175,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   async searchNext(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
     this.activeSearchIndex = (this.activeSearchIndex + 1) % this.searchMatches.length;
-    return this.settleSearchMove();
+    return this.#settleSearchMove();
   }
 
   /** Moves to the previous match, wrapping to the last before the first. Resolves `true` once the
@@ -1183,46 +1183,46 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
   async searchPrevious(): Promise<boolean> {
     if (!this.searchMatches.length) return false;
     this.activeSearchIndex = (this.activeSearchIndex - 1 + this.searchMatches.length) % this.searchMatches.length;
-    return this.settleSearchMove();
+    return this.#settleSearchMove();
   }
 
   /** Clears the query, matches, and active index, and resets `lr-search-change` to a
    *  0-match/no-active-index state. */
   clearSearch(): void {
-    this.clearSearchState();
-    this.emitSearchChange();
+    this.#clearSearchState();
+    this.#emitSearchChange();
   }
 
-  private clearSearchState(): void {
-    this.searchGeneration++;
+  #clearSearchState(): void {
+    this.#searchGeneration++;
     this.searchQuery = '';
     this.searchMatches = [];
     this.searchMatchCountExact = true;
     this.activeSearchIndex = -1;
   }
 
-  private searchGeneration = 0;
+  #searchGeneration = 0;
 
   /** Navigates to the active match; `false` once superseded or when the cell could not be shown. */
-  private async settleSearchMove(): Promise<boolean> {
+  async #settleSearchMove(): Promise<boolean> {
     const wasConnected = this.isConnected;
-    const generation = ++this.searchGeneration;
-    const moved = await this.activateSearchMatch();
-    if (generation !== this.searchGeneration || (wasConnected && !this.isConnected)) return false;
-    this.emitSearchChange();
+    const generation = ++this.#searchGeneration;
+    const moved = await this.#activateSearchMatch();
+    if (generation !== this.#searchGeneration || (wasConnected && !this.isConnected)) return false;
+    this.#emitSearchChange();
     return moved;
   }
 
-  private async activateSearchMatch(): Promise<boolean> {
+  async #activateSearchMatch(): Promise<boolean> {
     const index = this.searchMatches[this.activeSearchIndex];
-    return index !== undefined && this.activateCell(index, 'auto');
+    return index !== undefined && this.#activateCell(index, 'auto');
   }
 
-  private emitSearchChange(): void {
+  #emitSearchChange(): void {
     this.emit('lr-search-change', { query: this.searchQuery, matchCount: this.searchMatches.length, matchCountExact: this.searchMatchCountExact, activeIndex: this.activeSearchIndex });
   }
 
-  private toggleOutput(index: string): void {
+  #toggleOutput(index: string): void {
     const next = new Set(this.expandedOutputs);
     if (next.has(index)) next.delete(index);
     else next.add(index);
@@ -1233,40 +1233,40 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
    *  string -- never a live stream chunk -- so there is no parser state to persist across renders,
    *  unlike `<lr-terminal>`'s incremental `push()` usage) and renders the resulting segments as
    *  styled spans, same color/style token mapping `<lr-terminal>` uses. */
-  private renderAnsiText(text: string): TemplateResult {
+  #renderAnsiText(text: string): TemplateResult {
     const segments = createAnsiParser().push(text);
     return html`${segments.map((seg) => html`<span style=${styleMap(ansiSegmentStyle(seg.styles))}>${seg.text}</span>`)}`;
   }
 
-  private renderTextOutput(index: string, text: string, tone?: 'danger'): TemplateResult {
+  #renderTextOutput(index: string, text: string, tone?: 'danger'): TemplateResult {
     const part = tone === 'danger' ? 'output output-error' : 'output';
     return html`<div part=${part} data-output-type="stream" data-stream=${tone === 'danger' ? 'stderr' : 'stdout'}
-      >${this.renderTextOutputBody(index, text, tone)}</div
+      >${this.#renderTextOutputBody(index, text, tone)}</div
     >`;
   }
 
   /** The label, ANSI text and collapse toggle of a text output, without its own output wrapper --
    *  a rich output's plain-text fallback renders inside that output's existing wrapper. */
-  private renderTextOutputBody(index: string, text: string, tone?: 'danger'): TemplateResult {
+  #renderTextOutputBody(index: string, text: string, tone?: 'danger'): TemplateResult {
     const lines = text.split('\n');
-    const outputCollapseLines = this.effectiveOutputCollapseLines;
+    const outputCollapseLines = this.#effectiveOutputCollapseLines;
     const collapsible = outputCollapseLines > 0 && lines.length > outputCollapseLines;
     const expanded = this.expandedOutputs.has(index) || !collapsible;
     const shown = expanded ? text : lines.slice(0, outputCollapseLines).join('\n');
-    return html`${tone === 'danger' ? html`<span part="output-stream-label">${this.localize('notebookViewerErrorOutput')}</span>` : nothing}${this.renderAnsiText(shown)}${collapsible
+    return html`${tone === 'danger' ? html`<span part="output-stream-label">${this.localize('notebookViewerErrorOutput')}</span>` : nothing}${this.#renderAnsiText(shown)}${collapsible
         ? html`<button
             part="output-toggle"
             type="button"
             aria-expanded=${expanded ? 'true' : 'false'}
-            @click=${() => this.toggleOutput(index)}
+            @click=${() => this.#toggleOutput(index)}
           >${this.localize('notebookViewerFullOutput')}</button>`
         : nothing}`;
   }
 
-  private renderOutput(cellIndex: number, output: NotebookOutput, outputIndex: number): TemplateResult | typeof nothing {
+  #renderOutput(cellIndex: number, output: NotebookOutput, outputIndex: number): TemplateResult | typeof nothing {
     const key = `${cellIndex}:${outputIndex}`;
     if (output.output_type === 'stream') {
-      return this.renderTextOutput(key, joinText(output.text), output.name === 'stderr' ? 'danger' : undefined);
+      return this.#renderTextOutput(key, joinText(output.text), output.name === 'stderr' ? 'danger' : undefined);
     }
     if (output.output_type === 'error') {
       const text = [`${output.ename ?? ''}: ${output.evalue ?? ''}`, ...tracebackLines(output.traceback)].join('\n');
@@ -1274,7 +1274,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       // string-joined onto the traceback, so the label's position relative to
       // the data never depends on the sentence order of any one language.
       return html`<div part="output output-error" data-output-type="error"
-        ><span part="error-output-label">${this.localize('notebookViewerErrorOutput')}</span>${this.renderAnsiText(text)}</div
+        ><span part="error-output-label">${this.localize('notebookViewerErrorOutput')}</span>${this.#renderAnsiText(text)}</div
       >`;
     }
     const data = output.data ?? {};
@@ -1295,41 +1295,41 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     }
     if (hasMimeText(data, 'image/svg+xml')) {
       // Name the sanitized image while keeping loading and fallback text readable.
-      const svg = this.renderSanitized(output, data['image/svg+xml'], 'svg', key, joinText(data['text/plain']));
-      const cachedSvg = this.sanitizedOutputCache.get(output);
+      const svg = this.#renderSanitized(output, data['image/svg+xml'], 'svg', key, joinText(data['text/plain']));
+      const cachedSvg = this.#sanitizedOutputCache.get(output);
       const named = typeof cachedSvg === 'object' && cachedSvg.content.hasChildNodes();
       return named
         ? html`<div part="output" data-output-type=${output.output_type} role="img" aria-label=${mediaName}>${svg}</div>`
         : html`<div part="output" data-output-type=${output.output_type}>${svg}</div>`;
     }
     if (hasMimeText(data, 'text/html')) {
-      return html`<div part="output" data-output-type=${output.output_type}>${this.renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
+      return html`<div part="output" data-output-type=${output.output_type}>${this.#renderSanitized(output, data['text/html'], 'html', key, joinText(data['text/plain']))}</div>`;
     }
     if (Object.prototype.hasOwnProperty.call(data, 'application/json')) {
-      const parsed = typeof data['application/json'] === 'string' ? this.parsedJsonOutput(output, data['application/json']) : data['application/json'];
+      const parsed = typeof data['application/json'] === 'string' ? this.#parsedJsonOutput(output, data['application/json']) : data['application/json'];
       return html`<div part="output" data-output-type=${output.output_type}><lr-json-viewer
         .data=${parsed}
         .strings=${this.strings}
         expand-depth="1"
-        @lr-copy=${this.stopOwnedEvent}
-        @lr-error=${this.stopOwnedEvent}
-        @lr-copy-error=${this.stopOwnedEvent}
-        @lr-search-change=${this.stopOwnedEvent}
+        @lr-copy=${this.#stopOwnedEvent}
+        @lr-error=${this.#stopOwnedEvent}
+        @lr-copy-error=${this.#stopOwnedEvent}
+        @lr-search-change=${this.#stopOwnedEvent}
       ></lr-json-viewer></div>`;
     }
     const plain = mimeText(data, 'text/plain');
-    if (plain) return this.renderTextOutput(key, plain);
+    if (plain) return this.#renderTextOutput(key, plain);
     return html`<div part="output" data-output-type=${output.output_type}>${this.localize('notebookViewerUnrenderedOutput')}</div>`;
   }
 
-  private sanitizedOutputCache = new WeakMap<
+  #sanitizedOutputCache = new WeakMap<
     NotebookOutput,
     HTMLTemplateElement | 'missing-sanitizer' | 'too-large'
   >();
-  private readonly jsonOutputs = new WeakMap<object, unknown>();
+  readonly #jsonOutputs = new WeakMap<object, unknown>();
 
-  private parsedJsonOutput(output: object, text: string): unknown {
-    if (!this.jsonOutputs.has(output)) {
+  #parsedJsonOutput(output: object, text: string): unknown {
+    if (!this.#jsonOutputs.has(output)) {
       let parsed: unknown;
       try {
         parsed = JSON.parse(joinText(text));
@@ -1337,18 +1337,18 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         // The frozen snapshot was validated as parseable; should that ever fail, show the text.
         parsed = joinText(text);
       }
-      this.jsonOutputs.set(output, parsed);
+      this.#jsonOutputs.set(output, parsed);
     }
-    return this.jsonOutputs.get(output);
+    return this.#jsonOutputs.get(output);
   }
 
   private sanitizationTasks = new Map<NotebookOutput, Promise<void>>();
 
-  private reportSanitizerFailure(failure?: { error: unknown }): void {
-    if (this.sanitizerFailureReported) return;
-    this.sanitizerFailureReported = true;
+  #reportSanitizerFailure(failure?: { error: unknown }): void {
+    if (this.#sanitizerFailureReported) return;
+    this.#sanitizerFailureReported = true;
     const message = this.localize('documentViewerMissingSanitizer');
-    this.announcements.announceAssertive(message);
+    this.#announcements.announceAssertive(message);
     const error = failure ? failure.error : new LyraUserFacingError(message);
     this.emit('lr-viewer-diagnostic', {
       diagnostic: { code: 'notebook-sanitizer-unavailable', severity: 'warning', fatal: false, source: 'dompurify', cause: error },
@@ -1357,57 +1357,57 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
 
   /** One recoverable diagnostic per load for rich outputs refused by the passive-markup limits;
    *  every other output keeps rendering. */
-  private reportOversizedOutput(error: unknown): void {
-    if (this.oversizedOutputReported) return;
-    this.oversizedOutputReported = true;
+  #reportOversizedOutput(error: unknown): void {
+    if (this.#oversizedOutputReported) return;
+    this.#oversizedOutputReported = true;
     this.emit('lr-viewer-diagnostic', {
       diagnostic: { code: 'notebook-output-too-large', severity: 'warning', fatal: false, source: 'dompurify', cause: error },
     });
   }
 
-  private async ensureSanitized(output: NotebookOutput, raw: unknown, profile: SanitizeProfile): Promise<void> {
+  async #ensureSanitized(output: NotebookOutput, raw: unknown, profile: SanitizeProfile): Promise<void> {
     const existing = this.sanitizationTasks.get(output);
     if (existing) return existing;
-    const generation = this.sanitizerGeneration;
+    const generation = this.#sanitizerGeneration;
     const task = (async () => {
       try {
         const sanitizer = await loadDompurify();
-        if (!this.isConnected || generation !== this.sanitizerGeneration) return;
+        if (!this.isConnected || generation !== this.#sanitizerGeneration) return;
         let clean: HTMLTemplateElement | 'missing-sanitizer' = 'missing-sanitizer';
         if (sanitizer) {
           clean = this.ownerDocument.createElement('template');
           clean.content.append(sanitizePassiveMarkupFragment(sanitizer, joinText(raw),
             this.ownerDocument, profile === 'svg' ? 'passive-svg' : 'passive-document'));
         }
-        if (!this.isConnected || generation !== this.sanitizerGeneration) return;
-        this.sanitizedOutputCache.set(output, clean);
+        if (!this.isConnected || generation !== this.#sanitizerGeneration) return;
+        this.#sanitizedOutputCache.set(output, clean);
         this.requestUpdate();
-        if (!sanitizer) this.reportSanitizerFailure();
+        if (!sanitizer) this.#reportSanitizerFailure();
       } catch (error) {
-        if (!this.isConnected || generation !== this.sanitizerGeneration) return;
+        if (!this.isConnected || generation !== this.#sanitizerGeneration) return;
         const tooLarge = isResourceLimitError(error);
-        this.sanitizedOutputCache.set(output, tooLarge ? 'too-large' : 'missing-sanitizer');
+        this.#sanitizedOutputCache.set(output, tooLarge ? 'too-large' : 'missing-sanitizer');
         this.requestUpdate();
-        if (tooLarge) this.reportOversizedOutput(error);
-        else this.reportSanitizerFailure({ error });
+        if (tooLarge) this.#reportOversizedOutput(error);
+        else this.#reportSanitizerFailure({ error });
       } finally {
-        if (generation === this.sanitizerGeneration) this.sanitizationTasks.delete(output);
+        if (generation === this.#sanitizerGeneration) this.sanitizationTasks.delete(output);
       }
     })();
     this.sanitizationTasks.set(output, task);
     return task;
   }
 
-  private renderSanitized(
+  #renderSanitized(
     output: NotebookOutput,
     raw: unknown,
     profile: SanitizeProfile,
     outputKey: string,
     textFallback: string,
   ): TemplateResult {
-    const cached = this.sanitizedOutputCache.get(output);
+    const cached = this.#sanitizedOutputCache.get(output);
     if (cached === undefined) {
-      void this.ensureSanitized(output, raw, profile);
+      void this.#ensureSanitized(output, raw, profile);
       return html`<span part="output-loading">${this.localize('loadingDocument')}</span>`;
     }
     if (typeof cached === 'string') {
@@ -1415,7 +1415,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       // ordinary text. No `part` here on purpose -- these per-output notices render inside
       // <lr-virtual-list>'s shadow root, so the document-level `error` part name would collide.
       return textFallback
-        ? this.renderTextOutputBody(outputKey, textFallback)
+        ? this.#renderTextOutputBody(outputKey, textFallback)
         : html`<p>${cached === 'too-large'
             ? this.localize('documentPreviewResourceTooLarge')
             : this.localize('documentViewerMissingSanitizer')}</p>`;
@@ -1423,7 +1423,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     return html`${templateContent(cached)}`;
   }
 
-  private renderCell = (cell: unknown, index: number): TemplateResult => {
+  #renderCell = (cell: unknown, index: number): TemplateResult => {
     const c = cell as NotebookCell;
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const inCount = c.execution_count == null
@@ -1452,15 +1452,15 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
               html-mode="sanitize"
               .withoutImages=${true}
               .strings=${this.strings}
-              @lr-render-error=${this.stopOwnedEvent}
-              @lr-link-activate=${this.stopOwnedEvent}
-              @lr-copy=${this.stopOwnedEvent}
-              @lr-copy-error=${this.stopOwnedEvent}
-              @lr-error=${this.stopOwnedEvent}
-              @lr-content-settled=${this.stopOwnedEvent}
-              @lr-highlight-activate=${this.stopOwnedEvent}
-              @lr-text-select=${this.stopOwnedEvent}
-              @lr-anchor-result=${this.stopOwnedEvent}
+              @lr-render-error=${this.#stopOwnedEvent}
+              @lr-link-activate=${this.#stopOwnedEvent}
+              @lr-copy=${this.#stopOwnedEvent}
+              @lr-copy-error=${this.#stopOwnedEvent}
+              @lr-error=${this.#stopOwnedEvent}
+              @lr-content-settled=${this.#stopOwnedEvent}
+              @lr-highlight-activate=${this.#stopOwnedEvent}
+              @lr-text-select=${this.#stopOwnedEvent}
+              @lr-anchor-result=${this.#stopOwnedEvent}
             ></lr-markdown>`
           : c.cell_type === 'code'
             ? html`<lr-code-block
@@ -1468,18 +1468,18 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
                 language=${this.notebookLanguage()}
                 line-numbers
                 .strings=${this.strings}
-                @lr-load=${this.stopOwnedEvent}
-                @lr-copy=${this.stopOwnedEvent}
-                @lr-error=${this.stopOwnedEvent}
-                @lr-copy-error=${this.stopOwnedEvent}
-                @lr-toggle-request=${this.stopOwnedEvent}
-                @lr-toggle=${this.stopOwnedEvent}
-                @lr-line-activate=${this.stopOwnedEvent}
-                @lr-text-select=${this.stopOwnedEvent}
+                @lr-load=${this.#stopOwnedEvent}
+                @lr-copy=${this.#stopOwnedEvent}
+                @lr-error=${this.#stopOwnedEvent}
+                @lr-copy-error=${this.#stopOwnedEvent}
+                @lr-toggle-request=${this.#stopOwnedEvent}
+                @lr-toggle=${this.#stopOwnedEvent}
+                @lr-line-activate=${this.#stopOwnedEvent}
+                @lr-text-select=${this.#stopOwnedEvent}
               ></lr-code-block>`
             : html`<pre part="raw-source" ${scrollRegion({ role: false })}>${joinSource(c.source)}</pre>`}
         ${c.cell_type === 'code' && c.outputs?.length
-          ? html`<div part="outputs">${c.outputs.map((o, i) => this.renderOutput(index, o, i))}</div>`
+          ? html`<div part="outputs">${c.outputs.map((o, i) => this.#renderOutput(index, o, i))}</div>`
           : nothing}
       </div>
     </div>`;
@@ -1491,7 +1491,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
       : '';
   }
 
-  private stopOwnedEvent(event: Event): void {
+  #stopOwnedEvent(event: Event): void {
     event.stopPropagation();
   }
 
@@ -1518,11 +1518,11 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
         ? html`<lr-virtual-list
             exportparts="cell:cell, cell-active:cell-active, cell-highlighted:cell-highlighted, cell-highlighted-accent:cell-highlighted-accent, cell-highlighted-success:cell-highlighted-success, cell-highlighted-warning:cell-highlighted-warning, cell-highlighted-danger:cell-highlighted-danger, cell-highlighted-neutral:cell-highlighted-neutral, cell-highlight-active:cell-highlight-active, cell-gutter:cell-gutter, cell-source:cell-source, raw-source:raw-source, outputs:outputs, output:output, output-error:output-error, output-loading:output-loading, output-image:output-image, output-stream-label:output-stream-label, error-output-label:error-output-label, output-toggle:output-toggle"
             .items=${this.loadState.doc.cells}
-            .renderItem=${(cell: unknown, index: number) => this.renderCell(cell, index)}
-            .keyFunction=${this.cellKey}
-            .activeItemId=${this.activeCellIndex === null ? '' : this.cellKey(this.loadState.doc.cells[this.activeCellIndex], this.activeCellIndex)}
-            @lr-visible-range-change=${this.onNotebookVisibleRange}
-            @lr-virtual-scroll=${this.stopOwnedEvent}
+            .renderItem=${(cell: unknown, index: number) => this.#renderCell(cell, index)}
+            .keyFunction=${this.#cellKey}
+            .activeItemId=${this.activeCellIndex === null ? '' : this.#cellKey(this.loadState.doc.cells[this.activeCellIndex], this.activeCellIndex)}
+            @lr-visible-range-change=${this.#onNotebookVisibleRange}
+            @lr-virtual-scroll=${this.#stopOwnedEvent}
           ></lr-virtual-list>`
         : this.loadState.kind === 'loading'
           ? renderViewerLoading(this.localize('loadingDocument'))

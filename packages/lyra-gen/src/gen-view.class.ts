@@ -218,8 +218,6 @@ interface QueryRequestCache {
 }
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined;
-const EMPTY_QUERIES: ReadonlySet<string> = new Set();
-const EMPTY_ITEMS: ReadonlyMap<string, JsonValue> = new Map();
 const hasEntries = (record: Readonly<Record<string, unknown>> | undefined): boolean => {
   for (const key in record) if (Object.hasOwn(record, key)) return true;
   return false;
@@ -238,35 +236,31 @@ const formatComputed = (format: LyraGenNumberFormat, value: number, locale: stri
 /** A validated computation argument entry without a `source` is a literal `{ value }`. */
 type ComputationEntry = LyraGenValueRef | LyraGenLiteralArgument;
 const literalArgument = (entry: ComputationEntry): entry is LyraGenLiteralArgument => !('source' in entry);
-/** Whether preparing `node` reads a source in `changes` (repeat items are compared separately). */
-const readsChangedSource = (node: LyraGenNode, changes: SourceChanges): boolean => {
+type SourceFilter = Partial<Pick<SourceChanges, 'state' | 'live' | 'queries'>> & { readonly item?: boolean };
+/** A normal render compares repeat items separately. A failed node must retry when its item may have changed. */
+const readsChangedSource = (node: LyraGenNode, changes: SourceFilter): boolean => {
   // A query node's live references read its own query result instead of host live data.
   const query = node.dataQuery !== undefined;
-  if (query && changes.queries.has(node.id)) return true;
-  const state = changes.state, live = changes.live && !query;
-  if (!state && !live) return false;
+  if (query && changes.queries?.has(node.id)) return true;
+  const { state = false, item = false } = changes;
+  const live = changes.live === true && !query;
+  if (!state && !live && !item) return false;
   if (state && (hasEntries(node.bindings) || hasEntries(node.reads))) return true;
   if (live && hasEntries(node.liveReads)) return true;
-  const reads = (ref: LyraGenValueRef): boolean => ref.source === 'state' ? state : ref.source !== 'item' && live;
+  if (item && hasEntries(node.itemReads)) return true;
+  const reads = (entry: ComputationEntry): boolean =>
+    !literalArgument(entry) && (entry.source === 'state' ? state : entry.source === 'item' ? item : live);
   if (node.visible && reads(node.visible)) return true;
   if (node.checks?.some(reads)) return true;
-  for (const computation of Object.values(node.computes ?? {})) {
-    const arg = computation.arg;
-    if (Array.isArray(arg) ? (arg as readonly ComputationEntry[]).some(entry => !literalArgument(entry) && reads(entry)) : !literalArgument(arg as ComputationEntry) && reads(arg as LyraGenValueRef)) return true;
+  for (const { arg } of Object.values(node.computes ?? {})) {
+    if (Array.isArray(arg) ? arg.some(reads) : reads(arg as ComputationEntry)) return true;
   }
   return false;
 };
-/** Whether preparing `node` reads repeat-item values directly. */
-const readsItem = (node: LyraGenNode): boolean => {
-  if (hasEntries(node.itemReads)) return true;
-  if (node.visible?.source === 'item') return true;
-  if (node.checks?.some(check => check.source === 'item')) return true;
-  for (const computation of Object.values(node.computes ?? {})) {
-    const arg = computation.arg;
-    if (Array.isArray(arg) ? (arg as readonly ComputationEntry[]).some(entry => !literalArgument(entry) && entry.source === 'item') : !literalArgument(arg as ComputationEntry) && (arg as LyraGenValueRef).source === 'item') return true;
-  }
-  return false;
-};
+const retryReaders = (sources: SourceFilter) => (node: LyraGenNode): boolean => readsChangedSource(node, sources);
+const readsItem = retryReaders({ item: true });
+const readsStateOrItem = retryReaders({ state: true, item: true });
+const readsLiveOrItem = retryReaders({ live: true, item: true });
 
 /** Stand-in definition for isolation markers: a plain, non-interactive paragraph with no properties or events. */
 const ISOLATED_DEFINITION: LyraGenComponent = Object.freeze({ tag: 'p', properties: Object.freeze({}) }) as LyraGenComponent;
@@ -634,8 +628,10 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     this.setReadiness(this.viewSource ? 'loading' : 'empty');
     // Every path, including an empty or rejected view, reconciles the running queries afterwards.
     this.admit(changed);
-    if (changed.has('liveData')) this.liveSnapshot = undefined;
-    if (changed.has('liveData')) this.clearFailedNodes(node => readsChangedSource(node, { state: false, live: true, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+    if (changed.has('liveData')) {
+      this.liveSnapshot = undefined;
+      this.clearFailedNodes(readsLiveOrItem);
+    }
     if (changed.has('functions')) this.clearFailedNodes(node => hasEntries(node.computes));
     if (changed.has('queryProvider')) this.clearFailedNodes(node => node.dataQuery !== undefined || readsItem(node));
     if (changed.has('enabledActions') || changed.has('confirmAction')) this.cancelConfirmations();
@@ -714,7 +710,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       } catch { this.rejectView([{ code: 'state.invalid', path: '', message: 'Initial state could not be admitted.', severity: 'error' }]); }
     } else if ((changed.has('bindingState') || changed.has('controlled')) && this.accepted) {
       this.cancelConfirmations();
-      this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+      this.clearFailedNodes(readsStateOrItem);
       const supplied = snapshotJson(this.bindingState, this.resolvedLimits);
       if (!supplied.ok) { this.rejectView(supplied.diagnostics); return; }
       try {
@@ -1490,7 +1486,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         if (next.ok) {
           if (!this.controlled) {
             this.localState = next.value;
-            this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+            this.clearFailedNodes(readsStateOrItem);
             this.cancelConfirmations();
           }
           this.emitState(record.node.id, next.value);
@@ -1594,7 +1590,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       next = Object.freeze({ ...next, dirty: Object.freeze(next.dirty.filter(pointer => !paths.has(pointer))) });
       if (!this.controlled) {
         this.localState = next;
-        this.clearFailedNodes(node => readsChangedSource(node, { state: true, live: false, queries: EMPTY_QUERIES, items: EMPTY_ITEMS }) || readsItem(node));
+        this.clearFailedNodes(readsStateOrItem);
         this.cancelConfirmations();
       }
       this.emitState(nodeId, next);
